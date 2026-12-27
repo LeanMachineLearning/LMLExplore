@@ -8,8 +8,12 @@ module
 public import LMLExplore.EValues.EVariable
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
+public import Mathlib.Probability.IdentDistrib
+public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
 import LMLExplore.Probability.Moments.SubGaussian.Basic
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
@@ -37,6 +41,12 @@ relative entropy of the null with respect to the alternative, and not the larges
 
 * `ProbabilityTheory.coe_chernoffSteinExponent`: under a probability measure, the exponent is the
   supremum in `EReal` of the `-log (∫⁻ E ^ (-s) ∂Q)`, `s ≥ 0`.
+* `ProbabilityTheory.chernoffSteinExponent_eq_top_iff`: under a finite measure, the exponent is
+  infinite if and only if `E > 1` almost everywhere.
+* `ProbabilityTheory.chernoffSteinExponent_of_ae_one_le`: if `E ≥ 1` almost everywhere, the exponent
+  is `-log Q {E = 1}`.
+* `ProbabilityTheory.chernoffSteinExponent_eq_zero`: if the mean of `log E` is nonpositive, the
+  exponent is `0`.
 * `ProbabilityTheory.IsEVar.chernoffSteinExponent_le_klDiv`: the exponent under a probability
   measure `Q` of an e-variable for a set of measures is at most `KL(P ‖ Q)`, for every probability
   measure `P` of the set.
@@ -147,6 +157,126 @@ lemma chernoffSteinExponent_trim {m : MeasurableSpace Ω} (hm : m ≤ mΩ) (hE :
     chernoffSteinExponent E (Q.trim hm) = chernoffSteinExponent E Q := by
   rw [chernoffSteinExponent_def, chernoffSteinExponent_def]
   exact iSup_congr fun s ↦ by rw [lintegral_trim hm (hE.pow_const _)]
+
+/-- The Chernoff–Stein exponent of a function depends only on its law. -/
+lemma IdentDistrib.chernoffSteinExponent_eq {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {R : Measure Ω'}
+    {F : Ω' → ℝ≥0∞} (h : IdentDistrib E F Q R) :
+    chernoffSteinExponent E Q = chernoffSteinExponent F R := by
+  have hpow (s : ℝ≥0) : ∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q = ∫⁻ ω, F ω ^ (-(s : ℝ)) ∂R :=
+    (h.comp (u := fun x ↦ x ^ (-(s : ℝ))) (by fun_prop)).lintegral_eq
+  simp_rw [chernoffSteinExponent_def, hpow]
+
+/-- The Chernoff–Stein exponent is the positive part of `-log (⨅ s ≥ 0, ∫⁻ E ^ (-s) ∂Q)`. -/
+lemma chernoffSteinExponent_eq_toENNReal_neg_log_iInf (E : Ω → ℝ≥0∞) (Q : Measure Ω) :
+    chernoffSteinExponent E Q =
+      (-ENNReal.log (⨅ s : ℝ≥0, ∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q)).toENNReal := by
+  refine le_antisymm (chernoffSteinExponent_le_iff.2 fun s ↦ ?_) ?_
+  · rw [EReal.coe_toENNReal_eq_max]
+    exact le_max_of_le_right (EReal.neg_le_neg_iff.2 (ENNReal.log_monotone (iInf_le _ s)))
+  · rw [← EReal.toENNReal_coe (x := chernoffSteinExponent E Q)]
+    refine EReal.toENNReal_le_toENNReal (EReal.neg_le.1 ?_)
+    rw [← ENNReal.logOrderIso_apply, OrderIso.map_iInf]
+    exact le_iInf fun s ↦
+      EReal.neg_le.1 (neg_log_lintegral_rpow_neg_le_chernoffSteinExponent E Q s)
+
+/-- Under a probability measure, the opposite of the Chernoff–Stein exponent is the logarithm of
+the infimum of the means of `E ^ (-s)`, `s ≥ 0`. -/
+lemma neg_coe_chernoffSteinExponent [IsProbabilityMeasure Q] :
+    -(chernoffSteinExponent E Q : EReal) =
+      ENNReal.log (⨅ s : ℝ≥0, ∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q) := by
+  have h : ⨅ s : ℝ≥0, ∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q ≤ 1 := iInf_le_of_le 0 (by simp)
+  rw [chernoffSteinExponent_eq_toENNReal_neg_log_iInf, EReal.coe_toENNReal, neg_neg]
+  exact EReal.neg_nonneg.2 (ENNReal.log_le_zero_iff.2 h)
+
+/-! ### Special values -/
+
+/-- If `E ≥ 1` almost everywhere under a finite measure `Q`, the infimum over `s ≥ 0` of the
+integrals of `E ^ (-s)` is `Q {E = 1}`: it is their limit as `s` tends to `∞`. -/
+private lemma iInf_lintegral_rpow_neg_of_ae_one_le [IsFiniteMeasure Q] (hE : AEMeasurable E Q)
+    (h : ∀ᵐ ω ∂Q, 1 ≤ E ω) :
+    ⨅ s : ℝ≥0, ∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q = Q {ω | E ω = 1} := by
+  refine le_antisymm ?_ (le_iInf fun s ↦ (measure_mono fun ω hω ↦ ?_).trans
+    ((measure_le_le_rpow_mul_lintegral_rpow_neg hE one_ne_zero ENNReal.one_ne_top
+      s.coe_nonneg).trans_eq (by rw [ENNReal.one_rpow, one_mul])))
+  swap
+  · exact (Set.mem_ofPred_eq.mp hω).le
+  have hlim : Tendsto (fun n : ℕ ↦ ∫⁻ ω, E ω ^ (-((n : ℝ≥0) : ℝ)) ∂Q) atTop
+      (𝓝 (∫⁻ ω, (E ⁻¹' {1}).indicator 1 ω ∂Q)) := by
+    refine tendsto_lintegral_of_dominated_convergence' 1 (fun n ↦ hE.pow_const _) (fun n ↦ ?_)
+      (by simp) ?_
+    · filter_upwards [h] with ω hω
+      rw [ENNReal.rpow_neg, Pi.one_apply, ENNReal.inv_le_one]
+      exact ENNReal.one_rpow (n : ℝ≥0) ▸ ENNReal.rpow_le_rpow hω (by positivity)
+    · filter_upwards [h] with ω hω
+      have hrw (n : ℕ) : E ω ^ (-((n : ℝ≥0) : ℝ)) = (E ω)⁻¹ ^ n := by
+        rw [ENNReal.rpow_neg, NNReal.coe_natCast, ENNReal.rpow_natCast, ENNReal.inv_pow]
+      simp_rw [hrw]
+      rcases hω.eq_or_lt with h1 | h1
+      · simp [← h1]
+      · rw [Set.indicator_of_notMem (by simpa using h1.ne')]
+        exact ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (ENNReal.inv_lt_one.2 h1)
+  rw [lintegral_indicator_one₀ (hE.nullMeasurable (measurableSet_singleton 1))] at hlim
+  exact ge_of_tendsto' hlim fun n ↦ iInf_le _ (n : ℝ≥0)
+
+/-- Under a finite measure `Q`, the Chernoff–Stein exponent of `E` is infinite if and only if
+`E > 1` almost everywhere [EVR26, Note 65, Section 4]. -/
+theorem chernoffSteinExponent_eq_top_iff [IsFiniteMeasure Q] (hE : AEMeasurable E Q) :
+    chernoffSteinExponent E Q = ∞ ↔ ∀ᵐ ω ∂Q, 1 < E ω := by
+  rw [chernoffSteinExponent_eq_toENNReal_neg_log_iInf, EReal.toENNReal_eq_top_iff,
+    EReal.neg_eq_top_iff, ENNReal.log_eq_bot_iff]
+  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+  · have h0 : Q {ω | E ω ≤ 1} = 0 := by
+      refine le_antisymm (h ▸ le_iInf fun s ↦ ?_) zero_le
+      simpa using measure_le_le_rpow_mul_lintegral_rpow_neg hE one_ne_zero ENNReal.one_ne_top
+        s.coe_nonneg
+    filter_upwards [measure_eq_zero_iff_ae_notMem.1 h0] with ω hω using not_le.1 hω
+  · rw [iInf_lintegral_rpow_neg_of_ae_one_le hE (h.mono fun _ ↦ le_of_lt),
+      measure_eq_zero_iff_ae_notMem]
+    exact h.mono fun ω hω ↦ hω.ne'
+
+/-- If `E ≥ 1` almost everywhere under a finite measure `Q`, the Chernoff–Stein exponent of `E` is
+`-log Q {E = 1}` [EVR26, Note 65, Section 4]. -/
+theorem chernoffSteinExponent_of_ae_one_le [IsFiniteMeasure Q] (hE : AEMeasurable E Q)
+    (h : ∀ᵐ ω ∂Q, 1 ≤ E ω) :
+    chernoffSteinExponent E Q = (-ENNReal.log (Q {ω | E ω = 1})).toENNReal := by
+  rw [chernoffSteinExponent_eq_toENNReal_neg_log_iInf, iInf_lintegral_rpow_neg_of_ae_one_le hE h]
+
+/-- If the mean of `log E` under a probability measure is nonpositive, the Chernoff–Stein exponent
+of `E` is `0` [EVR26, Note 65, Section 4]. This includes the case where neither the positive nor the
+negative part of `log E` has a finite mean, for which `∫ᵉ` is `⊥`. -/
+theorem chernoffSteinExponent_eq_zero [IsProbabilityMeasure Q] (hE : AEMeasurable E Q)
+    (h : ∫ᵉ ω, ENNReal.log (E ω) ∂Q ≤ 0) : chernoffSteinExponent E Q = 0 := by
+  refine le_antisymm (chernoffSteinExponent_le_iff.2 fun s ↦ ?_) zero_le
+  suffices 0 ≤ ENNReal.log (∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q) by
+    simpa using EReal.neg_le_neg_iff.2 this
+  by_cases hint : EIntegrable (fun ω ↦ ENNReal.log (E ω)) Q
+  · -- Jensen's inequality
+    have h1 := eintegral_log_le_log_lintegral_add_klDiv (μ := Q) (ν := Q) .rfl
+      (hE.pow_const (-(s : ℝ)))
+    simp_rw [klDiv_self, EReal.coe_ennreal_zero, add_zero, ENNReal.log_rpow] at h1
+    refine le_trans ?_ h1
+    rw [eintegral_real_const_mul _ hint, EReal.coe_neg, neg_mul, EReal.neg_nonneg]
+    exact mul_nonpos_of_nonneg_of_nonpos (by positivity) h
+  · -- the negative part of `log E` has an infinite mean
+    rcases eq_or_ne s 0 with rfl | hs
+    · simp
+    have hN : ∫⁻ ω, (-ENNReal.log (E ω)).toENNReal ∂Q = ∞ := by
+      by_contra hcon
+      exact hint (.inr hcon)
+    have htop : ∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q = ∞ := by
+      refine top_le_iff.1 ?_
+      calc ∞ = s * ∫⁻ ω, (-ENNReal.log (E ω)).toENNReal ∂Q := by
+            rw [hN, ENNReal.mul_top (by simpa using hs)]
+        _ = ∫⁻ ω, s * (-ENNReal.log (E ω)).toENNReal ∂Q :=
+            (lintegral_const_mul' _ _ ENNReal.coe_ne_top).symm
+        _ ≤ ∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q := by
+            refine lintegral_mono fun ω ↦ ?_
+            have hlog := ENNReal.toENNReal_log_le_div_add (a := E ω ^ (-(s : ℝ))) one_pos
+              ENNReal.one_ne_top
+            rw [ENNReal.log_rpow, EReal.coe_neg, neg_mul, ← mul_neg,
+              EReal.toENNReal_mul (by positivity)] at hlog
+            simpa using hlog
+    simp [htop]
 
 /-! ### The largest exponent is the relative entropy -/
 

@@ -25,6 +25,8 @@ over `[a, b]`. If the mean of `‖f i‖` tends to `0` along a filter, the funct
 `f ^ p`, `p < 0`, has a finite integral is almost everywhere finite in that power, hence almost
 everywhere nonzero.
 
+Markov's inequality for a negative power of `f` bounds the measure of the set where `f` is small.
+
 ## Main statements
 
 * `MeasureTheory.measure_le_card_filter_le`: if each of the events `E b`, `b ∈ S`, has probability
@@ -36,6 +38,8 @@ everywhere nonzero.
   implies convergence in probability to `0`, for functions on spaces that change along a filter.
 * `MeasureTheory.ae_ne_zero_of_lintegral_rpow_ne_top`: for `p < 0`, a function `f` with
   `∫⁻ f ^ p < ∞` is almost everywhere nonzero.
+* `MeasureTheory.measure_le_le_rpow_mul_lintegral_rpow_neg`: the measure of `{f ≤ b}` is at most
+  `b ^ s * ∫⁻ f ^ (-s)` for `s ≥ 0`.
 * `AntitoneOn.ofReal_sub_mul_le_setLIntegral_Icc`: a function nonincreasing on `[a, b]` satisfies
   `(u - a) f u ≤ ∫⁻_{[a, b]} f` for `u ∈ [a, b]`, so that `f u` is at most `∫⁻_{[0, 1]} f / u` on
   `[0, 1]`.
@@ -117,6 +121,19 @@ lemma ae_ne_zero_of_lintegral_rpow_ne_top {f : Ω → ℝ≥0∞} (hf : AEMeasur
     (hp : p < 0) (h : ∫⁻ ω, f ω ^ p ∂P ≠ ∞) : ∀ᵐ ω ∂P, f ω ≠ 0 := by
   filter_upwards [ae_lt_top' (hf.pow_const p) h] with ω hω hf0
   simp [hf0, ENNReal.zero_rpow_of_neg hp] at hω
+
+/-- **Markov's inequality for a negative power.** For `0 < b < ∞` and `s ≥ 0`, the measure of the
+set where `f` is at most `b` is at most `b ^ s * ∫⁻ f ^ (-s)`. -/
+lemma measure_le_le_rpow_mul_lintegral_rpow_neg {f : Ω → ℝ≥0∞} (hf : AEMeasurable f P) {b : ℝ≥0∞}
+    (hb0 : b ≠ 0) (hb : b ≠ ∞) {s : ℝ} (hs : 0 ≤ s) :
+    P {ω | f ω ≤ b} ≤ b ^ s * ∫⁻ ω, f ω ^ (-s) ∂P := by
+  have h0 : b ^ s ≠ 0 := by simp [ENNReal.rpow_eq_zero_iff, hb0, hb]
+  have h := mul_meas_ge_le_lintegral₀ (hf.pow_const (-s)) (b ^ (-s))
+  rw [ENNReal.rpow_neg, mul_comm, ← div_eq_mul_inv,
+    ENNReal.div_le_iff h0 (ENNReal.rpow_ne_top_of_nonneg hs hb), mul_comm] at h
+  refine (measure_mono fun ω hω ↦ ?_).trans h
+  simp only [Set.mem_ofPred_eq, ENNReal.rpow_neg] at hω ⊢
+  gcongr
 
 end MeasureTheory
 
