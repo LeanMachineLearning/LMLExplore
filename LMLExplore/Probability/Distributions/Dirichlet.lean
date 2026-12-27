@@ -6,7 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Analysis.Convex.Simplex
+public import Mathlib.Probability.Distributions.Beta
 public import TauCeti.Probability.Distributions.Dirichlet.MixedMoments
+import TauCeti.Probability.Distributions.Dirichlet.Beta
 
 /-!
 # Dirichlet laws on the simplex of `ι → ℝ`
@@ -31,6 +33,8 @@ Priors on the probability vectors, such as those of Cover's universal portfolio,
   index type and positive concentration parameters.
 * `LMLExplore.ae_mem_simplex_dirichletMeasurePi`: it is concentrated on the simplex.
 * `LMLExplore.integral_prod_pow_dirichletMeasurePi`: its mixed moments.
+* `LMLExplore.dirichletMeasurePi_fin_two`: on two coordinates, it is the image of a beta law by
+  `v ↦ (v, 1 - v)`.
 -/
 
 public section
@@ -84,5 +88,13 @@ lemma integral_prod_pow_dirichletMeasurePi {a : ι → ℝ} (ha : ∀ i, 0 < a i
         ∏ i, Real.Gamma (a i + k i) / Real.Gamma (a i) := by
   rw [integral_dirichletMeasurePi]
   exact integral_prod_pow_dirichletMeasure ha k
+
+/-- **The Dirichlet law on two coordinates**: for positive concentration parameters, it is the image
+of the law `Beta(a 0, a 1)` by `v ↦ (v, 1 - v)`. -/
+lemma dirichletMeasurePi_fin_two {a : Fin 2 → ℝ} (ha : ∀ i, 0 < a i) :
+    dirichletMeasurePi a = (ProbabilityTheory.betaMeasure (a 0) (a 1)).map fun v ↦ ![v, 1 - v] := by
+  rw [dirichletMeasurePi_def, dirichletMeasure_fin_two_eq_map_betaMeasure ha,
+    Measure.map_map (WithLp.measurable_ofLp 2 _) (by fun_prop)]
+  simp [Function.comp_def]
 
 end LMLExplore

@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog

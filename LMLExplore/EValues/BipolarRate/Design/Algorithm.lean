@@ -14,6 +14,7 @@ import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.HasLaw
 import LMLExplore.SequentialLearning.StoppedHistory
+import TauCeti.Probability.Process.StoppedValue
 
 /-!
 # The Wald inequality with a design, for an algorithm and a stopping time
@@ -43,7 +44,7 @@ number of observations.
 * `Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral`,
   `Bandits.ArrayModel.eintegral_log_le_designGrowth`: the Wald inequality with a design in the
   array model, with the rate and with the growth of the designs, for a stopping time that may use
-  the seeds (`Bandits.ArrayModel.IsStoppedVar`).
+  the seeds, a stopping time of `Bandits.ArrayModel.runFiltration`.
 * `Learning.IsAlgEnvSeq.eintegral_log_le_designRate_mul_lintegral`,
   `Learning.IsAlgEnvSeq.eintegral_log_le_designGrowth`: the Wald inequality with a design, with
   the rate and with the growth of the designs, for any algorithm–environment sequence of a bandit,
@@ -102,23 +103,25 @@ observations of each source by the time `min τ k`. -/
 private lemma integral_truncLog_mix_le_designGrowth [Fintype α] (μ : α → Measure 𝓧)
     [∀ a, IsProbabilityMeasure (μ a)] {Λ : Set (α → Measure 𝓧)}
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
-    (hτ : Measurable τ) (hY : Measurable Y) (hτY : IsStoppedVar alg τ Y)
+    (hτ : IsStoppingTime (runFiltration alg) τ) (hY : Measurable[hτ.measurableSpace] Y)
     (hYΛ : ∀ ν ∈ Λ, ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayLaw volume ν ≤ 1) (k : ℕ) (c : ℝ)
     {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε < 1) :
     ((∫ ω, truncLog c (ENNReal.ofReal (1 - ε) * {ω | τ ω ≤ k}.indicator Y ω +
       ENNReal.ofReal ε) ∂arrayLaw volume μ : ℝ) : EReal) ≤
       designGrowth μ Λ fun a ↦ (∫⁻ ω, (pullCount (action alg) a (min (τ ω) k).untopA ω : ℝ≥0∞)
         ∂arrayLaw volume μ).toNNReal := by
-  have hτle : MeasurableSet {ω | τ ω ≤ k} := measurableSet_le hτ measurable_const
-  have hτtop : MeasurableSet {ω | τ ω ≠ ⊤} := (measurableSet_singleton ⊤).compl.preimage hτ
+  have hτm : Measurable τ := hτ.measurable'
+  have hYm : Measurable Y := hY.mono hτ.measurableSpace_le le_rfl
+  have hτle : MeasurableSet {ω | τ ω ≤ k} := measurableSet_le hτm measurable_const
+  have hτtop : MeasurableSet {ω | τ ω ≠ ⊤} := (measurableSet_singleton ⊤).compl.preimage hτm
   set V : ProbSpace α 𝓧 → ℝ≥0∞ := fun ω ↦
     ENNReal.ofReal (1 - ε) * {ω | τ ω ≤ k}.indicator Y ω + ENNReal.ofReal ε
-  have hVm : Measurable V := (measurable_const.mul (hY.indicator hτle)).add measurable_const
+  have hVm : Measurable V := (measurable_const.mul (hYm.indicator hτle)).add measurable_const
   have hV : DependsOnBelow (stoppedShape alg τ k) V := dependsOnBelow_iff.2 fun ω ω' hag ↦ by
-    simp only [V, (hτY.dependsOnBelow_indicator k).eq_of_agreeBelow hag]
+    simp only [V, (hτ.dependsOnBelow_indicator hY k).eq_of_agreeBelow hag]
   -- `Y 𝟙{τ ≤ k}` is an e-variable, and so is its mixture `V` with the constant `1`
   have hE : IsEVar ({ω | τ ω ≤ k}.indicator Y) ((fun ν ↦ arrayLaw volume ν) '' Λ) := by
-    refine isEVar_iff_lintegral_le_one.2 ⟨hY.indicator hτle, ?_⟩
+    refine isEVar_iff_lintegral_le_one.2 ⟨hYm.indicator hτle, ?_⟩
     rintro _ ⟨ν, hν, rfl⟩
     refine le_trans ?_ (hYΛ ν hν)
     rw [← lintegral_indicator hτtop]
@@ -128,14 +131,14 @@ private lemma integral_truncLog_mix_le_designGrowth [Fintype α] (μ : α → Me
     (by rintro _ ⟨ν, hν, rfl⟩; have := hΛ ν hν; exact prob_le_one) hε0.le hε1.le
   have h_null (ν : α → Measure 𝓧) (hν : ν ∈ Λ) : ∫⁻ ω, V ω ∂arrayLaw volume ν ≤ 1 :=
     hVE.lintegral_le_one ⟨ν, hν, rfl⟩
-  refine (integral_truncLog_le_designGrowth volume μ hΛ (measurable_stoppedShape alg hτ k)
-    (hτY.dependsOnBelow_stoppedShape k) hVm hV (stoppedShape_snd_le alg τ k) h_null hε0
+  refine (integral_truncLog_le_designGrowth volume μ hΛ (measurable_stoppedShape alg hτm k)
+    (hτ.dependsOnBelow_stoppedShape k) hVm hV (stoppedShape_snd_le alg τ k) h_null hε0
     (fun ω ↦ le_add_self) c).trans_eq ?_
   -- the expected numbers of observations, as Bochner and as Lebesgue integrals
   congr 1
   funext a
   have hm : Measurable fun ω ↦ ((stoppedShape alg τ k ω).2 a : ℝ) :=
-    measurable_from_nat.comp ((measurable_pi_apply a).comp (measurable_stoppedShape alg hτ k).snd)
+    measurable_from_nat.comp ((measurable_pi_apply a).comp (measurable_stoppedShape alg hτm k).snd)
   rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun _ ↦ Nat.cast_nonneg _)
     hm.aestronglyMeasurable, ENNReal.toNNReal_toReal_eq]
   simp_rw [ENNReal.ofReal_natCast, stoppedShape_def]
@@ -176,7 +179,7 @@ private lemma eintegral_log_le_of_forall_integral_truncLog_mix_le (μ : α → M
 designs at the expected numbers of observations of each source by the times `min τ k`. -/
 private lemma eintegral_log_le_of_forall_designGrowth_le [Fintype α] (κ : Kernel α 𝓧)
     [IsMarkovKernel κ] {Λ : Set (Kernel α 𝓧)} (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν)
-    (hτ : Measurable τ) (hY : Measurable Y) (hτY : IsStoppedVar alg τ Y)
+    (hτ : IsStoppingTime (runFiltration alg) τ) (hY : Measurable[hτ.measurableSpace] Y)
     (hYΛ : ∀ ν ∈ Λ, ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayMeasure ν ≤ 1)
     (hτκ : ∀ᵐ ω ∂arrayMeasure κ, τ ω ≠ ⊤) {B : EReal}
     (h : ∀ k : ℕ, designGrowth (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) (fun a ↦
@@ -189,17 +192,18 @@ private lemma eintegral_log_le_of_forall_designGrowth_le [Fintype α] (κ : Kern
       ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayLaw volume ν ≤ 1 := by
     rintro _ ⟨ν, hν, rfl⟩
     exact hYΛ ν hν
-  refine eintegral_log_le_of_forall_integral_truncLog_mix_le _ hτ hY hτκ
+  refine eintegral_log_le_of_forall_integral_truncLog_mix_le _ hτ.measurable'
+    (hY.mono hτ.measurableSpace_le le_rfl) hτκ
     ((designGrowth_nonneg _ (fun ν hν a ↦ (hΛ' ν hν a).measure_univ.le) _).trans (h 0))
     fun k c ε hε0 hε1 ↦ ?_
-  exact (integral_truncLog_mix_le_designGrowth _ hΛ' hτ hY hτY hYΛ' k c hε0 hε1).trans (h k)
+  exact (integral_truncLog_mix_le_designGrowth _ hΛ' hτ hY hYΛ' k c hε0 hε1).trans (h k)
 
 /-- **The Wald inequality with a design** [DS26, Theorem 6.3], in the array model. Let
 `alg` be an algorithm on finitely many sources, `κ` an instance and `Λ` a nonempty set of
-instances. Let `τ` be a stopping time of the run and `Y` a variable known at that time
-(`IsStoppedVar alg τ Y`) which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every
-`ν ∈ Λ`. If `τ` is almost surely finite under `κ`, then `𝔼_κ[log Y] ≤ D* * 𝔼_κ[τ]`, where
-`D* = designRate κ Λ` is the rate of the designs.
+instances. Let `τ` be a stopping time of the filtration of the run and `Y` a variable known at that
+time which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every `ν ∈ Λ`. If `τ` is
+almost surely finite under `κ`, then `𝔼_κ[log Y] ≤ D* * 𝔼_κ[τ]`, where `D* = designRate κ Λ` is the
+rate of the designs.
 
 The expected logarithm is Statlib's extended integral, which is `⊥` when the positive and negative
 parts of the logarithm have infinite integrals. The expectation of `τ` may be infinite, and the
@@ -208,13 +212,13 @@ product is in `EReal`, with `0 * ⊤ = 0`: if `D* = 0`, the expected logarithm i
 the growth of the designs proportional to the expected numbers of observations of each source. -/
 theorem eintegral_log_le_designRate_mul_lintegral [Fintype α] (κ : Kernel α 𝓧) [IsMarkovKernel κ]
     {Λ : Set (Kernel α 𝓧)} (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν) (hΛne : Λ.Nonempty)
-    (hτ : Measurable τ) (hY : Measurable Y) (hτY : IsStoppedVar alg τ Y)
+    (hτ : IsStoppingTime (runFiltration alg) τ) (hY : Measurable[hτ.measurableSpace] Y)
     (hYΛ : ∀ ν ∈ Λ, ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayMeasure ν ≤ 1)
     (hτκ : ∀ᵐ ω ∂arrayMeasure κ, τ ω ≠ ⊤) :
     ∫ᵉ ω, ENNReal.log (Y ω) ∂arrayMeasure κ ≤
       designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) *
         ((∫⁻ ω, ENat.toENNReal (τ ω) ∂arrayMeasure κ : ℝ≥0∞) : EReal) := by
-  refine eintegral_log_le_of_forall_designGrowth_le κ hΛ hτ hY hτY hYΛ hτκ fun k ↦
+  refine eintegral_log_le_of_forall_designGrowth_le κ hΛ hτ hY hYΛ hτκ fun k ↦
     (designGrowth_le_designRate_mul (hΛne.image _) _).trans
       (mul_le_mul_of_nonneg_left ?_ (designRate_nonneg _ _))
   simp only [arrayMeasure_eq_arrayLaw]
@@ -223,7 +227,7 @@ theorem eintegral_log_le_designRate_mul_lintegral [Fintype α] (κ : Kernel α �
   set N : α → ProbSpace α 𝓧 → ℝ≥0∞ := fun a ω ↦
     (pullCount (action alg) a (min (τ ω) k).untopA ω : ℝ≥0∞)
   have hN (a : α) : Measurable (N a) := by
-    have hm := (measurable_pi_apply a).comp (measurable_stoppedShape alg hτ k).snd
+    have hm := (measurable_pi_apply a).comp (measurable_stoppedShape alg hτ.measurable' k).snd
     simp only [stoppedShape_def] at hm
     exact measurable_from_nat.comp hm
   have hsum : ∫⁻ ω, ∑ a, N a ω ∂arrayLaw volume μ ≤
@@ -245,25 +249,25 @@ theorem eintegral_log_le_designRate_mul_lintegral [Fintype α] (κ : Kernel α �
 
 /-- **The Wald inequality with a design, with the growth of the designs** [DS26, Theorem 6.3], in
 the array model. Let `alg` be an algorithm on finitely many sources, `κ` an instance and `Λ` a set
-of instances. Let `τ` be a stopping time of the run and `Y` a variable known at that time
-(`IsStoppedVar alg τ Y`) which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every
-`ν ∈ Λ`. If `τ` has a finite mean under `κ`, then `𝔼_κ[log Y] ≤ G (𝔼_κ[N τ])`, where `N τ` is the
-vector of the numbers of observations of each source by the time `τ` and `G = designGrowth κ Λ` is
-the growth of the designs proportional to a vector. Since `G x ≤ D* * ∑ a, x a`
+of instances. Let `τ` be a stopping time of the filtration of the run and `Y` a variable known at
+that time which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every `ν ∈ Λ`. If `τ`
+has a finite mean under `κ`, then `𝔼_κ[log Y] ≤ G (𝔼_κ[N τ])`, where `N τ` is the vector of the
+numbers of observations of each source by the time `τ` and `G = designGrowth κ Λ` is the growth of
+the designs proportional to a vector. Since `G x ≤ D* * ∑ a, x a`
 (`ProbabilityTheory.designGrowth_le_designRate_mul`), this is sharper than
 `Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral`, whose hypothesis is only that `τ` is
-almost surely finite. -/ theorem eintegral_log_le_designGrowth [Fintype α] (κ : Kernel α 𝓧)
-[IsMarkovKernel κ]
+almost surely finite. -/
+theorem eintegral_log_le_designGrowth [Fintype α] (κ : Kernel α 𝓧) [IsMarkovKernel κ]
     {Λ : Set (Kernel α 𝓧)} (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν)
-    (hτ : Measurable τ) (hY : Measurable Y) (hτY : IsStoppedVar alg τ Y)
+    (hτ : IsStoppingTime (runFiltration alg) τ) (hY : Measurable[hτ.measurableSpace] Y)
     (hYΛ : ∀ ν ∈ Λ, ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayMeasure ν ≤ 1)
     (hτκ : ∫⁻ ω, ENat.toENNReal (τ ω) ∂arrayMeasure κ ≠ ⊤) :
     ∫ᵉ ω, ENNReal.log (Y ω) ∂arrayMeasure κ ≤
       designGrowth (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) fun a ↦
         (∫⁻ ω, (pullCount (action alg) a (τ ω).untopA ω : ℝ≥0∞) ∂arrayMeasure κ).toNNReal := by
   -- a time of finite mean is almost surely finite
-  have hτμ := ae_ne_top_of_lintegral_toENNReal_ne_top hτ.aemeasurable hτκ
-  refine eintegral_log_le_of_forall_designGrowth_le κ hΛ hτ hY hτY hYΛ hτμ fun k ↦
+  have hτμ := ae_ne_top_of_lintegral_toENNReal_ne_top hτ.measurable'.aemeasurable hτκ
+  refine eintegral_log_le_of_forall_designGrowth_le κ hΛ hτ hY hYΛ hτμ fun k ↦
     designGrowth_mono (Kernel.isProbabilityMeasure_of_mem_image hΛ) fun a ↦ ?_
   -- the run stopped at `min τ k` observes each source at most as often as the run stopped at `τ`
   refine ENNReal.toNNReal_mono (ne_top_of_le_ne_top hτκ (lintegral_mono fun ω ↦
@@ -274,30 +278,25 @@ almost surely finite. -/ theorem eintegral_log_le_designGrowth [Fintype α] (κ 
 
 /-- In the array model, a function `G` of the history stopped at the hitting time of a stopping
 rule `S` which is an e-variable at that time for `Λ`, under the laws of the stopped history, gives
-a measurable hitting time and a measurable stopped variable which is an e-variable at the hitting
-time for `Λ`: these are the hypotheses of the Wald inequalities with a design in the array model. -/
-private lemma measurable_isStoppedVar_setLIntegral_stoppedValue_le [Countable α]
+a stopping time of the filtration of the run and a variable known at that time which is an
+e-variable at the hitting time for `Λ`: these are the hypotheses of the Wald inequalities with a
+design in the array model. -/
+private lemma exists_isStoppingTime_setLIntegral_stoppedValue_le [Countable α]
     {Λ : Set (Kernel α 𝓧)} (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν) {S : Set (Σ n, Hist Unit α 𝓧 n)}
     (hS : MeasurableSet S) {G : (Σ n, Hist Unit α 𝓧 n) → ℝ≥0∞} (hG : Measurable G)
     (hGΛ : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ →
       ∫⁻ x in S, G x ∂stoppedHistMeasure alg (Environment.bandit ν) S ≤ 1) :
-    Measurable (hittingAfter (sigmaHistory (noObs (ProbSpace α 𝓧)) (action alg) (reward alg))
-      S 0) ∧
-    Measurable (fun ω ↦ G (stoppedValue (sigmaHistory (noObs _) (action alg) (reward alg))
-      (hittingAfter (sigmaHistory (noObs _) (action alg) (reward alg)) S 0) ω)) ∧
-    IsStoppedVar alg (hittingAfter (sigmaHistory (noObs _) (action alg) (reward alg)) S 0)
-      (fun ω ↦ G (stoppedValue (sigmaHistory (noObs _) (action alg) (reward alg))
-        (hittingAfter (sigmaHistory (noObs _) (action alg) (reward alg)) S 0) ω)) ∧
-    ∀ ν ∈ Λ, ∫⁻ ω in {ω | hittingAfter (sigmaHistory (noObs _) (action alg) (reward alg))
-      S 0 ω ≠ ⊤}, G (stoppedValue (sigmaHistory (noObs _) (action alg) (reward alg))
-        (hittingAfter (sigmaHistory (noObs _) (action alg) (reward alg)) S 0) ω)
-        ∂arrayMeasure ν ≤ 1 := by
-  have hO (n : ℕ) : Measurable (noObs (ProbSpace α 𝓧) n) := measurable_const
-  have hτ := measurable_hittingAfter_sigmaHistory hO (measurable_action alg)
-    (measurable_reward alg) hS
-  refine ⟨hτ, hG.comp (measurable_stoppedValue_sigmaHistory hO
-    (measurable_action alg) (measurable_reward alg) hτ),
-    (isStoppedVar_hittingAfter alg S).comp G, fun ν hν ↦ ?_⟩
+    ∃ hτ : IsStoppingTime (runFiltration alg) (hittingAfter (sigmaHistory (noObs _) (action alg)
+        (reward alg)) S 0),
+      Measurable[hτ.measurableSpace] (fun ω ↦ G (stoppedValue (sigmaHistory (noObs _) (action alg)
+        (reward alg)) (hittingAfter (sigmaHistory (noObs _) (action alg) (reward alg)) S 0) ω)) ∧
+      ∀ ν ∈ Λ, ∫⁻ ω in {ω | hittingAfter (sigmaHistory (noObs _) (action alg) (reward alg))
+        S 0 ω ≠ ⊤}, G (stoppedValue (sigmaHistory (noObs _) (action alg) (reward alg))
+          (hittingAfter (sigmaHistory (noObs _) (action alg) (reward alg)) S 0) ω)
+          ∂arrayMeasure ν ≤ 1 := by
+  have hadapted := adapted_sigmaHistory_runFiltration alg
+  have hτ := hadapted.isStoppingTime_hittingAfter (n := 0) hS
+  refine ⟨hτ, hG.comp (hadapted.measurable_stoppedValue hτ), fun ν hν ↦ ?_⟩
   have := hΛ ν hν
   exact ((LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit alg
     ν).setLIntegral_comp_stoppedValue_sigmaHistory hS hG).trans_le (hGΛ ν hν)
@@ -350,10 +349,9 @@ theorem IsAlgEnvSeq.eintegral_log_le_designRate_mul_lintegral [Fintype α] [Stan
     h.lintegral_toENNReal_hittingAfter hS hτ,
     ← (h'.hasLaw_stoppedValue_sigmaHistory hS).eintegral_comp hlog,
     ← h'.lintegral_toENNReal_hittingAfter hS hτ']
-  obtain ⟨hτm, hGm, hGτ, hGΛ'⟩ :=
-    Bandits.ArrayModel.measurable_isStoppedVar_setLIntegral_stoppedValue_le hΛ hS hG hGΛ
-  exact Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral κ hΛ hΛne hτm hGm hGτ hGΛ'
-    hτ'
+  obtain ⟨hτs, hGs, hGΛ'⟩ :=
+    Bandits.ArrayModel.exists_isStoppingTime_setLIntegral_stoppedValue_le hΛ hS hG hGΛ
+  exact Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral κ hΛ hΛne hτs hGs hGΛ' hτ'
 
 /-- **The Wald inequality with a design, with the growth of the designs** [DS26, Theorem 6.3], for
 an algorithm and the hitting time `τ` of a stopping rule. Let `alg` be an algorithm on finitely many
@@ -385,8 +383,8 @@ theorem IsAlgEnvSeq.eintegral_log_le_designGrowth [Fintype α] [DecidableEq α]
   have h' := LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit alg κ
   have hτm := measurable_hittingAfter_sigmaHistory h.measurable_obs h.measurable_action
     h.measurable_feedback hS
-  obtain ⟨hτm', hGm, hGτ, hGΛ'⟩ :=
-    Bandits.ArrayModel.measurable_isStoppedVar_setLIntegral_stoppedValue_le hΛ hS hG hGΛ
+  obtain ⟨hτs, hGs, hGΛ'⟩ :=
+    Bandits.ArrayModel.exists_isStoppingTime_setLIntegral_stoppedValue_le hΛ hS hG hGΛ
   -- a time of finite mean is almost surely finite
   have hτae := ae_ne_top_of_lintegral_toENNReal_ne_top hτm.aemeasurable hτ
   have hτae' := (h'.ae_hittingAfter_ne_top_iff hS).2 ((h.ae_hittingAfter_ne_top_iff hS).1 hτae)
@@ -398,6 +396,6 @@ theorem IsAlgEnvSeq.eintegral_log_le_designGrowth [Fintype α] [DecidableEq α]
   rw [(h.hasLaw_stoppedValue_sigmaHistory hS).eintegral_comp hlog,
     ← (h'.hasLaw_stoppedValue_sigmaHistory hS).eintegral_comp hlog]
   simp only [h.lintegral_pullCount_hittingAfter hS, ← h'.lintegral_pullCount_hittingAfter hS]
-  exact Bandits.ArrayModel.eintegral_log_le_designGrowth κ hΛ hτm' hGm hGτ hGΛ' hτ
+  exact Bandits.ArrayModel.eintegral_log_le_designGrowth κ hΛ hτs hGs hGΛ' hτ
 
 end Learning

@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EProcess.StoppedNull
 public import LMLExplore.EValues.EffectiveSet.CountableMixture
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 
 /-!
 # Optimal e-processes

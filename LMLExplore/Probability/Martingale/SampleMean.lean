@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.Exchangeability.PrefixSigma
+public import LMLExplore.Probability.Moments.Empirical
 public import Mathlib.Probability.Martingale.Upcrossing
 public import Mathlib.Probability.Process.Filtration
 public import TauCeti.Probability.Exchangeability.PathSpace.Law.Basic
@@ -44,7 +45,8 @@ with those of its negated time reversal.
 ## Main definitions
 
 * `ProbabilityTheory.sampleMean n`: the mean `(ω 0 + ⋯ + ω n) / (n + 1)` of the coordinates
-  `0, …, n` of a sequence.
+  `0, …, n` of a sequence, that is, the value at `n + 1` of `ProbabilityTheory.empiricalMean ω`.
+  The shift of the time makes it a process adapted to the canonical filtration of the sequence.
 
 ## Main statements
 
@@ -77,23 +79,29 @@ variable {μ : Measure (ℕ → ℝ)}
 
 /-! ### The reverse martingale of the sample means -/
 
-/-- The mean `(ω 0 + ⋯ + ω n) / (n + 1)` of the coordinates `0, …, n` of a sequence. -/
+/-- The mean `(ω 0 + ⋯ + ω n) / (n + 1)` of the coordinates `0, …, n` of a sequence: the empirical
+mean of the first `n + 1` terms. -/
 noncomputable def sampleMean (n : ℕ) (ω : ℕ → ℝ) : ℝ :=
-  (∑ i ∈ Finset.range (n + 1), ω i) / (n + 1)
+  empiricalMean ω (n + 1)
 
-/-- The defining formula of the sample mean. -/
+/-- The sample mean at time `n` is the empirical mean of the first `n + 1` coordinates. -/
+theorem sampleMean_eq_empiricalMean (n : ℕ) (ω : ℕ → ℝ) :
+    sampleMean n ω = empiricalMean ω (n + 1) :=
+  (rfl)
+
+/-- The sample mean as a quotient. -/
 theorem sampleMean_def (n : ℕ) (ω : ℕ → ℝ) :
     sampleMean n ω = (∑ i ∈ Finset.range (n + 1), ω i) / (n + 1) := by
-  rw [sampleMean]
+  rw [sampleMean_eq_empiricalMean, empiricalMean_def, Nat.cast_add_one]
 
 /-- The mean of the coordinate `0` alone is that coordinate. -/
 @[simp]
-theorem sampleMean_zero (ω : ℕ → ℝ) : sampleMean 0 ω = ω 0 := by simp [sampleMean]
+theorem sampleMean_zero (ω : ℕ → ℝ) : sampleMean 0 ω = ω 0 := by simp [sampleMean_def]
 
 /-- The sample means are measurable. -/
 @[fun_prop]
 theorem measurable_sampleMean (n : ℕ) : Measurable (sampleMean n) := by
-  unfold sampleMean
+  simp only [funext (sampleMean_eq_empiricalMean n)]
   fun_prop
 
 /-- The mean of the coordinates `0, …, n` is measurable at time `n` for the canonical filtration
@@ -113,7 +121,7 @@ theorem stronglyAdapted_piLE_sampleMean :
 `i ≤ n`. -/
 theorem sampleMean_permReindex_swap {n i : ℕ} (hi : i ≤ n) (ω : ℕ → ℝ) :
     sampleMean n (permReindex (Equiv.swap 0 i) ω) = sampleMean n ω := by
-  simp only [sampleMean, permReindex_apply]
+  simp only [sampleMean_def, permReindex_apply]
   congr 1
   refine Equiv.Perm.sum_comp (Equiv.swap 0 i) (Finset.range (n + 1)) ω fun j hj ↦ ?_
   simp only [Set.mem_ofPred_eq] at hj
@@ -132,8 +140,10 @@ theorem measurable_prefixExchangeableSigma_sampleMean (n : ℕ) :
 /-- The sample means of an exchangeable sequence with an integrable first coordinate are
 integrable. -/
 theorem integrable_sampleMean (hμ : ExchangeableLaw μ) (hint : Integrable (fun ω ↦ ω 0) μ)
-    (n : ℕ) : Integrable (sampleMean n) μ :=
-  (integrable_finsetSum _ fun i _ ↦ hμ.integrable_comp_eval (f := fun x ↦ x) hint i).div_const _
+    (n : ℕ) : Integrable (sampleMean n) μ := by
+  simp only [funext (sampleMean_def n)]
+  exact (integrable_finsetSum _ fun i _ ↦
+    hμ.integrable_comp_eval (f := fun x ↦ x) hint i).div_const _
 
 /-- On an event symmetric in the first `n + 1` coordinates, the integral of the mean of the
 coordinates `0, …, m`, for `m ≤ n`, is that of the coordinate `0`. -/
@@ -146,7 +156,7 @@ theorem setIntegral_sampleMean_eq (hμ : ExchangeableLaw μ) (hint : Integrable 
       (hs.2 i ((Nat.lt_succ_iff.1 (Finset.mem_range.1 hi)).trans hmn))
   have hint' (i : ℕ) : Integrable (fun ω : ℕ → ℝ ↦ ω i) (μ.restrict s) :=
     (hμ.integrable_comp_eval (f := fun x ↦ x) hint i).restrict
-  simp only [sampleMean, integral_div, integral_finsetSum _ fun i _ ↦ hint' i,
+  simp only [sampleMean_def, integral_div, integral_finsetSum _ fun i _ ↦ hint' i,
     Finset.sum_congr rfl h, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
   push_cast
   field_simp

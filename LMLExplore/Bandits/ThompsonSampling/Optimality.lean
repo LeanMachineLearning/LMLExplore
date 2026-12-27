@@ -686,7 +686,7 @@ variable {α : Type*} [Fintype α] [Nonempty α] [DecidableEq α] [MeasurableSpa
 
 /-- **Number of pulls of Thompson sampling with the Jeffreys prior** [KKM13, proof of
 Theorem 2]. In a run of Thompson sampling with the Jeffreys priors of the families `ρ a` against
-the stochastic bandit `Environment.bandit ν`, let `i ≠ j` be arms and `c` a level with:
+the stochastic bandit `Environment.bandit ν`, let `i` and `j` be arms and `c` a level with:
 * the rewards of `i` dominated on `Set.univ` by the member of mean `μ < c` of `ρ i`, `c` a mean of
   `ρ i`, and the Jeffreys posterior of `ρ i` proper after some observations;
 * the arm `j` rarely underestimated at the level `c`.
@@ -695,7 +695,7 @@ Then for every `0 < β < d_i(μ, c)` there is a constant `C` such that for every
 theorem exists_lintegral_pullCount_le_log_div_add
     (h : IsAlgEnvSeq O A R (expFamilyTS ρ fun a ↦ (ρ a).jeffreysPrior id)
       (Environment.bandit ν) P)
-    {i j : α} (hij : i ≠ j) {μ c β : ℝ}
+    {i j : α} {μ c β : ℝ}
     (hνi : MGFDominatedOn id (ν i) id ((ρ i).expFamily id ((ρ i).natParam id μ)) univ)
     (hTi : ∀ c, ¬ (id : ℝ → ℝ) =ᵐ[ρ i] fun _ ↦ c) (hμ : μ ∈ (ρ i).expFamilyMeans id)
     (hci : c ∈ (ρ i).expFamilyMeans id) (hμc : μ < c)
@@ -706,7 +706,7 @@ theorem exists_lintegral_pullCount_le_log_div_add
   -- a rate `β' ∈ (β, d_i(μ, c))` leaves room for the term `ε log n`, with `ε = 1 / β - 1 / β'`
   obtain ⟨β', hββ', hβ'd⟩ := exists_between hβd
   have hβ' : 0 < β' := hβ.trans hββ'
-  obtain ⟨C₁, hC₁⟩ := exists_lintegral_pullCount_le_add_log h hij hνi hTi hμ hci hμc hprop hβ' hβ'd
+  obtain ⟨C₁, hC₁⟩ := exists_lintegral_pullCount_le_add_log h j hνi hTi hμ hci hμc hprop hβ' hβ'd
   obtain ⟨C₂, hC₂⟩ := hj (β⁻¹ - β'⁻¹) (sub_pos.2 (inv_strictAnti₀ hβ hββ'))
   have hε : 0 ≤ β⁻¹ - β'⁻¹ := (sub_pos.2 (inv_strictAnti₀ hβ hββ')).le
   refine ⟨1 + max C₂ 0 + max C₁ 0, fun n ↦ (hC₁ n).trans ?_⟩
@@ -744,14 +744,11 @@ theorem integral_pullCount_eventually_le
     (hc : ((ρ a).expFamilyDiv id (ν a)[id] (ν b)[id])⁻¹ < c) :
     ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ c * log n := by
   have hρa := Measure.not_ae_eq_const_of_mem_expFamilyMeans ha hba hab.ne
-  have hne : a ≠ b := by
-    rintro rfl
-    exact lt_irrefl _ hab
   refine integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv h.measurable_action ha hba hab
     ?_ hc
   have h_Ioo : ∀ᶠ m in 𝓝[<] (ν b)[id], m ∈ Ioo (ν a)[id] (ν b)[id] := Ioo_mem_nhdsLT hab
   filter_upwards [hb, h_Ioo] with m hbm ⟨ham, hmb⟩ β hβ hβd
-  exact exists_lintegral_pullCount_le_log_div_add h hne hνa hρa ha
+  exact exists_lintegral_pullCount_le_log_div_add h hνa hρa ha
     (Measure.Icc_subset_expFamilyMeans ha hba ⟨ham.le, hmb.le⟩) ham hpropa hβ hβd hbm
 
 end ExpFamilyTS

@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 public import Mathlib.Probability.Process.HittingTime
@@ -186,11 +186,10 @@ theorem isTestSupermartingale_infinitePi_of_tendsto [Countable 𝓧]
     (hQ₁ : ∀ x, Tendsto (fun i ↦ R i {x}) l (𝓝 (Q₁ {x}))) :
     IsTestSupermartingale M Filtration.piLT {Measure.infinitePi fun _ : ℕ ↦ Q₁} := by
   -- `Q₁` is in the effective null, by Fatou's lemma for sums
-  have hQ : Q₁ ∈ effectiveSet S₁ := by
-    refine mem_effectiveSet_of_measure_le_liminf (hR.mono fun i hi ↦
-      convexHull_subset_effectiveSet hi) fun s hs ↦ ?_
-    simpa [lintegral_indicator_one hs] using
-      lintegral_le_liminf_of_tendsto_measure_singleton hQ₁ (s.indicator 1)
+  have hQ : Q₁ ∈ effectiveSet S₁ :=
+    mem_effectiveSet_of_measure_le_liminf
+      (hR.mono fun i hi ↦ convexHull_subset_effectiveSet hi)
+      fun s _ ↦ measure_le_liminf_of_tendsto_measure_singleton hQ₁ s
   exact (isTestSupermartingale_sequentialNull_effectiveSet_of_iidNull hS₁ hpos hM).anti_set
     (singleton_subset_iff.2 (infinitePi_mem_sequentialNull fun _ ↦ .of_forall fun _ ↦
       (show Q₁ ∈ effectiveSet S₁ ∩ {P | IsProbabilityMeasure P} from ⟨hQ, inferInstance⟩)))

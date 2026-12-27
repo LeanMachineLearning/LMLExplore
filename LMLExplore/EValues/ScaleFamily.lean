@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import Mathlib.MeasureTheory.Group.Convolution
 public import Mathlib.Probability.Kernel.Disintegration.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Domination

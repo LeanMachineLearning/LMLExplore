@@ -11,9 +11,10 @@ public import LMLExplore.Identification.Task.Expert.Basic
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Bandits.ArrayModel.Stopping
 import LMLExplore.Data.ENat.Basic
-import LMLExplore.EValues.BipolarRate.Design.Round
+import LMLExplore.EValues.BipolarRate.Design.Table.Bet
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import TauCeti.Probability.Process.StoppedValue
 
 /-!
 # Experts from identification algorithms that attain `D*`
@@ -37,18 +38,18 @@ a design [DS26, Theorem 6.3]. For an answer `j` and a level `δ`, the run of `A 
 (`ProbabilityTheory.testBet`): `(1 - δ) / δ` on that event and `δ / (1 - δ)` off it, averaged over
 the randomized answer. It is an e-variable for the alternatives to `j`, at which `A δ` stops and
 answers `j` with probability at most `δ`. The bet on `m` such runs restarted on the entries not yet
-read, within the table of a design `n` (`ProbabilityTheory.restartBet`), with the seeds of the runs
-integrated out, is a function of the table of `n` with values in
+read, within the table of a design `n`, with the seeds of the runs integrated out
+(`ProbabilityTheory.restartTableBet`), is a function of the table of `n` with values in
 `[1/2, (1 + ((1 - δ) / δ) ^ m) / 2]` that does not depend on the model, and its logarithm is an
 expert of the answer `j`.
 
 At a model `θ` whose only correct answer is `j`, with `E_θ[τ] < ∞`, the stopped run reads at most
 `E_θ[τ]` observations in expectation, and its payoff has expected logarithm at least
-`kl(δ, 1 - δ) - 2 P_θ(τ > k) log ((1 - δ) / δ)`. For `k` and `m` large and designs proportional to
-the expected numbers of observations of the stopped run, the `m` restarted runs fit in the table of
-the design with high probability, and the values of these experts exceed every `t ≥ 0` with
-`t E_θ[τ] < kl(δ, 1 - δ)`. The hypothesis on the algorithms gives such levels `δ` for every
-`t < D*(θ, ¬i)`, since `kl(δ, 1 - δ) / log (1 / δ) → 1` as `δ → 0`.
+`kl(δ, 1 - δ) - 2 P_θ(τ > k) log ((1 - δ) / δ)`. For every `t ≥ 0` with
+`t E_θ[τ] < kl(δ, 1 - δ)` and `k` large, this exceeds `t` times the expected number of observations
+of the stopped run, and the value of one of these experts exceeds `t`
+(`ProbabilityTheory.exists_mul_lt_eintegral_log_restartTableBet`). The hypothesis on the algorithms
+gives such levels `δ` for every `t < D*(θ, ¬i)`, since `kl(δ, 1 - δ) / log (1 / δ) → 1` as `δ → 0`.
 
 ## Main statements
 
@@ -59,9 +60,9 @@ the design with high probability, and the values of these experts exceed every `
 
 ## Implementation notes
 
-[EVR26, Note 55] restarts the runs stopped at `τ`. The bound on the restarted rounds,
-`ProbabilityTheory.measureReal_not_restartShape_snd_le`, is for rounds that read a bounded number
-of observations, hence the runs stopped at `min τ k`, at the cost `2 P_θ(τ > k) log ((1 - δ) / δ)`.
+[EVR26, Note 55] restarts the runs stopped at `τ`. The bets on the tables of the designs
+(`LMLExplore.EValues.BipolarRate.Design.Table.Bet`) are for rounds that read a bounded number of
+observations, hence the runs stopped at `min τ k`, at the cost `2 P_θ(τ > k) log ((1 - δ) / δ)`.
 The levels are `δ = 1 / (r + 3)` for `r : ℕ`, so that the experts are countably many, and the zero
 experts `(j, 1, 0)` give the values below `0`. The algorithms run in LML's array model
 (`Bandits.ArrayModel`), which draws their actions from uniform seeds and needs a standard Borel
@@ -122,18 +123,25 @@ private noncomputable def roundBet (A : IdentAlg Unit α 𝓨 ℐ) (i : ℐ) (δ
     ProbSpace α 𝓨 → ℝ≥0∞ :=
   testBet δ (1 - δ) (stopAnswerProb A i k)
 
-/-- In the array model, the stopping time of `A` and its stopped history form a stopped
-variable. -/
-private lemma isStoppedVar_arrayStoppedHist (A : IdentAlg Unit α 𝓨 ℐ) :
-    IsStoppedVar A.alg (arrayStop A) (arrayStoppedHist A) := by
-  unfold arrayStop arrayStoppedHist
-  rw [IdentAlg.stoppedHist_def, IdentAlg.stoppingTime_def]
-  exact isStoppedVar_hittingAfter A.alg A.stopSet
+/-- The stopping time of `A` in the array model is a stopping time of the filtration of the run. -/
+private lemma isStoppingTime_arrayStop [Countable α] (A : IdentAlg Unit α 𝓨 ℐ) :
+    IsStoppingTime (runFiltration A.alg) (arrayStop A) := by
+  unfold arrayStop
+  rw [IdentAlg.stoppingTime_def]
+  exact (adapted_sigmaHistory_runFiltration A.alg).isStoppingTime_hittingAfter
+    A.measurableSet_stopSet
 
 /-- The stopping time of `A` in the array model is measurable. -/
 private lemma measurable_arrayStop [Countable α] : Measurable (arrayStop A) :=
-  A.measurable_stoppingTime (fun _ ↦ measurable_const) (measurable_action A.alg)
-    (measurable_reward A.alg)
+  (isStoppingTime_arrayStop A).measurable'
+
+/-- In the array model, the history of `A` at its stopping time is known at that time. -/
+private lemma measurable_arrayStoppedHist [Countable α] (A : IdentAlg Unit α 𝓨 ℐ) :
+    Measurable[(isStoppingTime_arrayStop A).measurableSpace] (arrayStoppedHist A) := by
+  unfold arrayStoppedHist
+  rw [IdentAlg.stoppedHist_def]
+  exact (adapted_sigmaHistory_runFiltration A.alg).measurable_stoppedValue
+    (isStoppingTime_arrayStop A)
 
 /-- The probability that the run has stopped by the time `k` and answers `i` is measurable. -/
 private lemma measurable_stopAnswerProb [Countable α] [MeasurableSingletonClass ℐ] :
@@ -149,15 +157,15 @@ private lemma stopAnswerProb_le_one (ω : ProbSpace α 𝓨) : stopAnswerProb A 
   exact Set.indicator_apply_le' (fun _ ↦ A.indicator_output_le_one i _) fun _ ↦ zero_le_one
 
 /-- The entries read by the run stopped at `min τ k` are determined by these entries. -/
-private lemma dependsOnBelow_stoppedShape :
+private lemma dependsOnBelow_stoppedShape [Countable α] :
     DependsOnBelow (stoppedShape A.alg (arrayStop A) k) (stoppedShape A.alg (arrayStop A) k) :=
-  (isStoppedVar_arrayStoppedHist A).dependsOnBelow_stoppedShape k
+  (isStoppingTime_arrayStop A).dependsOnBelow_stoppedShape k
 
 /-- The payoff of the run stopped at `min τ k` is determined by the entries that it reads. -/
-private lemma dependsOnBelow_roundBet :
+private lemma dependsOnBelow_roundBet [Countable α] [MeasurableSingletonClass ℐ] :
     DependsOnBelow (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) := by
-  have h := ((isStoppedVar_arrayStoppedHist A).comp
-    (A.stopSet.indicator fun h ↦ A.output h {i})).dependsOnBelow_indicator k
+  have h := (isStoppingTime_arrayStop A).dependsOnBelow_indicator
+    ((A.measurable_indicator_output i).comp (measurable_arrayStoppedHist A)) k
   refine dependsOnBelow_iff.2 fun ω ω' hag ↦ ?_
   have h' : stopAnswerProb A i k ω' = stopAnswerProb A i k ω := by
     rw [stopAnswerProb]
@@ -275,59 +283,12 @@ private lemma le_integral_truncLog_roundBet [Countable α] [MeasurableSingletonC
 /-! ### The experts of one algorithm -/
 
 /-- The expert of the answer `i` built from `m` runs of `A` stopped at `min τ k`, at the level `δ`,
-restarted within the table of the design `n`: the logarithm of the mean over the seeds of the bet
-on these runs, at the table completed by `x₀`. -/
+restarted within the table of the design `n`: the logarithm of the bet
+`ProbabilityTheory.restartTableBet` on these runs, a function of the table completed by `x₀`. -/
 private noncomputable def roundExpert (A : IdentAlg Unit α 𝓨 ℐ) (i : ℐ) (δ : ℝ) (k m : ℕ)
     (n : α → ℕ) (x₀ : ℕ → α → 𝓨) (y : (Σ a, Fin (n a)) → 𝓨) : ℝ :=
-  Real.log (∫⁻ u, restartBet (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) m n
-    (u, arrayOfTable n x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ (volume : Measure unitInterval)).toReal
-
-/-- The bet on `m` restarted runs stopped at `min τ k` lies in `[1/2, 1/2 + a ^ m / 2]`, with
-`a = (1 - δ) / δ` the larger payoff of a run. -/
-private lemma restartBet_roundBet_mem_Icc (hδ0 : 0 < δ) (hδ : δ ≤ 1 / 2) (m : ℕ) (n : α → ℕ)
-    (ω : ProbSpace α 𝓨) :
-    restartBet (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) m n ω ∈
-      Set.Icc 2⁻¹ (2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m) :=
-  ⟨inv_two_le_restartBet ω, restartBet_le (fun ω ↦ (roundBet_mem_Icc hδ0 hδ ω).2) ω⟩
-
-/-- The upper bound `1/2 + a ^ m / 2` of the bets on `m` restarted runs, with `a = (1 - δ) / δ`,
-is finite. -/
-private lemma restartBound_ne_top (δ : ℝ) (m : ℕ) :
-    2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m ≠ ∞ := by
-  simp [ENNReal.mul_ne_top]
-
-/-- A value `x` of `[1/2, B]`, with `B = 1/2 + a ^ m / 2` the upper bound of the bets on `m`
-restarted runs and `a = (1 - δ) / δ`, has `1/2 ≤ x.toReal`. -/
-private lemma inv_two_le_toReal_of_mem_Icc {m : ℕ} {x : ℝ≥0∞}
-    (hx : x ∈ Set.Icc 2⁻¹ (2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m)) :
-    (2⁻¹ : ℝ) ≤ x.toReal := by
-  simpa using ENNReal.toReal_mono (ne_top_of_le_ne_top (restartBound_ne_top δ m) hx.2) hx.1
-
-/-- A value `x` of `[1/2, B]`, with `B = 1/2 + a ^ m / 2` the upper bound of the bets on `m`
-restarted runs and `a = (1 - δ) / δ`, has its real logarithm in `[log (1/2), log B]`. -/
-private lemma log_toReal_mem_Icc_of_mem_Icc {m : ℕ} {x : ℝ≥0∞}
-    (hx : x ∈ Set.Icc 2⁻¹ (2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m)) :
-    Real.log x.toReal ∈ Set.Icc (Real.log 2⁻¹)
-      (Real.log (2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m).toReal) := by
-  have h := inv_two_le_toReal_of_mem_Icc hx
-  exact ⟨Real.log_le_log (by norm_num) h,
-    Real.log_le_log (by linarith) (ENNReal.toReal_mono (restartBound_ne_top δ m) hx.2)⟩
-
-/-- The mean over the seeds of the bet on `m` restarted runs stopped at `min τ k` lies in
-`[1/2, 1/2 + a ^ m / 2]`, with `a = (1 - δ) / δ` the larger payoff of a run. -/
-private lemma lintegral_restartBet_mem_Icc (hδ0 : 0 < δ) (hδ : δ ≤ 1 / 2) (m : ℕ) (n : α → ℕ)
-    (x₀ : ℕ → α → 𝓨) (y : (Σ a, Fin (n a)) → 𝓨) :
-    ∫⁻ u, restartBet (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) m n
-        (u, arrayOfTable n x₀ y) ∂Measure.infinitePi (fun _ : ℕ ↦ (volume : Measure unitInterval))
-      ∈ Set.Icc 2⁻¹ (2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m) := by
-  constructor
-  · calc (2⁻¹ : ℝ≥0∞)
-    _ = ∫⁻ _u, 2⁻¹ ∂Measure.infinitePi fun _ : ℕ ↦ (volume : Measure unitInterval) := by simp
-    _ ≤ _ := lintegral_mono fun u ↦ (restartBet_roundBet_mem_Icc hδ0 hδ m n _).1
-  · calc _ ≤ ∫⁻ _u, 2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m
-          ∂Measure.infinitePi fun _ : ℕ ↦ (volume : Measure unitInterval) :=
-          lintegral_mono fun u ↦ (restartBet_roundBet_mem_Icc hδ0 hδ m n _).2
-    _ = _ := by simp
+  (ENNReal.log (restartTableBet (volume : Measure unitInterval) (stoppedShape A.alg (arrayStop A) k)
+    (roundBet A i δ k) m n x₀ y)).toReal
 
 /-- **The experts of one algorithm.** If `A` is `δ`-correct when it stops, with `δ ∈ (0, 1/2)`,
 then for every design `n ≠ 0` the logarithm of the bet on `m` restarted runs of `A` stopped at
@@ -336,95 +297,16 @@ private lemma isExpert_roundExpert [Fintype α] [MeasurableSingletonClass ℐ]
     (hA : task.IsDeltaCorrectOnStop A δ) (hδ0 : 0 < δ) (hδ : δ < 1 / 2) {m : ℕ} {n : α → ℕ}
     (hn : n ≠ 0) (x₀ : ℕ → α → 𝓨) :
     task.IsExpert i n (roundExpert A i δ k m n x₀) := by
-  set Pu := Measure.infinitePi fun _ : ℕ ↦ (volume : Measure unitInterval)
-  set R := restartBet (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) m n
-  set B := 2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m
-  have hB : B ≠ ∞ := restartBound_ne_top δ m
-  have hσm := measurable_stoppedShape A.alg (measurable_arrayStop (A := A)) k
-  have hRm : Measurable R := measurable_restartBet hσm measurable_stopAnswerProb.testBet
-  have hX (y : (Σ a, Fin (n a)) → 𝓨) := lintegral_restartBet_mem_Icc (A := A) (i := i) (k := k)
-    hδ0 hδ.le m n x₀ y
-  have hXtop (y : (Σ a, Fin (n a)) → 𝓨) : ∫⁻ u, R (u, arrayOfTable n x₀ y) ∂Pu ≠ ∞ :=
-    ne_top_of_le_ne_top hB (hX y).2
-  refine ⟨hn, (hRm.lintegral_prodMk_arrayOfTable Pu n x₀).ennreal_toReal.log,
-    ⟨max |Real.log 2⁻¹| |Real.log B.toReal|, fun y ↦ ?_⟩, fun θ' hθ' ↦ ?_⟩
-  · rw [roundExpert]
-    exact abs_le_max_abs_abs (log_toReal_mem_Icc_of_mem_Icc (hX y)).1
-      (log_toReal_mem_Icc_of_mem_Icc (hX y)).2
   -- the bet on the table is an e-variable for the alternatives to `i`
-  calc ∫⁻ y, ENNReal.ofReal (Real.exp (roundExpert A i δ k m n x₀ y))
-      ∂designLaw (fun a ↦ task.ν θ' a) n
-  _ = ∫⁻ y, ∫⁻ u, R (u, arrayOfTable n x₀ y) ∂Pu ∂designLaw (fun a ↦ task.ν θ' a) n := by
-    refine lintegral_congr fun y ↦ ?_
-    rw [roundExpert, Real.exp_log (by linarith [inv_two_le_toReal_of_mem_Icc (hX y)]),
-      ENNReal.ofReal_toReal (hXtop y)]
-  _ = ∫⁻ ω, R ω ∂arrayLaw volume (fun a ↦ task.ν θ' a) :=
-    (lintegral_arrayLaw_eq_lintegral_designLaw _ _ x₀ hRm
-      (restartBet_congr dependsOnBelow_stoppedShape dependsOnBelow_roundBet)).symm
-  _ ≤ 1 := lintegral_restartBet_le_one _ _ hσm dependsOnBelow_stoppedShape
-    measurable_stopAnswerProb.testBet dependsOnBelow_roundBet
-    (lintegral_roundBet_le_one hA hδ0 hδ hθ') m n
-
-/-- **The value of the experts of one algorithm.** At an admissible model `θ` whose only correct
-answer is `i`, at which `A` stops almost surely, the expert built from `m` restarted runs of `A`
-stopped at `min τ k`, with `A` `δ`-correct when it stops and `δ ∈ (0, 1/2)`, has mean at least
-`m (kl(δ, 1 - δ) - 2 P(τ > k) c) - log 2 - m c P(the runs do not fit in the table of n)` under the
-law of the table of `n` at `θ`, with `c = log ((1 - δ) / δ)`. -/
-private lemma le_integral_roundExpert [Fintype α] [MeasurableSingletonClass ℐ]
-    (hA : task.IsDeltaCorrectOnStop A δ) (hδ0 : 0 < δ) (hδ : δ < 1 / 2) (hθ : θ ∈ task.M)
-    (hi : task.correct θ = {i}) (hstop : StopsAS A (Environment.bandit (task.ν θ))) (m : ℕ)
-    (n : α → ℕ) (x₀ : ℕ → α → 𝓨) :
-    m * (InformationTheory.klBerReal δ (1 - δ) - 2 * (arrayMeasure (task.ν θ)).real
-        {ω | (k : WithTop ℕ) < arrayStop A ω} * Real.log ((1 - δ) / δ)) - Real.log 2 -
-      m * Real.log ((1 - δ) / δ) * (arrayMeasure (task.ν θ)).real
-        {ω | ¬ (restartShape (stoppedShape A.alg (arrayStop A) k) m ω).2 ≤ n} ≤
-      ∫ y, roundExpert A i δ k m n x₀ y ∂designLaw (fun a ↦ task.ν θ a) n := by
-  set P := arrayMeasure (task.ν θ)
-  set c := Real.log ((1 - δ) / δ)
-  set V := roundBet A i δ k
-  set R := restartBet (stoppedShape A.alg (arrayStop A) k) V m n
-  set B := 2⁻¹ + 2⁻¹ * ENNReal.ofReal ((1 - δ) / δ) ^ m
-  have h1δ : 0 < 1 - δ := by linarith
-  have hB : B ≠ ∞ := restartBound_ne_top δ m
-  have hσm := measurable_stoppedShape A.alg (measurable_arrayStop (A := A)) k
-  have hVm : Measurable V := measurable_stopAnswerProb.testBet
-  have hV (ω : ProbSpace α 𝓨) := roundBet_mem_Icc (A := A) (i := i) (k := k) hδ0 hδ.le ω
-  have hR (ω : ProbSpace α 𝓨) : R ω ∈ Set.Icc 2⁻¹ B :=
-    restartBet_roundBet_mem_Icc hδ0 hδ.le m n ω
-  have hRtop (ω : ProbSpace α 𝓨) : R ω ≠ ∞ := ne_top_of_le_ne_top hB (hR ω).2
-  -- the expected logarithm of the bet on the restarted runs
-  have hc0 : 0 ≤ c := Real.log_nonneg ((one_le_div hδ0).2 (by linarith))
-  have hc : max |Real.log (δ / (1 - δ))| |c| = c := by
-    rw [← inv_div, Real.log_inv, abs_neg, max_self]
-    exact abs_of_nonneg hc0
-  have hle := le_eintegral_log_restartBet volume (fun a ↦ task.ν θ a) hσm
-    dependsOnBelow_stoppedShape hVm (div_pos hδ0 h1δ) (fun ω ↦ (hV ω).1) c m n
-  rw [hc, ← arrayMeasure_eq_arrayLaw] at hle
-  -- it is the integral of a bounded real function
-  have hlog : Integrable (fun ω ↦ Real.log (R ω).toReal) P :=
-    Integrable.of_mem_Icc (Real.log 2⁻¹) (Real.log B.toReal)
-      (measurable_restartBet hσm hVm).ennreal_toReal.log.aemeasurable
-      (ae_of_all _ fun ω ↦ log_toReal_mem_Icc_of_mem_Icc (hR ω))
-  have heq : ∫ᵉ ω, ENNReal.log (R ω) ∂P = ((∫ ω, Real.log (R ω).toReal ∂P : ℝ) : EReal) := by
-    rw [← eintegral_eq_integral hlog]
-    exact eintegral_congr fun ω ↦ ENNReal.log_pos_real
-      ((ENNReal.inv_pos.2 ENNReal.ofNat_ne_top).trans_le (hR ω).1).ne' (hRtop ω)
-  rw [heq, EReal.coe_le_coe_iff] at hle
-  -- Jensen's inequality over the seeds
-  have hJ := integral_log_le_integral_log_lintegral_arrayOfTable volume (fun a ↦ task.ν θ a) x₀
-    (measurable_restartBet hσm hVm) (restartBet_congr dependsOnBelow_stoppedShape
-      dependsOnBelow_roundBet) (b := 2⁻¹) (B := B.toReal) (by norm_num)
-    (fun ω ↦ by simpa [ENNReal.ofReal_inv_of_pos] using (hR ω).1)
-    (fun ω ↦ by rw [ENNReal.ofReal_toReal hB]; exact (hR ω).2)
-  rw [← arrayMeasure_eq_arrayLaw] at hJ
-  have hL := le_integral_truncLog_roundBet (k := k) hA hδ0 hδ hθ hi hstop
-  -- `m` times the bound on one run, the bound on the restarted runs, then Jensen's inequality
-  simp only [roundExpert]
-  calc _ ≤ m * ∫ ω, truncLog c (V ω) ∂P - Real.log 2 -
-        m * c * P.real {ω | ¬ (restartShape (stoppedShape A.alg (arrayStop A) k) m ω).2 ≤ n} :=
-      sub_le_sub_right (sub_le_sub_right (mul_le_mul_of_nonneg_left hL (Nat.cast_nonneg m)) _) _
-  _ ≤ ∫ ω, Real.log (R ω).toReal ∂P := hle
-  _ ≤ _ := hJ
+  have hX := isEVar_restartTableBet volume (task.isProbabilityMeasure_of_mem_image (task.alt i))
+    (measurable_stoppedShape A.alg (measurable_arrayStop (A := A)) k) dependsOnBelow_stoppedShape
+    measurable_stopAnswerProb.testBet (dependsOnBelow_roundBet (i := i) (δ := δ))
+    (by
+      rintro _ ⟨θ', hθ', rfl⟩
+      exact lintegral_roundBet_le_one hA hδ0 hδ hθ') m n x₀
+  -- and `roundExpert` is its logarithm, by definition
+  exact isExpert_toReal_log hn hX (by simp) (by simp [ENNReal.mul_ne_top])
+    inv_two_le_restartTableBet (restartTableBet_le fun ω ↦ (roundBet_mem_Icc hδ0 hδ.le ω).2)
 
 /-- The expected numbers of observations of each arm read by the run stopped at `min τ k` sum to
 at most `E_θ[τ]`, if `E_θ[τ] < ∞`. -/
@@ -460,88 +342,44 @@ private lemma exists_lt_expertValue_roundExpert [Fintype α] [MeasurableSingleto
       InformationTheory.klBerReal δ (1 - δ)) :
     ∃ (k m : ℕ) (n : α → ℕ), n ≠ 0 ∧ t < task.expertValue n (roundExpert A i δ k m n x₀) θ := by
   set P := arrayMeasure (task.ν θ)
-  set E := expectedStoppingTime A (Environment.bandit (task.ν θ))
-  set T := E.toReal
   set c := Real.log ((1 - δ) / δ)
-  set κ := InformationTheory.klBerReal δ (1 - δ)
-  set N : ℝ := (Fintype.card α : ℝ)
-  set Δ := κ - t * T with hΔ_def
-  have hT0 : 0 ≤ T := ENNReal.toReal_nonneg
-  have hc : 0 < c := Real.log_pos ((one_lt_div hδ0).2 (by linarith))
-  have hN : 0 ≤ N := Nat.cast_nonneg _
-  have hΔ : 0 < Δ := sub_pos.2 htT
   have hτm := measurable_arrayStop (A := A)
-  have hPT : ∫⁻ ω, ENat.toENNReal (arrayStop A ω) ∂P = E :=
-    IdentAlg.lintegral_stoppingTime_eq_expectedStoppingTime
-      (LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit A.alg _)
-  -- Step 1: a time `k` with `2 c P(τ > k) < Δ / 3`: the tail probabilities of `τ` sum to `E[τ]`
-  have h_tail : Tendsto (fun k : ℕ ↦ P {ω | (k : WithTop ℕ) < arrayStop A ω}) atTop (𝓝 0) :=
-    ENNReal.tendsto_atTop_zero_of_tsum_ne_top
-      (((lintegral_toENNReal_eq_tsum_measure_lt hτm.aemeasurable).symm.trans hPT).trans_ne hT)
-  obtain ⟨k, hk⟩ := (h_tail.eventually (gt_mem_nhds (ENNReal.ofReal_pos.2
-    (by positivity : 0 < Δ / (6 * c))))).exists
-  have hk' : 2 * c * P.real {ω | (k : WithTop ℕ) < arrayStop A ω} < Δ / 3 := by
-    have h := (ENNReal.toReal_lt_toReal (measure_ne_top _ _) ENNReal.ofReal_ne_top).2 hk
-    rw [ENNReal.toReal_ofReal (by positivity), ← measureReal_def] at h
-    calc 2 * c * P.real {ω | (k : WithTop ℕ) < arrayStop A ω}
-    _ < 2 * c * (Δ / (6 * c)) := by gcongr
-    _ = Δ / 3 := by field_simp; ring
-  -- Step 2: the margin `ε` of the design and the number `m` of runs
-  set ε : ℝ := Δ / (3 * (t * N + 1)) with hε_def
-  have hε : 0 < ε := by positivity
-  have htε : t * ε * N ≤ Δ / 3 := by
-    have h : t * ε * N = Δ / 3 * (t * N / (t * N + 1)) := by rw [hε_def]; field_simp
-    rw [h]
-    exact mul_le_of_le_one_right (by positivity) ((div_le_one (by positivity)).2 (by linarith))
-  obtain ⟨m, hm⟩ := exists_nat_gt (3 * (Real.log 2 + c * N * k ^ 2 / ε ^ 2 + t * N) / Δ)
-  rw [div_lt_iff₀ hΔ] at hm
-  have hmr : (0 : ℝ) < m := lt_of_le_of_lt (by positivity) ((div_lt_iff₀ hΔ).2 hm)
-  -- Step 3: the design proportional to the expected numbers of observations of the stopped run
-  set σ := stoppedShape A.alg (arrayStop A) k
-  have hσm : Measurable σ := measurable_stoppedShape A.alg hτm k
-  set x : α → ℝ := fun a ↦ ∫ ω, ((σ ω).2 a : ℝ) ∂P
-  set n : α → ℕ := fun a ↦ ⌈(m : ℝ) * (x a + ε)⌉₊
-  have hx0 (a : α) : 0 ≤ x a := integral_nonneg fun ω ↦ Nat.cast_nonneg _
-  have hn0 : n ≠ 0 := fun h ↦ by
-    have h1 := Nat.le_ceil ((m : ℝ) * (x (Classical.arbitrary α) + ε))
-    rw [show ⌈(m : ℝ) * (x (Classical.arbitrary α) + ε)⌉₊ = 0 from congr_fun h _,
-      Nat.cast_zero] at h1
-    nlinarith [hx0 (Classical.arbitrary α)]
-  have hsum : ∑ a, x a ≤ T := sum_integral_stoppedShape_le hT
-  have hnsum : ((∑ a, n a : ℕ) : ℝ) ≤ m * T + m * ε * N + N := by
-    calc ((∑ a, n a : ℕ) : ℝ) = ∑ a, (n a : ℝ) := Nat.cast_sum _ _
-    _ ≤ ∑ a, ((m : ℝ) * (x a + ε) + 1) := Finset.sum_le_sum fun a _ ↦
-      (Nat.ceil_lt_add_one (mul_nonneg hmr.le (add_nonneg (hx0 a) hε.le))).le
-    _ = m * ∑ a, x a + m * ε * N + N := by
-      simp only [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ,
-        nsmul_eq_mul, mul_one, N]
-      ring
-    _ ≤ m * T + m * ε * N + N := by gcongr
-  -- Step 4: the `m` restarted runs fit in the table of `n` with probability at least
-  -- `1 - N k² / (m ε²)`
-  have hfit := measureReal_not_restartShape_snd_le volume (fun a ↦ task.ν θ a) hσm
-    dependsOnBelow_stoppedShape (fun ω a ↦ stoppedShape_snd_le A.alg _ k ω a)
-    (Nat.cast_pos.1 hmr) hε (n := n) fun a _ ↦ by
-      rw [← arrayMeasure_eq_arrayLaw]
-      exact Nat.le_ceil _
-  rw [← arrayMeasure_eq_arrayLaw] at hfit
-  have hfit' : m * c * P.real {ω | ¬ (restartShape σ m ω).2 ≤ n} ≤ c * N * k ^ 2 / ε ^ 2 := by
-    calc m * c * P.real {ω | ¬ (restartShape σ m ω).2 ≤ n}
-    _ ≤ m * c * (N * k ^ 2 / (m * ε ^ 2)) := by gcongr
-    _ = c * N * k ^ 2 / ε ^ 2 := by field_simp
-  -- Step 5: the value of the expert exceeds `t`
-  have hval := le_integral_roundExpert (k := k) hA hδ0 hδ hθ hi
-    (StopsAS.of_expectedStoppingTime_ne_top hT) m n x₀
-  refine ⟨k, m, n, hn0, ?_⟩
-  rw [expertValue_def, lt_div_iff₀ (by exact_mod_cast Fintype.sum_pos (pos_iff_ne_zero.2 hn0))]
-  have h2 : m * (2 * (arrayMeasure (task.ν θ)).real {ω | (k : WithTop ℕ) < arrayStop A ω} * c) ≤
-      m * (Δ / 3) := by
-    gcongr
+  -- Step 1: a time `k` with `2 P(τ > k) c < kl(δ, 1 - δ) - t E[τ]`: the tail probabilities of `τ`
+  -- sum to `E[τ]`
+  have h_tail : Tendsto (fun k : ℕ ↦ 2 * P.real {ω | (k : WithTop ℕ) < arrayStop A ω} * c) atTop
+      (𝓝 0) := by
+    have hPT : ∫⁻ ω, ENat.toENNReal (arrayStop A ω) ∂P ≠ ∞ :=
+      (IdentAlg.lintegral_stoppingTime_eq_expectedStoppingTime
+        (LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit A.alg _)).trans_ne hT
+    rw [lintegral_toENNReal_eq_tsum_measure_lt hτm.aemeasurable] at hPT
+    have h := (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp
+      (ENNReal.tendsto_atTop_zero_of_tsum_ne_top hPT)
+    simpa [measureReal_def] using (h.const_mul 2).mul_const c
+  obtain ⟨k, hk⟩ := (h_tail.eventually (gt_mem_nhds (sub_pos.2 htT))).exists
+  -- Step 2: the expected logarithm of the payoff of the run stopped at `min τ k` is greater than
+  -- `t` times its expected number of observations
+  have hV : t * ∑ a, ∫ ω, ((stoppedShape A.alg (arrayStop A) k ω).2 a : ℝ) ∂P <
+      ∫ ω, truncLog c (roundBet A i δ k ω) ∂P := by
+    have h1 := mul_le_mul_of_nonneg_left (sum_integral_stoppedShape_le (k := k) hT) ht
+    have h2 := le_integral_truncLog_roundBet (k := k) hA hδ0 hδ hθ hi
+      (StopsAS.of_expectedStoppingTime_ne_top hT)
     linarith
-  have h3 : t * ((∑ a, n a : ℕ) : ℝ) ≤ t * (m * T + m * ε * N + N) := by gcongr
-  have h4 : m * (t * ε * N) ≤ m * (Δ / 3) := by gcongr
-  have h5 : m * Δ = m * κ - m * (t * T) := by rw [hΔ_def]; ring
-  linarith
+  -- Step 3: so is the expected logarithm of the bet on `m` restarted runs in the table of a design
+  simp only [P, arrayMeasure_eq_arrayLaw] at hV
+  have hVm : Measurable (roundBet A i δ k) := measurable_stopAnswerProb.testBet
+  have hσm := measurable_stoppedShape A.alg hτm k
+  obtain ⟨m, n, hn, h⟩ := exists_mul_lt_eintegral_log_restartTableBet volume (fun a ↦ task.ν θ a)
+    hσm dependsOnBelow_stoppedShape hVm dependsOnBelow_roundBet
+    (fun ω a ↦ stoppedShape_snd_le A.alg _ k ω a) (div_pos hδ0 (by linarith : 0 < 1 - δ))
+    (fun ω ↦ (roundBet_mem_Icc hδ0 hδ.le ω).1) c hV x₀
+  refine ⟨k, m, n, hn, ?_⟩
+  rw [expertValue_def, lt_div_iff₀ (by exact_mod_cast Fintype.sum_pos (pos_iff_ne_zero.2 hn))]
+  -- this bet is bounded, so its expected logarithm is the integral of a real function
+  rw [eintegral_eq_integral_toReal (measurable_restartTableBet hσm hVm).ennreal_log.aemeasurable
+    (ne_bot_of_gt h) (eintegral_lt_top_of_le (ae_of_all _ fun y ↦
+      ENNReal.log_monotone (restartTableBet_le (fun ω ↦ (roundBet_mem_Icc hδ0 hδ.le ω).2) y))
+      (by simp [ENNReal.mul_ne_top])).ne, EReal.coe_lt_coe_iff] at h
+  simpa only [roundExpert] using h
 
 end Round
 

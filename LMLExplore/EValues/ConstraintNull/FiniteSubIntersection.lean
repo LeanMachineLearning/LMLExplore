@@ -10,6 +10,7 @@ public import LMLExplore.EValues.ConstraintNull.Finitary.Basic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.MeasureTheory.Measure.Tight
 import LMLExplore.EValues.ConstraintNull.Admissible
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Measure.LowerSemicontinuousLintegral
 import Mathlib.MeasureTheory.Measure.Prokhorov
 
@@ -209,8 +210,7 @@ theorem IsEVar.exists_monotone_tendsto_isEVar_constraintNull_image
       (hh.inf upperSemicontinuous_const) (ENNReal.natCast_ne_top k) (fun x ↦ min_le_right _ _)
       fun μ hμ ↦ ((hE.min_const k).lintegral_le_one hμ).trans_lt (hu1 k).1] with F hF
     refine ⟨(hE.measurable.min measurable_const).div_const _, fun μ hμ ↦ ?_⟩
-    simp_rw [div_eq_mul_inv]
-    rw [lintegral_mul_const _ (hE.measurable.min measurable_const), ← div_eq_mul_inv]
+    rw [lintegral_div_const _ (zero_lt_one.trans (hu1 k).1).ne']
     exact ENNReal.div_le_of_le_mul (by rw [one_mul]; exact (hF μ hμ).le)
   choose F hF using fun k ↦ eventually_atTop.1 (hev k)
   refine ⟨fun k ↦ (Finset.range (k + 1)).sup F, fun k x ↦ min (h x) k / u k,

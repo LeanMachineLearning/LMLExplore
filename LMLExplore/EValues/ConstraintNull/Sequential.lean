@@ -233,7 +233,7 @@ theorem sequentialConstraintNull_subset_sequentialNull [StandardBorelSpace 𝓧]
   have h : ∀ f ∈ Φ, ∀ᵐ ω ∂P, Integrable f (κ ω) ∧ ∫ x, f x ∂(κ ω) ≤ 0 := by
     intro f hf
     have hint := integrable_of_mem_sequentialConstraintNull hP hf k
-    filter_upwards [hκ.ae_integrable_id (ℱ.le k) (hΦ f hf).stronglyMeasurable hint,
+    filter_upwards [hκ.ae_integrable_id (hΦ f hf).stronglyMeasurable hint,
       hκ.condExp_id_ae_eq_integral (ℱ.le k) (hΦ f hf).stronglyMeasurable hint,
       condExp_nonpos_of_forall_setIntegral_nonpos (ℱ.le k) hint fun s hs ↦
         setIntegral_nonpos_of_mem_sequentialConstraintNull hP hf hs] with ω h₁ h₂ h₃

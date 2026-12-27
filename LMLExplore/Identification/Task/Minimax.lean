@@ -5,11 +5,10 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Basic.ENNReal.BigOperators
 public import LMLExplore.Identification.Task.TransportationCost
-public import LMLExplore.Topology.Sion
 public import Mathlib.Geometry.Convex.ConvexSpace.Defs
 import LMLExplore.Geometry.Convex.ConvexSpace.Defs
+import LMLExplore.Topology.Sion
 
 /-!
 # The pure exploration game in minimax form
@@ -30,12 +29,10 @@ learners, and in which the lower bound of tasks with multiple correct answers us
 distribution `q` on the alternatives with `E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))] < c` for all arms `a`,
 for each `c > D(θ, ¬i)`, makes all the arms uninformative at once.
 
-The divergences are `ℝ≥0∞`-valued, and no finiteness is assumed. The proof applies von Neumann's
-minimax theorem on the simplex (`LMLExplore.iSup_simplex_iInf_ofReal_dotProduct`) to the
-alternatives at finite divergence from `θ` on every arm, which have the same value
-(`IdentTask.answerValue_restrict_setOf_klDiv_ne_top`, in
-`LMLExplore/Identification/Task/TransportationCost.lean`): an allocation with positive entries
-pays an infinite cost against every other alternative.
+The divergences are `ℝ≥0∞`-valued, and no finiteness is assumed. The proof applies the minimax
+theorem for finitely many convex-like costs in `[0, ∞]`
+(`LMLExplore.iSup_simplex_iInf_sum_ofReal_mul_of_convexLike`) to the distributions `q` on `¬i`, of
+costs `E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))]`, which are affine in `q`.
 
 ## Main statements
 
@@ -129,49 +126,6 @@ lemma answerValue_le_iSup_sum_klDiv {q : StdSimplex ℝ Θ} (hq : ↑q.weights.s
   simpa using task.card_mul_answerValue_le_iSup_sum_sum_klDiv (S := {()}) (q := fun _ ↦ q)
     (by simpa using hq)
 
-/-- The minimax inequality `inf_q max_a E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))] ≤ D(θ, ¬i)` when all the
-alternatives to `i` are at finite divergence from `θ` on every arm: von Neumann's minimax theorem
-on the simplex, for the convex set of the vectors `(E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))])_a`. -/
-private lemma iInf_iSup_sum_klDiv_le_of_ne_top [Nonempty α]
-    (hfin : ∀ θ' ∈ task.alt i, ∀ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞) :
-    ⨅ (q : StdSimplex ℝ Θ) (_ : ↑q.weights.support ⊆ task.alt i),
-      ⨆ a, (q.weights.sum fun θ' r ↦ ENNReal.ofReal r * klDiv (task.ν θ a) (task.ν θ' a)) ≤
-      task.answerValue θ i := by
-  classical
-  -- The vectors of divergences of the alternatives, and the convex set of their mixtures.
-  set p : Θ → α → ℝ := fun θ' a ↦ (klDiv (task.ν θ a) (task.ν θ' a)).toReal
-  set Q : Set (Θ →₀ ℝ) :=
-    {q | 0 ≤ q ∧ ↑q.support ⊆ task.alt i ∧ q.sum (fun _ r ↦ r) = 1}
-  set Y := Finsupp.linearCombination ℝ p '' Q
-  have hmix {q : Θ →₀ ℝ} (hq : q ∈ Q) (a : α) :
-      ENNReal.ofReal (Finsupp.linearCombination ℝ p q a) =
-        q.sum fun θ' r ↦ ENNReal.ofReal r * klDiv (task.ν θ a) (task.ν θ' a) := by
-    rw [Finsupp.linearCombination_apply, Finsupp.sum, Finset.sum_apply, Finsupp.sum]
-    simp_rw [Pi.smul_apply, smul_eq_mul]
-    exact ENNReal.ofReal_sum_mul_toReal (fun θ' _ ↦ hq.1 θ') fun θ' hθ' ↦ hfin θ' (hq.2.1 hθ') a
-  have hsingle (θ' : Θ) (hθ' : θ' ∈ task.alt i) : p θ' ∈ Y := by
-    refine ⟨Finsupp.single θ' 1, ⟨Finsupp.single_nonneg.2 zero_le_one, ?_, ?_⟩, ?_⟩
-    · exact (Finset.coe_subset.2 Finsupp.support_single_subset).trans (by simpa using hθ')
-    · exact Finsupp.sum_single_index rfl
-    · simp
-  calc ⨅ (q : StdSimplex ℝ Θ) (_ : ↑q.weights.support ⊆ task.alt i),
-        ⨆ a, (q.weights.sum fun θ' r ↦ ENNReal.ofReal r * klDiv (task.ν θ a) (task.ν θ' a))
-      ≤ ⨅ y ∈ Y, ⨆ a, ENNReal.ofReal (y a) := by
-        refine le_iInf₂ fun y ⟨q, hq, hy⟩ ↦ ?_
-        subst hy
-        exact iInf₂_le_of_le ⟨q, hq.1, hq.2.2⟩ hq.2.1 (by simp_rw [hmix hq]; rfl)
-    _ = ⨆ w ∈ simplex α, ⨅ y ∈ Y, ENNReal.ofReal (w ⬝ᵥ y) :=
-        (iSup_simplex_iInf_ofReal_dotProduct
-          ((convex_setOf_nonneg_support_subset_sum_eq_one _).linear_image _)).symm
-    _ ≤ task.answerValue θ i := by
-        rw [answerValue_def]
-        refine iSup₂_mono fun w hw ↦ ?_
-        rw [altCost_def]
-        refine le_iInf₂ fun θ' hθ' ↦ iInf₂_le_of_le _ (hsingle θ' hθ') ?_
-        rw [dotProduct, cost_def]
-        exact (ENNReal.ofReal_sum_mul_toReal (fun a _ ↦ (mem_simplex_iff.1 hw).1 a)
-          fun a _ ↦ hfin θ' hθ' a).le
-
 /-- **The pure exploration game in minimax form** [DK19, Lemma 2]. The value `D(θ, ¬i)` of the
 answer `i` at the model `θ` is `inf_q max_a E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))]`, where `q` ranges over
 the finitely supported probability distributions on the alternatives to `i`: the allocation player
@@ -181,17 +135,22 @@ theorem answerValue_eq_iInf_iSup_sum_klDiv [Nonempty α] (θ : Θ) (i : ℐ) :
     task.answerValue θ i = ⨅ (q : StdSimplex ℝ Θ) (_ : ↑q.weights.support ⊆ task.alt i),
       ⨆ a, q.weights.sum fun θ' r ↦ ENNReal.ofReal r * klDiv (task.ν θ a) (task.ν θ' a) := by
   refine le_antisymm (le_iInf₂ fun q hq ↦ task.answerValue_le_iSup_sum_klDiv hq) ?_
-  set S := {θ' | ∀ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞}
-  calc _ ≤ ⨅ (q : StdSimplex ℝ Θ) (_ : ↑q.weights.support ⊆ (task.restrict S).alt i),
-        ⨆ a, q.weights.sum fun θ' r ↦
-          ENNReal.ofReal r * klDiv ((task.restrict S).ν θ a) ((task.restrict S).ν θ' a) := by
-        rw [alt_restrict, ν_restrict]
-        exact biInf_mono fun q hq ↦ hq.trans Set.inter_subset_left
-    _ ≤ (task.restrict S).answerValue θ i := by
-        refine (task.restrict S).iInf_iSup_sum_klDiv_le_of_ne_top fun θ' hθ' ↦ ?_
-        rw [alt_restrict] at hθ'
-        simpa only [ν_restrict, S, Set.mem_ofPred_eq] using hθ'.2
-    _ = task.answerValue θ i := task.answerValue_restrict_setOf_klDiv_ne_top θ i
+  rw [answerValue_def]
+  refine (iSup_simplex_iInf_sum_ofReal_mul_of_convexLike
+    (T := {q : StdSimplex ℝ Θ | ↑q.weights.support ⊆ task.alt i})
+    (k := fun q a ↦ q.weights.sum fun θ' r ↦ ENNReal.ofReal r * klDiv (task.ν θ a) (task.ν θ' a))
+    fun q₁ hq₁ q₂ hq₂ s t hst ↦ ?_).ge.trans (iSup₂_mono fun w _ ↦ ?_)
+  · -- The expected divergences are affine in the distribution.
+    have hst' : (s + t : ℝ) = 1 := by exact_mod_cast hst
+    refine ⟨convexCombPair (s : ℝ) t s.coe_nonneg t.coe_nonneg hst' q₁ q₂,
+      (StdSimplex.support_weights_convexCombPair_subset _ _ _ _ hst' q₁ q₂).trans
+        (Set.union_subset hq₁ hq₂), fun a ↦ ?_⟩
+    rw [StdSimplex.weights_convexCombPair_sum_ofReal_mul, ENNReal.ofReal_coe_nnreal,
+      ENNReal.ofReal_coe_nnreal]
+  · -- An alternative is a distribution with one atom.
+    rw [altCost_def]
+    exact le_iInf₂ fun θ' hθ' ↦ iInf₂_le_of_le (StdSimplex.single θ') (by simpa using hθ')
+      (by simp [cost_def])
 
 /-- For `c > D(θ, ¬i)`, some finitely supported distribution `q` on the alternatives to `i`
 satisfies `E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))] < c` for every arm `a`. -/

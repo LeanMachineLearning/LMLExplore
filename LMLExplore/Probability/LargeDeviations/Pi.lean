@@ -8,6 +8,7 @@ module
 public import LMLExplore.MeasureTheory.Constructions.Pi
 public import LMLExplore.Probability.LargeDeviations.Cramer
 import LMLExplore.Analysis.SpecialFunctions.Exp
+import LMLExplore.Data.EReal.BigOperators
 
 /-!
 # Large deviations of independent coordinates
@@ -98,7 +99,10 @@ theorem neg_sum_le_liminf_log_pi [∀ a, TopologicalSpace (X a)]
     -((∑ a, I a (x a) : ℝ≥0∞) : EReal) ≤ liminf (fun n : ℕ ↦
       (((n⁻¹ : ℝ≥0) : ℝ) : EReal) * ENNReal.log (Measure.pi (fun a ↦ P a n) s)) atTop := by
   refine neg_le_liminf_inv_mul_log_of_mul_exp_le fun r hr ↦ ⟨1, one_ne_zero, ?_⟩
-  obtain ⟨g, hg, hgr⟩ := EReal.exists_forall_gt_and_sum_lt hr
+  rw [EReal.coe_ennreal_finsetSum] at hr
+  obtain ⟨g, hg, hgr⟩ := EReal.exists_forall_gt_and_sum_lt
+    (.inl fun a _ ↦ EReal.coe_ennreal_ne_bot _) hr
+  rw [EReal.coe_lt_coe_iff] at hgr
   rw [nhds_pi, Filter.mem_pi'] at hs
   obtain ⟨J, U, hU, hUs⟩ := hs
   filter_upwards [eventually_all.2 fun a ↦ (h a).eventually_exp_le_measure (hU a)

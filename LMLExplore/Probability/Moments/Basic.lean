@@ -7,11 +7,12 @@ module
 
 public import Mathlib.MeasureTheory.Integral.Prod
 public import Mathlib.Probability.Moments.Basic
+import LMLExplore.MeasureTheory.Function.L1Space.Integrable
 
 /-!
-# Measurability of generating functions and Chernoff bounds
+# Central moments, measurability of generating functions and Chernoff bounds
 
-Small general facts about moment-generating functions and tail probabilities of real random
+Small general facts about moments, moment-generating functions and tail probabilities of real random
 variables, shared by the concentration inequalities of the library. Tau Ceti provides the product
 formula for the moment-generating function of a sum of independent random variables over a
 `Finset` (`ProbabilityTheory.iIndepFun.mgf_sum_of_aemeasurable`) and the union bound over both
@@ -19,6 +20,8 @@ tails (`TauCeti.measureReal_le_abs_le_add`).
 
 ## Main statements
 
+* `ProbabilityTheory.centralMoment_eq_sum_moment`: under a finite measure, the central moment of
+  order `k` of a random variable in `L^k` is a combination of its moments of order at most `k`.
 * `ProbabilityTheory.measurable_mgf`, `ProbabilityTheory.measurable_cgf`: for an s-finite measure,
   the moment-generating and cumulant generating functions are measurable functions of their
   argument.
@@ -37,6 +40,21 @@ open MeasureTheory Real
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω}
+
+/-- **Central moments from moments**: under a finite measure, the central moment of order `k` of a
+random variable `X` in `L^k` is the binomial combination
+`∑ j ≤ k, μ[X ^ j] (-μ[X]) ^ (k - j) (k.choose j)` of its moments of order at most `k`. -/
+theorem centralMoment_eq_sum_moment [IsFiniteMeasure μ] {X : Ω → ℝ} {k : ℕ} (hX : MemLp X k μ) :
+    centralMoment X k μ =
+      ∑ j ∈ Finset.range (k + 1), moment X j μ * (-μ[X]) ^ (k - j) * k.choose j := by
+  have hint (j : ℕ) (hj : j ∈ Finset.range (k + 1)) :
+      Integrable (fun ω ↦ X ω ^ j * (-μ[X]) ^ (k - j) * k.choose j) μ :=
+    ((hX.integrable_pow_of_le (Finset.mem_range_succ_iff.1 hj)).mul_const _).mul_const _
+  have h (ω : Ω) : (X ω - μ[X]) ^ k =
+      ∑ j ∈ Finset.range (k + 1), X ω ^ j * (-μ[X]) ^ (k - j) * k.choose j := by
+    rw [sub_eq_add_neg, add_pow]
+  simp only [centralMoment, moment, Pi.pow_apply, Pi.sub_apply, h, integral_finsetSum _ hint,
+    integral_mul_const]
 
 /-- The moment-generating function of an almost-everywhere measurable random variable under an
 s-finite measure is a measurable function of its argument. -/
