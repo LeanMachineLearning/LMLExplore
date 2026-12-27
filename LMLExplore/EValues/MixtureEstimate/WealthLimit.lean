@@ -11,10 +11,9 @@ public import Mathlib.Basic.Sign.Basic
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 import LMLExplore.Analysis.SpecialFunctions.Gaussian.Integral
+import LMLExplore.MeasureTheory.Measure.Lebesgue.Integral
 import LMLExplore.Probability.Moments.IntegrableExpMul
 import LMLExplore.Probability.Moments.MGF.Minimizer
-import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
-import Mathlib.MeasureTheory.Measure.Lebesgue.Integral
 import TauCeti.MeasureTheory.Integral.Bochner.Set
 
 /-!
@@ -112,15 +111,33 @@ private lemma weight_nonneg (hp : p ∈ Icc 0 1) (s : ℝ) : 0 ≤ weight p β s
   unfold weight
   split_ifs <;> positivity
 
+/-- The factor `exp (t * s)` completes the exponential in `weight p β s`. -/
+private lemma weight_mul_exp (p β t s : ℝ) : weight p β s * exp (t * s) =
+    exp (t * s - s ^ 2 / 2) * |s| ^ (β - 1) * if 0 < s then p else 1 - p := by
+  rw [weight, sub_eq_neg_add (t * s), exp_add]
+  ring
+
 private lemma integrable_weight_mul (hβ : 0 < β) (t : ℝ) :
     Integrable fun s ↦ weight p β s * exp (t * s) := by
   have h := integrable_exp_mul_sub_mul_sq_mul_abs_rpow t one_half_pos (by linarith : -1 < β - 1)
+  simp only [weight_mul_exp]
   refine (h.mul_bdd (c := max |p| |1 - p|) (measurable_const.ite measurableSet_Ioi
     measurable_const).aestronglyMeasurable (g := fun s ↦ if 0 < s then p else 1 - p)
     (ae_of_all _ fun s ↦ ?_)).congr (ae_of_all _ fun s ↦ ?_)
   · split_ifs <;> simp
-  · simp only [weight]
-    rw [show t * s - 1 / 2 * s ^ 2 = -(s ^ 2 / 2) + t * s by ring, exp_add]
+  · simp only [one_div_mul_eq_div]
+
+/-- The two sides of an integral of density `weight p β`, as integrals over `(0, ∞)`. -/
+private lemma integral_weight_mul {f : ℝ → ℝ} (hf : Integrable fun s ↦ weight p β s * f s) :
+    ∫ s, weight p β s * f s =
+      p * (∫ s in Ioi 0, exp (-(s ^ 2 / 2)) * s ^ (β - 1) * f s) +
+        (1 - p) * ∫ s in Ioi 0, exp (-(s ^ 2 / 2)) * s ^ (β - 1) * f (-s) := by
+  rw [integral_eq_integral_Ioi_add_integral_Ioi_comp_neg hf, ← integral_const_mul,
+    ← integral_const_mul]
+  congr 1 <;> refine setIntegral_congr_fun measurableSet_Ioi fun s hs ↦ ?_ <;> rw [mem_Ioi] at hs
+  · simp only [weight, hs, ite_true, abs_of_pos hs]
+    ring
+  · simp only [weight, neg_pos, hs.not_gt, ite_false, abs_neg, abs_of_pos hs, neg_sq]
     ring
 
 private lemma integral_betLaw (hp : p ∈ Icc 0 1) (f : ℝ → ℝ) :
@@ -129,18 +146,23 @@ private lemma integral_betLaw (hp : p ∈ Icc 0 1) (f : ℝ → ℝ) :
     (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
   simp [ENNReal.toReal_ofReal (weight_nonneg hp _)]
 
-private lemma integrable_exp_mul_betLaw (hp : p ∈ Icc 0 1) (hβ : 0 < β) (t : ℝ) :
-    Integrable (fun s ↦ exp (t * id s)) (betLaw p β) := by
+private lemma integrable_betLaw_iff (hp : p ∈ Icc 0 1) {f : ℝ → ℝ} :
+    Integrable f (betLaw p β) ↔ Integrable fun s ↦ weight p β s * f s := by
   rw [betLaw, integrable_withDensity_iff_integrable_smul' measurable_weight.ennreal_ofReal
     (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
-  simpa [ENNReal.toReal_ofReal (weight_nonneg hp _)] using integrable_weight_mul hβ t
+  simp [ENNReal.toReal_ofReal (weight_nonneg hp _)]
+
+private lemma integrable_exp_mul_betLaw (hp : p ∈ Icc 0 1) (hβ : 0 < β) (t : ℝ) :
+    Integrable (fun s ↦ exp (t * id s)) (betLaw p β) :=
+  (integrable_betLaw_iff hp).2 (integrable_weight_mul hβ t)
+
+private lemma mixtureWealthLimit_eq_integral_weight (p β z : ℝ) :
+    mixtureWealthLimit p β z = ∫ s, weight p β s * exp (-z * s) := by
+  simp_rw [mixtureWealthLimit_def, weight_mul_exp, neg_mul]
 
 private lemma mixtureWealthLimit_eq_mgf (hp : p ∈ Icc 0 1) (z : ℝ) :
     mixtureWealthLimit p β z = mgf id (betLaw p β) (-z) := by
-  rw [mgf, integral_betLaw hp, mixtureWealthLimit]
-  congr with s
-  rw [weight, id, show -(z * s) - s ^ 2 / 2 = -(s ^ 2 / 2) + -z * s by ring, exp_add]
-  ring
+  simp only [mgf, integral_betLaw hp, mixtureWealthLimit_eq_integral_weight, id]
 
 /-- The two sides of the limit wealth: the bets of each sign contribute an integral over `(0, ∞)`,
 with the factors `p` and `1 - p`. -/
@@ -148,28 +170,8 @@ lemma mixtureWealthLimit_eq_add (p : ℝ) (hβ : 0 < β) (z : ℝ) :
     mixtureWealthLimit p β z =
       p * (∫ s in Ioi 0, exp (-(z * s) - s ^ 2 / 2) * s ^ (β - 1)) +
         (1 - p) * ∫ s in Ioi 0, exp (z * s - s ^ 2 / 2) * s ^ (β - 1) := by
-  have hint : Integrable fun s ↦
-      exp (-(z * s) - s ^ 2 / 2) * |s| ^ (β - 1) * if 0 < s then p else 1 - p := by
-    refine (integrable_weight_mul (p := p) hβ (-z)).congr (ae_of_all _ fun s ↦ ?_)
-    simp only [weight]
-    rw [show -(z * s) - s ^ 2 / 2 = -(s ^ 2 / 2) + -z * s by ring, exp_add]
-    ring
-  rw [mixtureWealthLimit, ← intervalIntegral.integral_Iic_add_Ioi hint.integrableOn (b := 0)
-    hint.integrableOn, add_comm]
-  congr 1
-  · rw [← integral_const_mul]
-    refine setIntegral_congr_fun measurableSet_Ioi fun s hs ↦ ?_
-    rw [mem_Ioi] at hs
-    simp only [hs, ite_true, abs_of_pos hs]
-    ring
-  · have h := integral_comp_neg_Ioi 0 fun s ↦
-      exp (-(z * s) - s ^ 2 / 2) * |s| ^ (β - 1) * if 0 < s then p else 1 - p
-    rw [neg_zero] at h
-    rw [← h, ← integral_const_mul]
-    refine setIntegral_congr_fun measurableSet_Ioi fun s hs ↦ ?_
-    rw [mem_Ioi] at hs
-    simp only [neg_pos, hs.not_gt, ite_false, abs_neg, abs_of_pos hs, neg_sq, mul_neg, neg_neg]
-    ring
+  rw [mixtureWealthLimit_eq_integral_weight, integral_weight_mul (integrable_weight_mul hβ (-z))]
+  simp only [mul_right_comm _ (_ ^ (β - 1)), ← exp_add, neg_mul, mul_neg, neg_neg, neg_add_eq_sub]
 
 /-- Exchanging the two signs of the bets changes the sign of the variable of the limit wealth. -/
 lemma mixtureWealthLimit_one_sub_neg (p : ℝ) (hβ : 0 < β) (z : ℝ) :
@@ -212,9 +214,8 @@ private lemma not_id_ae_eq_zero_betLaw (p β : ℝ) : ¬ id =ᵐ[betLaw p β] 0 
 `p ∈ [0, 1]`. -/
 theorem strictConvexOn_mixtureWealthLimit (hp : p ∈ Icc 0 1) (hβ : 0 < β) :
     StrictConvexOn ℝ univ (mixtureWealthLimit p β) := by
-  have h := strictConvexOn_mgf (not_id_ae_eq_zero_betLaw p β)
-  rw [show integrableExpSet id (betLaw p β) = univ from
-    eq_univ_of_forall (integrable_exp_mul_betLaw hp hβ)] at h
+  have h := strictConvexOn_univ_mgf (integrable_exp_mul_betLaw hp hβ)
+    (not_id_ae_eq_zero_betLaw p β)
   refine ⟨convex_univ, fun x _ y _ hxy a b ha hb hab ↦ ?_⟩
   have h1 := h.2 (mem_univ (-x)) (mem_univ (-y)) (fun h ↦ hxy (neg_injective h)) ha hb hab
   simp only [mixtureWealthLimit_eq_mgf hp]
@@ -260,53 +261,44 @@ theorem strictMono_mixtureWealthLimit_zero (hβ : 0 < β) : StrictMono (mixtureW
   rwa [← sub_zero (1 : ℝ), mixtureWealthLimit_one_sub_neg _ hβ,
     mixtureWealthLimit_one_sub_neg _ hβ] at h
 
+private lemma zero_mem_interior_integrableExpSet_betLaw (hp : p ∈ Icc 0 1) (hβ : 0 < β) :
+    0 ∈ interior (integrableExpSet id (betLaw p β)) := by
+  rw [LMLExplore.interior_integrableExpSet_eq_univ (integrable_exp_mul_betLaw hp hβ)]
+  exact mem_univ 0
+
 /-- The integral of the identity under `betLaw p β` has the sign of `p - 1 / 2`: it is
 `(2 p - 1) ∫ s in (0, ∞), exp (-s² / 2) s ^ β`. -/
 private lemma sign_integral_betLaw (hp : p ∈ Icc 0 1) (hβ : 0 < β) :
     SignType.sign (∫ s, id s ∂(betLaw p β)) = SignType.sign (p - 1 / 2) := by
-  have hf : Integrable fun s ↦ exp (0 * s - 1 / 2 * s ^ 2) * |s| ^ β :=
-    integrable_exp_mul_sub_mul_sq_mul_abs_rpow 0 one_half_pos (by linarith)
-  have hpos : 0 < ∫ s in Ioi (0 : ℝ), exp (0 * s - 1 / 2 * s ^ 2) * |s| ^ β :=
-    TauCeti.setIntegral_pos_of_ae_pos (by simp) hf.integrableOn <| by
+  have hint : Integrable fun s ↦ weight p β s * id s := (integrable_betLaw_iff hp).1 <|
+    integrable_of_mem_interior_integrableExpSet (zero_mem_interior_integrableExpSet_betLaw hp hβ)
+  have hK : IntegrableOn (fun s ↦ exp (-(s ^ 2 / 2)) * s ^ (β - 1) * s) (Ioi 0) := by
+    refine (integrable_exp_mul_sub_mul_sq_mul_abs_rpow 0 one_half_pos
+      (by linarith : -1 < β)).integrableOn.congr_fun (fun s hs ↦ ?_) measurableSet_Ioi
+    rw [mem_Ioi] at hs
+    simp only [abs_of_pos hs, mul_assoc, ← rpow_add_one hs.ne', sub_add_cancel, zero_mul, zero_sub,
+      one_div_mul_eq_div]
+  have hpos : 0 < ∫ s in Ioi 0, exp (-(s ^ 2 / 2)) * s ^ (β - 1) * s :=
+    TauCeti.setIntegral_pos_of_ae_pos (by simp) hK <| by
       filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs
-      have : 0 < |s| := abs_pos.2 (ne_of_gt hs)
+      rw [mem_Ioi] at hs
       positivity
-  set K := ∫ s in Ioi (0 : ℝ), exp (0 * s - 1 / 2 * s ^ 2) * |s| ^ β with hK
-  have h1 (s : ℝ) (hs : 0 < s) : weight p β s * s =
-      p * (exp (0 * s - 1 / 2 * s ^ 2) * |s| ^ β) := by
-    simp only [weight, hs, ite_true, abs_of_pos hs]
-    rw [rpow_sub_one hs.ne', show 0 * s - 1 / 2 * s ^ 2 = -(s ^ 2 / 2) by ring]
-    field_simp
-  have h2 (s : ℝ) (hs : 0 < s) : weight p β (-s) * -s =
-      -(1 - p) * (exp (0 * s - 1 / 2 * s ^ 2) * |s| ^ β) := by
-    simp only [weight, neg_pos, hs.not_gt, ite_false, abs_neg, abs_of_pos hs, neg_sq]
-    rw [rpow_sub_one hs.ne', show 0 * s - 1 / 2 * s ^ 2 = -(s ^ 2 / 2) by ring]
-    field_simp
-  have hint : Integrable fun s ↦ weight p β s * s := by
-    have h := integrable_exp_mul_betLaw hp hβ
-    have h3 : Integrable id (betLaw p β) := integrable_of_mem_interior_integrableExpSet <| by
-      rw [LMLExplore.interior_integrableExpSet_eq_univ h]
-      exact mem_univ 0
-    rw [betLaw, integrable_withDensity_iff_integrable_smul' measurable_weight.ennreal_ofReal
-      (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)] at h3
-    simpa [ENNReal.toReal_ofReal (weight_nonneg hp _)] using h3
-  have h3 : ∫ s, id s ∂(betLaw p β) = (2 * p - 1) * K := by
-    simp only [integral_betLaw hp, id]
-    rw [← intervalIntegral.integral_Iic_add_Ioi hint.integrableOn (b := 0) hint.integrableOn,
-      ← neg_zero, ← integral_comp_neg_Ioi 0 fun s ↦ weight p β s * s,
-      setIntegral_congr_fun measurableSet_Ioi h2, neg_zero,
-      setIntegral_congr_fun measurableSet_Ioi h1, integral_const_mul, integral_const_mul]
+  have h : ∫ s, id s ∂(betLaw p β) =
+      2 * (p - 1 / 2) * ∫ s in Ioi 0, exp (-(s ^ 2 / 2)) * s ^ (β - 1) * s := by
+    rw [integral_betLaw hp, integral_weight_mul hint]
+    simp only [id, mul_neg, integral_neg]
     ring
-  rw [h3, sign_mul, sign_pos hpos, mul_one, show 2 * p - 1 = 2 * (p - 1 / 2) by ring, sign_mul,
-    sign_pos two_pos, one_mul]
+  rw [h, sign_mul, sign_pos hpos, mul_one, sign_mul, sign_pos two_pos, one_mul]
 
 /-- **The sign of the minimizer of the limit wealth** is the sign of `p - 1 / 2`
 [EVR26, Note 65, Theorem 3.2]. In particular, the minimizer is `0` if and only if `p = 1 / 2`. -/
 theorem sign_eq_sign_sub_half_of_isMinOn_mixtureWealthLimit (hp : p ∈ Icc 0 1) (hβ : 0 < β)
     (hz : IsMinOn (mixtureWealthLimit p β) univ z) :
     SignType.sign z = SignType.sign (p - 1 / 2) := by
-  have h := sign_eq_neg_sign_integral_of_isMinOn_mgf (integrable_exp_mul_betLaw hp hβ)
-    (not_id_ae_eq_zero_betLaw p β) ((isMinOn_mixtureWealthLimit_iff hp).1 hz)
+  have h := sign_eq_neg_sign_integral_of_isMinOn_mgf
+    (zero_mem_interior_integrableExpSet_betLaw hp hβ) (not_id_ae_eq_zero_betLaw p β)
+    (integrable_exp_mul_betLaw hp hβ _)
+    (((isMinOn_mixtureWealthLimit_iff hp).1 hz).of_subset (subset_univ _))
   rwa [Left.sign_neg, neg_inj, sign_integral_betLaw hp hβ] at h
 
 end ProbabilityTheory
