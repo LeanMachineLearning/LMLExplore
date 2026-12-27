@@ -215,14 +215,13 @@ of a kernel `κ` whose values are `π`-almost surely in the null. -/
 theorem comp_mem_subgaussianNull {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measure Θ}
     [IsProbabilityMeasure π] {κ : Kernel Θ ℝ} (hκ : ∀ᵐ θ ∂π, κ θ ∈ subgaussianNull σ2) :
     κ ∘ₘ π ∈ subgaussianNull σ2 := by
-  refine mem_subgaussianNull_iff.2 ⟨⟨?_⟩, fun l ↦ ?_⟩
-  · have h : ∀ᵐ θ ∂π, κ θ univ = 1 :=
-      hκ.mono fun θ hθ ↦ (isProbabilityMeasure_of_mem_subgaussianNull hθ).measure_univ
-    rw [Measure.bind_apply .univ κ.aemeasurable, lintegral_congr_ae h]
-    simp
-  · rw [Measure.lintegral_bind κ.aemeasurable (by fun_prop)]
-    exact (lintegral_mono_ae (hκ.mono fun θ hθ ↦ (mem_subgaussianNull_iff.1 hθ).2 l)).trans
-      (by simp)
+  have h : κ ∘ₘ π ∈
+      polarNull (range fun l x : ℝ ↦ ENNReal.ofReal (Real.exp (l * x - σ2 * l ^ 2 / 2))) :=
+    comp_mem_polarNull prob_le_one <| hκ.mono fun _ hθ ↦
+      mem_polarNull_iff.2 (forall_mem_range.2 (mem_subgaussianNull_iff.1 hθ).2)
+  exact mem_subgaussianNull_iff.2 ⟨isProbabilityMeasure_bind κ.aemeasurable
+    (hκ.mono fun _ ↦ isProbabilityMeasure_of_mem_subgaussianNull),
+    forall_mem_range.1 (mem_polarNull_iff.1 h)⟩
 
 /-! ### Members -/
 

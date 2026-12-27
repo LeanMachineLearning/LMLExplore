@@ -20,6 +20,7 @@ import Mathlib.MeasureTheory.Function.FactorsThrough
 import Statlib.Divergence.KullbackLeibler.CondKL
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 import TauCeti.MeasureTheory.Function.StronglyMeasurable.Completion
+import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 import TauCeti.MeasureTheory.Measure.WithDensity
 
 /-!
@@ -173,8 +174,7 @@ theorem klIntegral_dirac_left [MeasurableSingletonClass Ω] (x : Ω) (ν : Measu
     simp
   have hac : Measure.dirac x ≪ ν := Measure.dirac_absolutelyContinuous_iff.2 hx
   have h : (Measure.dirac x).rnDeriv ν x = (ν {x})⁻¹ := by
-    refine ENNReal.eq_inv_of_mul_eq_one_left ?_
-    rw [← lintegral_singleton, Measure.setLIntegral_rnDeriv hac]
+    rw [Measure.rnDeriv_eq_measure_singleton_div hx measure_singleton_lt_top.ne]
     simp
   rw [klIntegral_of_ac_of_integrable hac (integrable_dirac (by simp)), integral_dirac,
     ENNReal.log_pos_real hx measure_singleton_lt_top.ne]
