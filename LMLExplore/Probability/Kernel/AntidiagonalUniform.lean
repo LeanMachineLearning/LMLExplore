@@ -112,13 +112,10 @@ theorem Kernel.antidiagonalUniform_comp_map_add_of_singleton {g : ℕ → ℝ≥
 and the conditional law `Kernel.antidiagonalUniform` given the sum. -/
 theorem Kernel.absolutelyContinuous_antidiagonalUniform_comp (μ : Measure (ℕ × ℕ)) :
     μ ≪ Kernel.antidiagonalUniform ∘ₘ μ.map (fun x ↦ x.1 + x.2) := by
-  refine Measure.AbsolutelyContinuous.mk fun t _ ht ↦ ?_
-  rw [← biUnion_of_singleton t, measure_biUnion_null_iff t.to_countable] at ht ⊢
-  intro x hx
-  have hx' := ht x hx
+  refine Measure.absolutelyContinuous_iff_forall_singleton.2 fun x hx ↦ ?_
   rw [Kernel.antidiagonalUniform_comp_singleton, mul_eq_zero,
-    Measure.map_add_singleton_eq_sum_antidiagonal, Finset.sum_eq_zero_iff] at hx'
-  exact hx'.resolve_right (by simp) x (mem_antidiagonal.mpr rfl)
+    Measure.map_add_singleton_eq_sum_antidiagonal, Finset.sum_eq_zero_iff] at hx
+  exact hx.resolve_right (by simp) x (mem_antidiagonal.mpr rfl)
 
 end Pairs
 

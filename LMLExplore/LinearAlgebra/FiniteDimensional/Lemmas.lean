@@ -7,8 +7,8 @@ module
 
 public import Mathlib.Algebra.Order.Field.Basic
 public import Mathlib.Data.Fintype.BigOperators
+public import Mathlib.LinearAlgebra.FiniteDimensional.Defs
 import Mathlib.LinearAlgebra.Dimension.StrongRankCondition
-import Mathlib.LinearAlgebra.FiniteDimensional.Defs
 import Mathlib.LinearAlgebra.Finsupp.LinearCombination
 
 /-!
@@ -22,15 +22,70 @@ vanishing at finitely many well chosen points of `Y` vanishes on `Y`.
 In an ordered ring, two combinations, one at most the other on `Y`, whose sums over these
 finitely many points are in the opposite order, are then equal on `Y`.
 
+Conversely, a space of functions whose members are determined by their values at finitely many
+points is finite-dimensional, and the value of its members at any other point is a linear
+combination of these values.
+
 ## Main statements
 
 * `exists_finset_forall_sum_mul_eq_zero`: finitely many points of `Y` detect the combinations of
   the functions `a i` that vanish on `Y`.
 * `forall_sum_mul_eq_of_forall_le_of_sum_le`: two combinations, one at most the other on `Y`, with
   sums over the detecting points in the opposite order, are equal on `Y`.
+* `Submodule.ker_funLeft_coe_comp_subtype_eq_bot`: on a space of functions in which only `0`
+  vanishes on a set, the restriction to this set has a trivial kernel.
+* `Submodule.finiteDimensional_of_forall_eq_zero`: a space of functions in which only `0` vanishes
+  at given finitely many points is finite-dimensional.
+* `Submodule.exists_forall_apply_eq_sum_mul`: in such a space, the value at a point is a linear
+  combination of the values at the given points.
+
+## Implementation notes
+
+`Submodule.finiteDimensional_of_forall_eq_zero` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Finitary/Completion.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
+
+/-- On a space `L` of functions in which only `0` vanishes on a set `A`, the restriction to `A` has
+a trivial kernel. -/
+theorem Submodule.ker_funLeft_coe_comp_subtype_eq_bot {X K : Type*} [Semiring K]
+    {L : Submodule K (X → K)} {A : Set X} (hL : ∀ ℓ ∈ L, (∀ x ∈ A, ℓ x = 0) → ℓ = 0) :
+    LinearMap.ker (LinearMap.funLeft K K ((↑) : A → X) ∘ₗ L.subtype) = ⊥ :=
+  LinearMap.ker_eq_bot'.2 fun ℓ hℓ ↦
+    Subtype.ext (hL ℓ ℓ.property fun x hx ↦ congrFun hℓ ⟨x, hx⟩)
+
+section DivisionRing
+
+variable {X K : Type*} [DivisionRing K] {L : Submodule K (X → K)}
+
+/-- A space `L` of functions in which only `0` vanishes at the points of a finite set `A` is
+finite-dimensional. -/
+theorem Submodule.finiteDimensional_of_forall_eq_zero {A : Set X} (hA : A.Finite)
+    (hL : ∀ ℓ ∈ L, (∀ x ∈ A, ℓ x = 0) → ℓ = 0) : FiniteDimensional K L :=
+  have := hA.to_subtype
+  .of_injective _ (LinearMap.ker_eq_bot.1 (ker_funLeft_coe_comp_subtype_eq_bot hL))
+
+/-- If only `0` vanishes at the points of a finite set `A` in a space `L` of functions, then the
+value at a point `x` of the functions of `L` is a fixed linear combination of their values on
+`A`. -/
+theorem Submodule.exists_forall_apply_eq_sum_mul {A : Finset X}
+    (hL : ∀ ℓ ∈ L, (∀ x ∈ A, ℓ x = 0) → ℓ = 0) (x : X) :
+    ∃ c : X → K, ∀ ℓ ∈ L, ℓ x = ∑ y ∈ A, ℓ y * c y := by
+  classical
+  -- a left inverse `g` of the restriction to `A` gives the values of `ℓ` from those on `A`
+  obtain ⟨g, hg⟩ := LinearMap.exists_leftInverse_of_injective _
+    (ker_funLeft_coe_comp_subtype_eq_bot (A := (A : Set X)) hL)
+  refine ⟨fun y ↦ (g fun z ↦ if y = z then 1 else 0 : X → K) x, fun ℓ hℓ ↦ ?_⟩
+  have h := congrFun (congrArg Subtype.val (LinearMap.congr_fun hg ⟨ℓ, hℓ⟩)) x
+  rw [LinearMap.comp_apply, LinearMap.pi_apply_eq_sum_univ g] at h
+  rw [Finset.sum_subtype A (p := (· ∈ (A : Set X))) fun _ ↦ Finset.mem_coe.symm]
+  simpa only [AddSubmonoidClass.coe_finsetSum, Finset.sum_apply, Submodule.coe_smul, Pi.smul_apply,
+    smul_eq_mul, LinearMap.comp_apply, LinearMap.funLeft_apply, Submodule.subtype_apply,
+    Subtype.ext_iff, LinearMap.id_apply] using h.symm
+
+end DivisionRing
 
 namespace LMLExplore
 

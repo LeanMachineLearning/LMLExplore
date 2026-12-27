@@ -56,7 +56,8 @@ that equals `1` up to time `τ` [RW, Proposition 7.9].
   `ProbabilityTheory.IsTestMartingale.martingale_toReal`: the bridges with Mathlib's real
   supermartingales and martingales.
 * `ProbabilityTheory.IsTestSupermartingale.ae_lt_top`: a test supermartingale is almost surely
-  finite.
+  finite. `ProbabilityTheory.IsENNSupermartingale.ae_lt_top_of_lt_top`: under a measure that is
+  σ-finite on the filtration, an `ℝ≥0∞`-valued supermartingale stays finite once it is finite.
 * `ProbabilityTheory.IsTestSupermartingale.shift`,
   `ProbabilityTheory.isTestSupermartingale_shift_iff`: for filtrations with `𝒢 0 = ⊥` and
   `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, and a null of probability
@@ -272,6 +273,38 @@ theorem ae_eq_zero_of_eq_zero (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
     · exact ae_of_all _ fun ω _ hn ↦ absurd hn hmn
   filter_upwards [ae_all_iff.2 fun m ↦ ae_all_iff.2 (h m)] with ω hω m h0 n hn
     using hω m n h0 hn
+
+/-- An `ℝ≥0∞`-valued supermartingale under a measure that is σ-finite on the filtration stays finite
+once it is finite, almost surely. Its initial expectation may be infinite. -/
+theorem ae_lt_top_of_lt_top (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
+    [SigmaFiniteFiltration P ℱ] :
+    ∀ᵐ ω ∂P, ∀ m, M m ω < ∞ → ∀ n ≥ m, M n ω < ∞ := by
+  -- the integral of `M n` is finite on a set of `ℱ m` of finite measure on which `M m ≤ k`
+  have h (m n j k : ℕ) : ∀ᵐ ω ∂P, m ≤ n →
+      ω ∈ spanningSets (P.trim (ℱ.le m)) j ∩ {ω | M m ω ≤ k} → M n ω < ∞ := by
+    by_cases hmn : m ≤ n
+    swap
+    · exact ae_of_all _ fun _ h ↦ absurd h hmn
+    set s := spanningSets (P.trim (ℱ.le m)) j ∩ {ω | M m ω ≤ k}
+    have hs : MeasurableSet[ℱ m] s :=
+      (measurableSet_spanningSets _ j).inter (hM.adapted m measurableSet_Iic)
+    have hPs : P s < ∞ := by
+      rw [← trim_measurableSet_eq (ℱ.le m) hs]
+      exact (measure_mono inter_subset_left).trans_lt (measure_spanningSets_lt_top _ j)
+    have hint : ∫⁻ ω in s, M n ω ∂P < ∞ := calc
+      _ ≤ ∫⁻ ω in s, M m ω ∂P := hM.setLIntegral_le hP hmn hs
+      _ ≤ ∫⁻ _ in s, k ∂P := setLIntegral_mono measurable_const fun ω hω ↦ by simpa using hω.2
+      _ < ∞ := by
+        rw [setLIntegral_const]
+        exact ENNReal.mul_lt_top (ENNReal.natCast_lt_top k) hPs
+    filter_upwards [(ae_restrict_iff' (ℱ.le m _ hs)).1
+      (MeasureTheory.ae_lt_top (hM.measurable n) hint.ne)] with ω hω _ using hω
+  simp_rw [← ae_all_iff] at h
+  filter_upwards [h] with ω hω m hm n hn
+  obtain ⟨k, hk⟩ := ENNReal.exists_nat_gt hm.ne
+  obtain ⟨j, hj⟩ : ∃ j, ω ∈ spanningSets (P.trim (ℱ.le m)) j := by
+    simp [← mem_iUnion, iUnion_spanningSets]
+  exact hω m n j k hn ⟨hj, hk.le⟩
 
 /-- An `ℝ≥0∞`-valued supermartingale with finite initial expectation under a finite measure has
 real values forming a real supermartingale. -/

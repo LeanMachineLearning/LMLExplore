@@ -6,10 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EVariable
-public import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 public import LMLExplore.MeasureTheory.Measure.SigmaConvex
 public import Statlib.EValues.RIPr
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 
 /-!
 # The polarity between nulls and bets

@@ -237,7 +237,8 @@ theorem klInf_constraintNull_eq_maxEPower {κ : Type*} [Finite κ] {g : κ → �
     klInf Q (constraintNull (range g)) = maxEPower Q (constraintNull (range g)) := by
   have := Fintype.ofFinite κ
   refine le_antisymm ?_ (maxEPower_le_klInf fun _ hP ↦
-    (isProbabilityMeasure_of_mem_constraintNull hP).measure_univ.le)
+    have := isProbabilityMeasure_of_mem_constraintNull hP
+    inferInstance)
   obtain ⟨Y, -, hYμ, hQY, hY⟩ | ⟨ρ, hρ, hρμ, hρQ, hQρ⟩ :=
     exists_measurableSet_noArbitrageOn_or_exists_sum_mul_pos hg Q
   · exact klInf_constraintNull_le_maxEPower_of_noArbitrageOn hg hY hYμ hQY
