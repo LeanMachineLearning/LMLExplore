@@ -202,7 +202,8 @@ lemma IsDeltaCorrectOnStop.lintegral_indicator_output_le [MeasurableSingletonCla
     ∫⁻ x, A.stopSet.indicator (fun x ↦ A.output x {i}) x
       ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet ≤ ENNReal.ofReal δ := by
   have hle := h.measureReal_histOutputMeasure_le hθ
-  rw [lintegral_indicator_output_eq_histOutputMeasure]
+  rw [lintegral_indicator_output_eq_histOutputMeasure _ _ (measurableSet_singleton i)]
+  simp only [Set.mem_singleton_iff]
   exact (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top _ _) (measureReal_nonneg.trans hle)).2 hle
 
 /-- If `i` is the only correct answer of an admissible model `θ` on which it stops almost surely,
@@ -225,7 +226,8 @@ lemma IsDeltaCorrectOnStop.ofReal_one_sub_le_lintegral_indicator_output
     (hi : task.correct θ = {i}) (h_stop : StopsAS A (Environment.bandit (task.ν θ))) :
     ENNReal.ofReal (1 - δ) ≤ ∫⁻ x, A.stopSet.indicator (fun x ↦ A.output x {i}) x
       ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ)) A.stopSet := by
-  rw [lintegral_indicator_output_eq_histOutputMeasure]
+  rw [lintegral_indicator_output_eq_histOutputMeasure _ _ (measurableSet_singleton i)]
+  simp only [Set.mem_singleton_iff]
   exact ENNReal.ofReal_le_of_le_toReal (h.one_sub_le_measureReal_histOutputMeasure hθ hi h_stop)
 
 /-! ### Runs -/

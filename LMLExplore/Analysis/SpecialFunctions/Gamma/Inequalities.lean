@@ -49,7 +49,8 @@ parameter-free and universal online algorithms use [Ora, Appendix A.2.2].
   `log (√π Γ(T + d / 2) / (Γ(d / 2) Γ(T + 1 / 2))) ≤
   (d - 1) / 2 * log (T / ((d - 1) / 2) + 1) + d / 2 - 1 + log (π / 2) / 2`, from Lemma A.11
   and Batir's bound; and the form `√π Γ(t + 1) ≤ e √t Γ(t + 1 / 2)` of the case `d = 2`, for
-  `t ≥ 1`, from the upper half of Wendel's inequality.
+  `t ≥ 1`, from the upper half of Wendel's inequality `Γ(t + 1) ≤ √(t + 1 / 2) Γ(t + 1 / 2)`. At
+  the integers `n ≥ 1` the constant `e` can be replaced by `2`, with equality for `n = 1`.
 
 ## Main statements
 
@@ -63,6 +64,9 @@ parameter-free and universal online algorithms use [Ora, Appendix A.2.2].
 * `Real.prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div`: the vertex lemma at integer
   points, in multiplicative form.
 * `Real.log_sqrt_pi_mul_Gamma_div_Gamma_mul_Gamma_le`: [Ora, Lemma A.12].
+* `Real.sqrt_pi_mul_Gamma_add_one_le_sqrt_pi_mul`: `√π Γ(t + 1) ≤ √(π (t + 1 / 2)) Γ(t + 1 / 2)`
+  for `t > -1 / 2`.
+* `Real.sqrt_pi_mul_Gamma_natCast_add_one_le`: `√π Γ(n + 1) ≤ 2 √n Γ(n + 1 / 2)` for `n ≥ 1`.
 * `Real.sqrt_pi_mul_Gamma_add_one_le`: [Ora, Lemma A.12] for `d = 2`, and its logarithmic form
   `Real.log_pi_div_two_add_log_Gamma_add_one_sub_log_Gamma_add_half_le`.
 
@@ -369,27 +373,44 @@ theorem prod_div_pow_le_sqrt_pi_div_Gamma_mul_prod_Gamma_add_half_div {ι : Type
   rw [← log_le_log_iff hL hR, hlogL, hlogR]
   linarith
 
+/-- **Wendel's inequality from `t + 1 / 2` to `t + 1`**: for `t > -1 / 2`,
+`√π Γ(t + 1) ≤ √(π (t + 1 / 2)) Γ(t + 1 / 2)`. -/
+theorem sqrt_pi_mul_Gamma_add_one_le_sqrt_pi_mul {t : ℝ} (ht : -(1 / 2) < t) :
+    √π * Gamma (t + 1) ≤ √(π * (t + 1 / 2)) * Gamma (t + 1 / 2) := by
+  have hW := Gamma_add_le_rpow_mul_Gamma (show 0 < t + 1 / 2 by linarith)
+    (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num)
+  rw [add_assoc, add_halves, ← sqrt_eq_rpow] at hW
+  rw [sqrt_mul pi_pos.le, mul_assoc]
+  gcongr
+
 /-- **[Ora, Lemma A.12] for `d = 2`**: for `t ≥ 1`, `√π Γ(t + 1) ≤ e √t Γ(t + 1 / 2)`, that is,
-`log (√π Γ(t + 1) / Γ(t + 1 / 2)) ≤ log t / 2 + 1`. By Wendel's inequality,
-`Γ(t + 1) ≤ √(t + 1 / 2) Γ(t + 1 / 2)`, and `π (t + 1 / 2) ≤ e ^ 2 t`. -/
+`log (√π Γ(t + 1) / Γ(t + 1 / 2)) ≤ log t / 2 + 1`. -/
 theorem sqrt_pi_mul_Gamma_add_one_le {t : ℝ} (ht : 1 ≤ t) :
     √π * Gamma (t + 1) ≤ exp 1 * √t * Gamma (t + 1 / 2) := by
   have ht' : 0 < t + 1 / 2 := by linarith
-  have hW := Gamma_add_le_rpow_mul_Gamma ht' (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num)
-  rw [add_assoc, show (1 / 2 + 1 / 2 : ℝ) = 1 by norm_num, ← sqrt_eq_rpow] at hW
+  refine (sqrt_pi_mul_Gamma_add_one_le_sqrt_pi_mul (by linarith)).trans
+    (mul_le_mul_of_nonneg_right ?_ (Gamma_pos_of_pos ht').le)
   -- `π (t + 1 / 2) ≤ e ^ 2 t`, since `π < 3.15` and `e > 2.7`
   have he : (2.7 : ℝ) < exp 1 := lt_trans (by norm_num) exp_one_gt_d9
-  have hkey : √π * √(t + 1 / 2) ≤ exp 1 * √t := by
-    rw [← sqrt_mul pi_pos.le, ← sqrt_sq (exp_pos 1).le, ← sqrt_mul (sq_nonneg _)]
-    refine sqrt_le_sqrt ?_
-    have he2 : (7 : ℝ) < exp 1 ^ 2 := by nlinarith
-    nlinarith [mul_lt_mul_of_pos_right he2 (by linarith : (0 : ℝ) < t),
-      mul_lt_mul_of_pos_right pi_lt_d2 ht']
-  calc √π * Gamma (t + 1) ≤ √π * (√(t + 1 / 2) * Gamma (t + 1 / 2)) :=
-        mul_le_mul_of_nonneg_left hW (sqrt_nonneg _)
-    _ = √π * √(t + 1 / 2) * Gamma (t + 1 / 2) := by ring
-    _ ≤ exp 1 * √t * Gamma (t + 1 / 2) :=
-        mul_le_mul_of_nonneg_right hkey (Gamma_pos_of_pos ht').le
+  have he2 : (7 : ℝ) < exp 1 ^ 2 := by nlinarith
+  rw [sqrt_le_left (by positivity), mul_pow, sq_sqrt (by linarith)]
+  nlinarith [mul_lt_mul_of_pos_right he2 (by linarith : (0 : ℝ) < t),
+    mul_lt_mul_of_pos_right pi_lt_d2 ht']
+
+/-- For an integer `n ≥ 1`, `√π Γ(n + 1) ≤ 2 √n Γ(n + 1 / 2)`, with equality for `n = 1`. -/
+theorem sqrt_pi_mul_Gamma_natCast_add_one_le {n : ℕ} (hn : n ≠ 0) :
+    √π * Gamma (n + 1) ≤ 2 * √n * Gamma (n + 1 / 2) := by
+  rcases (Nat.one_le_iff_ne_zero.2 hn).eq_or_lt with rfl | hn2
+  · -- both sides are `√π`
+    rw [Nat.cast_one, one_add_one_eq_two, Gamma_two, add_comm (1 : ℝ),
+      Gamma_add_one one_half_pos.ne', Gamma_one_half_eq]
+    simp
+  have hn2' : (2 : ℝ) ≤ n := by exact_mod_cast hn2
+  refine (sqrt_pi_mul_Gamma_add_one_le_sqrt_pi_mul (by linarith)).trans
+    (mul_le_mul_of_nonneg_right ?_ (Gamma_pos_of_pos (by positivity)).le)
+  -- `π (n + 1 / 2) ≤ 4 n`, since `π < 3.15`
+  rw [sqrt_le_left (by positivity), mul_pow, sq_sqrt (Nat.cast_nonneg n)]
+  nlinarith [pi_lt_d2]
 
 /-- **The logarithmic form of [Ora, Lemma A.12] for `d = 2`**: for `t ≥ 1`,
 `log π / 2 + log Γ(t + 1) - log Γ(t + 1 / 2) ≤ log t / 2 + 1`, the logarithm of

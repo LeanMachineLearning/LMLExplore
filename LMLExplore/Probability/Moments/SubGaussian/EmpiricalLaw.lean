@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Algebra.Order.BigOperators.Group.Finset
-public import LMLExplore.Probability.Moments.KLChernoff
+public import LMLExplore.Probability.Moments.SubGaussian.Bounded
 public import Mathlib.Probability.HasLaw
 
 /-!
@@ -58,7 +58,8 @@ omit [Fintype β] in
 independent with law `p`, then for `ε ≥ 0` the empirical mass `p̂(B) = ∑ b ∈ B, p̂(b)` of a finite
 set `B`, where `p̂(b) = #{i ∈ s | Y i = b} / #s`, satisfies
 `P(ε ≤ p̂(B) - p(B)) ≤ exp (-2 #s ε²)`. It is Hoeffding's inequality
-(`LMLExplore.measureReal_card_mul_add_le_sum_le`) for the indicators `1[Y i ∈ B]`. -/
+(`ProbabilityTheory.iIndepFun.measureReal_card_mul_add_le_sum_le`) for the indicators
+`1[Y i ∈ B]`. -/
 theorem measureReal_le_sum_empirical_sub_le {Y : ι → Ω → β} (h_indep : iIndepFun Y P)
     {p : Measure β} {s : Finset ι} (hY : ∀ i ∈ s, HasLaw (Y i) p P)
     (B : Finset β) {ε : ℝ} (hε : 0 ≤ ε) :
@@ -90,8 +91,8 @@ theorem measureReal_le_sum_empirical_sub_le {Y : ι → Ω → β} (h_indep : iI
     simp only [Set.mem_ofPred_eq, h_eq, Function.comp_apply]
     rw [le_sub_iff_add_le', le_div_iff₀ hn, mul_comm]
   rw [h_set]
-  refine (measureReal_card_mul_add_le_sum_le (h_indep.comp (fun _ ↦ f) fun _ ↦ hf_meas)
-    (fun i hi ↦ hf_meas.comp_aemeasurable (hY i hi).aemeasurable)
+  refine ((h_indep.comp (fun _ ↦ f) fun _ ↦ hf_meas).measureReal_card_mul_add_le_sum_le
+    (l := 0) (u := 1) (fun i hi ↦ hf_meas.comp_aemeasurable (hY i hi).aemeasurable)
     (fun i _ ↦ ae_of_all _ fun ω ↦ by by_cases h : Y i ω ∈ B <;> simp [hf, h])
     (fun i hi ↦ (hfY i hi).le) hε).trans_eq ?_
   congr 1

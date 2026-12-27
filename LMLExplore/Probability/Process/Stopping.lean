@@ -22,6 +22,8 @@ A process that is adapted, in the sense of measurability, to a filtration indexe
 order stays adapted when it is stopped at a stopping time; Mathlib states this for strongly adapted
 processes. Finally, two stopping times can be glued along an event known at an earlier stopping
 time, which is how a statistician switches between two stopping rules after seeing the data.
+A statistician can also wait until time `n`, and then apply to the data that come after `n` a
+stopping time chosen from the information at `n`: this is again a stopping time.
 
 For a strictly increasing sequence `t` of block ends, a process `E` of the reduced filtration
 `ℱ.comp ht.monotone` (Tau Ceti's `MeasureTheory.Filtration.comp`), whose time `k` is `ℱ (t k)`, is
@@ -31,18 +33,33 @@ which the process dominates its lift.
 
 ## Main statements
 
+* `MeasureTheory.IsStoppingTime.comp`, `MeasureTheory.IsStoppingTime.measurable_comp`: composed
+  with a map that is measurable between two filtrations at every time, a stopping time is a stopping
+  time, and the map is measurable between the σ-algebras of the two stopping times.
 * `MeasureTheory.IsStoppingTime.measurableSet_le_natCast`,
   `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
   times, stated at the cast `(n : WithTop ℕ)` rather than the coercion `WithTop.some n`.
+* `MeasureTheory.IsStoppingTime.measurable_toNat`: the natural number `ENat.toNat (τ ω)` is
+  measurable.
 * `MeasureTheory.iUnion_setOf_le_natCast`: a time `τ : Ω → WithTop ℕ` is finite exactly on the
   union of the sets `{τ ≤ n}` over `n : ℕ`.
 * `MeasureTheory.IsStoppingTime.measurableSet_le_and_lt_top`: for stopping times `τ` and `σ`, the
   event `{τ ≤ σ, τ < ⊤}` is measurable.
 * `MeasureTheory.isStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`, a time `τ`
   is a stopping time of `ℱ` exactly when `τ + 1` is one of `𝒢`.
+* `MeasureTheory.IsStoppingTime.sub_one`, `MeasureTheory.IsStoppingTime.measurableSpace_le_sub_one`:
+  for such filtrations, `τ - 1` is a stopping time of `ℱ` if `τ` is one of `𝒢`, and what is known of
+  `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`.
+* `MeasureTheory.isStoppingTime_natCast_add_comp`: if `Y` is what comes after time `n` and `Z` is
+  known at time `n`, then `n + σ (Z ω) (Y ω)` is a stopping time, for random times `σ z` such that
+  the events `σ z ω' ≤ k` are jointly measurable;
+  `MeasureTheory.isStoppingTime_natCast_add_comp_of_countable`: for countably many stopping times
+  `σ z`.
 * `MeasureTheory.IsStoppingTime.eq_zero_or_one_le`: if `𝒢 0 = ⊥`, a stopping time of `𝒢` is `0`
   everywhere or at least `1` everywhere.
+* `MeasureTheory.IsStoppingTime.one_le_of_measure_le_zero_lt`: if `𝒢 0 = ⊥`, a stopping time of `𝒢`
+  is at least `1` everywhere if, under some measure, it is not almost surely `0`.
 * `MeasureTheory.IsStoppingTime.eq_zero_or_exists_eq_add_one`: if moreover `𝒢 (n + 1) = ℱ n`, a
   stopping time of `𝒢` is `0` everywhere or `σ + 1` for a stopping time `σ` of `ℱ`.
 * `MeasureTheory.Adapted.shift`, `MeasureTheory.adapted_shift_iff`: for filtrations with
@@ -58,10 +75,20 @@ which the process dominates its lift.
 * `MeasureTheory.exists_isStoppingTime_forall_mem_finset_eq`: finitely many stopping times with
   values in `[k, N]`, one for each value of a variable known at time `k` in a space with measurable
   singletons, glue into a stopping time.
+* `MeasureTheory.exists_isStoppingTime_forall_mem_eq`: for finitely many disjoint events `A k`, each
+  known at the time `t k`, some bounded stopping time is `t k` on `A k`.
 * `MeasureTheory.Adapted.extend`: the lift of a process adapted to the reduced filtration is
   adapted.
 * `MeasureTheory.IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le`: the first block
   end after a stopping time, at which a nonnegative process dominates its lift.
+
+## Implementation notes
+
+`MeasureTheory.isStoppingTime_natCast_add_comp` is adapted from
+`EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Restart.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, which has the case of the coordinates of a
+sequence and of an integer `Z`. `MeasureTheory.exists_isStoppingTime_forall_mem_eq` is adapted from
+`EValuesResearch/Results/Atlas/PriceLowerBound.lean` in the same repository at commit `7eebb86`.
 -/
 
 public section
@@ -82,6 +109,34 @@ theorem Adapted.stoppedProcess_of_discrete {ι γ : Type*} [Nonempty ι] [Linear
     {u : ι → Ω → γ} (hu : Adapted f u) {τ : Ω → WithTop ι} (hτ : IsStoppingTime f τ) :
     Adapted f (stoppedProcess u τ) :=
   (hu.stronglyAdapted.stoppedProcess_of_discrete hτ).adapted
+
+/-! ### Stopping times composed with a map -/
+
+section Comp
+
+variable {ι Ω' : Type*} [Preorder ι] {mΩ' : MeasurableSpace Ω'} {f : Filtration ι mΩ}
+  {g : Filtration ι mΩ'} {τ : Ω → WithTop ι} {φ : Ω' → Ω}
+
+/-- A stopping time composed with a map that is measurable between two filtrations at every time is
+a stopping time. -/
+theorem IsStoppingTime.comp (hτ : IsStoppingTime f τ) (hφ : ∀ i, Measurable[g i, f i] φ) :
+    IsStoppingTime g fun ω ↦ τ (φ ω) :=
+  fun i ↦ hφ i (hτ i)
+
+/-- A map that is measurable between two filtrations at every time is measurable between the
+σ-algebras of a stopping time `τ` and of its composition with the map: a variable known at `τ`,
+composed with the map, is known at the composed stopping time. -/
+theorem IsStoppingTime.measurable_comp (hτ : IsStoppingTime f τ)
+    (hφ : ∀ i, Measurable[g i, f i] φ) :
+    Measurable[(hτ.comp hφ).measurableSpace, hτ.measurableSpace] φ := by
+  have hφ_iSup : Measurable[⨆ i, g i, ⨆ i, f i] φ := by
+    rw [measurable_iff_comap_le, MeasurableSpace.comap_iSup]
+    exact iSup_mono fun i ↦ (hφ i).comap_le
+  intro s hs
+  have h := (hτ.measurableSet s).1 hs
+  exact ((hτ.comp hφ).measurableSet _).2 ⟨hφ_iSup h.1, fun i ↦ hφ i (h.2 i)⟩
+
+end Comp
 
 /-! ### Stopping times in `WithTop ℕ` at the cast of a natural number
 
@@ -106,6 +161,12 @@ theorem IsStoppingTime.measurableSet_natCast_lt (hτ : IsStoppingTime ℱ τ) (n
     MeasurableSet[ℱ n] {ω | (n : WithTop ℕ) < τ ω} := by
   rw [Nat.cast_withTop]
   exact hτ.measurableSet_gt n
+
+/-- For a stopping time `τ` with values in `WithTop ℕ`, the natural number `ENat.toNat (τ ω)`, which
+is `τ ω` when it is finite, is measurable. -/
+theorem IsStoppingTime.measurable_toNat (hτ : IsStoppingTime ℱ τ) :
+    Measurable fun ω ↦ ENat.toNat (τ ω) :=
+  (measurable_of_countable fun n : WithTop ℕ ↦ ENat.toNat n).comp hτ.measurable'
 
 /-- The constant time `(n : WithTop ℕ)` is a stopping time. -/
 theorem isStoppingTime_natCast (n : ℕ) : IsStoppingTime ℱ fun _ ↦ (n : WithTop ℕ) := by
@@ -175,9 +236,73 @@ theorem isStoppingTime_add_one_iff {𝒢 : Filtration ℕ mΩ} (h : ∀ n, 𝒢 
     · rw [← Nat.cast_withTop, h, hset]
       exact hτ.measurableSet_le_natCast n
 
-/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT` and `Filtration.piLE`, a stopping
-time `τ` of `𝒢` is `0` everywhere or at least `1` everywhere: the event `{τ = 0}` is known at time
-`0`, so it is empty or everything. -/
+/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, if
+`τ` is a stopping time of `𝒢`, then `τ - 1`, which is `0` where `τ = 0`, is a stopping time of
+`ℱ`. -/
+theorem IsStoppingTime.sub_one {𝒢 : Filtration ℕ mΩ} (h : ∀ n, 𝒢 (n + 1) = ℱ n)
+    (hτ : IsStoppingTime 𝒢 τ) : IsStoppingTime ℱ fun ω ↦ τ ω - 1 := by
+  intro n
+  rw [← h, ← Nat.cast_withTop]
+  simpa only [tsub_le_iff_right, Nat.cast_add, Nat.cast_one] using
+    hτ.measurableSet_le_natCast (n + 1)
+
+/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, and a
+stopping time `τ` of `𝒢`, an event known of `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`. -/
+theorem IsStoppingTime.measurableSpace_le_sub_one {𝒢 : Filtration ℕ mΩ}
+    (h : ∀ n, 𝒢 (n + 1) = ℱ n) (hτ : IsStoppingTime 𝒢 τ) :
+    hτ.measurableSpace ≤ (hτ.sub_one h).measurableSpace := by
+  refine fun s hs ↦ ((hτ.sub_one h).measurableSet s).2 ⟨?_, fun n ↦ ?_⟩
+  · exact iSup_mono' (fun n ↦ ⟨n, (𝒢.mono n.le_succ).trans_eq (h n)⟩) s hs.1
+  · have h1 := hs.2 (n + 1)
+    rw [h, ← Nat.cast_withTop] at h1
+    simpa only [← Nat.cast_withTop, tsub_le_iff_right, Nat.cast_add, Nat.cast_one] using h1
+
+/-- **Waiting for `n` steps, and then stopping at a time chosen from the information at `n`.** Let
+`ℱ` and `𝒢` be filtrations indexed by `ℕ`, and let `Y` be a map such that what `𝒢` knows of `Y` at
+time `k` is known by `ℱ` at time `k + n`. Let `Z` be known by `ℱ` at time `n`, and let `σ z` be
+random times on the space of `𝒢`, for `z` in the space of `Z`, such that the event `σ z ω' ≤ k` is
+jointly measurable in `z` and, for `𝒢 k`, in `ω'`. Then `n + σ (Z ω) (Y ω)` is a stopping time of
+`ℱ`. -/
+theorem isStoppingTime_natCast_add_comp {Ω' α : Type*} {mΩ' : MeasurableSpace Ω'}
+    {mα : MeasurableSpace α} {𝒢 : Filtration ℕ mΩ'} {n : ℕ} {Y : Ω → Ω'}
+    (hY : ∀ k, Measurable[ℱ (k + n), 𝒢 k] Y) {Z : Ω → α} (hZ : Measurable[ℱ n] Z)
+    {σ : α → Ω' → WithTop ℕ}
+    (hσ : ∀ k : ℕ, MeasurableSet[mα.prod (𝒢 k)] {p : α × Ω' | σ p.1 p.2 ≤ k}) :
+    IsStoppingTime ℱ fun ω ↦ n + σ (Z ω) (Y ω) := by
+  intro i
+  rcases lt_or_ge i n with hi | hi
+  · -- before time `n` the random time has not stopped yet
+    convert @MeasurableSet.empty _ (ℱ i) using 1
+    ext ω
+    simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false, not_le]
+    exact (WithTop.coe_lt_coe.2 hi).trans_le le_self_add
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hi
+    have hZY : Measurable[ℱ (k + n), mα.prod (𝒢 k)] fun ω ↦ (Z ω, Y ω) :=
+      (hZ.mono (ℱ.mono (Nat.le_add_left n k)) le_rfl).prodMk (hY k)
+    convert hZY (hσ k) using 1
+    ext ω
+    simp only [Set.mem_ofPred_eq, Set.mem_preimage]
+    rw [Nat.add_comm k n, ← Nat.cast_withTop, Nat.cast_add]
+    exact WithTop.add_le_add_iff_left (WithTop.natCast_ne_top n)
+
+/-- **Waiting for `n` steps, and then stopping at one of countably many stopping times.** Let `ℱ`
+and `𝒢` be filtrations indexed by `ℕ`, and let `Y` be a map such that what `𝒢` knows of `Y` at time
+`k` is known by `ℱ` at time `k + n`. If `Z`, with values in a countable space with measurable
+singletons, is known by `ℱ` at time `n`, and every `σ z` is a stopping time of `𝒢`, then
+`n + σ (Z ω) (Y ω)` is a stopping time of `ℱ`. -/
+theorem isStoppingTime_natCast_add_comp_of_countable {Ω' α : Type*} {mΩ' : MeasurableSpace Ω'}
+    [MeasurableSpace α] [Countable α] [MeasurableSingletonClass α] {𝒢 : Filtration ℕ mΩ'} {n : ℕ}
+    {Y : Ω → Ω'} (hY : ∀ k, Measurable[ℱ (k + n), 𝒢 k] Y) {Z : Ω → α} (hZ : Measurable[ℱ n] Z)
+    {σ : α → Ω' → WithTop ℕ} (hσ : ∀ z, IsStoppingTime 𝒢 (σ z)) :
+    IsStoppingTime ℱ fun ω ↦ n + σ (Z ω) (Y ω) := by
+  refine isStoppingTime_natCast_add_comp hY hZ fun k ↦ ?_
+  let : MeasurableSpace Ω' := 𝒢 k
+  exact measurableSet_setOfPred.2 <| measurable_from_prod_countable_right fun z ↦
+    measurableSet_setOfPred.1 ((hσ z).measurableSet_le_natCast k)
+
+/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT`, a stopping time `τ` of `𝒢` is `0`
+everywhere or at least `1` everywhere: the event `{τ = 0}` is known at time `0`, so it is empty or
+everything. -/
 theorem IsStoppingTime.eq_zero_or_one_le {𝒢 : Filtration ℕ mΩ} (h₀ : 𝒢 0 = ⊥)
     (hτ : IsStoppingTime 𝒢 τ) : τ = 0 ∨ ∀ ω, 1 ≤ τ ω := by
   have h0 := hτ.measurableSet_le_natCast 0
@@ -186,10 +311,17 @@ theorem IsStoppingTime.eq_zero_or_one_le {𝒢 : Filtration ℕ mΩ} (h₀ : �
   · refine .inr fun ω ↦ ?_
     have hω : ω ∉ {ω | τ ω ≤ (0 : ℕ)} := by rw [h0]; exact Set.notMem_empty ω
     simp only [Set.mem_ofPred_eq, Nat.cast_zero, nonpos_iff_eq_zero] at hω
-    exact (Order.one_le_iff_ne_zero (α := ℕ∞)).2 hω
+    exact WithTop.one_le_iff_ne_zero.2 hω
   · refine .inl (funext fun ω ↦ ?_)
     have hω : ω ∈ {ω | τ ω ≤ (0 : ℕ)} := by rw [h0]; exact Set.mem_univ ω
     simpa using hω
+
+/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT`, a stopping time `τ` of `𝒢` is at
+least `1` everywhere if some measure gives the event `{τ ≤ 0}` less than its total mass. -/
+theorem IsStoppingTime.one_le_of_measure_le_zero_lt {𝒢 : Filtration ℕ mΩ} (h₀ : 𝒢 0 = ⊥)
+    (hτ : IsStoppingTime 𝒢 τ) {μ : Measure Ω} (hμ : μ {ω | τ ω ≤ (0 : ℕ)} < μ Set.univ) (ω : Ω) :
+    1 ≤ τ ω :=
+  (hτ.eq_zero_or_one_le h₀).resolve_left (fun h ↦ hμ.ne (by simp [h])) ω
 
 /-- For filtrations with `𝒢 0 = ⊥` and `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and
 `Filtration.piLE`, a stopping time `τ` of `𝒢` is `0` everywhere or the time `σ + 1` for a stopping
@@ -198,10 +330,7 @@ theorem IsStoppingTime.eq_zero_or_exists_eq_add_one {𝒢 : Filtration ℕ mΩ} 
     (h : ∀ n, 𝒢 (n + 1) = ℱ n) (hτ : IsStoppingTime 𝒢 τ) :
     τ = 0 ∨ ∃ σ : Ω → WithTop ℕ, IsStoppingTime ℱ σ ∧ τ = fun ω ↦ σ ω + 1 := by
   refine (hτ.eq_zero_or_one_le h₀).imp_right fun h1 ↦ ?_
-  -- `τ` is at least `1`, and `τ - 1` is a stopping time of `ℱ`
-  have hτ1 (ω : Ω) : τ ω - 1 + 1 = τ ω := tsub_add_cancel_of_le (h1 ω)
-  refine ⟨fun ω ↦ τ ω - 1, (isStoppingTime_add_one_iff h).1 ?_, funext fun ω ↦ (hτ1 ω).symm⟩
-  simpa only [hτ1] using hτ
+  exact ⟨fun ω ↦ τ ω - 1, hτ.sub_one h, funext fun ω ↦ (tsub_add_cancel_of_le (h1 ω)).symm⟩
 
 /-- The shift `fun n ↦ M (n + 1)` of a process adapted to `𝒢` is adapted to any filtration `ℱ`
 with `𝒢 (n + 1) = ℱ n`. -/
@@ -295,6 +424,42 @@ theorem exists_isStoppingTime_forall_mem_finset_eq {α : Type*} [MeasurableSpace
 
 end Piecewise
 
+/-- **Stopping at disjoint events.** For finitely many disjoint events `A k`, each known at the time
+`t k` of a filtration indexed by a nonempty directed preorder, some bounded stopping time is equal
+to `t k` on `A k` for every `k`. -/
+theorem exists_isStoppingTime_forall_mem_eq {ι κ : Type*} [Preorder ι] [IsDirectedOrder ι]
+    [Nonempty ι] [Finite κ] {𝒢 : Filtration ι mΩ} {t : κ → ι} {A : κ → Set Ω}
+    (hA : ∀ k, MeasurableSet[𝒢 (t k)] (A k)) (hdisj : Pairwise (Function.onFun Disjoint A)) :
+    ∃ (τ : Ω → WithTop ι) (N : ι), IsStoppingTime 𝒢 τ ∧ (∀ ω, τ ω ≤ N) ∧
+      ∀ k, ∀ ω ∈ A k, τ ω = t k := by
+  classical
+  obtain ⟨N, hN⟩ := Finite.exists_le t
+  -- the time `t k` on the event `A k`, and `N` where no event occurs
+  set τ : Ω → WithTop ι := fun ω ↦ if h : ∃ k, ω ∈ A k then (t h.choose : WithTop ι) else N
+  have hτA (k : κ) (ω : Ω) (hω : ω ∈ A k) : τ ω = t k := by
+    have h : ∃ k, ω ∈ A k := ⟨k, hω⟩
+    have hk : h.choose = k := hdisj.eq (Set.not_disjoint_iff.2 ⟨ω, h.choose_spec, hω⟩)
+    simp only [τ, h, dite_true, hk]
+  have hτ_none (ω : Ω) (hω : ¬ ∃ k, ω ∈ A k) : τ ω = N := by simp only [τ, hω, dite_false]
+  have hτN (ω : Ω) : τ ω ≤ N := by
+    by_cases h : ∃ k, ω ∈ A k
+    · obtain ⟨k, hk⟩ := h
+      exact (hτA k ω hk).trans_le (WithTop.coe_le_coe.2 (hN k))
+    · exact (hτ_none ω h).le
+  refine ⟨τ, N, fun n ↦ ?_, hτN, hτA⟩
+  by_cases hn : N ≤ n
+  · simp [(hτN _).trans (WithTop.coe_le_coe.2 hn)]
+  · have : {ω | τ ω ≤ n} = ⋃ k, ⋃ (_ : t k ≤ n), A k := by
+      ext ω
+      simp only [Set.mem_ofPred_eq, Set.mem_iUnion, exists_prop]
+      refine ⟨fun h ↦ ?_, fun ⟨k, hk, hω⟩ ↦ (hτA k ω hω).trans_le (WithTop.coe_le_coe.2 hk)⟩
+      by_cases hω : ∃ k, ω ∈ A k
+      · obtain ⟨k, hk⟩ := hω
+        exact ⟨k, WithTop.coe_le_coe.1 ((hτA k ω hk).symm.trans_le h), hk⟩
+      · exact absurd (WithTop.coe_le_coe.1 ((hτ_none ω hω).symm.trans_le h)) hn
+    rw [this]
+    exact .iUnion fun k ↦ .iUnion fun hk ↦ 𝒢.mono hk _ (hA k)
+
 /-! ### Lifting a process from the block ends -/
 
 section Extend
@@ -318,12 +483,13 @@ theorem Adapted.extend {β : Type*} [MeasurableSpace β] [Zero β] {E : ℕ → 
     exact measurable_const
 
 /-- **The first block end after a stopping time.** For a strictly increasing sequence `t` of block
-ends and a stopping time `τ` of `ℱ` that is finite everywhere, there is a stopping time `κ ≤ τ` of
-the reduced filtration `ℱ.comp ht.monotone`, whose time `k` is `ℱ (t k)`, such that every process
-`E` with values in `ℝ≥0∞` is at `κ` at least its lift `Function.extend t E 0` at `τ`. -/
+ends and a stopping time `τ` of `ℱ` that is finite everywhere, there is a stopping time
+`κ ≤ τ - t 0` of the reduced filtration `ℱ.comp ht.monotone`, whose time `k` is `ℱ (t k)`, such that
+every process `E` with values in `ℝ≥0∞` is at `κ` at least its lift `Function.extend t E 0` at `τ`.
+The subtraction is truncated: `κ = 0` where `τ ≤ t 0`. -/
 theorem IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le (ht : StrictMono t)
     {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ) (hτ_top : ∀ ω, τ ω ≠ ⊤) :
-    ∃ κ : Ω → WithTop ℕ, IsStoppingTime (ℱ.comp ht.monotone) κ ∧ (∀ ω, κ ω ≤ τ ω) ∧
+    ∃ κ : Ω → WithTop ℕ, IsStoppingTime (ℱ.comp ht.monotone) κ ∧ (∀ ω, κ ω ≤ τ ω - t 0) ∧
       ∀ (E : ℕ → Ω → ℝ≥0∞) (ω : Ω),
         stoppedValue (Function.extend t E 0) τ ω ≤ stoppedValue E κ ω := by
   -- `κ ω` is the index of the first block end at or after `τ ω`
@@ -344,9 +510,12 @@ theorem IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le (ht : S
     rw [h_eq]
     exact (Filtration.measurableSet_comp_iff ℱ ht.monotone k).2
       (hτ.measurableSet_le_natCast (t k))
-  · -- `τ ω = n` is at most the block end `t n`
-    calc κ ω ≤ (τ ω).untopA := (hκ_le ω _).2 (hτ_le ω)
-      _ = τ ω := WithTop.natCast_untopA (hτ_top ω)
+  · -- `τ ω = n` is at most the block end `t (n - t 0)`
+    obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top (hτ_top ω)
+    have hsub : ((n - t 0 : ℕ) : WithTop ℕ) = n - t 0 := by
+      simp only [Nat.cast_withTop, WithTop.coe_sub]
+    rw [hn, ← hsub, hκ_le, hn]
+    exact Nat.cast_le.2 (le_tsub_add.trans (ht.add_le_nat (n - t 0) 0))
   · simp only [stoppedValue]
     by_cases hj : ∃ k, t k = (τ ω).untopA
     · obtain ⟨k, hk⟩ := hj

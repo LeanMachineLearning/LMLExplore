@@ -56,6 +56,11 @@ rejects the null as soon as the evidence exceeds `α⁻¹`.
   Ville's inequality holds exactly when overshoot, decrease and remainder vanish.
 * `ProbabilityTheory.IsENNSupermartingale.measure_inter_exists_le_le`: the extended Ville
   inequality from time `m` [WR23, Theorem 4.1].
+* `ProbabilityTheory.IsENNSupermartingale.measure_inter_exists_le_le_div_mul`: its form
+  `P (s ∩ {∃ n ≥ m, c ≤ M n}) ≤ C / c * P s` when `M m ≤ C` almost surely.
+* `ProbabilityTheory.IsENNSupermartingale.measure_inter_exists_one_le_mul_le`: the same inequality
+  for `Y M` after the time `m`, with a factor `Y` known at that time; for `Y = c⁻¹`, the level `c`
+  is a function of the past at the time `m`.
 * `ProbabilityTheory.IsENNSupermartingale.measure_inter_exists_le_lt`: from an event of time `m` of
   positive finite measure on which `M m < c`, the supermartingale reaches `c` on a smaller part.
 * `ProbabilityTheory.IsENNSupermartingale.measure_exists_le_le`,
@@ -442,6 +447,41 @@ theorem measure_inter_exists_le_le (hM : IsENNSupermartingale M ℱ S) (hP : P �
     _ ≤ R / c := by
         rw [hZE, add_zero, hmono.measure_iUnion]
         exact iSup_le hbound
+
+/-- **The extended Ville inequality from a bounded value.** For every `ℝ≥0∞`-valued supermartingale
+under any measure, every time `m` at which `M m ≤ C` almost surely, every `ℱ m`-measurable set `s`
+and every level `0 < c < ∞`, `P (s ∩ {∃ n ≥ m, c ≤ M n}) ≤ C / c * P s`. -/
+theorem measure_inter_exists_le_le_div_mul (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
+    {c C : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ∞) (hs : MeasurableSet[ℱ m] s)
+    (hC : ∀ᵐ ω ∂P, M m ω ≤ C) :
+    P (s ∩ {ω | ∃ n ≥ m, c ≤ M n ω}) ≤ C / c * P s := by
+  refine (hM.measure_inter_exists_le_le hP hc0 hc hs).trans ?_
+  rw [← ENNReal.mul_div_right_comm, ← setLIntegral_const]
+  gcongr ?_ / _
+  exact lintegral_mono_ae ((ae_restrict_of_ae hC).mono fun ω hω ↦ (min_le_left _ _).trans hω)
+
+/-- **The extended Ville inequality with a factor known at the time `m`.** For every `ℝ≥0∞`-valued
+supermartingale `M` under any measure, every time `m`, every `ℱ m`-measurable set `s` and every
+`ℱ m`-measurable `Y ≥ 0`, `P (s ∩ {∃ n ≥ m, 1 ≤ Y * M n}) ≤ ∫⁻ ω in s, min (Y ω * M m ω) 1 ∂P`. With
+`Y = c⁻¹`, it bounds the probability that `M` reaches after the time `m` a level `c` that is a
+function of the past. -/
+theorem measure_inter_exists_one_le_mul_le (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
+    {Y : Ω → ℝ≥0∞} (hY : Measurable[ℱ m] Y) (hs : MeasurableSet[ℱ m] s) :
+    P (s ∩ {ω | ∃ n ≥ m, 1 ≤ Y ω * M n ω}) ≤ ∫⁻ ω in s, min (Y ω * M m ω) 1 ∂P := by
+  -- `Y * M` after the time `m` is a supermartingale for the filtration `k ↦ ℱ (m + k)`
+  have hM' := hM.comp (monotone_id.const_add m)
+  have hY' (k : ℕ) : Measurable[ℱ.comp (monotone_id.const_add m) k] Y := by
+    simpa using hY.mono (ℱ.mono (Nat.le_add_right m k)) le_rfl
+  have hYM : IsENNSupermartingale (fun k ω ↦ Y ω * M (m + k) ω)
+      (ℱ.comp (monotone_id.const_add m)) S :=
+    ⟨fun k ↦ (hY' k).mul (hM'.adapted k), fun Q hQ k t ht ↦
+      hM'.setLIntegral_mul_succ_le hQ (hY' k) ht⟩
+  have h := hYM.measure_inter_exists_le_le (m := 0) (s := s) hP one_ne_zero ENNReal.one_ne_top
+    (by simpa using hs)
+  simp only [add_zero, div_one] at h
+  refine (measure_mono (inter_subset_inter_right s ?_)).trans h
+  rintro ω ⟨n, hn, hω⟩
+  exact ⟨n - m, zero_le, by rwa [Nat.add_sub_cancel' hn]⟩
 
 /-- **Supermartingales below a level stay below it with positive probability.** For an
 `ℝ≥0∞`-valued supermartingale, a time `m`, a level `c < ∞` and an `ℱ m`-measurable set `s` of

@@ -21,8 +21,10 @@ measurable sets, so it is the largest such measure: every measure below `m` is b
 measure induced by `m`, for which the measurable sets are Carathéodory measurable by the finite
 additivity of `m`, and that outer measure is at most `m` on the measurable sets.
 
-An additive content dominated by a finite measure is countably additive, since it is continuous at
-`∅`. When `m` has finite mass, this gives the decomposition of Yosida and Hewitt [YH52]:
+An additive content that is continuous at `∅` is countably additive. This is the case of a content
+that is absolutely continuous with respect to a finite measure, in the sense of `ε` and `δ`, and in
+particular of one that is dominated by a finite measure; such a content is equal to its countably
+additive part. When `m` has finite mass, this gives the decomposition of Yosida and Hewitt [YH52]:
 
 * the remainder `p = m - m_c` is purely finitely additive: the only measure below it on the
   measurable sets is `0`;
@@ -39,10 +41,19 @@ An additive content dominated by a finite measure is countably additive, since i
 
 ## Main statements
 
-* `MeasureTheory.addContent_iUnion_eq_tsum_of_le_measure`: an additive content on a ring of
-  null-measurable sets that is dominated by a finite measure is countably additive.
+* `MeasureTheory.addContent_iUnion_eq_tsum_of_forall_antitone_tendsto_zero`: an additive content on
+  a ring of sets that is continuous at `∅` is countably additive.
+* `MeasureTheory.addContent_iUnion_eq_tsum_of_forall_exists_measure_le`,
+  `MeasureTheory.addContent_iUnion_eq_tsum_of_le_measure`: an additive content on a ring of
+  null-measurable sets that is absolutely continuous with respect to a finite measure, or dominated
+  by a finite measure, is countably additive.
 * `MeasureTheory.countablyAdditivePart_apply_le`, `MeasureTheory.isGreatest_countablyAdditivePart`:
   the countably additive part of an additive content is the largest measure below it.
+* `MeasureTheory.countablyAdditivePart_apply_of_iUnion_eq_tsum`,
+  `MeasureTheory.countablyAdditivePart_apply_of_forall_exists_measure_le`,
+  `MeasureTheory.countablyAdditivePart_apply_of_le_measure`: an additive content that is countably
+  additive, absolutely continuous with respect to a finite measure, or dominated by a finite
+  measure, agrees with its countably additive part.
 * `MeasureTheory.countablyAdditivePart_apply_singleton`: on a space with measurable singletons, it
   agrees with the content on the points.
 * `MeasureTheory.countablyAdditivePart_mono`, `MeasureTheory.countablyAdditivePart_coe`: the
@@ -65,16 +76,18 @@ Purely finitely additive set functions have no definition of their own: `ν` is 
 `countablyAdditivePart ν = 0` (`MeasureTheory.countablyAdditivePart_eq_zero_iff`). The countably
 additive part is defined for every set function, so that purely finitely additive set functions
 need no separate definition, and its properties are stated for additive contents on the measurable
-sets. The countable additivity of a dominated content
-(`MeasureTheory.addContent_iUnion_eq_tsum_of_le_measure`) is derived from Mathlib's
-`MeasureTheory.addContent_iUnion_eq_sum_of_tendsto_zero`, since domination by a finite measure
-gives continuity at `∅`. It is the `ℝ≥0∞` analogue of Mathlib's
+sets. Mathlib has the countable additivity of a content continuous at `∅` when the content has no
+infinite value (`MeasureTheory.addContent_iUnion_eq_sum_of_tendsto_zero`). This hypothesis is not
+needed, since the continuity is assumed along every decreasing sequence with empty intersection,
+also when the sets have infinite content. The countable additivity of a dominated content
+(`MeasureTheory.addContent_iUnion_eq_tsum_of_le_measure`) is the `ℝ≥0∞` analogue of Mathlib's
 `MeasureTheory.VectorMeasure.of_additive_of_le_measure`.
 
 The statements and proofs are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/FinitelyAdditive.lean` (commit `83205cb`) in
 the paper project `RemyDegenne/evalues_research`, rewritten on Mathlib's `AddContent`; the
-uniqueness of the decomposition is proved here.
+uniqueness of the decomposition and the countable additivity of a content continuous at `∅` or
+absolutely continuous with respect to a finite measure are proved here.
 
 ## References
 
@@ -91,27 +104,68 @@ namespace MeasureTheory
 
 variable {α : Type*} [mα : MeasurableSpace α]
 
-/-! ### Additive contents dominated by a finite measure -/
+/-! ### Countable additivity from continuity at the empty set -/
+
+section CountablyAdditive
+
+variable {C : Set (Set α)} {m : AddContent ℝ≥0∞ C} {f : ℕ → Set α}
+
+omit mα in
+/-- **An additive content continuous at the empty set is countably additive.** Let `m` be an
+additive content on a ring `C` of sets, such that `m (s n)` tends to `0` for every decreasing
+sequence of sets `s n ∈ C` with empty intersection. Then `m (⋃ i, f i) = ∑' i, m (f i)` for pairwise
+disjoint `f i ∈ C` whose union is in `C`. The content may take the value `∞`, which Mathlib's
+`MeasureTheory.addContent_iUnion_eq_sum_of_tendsto_zero` excludes. -/
+theorem addContent_iUnion_eq_tsum_of_forall_antitone_tendsto_zero (hC : IsSetRing C)
+    (hm : ∀ s : ℕ → Set α, (∀ n, s n ∈ C) → Antitone s → ⋂ n, s n = ∅ →
+      Tendsto (fun n ↦ m (s n)) atTop (𝓝 0))
+    (hf : ∀ i, f i ∈ C) (hfU : ⋃ i, f i ∈ C) (hd : Pairwise (Disjoint on f)) :
+    m (⋃ i, f i) = ∑' i, m (f i) := by
+  have hacc (n : ℕ) : accumulate f n ∈ C := hC.accumulate_mem hf n
+  -- the union is the disjoint union of its first `n + 1` terms and of the remainder
+  have hsum (n : ℕ) :
+      ∑ i ∈ Finset.range (n + 1), m (f i) + m ((⋃ i, f i) \ accumulate f n) = m (⋃ i, f i) := by
+    rw [← addContent_accumulate m hC hd hf n,
+      ← addContent_union hC (hacc n) (hC.sdiff_mem hfU (hacc n)) disjoint_sdiff_right,
+      union_sdiff_cancel (accumulate_subset_iUnion n)]
+  have hrem : Tendsto (fun n ↦ m ((⋃ i, f i) \ accumulate f n)) atTop (𝓝 0) := by
+    refine hm _ (fun n ↦ hC.sdiff_mem hfU (hacc n))
+      (fun _ _ hij ↦ sdiff_subset_sdiff_right (monotone_accumulate hij)) ?_
+    rw [← sdiff_iUnion, iUnion_accumulate, sdiff_self]
+  have h := ((ENNReal.tendsto_nat_tsum fun i ↦ m (f i)).comp (tendsto_add_atTop_nat 1)).add hrem
+  simpa only [Function.comp_def, hsum, add_zero, tendsto_const_nhds_iff] using h
+
+/-- **An additive content absolutely continuous with respect to a finite measure is countably
+additive.** Let `m` be an additive content on a ring `C` of `μ`-null-measurable sets, for a finite
+measure `μ`, such that for every `ε > 0` there is `δ > 0` with `m s ≤ ε` for every `s ∈ C` with
+`μ s ≤ δ`. Then `m (⋃ i, f i) = ∑' i, m (f i)` for pairwise disjoint `f i ∈ C` whose union is in
+`C`. -/
+theorem addContent_iUnion_eq_tsum_of_forall_exists_measure_le (hC : IsSetRing C) (μ : Measure α)
+    [IsFiniteMeasure μ] (hCμ : ∀ s ∈ C, NullMeasurableSet s μ)
+    (hmμ : ∀ ε : ℝ≥0∞, 0 < ε → ∃ δ : ℝ≥0∞, 0 < δ ∧ ∀ s ∈ C, μ s ≤ δ → m s ≤ ε)
+    (hf : ∀ i, f i ∈ C) (hfU : ⋃ i, f i ∈ C) (hd : Pairwise (Disjoint on f)) :
+    m (⋃ i, f i) = ∑' i, m (f i) := by
+  refine addContent_iUnion_eq_tsum_of_forall_antitone_tendsto_zero hC
+    (fun s hs hanti hempty ↦ ENNReal.tendsto_nhds_zero.2 fun ε hε ↦ ?_) hf hfU hd
+  obtain ⟨δ, hδ, h⟩ := hmμ ε hε
+  have hμs : Tendsto (fun n ↦ μ (s n)) atTop (𝓝 0) := by
+    have h := tendsto_measure_iInter_atTop (μ := μ) (fun n ↦ hCμ _ (hs n))
+      hanti ⟨0, measure_ne_top μ _⟩
+    rwa [hempty, measure_empty] at h
+  exact (hμs.eventually_le_const hδ).mono fun n hn ↦ h _ (hs n) hn
 
 /-- **An additive content dominated by a finite measure is countably additive.** Let `m` be an
 additive content on a ring `C` of `μ`-null-measurable sets with `m s ≤ μ s` for every `s ∈ C`, for
 a finite measure `μ`. Then `m (⋃ i, f i) = ∑' i, m (f i)` for pairwise disjoint `f i ∈ C` whose
 union is in `C`. -/
-theorem addContent_iUnion_eq_tsum_of_le_measure {C : Set (Set α)} (hC : IsSetRing C)
-    {m : AddContent ℝ≥0∞ C} (μ : Measure α) [IsFiniteMeasure μ]
-    (hCμ : ∀ s ∈ C, NullMeasurableSet s μ) (hmμ : ∀ s ∈ C, m s ≤ μ s) {f : ℕ → Set α}
+theorem addContent_iUnion_eq_tsum_of_le_measure (hC : IsSetRing C) (μ : Measure α)
+    [IsFiniteMeasure μ] (hCμ : ∀ s ∈ C, NullMeasurableSet s μ) (hmμ : ∀ s ∈ C, m s ≤ μ s)
     (hf : ∀ i, f i ∈ C) (hfU : ⋃ i, f i ∈ C) (hd : Pairwise (Disjoint on f)) :
-    m (⋃ i, f i) = ∑' i, m (f i) := by
-  -- the content is continuous at `∅`, being dominated by `μ`
-  refine addContent_iUnion_eq_sum_of_tendsto_zero hC m
-    (fun s hs ↦ ne_top_of_le_ne_top (measure_ne_top μ s) (hmμ s hs))
-    (fun s hs hanti hempty ↦ ?_) hf hfU hd
-  have hμs : Tendsto (fun n ↦ μ (s n)) atTop (𝓝 0) := by
-    have h := tendsto_measure_iInter_atTop (μ := μ) (fun n ↦ hCμ _ (hs n))
-      hanti ⟨0, measure_ne_top μ _⟩
-    rwa [hempty, measure_empty] at h
-  exact tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hμs (fun _ ↦ zero_le)
-    fun n ↦ hmμ _ (hs n)
+    m (⋃ i, f i) = ∑' i, m (f i) :=
+  addContent_iUnion_eq_tsum_of_forall_exists_measure_le hC μ hCμ
+    (fun ε hε ↦ ⟨ε, hε, fun s hs h ↦ (hmμ s hs).trans h⟩) hf hfU hd
+
+end CountablyAdditive
 
 /-! ### The countably additive part of a set function -/
 
@@ -181,6 +235,44 @@ measure below `m` on the measurable sets. -/
 theorem isGreatest_countablyAdditivePart (m : AddContent ℝ≥0∞ {s : Set α | MeasurableSet s}) :
     IsGreatest {μ : Measure α | ∀ s, MeasurableSet s → μ s ≤ m s} (countablyAdditivePart m) :=
   ⟨fun _ hs ↦ countablyAdditivePart_apply_le m hs, fun _ hμ ↦ le_countablyAdditivePart hμ⟩
+
+section CountablyAdditive
+
+variable {m : AddContent ℝ≥0∞ {s : Set α | MeasurableSet s}} {s : Set α}
+
+/-- **A countably additive content agrees with its countably additive part** on the measurable sets:
+it is there a measure. -/
+theorem countablyAdditivePart_apply_of_iUnion_eq_tsum
+    (hm : ∀ f : ℕ → Set α, (∀ i, MeasurableSet (f i)) → Pairwise (Disjoint on f) →
+      m (⋃ i, f i) = ∑' i, m (f i)) (hs : MeasurableSet s) :
+    countablyAdditivePart m s = m s := by
+  refine le_antisymm (countablyAdditivePart_apply_le m hs) ?_
+  -- `m` is a measure on the measurable sets, below itself
+  let μ : Measure α := Measure.ofMeasurable (fun t _ ↦ m t) addContent_empty hm
+  have hμ (t : Set α) (ht : MeasurableSet t) : μ t = m t := Measure.ofMeasurable_apply t ht
+  exact (hμ s hs).ge.trans
+    (Measure.le_iff'.1 (le_countablyAdditivePart fun t ht ↦ (hμ t ht).le) s)
+
+/-- **An additive content absolutely continuous with respect to a finite measure is a measure** on
+the measurable sets: it agrees there with its countably additive part. The absolute continuity is
+here that for every `ε > 0` there is `δ > 0` such that every measurable set `s` with `μ s ≤ δ` has
+`m s ≤ ε`. -/
+theorem countablyAdditivePart_apply_of_forall_exists_measure_le (μ : Measure α) [IsFiniteMeasure μ]
+    (hm : ∀ ε : ℝ≥0∞, 0 < ε → ∃ δ : ℝ≥0∞, 0 < δ ∧ ∀ s, MeasurableSet s → μ s ≤ δ → m s ≤ ε)
+    (hs : MeasurableSet s) : countablyAdditivePart m s = m s :=
+  countablyAdditivePart_apply_of_iUnion_eq_tsum (fun _ hf hd ↦
+    addContent_iUnion_eq_tsum_of_forall_exists_measure_le isSetRing_measurableSet μ
+      (fun _ h ↦ h.nullMeasurableSet) hm hf (.iUnion hf) hd) hs
+
+/-- **An additive content dominated by a finite measure is a measure** on the measurable sets: it
+agrees there with its countably additive part. -/
+theorem countablyAdditivePart_apply_of_le_measure (μ : Measure α) [IsFiniteMeasure μ]
+    (hm : ∀ s, MeasurableSet s → m s ≤ μ s) (hs : MeasurableSet s) :
+    countablyAdditivePart m s = m s :=
+  countablyAdditivePart_apply_of_forall_exists_measure_le μ
+    (fun ε hε ↦ ⟨ε, hε, fun t ht h ↦ (hm t ht).trans h⟩) hs
+
+end CountablyAdditive
 
 /-- **The countably additive part of an additive content agrees with it on the points**, on a space
 with measurable singletons. -/
@@ -361,16 +453,14 @@ theorem exists_measurableSet_add_sub_countablyAdditivePart_lt (hm : m univ ≠ �
   set ρc : AddContent ℝ≥0∞ {s : Set α | MeasurableSet s} :=
     isSetRing_measurableSet.addContent_of_union ρ hρ0 fun hs ht hst ↦
       iInf_add_sdiff_union R (fun _ _ ↦ sub_countablyAdditivePart_union hm) hs ht hst
-  set ρm : Measure α := Measure.ofMeasurable (fun s _ ↦ ρ s) hρ0 fun f hf hd ↦
-    addContent_iUnion_eq_tsum_of_le_measure (m := ρc) isSetRing_measurableSet R
-      (fun _ h ↦ h.nullMeasurableSet) hρR hf (MeasurableSet.iUnion hf) hd
-  have hρm0 : ρm = 0 :=
+  have hρc0 : countablyAdditivePart ρc = 0 :=
     countablyAdditivePart_eq_zero_iff.1
-      (countablyAdditivePart_fun_sub_countablyAdditivePart_self_eq_zero hm) ρm
-      fun s hs ↦ (Measure.ofMeasurable_apply s hs).trans_le (hρp s)
+      (countablyAdditivePart_fun_sub_countablyAdditivePart_self_eq_zero hm) _
+      fun s hs ↦ (countablyAdditivePart_apply_le ρc hs).trans (hρp s)
   have hlt : ρ univ < ε := by
-    have h : ρm univ = ρ univ := Measure.ofMeasurable_apply univ .univ
-    rwa [← h, hρm0, FunLike.coe_zero, Pi.zero_apply]
+    have h : countablyAdditivePart ρc univ = ρ univ :=
+      countablyAdditivePart_apply_of_le_measure R hρR .univ
+    rwa [← h, hρc0, FunLike.coe_zero, Pi.zero_apply]
   obtain ⟨b, hb⟩ := iInf_lt_iff.1 hlt
   refine ⟨b, b.property.1, ?_⟩
   rwa [← compl_eq_univ_sdiff] at hb

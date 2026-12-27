@@ -6,14 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 public import LMLExplore.Probability.Distributions.ProdBernoulli
 public import Mathlib.Probability.Process.HittingTime
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.ConvexPieces.Basic
 import LMLExplore.EValues.BipolarRate.Finite
-import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
 import LMLExplore.Probability.Process.LevelCrossing
@@ -613,10 +612,9 @@ theorem ae_tendsto_log_minPlugInLikelihoodRatio_div [Finite κ] {C : κ → Set 
 `log (1/α) / KL_inf` observations to first order, almost surely** [EVR26, Note 32, Statement 4].
 Under the hypotheses of `ae_tendsto_log_minPlugInLikelihoodRatio_div`, almost surely, the first
 time `τ α` at which the minimum of the plug-in likelihood ratios reaches `α⁻¹` satisfies
-`τ α / log (1/α) → 1 / KL_inf` as `α → 0`, in `ℝ≥0∞`. When `KL_inf = 0`, the limit is `⊤`. The
-lower bound holds for every family of nested sequential tests of level `α`
-(`ProbabilityTheory.ae_inv_toENNReal_bipolarRate_le_liminf_div_log`), and the upper bound follows
-from the growth of the process (`ProbabilityTheory.limsup_toENNReal_hittingAfter_div_log_le`). -/
+`τ α / log (1/α) → 1 / KL_inf` as `α → 0`, in `ℝ≥0∞`. When `KL_inf = 0`, the limit is `⊤`. Every
+family of nested sequential tests of level `α` for the i.i.d. null has a limit inferior at least
+`1 / KL_inf`, almost surely (`ProbabilityTheory.ae_inv_toENNReal_bipolarRate_le_liminf_div_log`). -/
 theorem ae_tendsto_hittingAfter_minPlugInLikelihoodRatio_div_log [Finite κ]
     {C : κ → Set (ι → ℝ)} (hC : ∀ j, Convex ℝ (C j)) (hC01 : ∀ j, C j ⊆ univ.pi fun _ ↦ Icc 0 1)
     {lam : κ → (ι → ℝ) → ι → ℝ}
@@ -634,18 +632,15 @@ theorem ae_tendsto_hittingAfter_minPlugInLikelihoodRatio_div_log [Finite κ]
           ENat.toENNReal (hittingAfter (minPlugInLikelihoodRatio ψhat lam) (Ici α⁻¹) 0 ω) /
             (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
         (𝓝 (klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j)).toENNReal⁻¹) := by
-  have hS : ∀ P ∈ prodBernoulli '' ⋃ j, C j, IsProbabilityMeasure P :=
-    isProbabilityMeasure_of_mem_image_prodBernoulli
-  have hlow := ae_inv_toENNReal_bipolarRate_le_liminf_div_log (prodBernoulli ψ) hS
-    (τ := fun α ↦ hittingAfter (minPlugInLikelihoodRatio ψhat lam) (Ici α⁻¹) 0) one_pos
-    (fun α _ ↦ (isLevelStoppingTime_hittingAfter_minPlugInLikelihoodRatio hC hC01 hlam01 hlam
-      hmin hψhat hψhat01 α).anti_set iidNull_prodBernoulli_iUnion_subset)
-    (fun ω α _ α' _ hαα' ↦ hittingAfter_anti _ _
-      (Ici_subset_Ici.2 (ENNReal.inv_le_inv.2 hαα')) ω)
-  rw [bipolarRate_eq_klInf_of_finite _ _ hS] at hlow
   filter_upwards [ae_tendsto_log_minPlugInLikelihoodRatio_div hC hC01 hlam01 hlam hmin hψhat
-    hψhat01 hψ hcons, hlow] with ω h1 h2
-  exact tendsto_of_le_liminf_of_limsup_le h2
-    (limsup_toENNReal_hittingAfter_div_log_le h1.liminf_eq.ge)
+    hψhat01 hψ hcons] with ω hω
+  refine tendsto_toENNReal_hittingAfter_div_log hω fun hK n ↦ ?_
+  rcases isEmpty_or_nonempty κ with hκ | ⟨⟨j⟩⟩
+  · simp at hK
+  -- the projections charge every point, so the likelihood ratio against the piece `j` is finite
+  refine ne_top_of_le_ne_top (ENNReal.prod_ne_top fun k _ ↦ ?_)
+    (minPlugInLikelihoodRatio_le ψhat lam j n ω)
+  exact ENNReal.div_ne_top (measure_ne_top _ _)
+    (prodBernoulli_singleton_ne_zero (hlam01 j _ (hψhat01 k ω)) _)
 
 end ProbabilityTheory

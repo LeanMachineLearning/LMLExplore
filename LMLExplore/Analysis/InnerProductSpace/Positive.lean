@@ -39,9 +39,11 @@ AM-GM inequality. More generally, for positive operators `A` and `B`,
   `ContinuousLinearMap.IsPositive.sqrt_inner_add_le`: for a positive operator `T` on a real inner
   product space, the Cauchy–Schwarz inequality `⟪x, T y⟫² ≤ ⟪x, T x⟫ * ⟪y, T y⟫` and the triangle
   inequality for the seminorm `x ↦ √⟪x, T x⟫`.
-* `ContinuousLinearMap.IsPositive.abs_inner_le_sqrt_mul_sqrt_ringInverse`: for a positive
-  invertible operator `T`, the Cauchy–Schwarz inequality `|⟪x, y⟫| ≤ ‖x‖_T ‖y‖_{T⁻¹}` for the
-  dual weighted norms.
+* `ContinuousLinearMap.IsPositive.sq_inner_le_mul_inner_ringInverse`,
+  `ContinuousLinearMap.IsPositive.abs_inner_le_sqrt_mul_sqrt_ringInverse`: for a positive
+  invertible operator `T` on a real inner product space, the Cauchy–Schwarz inequality
+  `⟪x, y⟫² ≤ ⟪x, T x⟫ * ⟪y, T⁻¹ y⟫`, and its form `|⟪x, y⟫| ≤ ‖x‖_T ‖y‖_{T⁻¹}` for the dual
+  weighted norms.
 * `ContinuousLinearMap.IsPositive.mul_inner_ringInverse_le_of_smul_le`: the inverse is antitone
   in the Loewner order: `c • T ≤ S` gives `c ⟪x, S⁻¹ x⟫ ≤ ⟪x, T⁻¹ x⟫` for a positive invertible `T`
   and `c > 0`.
@@ -133,16 +135,21 @@ theorem IsPositive.sqrt_inner_add_le (hT : T.IsPositive) (x y : F) :
   simp only [map_add, inner_add_left, inner_add_right]
   nlinarith [Real.sq_sqrt hx, Real.sq_sqrt hy, hxy, hyx]
 
+/-- **Cauchy–Schwarz inequality** for the dual quadratic forms of a positive invertible operator
+`T` on a real inner product space: `⟪x, y⟫² ≤ ⟪x, T x⟫ * ⟪y, T⁻¹ y⟫`. -/
+theorem IsPositive.sq_inner_le_mul_inner_ringInverse (hT : T.IsPositive) (hTu : IsUnit T)
+    (x y : F) :
+    ⟪x, y⟫_ℝ ^ 2 ≤ ⟪x, T x⟫_ℝ * ⟪y, Ring.inverse T y⟫_ℝ := by
+  simpa only [apply_ringInverse_apply hTu, real_inner_comm y (Ring.inverse T y)] using
+    hT.sq_inner_apply_le x (Ring.inverse T y)
+
 /-- **Cauchy–Schwarz inequality** for the dual weighted norms of a positive invertible operator
 `T` on a real inner product space: `|⟪x, y⟫| ≤ ‖x‖_T ‖y‖_{T⁻¹}`, where `‖x‖_T = √⟪x, T x⟫`. -/
 theorem IsPositive.abs_inner_le_sqrt_mul_sqrt_ringInverse (hT : T.IsPositive) (hTu : IsUnit T)
     (x y : F) :
     |⟪x, y⟫_ℝ| ≤ √⟪x, T x⟫_ℝ * √⟪y, Ring.inverse T y⟫_ℝ := by
-  have h := hT.ringInverse.sq_inner_apply_le (T x) y
-  rw [ringInverse_apply_apply hTu, hT.inner_left_eq_inner_right, apply_ringInverse_apply hTu,
-    real_inner_comm x (T x)] at h
   rw [← Real.sqrt_mul (hT.inner_nonneg_right x)]
-  exact Real.abs_le_sqrt h
+  exact Real.abs_le_sqrt (hT.sq_inner_le_mul_inner_ringInverse hTu x y)
 
 /-- **The inverse is antitone in the Loewner order**, in the form of quadratic forms: for a
 positive invertible operator `T`, `c > 0` and `c • T ≤ S`, `c ⟪x, S⁻¹ x⟫ ≤ ⟪x, T⁻¹ x⟫`, that is

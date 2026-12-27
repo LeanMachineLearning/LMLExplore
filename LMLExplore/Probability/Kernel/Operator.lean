@@ -43,8 +43,12 @@ Kernels act on functions contravariantly: `η ∘ₖ κ` acts as the action of `
 * `ProbabilityTheory.Kernel.integralCLM_pow_zero`, `ProbabilityTheory.Kernel.integralCLM_pow_succ`:
   the powers of a kernel act by the iterates of its action.
 * `ProbabilityTheory.Kernel.integralCLM_one`: a Markov kernel preserves constants.
-* `ProbabilityTheory.Kernel.Invariant.integral_integralCLM`: integrating `κ u` against an invariant
-  measure of `κ` gives the integral of `u`.
+* `ProbabilityTheory.Kernel.Invariant.integral_integral`: integrating `x ↦ ∫ y, f y ∂κ x` against an
+  invariant measure `π` of `κ` gives the integral of `f`, for `f` integrable for `π`.
+  `ProbabilityTheory.Kernel.Invariant.integral_integralCLM` is the case of the action `κ u` on a
+  bounded measurable function `u`.
+* `ProbabilityTheory.Kernel.Invariant.integral_eq_of_eq_add_sub`: if `f - g = u - κ u`, then `f` and
+  `g` have the same integral for an invariant measure for which `g` and `u` are integrable.
 * `ProbabilityTheory.Kernel.Invariant.integral_sq_integral_le`: a Markov kernel does not increase
   the norm of `L²(π)` for an invariant measure `π`, and
   `ProbabilityTheory.Kernel.Invariant.integral_mul_integral_le`: `∫ f (κ f) dπ ≤ ∫ f² dπ`.
@@ -160,15 +164,32 @@ end IntegralCLM
 
 section Invariant
 
-variable {κ : Kernel α α} [IsFiniteKernel κ]
+variable {κ : Kernel α α} {π : Measure α}
+
+/-- Integrating `x ↦ ∫ y, f y ∂κ x` against an invariant measure `π` of `κ` gives the integral of
+`f`, for a function `f` that is integrable for `π`. -/
+theorem Invariant.integral_integral {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (hπ : κ.Invariant π) {f : α → E} (hf : Integrable f π) :
+    ∫ x, ∫ y, f y ∂κ x ∂π = ∫ x, f x ∂π := by
+  rw [← Measure.integral_bind κ.aemeasurable (by rwa [hπ.def]), hπ.def]
+
+/-- If `f - g = u - κ u`, where `κ u = x ↦ ∫ y, u y ∂κ x`, and `g` and `u` are integrable for an
+invariant measure `π` of `κ`, then `f` and `g` have the same integral for `π`. -/
+theorem Invariant.integral_eq_of_eq_add_sub {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (hπ : κ.Invariant π) {f g u : α → E} (hg : Integrable g π) (hu : Integrable u π)
+    (hf : ∀ x, f x = g x + (u x - ∫ y, u y ∂κ x)) : ∫ x, f x ∂π = ∫ x, g x ∂π := by
+  have hκu : Integrable (fun x ↦ ∫ y, u y ∂κ x) π :=
+    Measure.integrable_integral_bind κ.measurable (by rwa [hπ.def])
+  have hsub : Integrable (fun x ↦ u x - ∫ y, u y ∂κ x) π := hu.sub hκu
+  simp_rw [hf]
+  rw [integral_add hg hsub, integral_sub hu hκu, hπ.integral_integral hu]
+  simp
 
 /-- Integrating `κ u` against an invariant measure `π` of `κ` gives the integral of `u`. -/
-theorem Invariant.integral_integralCLM {π : Measure α} [IsFiniteMeasure π] (hπ : κ.Invariant π)
+theorem Invariant.integral_integralCLM [IsFiniteKernel κ] [IsFiniteMeasure π] (hπ : κ.Invariant π)
     (u : boundedMeasurable α) :
     ∫ x, (κ.integralCLM u : ℓ^∞(α, ℝ)) x ∂π = ∫ x, (u : ℓ^∞(α, ℝ)) x ∂π := by
-  conv_rhs => rw [← hπ.def]
-  rw [Measure.integral_bind κ.aemeasurable (boundedMeasurable.integrable u _)]
-  simp only [integralCLM_apply]
+  simp only [integralCLM_apply, hπ.integral_integral (boundedMeasurable.integrable u π)]
 
 end Invariant
 
@@ -204,10 +225,9 @@ theorem Invariant.integral_sq_integral_le (hπ : κ.Invariant π) (hf : Measurab
     (hf2 : Integrable (fun x ↦ f x ^ 2) π) :
     ∫ x, (∫ y, f y ∂κ x) ^ 2 ∂π ≤ ∫ x, f x ^ 2 ∂π := by
   obtain ⟨hint, hle⟩ := hπ.ae_sq_integral_le hf hf2
-  have hb : Integrable (fun x ↦ f x ^ 2) (π.bind κ) := by rwa [hπ.def]
   calc ∫ x, (∫ y, f y ∂κ x) ^ 2 ∂π ≤ ∫ x, ∫ y, f y ^ 2 ∂κ x ∂π :=
         integral_mono_ae (hπ.integrable_sq_integral hf hf2) hint hle
-    _ = ∫ x, f x ^ 2 ∂π := by rw [← Measure.integral_bind κ.aemeasurable hb, hπ.def]
+    _ = ∫ x, f x ^ 2 ∂π := hπ.integral_integral hf2
 
 /-- For an invariant measure `π` of a Markov kernel `κ`, the `L²(π)` inner product of `f` with
 `κ f` is at most `∫ f² dπ`: `∫ f (∫ f d(κ x)) dπ ≤ ∫ f² dπ`. -/

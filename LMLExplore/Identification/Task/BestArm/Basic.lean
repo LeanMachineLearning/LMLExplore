@@ -30,12 +30,13 @@ The admissible models of an identification problem are the vectors whose means l
 sets of the arm families (the means of an exponential family form an open interval), that is
 `(baiTask ν id).restrict S` for an open set `S` of vectors of means. Within `S`, the closure of the
 alternatives to `a` is the closed set above, and when the transportation cost is continuous there,
-the cost of the alternatives is the infimum of the cost over it. Dually, the closure within `S` of
-the answer set of `a`, the vectors with unique best arm `a`, is the set of the vectors of `S` whose
-largest mean is attained at `a`, so that the closures of the answer sets cover `S`. The openness of
-the answer sets and this covering are two of the conditions of [D23, Assumption 1] on the answer
-sets under which the static proportions algorithms of fixed-budget identification have an explicit
-error exponent.
+the cost of the alternatives is the infimum of the cost over it. The latter holds for every model
+with a mean functional that is an open map to the vectors of means, such as Gaussian arms with
+unknown means and variances. Dually, the closure within `S` of the answer set of `a`, the vectors
+with unique best arm `a`, is the set of the vectors of `S` whose largest mean is attained at `a`, so
+that the closures of the answer sets cover `S`. The openness of the answer sets and this covering
+are two of the conditions of [D23, Assumption 1] on the answer sets under which the static
+proportions algorithms of fixed-budget identification have an explicit error exponent.
 These answer-set lemmas are adapted from the formalization Degenne2023Existence
 (`github.com/RemyDegenne/Degenne2023Existence`, file
 `Degenne2023Existence/ForLMLExplore/Identification/Task/BestArm.lean`, commit
@@ -86,9 +87,10 @@ the optimal allocation among those with equal costs is in
 * `LMLExplore.Identification.charTime_baiTask_eq_inv_answerValue`,
   `LMLExplore.Identification.charTime_baiTask_restrict_eq_inv_answerValue`: if `a` is the unique
   best arm of `θ`, then `T*(θ) = D(θ, ¬a)⁻¹`.
-* `LMLExplore.Identification.altCost_baiTask_restrict_eq_iInf`: for `S` open and a transportation
-  cost continuous on `{λ | ∃ b ≠ a, λ a ≤ λ b} ∩ S`,
-  `D(μ, w, ¬a) = min_{b ≠ a} inf {cost_μ(w, λ) | λ ∈ S, λ a ≤ λ b}`.
+* `LMLExplore.Identification.altCost_baiTask_restrict_eq_iInf`: for a mean functional that is an
+  open map, `S` open and a transportation cost continuous on
+  `{λ | ∃ b ≠ a, mean λ a ≤ mean λ b} ∩ S`,
+  `D(θ, w, ¬a) = min_{b ≠ a} inf {cost_θ(w, λ) | λ ∈ S, mean λ a ≤ mean λ b}`.
 
 In the following statements, the arm `c` has the divergence `d_c` on the interval `S` of means, the
 models are the vectors of means in `S`, and the allocations are nonnegative.
@@ -194,6 +196,45 @@ lemma isOpen_answerSet_baiTask_of_continuous [TopologicalSpace Θ] [Finite ι]
   simp only [isOpen_iff_eventually, mem_answerSet_baiTask_iff]
   exact fun θ ↦ eventually_forall_ne_lt_of_tendsto fun b ↦ (hmean b).tendsto θ
 
+section OpenMap
+
+variable [TopologicalSpace Θ] {S : Set Θ}
+
+/-- Let the vector of means be an open map of the model. For a neighbourhood `S` of a model `θ`
+whose largest mean is attained at the arm `a`, the model `θ` lies in the closure of the answer set
+of `a` of `(baiTask ν mean).restrict S`, the models of `S` with unique best arm `a`. -/
+lemma mem_closure_answerSet_baiTask_restrict (hmean : IsOpenMap mean) (hS : S ∈ 𝓝 θ)
+    (hθ : ∀ b, mean θ b ≤ mean θ a) :
+    θ ∈ closure (((baiTask ν mean).restrict S).answerSet a) := by
+  classical
+  -- The path `t ↦ mean θ + t • Pi.single a 1` tends to `mean θ`, and `a` is the unique best arm of
+  -- its vectors for `t > 0`. It enters the image by `mean` of every neighbourhood of `θ`.
+  set f : ℝ → ι → ℝ := fun t ↦ mean θ + t • Pi.single a 1 with hf
+  have hf_tendsto : Tendsto f (𝓝[>] 0) (𝓝 (mean θ)) := by
+    have hf_cont : Continuous f := by fun_prop
+    simpa [hf] using hf_cont.continuousWithinAt.tendsto (x := 0) (s := Set.Ioi 0)
+  refine mem_closure_iff_nhds.2 fun U hU ↦ ?_
+  obtain ⟨t, ⟨θ', ⟨hθ'U, hθ'S⟩, hθ'⟩, ht⟩ := ((hf_tendsto.eventually
+    (hmean.image_mem_nhds (inter_mem hU hS))).and self_mem_nhdsWithin).exists
+  rw [IdentTask.answerSet_restrict]
+  refine ⟨θ', hθ'U, (mem_answerSet_baiTask_iff ν mean).2 fun b hb ↦ ?_, hθ'S⟩
+  simpa [hθ', hf, Pi.single_apply, hb] using (hθ b).trans_lt (lt_add_of_pos_right _ ht)
+
+/-- Let the vector of means of finitely many arms be an open map of the model. For a neighbourhood
+`S` of a model `θ` in which some arm `b ≠ a` has mean at least that of `a`, the model `θ` lies in
+the closure of the alternatives to `a` of `(baiTask ν mean).restrict S`. -/
+lemma mem_closure_alt_baiTask_restrict [Finite ι] (hmean : IsOpenMap mean) (hS : S ∈ 𝓝 θ)
+    (hθ : ∃ b ≠ a, mean θ a ≤ mean θ b) : θ ∈ closure (((baiTask ν mean).restrict S).alt a) := by
+  -- An arm `b ≠ a` with the largest mean.
+  obtain ⟨b, hba, hb⟩ := Finite.exists_ne_forall_le hθ
+  -- The closure of the answer set of `b` is contained in that of the alternatives to `a`.
+  refine closure_mono (fun θ' hθ' ↦ ?_) (mem_closure_answerSet_baiTask_restrict ν mean hmean hS hb)
+  rw [IdentTask.answerSet_restrict] at hθ'
+  rw [IdentTask.alt_restrict]
+  exact ⟨(mem_alt_baiTask_iff ν mean).2 ⟨b, hba, (mem_answerSet_baiTask_iff ν mean).1 hθ'.1⟩, hθ'.2⟩
+
+end OpenMap
+
 variable [Fintype α]
 
 /-- If `a` is the unique best arm of `θ`, then `T*(θ) = D(θ, ¬a)⁻¹` in best arm identification
@@ -211,6 +252,26 @@ identification. -/
 theorem charTime_baiTask_eq_inv_answerValue (ha : ∀ b ≠ a, mean θ b < mean θ a) :
     (baiTask ν mean).charTime θ = ((baiTask ν mean).answerValue θ a)⁻¹ :=
   IdentTask.charTime_eq_inv_answerValue _ ((correct_baiTask_eq_singleton_iff ν mean).2 ha)
+
+/-- Let the vector of means be an open map of the model, `S` an open set of models, and the
+transportation cost from `θ` continuous on the models of `S` in which some arm `b ≠ a` has mean at
+least that of `a`. Then the cost of the alternatives to `a` in best arm identification restricted to
+`S` is `D(θ, w, ¬a) = min_{b ≠ a} inf {cost_θ(w, λ) | λ ∈ S, mean λ a ≤ mean λ b}`
+[GK16, Section 2]. -/
+theorem altCost_baiTask_restrict_eq_iInf [TopologicalSpace Θ] {mean : Θ → α → ℝ}
+    (hmean : IsOpenMap mean) {S : Set Θ} (hS : IsOpen S) {a : α} {w : α → ℝ}
+    (hc : ContinuousOn ((baiTask ν mean).cost w θ) ({θ' | ∃ b ≠ a, mean θ' a ≤ mean θ' b} ∩ S)) :
+    ((baiTask ν mean).restrict S).altCost θ w a =
+      ⨅ (b) (_ : b ≠ a) (θ' ∈ S) (_ : mean θ' a ≤ mean θ' b), (baiTask ν mean).cost w θ θ' := by
+  rw [IdentTask.altCost_eq_biInf_of_subset_closure _ (alt_baiTask_restrict_subset ν mean S a)
+    (fun θ' hθ' ↦ mem_closure_alt_baiTask_restrict ν mean hmean (hS.mem_nhds hθ'.2) hθ'.1)
+    (by rwa [IdentTask.cost_restrict]), IdentTask.cost_restrict]
+  simp only [Set.mem_inter_iff, Set.mem_ofPred_eq, iInf_and, iInf_exists]
+  -- Bring the arm `b` and the condition `b ≠ a` in front, then swap the two conditions on `θ'`.
+  rw [iInf_comm]
+  refine iInf_congr fun b ↦ ?_
+  rw [iInf_comm]
+  exact iInf_congr fun _ ↦ iInf_congr fun _ ↦ iInf_comm
 
 end MeanFunctional
 
@@ -241,38 +302,6 @@ section Closure
 
 variable [Finite α]
 
-omit [Finite α] in
-/-- For a neighbourhood `S` of a vector of means `μ'` whose largest mean is attained at the arm
-`a`, the vector `μ'` lies in the closure of the answer set of `a` of `(baiTask ν id).restrict S`,
-the vectors of `S` with unique best arm `a`. -/
-lemma mem_closure_answerSet_baiTask_restrict (hS : S ∈ 𝓝 μ') (hμ' : ∀ b, μ' b ≤ μ' a) :
-    μ' ∈ closure (((baiTask ν id).restrict S).answerSet a) := by
-  classical
-  -- The path `t ↦ μ' + t • Pi.single a 1` tends to `μ'` and lies in the answer set of `a` for
-  -- small `t > 0`: raising the largest mean makes `a` the unique best arm.
-  set f : ℝ → α → ℝ := fun t ↦ μ' + t • Pi.single a 1 with hf
-  have hf_tendsto : Tendsto f (𝓝[>] 0) (𝓝 μ') := by
-    have hf_cont : Continuous f := by fun_prop
-    simpa [hf] using hf_cont.continuousWithinAt.tendsto (x := 0) (s := Set.Ioi 0)
-  refine mem_closure_of_tendsto hf_tendsto ?_
-  filter_upwards [hf_tendsto.eventually hS, self_mem_nhdsWithin] with t htS ht
-  rw [IdentTask.answerSet_restrict]
-  refine ⟨(mem_answerSet_baiTask_iff ν id).2 fun b hb ↦ ?_, htS⟩
-  simpa [hf, Pi.single_apply, hb] using (hμ' b).trans_lt (lt_add_of_pos_right _ ht)
-
-/-- For a neighbourhood `S` of a vector of means `μ'` in which some arm `b ≠ a` has mean at least
-that of `a`, the vector `μ'` lies in the closure of the alternatives to `a` of
-`(baiTask ν id).restrict S`. -/
-lemma mem_closure_alt_baiTask_restrict (hS : S ∈ 𝓝 μ')
-    (hμ' : ∃ b ≠ a, μ' a ≤ μ' b) : μ' ∈ closure (((baiTask ν id).restrict S).alt a) := by
-  -- An arm `b ≠ a` with the largest mean.
-  obtain ⟨b, hba, hb⟩ := Finite.exists_ne_forall_le hμ'
-  -- The closure of the answer set of `b` is contained in that of the alternatives to `a`.
-  refine closure_mono (fun θ hθ ↦ ?_) (mem_closure_answerSet_baiTask_restrict ν hS hb)
-  rw [IdentTask.answerSet_restrict] at hθ
-  rw [IdentTask.alt_restrict]
-  exact ⟨(mem_alt_baiTask_iff ν id).2 ⟨b, hba, (mem_answerSet_baiTask_iff ν id).1 hθ.1⟩, hθ.2⟩
-
 /-- For an open set `S` of vectors of means, the closure within `S` of the alternatives to the arm
 `a` in best arm identification restricted to `S` is the set of the vectors of `S` in which some
 arm `b ≠ a` has mean at least that of `a`, that is, whose largest mean is attained at an arm
@@ -280,7 +309,7 @@ arm `b ≠ a` has mean at least that of `a`, that is, whose largest mean is atta
 theorem closure_alt_baiTask_restrict_inter (hS : IsOpen S) (a : α) :
     closure (((baiTask ν id).restrict S).alt a) ∩ S = {μ' | ∃ b ≠ a, μ' a ≤ μ' b} ∩ S := by
   refine Set.Subset.antisymm (fun μ' ⟨hμ', hμ'S⟩ ↦ ⟨?_, hμ'S⟩)
-    (fun μ' ⟨hμ', hμ'S⟩ ↦ ⟨mem_closure_alt_baiTask_restrict ν (hS.mem_nhds hμ'S) hμ', hμ'S⟩)
+    (fun μ' ⟨hμ', hμ'S⟩ ↦ ⟨mem_closure_alt_baiTask_restrict ν id .id (hS.mem_nhds hμ'S) hμ', hμ'S⟩)
   -- The set is closed, as a finite union of the closed sets `{μ' | μ' a ≤ μ' b}`, `b ≠ a`, and it
   -- contains the alternatives.
   have h_closed : IsClosed {μ' : α → ℝ | ∃ b ≠ a, μ' a ≤ μ' b} := by
@@ -306,7 +335,8 @@ mean is attained at `a`. -/
 theorem closure_answerSet_baiTask_restrict_inter (hS : IsOpen S) (a : α) :
     closure (((baiTask ν id).restrict S).answerSet a) ∩ S = {μ' | ∀ b, μ' b ≤ μ' a} ∩ S := by
   refine Set.Subset.antisymm (fun μ' ⟨hμ', hμ'S⟩ ↦ ⟨?_, hμ'S⟩)
-    (fun μ' ⟨hμ', hμ'S⟩ ↦ ⟨mem_closure_answerSet_baiTask_restrict ν (hS.mem_nhds hμ'S) hμ', hμ'S⟩)
+    (fun μ' ⟨hμ', hμ'S⟩ ↦
+      ⟨mem_closure_answerSet_baiTask_restrict ν id .id (hS.mem_nhds hμ'S) hμ', hμ'S⟩)
   -- The set is closed, as an intersection of the closed sets `{μ' | μ' b ≤ μ' a}`, and it
   -- contains the answer set.
   have h_closed : IsClosed {μ' : α → ℝ | ∀ b, μ' b ≤ μ' a} := by
@@ -332,29 +362,11 @@ unique best arm is one of its arms of largest mean. -/
 theorem subset_iUnion_closure_answerSet_baiTask_restrict [Nonempty α] (hS : IsOpen S) :
     S ⊆ ⋃ a, closure (((baiTask ν id).restrict S).answerSet a) := fun μ' hμ' ↦ by
   obtain ⟨a, ha⟩ := Finite.exists_max μ'
-  exact Set.mem_iUnion.2 ⟨a, mem_closure_answerSet_baiTask_restrict ν (hS.mem_nhds hμ') ha⟩
+  exact Set.mem_iUnion.2 ⟨a, mem_closure_answerSet_baiTask_restrict ν id .id (hS.mem_nhds hμ') ha⟩
 
 end Closure
 
 variable [Fintype α]
-
-/-- For an open set `S` of vectors of means and a transportation cost from `μ` continuous on the
-vectors of `S` in which some arm `b ≠ a` has mean at least that of `a`, the cost of the
-alternatives to `a` in best arm identification restricted to `S` is
-`D(μ, w, ¬a) = min_{b ≠ a} inf {cost_μ(w, λ) | λ ∈ S, λ a ≤ λ b}` [GK16, Section 2]. -/
-theorem altCost_baiTask_restrict_eq_iInf (hS : IsOpen S) {μ : α → ℝ} {w : α → ℝ}
-    (hc : ContinuousOn ((baiTask ν id).cost w μ) ({μ' | ∃ b ≠ a, μ' a ≤ μ' b} ∩ S)) :
-    ((baiTask ν id).restrict S).altCost μ w a =
-      ⨅ (b) (_ : b ≠ a) (μ' ∈ S) (_ : μ' a ≤ μ' b), (baiTask ν id).cost w μ μ' := by
-  rw [IdentTask.altCost_eq_biInf_of_subset_closure _ (alt_baiTask_restrict_subset ν id S a)
-    (fun μ' hμ' ↦ ((closure_alt_baiTask_restrict_inter ν hS a).symm.subset hμ').1)
-    (by rwa [IdentTask.cost_restrict]), IdentTask.cost_restrict]
-  simp only [Set.mem_inter_iff, Set.mem_ofPred_eq, iInf_and, iInf_exists]
-  -- Bring the arm `b` and the condition `b ≠ a` in front, then swap the two conditions on `μ'`.
-  rw [iInf_comm]
-  refine iInf_congr fun b ↦ ?_
-  rw [iInf_comm]
-  exact iInf_congr fun _ ↦ iInf_congr fun _ ↦ iInf_comm
 
 section Divergence
 
@@ -422,7 +434,7 @@ theorem altCost_baiTask_restrict_eq_iInf_pairCost (hd : ∀ c, IsDivergenceOn (d
       fun μ' hμ' ↦ h_cost hμ'
     exact (((hd c).continuousAt_right (hμ c) (hμ' c)).comp (f := fun μ' : α → ℝ ↦ μ' c)
       (continuous_apply c).continuousAt).continuousWithinAt
-  rw [altCost_baiTask_restrict_eq_iInf ν hM (hc.mono Set.inter_subset_right)]
+  rw [altCost_baiTask_restrict_eq_iInf ν .id hM (hc.mono Set.inter_subset_right)]
   refine iInf_congr fun b ↦ iInf_congr fun hba ↦ le_antisymm ?_ ?_
   · -- Upper bound: move the means of `a` and `b` to the point where the cost of the pair is
     -- attained.

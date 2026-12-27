@@ -61,8 +61,8 @@ treatment, and a negative entry of `w` counts as `0`.
 * `IdentTask.altCost_eq_biInf_of_subset_closure`: if the transportation cost is continuous in
   the alternative model, `D(θ, w, ¬i)` is also the infimum of the cost over any set between `¬i`
   and its closure.
-* `IdentTask.mem_optAlloc_iff_isMaxOn`: the optimal allocations are the maximizers of
-  `w ↦ D(θ, w, ¬i)` on the simplex.
+* `IdentTask.mem_optAlloc_iff_isMaxOn`, `IdentTask.coe_mem_optAlloc_iff_isMaxOn_univ`: the optimal
+  allocations are the maximizers of `w ↦ D(θ, w, ¬i)` on the simplex, as a set or as a subtype.
 * `IdentTask.convex_optAlloc`: the optimal allocations of an answer form a convex set.
 * `IdentTask.answerValue_eq_of_altCost_eq_iInf`, `IdentTask.optAlloc_eq_of_altCost_eq_iInf`: if
   `D(θ, w, ¬i) = min_a w a c a` on the simplex for positive weights `c`, then
@@ -379,6 +379,12 @@ lemma mem_optAlloc_iff_isMaxOn :
   rw [answerValue_def]
   exact iSup₂_le h
 
+/-- An element of the subtype `simplex α` is an optimal allocation of the answer `i` at `θ` if and
+only if it maximizes the cost `w ↦ D(θ, w, ¬i)` of the alternatives over this subtype. -/
+lemma coe_mem_optAlloc_iff_isMaxOn_univ {w : simplex α} :
+    ↑w ∈ task.optAlloc θ i ↔ IsMaxOn (fun v : simplex α ↦ task.altCost θ v i) Set.univ w := by
+  simp [mem_optAlloc_iff_isMaxOn, -mem_optAlloc_iff, isMaxOn_iff]
+
 /-- **The game value of a weighted minimum.** If `D(θ, w, ¬i) = min_a w a c a` on the simplex, for
 positive weights `c`, then `D(θ, ¬i) = (∑ a, (c a)⁻¹)⁻¹`. -/
 lemma answerValue_eq_of_altCost_eq_iInf {c : α → ℝ} (hc : ∀ a, 0 < c a)
@@ -465,38 +471,16 @@ lemma charTime_restrict_le (S : Set Θ) (θ : Θ) :
     (task.restrict S).charTime θ ≤ task.charTime θ :=
   ENNReal.inv_le_inv.2 (task.gameValue_le_gameValue_restrict S θ)
 
-/-- For an allocation with positive entries, removing the models at infinite divergence from `θ`
-on some arm does not change the cost of the alternatives: they cost `∞`. -/
-lemma altCost_restrict_setOf_klDiv_ne_top (hw : ∀ a, 0 < w a) (θ : Θ) (i : ℐ) :
-    (task.restrict {θ' | ∀ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞}).altCost θ w i =
-      task.altCost θ w i := by
-  refine le_antisymm ?_ (task.altCost_le_altCost_restrict _ θ w i)
-  rw [altCost_restrict, task.altCost_def]
-  refine le_iInf₂ fun θ' hθ' ↦ ?_
-  by_cases hfin : ∀ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞
-  · exact iInf₂_le θ' ⟨hθ', hfin⟩
-  · obtain ⟨a, ha⟩ := not_forall_not.1 hfin
-    rw [task.cost_eq_top_of_klDiv_eq_top (hw a) ha]
-    exact le_top
-
 /-- Removing the models at infinite divergence from `θ` on some arm does not change the value
 `D(θ, ¬i)`: the allocations with positive entries approach the value, and against them these
 models cost `∞`. -/
 lemma answerValue_restrict_setOf_klDiv_ne_top (θ : Θ) (i : ℐ) :
     (task.restrict {θ' | ∀ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞}).answerValue θ i =
       task.answerValue θ i := by
-  set S := {θ' | ∀ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞}
-  refine le_antisymm ?_ (task.answerValue_le_answerValue_restrict S θ i)
-  rw [answerValue_def]
-  refine iSup₂_le fun w hw ↦ ?_
-  -- Compare `w` with the allocations `w' = t w + (1 - t) u`, for `u` uniform and `t < 1`.
-  refine ENNReal.le_of_forall_lt_one_mul_le fun t ht ↦ ?_
-  obtain ⟨w', hw', hpos, hle⟩ := (task.restrict S).exists_pos_mem_simplex_mul_cost_le hw ht
-  calc t * (task.restrict S).altCost θ w i ≤ (task.restrict S).altCost θ w' i :=
-        le_iInf₂ fun θ' hθ' ↦
-          (mul_le_mul_right ((task.restrict S).altCost_le_cost hθ' w) t).trans (hle θ θ')
-    _ = task.altCost θ w' i := task.altCost_restrict_setOf_klDiv_ne_top hpos θ i
-    _ ≤ task.answerValue θ i := task.altCost_le_answerValue hw'
+  simp only [answerValue_def, altCost_restrict]
+  simp only [altCost_def, cost_def, Set.inter_ofPred_eq_sep]
+  exact iSup_simplex_iInf_sum_ofReal_mul_sep_ne_top (task.alt i) fun θ' a ↦
+    klDiv (task.ν θ a) (task.ν θ' a)
 
 /-! #### Pullback along a map of models -/
 

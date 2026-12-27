@@ -281,7 +281,7 @@ variable {α : Type*} [Fintype α] [Nonempty α] [DecidableEq α] [MeasurableSpa
 /-- **[LS, Theorem 36.2] for Thompson sampling with the Jeffreys prior, with the over-sampling
 bound** [KKM13, term (B) of the proof of Theorem 2]. In a run of Thompson sampling with the
 Jeffreys priors of the families `ρ a` against the stochastic bandit `Environment.bandit ν`, let
-`i ≠ j` be arms, let the rewards of `i` be dominated by the member of mean `μ` of the family
+`i` and `j` be arms, let the rewards of `i` be dominated by the member of mean `μ` of the family
 `ρ i`, let `c > μ` be a mean of that family, and let its Jeffreys posterior be proper after some
 observations. Then for every `0 < β < d(μ, c)` there is a constant `C` such that for every
 horizon `n`, `E[T_i(n)] ≤ 1 + ∑_{s < n} E[min (G_{j s}⁻¹ - 1) n] + log n / β + C`, where `G_{j s}`
@@ -291,7 +291,7 @@ theorem exists_lintegral_pullCount_le_add_log [IsProbabilityMeasure P] {ν : Ker
     [IsMarkovKernel ν]
     (h : IsAlgEnvSeq O A R (expFamilyTS ρ fun a ↦ (ρ a).jeffreysPrior id)
       (Environment.bandit ν) P)
-    {i j : α} (hij : i ≠ j) {μ c β : ℝ}
+    {i : α} (j : α) {μ c β : ℝ}
     (hν : MGFDominatedOn id (ν i) id ((ρ i).expFamily id ((ρ i).natParam id μ)) univ)
     (hT : ∀ c, ¬ (id : ℝ → ℝ) =ᵐ[ρ i] fun _ ↦ c) (hμ : μ ∈ (ρ i).expFamilyMeans id)
     (hc : c ∈ (ρ i).expFamilyMeans id) (hμc : μ < c)
@@ -304,7 +304,7 @@ theorem exists_lintegral_pullCount_le_add_log [IsProbabilityMeasure P] {ν : Ker
         ENNReal.ofReal (log n / β + C) := by
   obtain ⟨C, hC⟩ := exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_jeffreysPrior_Ioi_le hν hT
     hμ hc hμc hprop hβ hβd
-  exact ⟨C, fun n ↦ (lintegral_pullCount_le h hij c n).trans (add_le_add le_rfl (hC n))⟩
+  exact ⟨C, fun n ↦ (lintegral_pullCount_le h i j c n).trans (add_le_add le_rfl (hC n))⟩
 
 end ExpFamilyTS
 

@@ -5,12 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.SequentialLearning.LikelihoodRatio
-public import Mathlib.Probability.Moments.SubGaussian
+public import LMLExplore.SequentialLearning.Algorithm
 public import Mathlib.Probability.StrongLaw
 import LMLExplore.Data.Nat.Log
-import LMLExplore.Probability.Moments.SubGaussian.Basic
 import LMLExplore.Probability.StrongLaw
+import LMLExplore.SequentialLearning.Bandit.Feedback
 
 /-!
 # A weak law of large numbers along bandit runs, uniform in the algorithm, and an almost sure bound
@@ -24,12 +23,13 @@ exceeds `ε T` for some `n ≤ T` tends to `0` as `T → ∞`, uniformly over th
 beyond the first is assumed.
 
 The proof truncates `z` at a level `M`, with Mathlib's truncation `z_M = truncation (z a) M`, which
-is `z` on `(-M, M]` and `0` elsewhere. The truncated part has sub-Gaussian increments, and a
-time-uniform Hoeffding inequality (from the likelihood ratio supermartingales of
-`SequentialLearning/LikelihoodRatio.lean` and Ville's inequality) bounds its deviations by
-`exp (-ε² T / (8 M²))`. The remainder has expectation at most `2 T ∑_a E_{ν a}|z - z_M|` along
-every run, and Markov's inequality bounds it by `4 / ε ∑_a E_{ν a}|z - z_M|`, which tends to `0`
-as `M → ∞` (`ProbabilityTheory.tendsto_integral_abs_sub_truncation`).
+is `z` on `(-M, M]` and `0` elsewhere. The truncated part has sub-Gaussian increments, and the
+maximal inequality for the sub-Gaussian noise of a bandit run
+(`Learning.IsAlgEnvSeq.measure_inter_exists_le_sum_le_of_hasSubgaussianMGF_bandit`) bounds its
+deviations by `exp (-ε² T / (8 M²))`. The remainder has expectation at most
+`2 T ∑_a E_{ν a}|z - z_M|` along every run, and Markov's inequality bounds it by
+`4 / ε ∑_a E_{ν a}|z - z_M|`, which tends to `0` as `M → ∞`
+(`ProbabilityTheory.tendsto_integral_abs_sub_truncation`).
 
 When `z a` is square-integrable, the remainder at the level `M` is at most `∑_a E_{ν a}[z²] / M`.
 Along the horizons `T = 2 ^ k`, with the levels `M = (5 / 4) ^ k`, both terms of the bound are
@@ -45,8 +45,6 @@ Koolen assume sub-Gaussian arms and apply the Hoeffding–Azuma inequality direc
 
 * `Learning.IsAlgEnvSeq.lintegral_comp_action_feedback_bandit`: the expectation of a function of
   the action and the observation of a round is that of its integral against the arm law.
-* `Learning.IsAlgEnvSeq.measure_exists_le_lt_sum_le_of_hasSubgaussianMGF`: Hoeffding's inequality
-  up to a horizon, for sub-Gaussian functions of the observations.
 * `Learning.IsAlgEnvSeq.measure_exists_le_mul_lt_sum_sub_integral_le`: the bound
   `exp (-ε² T / (8 M²)) + 4 / ε ∑_a E_{ν a}|z - z_M|` on the probability of a deviation `ε T` of
   the centred sums before the horizon `T`, for every level of truncation `M`.
@@ -85,52 +83,6 @@ lemma IsAlgEnvSeq.lintegral_comp_action_feedback_bandit
   rw [(h.hasCondDistrib_feedback_bandit t).lintegral_comp hf.aemeasurable,
     Measure.lintegral_compProd hf, lintegral_map (hf.lintegral_kernel_prod_right' (κ := ν))
       (h.measurable_action t)]
-
-/-- **Hoeffding's inequality up to a horizon along a bandit run.** Along a run of any algorithm
-against the stochastic bandit `ν`, let `g a y` be a function of the arm and the observation that is
-`c`-sub-Gaussian under every arm law `ν a`. For `x > 0` and a horizon `T ≥ 1`, the probability that
-`∑_{t < n} g(A_t, Y_t)` exceeds `x` for some `n ≤ T` is at most `exp (-x² / (2 c T))`. -/
-theorem IsAlgEnvSeq.measure_exists_le_lt_sum_le_of_hasSubgaussianMGF
-    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {g : α → 𝓨 → ℝ}
-    (hg : Measurable (Function.uncurry g)) {c : ℝ≥0} (hc : 0 < c)
-    (hgc : ∀ a, HasSubgaussianMGF (g a) c (ν a)) {x : ℝ} (hx : 0 < x) {T : ℕ} (hT : 0 < T) :
-    P {ω | ∃ n ≤ T, x < ∑ t ∈ range n, g (A t ω) (Y t ω)} ≤
-      ENNReal.ofReal (exp (-(x ^ 2 / (2 * c * T)))) := by
-  have hc' : (0 : ℝ) < c := hc
-  have hT' : (0 : ℝ) < T := by exact_mod_cast hT
-  -- the exponential supermartingale `exp (s ∑ g - n c s² / 2)` with `s = x / (c T)`
-  set s : ℝ := x / (c * T) with hs
-  set z : α → 𝓨 → ℝ := fun a y ↦ s * g a y - c * s ^ 2 / 2 with hz
-  have hzm : Measurable (Function.uncurry z) :=
-    (hg.const_mul s).sub_const _
-  have hle (a : α) : ∫⁻ y, ENNReal.ofReal (exp (z a y)) ∂ν a ≤ 1 :=
-    (ofReal_integral_eq_lintegral_ofReal ((hgc a).integrable_exp_mul_sub s)
-      (ae_of_all _ fun _ ↦ (exp_pos _).le)).symm.trans_le
-        (ENNReal.ofReal_le_one.2 ((hgc a).integral_exp_mul_sub_le_one s))
-  have hsup := supermartingale_exp_sum_of_lintegral_exp_le_one h hzm hle
-  set κ : ℝ := x ^ 2 / (2 * c * T) with hκ
-  -- on the event, the supermartingale exceeds `exp κ` at the round `n`
-  have h_sub : {ω | ∃ n ≤ T, x < ∑ t ∈ range n, g (A t ω) (Y t ω)} ⊆
-      {ω | ∃ n, exp κ ≤ exp (∑ k ∈ range n, z (A k ω) (Y k ω))} := by
-    rintro ω ⟨n, hnT, hn⟩
-    refine ⟨n, exp_le_exp.2 ?_⟩
-    have hsum : ∑ k ∈ range n, z (A k ω) (Y k ω) =
-        s * ∑ k ∈ range n, g (A k ω) (Y k ω) - n * (c * s ^ 2 / 2) := by
-      simp only [hz, sum_sub_distrib, mul_sum, sum_const, card_range, nsmul_eq_mul]
-    have hn' : (n : ℝ) ≤ T := by exact_mod_cast hnT
-    have hs0 : 0 < s := div_pos hx (mul_pos hc' hT')
-    have hκ_eq : κ = s * x - T * (c * s ^ 2 / 2) := by
-      rw [hκ, hs]
-      field_simp
-      ring
-    rw [hsum, hκ_eq]
-    nlinarith [mul_lt_mul_of_pos_left hn hs0, mul_le_mul_of_nonneg_right hn'
-      (by positivity : 0 ≤ c * s ^ 2 / 2)]
-  calc P {ω | ∃ n ≤ T, x < ∑ t ∈ range n, g (A t ω) (Y t ω)}
-  _ ≤ P {ω | ∃ n, exp κ ≤ exp (∑ k ∈ range n, z (A k ω) (Y k ω))} := measure_mono h_sub
-  _ ≤ ENNReal.ofReal ((P[fun ω ↦ exp (∑ k ∈ range 0, z (A k ω) (Y k ω))]) / exp κ) :=
-      hsup.measure_exists_le_le (fun n ↦ ae_of_all _ fun _ ↦ (exp_pos _).le) (exp_pos κ)
-  _ = ENNReal.ofReal (exp (-κ)) := by simp [exp_neg]
 
 variable [Fintype α] [MeasurableSingletonClass α]
 
@@ -262,9 +214,6 @@ theorem IsAlgEnvSeq.measure_exists_le_mul_lt_sum_sub_integral_le
     rw [hc, NNReal.coe_pow, NNReal.coe_div, coe_nnNorm, Real.norm_eq_abs, sub_neg_eq_add,
       abs_of_pos (by linarith)]
     norm_num
-  have hc0 : 0 < c := by
-    rw [← NNReal.coe_pos, hcM]
-    positivity
   have hgc (a : α) : HasSubgaussianMGF (g a) c (ν a) :=
     hasSubgaussianMGF_of_mem_Icc (hint a).aestronglyMeasurable.truncation.aemeasurable
       (ae_of_all _ fun y ↦ abs_le.1 ((abs_truncation_le_bound _ _ y).trans_eq (abs_of_pos hM)))
@@ -306,11 +255,16 @@ theorem IsAlgEnvSeq.measure_exists_le_mul_lt_sum_sub_integral_le
   _ ≤ _ := measure_union_le _ _
   _ ≤ _ := by
       gcongr
-      · refine (h.measure_exists_le_lt_sum_le_of_hasSubgaussianMGF hgm hc0 hgc
-          (by positivity) hT).trans (ENNReal.ofReal_le_ofReal (exp_le_exp.2 (le_of_eq ?_)))
-        rw [hcM]
-        field_simp
-        ring
+      · -- the maximal inequality of the sub-Gaussian noise, from the round `0` on
+        have hmax := h.measure_inter_exists_le_sum_le_of_hasSubgaussianMGF_bandit hgm hgc (u := 0)
+          .univ (by positivity : 0 ≤ ε * T / 2) T
+        simp only [Set.univ_inter, zero_add, measure_univ, mul_one] at hmax
+        refine (measure_mono ?_).trans (hmax.trans_eq ?_)
+        · exact fun ω ⟨n, hnT, hn⟩ ↦ ⟨n, hnT, hn.le⟩
+        · rw [hcM]
+          congr 2
+          field_simp
+          ring
       · exact h.measure_lt_sum_abs_sub_truncation_le hz hint hε hT
 
 /-- For square-integrable `z` and `ε > 0`, the probability of a deviation `ε 2 ^ k` of the centred

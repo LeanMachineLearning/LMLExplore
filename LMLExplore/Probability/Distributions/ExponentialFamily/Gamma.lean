@@ -58,7 +58,8 @@ COLT 2016, where the closed form of the divergence makes the transportation cost
 * `LMLExplore.klDiv_gammaMeasure`: the Kullback–Leibler divergence between `gammaMeasure a r` and
   `gammaMeasure a r'` for `r, r' > 0` is `a (r' / r - 1 - log (r' / r))`.
 * `LMLExplore.image_expFamily_gammaMeasure`: the members of the family are the gamma laws
-  `gammaMeasure a b` of shape `a` and rate `b > 0`.
+  `gammaMeasure a b` of shape `a` and rate `b > 0`; `gammaMeasure_mem_image_expFamily_gammaMeasure`
+  is one inclusion.
 * `LMLExplore.expFamilyRate_gammaMeasure`, `LMLExplore.expFamilyRate_gammaMeasure_of_nonpos`: the
   extended divergence is `dbar(x, μ) = a (x / μ - 1 - log (x / μ))` at levels `x > 0`, and `∞` at
   levels `x ≤ 0`.
@@ -208,6 +209,14 @@ theorem image_expFamily_gammaMeasure (ha : 0 < a) (hr : 0 < r) :
   · rintro ⟨b, hb, rfl⟩
     refine ⟨r - b, sub_lt_self r hb, ?_⟩
     rw [expFamily_gammaMeasure ha hr (sub_lt_self r hb), sub_sub_cancel]
+
+/-- The gamma laws of shape `a` and positive rate are members of the exponential family of
+`gammaMeasure a r`. -/
+lemma gammaMeasure_mem_image_expFamily_gammaMeasure {b : ℝ} (ha : 0 < a) (hr : 0 < r)
+    (hb : 0 < b) : gammaMeasure a b ∈
+      (gammaMeasure a r).expFamily id '' interior (integrableExpSet id (gammaMeasure a r)) := by
+  rw [image_expFamily_gammaMeasure ha hr]
+  exact ⟨b, hb, rfl⟩
 
 /-- At a level `x > 0`, the extended divergence of the exponential family of `gammaMeasure a r` is
 `dbar(x, μ) = a (x / μ - 1 - log (x / μ))` for every mean `μ > 0`, since `x` is itself a mean. -/

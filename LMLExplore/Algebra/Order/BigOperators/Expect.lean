@@ -6,6 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Algebra.Order.BigOperators.Expect
+import Mathlib.Algebra.Order.BigOperators.Ring.Finset
+import Mathlib.Tactic.Linarith
 
 /-!
 # Bounds on the mean of a finite family
@@ -15,6 +17,10 @@ of its entries. This is `Finset.le_expect` and `Finset.expect_le` for the averag
 stated for the quotient of the sum by the cardinality, the form in which the empirical means of
 samples are written. An average that reaches a bound of the entries forces every entry to equal
 it, and the deviations of the entries from their average sum to `0`.
+
+If the entries `p i` are the means of Bernoulli variables, the sum of the variances `p i (1 - p i)`
+is at most the value `b (1 - b / #s)` at any other candidate `b ∈ [0, #s]` for the sum of the
+means, plus the distance from `b` to this sum.
 
 ## Main statements
 
@@ -29,6 +35,8 @@ it, and the deviations of the entries from their average sum to `0`.
   entries lie in `[a, b]` and their average does not lie in `(a, b)`, every entry is equal to the
   average.
 * `Finset.sum_sub_expect`: the deviations of the entries from their average sum to `0`.
+* `Finset.sum_mul_one_sub_le_add_abs_sub`: `∑ i ∈ s, p i (1 - p i)` is at most
+  `b (1 - b / #s) + |b - ∑ i ∈ s, p i|` if `b` and `∑ i ∈ s, p i` are in `[0, #s]`.
 -/
 
 public section
@@ -107,6 +115,32 @@ end LinearOrderedCancelAddCommMonoid
 theorem sum_sub_expect {M : Type*} [AddCommGroup M] [Module ℚ≥0 M] (s : Finset ι) (f : ι → M) :
     ∑ i ∈ s, (f i - 𝔼 j ∈ s, f j) = 0 := by
   rw [sum_sub_distrib, sum_const, card_smul_expect, sub_self]
+
+/-- **A sum of Bernoulli variances is at most the variance at any other average, plus the
+deviation.** If the sum `∑ i ∈ s, p i` and a number `b` are in `[0, #s]`, then
+`∑ i ∈ s, p i (1 - p i) ≤ b (1 - b / #s) + |b - ∑ i ∈ s, p i|`. -/
+theorem sum_mul_one_sub_le_add_abs_sub {R : Type*} [Field R] [LinearOrder R]
+    [IsStrictOrderedRing R] {s : Finset ι} {p : ι → R} {b : R}
+    (hp : ∑ i ∈ s, p i ∈ Set.Icc 0 (#s : R)) (hb : b ∈ Set.Icc 0 (#s : R)) :
+    ∑ i ∈ s, p i * (1 - p i) ≤ b * (1 - b / #s) + |b - ∑ i ∈ s, p i| := by
+  set a := ∑ i ∈ s, p i with ha
+  have hsum : ∑ i ∈ s, p i * (1 - p i) = a - ∑ i ∈ s, p i ^ 2 := by
+    rw [ha, ← sum_sub_distrib]
+    exact sum_congr rfl fun i _ ↦ by ring
+  -- the Cauchy–Schwarz inequality
+  have hsq : a ^ 2 / #s ≤ ∑ i ∈ s, p i ^ 2 := by
+    simpa using sq_sum_div_le_sum_sq_div s p (g := 1) fun _ _ ↦ one_pos
+  have hab0 : 0 ≤ (a + b) / #s := div_nonneg (add_nonneg hp.1 hb.1) (by positivity)
+  have hab : (a + b) / #s ≤ 2 :=
+    div_le_of_le_mul₀ (by positivity) zero_le_two (by linarith [hp.2, hb.2])
+  calc ∑ i ∈ s, p i * (1 - p i)
+    _ ≤ a - a ^ 2 / #s := by linarith
+    _ = b * (1 - b / #s) + (b - a) * ((a + b) / #s - 1) := by ring
+    _ ≤ b * (1 - b / #s) + |b - a| := by
+      gcongr
+      refine (le_abs_self _).trans ?_
+      rw [abs_mul]
+      exact mul_le_of_le_one_right (abs_nonneg _) (abs_le.2 ⟨by linarith, by linarith⟩)
 
 end Finset
 
