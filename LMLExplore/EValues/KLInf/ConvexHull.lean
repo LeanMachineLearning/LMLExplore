@@ -14,7 +14,8 @@ import LMLExplore.Analysis.Convex.ENNReal
 import LMLExplore.EValues.BipolarRate.Convex
 import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.EValues.EffectiveSet.Compact
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Basic
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 
 /-!
@@ -37,8 +38,10 @@ convex hull on a countable alphabet.
 * `ProbabilityTheory.maxEPower_convexHull`: a null and its convex hull have the same largest
   e-power.
 * `ProbabilityTheory.maxEPower_eq_klInf_of_isSetwiseCompact`,
+  `ProbabilityTheory.maxEPower_eq_klInf_of_isCompact_finiteMeasure`,
   `ProbabilityTheory.maxEPower_eq_klInf_of_isCompact`: `maxEPower Q S = klInf Q S` for a convex null
-  `S` that is setwise compact, or weakly compact.
+  `S` that is setwise compact, or weakly compact as a set of finite measures or of probability
+  measures.
 * `ProbabilityTheory.maxEPower_eq_klInf_convexHull_of_finite`: for a finite null,
   `maxEPower Q S = klInf Q (convexHull ℝ≥0∞ S)`.
 * `ProbabilityTheory.maxEPower_eq_klInf_convexHull_of_finite_measurableSet`: the same formula for
@@ -88,9 +91,7 @@ theorem maxEPower_eq_klInf_of_forall_exists_le [IsProbabilityMeasure Q]
 @[simp]
 theorem maxEPower_convexHull (Q : Measure Ω) (S : Set (Measure Ω)) :
     maxEPower Q (convexHull ℝ≥0∞ S) = maxEPower Q S := by
-  refine (maxEPower_anti (subset_convexHull _ _)).antisymm ?_
-  rw [← maxEPower_effectiveSet Q S]
-  exact maxEPower_anti convexHull_subset_effectiveSet
+  rw [← maxEPower_effectiveSet, effectiveSet_convexHull, maxEPower_effectiveSet]
 
 /-! ### Compact convex nulls -/
 
@@ -106,6 +107,22 @@ theorem maxEPower_eq_klInf_of_isSetwiseCompact [IsProbabilityMeasure Q]
     (mem_effectiveSet_iff_exists_le_of_isSetwiseCompact
       (fun P hP ↦ ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩) hS_conv hS_compact hS_ne).1
 
+/-- **The largest e-power of a weakly compact convex null of measures of mass at most one.** On a
+topological space with its Borel σ-algebra, in which the indicators of the closed sets are limits
+of bounded continuous functions (`HasOuterApproxClosed`), let `S` be a convex set of measures of
+mass at most one that is compact for the topology of weak convergence. The largest e-power of `S`
+under a probability measure `Q` is the smallest relative entropy from `Q` to `S`. -/
+theorem maxEPower_eq_klInf_of_isCompact_finiteMeasure [TopologicalSpace Ω]
+    [HasOuterApproxClosed Ω] [BorelSpace Ω] [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hS_conv : Convex ℝ≥0∞ S)
+    (hS_compact : IsCompact {P : FiniteMeasure Ω | (P : Measure Ω) ∈ S}) :
+    maxEPower Q S = klInf Q S := by
+  rcases S.eq_empty_or_nonempty with rfl | hS_ne
+  · rw [maxEPower_empty, klInf_empty]
+  exact maxEPower_eq_klInf_of_forall_exists_le hS subset_effectiveSet fun R ↦
+    (mem_effectiveSet_iff_exists_le_of_isCompact_finiteMeasure
+      (fun P hP ↦ ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩) hS_conv hS_compact hS_ne).1
+
 /-- **The largest e-power of a weakly compact convex null**, stated in [RR26, Proposition 4.5] for a
 metric space. On a topological space with its Borel σ-algebra, in which the indicators of the closed
 sets are limits of bounded continuous functions (`HasOuterApproxClosed`), let `S` be a convex set of
@@ -115,12 +132,9 @@ theorem maxEPower_eq_klInf_of_isCompact [TopologicalSpace Ω] [HasOuterApproxClo
     [BorelSpace Ω] [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hS_conv : Convex ℝ≥0∞ S)
     (hS_compact : IsCompact {P : ProbabilityMeasure Ω | (P : Measure Ω) ∈ S}) :
-    maxEPower Q S = klInf Q S := by
-  rcases S.eq_empty_or_nonempty with rfl | hS_ne
-  · rw [maxEPower_empty, klInf_empty]
-  exact maxEPower_eq_klInf_of_forall_exists_le (fun P hP ↦ (hS P hP).measure_univ.le)
-    subset_effectiveSet fun R ↦ (mem_effectiveSet_iff_exists_le_of_isCompact_probabilityMeasure
-      hS hS_conv hS_compact hS_ne).1
+    maxEPower Q S = klInf Q S :=
+  maxEPower_eq_klInf_of_isCompact_finiteMeasure (fun P hP ↦ (hS P hP).measure_univ.le) hS_conv
+    ((isCompact_setOf_finiteMeasure_iff hS).2 hS_compact)
 
 /-! ### Finite nulls and finite or countable alphabets -/
 

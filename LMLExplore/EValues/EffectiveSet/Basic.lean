@@ -11,7 +11,7 @@ public import LMLExplore.EValues.EVariable
 public import LMLExplore.EValues.Null.Polar
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 
@@ -42,6 +42,8 @@ the same e-variables and the same effective null.
   mass at most `1` that vanish off `Θ₀`.
 * `ProbabilityTheory.convex_effectiveSet`, `ProbabilityTheory.convexHull_subset_effectiveSet`: the
   effective null is convex and contains the convex hull of `S`.
+* `ProbabilityTheory.effectiveSet_convexHull`: a null and its convex hull have the same effective
+  null.
 * `ProbabilityTheory.isSigmaConvex_effectiveSet`: the effective null contains the countable
   mixtures of its members.
 * `ProbabilityTheory.isLowerSet_effectiveSet`: the effective null is solid.
@@ -181,6 +183,12 @@ theorem isSigmaConvex_effectiveSet : IsSigmaConvex (effectiveSet S) := by
 /-- The effective null contains the convex hull of the null. -/
 theorem convexHull_subset_effectiveSet : convexHull ℝ≥0∞ S ⊆ effectiveSet S :=
   convexHull_min subset_effectiveSet convex_effectiveSet
+
+/-- A null and its convex hull have the same effective null. -/
+@[simp]
+theorem effectiveSet_convexHull : effectiveSet (convexHull ℝ≥0∞ S) = effectiveSet S :=
+  ((effectiveSet_mono convexHull_subset_effectiveSet).trans_eq effectiveSet_effectiveSet).antisymm
+    (effectiveSet_mono (subset_convexHull _ _))
 
 /-- The effective null is solid, as every polar is: a measure below a member of the effective
 null is a member. -/

@@ -8,6 +8,7 @@ module
 public import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Compact
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 
 /-!
 # Sets of measures that are compact for setwise convergence
@@ -25,6 +26,8 @@ functions are continuous, and compactness in total variation is stronger.
 
 ## Main statements
 
+* `Set.Finite.isSetwiseCompact`, `MeasureTheory.IsSetwiseCompact.union`: a finite set of measures
+  and the union of two setwise compact sets are setwise compact.
 * `MeasureTheory.isSetwiseCompact_iff_isCompact_image_integral`: a set of finite measures is setwise
   compact if and only if its image in the functions on the bounded measurable functions, by the map
   that sends a measure to its integrals, is compact for the product topology.
@@ -58,6 +61,21 @@ lemma isSetwiseCompact_iff :
     IsSetwiseCompact 𝒬 ↔
       IsCompact ((fun (Q : Measure X) (s : {s : Set X // MeasurableSet s}) ↦ Q s) '' 𝒬) :=
   Iff.rfl
+
+/-- A finite set of measures is setwise compact. The measures need not be finite. -/
+lemma _root_.Set.Finite.isSetwiseCompact (h : 𝒬.Finite) : IsSetwiseCompact 𝒬 :=
+  isSetwiseCompact_iff.2 (h.image _).isCompact
+
+/-- The empty set is setwise compact. -/
+@[simp]
+lemma isSetwiseCompact_empty : IsSetwiseCompact (∅ : Set (Measure X)) :=
+  finite_empty.isSetwiseCompact
+
+/-- The union of two setwise compact sets is setwise compact. -/
+lemma IsSetwiseCompact.union {𝒬' : Set (Measure X)} (h : IsSetwiseCompact 𝒬)
+    (h' : IsSetwiseCompact 𝒬') : IsSetwiseCompact (𝒬 ∪ 𝒬') := by
+  rw [isSetwiseCompact_iff, image_union]
+  exact (isSetwiseCompact_iff.1 h).union (isSetwiseCompact_iff.1 h')
 
 /-- **Setwise compactness and integrals.** A set of finite measures is setwise compact if and only
 if it is compact for the coarsest topology for which the integrals of the bounded measurable

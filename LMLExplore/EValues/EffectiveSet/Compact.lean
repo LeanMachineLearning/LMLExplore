@@ -16,6 +16,8 @@ import LMLExplore.EValues.EffectiveSet.ConvexHull
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import LMLExplore.MeasureTheory.Measure.HasOuterApproxClosed
+import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Basic
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
@@ -223,16 +225,10 @@ theorem mem_effectiveSet_iff_exists_le_of_isCompact_probabilityMeasure [Topologi
     (hS_conv : Convex ℝ≥0∞ S)
     (hS_compact : IsCompact {P : ProbabilityMeasure Ω | (P : Measure Ω) ∈ S})
     (hS_ne : S.Nonempty) :
-    μ ∈ effectiveSet S ↔ ∃ P ∈ S, μ ≤ P := by
-  refine mem_effectiveSet_iff_exists_le_of_isCompact_finiteMeasure
-    (fun P hP ↦ have := hS P hP; inferInstance) hS_conv ?_ hS_ne
-  have h : {P : FiniteMeasure Ω | (P : Measure Ω) ∈ S} =
-      ProbabilityMeasure.toFiniteMeasure '' {P | (P : Measure Ω) ∈ S} := by
-    refine Subset.antisymm (fun P hP ↦ ⟨⟨P, hS _ hP⟩, hP, rfl⟩) ?_
-    rintro _ ⟨P, hP, rfl⟩
-    exact hP
-  rw [h]
-  exact hS_compact.image ProbabilityMeasure.toFiniteMeasure_continuous
+    μ ∈ effectiveSet S ↔ ∃ P ∈ S, μ ≤ P :=
+  mem_effectiveSet_iff_exists_le_of_isCompact_finiteMeasure
+    (fun P hP ↦ have := hS P hP; inferInstance) hS_conv
+    ((isCompact_setOf_finiteMeasure_iff hS).2 hS_compact) hS_ne
 
 /-! ### Mixtures over a compact space of parameters -/
 
@@ -357,10 +353,8 @@ theorem pointwiseClosure_subset_effectiveSet : pointwiseClosure S ⊆ effectiveS
 /-- On a countable space with measurable singletons, the pointwise closure of the convex hull of a
 null is contained in the effective null. -/
 theorem pointwiseClosure_convexHull_subset_effectiveSet :
-    pointwiseClosure (convexHull ℝ≥0∞ S) ⊆ effectiveSet S := by
-  refine pointwiseClosure_subset_effectiveSet.trans ?_
-  rw [← effectiveSet_effectiveSet (S := S)]
-  exact effectiveSet_mono convexHull_subset_effectiveSet
+    pointwiseClosure (convexHull ℝ≥0∞ S) ⊆ effectiveSet S :=
+  pointwiseClosure_subset_effectiveSet.trans effectiveSet_convexHull.subset
 
 /-- **The effective null on a countable alphabet.** On a countable space with measurable singletons,
 let `S` be a nonempty null of measures of mass at most a finite `C`. A measure is in the effective
