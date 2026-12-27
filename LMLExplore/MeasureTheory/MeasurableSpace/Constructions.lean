@@ -92,12 +92,13 @@ lemma _root_.Measurable.iSup_apply_prodMk [Countable α] {δ β γ : Type*} {mδ
     (hq : Measurable q) (ho : Measurable o) : Measurable fun x ↦ ⨆ b, q x (o x, b) :=
   (Measurable.of_eval fun a ↦ .iSup fun b ↦ (measurable_pi_apply (a, b)).comp hq).eval_index ho
 
-/-- Appending a measurable entry to a measurable tuple with `Fin.snoc` is measurable. On the
-histories of a sequential learning problem, it appends a round to a history of `n` rounds. -/
+/-- Appending a measurable entry to a measurable dependent tuple with `Fin.snoc` is measurable. On
+the histories of a sequential learning problem, it appends a round to a history of `n` rounds. -/
 @[fun_prop]
-lemma _root_.Measurable.finSnoc {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace 𝓧]
-    {n : ℕ} {f : Ω → Fin n → 𝓧} {g : Ω → 𝓧} (hf : Measurable f) (hg : Measurable g) :
-    Measurable fun ω ↦ (Fin.snoc (f ω) (g ω) : Fin (n + 1) → 𝓧) := by
+lemma _root_.Measurable.finSnoc {Ω : Type*} {mΩ : MeasurableSpace Ω} {n : ℕ}
+    {β : Fin (n + 1) → Type*} [∀ i, MeasurableSpace (β i)] {f : Ω → (i : Fin n) → β i.castSucc}
+    {g : Ω → β (Fin.last n)} (hf : Measurable f) (hg : Measurable g) :
+    Measurable fun ω ↦ (Fin.snoc (f ω) (g ω) : (i : Fin (n + 1)) → β i) := by
   refine Measurable.of_eval fun i ↦ Fin.lastCases ?_ (fun i ↦ ?_) i <;>
     simp only [Fin.snoc_last, Fin.snoc_castSucc] <;> fun_prop
 

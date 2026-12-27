@@ -55,8 +55,8 @@ probability of the word `y`.
   by the forward recursion.
 * `ProbabilityTheory.hiddenMarkovForward_succ_singleton`: the forward recursion on a countable space
   of states, as a sum over the previous state.
-* `ProbabilityTheory.lintegral_hiddenMarkovForward_eq_sum`,
-  `ProbabilityTheory.wordProb_hiddenMarkovLaw_eq_sum`: on a finite space of states, the forward
+* `ProbabilityTheory.lintegral_hiddenMarkovForward_eq_tsum`,
+  `ProbabilityTheory.wordProb_hiddenMarkovLaw_eq_tsum`: on a countable space of states, the forward
   recursion and the probability of a word as sums over the hidden paths.
 
 ## Implementation notes
@@ -67,9 +67,10 @@ paths are adapted from `EValuesResearch/ForLMLExplore/Probability/MarkovChain/Hi
 There the sum is derived from the mass of the paths of the chain of the pairs, and here from the
 forward recursion.
 
-The joint law is stated for integrals and not as a composition-product `Measure.pi _ ⊗ₘ κ`: the
-forward measures depend measurably on `y`, but they need not form an s-finite kernel, since `g` may
-take the value `∞`.
+The joint law is stated for integrals and not as a composition-product `Measure.pi _ ⊗ₘ κ`, which
+would need the forward measures as a kernel `κ` with an `IsSFiniteKernel` instance. Mathlib's
+`ProbabilityTheory.Kernel.IsSFiniteKernel.withDensity` does not give this instance directly: it
+assumes a density that is finite everywhere, and `g` may take the value `∞`.
 
 ## References
 
@@ -142,8 +143,7 @@ of initial law `μ` and transition kernel `T`. -/
 lemma hiddenMarkovJointLaw_map_fst [SFinite μ] :
     (hiddenMarkovJointLaw μ T B).map (fun ω t ↦ (ω t).1) = markovChainLaw μ T := by
   rw [hiddenMarkovJointLaw_def, Measure.markovChainLaw_map_comp _ _ T measurable_fst fun p ↦ ?_]
-  · congr 1
-    exact Measure.fst_compProd μ B
+  · rw [← Measure.fst, Measure.fst_compProd]
   · rw [Kernel.comap_apply, ← Kernel.fst_apply, Kernel.fst_compProd]
 
 /-- If the observation is a measurable function `f` of the hidden state, the law of the observations
@@ -157,8 +157,7 @@ lemma hiddenMarkovLaw_deterministic [SFinite μ] {f : S → A} (hf : Measurable 
     Measure.map_map (by fun_prop) (by fun_prop)]
   · simp only [Function.comp_def]
   · rw [Kernel.comap_apply, Kernel.compProd_apply_eq_compProd_sectR,
-      ← Measure.compProd_deterministic hf]
-    congr 1
+      Kernel.sectR_prodMkLeft, ← Measure.compProd_deterministic hf]
 
 /-- The initial state has law `μ` and its observation the law `B s` given the state `s`, for an
 s-finite `μ`. -/
@@ -257,30 +256,30 @@ lemma hiddenMarkovForward_succ_singleton [Countable S] [MeasurableSingletonClass
     lintegral_singleton, Measure.bind_apply (measurableSet_singleton _) T.aemeasurable,
     lintegral_countable']
 
-/-- On a finite space of states with measurable singletons, the integral of a function `f` for the
-forward recursion is the sum over the hidden paths `s 0, …, s n` of the product of the mass of
+/-- On a countable space of states with measurable singletons, the integral of a function `f` for
+the forward recursion is the sum over the hidden paths `s 0, …, s n` of the product of the mass of
 `s 0`, of the probabilities of the transitions, of the densities of the observations and of
 `f (s n)`. -/
-lemma lintegral_hiddenMarkovForward_eq_sum [Fintype S] [MeasurableSingletonClass S]
+lemma lintegral_hiddenMarkovForward_eq_tsum [Countable S] [MeasurableSingletonClass S]
     (y : Fin (n + 1) → A) (f : S → ℝ≥0∞) :
     ∫⁻ s, f s ∂hiddenMarkovForward μ T g n y =
-      ∑ s : Fin (n + 1) → S, μ {s 0} * (∏ i : Fin n, T (s i.castSucc) {s i.succ}) *
+      ∑' s : Fin (n + 1) → S, μ {s 0} * (∏ i : Fin n, T (s i.castSucc) {s i.succ}) *
         (∏ i, g (s i) (y i)) * f (s (Fin.last n)) := by
   induction n generalizing f with
   | zero =>
     rw [hiddenMarkovForward_zero, lintegral_withDensity_eq_lintegral_mul _ .of_discrete
-      .of_discrete, lintegral_fintype, ← (Equiv.funUnique (Fin 1) S).sum_comp]
-    refine Fintype.sum_congr _ _ fun s ↦ ?_
+      .of_discrete, lintegral_countable', ← (Equiv.funUnique (Fin 1) S).tsum_eq]
+    refine tsum_congr fun s ↦ ?_
     simp only [Equiv.funUnique_apply, Fin.default_eq_zero, Pi.mul_apply, Fin.prod_univ_zero,
       Fin.prod_univ_succ, mul_one, Fin.last_zero]
     ring
   | succ n ih =>
     -- a path of length `n + 2` is a path of length `n + 1` followed by a state
     rw [lintegral_hiddenMarkovForward_succ .of_discrete .of_discrete, ih, eq_comm,
-      ← (Fin.snocEquiv fun _ ↦ S).sum_comp, Fintype.sum_prod_type_right]
-    refine Fintype.sum_congr _ _ fun s ↦ ?_
-    rw [lintegral_fintype, Finset.mul_sum]
-    refine Fintype.sum_congr _ _ fun s' ↦ ?_
+      ← (Fin.snocEquiv fun _ ↦ S).tsum_eq, tsum_prod', tsum_comm]
+    refine tsum_congr fun s ↦ ?_
+    rw [lintegral_countable', ← ENNReal.tsum_mul_left]
+    refine tsum_congr fun s' ↦ ?_
     have h_snoc (i : Fin n) : Fin.snoc (α := fun _ ↦ S) s s' i.castSucc.succ = s i.succ := by
       rw [Fin.succ_castSucc, Fin.snoc_castSucc]
     simp only [Fin.snocEquiv_apply, Fin.snoc_apply_zero, Fin.snoc_castSucc, Fin.snoc_last,
@@ -360,8 +359,9 @@ theorem lintegral_hiddenMarkovJointLaw_eq_lintegral_hiddenMarkovForward
       rw [← (measurePreserving_funUnique ν (Fin 1)).lintegral_comp_emb
         (MeasurableEquiv.measurableEmbedding _)]
       refine lintegral_congr fun y ↦ ?_
-      have hy : (fun _ : Fin 1 ↦ MeasurableEquiv.funUnique (Fin 1) A y) = y :=
-        (MeasurableEquiv.funUnique (Fin 1) A).symm_apply_apply y
+      have hy : (fun _ : Fin 1 ↦ MeasurableEquiv.funUnique (Fin 1) A y) = y := by
+        funext i
+        rw [MeasurableEquiv.funUnique_apply, Subsingleton.elim i default]
       rw [hy]
   | succ n ih =>
     -- a step of the chain of the pairs, the induction hypothesis for the first `n + 1`
@@ -440,17 +440,17 @@ theorem wordProb_hiddenMarkovLaw (n : ℕ) (ω : ℕ → A) :
   simp
 
 /-- **The probability of a word as a sum over the hidden paths.** On a countable alphabet and a
-finite space of states, both with measurable singletons, the probability of the first `n + 1`
+countable space of states, both with measurable singletons, the probability of the first `n + 1`
 letters of `ω` is the sum over the hidden paths `s 0, …, s n` of the product of the mass of `s 0`
 under `μ`, of the probabilities of the transitions and of the emission probabilities of the
 letters. -/
-theorem wordProb_hiddenMarkovLaw_eq_sum [Fintype S] [MeasurableSingletonClass S] (n : ℕ)
+theorem wordProb_hiddenMarkovLaw_eq_tsum [Countable S] [MeasurableSingletonClass S] (n : ℕ)
     (ω : ℕ → A) :
     wordProb (hiddenMarkovLaw μ T B) (n + 1) ω =
-      ∑ s : Fin (n + 1) → S, μ {s 0} * (∏ i : Fin n, T (s i.castSucc) {s i.succ}) *
+      ∑' s : Fin (n + 1) → S, μ {s 0} * (∏ i : Fin n, T (s i.castSucc) {s i.succ}) *
         ∏ i, B (s i) {ω i} := by
   rw [wordProb_hiddenMarkovLaw, ← setLIntegral_one, setLIntegral_univ,
-    lintegral_hiddenMarkovForward_eq_sum _ fun _ ↦ 1]
+    lintegral_hiddenMarkovForward_eq_tsum _ fun _ ↦ 1]
   simp only [mul_one, initSeg_apply]
 
 end Density

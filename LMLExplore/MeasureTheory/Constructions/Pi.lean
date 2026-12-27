@@ -854,8 +854,14 @@ lemma measurePreserving_piFinAppend {X : Type*} [MeasurableSpace X] (μ : Measur
 lemma measurePreserving_finSuccProd {X : Type*} [MeasurableSpace X] (μ : Measure X)
     [SigmaFinite μ] (n : ℕ) :
     MeasurePreserving (MeasurableEquiv.finSuccProd X n) (Measure.pi fun _ ↦ μ)
-      ((Measure.pi fun _ ↦ μ).prod μ) :=
-  Measure.measurePreserving_swap.comp (measurePreserving_piFinSuccAbove (fun _ ↦ μ) (Fin.last n))
+      ((Measure.pi fun _ ↦ μ).prod μ) := by
+  have h : ⇑(MeasurableEquiv.finSuccProd X n) =
+      Prod.swap ∘ MeasurableEquiv.piFinSuccAbove (fun _ ↦ X) (Fin.last n) := by
+    ext x : 1
+    simp [Fin.init_def]
+  rw [h]
+  exact Measure.measurePreserving_swap.comp
+    (measurePreserving_piFinSuccAbove (fun _ ↦ μ) (Fin.last n))
 
 /-- The product of `m + n` copies of a σ-finite measure `μ` gives to the set of the concatenations
 of a point of `A` and of a point of `B` the product of the masses of `A` and `B`, for all sets `A`
