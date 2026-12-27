@@ -41,6 +41,8 @@ almost surely under every member of the null.
   the set of all probability measures without constraints, and does not change when the zero
   constraint is removed.
 * `ProbabilityTheory.convex_constraintNull`: the null is convex.
+* `ProbabilityTheory.bind_mem_constraintNull`: for constraints bounded below, the null is closed
+  under the mixtures of measurable families of measures.
 * `ProbabilityTheory.sum_smul_dirac_mem_constraintNull_iff`,
   `ProbabilityTheory.dirac_mem_constraintNull_iff`: the finitely supported members of the null,
   for measurable constraints.
@@ -147,6 +149,53 @@ theorem convex_constraintNull (Φ : Set (𝓧 → ℝ)) :
       integral_smul_measure, integral_smul_measure]
     exact add_nonpos (mul_nonpos_of_nonneg_of_nonpos ENNReal.toReal_nonneg (hμΦ f hf).2)
       (mul_nonpos_of_nonneg_of_nonpos ENNReal.toReal_nonneg (hνΦ f hf).2)
+
+/-- For a function `f` with `-c ≤ f` and `0 ≤ c`, and a probability measure, `f` is integrable with
+a nonpositive integral exactly when the lower Lebesgue integral of `f + c` is at most `c`. -/
+private lemma integrable_and_integral_nonpos_iff_lintegral_le [IsProbabilityMeasure μ]
+    (hf : Measurable f) {c : ℝ} (hc : 0 ≤ c) (hfc : ∀ x, -c ≤ f x) :
+    Integrable f μ ∧ ∫ x, f x ∂μ ≤ 0 ↔
+      ∫⁻ x, ENNReal.ofReal (f x + c) ∂μ ≤ ENNReal.ofReal c := by
+  have hfc' : 0 ≤ᵐ[μ] fun x ↦ f x + c := ae_of_all _ fun x ↦ by simpa using by linarith [hfc x]
+  have hint : Integrable (fun x ↦ f x + c) μ ↔ Integrable f μ := by
+    simp
+  have h (hfi : Integrable f μ) :
+      ∫⁻ x, ENNReal.ofReal (f x + c) ∂μ = ENNReal.ofReal (∫ x, f x ∂μ + c) := by
+    rw [← ofReal_integral_eq_lintegral_ofReal (hint.2 hfi) hfc',
+      integral_add hfi (integrable_const c)]
+    simp
+  refine ⟨fun ⟨hfi, hf0⟩ ↦ ?_, fun h1 ↦ ?_⟩
+  · rw [h hfi]
+    exact ENNReal.ofReal_le_ofReal (by linarith)
+  · have hfi : Integrable f μ := hint.1 <| (lintegral_ofReal_ne_top_iff_integrable
+      (hf.add_const c).aestronglyMeasurable hfc').1 (h1.trans_lt ENNReal.ofReal_lt_top).ne
+    rw [h hfi, ENNReal.ofReal_le_ofReal_iff hc] at h1
+    exact ⟨hfi, by linarith⟩
+
+/-- **The null is closed under mixtures**: for measurable constraints that are bounded below, the
+mixture of a measurable family of measures, almost all of them in the null, is in the null. The
+family need not be the identity of a measurable set of measures: the null of uncountably many
+constraints need not be measurable. -/
+theorem bind_mem_constraintNull {T : Type*} {mT : MeasurableSpace T} {κ : T → Measure 𝓧}
+    {π : Measure T} [IsProbabilityMeasure π] (hκ : AEMeasurable κ π)
+    (hΦ : ∀ f ∈ Φ, Measurable f) (hΦb : ∀ f ∈ Φ, BddBelow (range f))
+    (hκΦ : ∀ᵐ t ∂π, κ t ∈ constraintNull Φ) : π.bind κ ∈ constraintNull Φ := by
+  have hprob : IsProbabilityMeasure (π.bind κ) := by
+    refine ⟨?_⟩
+    rw [Measure.bind_apply .univ hκ, lintegral_congr_ae (g := fun _ ↦ 1)]
+    · simp
+    · filter_upwards [hκΦ] with t ht
+      exact (isProbabilityMeasure_of_mem_constraintNull ht).measure_univ
+  refine mem_constraintNull_iff.2 ⟨hprob, fun f hf ↦ ?_⟩
+  obtain ⟨b, hb⟩ := hΦb f hf
+  have hfc (x : 𝓧) : -|b| ≤ f x := (neg_abs_le b).trans (hb (mem_range_self x))
+  rw [integrable_and_integral_nonpos_iff_lintegral_le (hΦ f hf) (abs_nonneg b) hfc,
+    Measure.lintegral_bind hκ ((hΦ f hf).add_const _).ennreal_ofReal.aemeasurable]
+  refine (lintegral_mono_ae (g := fun _ ↦ ENNReal.ofReal |b|) ?_).trans (by simp)
+  filter_upwards [hκΦ] with t ht
+  have := isProbabilityMeasure_of_mem_constraintNull ht
+  exact (integrable_and_integral_nonpos_iff_lintegral_le (hΦ f hf) (abs_nonneg b) hfc).1
+    ((mem_constraintNull_iff.1 ht).2 f hf)
 
 /-- Removing the zero constraint does not change the null. -/
 @[simp]
