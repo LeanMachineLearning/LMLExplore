@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.SubGaussian.Null
 import LMLExplore.EValues.ConstraintNull.SharpTail
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.Probability.Moments.SubGaussian.Basic
 import Statlib.Divergence.KullbackLeibler.CondKL
 import TauCeti.Probability.Moments.SubGaussian
