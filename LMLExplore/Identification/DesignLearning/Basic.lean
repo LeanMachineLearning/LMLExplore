@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Design.Basic
 public import LMLExplore.Identification.Basic
 public import LeanMachineLearning.SequentialLearning.Deterministic
+import LMLExplore.Data.Nat.Find
 
 /-!
 # The algorithm that learns the design: construction
@@ -236,35 +237,15 @@ lemma decisionTime_lt_roundStart_succ (t : ℕ) : decisionTime t < roundStart (t
   rw [roundStart_succ_eq_decisionTime_add]
   exact Nat.lt_add_of_pos_right (Nat.two_pow_pos t)
 
-/-- Every time is before the start of some round. -/
-lemma exists_lt_roundStart_succ (n : ℕ) : ∃ t, n < roundStart (t + 1) :=
-  ⟨n, (le_roundStart (n + 1)).trans_lt' (Nat.lt_succ_self n)⟩
-
 /-- The round of the time `n`: `roundStart (roundOf n) ≤ n < roundStart (roundOf n + 1)`. -/
-noncomputable def roundOf (n : ℕ) : ℕ := Nat.find (exists_lt_roundStart_succ n)
-
-/-- Every time `n` is before the start of the round after its round. -/
-lemma lt_roundStart_roundOf_succ (n : ℕ) : n < roundStart (roundOf n + 1) :=
-  Nat.find_spec (exists_lt_roundStart_succ n)
-
-/-- The round of the time `n` starts at time at most `n`. -/
-lemma roundStart_roundOf_le (n : ℕ) : roundStart (roundOf n) ≤ n := by
-  rcases Nat.eq_zero_or_pos (roundOf n) with h0 | h0
-  · rw [h0, roundStart_zero]
-    exact Nat.zero_le n
-  have hmin := Nat.find_min (exists_lt_roundStart_succ n) (m := roundOf n - 1) (by
-    rw [roundOf] at h0 ⊢
-    omega)
-  rw [Nat.sub_add_cancel h0] at hmin
-  exact not_lt.1 hmin
+def roundOf (n : ℕ) : ℕ := Nat.findGreatest (fun t ↦ roundStart t ≤ n) n
 
 /-- The round of the time `n` is at least `t` iff round `t` starts at time at most `n`. -/
-lemma le_roundOf_iff {n t : ℕ} : t ≤ roundOf n ↔ roundStart t ≤ n := by
-  refine ⟨fun h ↦ (strictMono_roundStart.monotone h).trans (roundStart_roundOf_le n), fun h ↦ ?_⟩
-  by_contra hlt
-  have := strictMono_roundStart.monotone (show roundOf n + 1 ≤ t by omega)
-  have := lt_roundStart_roundOf_succ n
-  omega
+lemma le_roundOf_iff {n t : ℕ} : t ≤ roundOf n ↔ roundStart t ≤ n :=
+  strictMono_roundStart.le_findGreatest_iff (by simp)
+
+/-- The round of the time `n` starts at time at most `n`. -/
+lemma roundStart_roundOf_le (n : ℕ) : roundStart (roundOf n) ≤ n := le_roundOf_iff.1 le_rfl
 
 /-- The round of the time `n` is at most `t` iff `n` is before the start of round `t + 1`. -/
 lemma roundOf_le_iff {n t : ℕ} : roundOf n ≤ t ↔ n < roundStart (t + 1) := by
@@ -272,8 +253,12 @@ lemma roundOf_le_iff {n t : ℕ} : roundOf n ≤ t ↔ n < roundStart (t + 1) :=
 
 /-- The round of the time `n` is `t` iff `n` is in the window of round `t`. -/
 lemma roundOf_eq_iff {n t : ℕ} :
-    roundOf n = t ↔ roundStart t ≤ n ∧ n < roundStart (t + 1) := by
-  rw [le_antisymm_iff, roundOf_le_iff, le_roundOf_iff, and_comm]
+    roundOf n = t ↔ roundStart t ≤ n ∧ n < roundStart (t + 1) :=
+  strictMono_roundStart.findGreatest_eq_iff (by simp)
+
+/-- Every time `n` is before the start of the round after its round. -/
+lemma lt_roundStart_roundOf_succ (n : ℕ) : n < roundStart (roundOf n + 1) :=
+  (roundOf_eq_iff.1 rfl).2
 
 /-- The round of the time `n` tends to infinity with `n`. -/
 lemma tendsto_roundOf_atTop : Filter.Tendsto roundOf Filter.atTop Filter.atTop :=
