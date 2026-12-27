@@ -20,7 +20,7 @@ import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Independence.Pairwise
 import Mathlib.Data.EReal.BigOperators
@@ -135,7 +135,7 @@ at commit `6db2ef6`.
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the null consists of probability measures.
 It fails along a general filter, unlike `ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`
 for one observation. In the example of the implementation notes of
-`LMLExplore.MeasureTheory.Measure.SetwiseConvergence`, the uniform measure `μ` on the circle is a
+`LMLExplore.MeasureTheory.Measure.Setwise.Convergence`, the uniform measure `μ` on the circle is a
 setwise limit of members of the null of the probability measures carried by a coset of `H`, and
 `∞ * 𝟙{x 0 - x 1 ∉ H}` is an e-variable for two observations with an infinite expectation under the
 product of two copies of `μ`.

@@ -12,7 +12,7 @@ public import Mathlib.MeasureTheory.Measure.Haar.Basic
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 public import TauCeti.Probability.Process.EmpiricalMeasure
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.Probability.Process.EmpiricalMeasure
 import LMLExplore.Probability.Process.SmoothEmpiricalMeasure
 

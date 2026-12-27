@@ -7,9 +7,7 @@ module
 
 public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.Null.Bipolar
-import LMLExplore.Analysis.Convex.ENNReal
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
-import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.MeasureTheory.Measure.WithDensity
 
 /-!
@@ -38,12 +36,6 @@ the effective null when the members of `S` have mass at most one (Statlib's
 `ripr_mem_effectiveSet`), it bounds the density of `ripr Q S` by `f`: this is how [LRR25, §7]
 compares the numeraire with the universal inference e-variable.
 
-For finitely many finite measures the closed solid convex hull of the densities is the set of
-functions below a convex combination of them (`MeasureTheory.closedSolidConvexHull_range`). The
-effective null of a finite null is therefore the set of measures setwise below a convex
-combination of its members, and its probability measures form the convex hull of the null when the
-members are probability measures [LRR25, Corollary 4.6].
-
 ## Main statements
 
 * `ProbabilityTheory.isEVar_image_withDensity_iff`: a measurable `X` is an e-variable for the
@@ -59,12 +51,6 @@ members are probability measures [LRR25, Corollary 4.6].
 * `ProbabilityTheory.rnDeriv_le_of_mem_effectiveSet`: an upper envelope of the densities of the
   members of a dominated null is an upper envelope of the densities of the members of its effective
   null [LRR25, Lemma 7.1].
-* `ProbabilityTheory.mem_effectiveSet_range_iff`: the effective null of finitely many finite
-  measures `P i` consists of the measures setwise below some convex combination `∑ i, w i • P i`
-  [LRR25, Corollary 4.6].
-* `ProbabilityTheory.effectiveSet_range_inter_eq_convexHull`: for finitely many probability
-  measures, the probability measures of the effective null are the convex hull of the null
-  [LRR25, Corollary 4.6].
 
 ## Implementation notes
 
@@ -76,7 +62,7 @@ here it follows from the setwise bound `le_of_mem_effectiveSet`.
 ## References
 
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
-  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, Lemma 4.5, Corollary 4.6 and §7.
+  projection*, Ann. Statist. 53 (2025), arXiv:2402.18810v4, Lemma 4.5 and §7.
 * [BS99] W. Brannath and W. Schachermayer, *A bipolar theorem for `L⁰₊(Ω, F, P)`*, Séminaire de
   Probabilités XXXIII, Lecture Notes in Math. 1709 (1999), Theorem 1.3.
 -/
@@ -174,67 +160,5 @@ theorem rnDeriv_le_of_mem_effectiveSet [SigmaFinite μ] (hS : ∀ P ∈ S, P ≪
   have := hS_fin P hP
   rw [← Measure.withDensity_rnDeriv_eq P μ (hS P hP)]
   exact withDensity_mono (hf P hP)
-
-/-- **The effective null of a finite null** [LRR25, Corollary 4.6]. For finitely many finite
-measures `P i`, a measure is in the effective null of `{P i}` exactly when it is setwise below a
-convex combination `∑ i, w i • P i` of them. -/
-theorem mem_effectiveSet_range_iff {ι : Type*} [Fintype ι] [Nonempty ι] {P : ι → Measure Ω}
-    [∀ i, IsFiniteMeasure (P i)] :
-    ν ∈ effectiveSet (range P) ↔ ∃ w : ι → ℝ≥0∞, ∑ i, w i = 1 ∧ ν ≤ ∑ i, w i • P i := by
-  refine ⟨fun hν ↦ ?_, fun ⟨w, hw, hν⟩ ↦ mem_effectiveSet_of_le
-    (Convex.sum_ennreal_smul_mem convex_effectiveSet hw fun i _ ↦ subset_effectiveSet ⟨i, rfl⟩) hν⟩
-  -- the reference measure is the sum of the members
-  set μ := Measure.sum P
-  have hPμ (i : ι) : P i ≤ μ := Measure.le_sum P i
-  have hνμ : ν ≪ μ := absolutelyContinuous_of_mem_effectiveSet hν
-    (forall_mem_range.2 fun i ↦ Measure.absolutelyContinuous_of_le (hPμ i))
-  -- `ν` has mass at most that of `μ`, since `P i univ ≤ μ univ` for every `i`
-  have : IsFiniteMeasure ν := ⟨by
-    refine lt_of_le_of_lt ?_ (measure_lt_top μ univ)
-    simpa using lintegral_le_of_mem_effectiveSet hν (φ := fun _ ↦ 1) measurable_const
-      (forall_mem_range.2 fun i ↦ by simpa using Measure.le_iff'.1 (hPμ i) univ)⟩
-  -- the density of `ν` is below a convex combination of the densities `p i` of the `P i`
-  set p : ι → Ω → ℝ≥0∞ := fun i ↦ (P i).rnDeriv μ
-  have hq := ((mem_effectiveSet_iff_rnDeriv_mem_closedSolidConvexHull (range_nonempty P)
-    (forall_mem_range.2 fun i ↦ Measure.absolutelyContinuous_of_le (hPμ i))
-    (forall_mem_range.2 fun i ↦ inferInstance)).1 hν).2
-  have h_range : (fun P ↦ P.rnDeriv μ) '' range P = range p := (range_comp _ _).symm
-  rw [h_range, closedSolidConvexHull_range (fun i ↦ Measure.measurable_rnDeriv (P i) μ)
-    (fun i ↦ Measure.rnDeriv_ne_top (P i) μ)] at hq
-  obtain ⟨-, w, hw, hqw⟩ := hq
-  refine ⟨w, hw, ?_⟩
-  -- integrate the bound on the densities against `μ`
-  have hp (i : ι) : Measurable (w i • p i) := (Measure.measurable_rnDeriv _ _).const_smul _
-  calc ν = μ.withDensity (ν.rnDeriv μ) := (Measure.withDensity_rnDeriv_eq ν μ hνμ).symm
-  _ ≤ μ.withDensity (∑ i, w i • p i) := withDensity_mono hqw
-  _ = ∑ i, μ.withDensity (w i • p i) := by
-    rw [← Measure.sum_fintype, ← withDensity_tsum hp, tsum_fintype]
-  _ = ∑ i, w i • P i := Finset.sum_congr rfl fun i _ ↦ by
-    rw [withDensity_smul _ (Measure.measurable_rnDeriv _ _),
-      Measure.withDensity_rnDeriv_eq _ _ (Measure.absolutelyContinuous_of_le (hPμ i))]
-
-/-- **The probability measures of the effective null of a finite null** [LRR25, Corollary 4.6].
-For finitely many probability measures `P i`, the probability measures of the effective null of
-`{P i}` are the convex hull of `{P i}`. -/
-theorem effectiveSet_range_inter_eq_convexHull {ι : Type*} [Finite ι] {P : ι → Measure Ω}
-    [∀ i, IsProbabilityMeasure (P i)] :
-    effectiveSet (range P) ∩ {ν | IsProbabilityMeasure ν} = convexHull ℝ≥0∞ (range P) := by
-  have := Fintype.ofFinite ι
-  refine subset_antisymm ?_ (convexHull_min (fun _ ⟨i, hi⟩ ↦ hi ▸
-    ⟨subset_effectiveSet ⟨i, rfl⟩, inferInstanceAs (IsProbabilityMeasure (P i))⟩)
-    (convex_effectiveSet.inter convex_setOfPred_isProbabilityMeasure))
-  rintro ν ⟨hν, hν_prob⟩
-  have : IsProbabilityMeasure ν := hν_prob
-  -- the null is not empty, since the empty null has no probability measure in its effective null
-  have : Nonempty ι := by
-    by_contra h
-    have h_le := lintegral_le_of_mem_effectiveSet hν measurable_const (φ := fun _ ↦ 1) (c := 0)
-      (by simp [not_nonempty_iff.1 h])
-    simp at h_le
-  obtain ⟨w, hw, hνw⟩ := mem_effectiveSet_range_iff.1 hν
-  have h_eq : ν = ∑ i, w i • P i := Measure.eq_of_le_of_measure_univ_eq hνw (by simp [hw])
-  rw [h_eq]
-  exact Convex.sum_ennreal_smul_mem (convex_convexHull ℝ≥0∞ (range P)) hw fun i _ ↦
-    subset_convexHull ℝ≥0∞ _ ⟨i, rfl⟩
 
 end ProbabilityTheory
