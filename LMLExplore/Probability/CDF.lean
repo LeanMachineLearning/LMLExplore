@@ -13,7 +13,7 @@ import Mathlib.MeasureTheory.Integral.Prod
 import TauCeti.Probability.Cdf
 
 /-!
-# Distribution functions: measurability, values at the rationals, and the mean
+# Distribution functions: measurability, values at the rationals, maxima, and the mean
 
 The distribution function `cdf μ` of a probability measure `μ` on `ℝ`, at a fixed point, is a
 measurable function of `μ`.
@@ -23,6 +23,9 @@ a point of the standard Borel space `ℚ → ℝ`. So a random probability measu
 by a random variable with values in a standard Borel space. The function is Mathlib's
 `stieltjesOfMeasurableRat`, which extends a function on `ℚ` that has the properties of a
 distribution function to a function on `ℝ`: it gives back `cdf μ` from its values at the rationals.
+
+The distribution function of the maximum of finitely many real random variables `Z_j` is
+`u ↦ P(∀ j, Z_j ≤ u)`, without any independence.
 
 The mean of an integrable real random variable `Z` with distribution function `F`, under a
 probability measure, is `∫ (𝟙{0 < u} - F u) du`. Mathlib's layer cake formula
@@ -37,6 +40,8 @@ probability measure, is `∫ (𝟙{0 < u} - F u) du`. Mathlib's layer cake formu
 * `ProbabilityTheory.exists_isMarkovKernel_cdf_ratCast_eq`: a Markov kernel from `ℚ → ℝ` to `ℝ`
   that maps the restriction to the rationals of the distribution function of every probability
   measure to this measure.
+* `ProbabilityTheory.cdf_map_iSup`: the distribution function of the maximum of finitely many almost
+  everywhere measurable real random variables, at least one, under a probability measure.
 * `ProbabilityTheory.integral_indicator_sub_cdf_map`: the mean of an integrable real random variable
   under a probability measure, as an integral of its distribution function. The integrand is
   integrable by `ProbabilityTheory.integrable_indicator_sub_cdf_map`.
@@ -99,6 +104,19 @@ theorem exists_isMarkovKernel_cdf_ratCast_eq : ∃ γ : Kernel (ℚ → ℝ) ℝ
     measurable_measure_stieltjesOfMeasurableRat hid⟩,
     ⟨fun y ↦ instIsProbabilityMeasure_stieltjesOfMeasurableRat hid y⟩, fun μ _ ↦ ?_⟩
   rw [Kernel.coe_mk, stieltjesOfMeasurableRat_eq_cdf (μ := μ) hid (by simp), measure_cdf]
+
+/-! ### The distribution function of a maximum -/
+
+/-- For almost everywhere measurable real random variables `Z j` under a probability measure,
+indexed by a nonempty finite type, the distribution function of `max_j Z_j` is
+`u ↦ P(∀ j, Z_j ≤ u)`. -/
+theorem cdf_map_iSup {ι : Type*} [Finite ι] [Nonempty ι] {P : Measure α} [IsProbabilityMeasure P]
+    {Z : ι → α → ℝ} (hZ : ∀ j, AEMeasurable (Z j) P) (u : ℝ) :
+    cdf (P.map fun ω ↦ ⨆ j, Z j ω) u = P.real {ω | ∀ j, Z j ω ≤ u} := by
+  rw [Measure.cdf_map P _ (.iSup hZ)]
+  congr 1
+  ext ω
+  simp [ciSup_le_iff (finite_range _).bddAbove]
 
 /-! ### The mean from the distribution function -/
 

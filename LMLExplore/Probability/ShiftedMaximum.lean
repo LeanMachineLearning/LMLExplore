@@ -8,6 +8,7 @@ module
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.Haar.OfBasis
 public import Mathlib.MeasureTheory.Measure.OpenPos
+public import Mathlib.Probability.CDF
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Probability.CDF
 import TauCeti.Probability.Cdf
@@ -34,6 +35,9 @@ means of the coordinates with the weights `q`: for centered coordinates, it is p
 
 ## Main statements
 
+* `ProbabilityTheory.cdf_map_iSup_sub`: for a probability measure and almost everywhere measurable
+  coordinates, at least one, the distribution function of `max_j (Y_j - x_j)` is
+  `u ↦ P(∀ j, Y_j ≤ u + x_j)`.
 * `ProbabilityTheory.lowerExpectedMax_le_integral_iSup_sub`: for a probability measure, integrable
   coordinates, nonnegative weights with a positive sum and a shift `x`, `lowerExpectedMax Y q P` is
   at most the mean of `max_j (Y_j - x_j)`.
@@ -218,15 +222,13 @@ private lemma cdf_map_inv_mul_sum (hY : ∀ j, AEMeasurable (Y j) P) (hs : 0 < �
   simp [inv_mul_le_iff₀ hs]
 
 omit [Fintype ι] in
-/-- The distribution function of the shifted maximum `max_j (Y_j - x_j)` is
-`u ↦ P(∀ j, Y_j ≤ u + x_j)`. -/
-private lemma cdf_map_iSup_sub [Finite ι] [Nonempty ι] (hY : ∀ j, AEMeasurable (Y j) P)
+/-- For a probability measure and almost everywhere measurable coordinates, at least one, the
+distribution function of the shifted maximum `max_j (Y_j - x_j)` is `u ↦ P(∀ j, Y_j ≤ u + x_j)`:
+the probabilities in the definition of `shiftedMaxCDF` are values of distribution functions. -/
+lemma cdf_map_iSup_sub [Finite ι] [Nonempty ι] (hY : ∀ j, AEMeasurable (Y j) P)
     (x : ι → ℝ) (u : ℝ) :
     cdf (P.map fun ω ↦ ⨆ j, (Y j ω - x j)) u = P.real {ω | ∀ j, Y j ω ≤ u + x j} := by
-  rw [Measure.cdf_map P _ (.iSup fun j ↦ (hY j).sub_const _)]
-  congr 1
-  ext ω
-  simp [ciSup_le_iff (finite_range _).bddAbove]
+  simpa only [sub_le_iff_le_add] using cdf_map_iSup (fun j ↦ (hY j).sub_const (x j)) u
 
 /-- For a probability measure, integrable coordinates `Y_j` and nonnegative weights with a positive
 sum, the function `u ↦ 𝟙{0 < u} - shiftedMaxCDF Y q P u` is integrable. -/

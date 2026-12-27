@@ -9,6 +9,7 @@ public import LMLExplore.Probability.ShiftedMaximum
 public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.Distributions.Gaussian.Real
 import LMLExplore.Probability.Distributions.Gaussian.Maximum
+import LMLExplore.Probability.Moments.Covariance
 import Mathlib.MeasureTheory.Integral.Pi
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import TauCeti.Probability.Distributions.Gaussian.Pi
@@ -42,6 +43,11 @@ is arbitrary, and each statement has the sign conditions that it needs.
 
 ## Main statements
 
+* `LMLExplore.Identification.hasGaussianLaw_rivalNoise`,
+  `LMLExplore.Identification.integral_rivalNoise`, `LMLExplore.Identification.variance_rivalNoise`
+  and `LMLExplore.Identification.covariance_rivalNoise`: the vector `Y` is Gaussian and centered
+  and, for nonnegative proportions, its coordinates have variance one and the covariance of `Y_i`
+  and `Y_j` is `√(ϱ_i ϱ_j)` for two distinct rivals.
 * `LMLExplore.Identification.expectedMaxRivalNoise_eq_zero`: `κ = 0` for at most two arms.
 * `LMLExplore.Identification.expectedMaxRivalNoise_pos`: `0 < κ` for at least three arms, if the
   proportions are nonnegative and `0 < w a`.
@@ -156,6 +162,49 @@ lemma integral_rivalNoise (w : α → ℝ) (a j : α) :
   rw [integral_add ((h a).const_mul _) ((h j).const_mul _), integral_const_mul, integral_const_mul]
   simp [integral_eval]
 
+/-- For independent standard Gaussian variables, the covariance of the noises of two rivals, which
+may be equal, in terms of the coefficients of the noises. -/
+private lemma covariance_rivalNoise_eq_add_ite [DecidableEq α] (w : α → ℝ) (hi : i ≠ a)
+    (hj : j ≠ a) :
+    cov[rivalNoise w a i, rivalNoise w a j; Measure.pi fun _ : α ↦ gaussianReal 0 1] =
+      √(rivalShare w a i) * √(rivalShare w a j) +
+        if i = j then √(1 - rivalShare w a i) * √(1 - rivalShare w a j) else 0 := by
+  have hL (k : α) : MemLp (fun g : α → ℝ ↦ g k) 2 (Measure.pi fun _ : α ↦ gaussianReal 0 1) :=
+    (memLp_id_gaussianReal 2).comp_measurePreserving (measurePreserving_eval _ k)
+  have hcov (k l : α) := covariance_pi (fun _ : α ↦ memLp_id_gaussianReal (μ := 0) (v := 1) 2) k l
+  simp only [id_eq, variance_id_gaussianReal, NNReal.coe_one] at hcov
+  have hY (k : α) : rivalNoise w a k =
+      (fun g ↦ √(rivalShare w a k) * g a) + fun g ↦ √(1 - rivalShare w a k) * g k :=
+    funext (rivalNoise_def w a k)
+  have hL' (c : ℝ) (k : α) := (hL k).const_mul c
+  rw [hY, hY]
+  rw [covariance_add_left (hL' _ _) (hL' _ _) ((hL' _ _).add (hL' _ _)),
+    covariance_add_right (hL' _ _) (hL' _ _) (hL' _ _),
+    covariance_add_right (hL' _ _) (hL' _ _) (hL' _ _)]
+  simp only [covariance_const_mul_left, covariance_const_mul_right, hcov]
+  simp [hi, hj.symm, mul_comm]
+
+/-- For independent standard Gaussian variables, the covariance of the noises of two distinct rivals
+`i` and `j` of the arm `a` is `√(ϱ_i ϱ_j)`, where `ϱ_i` and `ϱ_j` are their shares, if the
+proportions of `a` and `i` are nonnegative. -/
+lemma covariance_rivalNoise (ha0 : 0 ≤ w a) (hi0 : 0 ≤ w i) (hi : i ≠ a) (hj : j ≠ a)
+    (hij : i ≠ j) :
+    cov[rivalNoise w a i, rivalNoise w a j; Measure.pi fun _ : α ↦ gaussianReal 0 1] =
+      √(rivalShare w a i * rivalShare w a j) := by
+  classical
+  rw [covariance_rivalNoise_eq_add_ite w hi hj, ite_eq_right hij, add_zero,
+    Real.sqrt_mul (rivalShare_nonneg ha0 hi0)]
+
+/-- For independent standard Gaussian variables, the noise of a rival `j` of the arm `a` has
+variance one, if the proportions of the two arms are nonnegative. -/
+lemma variance_rivalNoise (ha0 : 0 ≤ w a) (hj0 : 0 ≤ w j) (hj : j ≠ a) :
+    Var[rivalNoise w a j; Measure.pi fun _ : α ↦ gaussianReal 0 1] = 1 := by
+  classical
+  rw [← covariance_self (integrable_rivalNoise w a j).aemeasurable,
+    covariance_rivalNoise_eq_add_ite w hj hj, ite_eq_left rfl,
+    Real.mul_self_sqrt (rivalShare_nonneg ha0 hj0),
+    Real.mul_self_sqrt (sub_nonneg.2 (rivalShare_le_one ha0 hj0)), add_sub_cancel]
+
 /-- For independent standard Gaussian variables, the variance of the difference of the noises of two
 distinct rivals `i` and `j` of the arm `a` is `2 (1 - √(ϱ_i ϱ_j))`, where `ϱ_i` and `ϱ_j` are their
 shares, if the proportions of the three arms are nonnegative. -/
@@ -163,33 +212,10 @@ lemma variance_rivalNoise_sub_rivalNoise (ha0 : 0 ≤ w a) (hi0 : 0 ≤ w i) (hj
     (hi : i ≠ a) (hj : j ≠ a) (hij : i ≠ j) :
     Var[rivalNoise w a i - rivalNoise w a j; Measure.pi fun _ : α ↦ gaussianReal 0 1] =
       2 * (1 - √(rivalShare w a i * rivalShare w a j)) := by
-  classical
-  -- the difference is a linear combination of the Gaussian variables, with coefficients `c`
-  let c : α → ℝ := Pi.single a (√(rivalShare w a i) - √(rivalShare w a j)) +
-    Pi.single i √(1 - rivalShare w a i) - Pi.single j √(1 - rivalShare w a j)
-  have h : rivalNoise w a i - rivalNoise w a j = ∑ k, fun g : α → ℝ ↦ c k * id (g k) := by
-    ext g
-    simp [c, rivalNoise, add_mul, sub_mul, Finset.sum_add_distrib, Finset.sum_sub_distrib,
-      Pi.single_apply]
-    ring
-  have hc : ∑ k, c k ^ 2 = (√(rivalShare w a i) - √(rivalShare w a j)) ^ 2 +
-      √(1 - rivalShare w a i) ^ 2 + √(1 - rivalShare w a j) ^ 2 := by
-    have h (k : α) : c k ^ 2 =
-        (if k = a then (√(rivalShare w a i) - √(rivalShare w a j)) ^ 2 else 0) +
-          (if k = i then √(1 - rivalShare w a i) ^ 2 else 0) +
-            if k = j then √(1 - rivalShare w a j) ^ 2 else 0 := by
-      simp only [c, Pi.add_apply, Pi.sub_apply, Pi.single_apply]
-      grind
-    simp only [h, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
-  have hi1 := rivalShare_le_one ha0 hi0
-  have hj1 := rivalShare_le_one ha0 hj0
-  rw [h, variance_sum_pi (X := fun k x ↦ c k * id x)
-    fun k ↦ (memLp_id_gaussianReal 2).const_mul _]
-  simp_rw [variance_const_mul, variance_id_gaussianReal]
-  rw [NNReal.coe_one, ← Finset.sum_mul, hc, Real.sqrt_mul (rivalShare_nonneg ha0 hi0)]
-  linear_combination Real.sq_sqrt (rivalShare_nonneg ha0 hi0) +
-    Real.sq_sqrt (rivalShare_nonneg ha0 hj0) + Real.sq_sqrt (sub_nonneg.2 hi1) +
-      Real.sq_sqrt (sub_nonneg.2 hj1)
+  have h := hasGaussianLaw_rivalNoise w a
+  rw [variance_sub (h.eval i).memLp_two (h.eval j).memLp_two, variance_rivalNoise ha0 hi0 hi,
+    variance_rivalNoise ha0 hj0 hj, covariance_rivalNoise ha0 hi0 hi hj hij]
+  ring
 
 /-! ### The mean of the maximum -/
 
