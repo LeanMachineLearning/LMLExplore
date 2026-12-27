@@ -10,15 +10,16 @@ public import Mathlib.Analysis.Calculus.FDeriv.Measurable
 /-!
 # Measurability of a derivative on a set
 
-Mathlib proves that `deriv f` is measurable, for every function `f`. A function `f'` that is the
-derivative of `f` at the points of a measurable set is thus almost everywhere strongly measurable
-on this set.
+Mathlib proves that `deriv f` is measurable, for every function `f : 𝕜 → F` with values in a
+complete space `F`, and that it is almost everywhere strongly measurable if also `𝕜` or `F` is
+second countable. A function `f'` that is the derivative of such an `f` at the points of a
+measurable set is thus almost everywhere strongly measurable on this set.
 
 ## Main statements
 
-* `MeasureTheory.aestronglyMeasurable_restrict_of_hasDerivAt`: if `f` has the derivative `f' x` at
-  every point `x` of a measurable set `s`, then `f'` is almost everywhere strongly measurable for
-  `μ.restrict s`.
+* `MeasureTheory.aestronglyMeasurable_restrict_of_hasDerivAt`: for `f : 𝕜 → F` with `F` a complete
+  normed space, and `𝕜` or `F` second countable, if `f` has the derivative `f' x` at every point `x`
+  of a measurable set `s`, then `f'` is almost everywhere strongly measurable for `μ.restrict s`.
 
 ## Implementation notes
 
@@ -31,8 +32,10 @@ public section
 
 namespace MeasureTheory
 
-/-- If `f` has the derivative `f' x` at every point `x` of a measurable set `s`, then `f'` is almost
-everywhere strongly measurable for the restriction to `s` of any measure. -/
+/-- Let `f : 𝕜 → F` with `F` a complete normed space, and `𝕜` or `F` second countable. If `f` has
+the derivative `f' x` at every point `x` of a measurable set `s`, then `f'` is almost everywhere
+strongly measurable for the restriction to `s` of any measure on `𝕜`, where the open sets of `𝕜` are
+measurable. -/
 theorem aestronglyMeasurable_restrict_of_hasDerivAt {𝕜 F : Type*} [NontriviallyNormedField 𝕜]
     [MeasurableSpace 𝕜] [OpensMeasurableSpace 𝕜] [NormedAddCommGroup F] [NormedSpace 𝕜 F]
     [CompleteSpace F] [SecondCountableTopologyEither 𝕜 F] {f f' : 𝕜 → F} {s : Set 𝕜}

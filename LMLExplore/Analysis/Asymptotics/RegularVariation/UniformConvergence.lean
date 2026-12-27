@@ -31,8 +31,8 @@ on the compact sets of `t` in `(0, ∞)`, and `f y / f x` is at most
 * `Asymptotics.IsRegularlyVarying.tendstoUniformlyOn`,
   `Asymptotics.IsRegularlyVarying.tendstoUniformlyOn_nhdsGT_zero`: the uniform convergence theorem.
 * `Asymptotics.IsRegularlyVarying.tendsto_comp_div`,
-  `Asymptotics.IsRegularlyVarying.tendsto_comp_div_nhdsGT_zero`: `f (u i) / f (v i) → t ^ ρ` if
-  `u i / v i → t > 0`.
+  `Asymptotics.IsRegularlyVarying.tendsto_comp_div_nhdsGT_zero`: if `v i → ∞` (respectively
+  `v i → 0⁺`) and `u i / v i → t > 0`, then `f (u i) / f (v i) → t ^ ρ`.
 * `Asymptotics.IsRegularlyVarying.eventually_div_le_mul_max`,
   `Asymptotics.IsRegularlyVarying.eventually_div_le_mul_max_nhdsGT_zero`: Potter's bounds.
 * `Asymptotics.IsRegularlyVarying.exists_forall_div_le_mul_max`,

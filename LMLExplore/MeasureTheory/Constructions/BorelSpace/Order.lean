@@ -6,7 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
-public import Mathlib.MeasureTheory.Measure.Real
 import LMLExplore.MeasureTheory.OuterMeasure.Basic
 
 /-!
@@ -20,9 +19,9 @@ A function that is monotone, or antitone, on a measurable set, and equal to a me
 outside of this set, is measurable. This extends `Monotone.measurable` and `Antitone.measurable`
 from the whole space to a set.
 
-The lower tail `x ↦ μ (Iic x)` of a measure on a linear order is monotone, hence measurable. The
-mass `x ↦ μ (a, x]`, if it is finite, is a monotone real function, and the points `x > a` with
-`μ (a, x] = 0` form a null set.
+The lower tail `x ↦ μ (Iic x)` of a measure on a linear order with an order-closed topology whose
+open sets are measurable is monotone, hence measurable. If the topology is also second countable,
+then the points `x > a` with `μ (a, x] = 0` form a null set.
 
 ## Main statements
 
@@ -33,9 +32,9 @@ mass `x ↦ μ (a, x]`, if it is finite, is a monotone real function, and the po
   measurable.
 * `MeasureTheory.measurable_measure_Iic`: `x ↦ μ (Iic x)` is measurable, for every measure `μ` on a
   linear order with an order-closed topology whose open sets are measurable.
-* `MeasureTheory.monotone_measureReal_Ioc`: `x ↦ μ.real (Ioc a x)` is monotone, if `μ (Ioc a x)` is
-  finite for every `x`.
-* `MeasureTheory.ae_restrict_Ioi_measure_Ioc_ne_zero`: `μ (a, x] ≠ 0` for `μ`-almost every `x > a`.
+* `MeasureTheory.ae_restrict_Ioi_measure_Ioc_ne_zero`: `μ (a, x] ≠ 0` for `μ`-almost every `x > a`,
+  for every measure `μ` on a linear order with a second-countable order-closed topology whose open
+  sets are measurable.
 
 ## Implementation notes
 
@@ -45,8 +44,6 @@ The measurability of functions that are monotone on a set is adapted from
 -/
 
 public section
-
-open scoped ENNReal
 
 variable {α δ γ : Type*} [TopologicalSpace α] [MeasurableSpace α] [OpensMeasurableSpace α]
   [LinearOrder δ] [TopologicalSpace δ] [OrderTopology δ] [SecondCountableTopology δ]
@@ -91,12 +88,8 @@ theorem measurable_measure_Iic {β : Type*} [LinearOrder β] [TopologicalSpace �
     Measurable fun x ↦ μ (Set.Iic x) :=
   Monotone.measurable fun _ _ h ↦ measure_mono (Set.Iic_subset_Iic.2 h)
 
-/-- If the masses `μ (a, x]` are finite, then the real mass `x ↦ μ.real (Ioc a x)` is monotone. -/
-theorem monotone_measureReal_Ioc {α : Type*} [Preorder α] [MeasurableSpace α] {μ : Measure α}
-    {a : α} (hμ : ∀ x, μ (Set.Ioc a x) ≠ ∞) : Monotone fun x ↦ μ.real (Set.Ioc a x) :=
-  fun _ y hxy ↦ measureReal_mono (Set.Ioc_subset_Ioc_right hxy) (hμ y)
-
-/-- For a measure `μ` on a linear order, `μ`-almost every `x > a` satisfies `μ (a, x] ≠ 0`. -/
+/-- For a measure `μ` on a linear order with a second-countable order-closed topology whose open
+sets are measurable, `μ`-almost every `x > a` satisfies `μ (a, x] ≠ 0`. -/
 lemma ae_restrict_Ioi_measure_Ioc_ne_zero {α : Type*} [TopologicalSpace α] [LinearOrder α]
     [OrderClosedTopology α] [SecondCountableTopology α] [MeasurableSpace α] [OpensMeasurableSpace α]
     (μ : Measure α) (a : α) : ∀ᵐ x ∂(μ.restrict (Set.Ioi a)), μ (Set.Ioc a x) ≠ 0 := by

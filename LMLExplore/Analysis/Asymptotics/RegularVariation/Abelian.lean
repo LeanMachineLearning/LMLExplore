@@ -10,10 +10,11 @@ public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 import LMLExplore.Analysis.Asymptotics.RegularVariation.UniformConvergence
 import LMLExplore.Analysis.Calculus.FDeriv.Measurable
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
-import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
+import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.MeasureTheory.Integral.ExpDecay
 import LMLExplore.MeasureTheory.Integral.IntegralEqImproper
 import LMLExplore.MeasureTheory.Measure.Interval
+import LMLExplore.MeasureTheory.Measure.Real
 
 /-!
 # Abelian theorems for measures with a regularly varying mass
@@ -204,10 +205,11 @@ private lemma tendsto_setIntegral_comp_div_div {l : Filter ℝ} [l.IsCountablyGe
     filter_upwards [hl, hR.eventually_pos, hbound] with x hx hRx hb
     have hi : IntegrableOn (fun s ↦ -g' s * (μ.real (Ioc 0 (s * x)) / R x)) (Ioi 0) :=
       Integrable.mono' (hint.norm.const_mul C) (hmeas x hx) hb
-    rw [setIntegral_Ioi_comp_div_eq_integral_neg_deriv_mul_measureReal_Ioc hx hμ hg hg0,
+    rw [setIntegral_Ioi_comp_div_eq_integral_measureReal_Ioc_smul_neg_deriv hx hμ hg hg0,
       ← integral_div]
-    · simp only [mul_div_assoc]
+    · simp only [smul_eq_mul, mul_div_right_comm, mul_comm (-g' _)]
     · refine (hi.integrable.mul_const (-R x)).congr (.of_forall fun s ↦ ?_)
+      simp only [smul_eq_mul]
       field_simp [hRx.ne']
   refine Tendsto.congr' h1 ?_
   rw [← integral_const_mul]
@@ -279,10 +281,6 @@ private lemma integral_neg_neg_exp_neg_mul_rpow (hβ : -1 < β) :
     ∫ s in Ioi 0, -(-Real.exp (-s)) * s ^ β = Real.Gamma (β + 1) := by
   simp only [neg_neg, Real.Gamma_eq_integral (neg_lt_iff_pos_add.1 hβ), add_sub_cancel_right]
 
-private lemma hasDerivAt_exp_neg (s : ℝ) :
-    HasDerivAt (fun s ↦ Real.exp (-s)) (-Real.exp (-s)) s := by
-  simpa using (hasDerivAt_neg s).exp
-
 /-- **Karamata's theorem** for Laplace–Stieltjes transforms, direct half at `0⁺`
 [BGT87, Theorem 1.7.1]. Let `μ` be a measure on `ℝ` with `μ (0, s] < ∞` for every `s` and
 `μ (0, x] / R x → q` as `x → ∞`, where `R` is regularly varying of index `β > -1` at `∞`. Then the
@@ -294,7 +292,7 @@ theorem tendsto_setIntegral_exp_neg_mul_div_nhdsGT_zero (hμ : ∀ s, μ (Ioc 0 
     Tendsto (fun c ↦ (∫ y in Ioi 0, Real.exp (-(c * y)) ∂μ) / R c⁻¹) (𝓝[>] 0)
       (𝓝 (q * Real.Gamma (β + 1))) := by
   have h := (tendsto_setIntegral_comp_div_div_atTop hμ hR hlim (lt_add_one β)
-    (fun s _ ↦ hasDerivAt_exp_neg s) Real.tendsto_exp_neg_atTop_nhds_zero
+    (fun s _ ↦ by simpa using (hasDerivAt_neg s).exp) Real.tendsto_exp_neg_atTop_nhds_zero
     (integrableOn_neg_exp_neg_mul_max_rpow (by linarith))).comp tendsto_inv_nhdsGT_zero
   rw [integral_neg_neg_exp_neg_mul_rpow hβ] at h
   simpa only [Function.comp_def, div_inv_eq_mul, mul_comm] using h
@@ -343,20 +341,9 @@ private lemma tendsto_setIntegral_exp_neg_div_div [IsFiniteMeasure μ]
   have hβ' : 0 ≤ β + 1 := by linarith
   rw [← integral_neg_neg_exp_neg_mul_rpow hβ]
   exact tendsto_setIntegral_comp_div_div_nhdsGT_zero (fun _ ↦ measure_ne_top _ _) hR hlim
-    (lt_add_one β) (isBigO_measureReal_Ioc_rpow 0 hβ') (fun s _ ↦ hasDerivAt_exp_neg s)
+    (lt_add_one β) (isBigO_measureReal_Ioc_rpow 0 hβ')
+    (fun s _ ↦ by simpa using (hasDerivAt_neg s).exp)
     Real.tendsto_exp_neg_atTop_nhds_zero (integrableOn_neg_exp_neg_mul_max_rpow hβ')
-
-private lemma tendsto_inv_sub_div_inv_atTop (a : ℝ) :
-    Tendsto (fun c ↦ (c - a)⁻¹ / c⁻¹) atTop (𝓝 1) := by
-  have h := ((tendsto_inv_atTop_zero.comp
-    (tendsto_atTop_add_const_right atTop (-a) tendsto_id)).const_mul a).const_add 1
-  rw [mul_zero, add_zero] at h
-  refine h.congr' ?_
-  filter_upwards [eventually_gt_atTop a] with c hc
-  have : c - a ≠ 0 := (sub_pos.2 hc).ne'
-  simp only [Function.comp_apply, id_eq, ← sub_eq_add_neg]
-  field_simp
-  ring
 
 /-- **Karamata's theorem** for Laplace–Stieltjes transforms, direct half at `∞`
 [BGT87, Theorem 1.7.1']. Let `μ` be a measure on `ℝ` whose Laplace transform is finite at one point
@@ -397,7 +384,7 @@ theorem tendsto_setIntegral_exp_neg_mul_div_atTop {c₀ : ℝ}
     tendsto_inv_atTop_nhdsGT_zero.comp (tendsto_atTop_add_const_right _ _ tendsto_id)
   have h3 := (h1.comp hinv).mul
     (hR.tendsto_comp_div_nhdsGT_zero tendsto_inv_atTop_nhdsGT_zero one_pos
-      (tendsto_inv_sub_div_inv_atTop c₁))
+      (LMLExplore.tendsto_inv_sub_div_inv_atTop c₁))
   rw [Real.one_rpow, mul_one] at h3
   refine h3.congr' ?_
   filter_upwards [hinv.eventually hR.eventually_pos] with c hc
