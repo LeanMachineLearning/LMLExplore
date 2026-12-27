@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Layercake
+import LMLExplore.MeasureTheory.Measure.Singletons
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 
@@ -235,9 +236,8 @@ theorem eventually_absolutelyContinuous_of_tendsto_measure_singleton {νs : ι �
     rcases eq_or_ne (μ {x}) 0 with hx | hx
     · exact (h x hx).mono fun i hi _ ↦ hi
     · exact ((hμ x).eventually_ne hx).mono fun i hi h0 ↦ absurd h0 hi
-  filter_upwards [eventually_all.2 h'] with i hi s hs
-  exact (measure_null_iff_singleton s.to_countable).2 fun x hx ↦
-    hi x (measure_mono_null (singleton_subset_iff.2 hx) hs)
+  filter_upwards [eventually_all.2 h'] with i hi
+  exact Measure.absolutelyContinuous_iff_singleton.2 hi
 
 end FiniteSpace
 

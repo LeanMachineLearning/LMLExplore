@@ -12,6 +12,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 import LMLExplore.InformationTheory.KullbackLeibler.Pinsker
+import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Weighted
 import TauCeti.MeasureTheory.Measure.TotalVariation.Countable
 
@@ -280,9 +281,7 @@ lemma klIntegral_eq_sub_log_prod (U P : Measure α) [IsFiniteMeasure U] [IsFinit
     · rw [Real.log_div ha (hP ha).ne', Real.log_rpow (hP ha), Real.negMulLog]
       ring
   · obtain ⟨a, hPa, hUa⟩ : ∃ a, P {a} = 0 ∧ U {a} ≠ 0 := by
-      by_contra! h
-      refine hac fun s hs ↦ (measure_null_iff_singleton s.to_countable).2 fun a ha ↦ ?_
-      exact h a (measure_mono_null (Set.singleton_subset_iff.2 ha) hs)
+      simpa [Measure.absolutelyContinuous_iff_singleton] using hac
     have h0 : ∏ a, P {a} ^ U.real {a} = 0 := Finset.prod_eq_zero (Finset.mem_univ a) <| by
       rw [hPa, ENNReal.zero_rpow_of_pos (measureReal_nonneg.lt_of_ne' fun h ↦
         hUa ((measureReal_eq_zero_iff).1 h))]

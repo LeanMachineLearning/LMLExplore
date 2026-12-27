@@ -24,12 +24,15 @@ gives a point `s` the total mass of the pairs with sum `s`; and on a finite type
 measure `ν`, `a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, and is a density of the vector
 `p` with respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every point. On a
 countable space, the measure of density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, and
-it is `μ` if `μ ≪ ν` and the points have finite mass under `ν`. On a countable space with measurable
-singletons, measures are ordered as their masses on points.
+it is `μ` if `μ ≪ ν` and the points have finite mass under `ν`. On a countable space, absolute
+continuity is read off the points of mass zero and, if the singletons are measurable, measures are
+ordered as their masses on points.
 
 ## Main statements
 
 * `MeasureTheory.Measure.dirac_absolutelyContinuous_iff`: `dirac x ≪ μ` exactly when `μ {x} ≠ 0`.
+* `MeasureTheory.Measure.absolutelyContinuous_iff_singleton`: on a countable space, `μ ≪ ν` exactly
+  when `ν {x} = 0` implies `μ {x} = 0` for every `x`.
 * `MeasureTheory.measure_compl_singleton_ne_zero`: if there are at least two points, a measure that
   charges every point charges the complement of each point.
 * `MeasureTheory.Measure.map_add_singleton_eq_sum_antidiagonal`: the mass of `{s}` under the law of
@@ -64,6 +67,13 @@ theorem dirac_absolutelyContinuous_iff {α : Type*} [MeasurableSpace α] {μ : M
   · simpa [dirac_apply_of_mem (mem_singleton x)] using h hx
   · rw [dirac_apply' _ hs, indicator_of_notMem]
     exact fun hxs ↦ hx (measure_mono_null (singleton_subset_iff.2 hxs) hs0)
+
+/-- On a countable space, `μ` is absolutely continuous with respect to `ν` if and only if every
+point of mass zero under `ν` has mass zero under `μ`. The singletons need not be measurable. -/
+theorem absolutelyContinuous_iff_singleton {α : Type*} [MeasurableSpace α] [Countable α]
+    {μ ν : Measure α} : μ ≪ ν ↔ ∀ x, ν {x} = 0 → μ {x} = 0 :=
+  ⟨fun h _ hx ↦ h hx, fun h s hs ↦ (measure_null_iff_singleton s.to_countable).2 fun x hx ↦
+    h x (measure_mono_null (singleton_subset_iff.2 hx) hs)⟩
 
 /-- On a countable additive monoid with an antidiagonal, the mass of a point `s` under the law of
 the sum of the coordinates is the sum of the masses of the pairs with sum `s`. -/

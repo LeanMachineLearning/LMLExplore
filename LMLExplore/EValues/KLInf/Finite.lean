@@ -11,7 +11,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import LMLExplore.Data.EReal.Operations
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
