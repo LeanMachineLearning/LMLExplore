@@ -16,11 +16,11 @@ import Mathlib.MeasureTheory.Integral.Prod
 # Abelian theorems for measures with a regularly varying mass
 
 Let `μ` be a measure on `ℝ` with `μ (0, s] < ∞` for every `s`, and `R` a function that is regularly
-varying of index `β ≥ 0`, at `0⁺` or at `∞`, such that `μ (0, x] / R x → q`. For a differentiable
+varying of index `β`, at `0⁺` or at `∞`, such that `μ (0, x] / R x → q`. For a differentiable
 function `g` whose derivative decreases fast enough at infinity, the integrals of `g` at the scale
 `x` satisfy `(∫_{(0, ∞)} g (l / x) dμ(l)) / R x → q ∫_0^∞ -g'(s) s ^ β ds`, at the same end. For
-`g s = exp (-s)`, this is the direct (Abelian) half of Karamata's theorem for Laplace–Stieltjes
-transforms [BGT87, §1.7].
+`g s = exp (-s)` and `β > -1`, this is the direct (Abelian) half of Karamata's theorem for
+Laplace–Stieltjes transforms [BGT87, §1.7].
 
 ## Main statements
 
@@ -187,6 +187,13 @@ variable {μ : Measure ℝ} {g g' R : ℝ → ℝ} {β p q : ℝ}
 
 /-! ### Integration by parts -/
 
+/-- A derivative on `(a, ∞)` is almost everywhere strongly measurable there. -/
+private lemma aestronglyMeasurable_of_hasDerivAt_Ioi {a : ℝ}
+    (hg : ∀ s ∈ Ioi a, HasDerivAt g (g' s) s) :
+    AEStronglyMeasurable g' (volume.restrict (Ioi a)) :=
+  (aestronglyMeasurable_deriv g _).congr <| by
+    filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs using (hg s hs).deriv
+
 /-- If `g' s * μ (a, s]` is integrable on `(a, ∞)` and `μ (a, l] ≠ 0`, then `g'` is integrable on
 `(l, ∞)`. -/
 private lemma integrableOn_Ioi_of_mul_measureReal_Ioc {a l : ℝ} (hal : a ≤ l)
@@ -219,8 +226,7 @@ theorem setIntegral_Ioi_eq_integral_neg_deriv_mul_measureReal_Ioc {a : ℝ}
       exact (hμ n).lt_top
     spanning := iUnion_eq_univ_iff.2 fun x ↦ exists_nat_ge x }⟩⟩
   have hg'm : AEStronglyMeasurable g' (volume.restrict (Ioi a)) :=
-    (measurable_deriv g).aestronglyMeasurable.congr <| by
-      filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs using (hg s hs).deriv
+    aestronglyMeasurable_of_hasDerivAt_Ioi hg
   have h1 (l s : ℝ) :
       (Iic s).indicator (fun _ ↦ -g' s) l = (Ici l).indicator (fun s ↦ -g' s) s := by
     simp only [indicator, mem_Ici, mem_Iic]
@@ -283,6 +289,10 @@ theorem setIntegral_Ioi_comp_div_eq_integral_neg_deriv_mul_measureReal_Ioc {x : 
 
 /-! ### The limits -/
 
+private lemma monotone_measureReal_Ioc (hμ : ∀ s, μ (Ioc 0 s) ≠ ∞) :
+    Monotone fun s ↦ μ.real (Ioc 0 s) :=
+  fun _ t hst ↦ measureReal_mono (Ioc_subset_Ioc_right hst) (hμ t)
+
 /-- The common part of the limits at `0⁺` and at `∞`, with a domination as a hypothesis. -/
 private lemma tendsto_setIntegral_comp_div_div {l : Filter ℝ} [l.IsCountablyGenerated] {C : ℝ}
     (hl : ∀ᶠ x in l, 0 < x) (hmul : ∀ s, 0 < s → Tendsto (fun x ↦ s * x) l l)
@@ -294,10 +304,9 @@ private lemma tendsto_setIntegral_comp_div_div {l : Filter ℝ} [l.IsCountablyGe
     Tendsto (fun x ↦ (∫ y in Ioi 0, g (y / x) ∂μ) / R x) l
       (𝓝 (q * ∫ s in Ioi 0, -g' s * s ^ β)) := by
   have hg'm : AEStronglyMeasurable g' (volume.restrict (Ioi 0)) :=
-    (measurable_deriv g).aestronglyMeasurable.congr <| by
-      filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs using (hg s hs).deriv
-  have hmono (x : ℝ) (hx : 0 < x) : Monotone fun s ↦ μ.real (Ioc 0 (s * x)) := fun s t hst ↦
-    measureReal_mono (Ioc_subset_Ioc_right (mul_le_mul_of_nonneg_right hst hx.le)) (hμ _)
+    aestronglyMeasurable_of_hasDerivAt_Ioi hg
+  have hmono (x : ℝ) (hx : 0 < x) : Monotone fun s ↦ μ.real (Ioc 0 (s * x)) :=
+    (monotone_measureReal_Ioc hμ).comp fun _ _ h ↦ mul_le_mul_of_nonneg_right h hx.le
   have hbound : ∀ᶠ x in l, ∀ᵐ s ∂(volume.restrict (Ioi 0)),
       ‖-g' s * (μ.real (Ioc 0 (s * x)) / R x)‖ ≤ C * ‖g' s * max 1 s ^ p‖ := by
     filter_upwards [hC, hR.eventually_pos] with x hx hRx
@@ -330,10 +339,6 @@ private lemma tendsto_setIntegral_comp_div_div {l : Filter ℝ} [l.IsCountablyGe
   refine Tendsto.const_mul _ (((hlim.comp (hmul s hs)).mul (hR.tendsto_div s hs)).congr' ?_)
   filter_upwards [hR.eventually_pos_const_mul hs] with x hx
   exact div_mul_div_cancel₀ hx.ne'
-
-private lemma monotone_measureReal_Ioc (hμ : ∀ s, μ (Ioc 0 s) ≠ ∞) :
-    Monotone fun s ↦ μ.real (Ioc 0 s) :=
-  fun _ t hst ↦ measureReal_mono (Ioc_subset_Ioc_right hst) (hμ t)
 
 /-- For a finite measure `μ`, `μ (a, s] = O(s ^ p)` as `s → ∞`, for every `p ≥ 0`. -/
 lemma isBigO_measureReal_Ioc_rpow [IsFiniteMeasure μ] (a : ℝ) (hp : 0 ≤ p) :
@@ -408,9 +413,6 @@ private lemma hasDerivAt_exp_neg (s : ℝ) :
     HasDerivAt (fun s ↦ Real.exp (-s)) (-Real.exp (-s)) s := by
   simpa using (hasDerivAt_neg s).exp
 
-private lemma tendsto_exp_neg_atTop : Tendsto (fun s ↦ Real.exp (-s)) atTop (𝓝 0) :=
-  Real.tendsto_exp_neg_atTop_nhds_zero
-
 /-- **Karamata's theorem** for Laplace–Stieltjes transforms, direct half at `0⁺`
 [BGT87, Theorem 1.7.1]. Let `μ` be a measure on `ℝ` with `μ (0, s] < ∞` for every `s` and
 `μ (0, x] / R x → q` as `x → ∞`, where `R` is regularly varying of index `β > -1` at `∞`. Then the
@@ -422,7 +424,7 @@ theorem tendsto_setIntegral_exp_neg_mul_div_nhdsGT_zero (hμ : ∀ s, μ (Ioc 0 
     Tendsto (fun c ↦ (∫ y in Ioi 0, Real.exp (-(c * y)) ∂μ) / R c⁻¹) (𝓝[>] 0)
       (𝓝 (q * Real.Gamma (β + 1))) := by
   have h := (tendsto_setIntegral_comp_div_div_atTop hμ hR hlim (lt_add_one β)
-    (fun s _ ↦ hasDerivAt_exp_neg s) tendsto_exp_neg_atTop
+    (fun s _ ↦ hasDerivAt_exp_neg s) Real.tendsto_exp_neg_atTop_nhds_zero
     (integrableOn_neg_exp_neg_mul_max_rpow (by linarith))).comp tendsto_inv_nhdsGT_zero
   rw [integral_neg_neg_exp_neg_mul_rpow hβ] at h
   simpa only [Function.comp_def, div_inv_eq_mul, mul_comm] using h
@@ -472,7 +474,7 @@ private lemma tendsto_setIntegral_exp_neg_div_div [IsFiniteMeasure μ]
   rw [← integral_neg_neg_exp_neg_mul_rpow hβ]
   exact tendsto_setIntegral_comp_div_div_nhdsGT_zero (fun _ ↦ measure_ne_top _ _) hR hlim hβ'
     (lt_add_one β) (isBigO_measureReal_Ioc_rpow 0 hβ') (fun s _ ↦ hasDerivAt_exp_neg s)
-    tendsto_exp_neg_atTop (integrableOn_neg_exp_neg_mul_max_rpow hβ')
+    Real.tendsto_exp_neg_atTop_nhds_zero (integrableOn_neg_exp_neg_mul_max_rpow hβ')
 
 /-- A measure on `(0, ∞)` with a finite Laplace transform at `c ≥ 0` has a finite mass on every
 `(0, s]`. -/
