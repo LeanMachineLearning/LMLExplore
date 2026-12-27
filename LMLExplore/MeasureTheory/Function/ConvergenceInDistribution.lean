@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.Asymptotics.AsymptoticEquivalent
 public import Mathlib.MeasureTheory.Function.ConvergenceInDistribution
 public import Mathlib.MeasureTheory.Function.UniformIntegrable
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
@@ -18,7 +19,7 @@ import TauCeti.MeasureTheory.Measure.Portmanteau
 import TauCeti.MeasureTheory.OptimalTransport.Wasserstein.Moment
 
 /-!
-# Means along convergence in distribution
+# Means and scales along convergence in distribution
 
 Let the variables `X i` converge in distribution to `Z`. They may be defined on different
 probability spaces. This file compares the means of `X i` with the mean of `Z`:
@@ -61,6 +62,12 @@ level `R` such that eventually `E[‖X i‖; R ≤ ‖X i‖] ≤ ε`, and for t
 * `MeasureTheory.TendstoInDistribution.eventually_lt_integral_of_unifIntegrable_negPart` and
   `MeasureTheory.TendstoInDistribution.eventually_integral_lt_of_unifIntegrable_posPart`: the
   one-sided bounds for real variables that converge in distribution.
+* `MeasureTheory.TendstoInDistribution.inv_smul_of_isEquivalent` and
+  `MeasureTheory.TendstoInDistribution.div_of_isEquivalent`: if `T i / s i` converges in
+  distribution and the scales `s` and `s'` are equivalent, then `T i / s' i` has the same limit, for
+  variables with values in a separable normed space and for real variables.
+* `MeasureTheory.limsup_measure_le_add_mul_of_isEquivalent`: the same change of scale in the
+  one-sided bounds `limsup P(T i ≤ c i + y * s i) ≤ P(V ≤ y)` for every `y`.
 
 ## Implementation notes
 
@@ -78,6 +85,8 @@ This file is adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Function/ConvergenceInDistributionTail.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, which have the statements for real variables on
 one probability space and countably generated filters.
+The changes of scale generalize two lemmas of
+`EValuesResearch/Results/SecondOrderRate/SqrtScale.lean` in the same repository.
 
 ## References
 
@@ -388,5 +397,77 @@ theorem eventually_integral_lt_of_unifIntegrable_posPart
 end Real
 
 end TendstoInDistribution
+
+/-! ### Equivalent scales -/
+
+section Scale
+
+open Asymptotics
+
+/-- If `(s i)⁻¹ • T i` converges in distribution and the scales `s` and `s'` are equivalent, then
+`(s' i)⁻¹ • T i` converges in distribution to the same limit. -/
+theorem TendstoInDistribution.inv_smul_of_isEquivalent {ι E Ω Ω' : Type*} {mΩ : MeasurableSpace Ω}
+    {mΩ' : MeasurableSpace Ω'} [NormedAddCommGroup E] [NormedSpace ℝ E] [MeasurableSpace E]
+    [BorelSpace E] [SecondCountableTopology E] {P : Measure Ω} [IsProbabilityMeasure P]
+    {μ' : Measure Ω'} [IsProbabilityMeasure μ'] {l : Filter ι} [l.IsCountablyGenerated]
+    {T : ι → Ω → E} {V : Ω' → E} {s s' : ι → ℝ} (hs : s ~[l] s')
+    (h : TendstoInDistribution (fun i ω ↦ (s i)⁻¹ • T i ω) l V (fun _ ↦ P) μ')
+    (hT : ∀ i, AEMeasurable (T i) P) :
+    TendstoInDistribution (fun i ω ↦ (s' i)⁻¹ • T i ω) l V (fun _ ↦ P) μ' := by
+  obtain ⟨φ, hφ, hsφ⟩ := hs.exists_eq_mul
+  have h1 : TendstoInMeasure P (fun i (_ : Ω) ↦ φ i) l fun _ ↦ (1 : ℝ) := by
+    refine tendstoInMeasure_iff_norm.2 fun ε hε ↦ tendsto_const_nhds.congr' ?_
+    filter_upwards [Metric.tendsto_nhds.1 hφ ε hε] with i hi
+    rw [Real.dist_eq] at hi
+    simp [hi.not_ge]
+  have h2 := h.continuous_comp_prodMk_of_tendstoInMeasure_const (g := fun p : E × ℝ ↦ p.2 • p.1)
+    (by fun_prop) h1 fun _ ↦ aemeasurable_const
+  simp only [one_smul] at h2
+  refine ⟨fun i ↦ (hT i).const_smul _, h2.aemeasurable_limit, h2.tendsto.congr' ?_⟩
+  filter_upwards [hsφ, hφ.eventually_ne one_ne_zero] with i hi hφi
+  congr 2
+  ext ω
+  rw [hi, Pi.mul_apply, mul_inv, mul_smul, smul_inv_smul₀ hφi]
+
+/-- If the real variables `T i / s i` converge in distribution and the scales `s` and `s'` are
+equivalent, then `T i / s' i` converges in distribution to the same limit. -/
+theorem TendstoInDistribution.div_of_isEquivalent {ι Ω Ω' : Type*} {mΩ : MeasurableSpace Ω}
+    {mΩ' : MeasurableSpace Ω'} {P : Measure Ω} [IsProbabilityMeasure P] {μ' : Measure Ω'}
+    [IsProbabilityMeasure μ'] {l : Filter ι} [l.IsCountablyGenerated] {T : ι → Ω → ℝ} {V : Ω' → ℝ}
+    {s s' : ι → ℝ} (hs : s ~[l] s')
+    (h : TendstoInDistribution (fun i ω ↦ T i ω / s i) l V (fun _ ↦ P) μ')
+    (hT : ∀ i, AEMeasurable (T i) P) :
+    TendstoInDistribution (fun i ω ↦ T i ω / s' i) l V (fun _ ↦ P) μ' := by
+  simp only [div_eq_inv_mul, ← smul_eq_mul] at h ⊢
+  exact h.inv_smul_of_isEquivalent hs hT
+
+/-- If the variables `T i` with values in `[-∞, ∞]` are asymptotically at least `c i + s i * V` in
+law, in the sense that `limsup P(T i ≤ c i + y * s i) ≤ P(V ≤ y)` for every `y`, then the same
+bounds hold for every scale `s'` equivalent to `s` and eventually positive. -/
+theorem limsup_measure_le_add_mul_of_isEquivalent {ι Ω' : Type*} {Ω : ι → Type*}
+    {m : ∀ i, MeasurableSpace (Ω i)} {mΩ' : MeasurableSpace Ω'} {μ : ∀ i, Measure (Ω i)}
+    {μ' : Measure Ω'} [IsFiniteMeasure μ'] {l : Filter ι} {T : ∀ i, Ω i → EReal} {V : Ω' → ℝ}
+    {c s s' : ι → ℝ} (hs : s ~[l] s') (hs' : ∀ᶠ i in l, 0 < s' i) (hV : AEMeasurable V μ')
+    (h : ∀ y : ℝ, limsup (fun i ↦ μ i {ω | T i ω ≤ ((c i + y * s i : ℝ) : EReal)}) l ≤
+      μ' {ω | V ω ≤ y}) (y : ℝ) :
+    limsup (fun i ↦ μ i {ω | T i ω ≤ ((c i + y * s' i : ℝ) : EReal)}) l ≤ μ' {ω | V ω ≤ y} := by
+  have h1 : {ω | V ω ≤ y} = ⋂ z > y, {ω | V ω ≤ z} := by
+    ext ω
+    simp only [Set.mem_ofPred_eq, Set.mem_iInter]
+    exact ⟨fun h z hz ↦ h.trans hz.le, fun h ↦ le_of_forall_gt_imp_ge_of_dense h⟩
+  have h2 : Tendsto (fun z ↦ μ' {ω | V ω ≤ z}) (𝓝[>] y) (𝓝 (μ' {ω | V ω ≤ y})) := by
+    rw [h1]
+    exact tendsto_measure_biInter_gt (fun z _ ↦ nullMeasurableSet_le hV aemeasurable_const)
+      (fun i j _ hij ω (hω : _ ≤ _) ↦ hω.trans hij) ⟨y + 1, by simp, measure_ne_top _ _⟩
+  refine ge_of_tendsto h2 (eventually_mem_nhdsWithin.mono fun z hz ↦ ?_)
+  refine (limsup_le_limsup ?_).trans (h z)
+  have h3 : Tendsto (fun i ↦ z * (s i / s' i)) l (𝓝 z) := by
+    simpa using ((isEquivalent_iff_tendsto_one (hs'.mono fun i hi ↦ hi.ne')).1 hs).const_mul z
+  filter_upwards [h3.eventually_const_le hz, hs'] with i hi hsi
+  refine measure_mono fun ω (hω : _ ≤ _) ↦ hω.trans (EReal.coe_le_coe_iff.2 ?_)
+  rw [mul_div_assoc', le_div_iff₀ hsi] at hi
+  linarith
+
+end Scale
 
 end MeasureTheory

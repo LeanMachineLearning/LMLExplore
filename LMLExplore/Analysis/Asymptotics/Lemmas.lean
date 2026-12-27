@@ -5,8 +5,10 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.Asymptotics.AsymptoticEquivalent
 public import Mathlib.Analysis.Asymptotics.Lemmas
 import Mathlib.Order.Filter.AtTopBot.Archimedean
+import TauCeti.Analysis.Asymptotics.Lemmas
 
 /-!
 # Asymptotic estimates and eventual bounds
@@ -19,9 +21,17 @@ import Mathlib.Order.Filter.AtTopBot.Archimedean
   then `f ≤ c g` eventually for every `c > L`.
 * `Asymptotics.eventually_forall_le_le_mul`: if `g n ≤ c n` for all large natural numbers `n`, with
   `c > 0`, then for all large `N`, `g n ≤ c N` for every `n ≤ N`.
+* `Asymptotics.IsEquivalent.isLittleO_sub_mul`: if `f / g → L` and `g` is equivalent to `g'`, then
+  `f - L g' = o(g')`.
 
 Tau Ceti's `Asymptotics.isLittleO_sub_mul_iff_tendsto_div` turns the limit `f / g → L` into the
 estimate `f - L g = o(g)`.
+
+## Implementation notes
+
+`Asymptotics.IsEquivalent.isLittleO_sub_mul` generalizes a lemma of
+`EValuesResearch/Results/SecondOrderRate/SqrtScale.lean` in `RemyDegenne/evalues_research` at commit
+`6db2ef6`.
 -/
 
 public section
@@ -55,6 +65,17 @@ theorem IsLittleO.eventually_le_mul {f g : ι → ℝ} {L c : ℝ}
   filter_upwards [h.def (sub_pos.2 hc), hg] with x hx hgx
   rw [Real.norm_eq_abs, Real.norm_of_nonneg hgx] at hx
   linarith [le_abs_self (f x - L * g x)]
+
+/-- If `f / g → L`, with `g` eventually different from `0` and equivalent to `g'`, then
+`f - L g' = o(g')`. -/
+theorem IsEquivalent.isLittleO_sub_mul {f g g' : ι → ℝ} {L : ℝ} (hg : g ~[l] g')
+    (hg0 : ∀ᶠ x in l, g x ≠ 0) (h : Tendsto (fun x ↦ f x / g x) l (𝓝 L)) :
+    (fun x ↦ f x - L * g' x) =o[l] g' := by
+  have h1 : (fun x ↦ f x - L * g x) =o[l] g' :=
+    ((isLittleO_sub_mul_iff_tendsto_div hg0).2 h).trans_isEquivalent hg
+  refine (h1.add (hg.isLittleO.const_mul_left L)).congr_left fun x ↦ ?_
+  simp only [Pi.sub_apply]
+  ring
 
 /-- If `g n ≤ c n` for all large natural numbers `n`, with `c > 0`, then for all large `N`,
 `g n ≤ c N` for every `n ≤ N`, small or large. -/
