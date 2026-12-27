@@ -147,14 +147,14 @@ private lemma measurable_arrayStoppedHist [Countable α] (A : IdentAlg Unit α �
 private lemma measurable_stopAnswerProb [Countable α] [MeasurableSingletonClass ℐ] :
     Measurable (stopAnswerProb A i k) := by
   rw [stopAnswerProb]
-  exact ((A.measurable_indicator_output i).comp (A.measurable_stoppedHist
+  exact ((A.measurable_indicator_output (measurableSet_singleton i)).comp (A.measurable_stoppedHist
     (fun _ ↦ measurable_const) (measurable_action A.alg) (measurable_reward A.alg))).indicator
     (measurableSet_le measurable_arrayStop measurable_const)
 
 /-- The probability that the run has stopped by the time `k` and answers `i` is at most `1`. -/
 private lemma stopAnswerProb_le_one (ω : ProbSpace α 𝓨) : stopAnswerProb A i k ω ≤ 1 := by
   rw [stopAnswerProb]
-  exact Set.indicator_apply_le' (fun _ ↦ A.indicator_output_le_one i _) fun _ ↦ zero_le_one
+  exact Set.indicator_apply_le' (fun _ ↦ A.indicator_output_le_one {i} _) fun _ ↦ zero_le_one
 
 /-- The entries read by the run stopped at `min τ k` are determined by these entries. -/
 private lemma dependsOnBelow_stoppedShape [Countable α] :
@@ -165,7 +165,8 @@ private lemma dependsOnBelow_stoppedShape [Countable α] :
 private lemma dependsOnBelow_roundBet [Countable α] [MeasurableSingletonClass ℐ] :
     DependsOnBelow (stoppedShape A.alg (arrayStop A) k) (roundBet A i δ k) := by
   have h := (isStoppingTime_arrayStop A).dependsOnBelow_indicator
-    ((A.measurable_indicator_output i).comp (measurable_arrayStoppedHist A)) k
+    ((A.measurable_indicator_output (measurableSet_singleton i)).comp
+      (measurable_arrayStoppedHist A)) k
   refine dependsOnBelow_iff.2 fun ω ω' hag ↦ ?_
   have h' : stopAnswerProb A i k ω' = stopAnswerProb A i k ω := by
     rw [stopAnswerProb]
@@ -207,7 +208,7 @@ private lemma lintegral_roundBet_le_one [Countable α] [MeasurableSingletonClass
     exact lintegral_mono fun ω ↦ Set.indicator_le_self' (fun _ _ ↦ bot_le) ω
   _ = ∫⁻ h, A.stopSet.indicator (fun h ↦ A.output h {i}) h
       ∂stoppedHistMeasure A.alg (Environment.bandit (task.ν θ')) A.stopSet :=
-    lintegral_comp_arrayStoppedHist _ (A.measurable_indicator_output i)
+    lintegral_comp_arrayStoppedHist _ (A.measurable_indicator_output (measurableSet_singleton i))
   _ ≤ ENNReal.ofReal δ := hA.lintegral_indicator_output_le hθ'
 
 /-- At an admissible model whose only correct answer is `i`, at which it stops almost surely, an
@@ -225,7 +226,8 @@ private lemma ofReal_le_lintegral_stopAnswerProb [Countable α] [MeasurableSingl
   -- the algorithm stops and answers `i` with probability at least `1 - δ`
   have h1 : ENNReal.ofReal (1 - δ) ≤ ∫⁻ ω, f (arrayStoppedHist A ω) ∂P :=
     (hA.ofReal_one_sub_le_lintegral_indicator_output hθ hi hstop).trans_eq
-      (lintegral_comp_arrayStoppedHist _ (A.measurable_indicator_output i)).symm
+      (lintegral_comp_arrayStoppedHist _
+        (A.measurable_indicator_output (measurableSet_singleton i))).symm
   -- and it does so after the time `k` with probability at most `P(τ > k)`
   have h2 : ∫⁻ ω, f (arrayStoppedHist A ω) ∂P ≤
       ∫⁻ ω, stopAnswerProb A i k ω ∂P + P {ω | (k : WithTop ℕ) < arrayStop A ω} := by
@@ -236,7 +238,7 @@ private lemma ofReal_le_lintegral_stopAnswerProb [Countable α] [MeasurableSingl
     · rw [Set.indicator_of_mem (s := {ω | arrayStop A ω ≤ k}) hω]
       exact le_self_add
     · rw [Set.indicator_of_mem (s := {ω | (k : WithTop ℕ) < arrayStop A ω}) (not_le.1 hω)]
-      exact (A.indicator_output_le_one i _).trans le_add_self
+      exact (A.indicator_output_le_one {i} _).trans le_add_self
   rw [ENNReal.ofReal_sub _ measureReal_nonneg, ofReal_measureReal (measure_ne_top _ _),
     tsub_le_iff_right]
   exact h1.trans h2

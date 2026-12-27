@@ -33,6 +33,10 @@ with `id` the identity of `Ω` into `(Ω, m)`.
   that depends on the information in `m` is the image of the conditional law.
 * `ProbabilityTheory.HasCondLaw.of_le`: the defining identity given `m'` implies the one given a
   coarser σ-algebra `m ≤ m'`.
+* `ProbabilityTheory.hasCondLaw_dirac`: the Dirac mass at the value of `X` satisfies the defining
+  identity given every σ-algebra.
+* `ProbabilityTheory.HasCondLaw.piecewise`: the conditional law of a variable equal to `X` on an
+  `m`-measurable set and to `Y` elsewhere.
 * `ProbabilityTheory.HasCondLaw.finsetSum_smul`: a family that agrees `Q i`-almost surely with a
   conditional law under `Q i`, for every `i ∈ s`, is a conditional law under the mixture
   `∑ i ∈ s, p i • Q i`.
@@ -65,13 +69,19 @@ with `id` the identity of `Ω` into `(Ω, m)`.
   satisfying the identity on rectangles is a conditional law of `X` given `m`.
 * `ProbabilityTheory.hasCondLaw_of_indep`: a random variable independent of `m`, of law `ν`, has
   the constant conditional law `ν` given `m`.
+* `ProbabilityTheory.HasCondLaw.hasLaw_of_const`, `ProbabilityTheory.HasCondLaw.indep_of_const`:
+  conversely, under a probability measure, a random variable with a constant conditional law `ν`
+  given `m` has law `ν` and is independent of `m`.
 
 ## Implementation notes
 
 `ProbabilityTheory.HasCondLaw.congr_law` and
 `ProbabilityTheory.HasCondLaw.ae_trim_isProbabilityMeasure` are adapted from
 `EValuesResearch/ForLMLExplore/Probability/Process/ConditionalLaws.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. `ProbabilityTheory.hasCondLaw_dirac`,
+`ProbabilityTheory.HasCondLaw.piecewise`, `ProbabilityTheory.HasCondLaw.hasLaw_of_const` and
+`ProbabilityTheory.HasCondLaw.indep_of_const` are adapted from
+`EValuesResearch/ForLMLExplore/Probability/Process/SwitchedSequence.lean` there.
 -/
 
 public section
@@ -149,6 +159,26 @@ theorem HasCondLaw.of_le {m' : MeasurableSpace Ω} (h : HasCondLaw X κ m' P) (h
     HasCondLaw X κ m P where
   lintegral_comp g hg :=
     h.lintegral_comp g (hg.mono (sup_le_sup (MeasurableSpace.comap_mono hmm') le_rfl) le_rfl)
+
+/-- The Dirac mass at the value of `X` satisfies the defining identity of a conditional law of `X`
+given every σ-algebra `m`, for which it need not be measurable. If `X` is `m`-measurable, it is the
+conditional law of a variable that is known given `m`. -/
+theorem hasCondLaw_dirac : HasCondLaw X (fun ω ↦ Measure.dirac (X ω)) m P where
+  lintegral_comp _ hg :=
+    lintegral_congr fun _ ↦ (lintegral_dirac' _ (hg.comp measurable_prodMk_left)).symm
+
+/-- **Conditional laws of a variable defined piecewise.** On an `m`-measurable set `s`, take `X` and
+its conditional law `κ`, and elsewhere take `Y` and its conditional law `η`: the result is a
+variable and a conditional law of it given `m`. -/
+theorem HasCondLaw.piecewise {Y : Ω → 𝓧} {η : Ω → Measure 𝓧} (hX : HasCondLaw X κ m P)
+    (hY : HasCondLaw Y η m P) (hm : m ≤ mΩ) {s : Set Ω} [DecidablePred (· ∈ s)]
+    (hs : MeasurableSet[m] s) : HasCondLaw (s.piecewise X Y) (s.piecewise κ η) m P where
+  lintegral_comp g hg := by
+    have hs' := (hm s hs).nullMeasurableSet (μ := P)
+    simp only [apply_piecewise _ _ _ fun ω x ↦ g ω x,
+      apply_piecewise _ _ _ fun ω (ν : Measure 𝓧) ↦ ∫⁻ x, g ω x ∂ν]
+    rw [lintegral_piecewise hs', lintegral_piecewise hs', hX.setLIntegral_comp hm hg hs,
+      hY.setLIntegral_comp hm hg hs.compl]
 
 /-- **Conditional laws under a finite mixture.** If `κ` agrees `Q i`-almost surely with a
 conditional law `η i` of `X` given `m` under `Q i`, for every `i ∈ s`, then it is a conditional law
@@ -383,5 +413,23 @@ theorem hasCondLaw_of_indep [IsFiniteMeasure P] (hm : m ≤ mΩ)
     (hind : Indep (MeasurableSpace.comap X m𝓧) m P) {ν : Measure 𝓧} (hlaw : HasLaw X ν P) :
     HasCondLaw X (fun _ ↦ ν) m P :=
   (hasCondDistrib_id_const_of_indep hm hind hlaw).hasCondLaw
+
+/-- If the conditional law of `X` given `m` under a probability measure is a constant `ν`, then `ν`
+is the law of `X`. -/
+theorem HasCondLaw.hasLaw_of_const [IsProbabilityMeasure P] {ν : Measure 𝓧}
+    (h : HasCondLaw X (fun _ ↦ ν) m P) (hX : AEMeasurable X P) : HasLaw X ν P where
+  aemeasurable := hX
+  map_eq := by
+    simpa using (h.of_le bot_le).map_restrict_eq_smul bot_le hX .univ (.of_forall fun _ _ ↦ rfl)
+
+/-- If the conditional law of `X` given the sub-σ-algebra `m` under a probability measure is a
+constant `ν`, then `X` is independent of `m`. -/
+theorem HasCondLaw.indep_of_const [IsProbabilityMeasure P] {ν : Measure 𝓧}
+    (h : HasCondLaw X (fun _ ↦ ν) m P) (hm : m ≤ mΩ) (hX : AEMeasurable X P) :
+    Indep (m𝓧.comap X) m P := by
+  refine Indep.symm ((Indep_iff _ _ _).2 ?_)
+  rintro s _ hs ⟨t, ht, rfl⟩
+  rw [h.measure_inter_preimage hm hX hs ht, setLIntegral_const, mul_comm,
+    ← (h.hasLaw_of_const hX).map_eq, Measure.map_apply_of_aemeasurable hX ht]
 
 end ProbabilityTheory
