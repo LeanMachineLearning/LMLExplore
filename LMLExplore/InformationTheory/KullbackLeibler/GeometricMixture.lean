@@ -7,7 +7,7 @@ module
 
 public import Statlib.EValues.RIPr
 import LMLExplore.Data.EReal.BigOperators
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.RNDeriv
 import LMLExplore.MeasureTheory.Function.L2Space.ConvexCombination
 import LMLExplore.MeasureTheory.Function.SpecialFunctions.Log
