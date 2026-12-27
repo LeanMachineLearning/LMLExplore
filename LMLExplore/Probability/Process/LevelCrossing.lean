@@ -41,7 +41,9 @@ at least linearly at a rate `L`, the test stops after about `log (1/α) / L` obs
   `τ α ω` by `n` at every level, so finiteness is needed for `L < ∞`; for `L = ∞` the bound is `0`.
 * **In expectation.** If, for every rate `0 < c < L`, the first index `N ω` after which
   `c n ≤ log (E n ω)` has a finite mean under a probability measure `Q` (the integrable convergence
-  of [ARR26]), then `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / L`. The converse needs no
+  of [ARR26]), then `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / L`. It is enough that the number of
+  indices `n` with `log (E n ω) < c n` has a finite mean, and for a random rate `L` the bound is
+  `𝔼_Q[1 / L]`, for finite measures `Q` [EVR26, Note 62]. The converse needs no
   integrability: if `limsup (1/n) log (E n) ≤ L` almost surely under a measure `Q`, for a random
   rate `L`, and the `E n` are almost surely finite, then
   `𝔼_Q[1 / L] ≤ liminf_{α → 0} 𝔼_Q[τ α] / log (1/α)`. For a constant `L` and a probability measure,
@@ -83,6 +85,8 @@ for `L ≤ 0`. The level `log (1/α)` is `(ENNReal.log α⁻¹).toENNReal`, as i
 
 ## Main statements
 
+* `ProbabilityTheory.hittingAfter_Ici_inv_le_natCast`: `τ α ω ≤ k` for every time
+  `k ≥ log (1/α) / c` with `c k ≤ log (E k ω)`.
 * `ProbabilityTheory.hittingAfter_Ici_inv_le_add_ceil`: the pathwise bound
   `τ α ω ≤ n₀ + ⌈log (1/α) / c⌉`.
 * `ProbabilityTheory.limsup_toENNReal_hittingAfter_div_log_le`: almost surely, or rather on every
@@ -96,6 +100,11 @@ for `L ≤ 0`. The level `log (1/α)` is `(ENNReal.log α⁻¹).toENNReal`, as i
   everywhere measurable `E n`, if almost surely `limsup (1/n) log (E n) ≤ L`, for a random rate
   `L`, and the values `E n` are finite where `L ≠ ⊤`, then
   `𝔼_Q[1 / L] ≤ liminf_{α → 0} 𝔼_Q[τ α] / log (1/α)`.
+* `ProbabilityTheory.toENNReal_hittingAfter_Ici_inv_le_ceil_add_encard`: the pathwise bound
+  `τ α ω ≤ ⌈log (1/α) / c⌉ + N`, for the number `N` of times `k` with `log (E k ω) < c k`.
+* `ProbabilityTheory.limsup_lintegral_hittingAfter_div_log_le_lintegral_inv`: if for every rate
+  below `L`, a random rate, the number of times at which `E` is below this rate has a finite mean,
+  then `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 𝔼_Q[1 / L]`.
 * `ProbabilityTheory.limsup_lintegral_hittingAfter_div_log_le`: under the integrable convergence,
   `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 1 / L`.
 * `ProbabilityTheory.hittingAfter_prod_le_hittingAfter_sum`: a product of factors reaches a level
@@ -110,12 +119,16 @@ for `L ≤ 0`. The level `log (1/α)` is `(ENNReal.log α⁻¹).toENNReal`, as i
 
 `ProbabilityTheory.iIndepFun.lintegral_hittingAfter_prod_le_of_le_eintegral_min` is adapted from
 `EValuesResearch/ForLMLExplore/EValues/EDetector/BlockShiryaevRoberts.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The upper bound for a random rate,
+`ProbabilityTheory.limsup_lintegral_hittingAfter_div_log_le_lintegral_inv`, is adapted from
+`EValuesResearch/Results/DependentNulls/Lemmas.lean` at the same commit.
 
 ## References
 
 * [ARR26] S. Agrawal, A. Ram and A. Ramdas, *On stopping times of power-one sequential tests:
   tight lower and upper bounds*, arXiv:2504.19952v2, Theorem 4.1.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026: Note 62.
 * [Gut09] A. Gut, *Stopped Random Walks: Limit Theorems and Applications*, 2nd edition, Springer,
   2009, Chapter 3.
 -/
@@ -129,33 +142,54 @@ namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {E : ℕ → Ω → ℝ≥0∞}
 
-/-- **The pathwise bound on the time to reach a level** [ARR26, proof of Theorem 4.1]. If the
-logarithm of `E n ω` is at least `c n` for every `n ≥ n₀`, with `c > 0`, then `E` reaches `α⁻¹`,
-for `α ≠ 0`, at the latest at the time `n₀ + ⌈log (1/α) / c⌉`. -/
-theorem hittingAfter_Ici_inv_le_add_ceil {c : ℝ} (hc : 0 < c) {ω : Ω} {n₀ : ℕ}
-    (h : ∀ k ≥ n₀, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) {α : ℝ≥0∞} (hα : α ≠ 0) :
-    hittingAfter E (Set.Ici α⁻¹) 0 ω ≤ (n₀ + ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ : ℕ) := by
-  refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
+/-- **One time at which the process is large bounds the time to reach a level.** If the logarithm of
+`E k ω` is at least `c k`, with `c > 0`, at one time `k ≥ log (1/α) / c`, for `α ≠ 0`, then `E`
+reaches `α⁻¹` at the latest at the time `k`. -/
+theorem hittingAfter_Ici_inv_le_natCast {c : ℝ} (hc : 0 < c) {ω : Ω} {α : ℝ≥0∞} (hα : α ≠ 0) {k : ℕ}
+    (hk : (ENNReal.log α⁻¹).toReal / c ≤ k) (h : ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) :
+    hittingAfter E (Set.Ici α⁻¹) 0 ω ≤ k := by
+  refine hittingAfter_le_of_mem (Nat.zero_le k) ?_
   rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
-  refine le_trans ?_ (h _ (Nat.le_add_right _ _))
-  refine (EReal.le_coe_toReal (by simpa using hα)).trans (EReal.coe_le_coe_iff.2 ?_)
-  calc (ENNReal.log α⁻¹).toReal
-  _ ≤ c * ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ := by
-    rw [← div_le_iff₀' hc]
-    exact Nat.le_ceil _
-  _ ≤ c * ((n₀ + ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ : ℕ) : ℝ) := by
-    gcongr
-    exact Nat.le_add_left _ _
+  refine le_trans ?_ h
+  exact (EReal.le_coe_toReal (by simpa using hα)).trans
+    (EReal.coe_le_coe_iff.2 ((div_le_iff₀' hc).1 hk))
 
-/-- The pathwise bound in `ℝ≥0∞`: `τ α ω ≤ n₀ + 1 + log (1/α) / c`. -/
-private lemma toENNReal_hittingAfter_le_add_mul {c : ℝ} (hc : 0 < c) {ω : Ω} {n₀ : ℕ}
-    (h : ∀ k ≥ n₀, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) {α : ℝ≥0∞} (hα : α ≠ 0) :
+/-- **The pathwise bound on the time to reach a level, with the number of bad times.** For a rate
+`c > 0` and `α ≠ 0`, the first time at which `E` reaches `α⁻¹` is at most `⌈log (1/α) / c⌉` plus the
+number of times `k` at which the logarithm of `E k ω` is smaller than `c k`. -/
+theorem toENNReal_hittingAfter_Ici_inv_le_ceil_add_encard {c : ℝ} (hc : 0 < c) {ω : Ω} {α : ℝ≥0∞}
+    (hα : α ≠ 0) :
+    ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ≤ ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ +
+      ENat.toENNReal {k : ℕ | ENNReal.log (E k ω) < ((c * k : ℝ) : EReal)}.encard := by
+  set n₀ := ⌈(ENNReal.log α⁻¹).toReal / c⌉₊
+  set B := {k : ℕ | ENNReal.log (E k ω) < ((c * k : ℝ) : EReal)}
+  rcases B.finite_or_infinite with hB | hB
+  swap
+  · simp [hB.encard_eq]
+  -- one of the `#B + 1` times from `n₀` to `n₀ + #B` is not in `B`
+  obtain ⟨k, hk, hkB⟩ : ∃ k ∈ Finset.Icc n₀ (n₀ + hB.toFinset.card), k ∉ hB.toFinset := by
+    refine Finset.exists_mem_notMem_of_card_lt_card ?_
+    rw [Nat.card_Icc]
+    omega
+  rw [Finset.mem_Icc] at hk
+  have hkE : ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω) := by simpa [B] using hkB
+  have hle : hittingAfter E (Set.Ici α⁻¹) 0 ω ≤ (k : WithTop ℕ) :=
+    hittingAfter_Ici_inv_le_natCast hc hα ((Nat.le_ceil _).trans (by exact_mod_cast hk.1)) hkE
+  calc ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω)
+  _ ≤ ENat.toENNReal (k : WithTop ℕ) := ENat.toENNReal_le.2 hle
+  _ = (k : ℝ≥0∞) := ENat.toENNReal_withTop_natCast k
+  _ ≤ ((n₀ + hB.toFinset.card : ℕ) : ℝ≥0∞) := by exact_mod_cast hk.2
+  _ = _ := by simp [hB.encard_eq_coe_toFinset_card]
+
+/-- The pathwise bound without the rounding: `τ α ω ≤ N + 1 + log (1/α) / c`, for the number `N` of
+times `k` at which the logarithm of `E k ω` is smaller than `c k`. -/
+theorem toENNReal_hittingAfter_Ici_inv_le_encard_add_mul {c : ℝ} (hc : 0 < c) {ω : Ω} {α : ℝ≥0∞}
+    (hα : α ≠ 0) :
     ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ≤
-      (n₀ + 1 : ℝ≥0∞) + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ := by
-  refine le_trans (b := ((n₀ + ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ : ℕ) : ℝ≥0∞)) ?_ ?_
-  · rw [← ENat.toENNReal_withTop_natCast]
-    exact ENat.toENNReal_le.2 (hittingAfter_Ici_inv_le_add_ceil hc h hα)
-  rw [Nat.cast_add, add_assoc]
+      ENat.toENNReal {k : ℕ | ENNReal.log (E k ω) < ((c * k : ℝ) : EReal)}.encard + 1 +
+        (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ := by
+  refine (toENNReal_hittingAfter_Ici_inv_le_ceil_add_encard hc hα).trans ?_
+  rw [add_comm, add_assoc]
   gcongr
   set b := (ENNReal.log α⁻¹).toReal
   have hB : (ENNReal.log α⁻¹).toENNReal = ENNReal.ofReal b :=
@@ -165,6 +199,39 @@ private lemma toENNReal_hittingAfter_le_add_mul {c : ℝ} (hc : 0 < c) {ω : Ω}
   rw [hB, ← ENNReal.ofReal_mul hb.le, ← ENNReal.ofReal_one, ← ENNReal.ofReal_add zero_le_one
     (by positivity), ← ENNReal.ofReal_natCast, add_comm]
   exact ENNReal.ofReal_le_ofReal (Nat.ceil_lt_add_one (by positivity)).le
+
+/-- If the logarithm of `E k ω` is at least `c k` for every `k ≥ n₀`, there are at most `n₀` times
+at which it is smaller. -/
+private lemma toENNReal_encard_setOf_log_lt_le {c : ℝ} {ω : Ω} {n₀ : ℕ}
+    (h : ∀ k ≥ n₀, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) :
+    ENat.toENNReal {k : ℕ | ENNReal.log (E k ω) < ((c * k : ℝ) : EReal)}.encard ≤ n₀ := by
+  have hsub : {k : ℕ | ENNReal.log (E k ω) < ((c * k : ℝ) : EReal)} ⊆ Finset.range n₀ :=
+    fun k hk ↦ Finset.mem_coe.2 <| Finset.mem_range.2 <| not_le.1 fun hle ↦ (h k hle).not_gt hk
+  refine (ENat.toENNReal_le.2 (Set.encard_le_encard hsub)).trans ?_
+  rw [Set.encard_coe_eq_coe_finsetCard, Finset.card_range]
+  simp
+
+/-- **The pathwise bound on the time to reach a level** [ARR26, proof of Theorem 4.1]. If the
+logarithm of `E n ω` is at least `c n` for every `n ≥ n₀`, with `c > 0`, then `E` reaches `α⁻¹`,
+for `α ≠ 0`, at the latest at the time `n₀ + ⌈log (1/α) / c⌉`. -/
+theorem hittingAfter_Ici_inv_le_add_ceil {c : ℝ} (hc : 0 < c) {ω : Ω} {n₀ : ℕ}
+    (h : ∀ k ≥ n₀, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) {α : ℝ≥0∞} (hα : α ≠ 0) :
+    hittingAfter E (Set.Ici α⁻¹) 0 ω ≤ (n₀ + ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ : ℕ) := by
+  refine ENat.toENNReal_le.1 ?_
+  rw [ENat.toENNReal_withTop_natCast]
+  refine (toENNReal_hittingAfter_Ici_inv_le_ceil_add_encard hc hα).trans ?_
+  rw [Nat.cast_add, add_comm]
+  gcongr
+  exact toENNReal_encard_setOf_log_lt_le h
+
+/-- The pathwise bound in `ℝ≥0∞`: `τ α ω ≤ n₀ + 1 + log (1/α) / c`. -/
+private lemma toENNReal_hittingAfter_le_add_mul {c : ℝ} (hc : 0 < c) {ω : Ω} {n₀ : ℕ}
+    (h : ∀ k ≥ n₀, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) {α : ℝ≥0∞} (hα : α ≠ 0) :
+    ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ≤
+      (n₀ + 1 : ℝ≥0∞) + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ := by
+  refine (toENNReal_hittingAfter_Ici_inv_le_encard_add_mul hc hα).trans ?_
+  gcongr
+  exact toENNReal_encard_setOf_log_lt_le h
 
 /-- **Tests thresholding a growing process stop early, pathwise** [ARR26, Theorem 4.1]. If the
 logarithm of `E n ω` grows at least at the rate `L`, in the sense that
@@ -276,6 +343,111 @@ theorem lintegral_inv_toENNReal_le_liminf_lintegral_hittingAfter_div_log {Q : Me
     lintegral_liminf_le' fun α ↦ (hτ α).div_const _
   _ = _ := by simp_rw [div_eq_mul_inv, lintegral_mul_const'' _ (hτ _)]
 
+/-- **Tests thresholding a growing process stop early, in expectation, for a random real rate.** Let
+`c` be a random real rate such that the number of times `k` at which the logarithm of `E k` is
+smaller than `c k` has a finite mean under a finite measure `Q`. Then the first time `τ α` at which
+`E` reaches `α⁻¹` satisfies `limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 𝔼_Q[1 / c]`, with `1 / c = ∞`
+where `c ≤ 0`. For measurable `E k` the hypothesis is
+`∑ k, Q {log (E k) < c k} < ∞` (Tau Ceti's `MeasureTheory.lintegral_encard_setOf_eq_tsum`). -/
+theorem limsup_lintegral_hittingAfter_div_log_le_lintegral_inv_of_encard {Q : Measure Ω}
+    [IsFiniteMeasure Q] {c : Ω → ℝ} (hcm : AEMeasurable c Q)
+    (h : ∫⁻ ω, ENat.toENNReal {k : ℕ | ENNReal.log (E k ω) < ((c ω * k : ℝ) : EReal)}.encard ∂Q
+      ≠ ∞) :
+    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+      (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ ∫⁻ ω, (ENNReal.ofReal (c ω))⁻¹ ∂Q := by
+  by_cases hc : ∀ᵐ ω ∂Q, 0 < c ω
+  swap
+  · -- where `c ≤ 0`, the right side is infinite
+    refine le_top.trans_eq (Eq.symm ?_)
+    by_contra htop
+    refine hc ((ae_lt_top' (by fun_prop) htop).mono fun ω hω ↦ ?_)
+    simpa using hω
+  refine ENNReal.limsup_div_toENNReal_log_inv_le (K := (∫⁻ ω, ENat.toENNReal
+    {k : ℕ | ENNReal.log (E k ω) < ((c ω * k : ℝ) : EReal)}.encard ∂Q) + Q Set.univ)
+    (ENNReal.add_ne_top.2 ⟨h, measure_ne_top _ _⟩) fun α hα _ ↦ ?_
+  have hm : AEMeasurable (fun ω ↦ (ENNReal.log α⁻¹).toENNReal * (ENNReal.ofReal (c ω))⁻¹) Q := by
+    fun_prop
+  rw [← lintegral_const_mul'' _ (by fun_prop), ← lintegral_one,
+    ← lintegral_add_right _ (by fun_prop), ← lintegral_add_right' _ hm]
+  refine lintegral_mono_ae (hc.mono fun ω hω ↦ ?_)
+  rw [← ENNReal.ofReal_inv_of_pos hω]
+  exact toENNReal_hittingAfter_Ici_inv_le_encard_add_mul hω hα.ne'
+
+/-- The upper bound in expectation for the truncated rate `c * min L K`, for a random rate `L > 0`
+and reals `c > 0` and `K`. -/
+private lemma limsup_lintegral_hittingAfter_div_log_le_of_min {Q : Measure Ω} [IsFiniteMeasure Q]
+    {L : Ω → EReal} (hL : AEMeasurable L Q) (hpos : ∀ᵐ ω ∂Q, 0 < L ω) {c K : ℝ} (hc : 0 < c)
+    (h : ∫⁻ ω, ENat.toENNReal
+      {k : ℕ | ENNReal.log (E k ω) < (c * k : ℝ) * min (L ω) K}.encard ∂Q ≠ ∞) :
+    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+      (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤
+        (ENNReal.ofReal c)⁻¹ *
+          (∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q + (ENNReal.ofReal K)⁻¹ * Q Set.univ) := by
+  have hmin : ∀ᵐ ω ∂Q, ((min (L ω) K).toReal : EReal) = min (L ω) K :=
+    hpos.mono fun ω hω ↦ EReal.coe_toReal_min_coe (EReal.bot_lt_zero.trans hω).ne' K
+  refine (limsup_lintegral_hittingAfter_div_log_le_lintegral_inv_of_encard
+    (c := fun ω ↦ c * (min (L ω) K).toReal) (by fun_prop) ?_).trans ?_
+  · refine ne_top_of_le_ne_top h (lintegral_mono_ae (hmin.mono fun ω hω ↦ le_of_eq ?_))
+    have hrate (k : ℕ) : ((c * (min (L ω) K).toReal * k : ℝ) : EReal) =
+        (c * k : ℝ) * min (L ω) K := by
+      rw [mul_right_comm, EReal.coe_mul, hω]
+    simp only [hrate]
+  · rw [← lintegral_const, ← lintegral_add_right _ measurable_const,
+      ← lintegral_const_mul'' _ (by fun_prop)]
+    refine lintegral_mono fun ω ↦ ?_
+    have hc0 : ENNReal.ofReal c ≠ 0 := (ENNReal.ofReal_pos.2 hc).ne'
+    have htop : min (L ω) K ≠ ⊤ := ((min_le_right _ _).trans_lt (EReal.coe_lt_top K)).ne
+    rw [ENNReal.ofReal_mul hc.le, ENNReal.mul_inv (.inl hc0) (.inl ENNReal.ofReal_ne_top),
+      ← EReal.toENNReal_of_ne_top htop]
+    gcongr
+    rcases min_cases (L ω) K with ⟨h', -⟩ | ⟨h', -⟩ <;> rw [h']
+    · exact le_self_add
+    · rw [EReal.real_coe_toENNReal]
+      exact le_add_self
+
+/-- **Tests thresholding a growing process stop early, in expectation, for a random rate.** Let `L`
+be a random rate, with values in `EReal`, such that for all reals `0 < c < 1` and `K > 0` the number
+of times `k` at which the logarithm of `E k` is smaller than `c k min(L, K)` has a finite mean under
+a finite measure `Q`. Then the first time `τ α` at which `E` reaches `α⁻¹` satisfies
+`limsup_{α → 0} 𝔼_Q[τ α] / log (1/α) ≤ 𝔼_Q[1 / L]`. With
+`lintegral_inv_toENNReal_le_liminf_lintegral_hittingAfter_div_log`, the quotient tends to
+`𝔼_Q[1 / L]` when `E` grows at the rate `L`. -/
+theorem limsup_lintegral_hittingAfter_div_log_le_lintegral_inv {Q : Measure Ω} [IsFiniteMeasure Q]
+    {L : Ω → EReal} (hL : AEMeasurable L Q)
+    (h : ∀ c : ℝ, 0 < c → c < 1 → ∀ K : ℝ, 0 < K → ∫⁻ ω, ENat.toENNReal
+      {k : ℕ | ENNReal.log (E k ω) < (c * k : ℝ) * min (L ω) K}.encard ∂Q ≠ ∞) :
+    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+      (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q := by
+  by_cases hI : ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q = ∞
+  · rw [hI]
+    exact le_top
+  have hpos : ∀ᵐ ω ∂Q, 0 < L ω := by
+    refine (ae_lt_top' (by fun_prop) hI).mono fun ω hω ↦ ?_
+    simpa using EReal.toENNReal_ne_zero_iff.1 (ENNReal.inv_ne_top.1 hω.ne)
+  set X := limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+    (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
+  -- Step 1: `K → ∞` in the bound for the rate `c * min L K`
+  have hXc : ∀ c : ℝ, 0 < c → c < 1 → X ≤ (ENNReal.ofReal c)⁻¹ * ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q := by
+    intro c hc hc1
+    refine ge_of_tendsto (f := fun K : ℝ ↦ (ENNReal.ofReal c)⁻¹ *
+      (∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q + (ENNReal.ofReal K)⁻¹ * Q Set.univ)) (x := atTop) ?_
+      ((eventually_gt_atTop 0).mono fun K hK ↦
+        limsup_lintegral_hittingAfter_div_log_le_of_min hL hpos hc (h c hc hc1 K hK))
+    have hK : Tendsto (fun K : ℝ ↦ (ENNReal.ofReal K)⁻¹ * Q Set.univ) atTop (𝓝 0) := by
+      simpa using ENNReal.Tendsto.mul_const
+        ((continuous_inv.tendsto _).comp ENNReal.tendsto_ofReal_atTop)
+        (.inr (measure_ne_top Q Set.univ))
+    simpa using ENNReal.Tendsto.const_mul (tendsto_const_nhds.add hK)
+      (.inr (ENNReal.inv_ne_top.2 (ENNReal.ofReal_pos.2 hc).ne'))
+  -- Step 2: `c → 1`
+  refine ge_of_tendsto (f := fun c : ℝ ↦ (ENNReal.ofReal c)⁻¹ * ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q)
+    (x := 𝓝[<] 1) ?_ ?_
+  · have h1 : Tendsto (fun c : ℝ ↦ (ENNReal.ofReal c)⁻¹) (𝓝[<] 1) (𝓝 1) := by
+      simpa [Function.comp_def] using (continuous_inv.tendsto _).comp
+        ((ENNReal.continuous_ofReal.tendsto 1).mono_left nhdsWithin_le_nhds)
+    simpa using ENNReal.Tendsto.mul_const h1 (.inr hI)
+  · filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with c hc using hXc c hc.1 hc.2
+
 /-- **Tests thresholding a growing process stop early, in expectation** [ARR26, Theorem 4.1]. Let
 `Q` be a probability measure and `L` a rate such that, for every real `0 < c < L`, there is an
 index `N ω` of finite mean under `Q` after which `c n ≤ log (E n ω)` almost surely (the
@@ -290,18 +462,25 @@ theorem limsup_lintegral_hittingAfter_div_log_le {Q : Measure Ω} [IsProbability
         ∀ᵐ ω ∂Q, ∀ k ≥ N ω, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) :
     limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
       (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ L.toENNReal⁻¹ := by
-  refine EReal.le_inv_toENNReal_iff.2 fun c hc hcL ↦ ?_
-  obtain ⟨N, hN, hNE⟩ := h c hc hcL
-  refine ENNReal.limsup_div_toENNReal_log_inv_le (K := ∫⁻ ω, (N ω : ℝ≥0∞) ∂Q + 1)
-    (by simpa using hN) fun α hα _ ↦ ?_
-  calc ∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q
-  _ ≤ ∫⁻ ω, (N ω : ℝ≥0∞) + (1 + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹) ∂Q := by
-    refine lintegral_mono_ae (hNE.mono fun ω hω ↦ ?_)
-    rw [← add_assoc]
-    exact toENNReal_hittingAfter_le_add_mul hc hω hα.ne'
-  _ = ∫⁻ ω, (N ω : ℝ≥0∞) ∂Q + 1 + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ := by
-    rw [lintegral_add_right _ measurable_const, lintegral_const, measure_univ, mul_one,
-      add_assoc]
+  rcases le_or_gt L 0 with hL | hL
+  · simp [EReal.toENNReal_of_nonpos hL]
+  refine (limsup_lintegral_hittingAfter_div_log_le_lintegral_inv (L := fun _ ↦ L)
+    aemeasurable_const fun c hc hc1 K hK ↦ ?_).trans_eq (by simp)
+  -- `c * min L K` is a real rate `c * m` with `0 < c * m < L`
+  set m := (min L K).toReal
+  have hm : (m : EReal) = min L K :=
+    EReal.coe_toReal_min_coe (EReal.bot_lt_zero.trans hL).ne' K
+  have hm0 : 0 < m := by
+    rw [← EReal.coe_pos, hm]
+    exact lt_min hL (EReal.coe_pos.2 hK)
+  have hmL : (m : EReal) ≤ L := by
+    rw [hm]
+    exact min_le_left _ _
+  obtain ⟨N, hN, hNE⟩ := h (c * m) (by positivity)
+    ((EReal.coe_lt_coe_iff.2 (mul_lt_of_lt_one_left hm0 hc1)).trans_le hmL)
+  refine ne_top_of_le_ne_top hN (lintegral_mono_ae (hNE.mono fun ω hω ↦ ?_))
+  have := toENNReal_encard_setOf_log_lt_le hω
+  simpa only [← hm, ← EReal.coe_mul, mul_right_comm c m] using this
 
 /-! ### Products of independent factors -/
 

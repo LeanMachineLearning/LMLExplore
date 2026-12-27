@@ -8,6 +8,7 @@ module
 public import Mathlib.MeasureTheory.MeasurableSpace.CountablyGenerated
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 
+import LMLExplore.MeasureTheory.Measure.SigmaConvex
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import Mathlib.MeasureTheory.Measure.SeparableMeasure
 import Mathlib.MeasureTheory.Measure.WithDensityFinite
@@ -133,25 +134,17 @@ theorem IsTVSeparable.exists_isProbabilityMeasure_absolutelyContinuous (h : IsTV
   obtain ⟨D, hD𝒬, hDc, hdense⟩ := h
   obtain ⟨Q₀, hQ₀⟩ := hne
   obtain ⟨R₀, hR₀, -⟩ := hdense Q₀ hQ₀ 1 one_pos
-  obtain ⟨R, rfl⟩ := hDc.exists_eq_range ⟨R₀, hR₀⟩
-  have hRprob (k : ℕ) : IsProbabilityMeasure (R k) := hprob _ (hD𝒬 ⟨k, rfl⟩)
-  let ρ : Measure X := Measure.sum fun k ↦ (2⁻¹ : ℝ≥0∞) ^ (k + 1) • R k
-  have hcoef (k : ℕ) : (2⁻¹ : ℝ≥0∞) ^ (k + 1) ≠ 0 := pow_ne_zero _ (ENNReal.inv_ne_zero.2
-    ENNReal.ofNat_ne_top)
-  refine ⟨ρ, ⟨?_⟩, fun Q hQ ↦ Measure.AbsolutelyContinuous.mk fun s hs hρs ↦ ?_⟩
-  · rw [Measure.sum_apply _ MeasurableSet.univ]
-    simp only [smul_apply, measure_univ, smul_eq_mul, mul_one]
-    rw [ENNReal.tsum_geometric_add_one, ENNReal.one_sub_inv_two, inv_inv]
-    exact ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top
-  · -- each `R k` gives `s` mass zero
-    have hR0 (k : ℕ) : R k s = 0 := by
-      rw [Measure.sum_apply _ hs, tsum_eq_zero_iff] at hρs
-      simpa [smul_apply, hcoef k] using hρs k
-    -- `Q s` is less than every `ε > 0`, by `Q s ≤ R k s + etvDist Q (R k)` for `R k` close to `Q`
-    refine nonpos_iff_eq_zero.1 (le_of_forall_gt fun ε hε ↦ ?_)
-    obtain ⟨_, ⟨k, rfl⟩, hk⟩ := hdense Q hQ ε hε
-    calc Q s ≤ R k s + etvDist Q (R k) := measure_le_add_etvDist Q (R k) hs
-      _ < ε := by rwa [hR0 k, zero_add]
+  -- a mixture `ρ` of the members of the countable dense set `D` that dominates each of them
+  obtain ⟨ρ, hρ, hle⟩ := hDc.exists_mem_sigmaConvexHull_smul_le ⟨R₀, hR₀⟩
+  refine ⟨ρ, isProbabilityMeasure_of_mem_sigmaConvexHull (fun R hR ↦ hprob R (hD𝒬 hR)) hρ,
+    fun Q hQ ↦ Measure.AbsolutelyContinuous.mk fun s hs hρs ↦ ?_⟩
+  -- `Q s` is less than every `ε > 0`, by `Q s ≤ R s + etvDist Q R` for `R ∈ D` close to `Q`
+  refine nonpos_iff_eq_zero.1 (le_of_forall_gt fun ε hε ↦ ?_)
+  obtain ⟨R, hR, hQR⟩ := hdense Q hQ ε hε
+  obtain ⟨w, hw0, -, hw⟩ := hle R hR
+  have hR0 : R s = 0 := by simpa [hρs, hw0] using hw s
+  calc Q s ≤ R s + etvDist Q R := measure_le_add_etvDist Q R hs
+    _ < ε := by rwa [hR0, zero_add]
 
 /-- **On a countably generated space, domination implies separability.** The finite measures
 dominated by an s-finite measure `ρ` form a set separable in total variation. -/

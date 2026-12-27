@@ -8,8 +8,10 @@ module
 public import LMLExplore.Identification.Correctness.Basic
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import LMLExplore.SequentialLearning.DivergenceDecomposition
+public import Mathlib.Probability.Distributions.Gaussian.Real
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.WithDensity
+import LMLExplore.Probability.Distributions.Gaussian.Real
 import LMLExplore.SequentialLearning.HistoryDensity
 
 /-!
@@ -44,6 +46,9 @@ transportation lemma bounds an expected number of pulls.
 * `LMLExplore.Identification.sq_histOutputMeasure_bandit_pullCount'_le`: if `κ` and `κ₀` differ at
   the arm `c` only and `κ c` has a density `g` with respect to `κ₀ c`, with `∫ g dκ_c ≤ D`, then
   `P_κ(E, N_c(τ) ≤ r) ^ 2 ≤ D ^ r P_κ₀(E)` for every event `E` on which the algorithm has stopped.
+* `LMLExplore.Identification.sq_measureReal_histOutputMeasure_pullCount'_le_of_gaussianReal`: the
+  case of Gaussian laws `κ c = 𝒩(m, w)` and `κ₀ c = 𝒩(x, w)`, with `w ≠ 0`:
+  `P_κ(E, N_c(τ) ≤ r) ^ 2 ≤ exp ((m - x) ^ 2 / w * r) P_κ₀(E)`.
 * `LMLExplore.Identification.klDiv_histOutputMeasure_le`: the relative entropy between the joint
   laws of the stopped history and the output under `κ` and `κ'` is at most
   `∑ a, E_κ[N_a(τ)] KL(κ a ‖ κ' a)`.
@@ -82,7 +87,7 @@ public section
 
 open MeasureTheory ProbabilityTheory InformationTheory Learning
 
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace LMLExplore.Identification
 
@@ -161,6 +166,34 @@ theorem sq_histOutputMeasure_bandit_pullCount'_le [DecidableEq 𝓐] [Measurable
     · simp [hx, Set.preimage_preimage]
 
 end Density
+
+section Gaussian
+
+variable {A : IdentAlg Unit 𝓐 ℝ 𝓓} {κ κ₀ : Kernel 𝓐 ℝ} [IsMarkovKernel κ] [IsMarkovKernel κ₀]
+
+/-- **Changing the mean of a Gaussian arm that is pulled few times.** Let the bandits `κ` and `κ₀`
+differ at the arm `c` only, with laws `𝒩(m, w)` and `𝒩(x, w)`, where `w ≠ 0`. For every measurable
+event `E` of the stopped history and the output, on which the algorithm `A` has stopped, and every
+real `r`, `P_κ(E, N_c(τ) ≤ r) ^ 2 ≤ exp ((m - x) ^ 2 / w * r) P_κ₀(E)`, where `N_c(τ)` is the number
+of pulls of `c` before the stopping time `τ`. -/
+theorem sq_measureReal_histOutputMeasure_pullCount'_le_of_gaussianReal [DecidableEq 𝓐]
+    [MeasurableSingletonClass 𝓐] {c : 𝓐} (hκ : ∀ a ≠ c, κ a = κ₀ a) {m x : ℝ} {w : ℝ≥0}
+    (hw : w ≠ 0) (hm : κ c = gaussianReal m w) (hx : κ₀ c = gaussianReal x w)
+    {E : Set ((Σ n : ℕ, Hist Unit 𝓐 ℝ n) × 𝓓)} (hE : MeasurableSet E)
+    (hES : E ⊆ Prod.fst ⁻¹' A.stopSet) (r : ℝ) :
+    (histOutputMeasure A (Environment.bandit κ)).real
+        {p ∈ E | (pullCount' p.1.1 p.1.2 c : ℝ) ≤ r} ^ 2 ≤
+      Real.exp ((m - x) ^ 2 / w * r) * (histOutputMeasure A (Environment.bandit κ₀)).real E := by
+  have key := sq_histOutputMeasure_bandit_pullCount'_le hκ
+    (g := fun y ↦ ENNReal.ofReal (Real.exp ((m - x) * (y - (x + m) / 2) / w))) (by fun_prop)
+    (by rw [hm, hx, withDensity_ofReal_exp_gaussianReal x m hw])
+    (D := ENNReal.ofReal (Real.exp ((m - x) ^ 2 / w)))
+    (by rw [hm, lintegral_ofReal_exp_gaussianReal_self]) hE hES r
+  rw [ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ← Real.exp_mul] at key
+  have h := ENNReal.toReal_mono (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (measure_ne_top _ _)) key
+  rwa [ENNReal.toReal_pow, ENNReal.toReal_mul, ENNReal.toReal_ofReal (Real.exp_pos _).le] at h
+
+end Gaussian
 
 /-! ### The relative entropy at the stopping time -/
 

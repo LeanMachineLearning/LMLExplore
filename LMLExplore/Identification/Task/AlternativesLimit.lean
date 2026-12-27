@@ -61,14 +61,16 @@ variable {α Θ ℐ 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : Measurable
 /-- **An algorithm that is `δ`-correct when it stops errs with probability at most `δ` at the limits
 of the alternatives** [EVR26, Note 67, Lemma 2]. Let `θ` be a model in the closure of the
 alternatives to the answer `i`. Suppose that at `θ` and at every alternative `θ'` to `i`, the law of
-every arm `a` has the density `g θ' a` with respect to a law `ν₀ a`, and that for every arm `a` and
-every observation `y`, the density `g θ' a y` is lower semicontinuous at `θ` as a function of `θ'`
-in the set of alternatives. Then on `θ`, the algorithm stops and answers `i` with probability at
-most `δ`. The model `θ` need not be admissible. -/
+every arm `a` has the density `g θ' a` with respect to a law `ν₀ a`, where `g θ'` is measurable in
+the arm and the observation, and that for every arm `a` and every observation `y`, the density
+`g θ' a y` is lower semicontinuous at `θ` as a function of `θ'` in the set of alternatives. Then on
+`θ`, the algorithm stops and answers `i` with probability at most `δ`. The model `θ` need not be
+admissible. -/
 theorem IsDeltaCorrectOnStop.measureReal_histOutputMeasure_le_of_mem_closure_alt
     [TopologicalSpace Θ] [FirstCountableTopology Θ] [MeasurableSingletonClass ℐ]
     (h : task.IsDeltaCorrectOnStop A δ) {ν₀ : Kernel α 𝓨} [IsMarkovKernel ν₀]
-    {g : Θ → α → 𝓨 → ℝ≥0∞} (hg : ∀ θ', Measurable (Function.uncurry (g θ')))
+    {g : Θ → α → 𝓨 → ℝ≥0∞}
+    (hg : ∀ θ' ∈ insert θ (task.alt i), Measurable (Function.uncurry (g θ')))
     (hν : ∀ θ' ∈ insert θ (task.alt i), ∀ a, task.ν θ' a = (ν₀ a).withDensity (g θ' a))
     (hlsc : ∀ a y, LowerSemicontinuousWithinAt (fun θ' ↦ g θ' a y) (task.alt i) θ)
     (hθ : θ ∈ closure (task.alt i)) :
@@ -84,8 +86,9 @@ theorem IsDeltaCorrectOnStop.measureReal_histOutputMeasure_le_of_mem_closure_alt
       {p | p.1 ∈ A.stopSet ∧ p.2 = i} ≤ ENNReal.ofReal δ :=
     (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top _ _) hδ).2 (hreal θ')
   refine ENNReal.toReal_le_of_le_ofReal hδ ?_
-  refine (histOutputMeasure_bandit_le_liminf (l := l) (κ' := fun θ' ↦ task.ν θ') (hg θ)
-    (hν θ (Set.mem_insert θ _)) (fun θ' ↦ hg θ')
+  refine (histOutputMeasure_bandit_le_liminf (l := l) (κ' := fun θ' ↦ task.ν θ')
+    (hg θ (Set.mem_insert θ _)) (hν θ (Set.mem_insert θ _))
+    (fun θ' ↦ hg θ' (Set.mem_insert_of_mem θ θ'.property))
     (fun θ' ↦ hν θ' (Set.mem_insert_of_mem θ θ'.property)) (fun a y ↦ ?_)
     (A.measurableSet_mem_stopSet_and_eq i) fun p hp ↦ hp.1).trans
     (liminf_le_of_frequently_le' (Eventually.of_forall hle).frequently)

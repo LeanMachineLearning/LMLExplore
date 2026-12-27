@@ -56,11 +56,12 @@ hypothesis that a relative entropy is finite. For finitely many coordinates `Mea
 The proofs use no conditional law. For disjoint `s` and `t`, the chain rule of Statlib
 (`InformationTheory.klDiv_compProd_eq_klDiv_fst_add`) splits `F (s ∪ t)` into `F s` and the relative
 entropy of the joint law of the two marginals with respect to the product of the marginal of `μ` on
-`s` and of the `ν i`, `i ∈ t`. The latter increases with `s`, by data processing along the
-restriction to a smaller set, which is the supermodularity. The compensation identity holds for
-finite sets by induction, and in general because the relative entropy is the supremum of those of
-the finite marginals. For an uncountable index type, this reduces to countably many coordinates: the
-density of `μ` with respect to `μ + ν` only depends on countably many of them.
+`s` and of the `ν i`, `i ∈ t`. The latter increases with `s`
+(`InformationTheory.klDiv_map_prodMk_le_of_comap_le`), which is the supermodularity. The
+compensation identity holds for finite sets by induction, and in general because the relative
+entropy is the supremum of those of the finite marginals. For an uncountable index type, this
+reduces to countably many coordinates: the density of `μ` with respect to `μ + ν` only depends on
+countably many of them.
 
 The statements are adapted from `Marginals.lean`, `CondProduct.lean` and `InfinitePi.lean` in
 `EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/` in `RemyDegenne/evalues_research`
@@ -214,17 +215,11 @@ theorem klDiv_map_domRestrict_add_le [IsFiniteMeasure μ] (s t : Set ι) :
   have h2 := klDiv_map_domRestrict_union μ ν (s := t) (t := s \ t) disjoint_sdiff_right
   rw [inter_union_sdiff] at h1
   rw [union_sdiff_self, union_comm] at h2
-  -- the increment is larger in the second case, by data processing for the restriction to `s ∩ t`
-  have h3 : klDiv (μ.map fun x ↦ ((s ∩ t).domRestrict x, (s \ t).domRestrict x))
-        ((μ.map (s ∩ t).domRestrict).prod (Measure.infinitePi fun i : ↥(s \ t) ↦ ν i)) ≤
-      klDiv (μ.map fun x ↦ (t.domRestrict x, (s \ t).domRestrict x))
-        ((μ.map t.domRestrict).prod (Measure.infinitePi fun i : ↥(s \ t) ↦ ν i)) := by
-    have hr := measurable_restrict₂ (X := 𝓧) (inter_subset_right : s ∩ t ⊆ t)
-    have h := klDiv_map_le (μ.map fun x ↦ (t.domRestrict x, (s \ t).domRestrict x))
-      ((μ.map t.domRestrict).prod (Measure.infinitePi fun i : ↥(s \ t) ↦ ν i))
-      (hr.prodMap measurable_id)
-    rwa [Measure.map_map (hr.prodMap measurable_id) (by fun_prop), ← Measure.map_prod_map _ _ hr
-      measurable_id, Measure.map_map hr t.measurable_restrict, Measure.map_id] at h
+  -- the increment is larger in the second case, since it is given more coordinates
+  have h3 := klDiv_map_prodMk_le_of_comap_le μ (Measure.infinitePi fun i : ↥(s \ t) ↦ ν i)
+    (measurable_restrict (s ∩ t)) (measurable_restrict t)
+    (by simpa only [comap_domRestrict_eq_cylinderEvents] using
+      cylinderEvents_mono (inter_subset_right : s ∩ t ⊆ t)) (measurable_restrict (s \ t))
   rw [h1, h2]
   exact (add_le_add_left (add_le_add_right h3 _) _).trans_eq (by ring)
 

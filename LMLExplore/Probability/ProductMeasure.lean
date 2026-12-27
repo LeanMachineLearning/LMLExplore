@@ -19,6 +19,7 @@ import LMLExplore.Probability.Independence.Integration
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 import TauCeti.MeasureTheory.Measure.PiWithDensity
+import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.Process.PathLaw.Shift
 
 /-!
@@ -85,6 +86,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   shift and its iterates preserve the i.i.d. law.
 * `MeasureTheory.shift_iterate_appendSeq`: shifting `appendSeq x y` by the length of the tuple `x`
   gives `y`.
+* `MeasureTheory.measurePreserving_appendSeq`: a tuple of independent terms of laws `μ i`, `i < n`,
+  followed by an independent sequence of independent terms of laws `μ (n + i)`, is a sequence of
+  independent terms of laws `μ i`.
 * `MeasureTheory.shift_iterate_eqOn`: two sequences that agree on the first `t` terms have shifts
   by `s` that agree on the first `t - s` terms.
 * `MeasureTheory.measurable_piLT_shift_iterate`: the first `L` terms of the sequence shifted by
@@ -101,6 +105,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   `MeasureTheory.Measure.rnDeriv_trim_piLT_infinitePi`: restricted to the first `n` terms, the
   product of the laws `μ i` is absolutely continuous with respect to that of the laws `ν i` when
   `μ i ≪ ν i` for `i < n`, and its Radon–Nikodym derivative is `∏ i < n, ∂(μ i)/∂(ν i) (ω i)`.
+* `MeasureTheory.Measure.setLIntegral_prod_range_le_infinitePi`: if `(μ i).withDensity (f i) ≤ ν i`
+  for `i < n`, with `f i` measurable, then on the events of the first `n` terms the product of the
+  laws `ν i` has a density at least `∏ i < n, f i (ω i)` with respect to that of the laws `μ i`.
 * `MeasureTheory.Measure.infinitePi_ne_zero_of_measurableSet_piLT`: a product of probability
   measures whose first `n` factors charge the first `n` terms of a sequence `ω` charges every event
   of these terms that contains `ω`.
@@ -116,6 +123,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.Measure.infinitePi_map_domRestrict_prod`: under a product of probability measures,
   the joint law of the restrictions to two disjoint sets of coordinates is the product of the
   products of the factors of these coordinates.
+* `MeasureTheory.Measure.infinitePi_map_domRestrict_prodMk_eval`: the same for a set of coordinates
+  and one coordinate that is not in it.
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
   from the convex combinations of finitely many probability measures to every probability measure
   in their linear span.
@@ -135,7 +144,9 @@ derivative is the empty product `1`, and the laws of the terms may differ.
 
 `MeasureTheory.shift_iterate_appendSeq` is adapted from the lemma of the same name in
 `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
-`8021b21f454e6fbeca5799b3fe91e6641be177b9`.
+`8021b21f454e6fbeca5799b3fe91e6641be177b9`. `MeasureTheory.measurePreserving_appendSeq` is adapted
+from `EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Append.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -233,6 +244,23 @@ open TauCeti.Probability (shift shift_iterate_apply shift_iterate_eq_reindex
 lemma shift_iterate_appendSeq {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) :
     (shift 𝓧)^[k] (appendSeq x y) = y :=
   funext fun i ↦ by rw [shift_iterate_apply, Nat.add_comm, appendSeq_add]
+
+/-- **A tuple followed by a sequence.** If the terms of the tuple are independent of laws `μ i`,
+`i < n`, and the terms of the sequence are independent, of laws `μ (n + i)`, and independent of the
+tuple, then the tuple followed by the sequence has independent terms of laws `μ i`. -/
+lemma measurePreserving_appendSeq (μ : ℕ → Measure 𝓧) [∀ i, IsProbabilityMeasure (μ i)] (n : ℕ) :
+    MeasurePreserving (fun p : (Fin n → 𝓧) × (ℕ → 𝓧) ↦ appendSeq p.1 p.2)
+      ((Measure.pi fun i : Fin n ↦ μ i).prod (Measure.infinitePi fun i ↦ μ (n + i)))
+      (Measure.infinitePi μ) := by
+  refine ⟨measurable_appendSeq n, ?_⟩
+  have h : (Measure.infinitePi μ).map (fun x ↦ (initSeg n x, fun i ↦ x (n + i))) =
+      (Measure.pi fun i : Fin n ↦ μ i).prod (Measure.infinitePi fun i ↦ μ (n + i)) := by
+    rw [← (measurePreserving_initSeg μ n).map_eq, initSeg_def]
+    -- the first `n` terms and the next ones have disjoint indices
+    exact TauCeti.Probability.infinitePi_map_pair_comp μ (add_right_injective n)
+      (Set.disjoint_left.2 (by rintro _ ⟨i, rfl⟩ ⟨j, hj⟩; omega))
+  rw [← h, Measure.map_map (measurable_appendSeq n) (by fun_prop)]
+  simp [Function.comp_def]
 
 /-- If two sequences agree on the first `t` terms, their shifts by `s` agree on the first `t - s`
 terms. -/
@@ -498,6 +526,33 @@ theorem rnDeriv_trim_piLT_infinitePi {𝓧 : Type*} [MeasurableSpace 𝓧] (μ �
   rw [hω, ← Fin.prod_univ_eq_prod_range fun i ↦ (μ i).rnDeriv (ν i) (ω i)]
   simp only [initSeg_apply]
 
+/-- **Densities of independent observations.** If the measure of density `f i` with respect to
+`μ i` is at most `ν i` for `i < n`, with `f i` measurable, then on the events of the first `n`
+terms, time `n` of `Filtration.piLT`, the law of independent observations of laws `ν i` has a
+density at least `ω ↦ ∏ i < n, f i (ω i)` with respect to that of independent observations of laws
+`μ i`. -/
+theorem setLIntegral_prod_range_le_infinitePi {𝓧 : Type*} [MeasurableSpace 𝓧]
+    {μ ν : ℕ → Measure 𝓧} [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (ν i)]
+    {f : ℕ → 𝓧 → ℝ≥0∞} {n : ℕ} (hf : ∀ i < n, Measurable (f i))
+    (h : ∀ i < n, (μ i).withDensity (f i) ≤ ν i) {s : Set (ℕ → 𝓧)}
+    (hs : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) n] s) :
+    ∫⁻ ω in s, ∏ i ∈ Finset.range n, f i (ω i) ∂(infinitePi μ) ≤ infinitePi ν s := by
+  rw [Filtration.piLT_eq_comap_initSeg] at hs
+  obtain ⟨B, hB, rfl⟩ := hs
+  have hprod : Measurable fun x : Fin n → 𝓧 ↦ ∏ i : Fin n, f i (x i) :=
+    Finset.measurable_fun_prod _ fun i _ ↦ (hf i i.isLt).comp (measurable_pi_apply i)
+  calc ∫⁻ ω in initSeg n ⁻¹' B, ∏ i ∈ Finset.range n, f i (ω i) ∂(infinitePi μ)
+      = ∫⁻ ω in initSeg n ⁻¹' B, ∏ i : Fin n, f i (initSeg n ω i) ∂(infinitePi μ) := by
+        simp only [Finset.prod_range, initSeg_apply]
+    _ = (Measure.pi fun i : Fin n ↦ μ i).withDensity (fun x ↦ ∏ i : Fin n, f i (x i)) B := by
+        rw [(measurePreserving_initSeg μ n).setLIntegral_comp_preimage hB hprod,
+          withDensity_apply _ hB]
+    _ ≤ (Measure.pi fun i : Fin n ↦ ν i) B :=
+        withDensity_prod_le_pi (f := fun i : Fin n ↦ f i) (fun i ↦ hf i i.isLt)
+          (fun i ↦ h i i.isLt) B
+    _ = infinitePi ν (initSeg n ⁻¹' B) :=
+        ((measurePreserving_initSeg ν n).measure_preimage hB.nullMeasurableSet).symm
+
 /-- **A product charges the histories of the atoms of its factors.** If the first `n` factors of a
 product of probability measures charge the first `n` terms of a sequence `ω`, then the product
 charges every event that contains `ω` and is measurable for these terms, at time `n` of
@@ -623,6 +678,19 @@ theorem infinitePi_map_domRestrict_prod {ι : Type*} {X : ι → Type*} [∀ i, 
       measurable_pi_apply
   rw [h.map_prod_eq_prod_map_map (by fun_prop) (by fun_prop), infinitePi_map_restrict',
     infinitePi_map_restrict']
+
+/-- Under a product of probability measures, the joint law of the coordinates in a set `t` and of a
+coordinate `i ∉ t` is the product of the product of the factors of the coordinates in `t` and of the
+factor `i`. -/
+theorem infinitePi_map_domRestrict_prodMk_eval {ι : Type*} {X : ι → Type*}
+    [∀ i, MeasurableSpace (X i)] (μ : (i : ι) → Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
+    {t : Set ι} {i : ι} (hi : i ∉ t) :
+    (infinitePi μ).map (fun x ↦ (t.domRestrict x, x i)) =
+      (infinitePi fun j : t ↦ μ j).prod (μ i) := by
+  have h := congrArg (Measure.map (Prod.map id fun y ↦ y ⟨i, rfl⟩))
+    (infinitePi_map_domRestrict_prod μ (t := {i}) (by simpa using hi))
+  rwa [map_map (by fun_prop) (by fun_prop), ← map_prod_map _ _ measurable_id (by fun_prop),
+    map_id, infinitePi_map_eval] at h
 
 end MeasureTheory.Measure
 
