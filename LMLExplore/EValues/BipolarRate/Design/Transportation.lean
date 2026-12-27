@@ -28,7 +28,7 @@ written for e-variables at `τ` rather than for events.
 
 It is the Wald inequality with a design `𝔼_μ[log Y] ≤ designGrowth μ Λ (𝔼_μ[N τ])`, with
 `designGrowth μ Λ` the growth of the designs proportional to a vector
-(`Bandits.ArrayModel.eintegral_log_le_designGrowth`), followed by the entropy bound
+(`LMLExplore.Bandits.SeedRule.eintegral_log_le_designGrowth`), followed by the entropy bound
 `designGrowth μ Λ x ≤ ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`
 (`ProbabilityTheory.designGrowth_le_weightedKLInf`). On a finite space of observations the
 two bounds are equal (`ProbabilityTheory.designGrowth_eq_weightedKLInf_of_finite`); on an
@@ -36,8 +36,9 @@ infinite one the bound by `designGrowth μ Λ` can be strictly smaller [EVR26, N
 
 ## Main statements
 
-* `Bandits.ArrayModel.eintegral_log_le_iInf_sum_mul_klDiv`: the bound in the array model, for a
-  stopping time that may use the seeds, a stopping time of `Bandits.ArrayModel.runFiltration`.
+* `LMLExplore.Bandits.SeedRule.eintegral_log_le_iInf_sum_mul_klDiv`: the bound in the array model,
+  for a stopping time that may use the seeds, a stopping time of
+  `LMLExplore.Bandits.SeedRule.runFiltration`.
 * `Learning.IsAlgEnvSeq.eintegral_log_le_iInf_sum_mul_klDiv`: the bound for any
   algorithm–environment sequence of a bandit, at the hitting time of a stopping rule, for an
   e-variable that is a function of the stopped history.
@@ -71,35 +72,36 @@ public section
 open MeasureTheory ProbabilityTheory InformationTheory Learning
 open scoped ENNReal
 
-namespace Bandits.ArrayModel
+namespace LMLExplore.Bandits.SeedRule
 
-variable {α 𝓧 : Type*} [DecidableEq α] [Nonempty α] {mα : MeasurableSpace α}
-  [StandardBorelSpace α] {m𝓧 : MeasurableSpace 𝓧} {alg : Algorithm Unit α 𝓧}
-  {τ : ProbSpace α 𝓧 → WithTop ℕ} {Y : ProbSpace α 𝓧 → ℝ≥0∞}
+variable {𝓤 𝓢 α 𝓧 : Type*} {m𝓤 : MeasurableSpace 𝓤} {m𝓢 : MeasurableSpace 𝓢}
+  {mα : MeasurableSpace α} {m𝓧 : MeasurableSpace 𝓧} [DecidableEq α] {R : SeedRule 𝓤 𝓢 α 𝓧}
+  {ρ : Measure 𝓤} [IsProbabilityMeasure ρ] {τ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → WithTop ℕ}
+  {Y : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞}
 
-/-- **The transportation lemma for e-variables** [DS26, Corollary 6.6], in the array model.
-Let `alg` be an algorithm on finitely many sources, `κ` an instance and `Λ` a set of instances.
-Let `τ` be a stopping time of the filtration of the run and `Y` a variable known at that time
-which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every `ν ∈ Λ`. If `τ` has a finite
-mean under `κ`, then
-`𝔼_κ[log Y] ≤ ⨅ ν ∈ Λ, ∑ a, 𝔼_κ[N_a τ] * klDiv (κ a) (ν a)`, where `N_a τ` is the number of
-observations of the source `a` by the time `τ`, with `0 * ⊤ = 0`.
+/-- **The transportation lemma for e-variables** [DS26, Corollary 6.6], in the array model. Let `R`
+be a seed rule on finitely many sources, with seeds of law `ρ`, `κ` an instance and `Λ` a set of
+instances. Let `τ` be a stopping time of the filtration of the run and `Y` a variable known at that
+time which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every `ν ∈ Λ`. If `τ` has a
+finite mean under `κ`, then `𝔼_κ[log Y] ≤ ⨅ ν ∈ Λ, ∑ a, 𝔼_κ[N_a τ] * klDiv (κ a) (ν a)`, where
+`N_a τ` is the number of observations of the source `a` by the time `τ`, with `0 * ⊤ = 0`.
 
 The expected logarithm is Statlib's extended integral. The bound
-`Bandits.ArrayModel.eintegral_log_le_designGrowth` by the growth of the designs is sharper. -/
-theorem eintegral_log_le_iInf_sum_mul_klDiv [Fintype α] (κ : Kernel α 𝓧) [IsMarkovKernel κ]
-    {Λ : Set (Kernel α 𝓧)} (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν)
-    (hτ : IsStoppingTime (runFiltration alg) τ) (hY : Measurable[hτ.measurableSpace] Y)
-    (hYΛ : ∀ ν ∈ Λ, ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayMeasure ν ≤ 1)
-    (hτκ : ∫⁻ ω, ENat.toENNReal (τ ω) ∂arrayMeasure κ ≠ ⊤) :
-    ∫ᵉ ω, ENNReal.log (Y ω) ∂arrayMeasure κ ≤
-      ((⨅ ν ∈ Λ, ∑ a, (∫⁻ ω, (pullCount (action alg) a (τ ω).untopA ω : ℝ≥0∞)
-        ∂arrayMeasure κ) * klDiv (κ a) (ν a) : ℝ≥0∞) : EReal) :=
+`LMLExplore.Bandits.SeedRule.eintegral_log_le_designGrowth` by the growth of the designs is sharper.
+-/
+theorem eintegral_log_le_iInf_sum_mul_klDiv [Fintype α] [MeasurableSingletonClass α]
+    (κ : Kernel α 𝓧) [IsMarkovKernel κ] {Λ : Set (Kernel α 𝓧)} (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν)
+    (hτ : IsStoppingTime R.runFiltration τ) (hY : Measurable[hτ.measurableSpace] Y)
+    (hYΛ : ∀ ν ∈ Λ, ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayLaw ρ ν ≤ 1)
+    (hτκ : ∫⁻ ω, ENat.toENNReal (τ ω) ∂arrayLaw ρ κ ≠ ⊤) :
+    ∫ᵉ ω, ENNReal.log (Y ω) ∂arrayLaw ρ κ ≤
+      ((⨅ ν ∈ Λ, ∑ a, (∫⁻ ω, (pullCount R.action a (τ ω).untopA ω : ℝ≥0∞)
+        ∂arrayLaw ρ κ) * klDiv (κ a) (ν a) : ℝ≥0∞) : EReal) :=
   (eintegral_log_le_designGrowth κ hΛ hτ hY hYΛ hτκ).trans
     ((designGrowth_toNNReal_le_iInf_sum_mul_klDiv
       (Kernel.isProbabilityMeasure_of_mem_image hΛ) _).trans_eq (by rw [iInf_image]))
 
-end Bandits.ArrayModel
+end LMLExplore.Bandits.SeedRule
 
 namespace Learning
 

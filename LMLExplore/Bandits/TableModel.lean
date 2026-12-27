@@ -9,6 +9,8 @@ public import LeanMachineLearning.Online.Bandit.ArrayProbSpace
 public import LeanMachineLearning.SequentialLearning.EvaluationEnv
 public import LeanMachineLearning.SequentialLearning.IonescuTulceaSpace
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
+import LMLExplore.Probability.HasCondDistrib
+import LMLExplore.Probability.ProductMeasure
 import LMLExplore.SequentialLearning.Algorithm
 
 /-!
@@ -173,72 +175,23 @@ section Laws
 
 variable [Countable 𝓐]
 
-/-- The history of the first `n` rounds is measurable with respect to the uniform variables of
-these rounds and the table. -/
-private lemma measurable_hist_comap (alg : Algorithm Unit 𝓐 𝓡) (n : ℕ) :
-    Measurable[MeasurableSpace.comap (fun ω : ArrayModel.ProbSpace 𝓐 𝓡 ↦
-      (fun i : Fin n ↦ ω.1 i, ω.2)) inferInstance] (hist alg · n) := by
-  have h_eq : (hist alg · n) =
-      ((hist alg · n) ∘ (fun p ↦ (fun i : ℕ ↦ if hi : i < n then p.1 ⟨i, hi⟩ else 0, p.2))) ∘
-        (fun ω ↦ (fun (i : Fin n) ↦ ω.1 i, ω.2)) := by
-    ext ω : 1
-    exact hist_congr alg (fun i hi ↦ by simp [hi]) fun _ _ ↦ rfl
-  rw [h_eq]
-  refine measurable_comp_comap _ (Measurable.comp (by fun_prop) ?_)
-  refine Measurable.prodMk ?_ (by fun_prop)
-  rw [measurable_pi_iff]
-  intro i
-  by_cases hi : i < n
-  · simp only [hi, ↓reduceDIte]
-    exact (measurable_pi_apply _).comp measurable_fst
-  · simp only [hi, ↓reduceDIte]
-    exact measurable_const
-
 variable (ξ : Measure (ℕ → 𝓐 → 𝓡)) [IsProbabilityMeasure ξ]
-
-/-- The uniform variable of round `n` is independent of the history of the first `n` rounds,
-whatever the law `ξ` of the table. -/
-private lemma indepFun_fst_hist (alg : Algorithm Unit 𝓐 𝓡) (n : ℕ) :
-    IndepFun (fun ω ↦ ω.1 n) (hist alg · n)
-      ((Measure.infinitePi fun _ : ℕ ↦ (volume : Measure I)).prod ξ) := by
-  have h : IndepFun (fun ω : ℕ → I ↦ ω n) (fun ω (i : Fin n) ↦ ω i)
-      (Measure.infinitePi fun _ : ℕ ↦ (volume : Measure I)) := by
-    refine (iIndepFun_infinitePi fun _ ↦ measurable_id).indepFun_of_measurable_iSup_comap
-      (fun _ ↦ measurable_pi_apply _) (S := Set.Iio n) (by simp) ?_
-    rw [measurable_iff_comap_le, MeasurableSpace.comap_pi]
-    exact iSup_le fun i ↦ le_iSup₂_of_le (i : ℕ) (Set.mem_Iio.2 i.isLt) le_rfl
-  exact (h.fst_prod (ν := ξ) (by fun_prop) (by fun_prop)).of_measurable_right
-    (measurable_hist_comap alg n)
 
 /-- The conditional law of the action of round `n` given the history is the policy of the
 algorithm, whatever the law `ξ` of the table. -/
 lemma hasCondDistrib_action_hist (alg : Algorithm Unit 𝓐 𝓡) (n : ℕ) :
     HasCondDistrib (action alg n) (hist alg · n) ((alg.policy n).sectL ())
       ((Measure.infinitePi fun _ : ℕ ↦ (volume : Measure I)).prod ξ) := by
-  have hU : HasCondDistrib (fun ω ↦ ω.1 n) (fun ω ↦ (hist alg ω n, hist alg ω n))
-      (Kernel.const _ (volume : Measure I))
-      ((Measure.infinitePi fun _ : ℕ ↦ (volume : Measure I)).prod ξ) :=
-    ((indepFun_fst_hist ξ alg n).symm.comp (measurable_id.prodMk measurable_id)
-      measurable_id).hasCondDistrib_const (by fun_prop)
-      ((hasLaw_eval_infinitePi (fun _ : ℕ ↦ (volume : Measure I)) n).comp (hasLaw_fst_prod _ _))
-  have h := ((hasCondDistrib_self (X := (hist alg · n)) (by fun_prop)).compProd hU).comp_left
-    (ArrayModel.measurable_algFunction alg n)
-  have h_ker : (alg.policy n).sectL () = (Kernel.id ⊗ₖ Kernel.const _ volume).map
-      (Function.uncurry (ArrayModel.algFunction alg n)) := by
-    ext h s hs
-    rw [Kernel.sectL_apply, Kernel.map_apply' _ (ArrayModel.measurable_algFunction alg n) _ hs,
-      Kernel.compProd_apply (ArrayModel.measurable_algFunction alg n hs), Kernel.id_apply]
-    simp only [Kernel.const_apply]
-    rw [lintegral_dirac' _ (measurable_measure_prodMk_left
-        (ArrayModel.measurable_algFunction alg n hs)),
-      ← ArrayModel.algFunction_map alg n h, Measure.map_apply (by fun_prop) hs, ← Set.preimage_comp]
-    simp only [Function.comp_def, Function.uncurry_apply_pair]
-  have h_eq : action alg n =
-      Function.uncurry (ArrayModel.algFunction alg n) ∘ fun ω ↦ (hist alg ω n, ω.1 n) := by
-    funext ω
-    rw [action_def, Function.comp_apply, Function.uncurry_apply_pair]
-  rw [h_ker, h_eq]
-  exact h
+  -- the uniform variable of round `n` is independent of the history, a function of those of the
+  -- earlier rounds and of the table
+  have hind := indepFun_fst_apply_of_dependsOn (fun _ : ℕ ↦ (volume : Measure I)) ξ
+    (s := Set.Iio n) (i := n) (by simp) (measurable_hist alg n)
+    fun _ _ _ h ↦ hist_congr alg h fun _ _ ↦ rfl
+  simp only [funext (action_def alg n)]
+  exact hind.symm.hasCondDistrib_comp_prodMk (measurable_hist alg n).aemeasurable
+    ((hasLaw_eval_infinitePi _ n).comp (hasLaw_fst_prod _ _))
+    (f := Function.uncurry (ArrayModel.algFunction alg n)) (by fun_prop) fun h ↦ by
+      simp only [Function.uncurry_apply_pair, Kernel.sectL_apply, ArrayModel.algFunction_map]
 
 /-- The action of round `n` has conditional law the policy of the algorithm given the history and
 the (trivial) observation, whatever the law `ξ` of the table. -/
@@ -301,31 +254,10 @@ private lemma hasCondDistrib_reward_hist_action (alg : Algorithm Unit 𝓐 𝓡)
   have hg : Measurable fun p : (Hist Unit 𝓐 𝓡 n × 𝓐) × (𝓐 → 𝓡) ↦ p.2 p.1.2 :=
     measurable_from_prod_countable_left (f := fun q : (𝓐 → 𝓡) × 𝓐 ↦ q.1 q.2)
       (fun a ↦ by fun_prop) |>.comp (measurable_snd.prodMk (measurable_snd.comp measurable_fst))
-  have hW : HasCondDistrib (fun ω : ArrayModel.ProbSpace 𝓐 𝓡 ↦ ω.2 n)
-      (fun ω ↦ ((hist alg ω n, action alg n ω), (hist alg ω n, action alg n ω)))
-      (Kernel.const _ (Measure.infinitePi ν)) (ArrayModel.arrayMeasure ν) :=
-    ((indepFun_row_hist_action alg ν n).symm.comp (measurable_id.prodMk measurable_id)
-      measurable_id).hasCondDistrib_const (by fun_prop)
-      ((hasLaw_eval_streamMeasure ν n).comp (hasLaw_snd_prod _ _))
-  have h := ((hasCondDistrib_self
-    (X := fun ω : ArrayModel.ProbSpace 𝓐 𝓡 ↦ (hist alg ω n, action alg n ω))
-    (by fun_prop)).compProd hW).comp_left hg
-  have h_ker : (Kernel.id ⊗ₖ Kernel.const _ (Measure.infinitePi ν)).map
-      (fun p : (Hist Unit 𝓐 𝓡 n × 𝓐) × (𝓐 → 𝓡) ↦ p.2 p.1.2) = ν.prodMkLeft _ := by
-    ext p s hs
-    rw [Kernel.map_apply' _ hg _ hs, Kernel.compProd_apply (hg hs), Kernel.id_apply]
-    simp only [Kernel.const_apply]
-    rw [lintegral_dirac' _ (measurable_measure_prodMk_left (hg hs)), Kernel.prodMkLeft_apply,
-      ← Measure.infinitePi_map_eval ν p.2, Measure.map_apply (measurable_pi_apply _) hs,
-      ← Set.preimage_comp]
-    simp only [Function.comp_def]
-  have h_eq : reward alg n = (fun p : (Hist Unit 𝓐 𝓡 n × 𝓐) × (𝓐 → 𝓡) ↦ p.2 p.1.2) ∘
-      fun ω ↦ ((hist alg ω n, action alg n ω), ω.2 n) := by
-    funext ω
-    rw [reward_def, Function.comp_apply]
-  rw [h_ker] at h
-  rw [h_eq]
-  exact h
+  simp only [funext (reward_def alg n)]
+  exact (indepFun_row_hist_action alg ν n).symm.hasCondDistrib_comp_prodMk (by fun_prop)
+    ((hasLaw_eval_streamMeasure ν n).comp (hasLaw_snd_prod _ _)) hg
+    fun p ↦ Measure.infinitePi_map_eval ν p.2
 
 /-- Under `ArrayModel.arrayMeasure ν`, the table model is a run of the algorithm against the
 stochastic bandit `Environment.bandit ν`. -/

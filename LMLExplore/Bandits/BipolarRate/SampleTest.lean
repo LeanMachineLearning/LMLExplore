@@ -58,13 +58,12 @@ are of this form.
 
 ## Implementation notes
 
-The algorithm reads the observations of `a` in a history of `t` rounds with
-`LMLExplore.armObs`, on the history extended to a sequence of rounds by the round `((), b, x₀)`.
-In LML's array model (`Bandits.ArrayModel`) the observations of `a` are the first entries of the
-row of `a` in the i.i.d. table (`Bandits.ArrayModel.armObs_action_reward`), and the array model is
-a run of the algorithm (`LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit`); bounds proved there
-transfer to every run through the laws of the actions
-(`Learning.IsAlgEnvSeq.measure_action_preimage`).
+The algorithm reads the observations of `a` in a history of `t` rounds with `LMLExplore.armObs`, on
+the history extended to a sequence of rounds by the round `((), b, x₀)`. In LML's array model
+(`Bandits.ArrayModel`) the observations of `a` are the first entries of the row of `a` in the i.i.d.
+table (`LMLExplore.Bandits.SeedRule.armObs_action_feedback`), and the array model is a run of the
+algorithm (`LMLExplore.Bandits.ArrayModel.isAlgEnvSeq_bandit`); bounds proved there transfer to
+every run through the laws of the actions (`Learning.IsAlgEnvSeq.measure_action_preimage`).
 -/
 
 public section
@@ -190,7 +189,9 @@ theorem ae_action_sampleTestAlgorithm_eq_ite (ν : Kernel α 𝓧) [IsMarkovKern
   rw [hω t]
   -- the padded observations of `a` are the first entries of its row
   refine if_congr ((hD t _).dependsOn_of_piLT fun i hi ↦ ?_) rfl rfl
-  rw [padSeq_of_lt x₀ _ hi, _root_.Bandits.ArrayModel.armObs_action_reward]
+  rw [padSeq_of_lt x₀ _ hi]
+  simpa [armObs_def] using (_root_.Bandits.ArrayModel.seedRule (sampleTestAlgorithm a b x₀ D
+    hD)).armObs_action_feedback a t ω ⟨i, by simpa using hi⟩
 
 end LMLExplore.Bandits.ArrayModel
 

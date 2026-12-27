@@ -72,14 +72,14 @@ relation between the tests at different levels; and nested tests `τ α`, with `
 ## Implementation notes
 
 The Wald inequality is the case of one source of the Wald inequality with a design
-(`Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral`), whose rate of designs is then
-the bipolar rate (`ProbabilityTheory.designRate_unique`). The transport goes from the filtration
-of the observations to that of the run: in LML's array model with the single source `Unit`, the
-run of an algorithm reads the observations `ω.2 i ()` in order (`Bandits.ArrayModel.reward_unique`),
-so a stopping time of `Filtration.piLT` and a variable known at it, composed with these
-observations, are a stopping time of the filtration of the run
-(`Bandits.ArrayModel.runFiltration`) and a variable known at it, and the observations have the
-i.i.d. law under the array measure of every instance
+(`LMLExplore.Bandits.SeedRule.eintegral_log_le_designRate_mul_lintegral`), whose rate of designs is
+then the bipolar rate (`ProbabilityTheory.designRate_unique`). The transport goes from the
+filtration of the observations to that of the run: in LML's array model with the single source
+`Unit`, the run of an algorithm reads the observations `ω.2 i ()` in order
+(`LMLExplore.Bandits.SeedRule.feedback_unique`), so a stopping time of `Filtration.piLT` and a
+variable known at it, composed with these observations, are a stopping time of the filtration of the
+run (`LMLExplore.Bandits.SeedRule.runFiltration`) and a variable known at it, and the observations
+have the i.i.d. law under the array measure of every instance
 (`Bandits.ArrayModel.hasLaw_row_arrayMeasure`).
 
 For an e-process, `Y = E_τ` is known at `τ`, and it has expectation at most `1` on `{τ < ∞}`
@@ -125,9 +125,9 @@ private noncomputable def oneSourceAlg : Learning.Algorithm Unit Unit 𝓧 :=
 private lemma hasLaw_oneSource (P : Measure 𝓧) [IsProbabilityMeasure P] :
     HasLaw (fun ω : Bandits.ArrayModel.ProbSpace Unit 𝓧 ↦ fun i ↦ ω.2 i ())
       (Measure.infinitePi fun _ : ℕ ↦ P)
-      (Bandits.ArrayModel.arrayMeasure (Kernel.const Unit P)) := by
-  simpa only [Kernel.const_apply] using
-    Bandits.ArrayModel.hasLaw_row_arrayMeasure (Kernel.const Unit P) ()
+      (arrayLaw volume (Kernel.const Unit P)) := by
+  have h := Bandits.ArrayModel.hasLaw_row_arrayMeasure (Kernel.const Unit P) ()
+  rwa [Kernel.const_apply, Bandits.ArrayModel.arrayMeasure_eq_arrayLaw] at h
 
 /-! ### The Wald inequality at the bipolar rate -/
 
@@ -137,7 +137,7 @@ be a stopping time of `Filtration.piLT`, almost surely finite under the i.i.d. l
 nonempty null `S₁`: `𝔼_P[Y 𝟙{τ < ∞}] ≤ 1` for every `P ∈ S₁`. Then the expected logarithm of `Y`
 under the i.i.d. law of `Q₁` is at most the expected number `τ` of observations times the bipolar
 rate [EVR26, Note 01]. This is the case of one source of the Wald inequality with a design
-(`Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral`).
+(`LMLExplore.Bandits.SeedRule.eintegral_log_le_designRate_mul_lintegral`).
 
 The expected logarithm is Statlib's extended integral, which is `⊥` when the positive and negative
 parts of the logarithm have infinite integrals. The expected number of observations may be
@@ -159,19 +159,18 @@ theorem eintegral_log_le_lintegral_mul_bipolarRate (Q₁ : Measure 𝓧) [IsProb
   set obs : Bandits.ArrayModel.ProbSpace Unit 𝓧 → ℕ → 𝓧 := fun ω i ↦ ω.2 i ()
   have hlaw := hasLaw_oneSource Q₁
   have hobs : Measurable obs := by fun_prop
-  set alg : Learning.Algorithm Unit Unit 𝓧 := oneSourceAlg
-  have hobs_run (t : ℕ) :
-      Measurable[Bandits.ArrayModel.runFiltration alg t, Filtration.piLT t] obs := by
+  set R : LMLExplore.Bandits.SeedRule unitInterval Unit Unit 𝓧 :=
+    Bandits.ArrayModel.seedRule oneSourceAlg
+  have hobs_run (t : ℕ) : Measurable[R.runFiltration t, Filtration.piLT t] obs := by
     -- the first `t` observations are those of the history of `t` rounds
     have h_eq : initSeg t ∘ obs = (fun h : Learning.Hist Unit Unit 𝓧 t ↦ fun i ↦ (h i).feedback) ∘
-        fun ω ↦ Bandits.ArrayModel.hist alg ω t := by
+        fun ω ↦ R.hist ω t := by
       funext ω i
-      simp [obs, Bandits.ArrayModel.hist_eq, Bandits.ArrayModel.reward_unique]
+      simp [obs, R.hist_eq_history, Learning.history_apply, R.feedback_unique]
     rw [Filtration.piLT_eq_comap_initSeg, measurable_comap_iff, h_eq]
-    exact Measurable.comp (by fun_prop)
-      (Bandits.ArrayModel.measurable_hist_runFiltration alg le_rfl)
-  have h := Bandits.ArrayModel.eintegral_log_le_designRate_mul_lintegral
-    (alg := alg) (Kernel.const Unit Q₁) (Λ := Kernel.const Unit '' S₁)
+    exact Measurable.comp (by fun_prop) (R.measurable_hist_runFiltration le_rfl)
+  have h := LMLExplore.Bandits.SeedRule.eintegral_log_le_designRate_mul_lintegral
+    (R := R) (ρ := volume) (Kernel.const Unit Q₁) (Λ := Kernel.const Unit '' S₁)
     (by rintro _ ⟨P, hP, rfl⟩; have := hS₁ P hP; infer_instance) (hS₁ne.image _)
     (hτ.comp hobs_run) (hY.comp (hτ.measurable_comp hobs_run)) ?_ ?_
   · -- the rate of the designs with one source is the bipolar rate
