@@ -8,7 +8,7 @@ module
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.ERealExp
 import LMLExplore.InformationTheory.KullbackLeibler.UniformSemicontinuity
-import LMLExplore.Probability.Distributions.ExponentialFamily.UniformSemicontinuity
+import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.KullbackLeibler
 import LMLExplore.Probability.LargeDeviations.EmpiricalAverage
 
 /-!
@@ -164,7 +164,11 @@ theorem hasUniformExponents_expFamily {ρ : Measure 𝓧} [NeZero ρ] {T : 𝓧 
     (fun _ ↦ (Measure.integrable_expFamily hη₀).congr hae₀.symm) fun ε hε ↦ ?_
   · rintro _ ⟨η, hη, rfl⟩
     exact Measure.isProbabilityMeasure_expFamily hη
-  obtain ⟨r, hr, h⟩ := Measure.exists_forall_mul_klDiv_expFamily_le hη₀ hε
+  -- the uniform semicontinuity for vector statistics, applied to a real statistic
+  rw [← Measure.vecIntegrableExpSet_eq_integrableExpSet] at hη₀
+  obtain ⟨r, hr, h⟩ := Measure.exists_forall_mul_klDiv_vecExpFamily_le hη₀ hε
+  simp only [Measure.vecIntegrableExpSet_eq_integrableExpSet, Measure.vecExpFamily_eq_expFamily,
+    Real.norm_eq_abs] at h
   refine ⟨r, hr, ?_⟩
   rintro _ ⟨η, hη, rfl⟩ R hR hRT
   by_cases hRη : R ≪ ρ.expFamily T η

@@ -23,9 +23,9 @@ above in `ξ`.
 * On a space with finitely many measurable sets, for instance a finite alphabet, the laws `ν` whose
   masses of the measurable sets charged by `μ` are at least those under `μ` minus some `r > 0`.
 
-For one-parameter exponential families, and `ξ` in the family, the laws under which the mean of the
-statistic is close to its mean under `μ` are such a neighborhood: see
-`MeasureTheory.Measure.exists_forall_mul_klDiv_expFamily_le`.
+For exponential families, and `ξ` in the family, the laws under which the mean of the statistic is
+close to its mean under `μ` are such a neighborhood: see
+`MeasureTheory.Measure.exists_forall_mul_klDiv_vecExpFamily_le`.
 
 ## Main statements
 
