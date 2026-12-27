@@ -16,7 +16,7 @@ import LMLExplore.EValues.EffectiveSet.ConvexSample
 import LMLExplore.EValues.EffectiveSet.CountableSample
 import LMLExplore.EValues.EffectiveSet.GeometricMixture
 import LMLExplore.EValues.EffectiveSet.Map
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
@@ -37,16 +37,16 @@ at most `1`. The **i.i.d. saturation** `iidSaturation S₁` is the set of the fi
 `n ≥ 1` [EVR26, Note 43]: under the `n`-fold product of a member, no level-`α` test for the
 `n`-sample null has an expectation larger than `α` (`exists_powered_test_iff`), for any `n`.
 
-The saturation contains `S₁` when the members of `S₁` are finite measures, is solid, and its
-members have mass at most one when those of `S₁` have. It is contained in the effective null
+The saturation contains `S₁` when the members of `S₁` are finite measures, is solid, and its members
+have mass at most one when those of `S₁` have. It is contained in the effective null
 `effectiveSet S₁` of one observation, and equal to it when `S₁` is a convex set of measures of mass
-at most one [EVR26, Note 72, Theorem 2]. It is closed under geometric mixtures: if
-the measures `ρ.withDensity (s i)` are in it, `ρ` σ-finite, and the weights `w i ≥ 0` sum to one,
-then so is `ρ.withDensity (∏ i, s i ^ w i)`. On `n` observations its density is the geometric
-mixture of the densities of the `n`-fold products, and Hölder's inequality bounds the expectation
-of an `n`-sample e-variable under it by the weighted geometric mean of its expectations under the
-products. Along geometric mixtures the divergence `klIntegral Q` is affine, since the
-log-likelihood ratios are (`llr_withDensity_ae_eq`).
+at most one [EVR26, Note 72, Theorem 2]. It is closed under geometric mixtures: if finitely many
+measures `ρ.withDensity (s i)` are in it, with `ρ` σ-finite and `s i` almost everywhere measurable
+for `ρ`, and the weights `w i ≥ 0` sum to one, then so is `ρ.withDensity (∏ i, s i ^ w i)`. On `n`
+observations its density is the geometric mixture of the densities of the `n`-fold products, and
+Hölder's inequality bounds the expectation of an `n`-sample e-variable under it by the weighted
+geometric mean of its expectations under the products. Along geometric mixtures the divergence
+`klIntegral Q` is affine, since the log-likelihood ratios are (`llr_withDensity_ae_eq`).
 
 The i.i.d. saturation is the design saturation `ProbabilityTheory.designSaturation` of
 `LMLExplore.EValues.BipolarRate.Design.Saturation` for one source
@@ -308,12 +308,10 @@ section GeometricMixture
 variable {ι : Type*} {ρ : Measure 𝓧} {s : ι → 𝓧 → ℝ≥0∞} {t : Finset ι} {w : ι → ℝ}
 
 /-- **The i.i.d. saturation is closed under geometric mixtures** [EVR26, Note 43,
-Proposition 1]. If the measures `ρ.withDensity (s i)`, `i ∈ t`, with `ρ` σ-finite, are in the
-saturation, and the weights `w i ≥ 0` sum to one, then the measure
-`ρ.withDensity (∏ i ∈ t, s i ^ w i)` is in the saturation. Its `n`-fold product has, with respect
-to `ρ ^ n`, the geometric mixture of the densities of the `n`-fold products, and the effective nulls
-of the `n`-sample nulls are closed under geometric mixtures
-(`pi_withDensity_prod_rpow_mem_effectiveSet`). -/
+Proposition 1]. Let `ρ` be σ-finite and let `s i`, `i ∈ t`, be densities that are almost everywhere
+measurable for `ρ`. If the measures `ρ.withDensity (s i)` are in the saturation, and the weights
+`w i ≥ 0` sum to one, then the measure `ρ.withDensity (∏ i ∈ t, s i ^ w i)` is in the
+saturation. -/
 theorem withDensity_prod_rpow_mem_iidSaturation [SigmaFinite ρ]
     (hs : ∀ i ∈ t, AEMeasurable (s i) ρ)
     (hsS : ∀ i ∈ t, ρ.withDensity (s i) ∈ iidSaturation S₁) (hw : ∑ i ∈ t, w i = 1)

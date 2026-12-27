@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Design.Table.Basic
-public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 public import Statlib.EValues.RIPr
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.GeometricMixture
@@ -33,9 +33,10 @@ at most one if the measures of the instances have, and the divergences `klIntegr
 probability measures are then nonnegative.
 
 The design saturation is closed under geometric mixtures: if the families
-`a ↦ (ρ a).withDensity (s i a)` are members, for finitely many `i`, so is the family of the measures
-of densities `∏ i, s i a ^ w i`, with weights `w i ≥ 0` that sum to one and do not depend on the
-source.
+`a ↦ (ρ a).withDensity (s i a)` are members, for finitely many `i`, with `ρ a` σ-finite and `s i a`
+almost everywhere measurable for `ρ a`, so is the family of the measures of densities
+`∏ i, s i a ^ w i` with respect to `ρ a`, for weights `w i ≥ 0` that sum to one and do not depend on
+the source.
 
 A design that does not observe some sources gives no information on them. For an injective map
 `f : β → α`, the design saturation of the set of the restrictions `b ↦ ν (f b)`, `ν ∈ Λ`, is the set
@@ -244,9 +245,10 @@ theorem nonempty_of_mem_designSaturation_of_ne_zero (hS : S ∈ designSaturation
 
 /-! ### Geometric mixtures -/
 
-/-- **The design saturation is closed under geometric mixtures** [EVR26, Note 58, Section 8]. If
-the families `a ↦ (ρ a).withDensity (s i a)`, `i ∈ t`, are in the design saturation of `Λ`, with
-`ρ a` σ-finite, and if the weights `w i ≥ 0` sum to one, then the family
+/-- **The design saturation is closed under geometric mixtures** [EVR26, Note 58, Section 8]. Let
+`ρ a` be σ-finite measures and let `s i a`, `i ∈ t`, be densities that are almost everywhere
+measurable for `ρ a`. If the families `a ↦ (ρ a).withDensity (s i a)` are in the design saturation
+of `Λ`, and if the weights `w i ≥ 0` sum to one, then the family
 `a ↦ (ρ a).withDensity (∏ i ∈ t, s i a ^ w i)` is in the design saturation of `Λ`. -/
 theorem withDensity_prod_rpow_mem_designSaturation {ι : Type*} {ρ : α → Measure 𝓧}
     [∀ a, SigmaFinite (ρ a)] {s : ι → α → 𝓧 → ℝ≥0∞} {t : Finset ι} {w : ι → ℝ}
