@@ -42,6 +42,9 @@ on the compact sets of `t` in `(0, ∞)`, and `f y / f x` is at most
   `R > 0`.
 * `Asymptotics.IsRegularlyVarying.tendsto_log_div_log`,
   `Asymptotics.IsRegularlyVarying.tendsto_log_div_log_nhdsGT_zero`: `log (f x) / log x → ρ`.
+* `Asymptotics.IsRegularlyVarying.tendsto_atTop`,
+  `Asymptotics.IsRegularlyVarying.tendsto_nhdsGT_zero_atTop`: a regularly varying function of index
+  `ρ` tends to `∞` at `∞` if `ρ > 0`, and at `0⁺` if `ρ < 0`.
 
 ## Implementation notes
 
@@ -425,6 +428,24 @@ theorem tendsto_log_div_log_nhdsGT_zero (hf : IsRegularlyVarying f ρ (𝓝[>] 0
     Tendsto (fun x ↦ Real.log (f x) / Real.log x) (𝓝[>] 0) (𝓝 ρ) := by
   have h1 := (isRegularlyVarying_comp_inv_atTop_iff.2 hf).tendsto_log_div_log
   simpa [Function.comp_def, div_neg] using (h1.comp tendsto_inv_nhdsGT_zero).neg
+
+/-! ### Limits -/
+
+/-- A regularly varying function of positive index at `∞` tends to `∞` at `∞`. -/
+lemma tendsto_atTop (hf : IsRegularlyVarying f ρ atTop) (hρ : 0 < ρ) : Tendsto f atTop atTop := by
+  have h : Tendsto (fun x ↦ Real.log (f x)) atTop atTop := by
+    refine (hf.tendsto_log_div_log.pos_mul_atTop hρ Real.tendsto_log_atTop).congr' ?_
+    filter_upwards [eventually_gt_atTop 1] with x hx
+    exact div_mul_cancel₀ _ (Real.log_pos hx).ne'
+  refine (Real.tendsto_exp_atTop.comp h).congr' ?_
+  filter_upwards [hf.eventually_pos] with x hx using Real.exp_log hx
+
+/-- A regularly varying function of negative index at `0⁺` tends to `∞` at `0⁺`. -/
+lemma tendsto_nhdsGT_zero_atTop (hf : IsRegularlyVarying f ρ (𝓝[>] 0)) (hρ : ρ < 0) :
+    Tendsto f (𝓝[>] 0) atTop := by
+  have h := ((isRegularlyVarying_comp_inv_atTop_iff.2 hf).tendsto_atTop (neg_pos.2 hρ)).comp
+    tendsto_inv_nhdsGT_zero
+  simpa only [Function.comp_def, inv_inv] using h
 
 end IsRegularlyVarying
 
