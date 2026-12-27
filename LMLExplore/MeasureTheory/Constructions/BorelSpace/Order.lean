@@ -6,6 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
+public import Mathlib.MeasureTheory.Measure.Real
+import LMLExplore.MeasureTheory.OuterMeasure.Basic
 
 /-!
 # Measurability of semicontinuous and monotone functions on a set, and masses of intervals
@@ -19,7 +21,8 @@ outside of this set, is measurable. This extends `Monotone.measurable` and `Anti
 from the whole space to a set.
 
 The lower tail `x ↦ μ (Iic x)` of a measure on a linear order is monotone, hence measurable. The
-points `x > a` with `μ (a, x] = 0` form a null set.
+mass `x ↦ μ (a, x]`, if it is finite, is a monotone real function, and the points `x > a` with
+`μ (a, x] = 0` form a null set.
 
 ## Main statements
 
@@ -30,6 +33,8 @@ points `x > a` with `μ (a, x] = 0` form a null set.
   measurable.
 * `MeasureTheory.measurable_measure_Iic`: `x ↦ μ (Iic x)` is measurable, for every measure `μ` on a
   linear order with an order-closed topology whose open sets are measurable.
+* `MeasureTheory.monotone_measureReal_Ioc`: `x ↦ μ.real (Ioc a x)` is monotone, if `μ (Ioc a x)` is
+  finite for every `x`.
 * `MeasureTheory.ae_restrict_Ioi_measure_Ioc_ne_zero`: `μ (a, x] ≠ 0` for `μ`-almost every `x > a`.
 
 ## Implementation notes
@@ -40,6 +45,8 @@ The measurability of functions that are monotone on a set is adapted from
 -/
 
 public section
+
+open scoped ENNReal
 
 variable {α δ γ : Type*} [TopologicalSpace α] [MeasurableSpace α] [OpensMeasurableSpace α]
   [LinearOrder δ] [TopologicalSpace δ] [OrderTopology δ] [SecondCountableTopology δ]
@@ -84,19 +91,18 @@ theorem measurable_measure_Iic {β : Type*} [LinearOrder β] [TopologicalSpace �
     Measurable fun x ↦ μ (Set.Iic x) :=
   Monotone.measurable fun _ _ h ↦ measure_mono (Set.Iic_subset_Iic.2 h)
 
+/-- If the masses `μ (a, x]` are finite, then the real mass `x ↦ μ.real (Ioc a x)` is monotone. -/
+theorem monotone_measureReal_Ioc {α : Type*} [Preorder α] [MeasurableSpace α] {μ : Measure α}
+    {a : α} (hμ : ∀ x, μ (Set.Ioc a x) ≠ ∞) : Monotone fun x ↦ μ.real (Set.Ioc a x) :=
+  fun _ y hxy ↦ measureReal_mono (Set.Ioc_subset_Ioc_right hxy) (hμ y)
+
 /-- For a measure `μ` on a linear order, `μ`-almost every `x > a` satisfies `μ (a, x] ≠ 0`. -/
 lemma ae_restrict_Ioi_measure_Ioc_ne_zero {α : Type*} [TopologicalSpace α] [LinearOrder α]
-    [OrderTopology α] [SecondCountableTopology α] [MeasurableSpace α] [OpensMeasurableSpace α]
+    [OrderClosedTopology α] [SecondCountableTopology α] [MeasurableSpace α] [OpensMeasurableSpace α]
     (μ : Measure α) (a : α) : ∀ᵐ x ∂(μ.restrict (Set.Ioi a)), μ (Set.Ioc a x) ≠ 0 := by
-  rw [ae_restrict_iff' measurableSet_Ioi, ae_iff]
-  refine measure_null_of_locally_null _ fun x hx ↦ ?_
-  have hx : a < x ∧ μ (Set.Ioc a x) = 0 := by simpa using hx
-  by_cases h : ∃ y, x < y ∧ μ (Set.Ioc a y) = 0
-  · obtain ⟨y, hxy, hy⟩ := h
-    exact ⟨Set.Ioc a y, mem_nhdsWithin_of_mem_nhds (Ioc_mem_nhds hx.1 hxy), hy⟩
-  · refine ⟨Set.Ioc a x, ?_, hx.2⟩
-    filter_upwards [self_mem_nhdsWithin] with y hy
-    have hy : a < y ∧ μ (Set.Ioc a y) = 0 := by simpa using hy
-    exact ⟨hy.1, not_lt.1 fun hlt ↦ h ⟨y, hlt, hy.2⟩⟩
+  rw [ae_iff]
+  refine measure_null_of_forall_measure_Iic_eq_zero fun x hx ↦ ?_
+  rw [Measure.restrict_apply measurableSet_Iic, Set.inter_comm, Set.Ioi_inter_Iic]
+  simpa using hx
 
 end MeasureTheory
