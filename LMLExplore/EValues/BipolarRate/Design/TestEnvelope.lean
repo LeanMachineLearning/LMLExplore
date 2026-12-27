@@ -75,7 +75,7 @@ alphabet.
   tables of a design `r` is at least the cost `⨅ κ ∈ V, Ψ_r(κ)` of `V`.
 * `ProbabilityTheory.ofReal_exp_mul_designLaw_testBoxEvent_le_one`: the Sanov-type bound on the
   table of a design [Csi84]; the bound for one source is
-  `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_integrable`.
+  `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one`.
 * `ProbabilityTheory.isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent`: the e-variable
   `1/2 + (1/2) e^c 𝟙_A` of the event of a box on the table of a design, from
   `ProbabilityTheory.isEVar_inv_two_add_inv_two_mul_indicator`.
