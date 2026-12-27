@@ -6,6 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.AbsolutelyContinuous
+public import Mathlib.MeasureTheory.Measure.Typeclasses.SFinite
+import Mathlib.MeasureTheory.Measure.WithDensityFinite
+import TauCeti.Statistics.Experiments.Mixture
 
 /-!
 # Absolute continuity with respect to a set of measures
@@ -29,6 +32,9 @@ e-variables for a null `S` are `Q`-almost surely finite [LRR25, Theorem 2.6].
   continuous with respect to every measure that dominates all members of `S`.
 * `MeasureTheory.Measure.absolutelyContinuousSet_singleton_iff`: absolute continuity with respect
   to `{P}` is `Q ≪ P`.
+* `MeasureTheory.Measure.exists_isFiniteMeasure_absolutelyContinuousSet`: a set of measures
+  dominated by an s-finite measure has a finite measure `R`, absolutely continuous with respect to
+  the set, that dominates every member: the null sets of `R` are those of the set.
 
 ## References
 
@@ -97,5 +103,25 @@ with respect to `S`. -/
 theorem AbsolutelyContinuous.absolutelyContinuousSet (hQP : Q ≪ P) (hP : P ∈ S) :
     Q.AbsolutelyContinuousSet S :=
   (absolutelyContinuousSet_singleton_iff.mpr hQP).mono (singleton_subset_iff.mpr hP)
+
+/-- **A finite measure equivalent to a dominated set of measures**, a form of the Halmos–Savage
+lemma. If every member of `S` is absolutely continuous with respect to an s-finite measure `ν`,
+some finite measure `R` has as null sets exactly the measurable sets that are null for every member
+of `S`: `R` is absolutely continuous with respect to `S`, and every member of `S` is absolutely
+continuous with respect to `R`. -/
+theorem exists_isFiniteMeasure_absolutelyContinuousSet [SFinite ν] (hS : ∀ P ∈ S, P ≪ ν) :
+    ∃ R : Measure Ω, IsFiniteMeasure R ∧ R.AbsolutelyContinuousSet S ∧ ∀ P ∈ S, P ≪ R := by
+  rcases S.eq_empty_or_nonempty with rfl | hne
+  · exact ⟨0, inferInstance, fun _ _ _ ↦ by simp, by simp⟩
+  have : Nonempty S := hne.to_subtype
+  -- a countable mixture of members dominates `S`, and is s-finite since `ν` dominates it
+  obtain ⟨Ps, hPs⟩ := TauCeti.exists_absolutelyContinuous_countableMixture
+    (fun P : S ↦ (P : Measure Ω)) ν fun P ↦ hS P P.property
+  set M := TauCeti.countableMixture (fun P : S ↦ (P : Measure Ω)) Ps
+  have : SFinite M := sfinite_of_absolutelyContinuous
+    (TauCeti.countableMixture_absolutelyContinuous fun n ↦ hS _ (Ps n).property)
+  exact ⟨M.toFinite, inferInstance, fun _ _ hs ↦ toFinite_absolutelyContinuous M <|
+      TauCeti.countableMixture_apply_eq_zero_iff.2 fun n ↦ hs _ (Ps n).property,
+    fun P hP ↦ (hPs ⟨P, hP⟩).trans (absolutelyContinuous_toFinite M)⟩
 
 end MeasureTheory.Measure

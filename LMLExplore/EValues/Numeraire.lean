@@ -43,6 +43,8 @@ almost surely positive.
 * `ProbabilityTheory.isNumeraire_iff_smul_withDensity_inv_mem_effectiveSet`: for any finite `Q`
   and any null, an e-variable `X` is the numeraire exactly when `Q.withDensity X⁻¹`, divided by
   the mass under `Q` of the set where `X` is positive and finite, is in the effective null.
+* `ProbabilityTheory.isNumeraire_cond_univ_iff`: a finite alternative and its normalization have
+  the same numeraires.
 * `ProbabilityTheory.withDensity_inv_mem_effectiveSet_iff`: `Q.withDensity X⁻¹` is in the
   effective null exactly when `∫⁻ Y / X ∂Q ≤ 1` for every e-variable `Y`.
 * `ProbabilityTheory.isNumeraire_iff_withDensity_inv_mem_effectiveSet`: a `Q`-almost surely
@@ -215,6 +217,18 @@ theorem isNumeraire_iff_smul_withDensity_inv_mem_effectiveSet [IsFiniteMeasure Q
     exact h hY
   · rw [← h_iff, ← h_eq]
     exact h Y hY
+
+/-- **Normalizing an alternative.** A finite measure `Q` and the probability measure `Q[|univ]`
+proportional to it (or `0`, when `Q = 0`) have the same numeraires. -/
+theorem isNumeraire_cond_univ_iff [IsFiniteMeasure Q] :
+    IsNumeraire X S (Q[|univ]) ↔ IsNumeraire X S Q := by
+  have h_eq : Q[|univ] = (Q univ)⁻¹ • Q := by rw [cond, Measure.restrict_univ]
+  rcases eq_or_ne Q 0 with rfl | hQ
+  · rw [h_eq, smul_zero]
+  have hQ0 : Q univ ≠ 0 := by simpa using hQ
+  refine ⟨fun h ↦ ?_, fun h ↦ h_eq ▸ IsNumeraireFor.smul h (ENNReal.inv_ne_top.2 hQ0)⟩
+  have := IsNumeraireFor.smul h (measure_ne_top Q univ)
+  rwa [h_eq, smul_smul, ENNReal.mul_inv_cancel hQ0 (measure_ne_top Q univ), one_smul] at this
 
 /-- The measure of density `X⁻¹` with respect to `Q` is in the effective null when `X` is the
 numeraire of `S` under the probability measure `Q` [LRR25, Lemma 3.3]. -/

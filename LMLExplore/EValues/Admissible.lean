@@ -11,7 +11,6 @@ public import Statlib.EValues.Product
 public import LMLExplore.MeasureTheory.Measure.Prod
 import LMLExplore.MeasureTheory.Function.EssSup.Family
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
-import TauCeti.Statistics.Experiments.Mixture
 
 /-!
 # Admissible e-variables
@@ -499,21 +498,8 @@ measure, every e-variable is at most an admissible e-variable. -/
 theorem IsEVar.exists_isAdmissibleEVar_le_of_absolutelyContinuous (μ : Measure Ω) [SFinite μ]
     (hSμ : ∀ P ∈ S, P ≪ μ) (hE : IsEVar E S) :
     ∃ E' : Ω → ℝ≥0∞, IsAdmissibleEVar E' S ∧ E ≤ E' := by
-  -- the empty null is countable
-  rcases S.eq_empty_or_nonempty with rfl | hS
-  · exact hE.exists_isAdmissibleEVar_le countable_empty (by simp)
-  have : Nonempty S := hS.to_subtype
-  -- by the Halmos–Savage lemma, the null is dominated by a countable mixture of its members,
-  -- which is then an s-finite reference measure, being dominated by `μ`
-  obtain ⟨Ps, hPs⟩ := TauCeti.exists_absolutelyContinuous_countableMixture
-    (fun P : S ↦ (P : Measure Ω)) μ fun P ↦ hSμ P P.property
-  have : SFinite (TauCeti.countableMixture (fun P : S ↦ (P : Measure Ω)) Ps) :=
-    sfinite_of_absolutelyContinuous
-      (TauCeti.countableMixture_absolutelyContinuous fun n ↦ hSμ _ (Ps n).property)
-  exact hE.exists_isAdmissibleEVar_le_of_absolutelyContinuousSet _
-    (Measure.absolutelyContinuousSet_iff.2 fun _ _ hA ↦
-      TauCeti.countableMixture_apply_eq_zero_iff.2 fun n ↦ hA _ (Ps n).property)
-    fun P hP ↦ hPs ⟨P, hP⟩
+  obtain ⟨R, hR, hRS, hSR⟩ := Measure.exists_isFiniteMeasure_absolutelyContinuousSet hSμ
+  exact hE.exists_isAdmissibleEVar_le_of_absolutelyContinuousSet R hRS hSR
 
 /-- **A dominated null has a minimal complete class of e-variables** [LRR26, Theorem 6.3]. For a
 null dominated by an s-finite measure, the e-variables have a minimal complete class for the

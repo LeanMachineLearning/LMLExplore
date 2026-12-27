@@ -11,7 +11,6 @@ public import LMLExplore.MeasureTheory.Measure.SigmaConvex
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
-import Mathlib.MeasureTheory.Integral.Indicator
 import Mathlib.Topology.Instances.EReal.Lemmas
 import TauCeti.Data.EReal.Operations
 
@@ -55,10 +54,9 @@ when the right side is finite. Let `μ*` be Statlib's reverse information projec
 with `klIntegral Q μ* = maxEPower Q S`; then `Q ≪ μ* ≪ μ`. By the description of the effective
 null of a dominated null through the bipolar theorem
 (`ProbabilityTheory.mem_effectiveSet_iff_rnDeriv_mem_closedSolidConvexHull`), the density
-`q = dμ*/dμ` is in the closed solid convex hull of the densities of `S`. The functions `h` such
-that, for every `t < 1` and `δ > 0`, some member of `𝒞` has a sub-density `p` with
-`Q {p < t * h} ≤ δ` form a convex, solid and closed set that contains the densities of `S`, hence
-`q`.
+`q = dμ*/dμ` is in the closed solid convex hull of the densities of `S`. So, for every `t < 1` and
+`δ > 0`, some member of `𝒞` has a sub-density `p` with `Q {p < t * q} ≤ δ`
+(`MeasureTheory.exists_withDensity_le_of_mem_closedSolidConvexHull`).
 
 Choose such members `m k` with sub-densities `p k` for `t = 1 - ε` and errors `δ k` of sum at most
 `δ`, and mix them with the weights `w k = (1 - ε) * ε ^ k`. The mixture dominates
@@ -92,88 +90,6 @@ open scoped ENNReal NNReal Topology
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ Q : Measure Ω} {S 𝒞 : Set (Measure Ω)}
-
-/-! ### Approximate domination by members of a set of measures -/
-
-/-- The measurable functions `h` that members of `𝒞` dominate approximately under `Q`: for every
-`t < 1` and `δ > 0`, some `m ∈ 𝒞` has a sub-density `p` (`μ.withDensity p ≤ m`) with
-`Q {p < t * h} ≤ δ`. -/
-private def approxDominated (μ Q : Measure Ω) (𝒞 : Set (Measure Ω)) : Set (Ω → ℝ≥0∞) :=
-  {h | Measurable h ∧ ∀ t < 1, ∀ δ ≠ 0, ∃ m ∈ 𝒞, ∃ p : Ω → ℝ≥0∞, Measurable p ∧
-    μ.withDensity p ≤ m ∧ Q {ω | p ω < t * h ω} ≤ δ}
-
-private lemma convex_approxDominated (h𝒞 : Convex ℝ≥0∞ 𝒞) :
-    Convex ℝ≥0∞ (approxDominated μ Q 𝒞) := by
-  rintro h₁ ⟨hh₁, H₁⟩ h₂ ⟨hh₂, H₂⟩ a b ha hb hab
-  refine ⟨(hh₁.const_smul a).add (hh₂.const_smul b), fun t ht δ hδ ↦ ?_⟩
-  obtain ⟨m₁, hm₁, p₁, hp₁, hle₁, hQ₁⟩ := H₁ t ht (δ / 2) (ENNReal.half_pos hδ).ne'
-  obtain ⟨m₂, hm₂, p₂, hp₂, hle₂, hQ₂⟩ := H₂ t ht (δ / 2) (ENNReal.half_pos hδ).ne'
-  refine ⟨a • m₁ + b • m₂, h𝒞 hm₁ hm₂ ha hb hab, a • p₁ + b • p₂,
-    (hp₁.const_smul a).add (hp₂.const_smul b), ?_, ?_⟩
-  · rw [withDensity_add_left (hp₁.const_smul a), withDensity_smul _ hp₁, withDensity_smul _ hp₂]
-    refine Measure.le_iff'.2 fun s ↦ ?_
-    simp only [add_apply, smul_apply, smul_eq_mul]
-    gcongr
-  -- where both members dominate, so does the mixture
-  calc Q {ω | (a • p₁ + b • p₂) ω < t * (a • h₁ + b • h₂) ω}
-      ≤ Q ({ω | p₁ ω < t * h₁ ω} ∪ {ω | p₂ ω < t * h₂ ω}) := by
-        refine measure_mono fun ω hω ↦ ?_
-        by_contra hω'
-        simp only [mem_union, mem_ofPred_eq, not_or, not_lt] at hω hω'
-        refine hω.not_ge ?_
-        simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-        calc t * (a * h₁ ω + b * h₂ ω) = a * (t * h₁ ω) + b * (t * h₂ ω) := by ring
-          _ ≤ a * p₁ ω + b * p₂ ω := by gcongr <;> tauto
-    _ ≤ δ / 2 + δ / 2 := (measure_union_le _ _).trans (add_le_add hQ₁ hQ₂)
-    _ = δ := ENNReal.add_halves δ
-
-private lemma isAESolid_approxDominated : IsAESolid Q (approxDominated μ Q 𝒞) := by
-  rw [isAESolid_iff]
-  rintro h g ⟨-, H⟩ hg hgh
-  refine ⟨hg, fun t ht δ hδ ↦ ?_⟩
-  obtain ⟨m, hm, p, hp, hle, hQ⟩ := H t ht δ hδ
-  refine ⟨m, hm, p, hp, hle, (measure_mono_ae ?_).trans hQ⟩
-  filter_upwards [hgh] with ω hω hlt
-  exact hlt.trans_le (by gcongr)
-
-private lemma isAESeqClosed_approxDominated [IsFiniteMeasure Q] :
-    IsAESeqClosed Q (approxDominated μ Q 𝒞) := by
-  rw [isAESeqClosed_iff]
-  intro f g hf hg hg_top hfg
-  refine ⟨hg, fun t ht δ hδ ↦ ?_⟩
-  obtain ⟨t', htt', ht'⟩ := exists_between ht
-  -- the sets where `t' * f n` is below `t * g` have measures tending to `0`
-  have h_lim : Tendsto (fun n ↦ Q {ω | t' * f n ω < t * g ω}) atTop (𝓝 0) := by
-    have := tendsto_measure_of_ae_tendsto_indicator_of_isFiniteMeasure (μ := Q) atTop (A := ∅)
-      MeasurableSet.empty (fun n ↦ measurableSet_lt ((hf n).1.const_mul t') (hg.const_mul t)) ?_
-    · simpa using this
-    filter_upwards [hfg, hg_top] with ω hω hω_top
-    rcases eq_or_ne (g ω) 0 with h0 | h0
-    · exact Eventually.of_forall fun n ↦ by simp [h0]
-    have hlt : t * g ω < t' * g ω := ENNReal.mul_lt_mul_left h0 hω_top htt'
-    filter_upwards [(ENNReal.Tendsto.const_mul hω (.inr ht'.ne_top)).eventually
-      (lt_mem_nhds hlt)] with n hn
-    simp [hn.not_gt]
-  obtain ⟨n, hn⟩ := (h_lim.eventually (gt_mem_nhds (ENNReal.half_pos hδ))).exists
-  obtain ⟨m, hm, p, hp, hle, hQ⟩ := (hf n).2 t' ht' (δ / 2) (ENNReal.half_pos hδ).ne'
-  refine ⟨m, hm, p, hp, hle, ?_⟩
-  calc Q {ω | p ω < t * g ω}
-      ≤ Q ({ω | p ω < t' * f n ω} ∪ {ω | t' * f n ω < t * g ω}) := by
-        refine measure_mono fun ω hω ↦ ?_
-        by_contra hω'
-        simp only [mem_union, mem_ofPred_eq, not_or, not_lt] at hω hω'
-        exact hω.not_ge (hω'.2.trans hω'.1)
-    _ ≤ δ / 2 + δ / 2 := (measure_union_le _ _).trans (add_le_add hQ hn.le)
-    _ = δ := ENNReal.add_halves δ
-
-/-- The densities of the members of `S` are dominated by themselves. -/
-private lemma rnDeriv_mem_approxDominated (hS𝒞 : S ⊆ 𝒞) {P : Measure Ω} (hP : P ∈ S) :
-    P.rnDeriv μ ∈ approxDominated μ Q 𝒞 := by
-  refine ⟨Measure.measurable_rnDeriv P μ, fun t ht δ _ ↦ ⟨P, hS𝒞 hP, P.rnDeriv μ,
-    Measure.measurable_rnDeriv P μ, Measure.withDensity_rnDeriv_le P μ, ?_⟩⟩
-  have h_empty : {ω | P.rnDeriv μ ω < t * P.rnDeriv μ ω} = ∅ :=
-    eq_empty_of_forall_notMem fun ω hω ↦ (not_lt.2 (mul_le_of_le_one_left' ht.le)) hω
-  simp [h_empty]
 
 /-! ### The mixture -/
 
@@ -232,22 +148,25 @@ private lemma log_inv_mixtureFactor_le {G : ℕ → Set Ω} {ε : ℝ≥0∞} (h
         simp
     _ ≤ _ := by gcongr
 
-/-- **The mixture of [EVR26, Note 48, Lemma 1].** If `q` is approximately dominated by members of
-a σ-convex set `𝒞`, then for `ε ∈ (0, 1)` and `δ ∈ (0, ∞)` some `m ∈ 𝒞` has largest e-power at
-most that of `μ.withDensity q` plus `log ((1 - ε) ^ 2)⁻¹ + log ε⁻¹ * δ`. -/
+/-- **The mixture of [EVR26, Note 48, Lemma 1].** Let `𝒞` be a σ-convex set of measures, `Q` a
+probability measure absolutely continuous with respect to `μ`, and `q` a measurable function in
+the closed solid convex hull of the densities of the members of `𝒞`. For `ε ∈ (0, 1)` and
+`δ ∈ (0, ∞)`, some `m ∈ 𝒞` has largest e-power at most that of `μ.withDensity q` plus
+`log ((1 - ε) ^ 2)⁻¹ + log ε⁻¹ * δ`. -/
 private lemma exists_maxEPower_singleton_le [IsProbabilityMeasure Q] (h𝒞 : IsSigmaConvex 𝒞)
-    {q : Ω → ℝ≥0∞} (hq : q ∈ approxDominated μ Q 𝒞) {ε δ : ℝ≥0∞} (hε0 : ε ≠ 0) (hε1 : ε < 1)
-    (hδ0 : δ ≠ 0) (hδ : δ ≠ ∞) :
+    (hQμ : Q ≪ μ) {q : Ω → ℝ≥0∞} (hq_meas : Measurable q)
+    (hq : q ∈ closedSolidConvexHull μ ((fun m ↦ m.rnDeriv μ) '' 𝒞)) {ε δ : ℝ≥0∞} (hε0 : ε ≠ 0)
+    (hε1 : ε < 1) (hδ0 : δ ≠ 0) (hδ : δ ≠ ∞) :
     ∃ m ∈ 𝒞, maxEPower Q {m} ≤ maxEPower Q {μ.withDensity q} +
       (((ENNReal.log ((1 - ε) ^ 2)⁻¹).toENNReal + (ENNReal.log ε⁻¹).toENNReal * δ : ℝ≥0∞) :
         EReal) := by
-  obtain ⟨hq_meas, H⟩ := hq
   have h1ε : 1 - ε ≠ 0 := (tsub_pos_of_lt hε1).ne'
   have h1ε_lt : 1 - ε < 1 := ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero hε0
   -- members `m k` with sub-densities `p k` that dominate `(1 - ε) * q` outside sets of
   -- measures `δs k`, of sum at most `δ`, mixed with the weights `w k = (1 - ε) * ε ^ k`
   obtain ⟨δs, hδs0, hδs⟩ := ENNReal.exists_pos_sum_of_countable' hδ0 ℕ
-  choose m hm p hp hle hQ using fun k ↦ H (1 - ε) h1ε_lt (δs k) (hδs0 k).ne'
+  choose m hm p hp hle hQ using fun k ↦
+    exists_withDensity_le_of_mem_closedSolidConvexHull hQμ h𝒞.convex hq h1ε_lt (hδs0 k).ne'
   set w : ℕ → ℝ≥0∞ := fun k ↦ (1 - ε) * ε ^ k with hw_def
   have hw : ∑' k, w k = 1 := by
     rw [ENNReal.tsum_mul_left, ENNReal.tsum_geometric,
@@ -389,21 +308,19 @@ theorem maxEPower_eq_iInf_klIntegral_of_isSigmaConvex [IsProbabilityMeasure Q] [
   have hS_fin : ∀ P ∈ S, SFinite P := fun P hP ↦
     have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
     inferInstance
-  -- the density of `μ'` is in the closed solid convex hull of the densities of `S`, hence it is
-  -- approximately dominated by members of `𝒞`
-  have hq := ((mem_effectiveSet_iff_rnDeriv_mem_closedSolidConvexHull hne hSμ hS_fin).1 hμ').2
-  have hqD : μ'.rnDeriv μ ∈ approxDominated μ Q 𝒞 :=
-    closedSolidConvexHull_subset
-      (forall_mem_image.2 fun P hP ↦ rnDeriv_mem_approxDominated hS𝒞 hP)
-      (convex_approxDominated h𝒞.convex) (isAESolid_approxDominated.mono_ac hQμ)
-      (isAESeqClosed_approxDominated.mono_ac hQμ) hq
+  -- the density of `μ'` is in the closed solid convex hull of the densities of `S`, hence in that
+  -- of the densities of `𝒞`
+  have hq : μ'.rnDeriv μ ∈ closedSolidConvexHull μ ((fun m ↦ m.rnDeriv μ) '' 𝒞) :=
+    closedSolidConvexHull_mono (image_mono hS𝒞)
+      ((mem_effectiveSet_iff_rnDeriv_mem_closedSolidConvexHull hne hSμ hS_fin).1 hμ').2
   have hμ'_eq : μ.withDensity (μ'.rnDeriv μ) = μ' := Measure.withDensity_rnDeriv_eq _ _ hμ'μ
   -- the bound of the mixture, for all `ε` and `δ`
   have key {ε δ : ℝ≥0∞} (hε0 : ε ≠ 0) (hε1 : ε < 1) (hδ0 : δ ≠ 0) (hδ : δ ≠ ∞) :
       ⨅ m ∈ 𝒞, klIntegral Q m ≤ maxEPower Q S +
         (((ENNReal.log ((1 - ε) ^ 2)⁻¹).toENNReal + (ENNReal.log ε⁻¹).toENNReal * δ : ℝ≥0∞) :
           EReal) := by
-    obtain ⟨m, hm, hle⟩ := exists_maxEPower_singleton_le h𝒞 hqD hε0 hε1 hδ0 hδ
+    obtain ⟨m, hm, hle⟩ := exists_maxEPower_singleton_le h𝒞 hQμ
+      (Measure.measurable_rnDeriv μ' μ) hq hε0 hε1 hδ0 hδ
     rw [hμ'_eq, maxEPower_singleton hμ'_le, ← h_eq,
       maxEPower_singleton (measure_univ_le_one_of_mem_effectiveSet hS (h𝒞S hm))] at hle
     exact (iInf₂_le m hm).trans hle

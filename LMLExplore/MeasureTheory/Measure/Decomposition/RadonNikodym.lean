@@ -63,6 +63,9 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
   `ν.rnDeriv ξ ≤ f` `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
 * `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for a σ-finite `ν` and
   `μ ≤ ν.withDensity f`, `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
+* `MeasureTheory.Measure.le_rnDeriv_of_withDensity_le`: for a σ-finite `ν` and a measurable `f`
+  with `ν.withDensity f ≤ μ`, where `μ` has a Lebesgue decomposition with respect to `ν`, `f` is
+  `ν`-a.e. at most `μ.rnDeriv ν`.
 * `MeasureTheory.Measure.exists_measure_sdiff_le_restrict_eq_withDensity`: for `μ` with a
   Lebesgue decomposition with respect to `ν` and a measurable set `A` with `μ A ≤ 1`, if the
   measurable subsets of `A` of `ν`-measure at most `θ` have `μ`-measure at most `η`, then `μ` has a
@@ -238,6 +241,27 @@ theorem rnDeriv_le_of_le_withDensity [SigmaFinite ν] {f : α → ℝ≥0∞} (h
     μ.rnDeriv ν ≤ᵐ[ν] f :=
   ae_le_of_forall_setLIntegral_le_of_sigmaFinite (μ.measurable_rnDeriv ν) fun s hs _ ↦
     (setLIntegral_rnDeriv_le s).trans ((h s).trans_eq (withDensity_apply _ hs))
+
+/-- If the measure of density `f` with respect to a σ-finite measure `ν` is at most `μ`, then `f`
+is `ν`-almost everywhere at most the density of `μ`. The measure `μ` need not be absolutely
+continuous with respect to `ν`. -/
+theorem le_rnDeriv_of_withDensity_le [μ.HaveLebesgueDecomposition ν] [SigmaFinite ν]
+    {f : α → ℝ≥0∞} (hf : Measurable f) (h : ν.withDensity f ≤ μ) : f ≤ᵐ[ν] μ.rnDeriv ν := by
+  refine ae_le_of_forall_setLIntegral_le_of_sigmaFinite hf fun s hs _ ↦ ?_
+  -- `ν` is carried by a set `t` that is null for the singular part of `μ`
+  have hμν := mutuallySingular_singularPart μ ν
+  set t := hμν.nullSet
+  have ht : MeasurableSet t := hμν.measurableSet_nullSet
+  have h_eq (g : α → ℝ≥0∞) : ∫⁻ x in s, g x ∂ν = ν.withDensity g (s ∩ t) := by
+    rw [withDensity_apply _ (hs.inter ht)]
+    exact (setLIntegral_congr
+      (inter_ae_eq_left_of_ae_eq_univ (ae_eq_univ.2 hμν.measure_compl_nullSet))).symm
+  rw [h_eq, h_eq]
+  calc ν.withDensity f (s ∩ t) ≤ μ (s ∩ t) := h _
+    _ = μ.singularPart ν (s ∩ t) + ν.withDensity (μ.rnDeriv ν) (s ∩ t) := by
+        rw [← add_apply, ← μ.haveLebesgueDecomposition_add ν]
+    _ = ν.withDensity (μ.rnDeriv ν) (s ∩ t) := by
+        rw [measure_mono_null Set.inter_subset_right hμν.measure_nullSet, zero_add]
 
 /-- **Small sets and bounded densities.** Let `μ` be a measure with a Lebesgue decomposition with
 respect to `ν` and let `A` be a measurable set with `μ A ≤ 1`. If every measurable subset of `A` of
