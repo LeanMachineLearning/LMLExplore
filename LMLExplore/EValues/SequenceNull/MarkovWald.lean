@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
+public import LMLExplore.EValues.SequenceNull.LogGrowth
 public import LMLExplore.Probability.MarkovChain.HittingTime
 public import Statlib.Divergence.KullbackLeibler.CondKL
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
@@ -14,6 +15,7 @@ import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.MarkovChain
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.Stopping
+import TauCeti.Data.EReal.Operations
 
 /-!
 # The Wald inequality for nulls that contain Markov laws
@@ -34,9 +36,11 @@ It applies to the value of an e-process at a stopping time that is almost surely
 On a countably generated space, for every `η`, the last term is the mean under `Q` of the sum of the
 `KL(η (X n) ‖ κ (X n))` over the `n < τ - 1`, that is, over the transitions observed before `τ`.
 
-If the null contains the Markov laws of the kernels `κ i` with the initial law of `Q`, and
-`d = ⨅ i, D(η ‖ κ i)`, then every sequential test of level `α < 1` satisfies
-`log (1/α) / d + 1 ≤ E_Q[τ] + H`.
+Let the null contain the Markov laws of the kernels `κ i` with the initial law of `Q`, and let
+`d = ⨅ i, D(η ‖ κ i)`. Then every sequential test of level `α < 1` satisfies
+`log (1/α) / d + 1 ≤ E_Q[τ] + H`. The largest expected logarithm `a n` of an e-variable of the first
+`n` letters (`ProbabilityTheory.seqLogGrowth`) satisfies `a (n + 1) ≤ d (n + H)`, and
+`a (n + 1) ≤ d n` if the initial law is the invariant one.
 
 ## Main statements
 
@@ -48,6 +52,9 @@ If the null contains the Markov laws of the kernels `κ i` with the initial law 
   inequality for the value of an e-process at a stopping time.
 * `ProbabilityTheory.toENNReal_log_inv_div_iInf_condKL_add_one_le`: the lower bound on the expected
   number of observations of a sequential test.
+* `ProbabilityTheory.seqLogGrowth_succ_markovChainLaw_le`,
+  `ProbabilityTheory.seqLogGrowth_succ_markovChainLaw_le_of_invariant`: the upper bounds on the
+  largest expected logarithm for the first `n + 1` letters.
 
 ## Implementation notes
 
@@ -106,6 +113,21 @@ theorem eintegral_log_le_klDiv_add_lintegral_occupation [MeasurableSpace.Countab
   rw [← klDiv_trim_stoppingTime_markovChainLaw ν μ η κ hσ]
   exact eintegral_log_le_klDiv_trim hσ.measurableSpace_le
     (hY.mono (hτ.measurableSpace_le_sub_one Filtration.piLT_add_one) le_rfl) hYμ
+
+/-- **The evidence of the first letters, for an invariant initial law.** On a countably generated
+space, let `π` be an invariant probability measure of the Markov kernel `η`, and let the null `N`
+contain the laws of the Markov chains with initial law `π` and kernels `κ i`, for a nonempty family.
+Under the law of the chain `(π, η)`, the largest expected logarithm of an e-variable of the first
+`n + 1` letters is at most `(⨅ i, condKL η (κ i) π) * n`. -/
+theorem seqLogGrowth_succ_markovChainLaw_le_of_invariant [MeasurableSpace.CountablyGenerated A]
+    [IsProbabilityMeasure π] {ι : Type*} [Nonempty ι] {κ : ι → Kernel A A}
+    [∀ i, IsMarkovKernel (κ i)] (hπ : η.Invariant π) (hN : ∀ i, markovChainLaw π (κ i) ∈ N)
+    (n : ℕ) :
+    seqLogGrowth Filtration.piLT (markovChainLaw π η) N (n + 1) ≤
+      (((⨅ i, condKL η (κ i) π) * n : ℝ≥0∞) : EReal) := by
+  rw [ENNReal.iInf_mul (by simp), EReal.coe_ennreal_iInf]
+  refine le_iInf fun i ↦ (seqLogGrowth_piLT_le_klDiv_map (hN i) (n + 1)).trans_eq ?_
+  rw [klDiv_map_initSeg_succ_markovChainLaw_of_invariant hπ, klDiv_self, zero_add, mul_comm]
 
 /-! ### Irreducible alternatives -/
 
@@ -215,5 +237,23 @@ theorem toENNReal_log_inv_div_iInf_condKL_add_one_le {ι : Type*} [Nonempty ι] 
     rw [ENNReal.iInf_mul (by simp [ht])]
     exact le_iInf hle
   _ = m + η.maxMeanHittingTime := by rw [add_right_comm, tsub_add_cancel_of_le hm1]
+
+/-- **The evidence of the first letters, for an irreducible Markov alternative.** On a countable
+space with measurable singletons, let `η` be an irreducible Markov kernel with invariant probability
+measure `π` and largest mean hitting time `H < ∞`, for instance on a finite space, and `ν` a
+probability measure. Let the null `N` contain the laws of the Markov chains with initial law `ν` and
+kernels `κ i`, for a nonempty family. Under the law of the chain `(ν, η)`, the largest expected
+logarithm of an e-variable of the first `n + 1` letters is at most
+`(⨅ i, condKL η (κ i) π) * (n + H)`. -/
+theorem seqLogGrowth_succ_markovChainLaw_le {ι : Type*} [Nonempty ι] {κ : ι → Kernel A A}
+    [∀ i, IsMarkovKernel (κ i)] (hπ : η.Invariant π) (hH : η.maxMeanHittingTime ≠ ∞)
+    (hN : ∀ i, markovChainLaw ν (κ i) ∈ N) (n : ℕ) :
+    seqLogGrowth Filtration.piLT (markovChainLaw ν η) N (n + 1) ≤
+      (((⨅ i, condKL η (κ i) π) * (n + η.maxMeanHittingTime) : ℝ≥0∞) : EReal) := by
+  rw [ENNReal.iInf_mul (by simp [hH]), EReal.coe_ennreal_iInf]
+  refine le_iInf fun i ↦ (seqLogGrowth_piLT_le_klDiv_map (hN i) (n + 1)).trans ?_
+  have h := klDiv_map_initSeg_succ_markovChainLaw_le (ν := ν) (μ := ν) (κ := κ i) hπ n
+  rw [klDiv_self, zero_add] at h
+  exact EReal.coe_ennreal_le_coe_ennreal_iff.2 h
 
 end ProbabilityTheory
