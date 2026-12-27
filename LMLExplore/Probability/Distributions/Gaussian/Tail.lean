@@ -32,6 +32,8 @@ the expected number of rounds at which an optimal arm is underestimated [LS, Exe
   `P(Z ≥ t) ≤ φ(t) / t`.
 * `LMLExplore.gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one`: the lower
   bound `φ(t) / (1 + t) ≤ P(Z ≥ t)` for `t ≥ 0`.
+* `LMLExplore.eventually_exp_neg_mul_sq_lt_measureReal_Ioi_gaussianReal`: for `a > 1 / (2 v)` and
+  `X ~ N(m, v)`, `exp (-a u²) < P(X > u)` for every large enough `u`.
 * `LMLExplore.measureReal_Ici_gaussianReal_zero_one_le_exp`: `P(Z ≥ t) ≤ exp (-t² / 2) / 2` for
   `t ≥ 0`.
 * `LMLExplore.measureReal_Ici_gaussianReal_le_exp`: the Chernoff bound
@@ -57,6 +59,10 @@ helpers are adapted from the LMLPapers project (Rémy Degenne),
 integration argument with the antiderivative `-φ(x) / (1 + x)`. The Chernoff bound
 `measureReal_Ici_gaussianReal_le_exp` is Mathlib's sub-Gaussian tail bound
 `HasSubgaussianMGF.measure_ge_le` applied to the Gaussian distribution.
+
+`eventually_exp_neg_mul_sq_lt_measureReal_Ioi_gaussianReal` is adapted from
+`EValuesResearch/ForLMLExplore/Probability/Independence/IteratedLogarithm.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -239,6 +245,45 @@ lemma gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one {t : 
   rw [measureReal_Ici_gaussianReal 0 one_ne_zero, ← h_eq]
   exact setIntegral_mono_on hint (integrable_gaussianPDFReal 0 1).integrableOn measurableSet_Ioi
     hle
+
+/-- **The Gaussian tail decays no faster than its Chernoff bound, on the exponential scale**: for a
+nonzero variance `v` and `a > 1 / (2 v)`, `exp (-a u²) < P(X > u)` for `X ~ N(m, v)` and every large
+enough `u`. -/
+lemma eventually_exp_neg_mul_sq_lt_measureReal_Ioi_gaussianReal (m : ℝ) {v : ℝ≥0} (hv : v ≠ 0)
+    {a : ℝ} (ha : 1 / (2 * v) < a) :
+    ∀ᶠ u in atTop, exp (-(a * u ^ 2)) < (gaussianReal m v).real (Ioi u) := by
+  have hs : 0 < √(v : ℝ) := by positivity
+  have hs2 : √(v : ℝ) ^ 2 = v := sq_sqrt v.coe_nonneg
+  have := nullSingletonClass_gaussianReal (μ := 0) one_ne_zero
+  -- with `t = (u - m) / √v`, the exponent `a u² - t² / 2 - t` tends to infinity
+  have hquad : Tendsto (fun u ↦ u * ((a - 1 / (2 * v)) * u + (m / v - 1 / √v)) +
+      (m / √v - m ^ 2 / (2 * v))) atTop atTop :=
+    tendsto_atTop_add_const_right _ _ <| tendsto_id.atTop_mul_atTop₀ <|
+      tendsto_atTop_add_const_right _ _ <| tendsto_id.const_mul_atTop (sub_pos.2 ha)
+  filter_upwards [hquad.eventually_gt_atTop (log √(2 * π)), eventually_ge_atTop m] with u hu hmu
+  set t := (u - m) / √(v : ℝ) with ht
+  have ht0 : 0 ≤ t := div_nonneg (sub_nonneg.2 hmu) hs.le
+  have hu' : log √(2 * π) < a * u ^ 2 - t ^ 2 / 2 - t := by
+    refine hu.trans_eq ?_
+    rw [ht, div_pow, hs2]
+    field_simp
+    ring
+  calc exp (-(a * u ^ 2)) < exp (-log √(2 * π) - t ^ 2 / 2 - t) := exp_lt_exp.2 (by linarith)
+    _ = (exp (log √(2 * π)))⁻¹ * exp (-(t ^ 2 / 2)) / exp t := by
+        rw [← exp_neg, ← exp_add, ← exp_sub, sub_eq_add_neg (-log _)]
+    _ = gaussianPDFReal 0 1 t / exp t := by
+        rw [exp_log (by positivity), TauCeti.Probability.gaussianPDFReal_zero_one]
+    _ ≤ gaussianPDFReal 0 1 t / (1 + t) := by
+        gcongr
+        · exact gaussianPDFReal_nonneg 0 1 t
+        · linarith [add_one_le_exp t]
+    _ ≤ (gaussianReal 0 1).real (Ici t) :=
+        gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one ht0
+    _ = (gaussianReal m v).real (Ioi u) := by
+        rw [← measureReal_congr Ioi_ae_eq_Ici,
+          TauCeti.Probability.measureReal_Ioi_gaussianReal_eq_cdf m hv,
+          TauCeti.Probability.measureReal_Ioi_gaussianReal_eq_cdf 0 one_ne_zero]
+        simp [ht, ← neg_div]
 
 /-- `φ x ≤ exp (-t² / 2) φ_t x` for `0 ≤ t ≤ x`, where `φ = gaussianPDFReal 0 1` and
 `φ_t = gaussianPDFReal t 1` is the density of `N(t, 1)`. -/

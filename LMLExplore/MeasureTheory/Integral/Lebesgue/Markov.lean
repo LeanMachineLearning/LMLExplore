@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
+public import Mathlib.MeasureTheory.Function.StronglyMeasurable.AEStronglyMeasurable
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Markov
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 
@@ -19,8 +20,10 @@ number of events that occur (`MeasureTheory.measure_lt_card_filter_le` of Tau Ce
 of them occur with probability at most `#S * η / m`. In the same way, a count `U` whose integral,
 scaled by `d > 0`, is at most `C` reaches `K` with probability at most `C / (d K)`. A function
 nonincreasing on `[a, b]` is at least `f u` on `[a, u]`, so `(u - a) f u` is at most its integral
-over `[a, b]`. A function whose negative power `f ^ p`, `p < 0`, has a finite integral is almost
-everywhere finite in that power, hence almost everywhere nonzero.
+over `[a, b]`. If the mean of `‖f i‖` tends to `0` along a filter, the functions `f i` converge to
+`0` in probability, also when they are defined on different spaces. A function whose negative power
+`f ^ p`, `p < 0`, has a finite integral is almost everywhere finite in that power, hence almost
+everywhere nonzero.
 
 ## Main statements
 
@@ -29,6 +32,8 @@ everywhere finite in that power, hence almost everywhere nonzero.
   at most `c η`.
 * `MeasureTheory.measure_natCast_le_le_of_mul_lintegral_le`: if `d ∫⁻ U ≤ C` and `C ≤ d K ε`
   with `0 < d`, then `U` is at least `K` with probability at most `ε`.
+* `MeasureTheory.tendsto_measure_le_norm_of_tendsto_lintegral_enorm`: convergence in mean to `0`
+  implies convergence in probability to `0`, for functions on spaces that change along a filter.
 * `MeasureTheory.ae_ne_zero_of_lintegral_rpow_ne_top`: for `p < 0`, a function `f` with
   `∫⁻ f ^ p < ∞` is almost everywhere nonzero.
 * `AntitoneOn.ofReal_sub_mul_le_setLIntegral_Icc`: a function nonincreasing on `[a, b]` satisfies
@@ -38,8 +43,8 @@ everywhere finite in that power, hence almost everywhere nonzero.
 
 public section
 
-open Finset
-open scoped ENNReal NNReal
+open Filter Finset
+open scoped ENNReal NNReal Topology
 
 namespace MeasureTheory
 
@@ -87,6 +92,24 @@ lemma measure_natCast_le_le_of_mul_lintegral_le {U : Ω → ℝ≥0∞} (hU : AE
     _ = x * ε := by
         rw [ENNReal.ofReal_mul (mul_nonneg hd.le (Nat.cast_nonneg _)),
           ENNReal.ofReal_mul hd.le, ENNReal.ofReal_natCast, ENNReal.ofReal_coe_nnreal]
+
+/-- **Convergence in mean implies convergence in probability**, for functions `f i` defined on
+spaces that may depend on `i`, such as a triangular array: if `∫⁻ ‖f i‖ₑ` tends to `0`, the measure
+of `{δ ≤ ‖f i‖}` tends to `0` for every `δ > 0`. On a single space, this is Mathlib's
+`MeasureTheory.tendstoInMeasure_of_tendsto_eLpNorm` for the limit `0` and the exponent `1`. -/
+lemma tendsto_measure_le_norm_of_tendsto_lintegral_enorm {E : Type*} {l : Filter ι}
+    {α : ι → Type*} {mα : ∀ i, MeasurableSpace (α i)} {μ : ∀ i, Measure (α i)}
+    [SeminormedAddCommGroup E]
+    {f : ∀ i, α i → E} (hf : ∀ i, AEStronglyMeasurable (f i) (μ i))
+    (h : Tendsto (fun i ↦ ∫⁻ x, ‖f i x‖ₑ ∂(μ i)) l (𝓝 0)) {δ : ℝ} (hδ : 0 < δ) :
+    Tendsto (fun i ↦ μ i {x | δ ≤ ‖f i x‖}) l (𝓝 0) := by
+  have hδ' : ENNReal.ofReal δ ≠ 0 := (ENNReal.ofReal_pos.2 hδ).ne'
+  have h0 := ENNReal.Tendsto.div_const h (.inr hδ')
+  rw [ENNReal.zero_div] at h0
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h0 (fun _ ↦ zero_le)
+    fun i ↦ ?_
+  simpa only [← ofReal_norm, ENNReal.ofReal_le_ofReal_iff (norm_nonneg _)] using
+    meas_ge_le_lintegral_div (hf i).eNorm hδ' ENNReal.ofReal_ne_top
 
 /-- For `p < 0`, a function `f` whose power `f ^ p` has a finite integral is almost everywhere
 nonzero. -/

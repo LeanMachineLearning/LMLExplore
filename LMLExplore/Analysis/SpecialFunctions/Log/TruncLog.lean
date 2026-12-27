@@ -9,6 +9,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Real
 public import Mathlib.MeasureTheory.Integral.IntegrableOn
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.Data.EReal.Basic
 import Mathlib.Data.EReal.BigOperators
 
 /-!
@@ -83,9 +84,8 @@ lemma truncLog_le {c : ℝ} {x : ℝ≥0∞} (h0 : x ≠ 0) : truncLog c x ≤ c
 
 /-- The truncated logarithm of a nonzero `x`, as an extended real, is `min (log x) c`. -/
 lemma coe_truncLog {c : ℝ} {x : ℝ≥0∞} (h0 : x ≠ 0) :
-    (truncLog c x : EReal) = min (ENNReal.log x) c := by
-  refine EReal.coe_toReal (ne_top_of_le_ne_top (EReal.coe_ne_top c) (min_le_right _ _)) ?_
-  simp [h0, EReal.coe_ne_bot]
+    (truncLog c x : EReal) = min (ENNReal.log x) c :=
+  EReal.coe_toReal_min_coe (by simpa using h0) c
 
 /-- The truncated logarithm of `x` is at most `|c|` plus the negative part of `log x` in absolute
 value. -/

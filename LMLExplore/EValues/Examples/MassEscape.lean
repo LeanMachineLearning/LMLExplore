@@ -178,11 +178,9 @@ theorem isAdmissibleEVar_indicator_massEscapeConstraint :
     simpa [ENNReal.coe_div] using h
   have hE : IsEVar (({0} : Set ℕ).indicator fun _ ↦ 4)
       (constraintNull (range massEscapeConstraint)) := by
-    refine ⟨measurable_from_nat, fun μ hμ ↦ ?_⟩
-    rw [constraintNull_range_massEscapeConstraint] at hμ
-    rw [lintegral_indicator_const (measurableSet_singleton 0)]
-    calc (4 : ℝ≥0∞) * μ {0} ≤ 4 * (1 / 4) := by gcongr; exact hμ.2
-      _ = 1 := ENNReal.mul_div_cancel (by norm_num) (by norm_num)
+    rw [isEVar_indicator_const_iff (measurableSet_singleton 0),
+      constraintNull_range_massEscapeConstraint]
+    exact fun μ hμ ↦ by simpa using hμ.2
   refine isAdmissibleEVar_iff_forall_le.2 ⟨hE, fun E hE' hle ↦ .of_forall fun x ↦ ?_⟩
   have h0 : 4 ≤ E 0 := by simpa using hle 0
   -- `E 0 ≤ 4`, from the law with `y = 1`
