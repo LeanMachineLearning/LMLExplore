@@ -50,6 +50,8 @@ sources of data, each along its own filtration.
 
 ## Main statements
 
+* `MeasureTheory.Filtration.measurableSet_disjointed`: for events `s k` known at nondecreasing
+  times `t k`, the event that `s k` is the first of them to occur is known at the time `t k`.
 * `MeasureTheory.Filtration.measurable_naturalLT`: for `j < i`, `u j` is measurable for
   `naturalLT u hu i`.
 * `MeasureTheory.Filtration.indep_naturalLT`: if the `u i` are independent, `u i` is independent
@@ -140,6 +142,15 @@ def indexComap {κ : Type*} [Preorder κ] (ℱ : Filtration ι mΩ) {f : κ → 
 lemma indexComap_apply {κ : Type*} [Preorder κ] (ℱ : Filtration ι mΩ) {f : κ → ι}
     (hf : Monotone f) (i : κ) : ℱ.indexComap hf i = ℱ (f i) :=
   (rfl)
+
+/-- For events `s k` known at nondecreasing times `t k` of a filtration, the event `disjointed s k`
+that `s k` occurs and no `s j` with `j < k` does is known at the time `t k`. -/
+lemma measurableSet_disjointed {κ : Type*} [Preorder κ] [LocallyFiniteOrderBot κ]
+    (ℱ : Filtration ι mΩ) {t : κ → ι} (ht : Monotone t) {s : κ → Set Ω}
+    (hs : ∀ k, MeasurableSet[ℱ (t k)] (s k)) (k : κ) : MeasurableSet[ℱ (t k)] (disjointed s k) := by
+  rw [disjointed_apply, Finset.sup_set_eq_biUnion]
+  exact (hs k).diff (Finset.measurableSet_biUnion _ fun j hj ↦
+    ℱ.mono (ht (Finset.mem_Iio.1 hj).le) _ (hs j))
 
 section Prod
 
