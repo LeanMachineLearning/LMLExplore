@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Moments.Variance
+public import Mathlib.Probability.ProductMeasure
 public import TauCeti.Probability.Process.EmpiricalMeasure
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.Nat.Sqrt
@@ -19,8 +20,10 @@ import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
+import LeanMachineLearning.ForMathlib.Probability.HasLaw
 import Mathlib.Analysis.PSeries
 import Mathlib.MeasureTheory.Integral.Pi
+import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.MeasureTheory.Integral.Lebesgue.Subsequence
 import TauCeti.Probability.PopulationSampling.Finite
 
@@ -73,7 +76,9 @@ of the terms of the sample.
   the V-statistics of samples whose sizes have summable inverses.
 * `TauCeti.Probability.ae_tendsto_integral_pi_empiricalMeasure`: the strong law of large numbers for
   the V-statistics of a bounded function, along the first terms of an i.i.d. sequence.
-* `TauCeti.Probability.ae_tendsto_measureReal_pi_empiricalMeasure`: the case of a set of tuples.
+* `TauCeti.Probability.ae_tendsto_measureReal_pi_empiricalMeasure`: the case of a set of tuples, and
+  `TauCeti.Probability.ae_tendsto_measure_pi_empiricalMeasure_infinitePi`: its form in `ℝ≥0∞` for
+  the coordinates of the product of countably many copies of `Q`.
 * `TauCeti.Probability.pi_empiricalMeasureOfFintype_le_pi_sum_smul_add`: the comparison of the
   products of the empirical measure and of a mixture of laws near the points of the population, and
   `TauCeti.Probability.liminf_pi_empiricalMeasureOfFintype_le_liminf_pi_sum_smul`: its limit for
@@ -537,6 +542,20 @@ theorem ae_tendsto_measureReal_pi_empiricalMeasure {X : ℕ → Ω → α} (hX :
   simpa only [integral_indicator_one hA] using ae_tendsto_integral_pi_empiricalMeasure hX hXQ
     (H := A.indicator (1 : (ι → α) → ℝ)) (stronglyMeasurable_one.indicator hA) (C := 1)
     fun x ↦ (norm_indicator_le_norm_self _ _).trans (by simp)
+
+/-- **Products of the empirical measures of a sequence drawn from an infinite product.** Let `Q` be
+a probability measure and `A` a measurable set of `n`-tuples. For almost every sequence `x` under
+the product of the copies of `Q` indexed by `ℕ`, the mass of `A` under the `n`-th power of the
+empirical measure of the first terms of `x` tends to its mass under `Q ^ n`. -/
+theorem ae_tendsto_measure_pi_empiricalMeasure_infinitePi [IsProbabilityMeasure Q]
+    {A : Set (ι → α)} (hA : MeasurableSet A) :
+    ∀ᵐ x ∂Measure.infinitePi (fun _ : ℕ ↦ Q), Tendsto (fun n ↦
+      Measure.pi (fun _ : ι ↦ (empiricalMeasure x n : Measure α)) A) atTop
+        (𝓝 (Measure.pi (fun _ : ι ↦ Q) A)) :=
+  (ae_tendsto_measureReal_pi_empiricalMeasure
+    (iIndepFun_infinitePi (X := fun _ x ↦ x) fun _ ↦ measurable_id)
+    (hasLaw_eval_infinitePi fun _ ↦ Q) hA).mono fun _ hx ↦
+      (ENNReal.tendsto_toReal_iff (by finiteness) (by finiteness)).1 hx
 
 end Limits
 

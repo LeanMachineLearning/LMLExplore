@@ -15,7 +15,6 @@ import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.Probability.Process.EmpiricalMeasure
 import LMLExplore.Probability.Process.SmoothEmpiricalMeasure
-import LeanMachineLearning.ForMathlib.Probability.HasLaw
 
 /-!
 # No sequence of partitions of blocks gives the bipolar rate for every null
@@ -67,7 +66,7 @@ laws that converge to `Q` in total variation, and the bipolar rate is `0`.
 
 The empirical measures are those of the first terms of a sample of law `Q`, and almost every sample
 has the required property. The convergence is the strong law of large numbers for V-statistics
-(`TauCeti.Probability.ae_tendsto_measureReal_pi_empiricalMeasure`), and the laws with smooth
+(`TauCeti.Probability.ae_tendsto_measure_pi_empiricalMeasure_infinitePi`), and the laws with smooth
 densities are those of `ProbabilityTheory.exists_seq_contDiff_tendsto_measure_pi_withDensity`.
 
 The statements are adapted from `EValuesResearch/Results/ExplicitEProcesses/Blocks.lean` in
@@ -156,11 +155,10 @@ theorem exists_countable_null_forall_iInf_klDiv_map_eq_zero [IsProbabilityMeasur
       bipolarRate Q S = ⊤ := by
   -- the partitions converge along almost every sample of independent observations of law `Q`
   have h : ∀ᵐ x ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ i (s : {s : Set (ι i) // MeasurableSet s}),
-      Tendsto (fun N ↦ (Measure.pi fun _ ↦ (empiricalMeasure x N : Measure 𝓧)).real (f i ⁻¹' s))
-        atTop (𝓝 ((Measure.pi fun _ ↦ Q).real (f i ⁻¹' s))) :=
-    ae_all_iff.2 fun i ↦ ae_all_iff.2 fun s ↦ ae_tendsto_measureReal_pi_empiricalMeasure
-      (iIndepFun_infinitePi (X := fun _ x ↦ x) fun _ ↦ measurable_id)
-      (hasLaw_eval_infinitePi fun _ ↦ Q) (hf i s.property)
+      Tendsto (fun N ↦ Measure.pi (fun _ ↦ (empiricalMeasure x N : Measure 𝓧)) (f i ⁻¹' s))
+        atTop (𝓝 (Measure.pi (fun _ ↦ Q) (f i ⁻¹' s))) :=
+    ae_all_iff.2 fun i ↦ ae_all_iff.2 fun s ↦
+      ae_tendsto_measure_pi_empiricalMeasure_infinitePi (hf i s.property)
   obtain ⟨x, hx⟩ := h.exists
   -- a measurable set that contains the terms of the sample, with the outer measure of their set
   have hA : MeasurableSet (toMeasurable Q (range x)) := measurableSet_toMeasurable _ _
@@ -173,8 +171,7 @@ theorem exists_countable_null_forall_iInf_klDiv_map_eq_zero [IsProbabilityMeasur
   refine ⟨_, countable_range _, forall_mem_range.2 fun N ↦ ⟨x, N, rfl⟩, fun i ↦ ?_,
     ⟨_, hA, hS.1⟩, hS.2⟩
   rw [iInf_range]
-  exact iInf_klDiv_map_eq_zero (hf i) fun s hs ↦
-    (ENNReal.tendsto_toReal_iff (by finiteness) (by finiteness)).1 (hx i ⟨s, hs⟩)
+  exact iInf_klDiv_map_eq_zero (hf i) fun s hs ↦ hx i ⟨s, hs⟩
 
 end General
 

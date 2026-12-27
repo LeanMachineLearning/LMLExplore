@@ -14,7 +14,6 @@ import LMLExplore.Analysis.Calculus.BumpFunction.Normed
 import LMLExplore.MeasureTheory.Covering.Besicovitch
 import LMLExplore.Probability.Process.EmpiricalMeasure
 import LMLExplore.Probability.ProductMeasure
-import LeanMachineLearning.ForMathlib.Probability.HasLaw
 import Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension
 import Mathlib.MeasureTheory.Covering.BesicovitchVectorSpace
 import Mathlib.MeasureTheory.Measure.Portmanteau
@@ -44,13 +43,13 @@ observation. The open set `O` depends on the sets `A i`.
 
 Let `x` be an i.i.d. sample of law `Q`. The powers of the empirical measures of its first terms have
 the right limits on the sets `A i` almost surely, by the strong law of large numbers for
-V-statistics (`TauCeti.Probability.ae_tendsto_measureReal_pi_empiricalMeasure`), and the empirical
-measures are carried by the countable set of the terms of `x`, which is `Q`-null. The law `P N` is
-the average of laws with smooth densities on small balls around the first `N + 1` terms. Almost
-surely, every tuple of distinct terms of `x` that is in `A i` is a density point of `A i`, so the
-products of the laws on these balls give a small mass to the complement of `A i` if the balls are
-small enough (`MeasureTheory.ae_tendsto_measure_pi_compl_of_le_smul_cond`), and the powers of `P N`
-are compared to those of the empirical measure with
+V-statistics (`TauCeti.Probability.ae_tendsto_measure_pi_empiricalMeasure_infinitePi`), and the
+empirical measures are carried by the countable set of the terms of `x`, which is `Q`-null. The law
+`P N` is the average of laws with smooth densities on small balls around the first `N + 1` terms.
+Almost surely, every tuple of distinct terms of `x` that is in `A i` is a density point of `A i`, so
+the products of the laws on these balls give a small mass to the complement of `A i` if the balls
+are small enough (`MeasureTheory.ae_tendsto_measure_pi_compl_of_le_smul_cond`), and the powers of
+`P N` are compared to those of the empirical measure with
 `TauCeti.Probability.liminf_pi_empiricalMeasureOfFintype_le_liminf_pi_sum_smul`. The radii are
 chosen for the first `N` sets at the step `N`.
 
@@ -203,11 +202,9 @@ private lemma exists_sample [Countable κ] [IsProbabilityMeasure Q] (hQμ : Q �
   have h1 : ∀ᵐ x ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ j, x j ∈ U :=
     Measure.ae_forall_apply_infinitePi _ fun _ ↦ hQU
   have h2 : ∀ᵐ x ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ i, Tendsto (fun N ↦
-      (Measure.pi (fun _ ↦ (empiricalMeasure x N : Measure E))).real (A i)) atTop
-        (𝓝 ((Measure.pi (fun _ ↦ Q)).real (A i))) :=
-    ae_all_iff.2 fun i ↦ ae_tendsto_measureReal_pi_empiricalMeasure
-      (iIndepFun_infinitePi (X := fun _ x ↦ x) fun _ ↦ measurable_id)
-      (hasLaw_eval_infinitePi fun _ ↦ Q) (hA i)
+      Measure.pi (fun _ ↦ (empiricalMeasure x N : Measure E)) (A i)) atTop
+        (𝓝 (Measure.pi (fun _ ↦ Q) (A i))) :=
+    ae_all_iff.2 fun i ↦ ae_tendsto_measure_pi_empiricalMeasure_infinitePi (hA i)
   have h3 : ∀ᵐ x ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ i (e : ι i → ℕ),
       Function.Injective e → x ∘ e ∈ A i →
         Tendsto (fun r ↦ Measure.pi (fun l ↦ bumpLaw μ (x (e l)) r) (A i)ᶜ) atTop (𝓝 0) := by
@@ -220,9 +217,7 @@ private lemma exists_sample [Countable κ] [IsProbabilityMeasure Q] (hQμ : Q �
     exact ae_of_ae_map (Measurable.of_eval fun l ↦ measurable_pi_apply (e l)).aemeasurable
       (hmap.ae_le (ae_tendsto_measure_pi_compl_of_le_smul_cond (tendsto_rOut_smallBump (0 : E))
         ENNReal.ofReal_ne_top bumpLaw_le_smul_cond (hA i)))
-  obtain ⟨x, hxU, hx2, hx3⟩ := (h1.and (h2.and h3)).exists
-  exact ⟨x, hxU, fun i ↦ (ENNReal.tendsto_toReal_iff (by finiteness) (by finiteness)).1 (hx2 i),
-    hx3⟩
+  exact (h1.and (h2.and h3)).exists
 
 variable (μ) in
 /-- **Smooth laws on a small open set, whose products converge on countably many sets.** On a
