@@ -34,6 +34,8 @@ sequence in `ℝ≥0∞` that is multiplied by at most `r` from each multiple of
   algebra with summable geometric series, `∑ n, (-u) ^ n • a ^ (n + 1) = a * (1 + u • a)⁻¹` for
   `‖u‖ * ‖a‖ < 1`.
 * `ENNReal.tsum_coe_mul_geometric`: `∑ n, n * r ^ n = r / (1 - r) ^ 2` in `ℝ≥0∞`, for every `r`.
+* `ENNReal.tendsto_natCast_mul_pow_atTop_nhds_zero`: `n * r ^ n` tends to `0` in `ℝ≥0∞`, for
+  `r < 1`.
 * `Antitone.tsum_le_mul_div_one_sub`: for `p` nonincreasing with values in `ℝ≥0∞` and `m ≠ 0`, if
   `p ((k + 1) * m) ≤ q * p (k * m)` for every `k`, then `∑ i, p i ≤ m * p 0 / (1 - q)`.
 
@@ -156,6 +158,14 @@ theorem tsum_coe_mul_geometric (r : ℝ≥0∞) : ∑' n : ℕ, (n : ℝ≥0∞)
       tsum_le_tsum fun n ↦ one_le_mul (by simp) (one_le_pow₀ hr)
     _ ≤ ∑' n : ℕ, (n : ℝ≥0∞) * r ^ n :=
       tsum_comp_le_tsum_of_injective (add_left_injective 1) (fun n : ℕ ↦ (n : ℝ≥0∞) * r ^ n)
+
+/-- `n * r ^ n` tends to `0` in `ℝ≥0∞` as `n` tends to infinity, for `r < 1`. This is
+`tendsto_self_mul_const_pow_of_lt_one` in `ℝ≥0∞`. -/
+theorem tendsto_natCast_mul_pow_atTop_nhds_zero {r : ℝ≥0∞} (hr : r < 1) :
+    Tendsto (fun n : ℕ ↦ (n : ℝ≥0∞) * r ^ n) atTop (𝓝 0) := by
+  refine tendsto_atTop_zero_of_tsum_ne_top ?_
+  rw [tsum_coe_mul_geometric]
+  exact div_ne_top (hr.trans one_lt_top).ne (pow_ne_zero _ (tsub_pos_of_lt hr).ne')
 
 end ENNReal
 
