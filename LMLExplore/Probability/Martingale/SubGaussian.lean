@@ -171,30 +171,8 @@ theorem hasBernsteinIncrements_of_isCondSubgaussian {M : ℕ → Ω → ℝ}
     (hM : ∀ n, Measurable[ℱ (n + 1)] fun ω ↦ M (n + 1) ω - M n ω)
     (hsubG : ∀ n, IsCondSubgaussian (ℱ n) (fun ω ↦ M (n + 1) ω - M n ω) c μ) :
     HasBernsteinIncrements ℱ M 2 (1 / (2 * c)) μ := by
-  refine hasBernsteinIncrements_iff.2 fun u N F hF v hv ↦ ?_
-  have hsum (n : ℕ) (ω : Ω) :
-      ∑ k ∈ range n, (M (u + k + 1) ω - M (u + k) ω) = M (u + n) ω - M u ω :=
-    sum_range_sub (fun k ↦ M (u + k) ω) n
-  -- the maximal inequality for the increments and for their opposites
-  have h₁ := measure_inter_exists_le_sum_le_of_isCondSubgaussian (fun n _ ↦ hM n)
-    (fun n _ ↦ hsubG n) hF hv N
-  have h₂ := measure_inter_exists_le_sum_le_of_isCondSubgaussian (fun n _ ↦ (hM n).neg)
-    (fun n _ ↦ (hsubG n).neg) hF hv N
-  simp only [Pi.neg_apply, sum_neg_distrib, hsum] at h₁ h₂
-  have hle : -v ^ 2 / (2 * N * c) ≤ -(1 / (2 * c) * min (v ^ 2 / N) v) := by
-    rw [show -v ^ 2 / (2 * N * c) = -(1 / (2 * c) * (v ^ 2 / N)) by ring]
-    gcongr
-    exact min_le_left _ _
-  calc μ (F ∩ {ω | ∃ n ≤ N, v ≤ ‖M (u + n) ω - M u ω‖})
-  _ ≤ μ (F ∩ {ω | ∃ n ≤ N, v ≤ M (u + n) ω - M u ω} ∪
-      F ∩ {ω | ∃ n ≤ N, v ≤ -(M (u + n) ω - M u ω)}) := by
-    refine measure_mono fun ω ⟨hωF, n, hn, hω⟩ ↦ ?_
-    exact (le_abs.1 (Real.norm_eq_abs _ ▸ hω)).imp (⟨hωF, n, hn, ·⟩) (⟨hωF, n, hn, ·⟩)
-  _ ≤ 2 * (ENNReal.ofReal (exp (-v ^ 2 / (2 * N * c))) * μ F) :=
-    (measure_union_le _ _).trans ((add_le_add h₁ h₂).trans_eq (two_mul _).symm)
-  _ ≤ _ := by
-    rw [ENNReal.ofReal_mul zero_le_two, ENNReal.ofReal_ofNat, ← mul_assoc]
-    gcongr
+  simpa using hasBernsteinIncrements_of_isCondSubPsi (V := c) (b := 0) hM fun n ↦ by
+    simpa using isCondSubPsi_iff_isCondSubgaussian.2 (hsubG n)
 
 /-- **Maximal inequality for sub-Gaussian sums** ([LS, Theorem 9.2], for conditionally
 sub-Gaussian increments): if `Y n` is `ℱ (n + 1)`-measurable and conditionally `c`-sub-Gaussian

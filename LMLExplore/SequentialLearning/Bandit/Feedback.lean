@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.ConditionalProbability
 public import LMLExplore.Probability.Martingale.CondEVariable
 public import LMLExplore.Probability.Moments.SubGaussian.Conditional
+public import LMLExplore.Probability.Process.BernsteinIncrements
 public import LMLExplore.SequentialLearning.Algorithm
 public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 import LMLExplore.Probability.HasCondDistrib
@@ -87,6 +88,9 @@ the case `f a y = w a * (y - m a)`.
 * `Learning.IsAlgEnvSeq.isCondEVar_comp_action_feedback_bandit`: for `g ≥ 0` with
   `∫⁻ y, g (a, y) ∂(ν a) ≤ 1` for every arm `a`, `g (A n, Y n)` is a conditional e-variable given
   the past and the action of round `n`.
+* `Learning.IsAlgEnvSeq.isCondSubPsi_comp_action_feedback_bandit`: if the moment generating function
+  of `f a` under `ν a` is at most `exp ψ` on `Λ` for every arm `a`, then `f (A n) (Y n)` is
+  conditionally sub-`ψ` on `Λ` given the past and the action of round `n`.
 * `Learning.IsAlgEnvSeq.isCondSubgaussian_comp_action_feedback_bandit`: if `f a` is `c`-sub-Gaussian
   under `ν a` for every arm `a`, then `f (A n) (Y n)` is conditionally `c`-sub-Gaussian given the
   past and the action of round `n`.
@@ -96,6 +100,10 @@ the case `f a y = w a * (y - m a)`.
 * `Learning.IsAlgEnvSeq.measure_inter_exists_le_sum_le_of_hasSubgaussianMGF_bandit`: if `f a` is
   `c`-sub-Gaussian under `ν a` for every arm `a`, for the same events `F` and `ε ≥ 0`,
   `P(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, f (A (u + k)) (Y (u + k))}) ≤ exp (-ε ^ 2 / (2 N c)) P(F)`.
+* `Learning.IsAlgEnvSeq.hasBernsteinIncrements_sum_bandit`: if `f a` is sub-exponential with the
+  parameters `(V, b)` under `ν a` for every arm `a`, then the increments of the sums
+  `∑ k < n, f (A k) (Y k)` have Bernstein tails given the past, with the constants `2` and
+  `1 / (2 max V b)`.
 
 ## Implementation notes
 
@@ -415,6 +423,20 @@ theorem IsAlgEnvSeq.isCondEVar_comp_action_feedback_bandit [IsFiniteMeasure P]
     (hg.comp (((h.adapted_action_filtrationAction n).comp measurable_fst).prodMk measurable_snd))
     (ae_of_all _ fun ω ↦ hg1 (A n ω))
 
+/-- **Functions of the action and the feedback of a bandit run are conditionally sub-`ψ`.** Along a
+run against the stochastic bandit `Environment.bandit ν`, let `f` be a measurable function of the
+action and the feedback such that the moment generating function of `f a` under `ν a` is at most
+`exp ψ` on `Λ`, for every arm `a`. Then `f (A n) (Y n)` is conditionally sub-`ψ` on `Λ` given the
+past and the action of round `n`. -/
+theorem IsAlgEnvSeq.isCondSubPsi_comp_action_feedback_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {f : 𝓐 → 𝓨 → ℝ}
+    (hf : Measurable (Function.uncurry f)) {ψ : ℝ → ℝ} {Λ : Set ℝ}
+    (hfψ : ∀ a, HasMGFBound (f a) ψ Λ (ν a)) :
+    IsCondSubPsi (h.filtrationAction n) (fun ω ↦ f (A n ω) (Y n ω)) ψ Λ P :=
+  isCondSubPsi_iff.2 fun t ht ↦ h.isCondEVar_comp_action_feedback_bandit n
+    ((hf.const_mul t).sub_const (ψ t)).exp.ennreal_ofReal fun a ↦
+      (hasMGFBound_iff_lintegral_exp_mul_sub_le_one hf.of_uncurry_left.aemeasurable).1 (hfψ a) t ht
+
 /-- **The noise of a bandit run is conditionally sub-Gaussian.** Along a run against the stochastic
 bandit `Environment.bandit ν`, let `f` be a measurable function of the action and the feedback such
 that `f a` is `c`-sub-Gaussian under `ν a` for every arm `a`. Then `f (A n) (Y n)` is conditionally
@@ -423,9 +445,8 @@ theorem IsAlgEnvSeq.isCondSubgaussian_comp_action_feedback_bandit [IsFiniteMeasu
     (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {f : 𝓐 → 𝓨 → ℝ}
     (hf : Measurable (Function.uncurry f)) {c : ℝ≥0} (hfc : ∀ a, HasSubgaussianMGF (f a) c (ν a)) :
     IsCondSubgaussian (h.filtrationAction n) (fun ω ↦ f (A n ω) (Y n ω)) c P :=
-  isCondSubgaussian_iff.2 fun t ↦ h.isCondEVar_comp_action_feedback_bandit n
-    ((hf.const_mul t).sub_const (c * t ^ 2 / 2)).exp.ennreal_ofReal
-    fun a ↦ (hfc a).lintegral_exp_mul_sub_le_one t
+  isCondSubPsi_iff_isCondSubgaussian.1 <| h.isCondSubPsi_comp_action_feedback_bandit n hf
+    fun a ↦ hasMGFBound_iff_hasSubgaussianMGF.2 (hfc a)
 
 /-- **Ville's inequality given the past, along a bandit run.** Along a run of any algorithm against
 the stochastic bandit `Environment.bandit ν`, let `f` be a measurable function of the action and
@@ -459,5 +480,23 @@ theorem IsAlgEnvSeq.measure_inter_exists_le_sum_le_of_hasSubgaussianMGF_bandit [
   measure_inter_exists_le_sum_le_of_isCondSubgaussian (Y := fun n ω ↦ f (A n ω) (Y n ω))
     (fun n _ ↦ hf.comp (h.measurable_action_feedback_filtrationAction_of_lt n.lt_succ_self))
     (fun n _ ↦ h.isCondSubgaussian_comp_action_feedback_bandit n hf hfc) hF hε N
+
+/-- **The increments of the sub-exponential noise of a bandit run have Bernstein tails given the
+past.** Along a run of any algorithm against the stochastic bandit `Environment.bandit ν`, let `f`
+be a measurable function of the action and the feedback such that `f a` is sub-exponential with the
+parameters `(V, b)` under `ν a` for every arm `a`. Then the increments of the process
+`n ↦ ∑ k < n, f (A k) (Y k)` have Bernstein tails given the past and the action of the current round
+(`HasBernsteinIncrements`), with the constants `2` and `1 / (2 max V b)`. -/
+theorem IsAlgEnvSeq.hasBernsteinIncrements_sum_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {f : 𝓐 → 𝓨 → ℝ}
+    (hf : Measurable (Function.uncurry f)) {V b : ℝ}
+    (hfV : ∀ a, HasSubexponentialMGF (f a) V b (ν a)) :
+    HasBernsteinIncrements h.filtrationAction (fun n ω ↦ ∑ k ∈ range n, f (A k ω) (Y k ω)) 2
+      (2 * max V b)⁻¹ P := by
+  refine hasBernsteinIncrements_of_isCondSubPsi (fun n ↦ ?_) fun n ↦ ?_ <;>
+    simp only [sum_range_succ, add_sub_cancel_left]
+  · exact hf.comp (h.measurable_action_feedback_filtrationAction_of_lt n.lt_succ_self)
+  · exact h.isCondSubPsi_comp_action_feedback_bandit n hf fun a ↦
+      hasMGFBound_iff_hasSubexponentialMGF.2 (hfV a)
 
 end Learning

@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.Analysis.Normed.Group.Basic
+public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.SpecialFunctions.Exp
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
 public import Mathlib.Probability.Process.Filtration
@@ -23,10 +23,11 @@ deviations `v ≤ N`, and exponential for the larger ones, as in Bernstein's ine
 stated on the events `F` of `ℱ u`, as a bound of the measure of `F ∩ {∃ n ≤ N, …}` by a multiple of
 the measure of `F`, so that it needs no conditional probability and makes sense for any measure.
 
-Real processes with conditionally sub-Gaussian increments have this property
-(`LMLExplore.hasBernsteinIncrements_of_isCondSubgaussian`). It passes to the processes whose
+Real processes with conditionally sub-exponential increments, in particular those with conditionally
+sub-Gaussian increments, have this property (`LMLExplore.hasBernsteinIncrements_of_isCondSubPsi`,
+`LMLExplore.hasBernsteinIncrements_of_isCondSubgaussian`). It passes to the processes whose
 increments are controlled by those of `M`, in particular to the images of `M` by a Lipschitz
-function.
+function, and from the coordinates of a vector, or of finitely many vectors, to the vector.
 
 ## Main definitions
 
@@ -41,6 +42,12 @@ function.
 * `LMLExplore.HasBernsteinIncrements.of_norm_sub_le`: the property for `M`, with a constant `c ≥ 0`,
   gives it for a process `X` with `‖X t - X u‖ ≤ Θ ‖M t - M u‖`, `Θ > 0`, with the constants `A` and
   `c * min Θ⁻¹ (Θ⁻¹ ^ 2)`.
+* `LMLExplore.HasBernsteinIncrements.pi`: the property for every coordinate of a process with values
+  in a finite product, with the constants `A` and `c`, gives it for the process, with the constants
+  `max 1 (card ι * A)` and `c`.
+* `LMLExplore.HasBernsteinIncrements.of_forall_inner`: the property for the `d` coordinates, in
+  orthonormal bases, of a finite family of vectors, with the constants `A ≥ 1` and `c ≥ 0`, gives it
+  for the family, with the constants `D * A` and `c / D`, `D = max 1 d`.
 * `LMLExplore.HasBernsteinIncrements.setLIntegral_ofReal_norm_sub_sub_le`: for `c > 0` and
   increments of measurable norm, the mean excess of the increment `‖M (u + 1) - M u‖` over
   `k : ℕ`, on an event `F` of `ℱ u`, is at most `A (1 + c⁻¹) exp (-c k) μ F`.
@@ -49,7 +56,8 @@ function.
 
 Adapted from `EValuesResearch/Results/SecondOrderIdentification/PassageExcess.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the property is a field of the predicate
-`IsDriftNoise` on a pair of processes.
+`IsDriftNoise` on a pair of processes. The passage from the coordinates of the vectors to the
+vectors is a step of a proof of `ExpFamilyNoise.lean` in the same folder.
 
 ## References
 
@@ -60,7 +68,7 @@ Adapted from `EValuesResearch/Results/SecondOrderIdentification/PassageExcess.le
 public section
 
 open MeasureTheory Set
-open scoped ENNReal
+open scoped ENNReal RealInnerProductSpace
 
 namespace LMLExplore
 
@@ -143,6 +151,77 @@ theorem of_norm_sub_le (h : HasBernsteinIncrements ℱ M A c μ) (hc : 0 ≤ c) 
     _ ≤ Θ⁻¹ ^ 2 * (v ^ 2 / N) := by gcongr <;> simp
     _ = (Θ⁻¹ * v) ^ 2 / N := by ring
   · gcongr <;> simp
+
+/-- **Finite products.** If the increments of each coordinate of a process `M` with values in a
+finite product have Bernstein tails given the past with the constants `A` and `c`, then the
+increments of `M`, in the norm of the maximum, have such tails with the constants
+`max 1 (card ι * A)` and `c`. -/
+theorem pi {ι : Type*} [Fintype ι] {E : ι → Type*} [∀ i, SeminormedAddCommGroup (E i)]
+    {M : ℕ → Ω → (i : ι) → E i}
+    (h : ∀ i, HasBernsteinIncrements ℱ (fun n ω ↦ M n ω i) A c μ) :
+    HasBernsteinIncrements ℱ M (max 1 (Fintype.card ι * A)) c μ := by
+  refine hasBernsteinIncrements_iff.2 fun u N F hF v hv ↦ ?_
+  rcases hv.eq_or_lt with rfl | hv
+  · -- at `v = 0` the bound is at least `μ F`
+    refine (measure_mono inter_subset_left).trans (le_mul_of_one_le_left' ?_)
+    simp
+  -- one of the coordinates moves by at least `v`
+  have hsub : F ∩ {ω | ∃ n ≤ N, v ≤ ‖M (u + n) ω - M u ω‖} ⊆
+      ⋃ i, F ∩ {ω | ∃ n ≤ N, v ≤ ‖M (u + n) ω i - M u ω i‖} := by
+    rintro ω ⟨hωF, n, hn, hω⟩
+    obtain ⟨i, hi⟩ : ∃ i, v ≤ ‖(M (u + n) ω - M u ω) i‖ := by
+      contrapose! hω
+      exact (pi_norm_lt_iff hv).2 hω
+    exact mem_iUnion.2 ⟨i, hωF, n, hn, hi⟩
+  calc μ (F ∩ {ω | ∃ n ≤ N, v ≤ ‖M (u + n) ω - M u ω‖})
+  _ ≤ ∑ i, μ (F ∩ {ω | ∃ n ≤ N, v ≤ ‖M (u + n) ω i - M u ω i‖}) :=
+    (measure_mono hsub).trans (measure_iUnion_fintype_le μ _)
+  _ ≤ ∑ _i : ι, ENNReal.ofReal (A * Real.exp (-(c * min (v ^ 2 / N) v))) * μ F :=
+    Finset.sum_le_sum fun i _ ↦ (h i).measure_inter_exists_le N hF hv.le
+  _ = ENNReal.ofReal (Fintype.card ι * A * Real.exp (-(c * min (v ^ 2 / N) v))) * μ F := by
+    simp [mul_assoc, ENNReal.ofReal_mul]
+  _ ≤ _ := by
+    gcongr
+    exact le_max_right _ _
+
+/-- **From the coordinates of finitely many vectors to the vectors.** Let `M` be a process whose
+values are families of vectors `M n a` of real inner product spaces `E a`, with `d` coordinates in
+total in the finite orthonormal bases `b a`. If the increments of each coordinate `⟪b a i, M n a⟫`
+have Bernstein tails given the past with the constants `A ≥ 1` and `c ≥ 0`, then the increments of
+`M`, in the maximum of the norms of the vectors, have such tails with the constants `D * A` and
+`c / D`, where `D = max 1 d`. -/
+theorem of_forall_inner {α : Type*} [Fintype α] {ι : α → Type*} [∀ a, Fintype (ι a)]
+    {E : α → Type*} [∀ a, NormedAddCommGroup (E a)] [∀ a, InnerProductSpace ℝ (E a)]
+    {M : ℕ → Ω → (a : α) → E a} (b : (a : α) → OrthonormalBasis (ι a) ℝ (E a)) (hA : 1 ≤ A)
+    (hc : 0 ≤ c) (h : ∀ a i, HasBernsteinIncrements ℱ (fun n ω ↦ ⟪b a i, M n ω a⟫) A c μ) :
+    HasBernsteinIncrements ℱ M ((max 1 (∑ a, Fintype.card (ι a)) : ℕ) * A)
+      (c / (max 1 (∑ a, Fintype.card (ι a)) : ℕ)) μ := by
+  set d := ∑ a, Fintype.card (ι a) with hd
+  set D : ℝ := ((max 1 d : ℕ) : ℝ)
+  have hD1 : 1 ≤ D := Nat.one_le_cast.2 (le_max_left _ _)
+  have hdD : (d : ℝ) ≤ D := Nat.cast_le.2 (le_max_right _ _)
+  -- the process of all the coordinates
+  have hJ := pi (M := fun n ω (j : (a : α) × ι a) ↦ ⟪b j.1 j.2, M n ω j.1⟫) fun j ↦ h j.1 j.2
+  rw [Fintype.card_sigma, ← hd] at hJ
+  have hnorm (x : (a : α) → E a) : ‖x‖ ≤ √D * ‖fun j : (a : α) × ι a ↦ ⟪b j.1 j.2, x j.1⟫‖ := by
+    refine (pi_norm_le_iff_of_nonneg (by positivity)).2 fun a ↦ ?_
+    have hda : Fintype.card (ι a) ≤ d :=
+      Finset.single_le_sum (f := fun a ↦ Fintype.card (ι a)) (fun _ _ ↦ zero_le) (Finset.mem_univ a)
+    refine ((b a).norm_le_card_mul_iSup_norm_inner (x a)).trans ?_
+    gcongr
+    · exact Real.iSup_nonneg fun _ ↦ norm_nonneg _
+    · exact (Nat.cast_le.2 hda).trans hdD
+    · exact Real.iSup_le (fun i ↦ norm_le_pi_norm
+        (fun j : (a : α) × ι a ↦ ⟪b j.1 j.2, x j.1⟫) ⟨a, i⟩) (norm_nonneg _)
+  refine (hJ.of_norm_sub_le hc (by positivity : 0 < √D) fun u t ω ↦ ?_).mono
+    (max_le (one_le_mul_of_one_le_of_one_le hD1 hA) (by gcongr)) (le_of_eq ?_)
+  · refine (hnorm _).trans_eq ?_
+    congr 2
+    ext j
+    simp [inner_sub_right]
+  · have h1 : (√D)⁻¹ ≤ 1 := inv_le_one_of_one_le₀ (Real.one_le_sqrt.2 hD1)
+    rw [min_eq_right (pow_le_of_le_one (by positivity) h1 two_ne_zero), inv_pow,
+      Real.sq_sqrt (by positivity), div_eq_mul_inv]
 
 /-- **Mean excess of one increment.** If the increments of `M` have Bernstein tails given the past
 with a constant `c > 0`, then on an event `F` of `ℱ u`, the integral of the excess of
