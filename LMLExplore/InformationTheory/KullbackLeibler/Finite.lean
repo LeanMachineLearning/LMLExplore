@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.Analysis.SpecialFunctions.Log.NegMulLog
-public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue

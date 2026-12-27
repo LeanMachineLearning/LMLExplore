@@ -11,6 +11,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import LMLExplore.Data.EReal.Operations
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
+import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
@@ -76,12 +77,11 @@ theorem eventually_lt_klInf_of_tendsto_measure_singleton [Finite ι] (hT : ∀ P
     ∀ᶠ i in l, c < klInf (V i) T := by
   have := Fintype.ofFinite ι
   have hT' : ∀ P ∈ T, IsFiniteMeasure P := fun P hP ↦ ⟨(hT P hP).trans_lt ENNReal.one_lt_top⟩
-  have hV : ∀ᶠ i in l, IsFiniteMeasure (V i) := by
-    have hsum := tendsto_finsetSum Finset.univ fun a _ ↦ h a
-    simp only [sum_measure_singleton, Finset.coe_univ] at hsum
-    exact (hsum.eventually_lt_const (measure_lt_top U univ)).mono fun i hi ↦ ⟨hi⟩
+  have hV : ∀ᶠ i in l, IsFiniteMeasure (V i) :=
+    eventually_isFiniteMeasure_of_tendsto_measure_univ
+      (tendsto_measure_of_tendsto_measure_singleton h univ)
   have hreal (a : ι) : Tendsto (fun i ↦ (V i).real {a}) l (𝓝 (U.real {a})) :=
-    (ENNReal.tendsto_toReal (measure_ne_top _ _)).comp (h a)
+    tendsto_measureReal_of_tendsto_measure (measure_ne_top _ _) (h a)
   -- the exponents, with the letters of mass zero under `U` removed
   set w : κ → ι → ℝ := fun i a ↦ if U.real {a} = 0 then 0 else (V i).real {a} with hw
   have hw' (a : ι) : Tendsto (fun i ↦ w i a) l (𝓝 (U.real {a})) := by
