@@ -48,6 +48,9 @@ which the process dominates its lift.
   event `{τ ≤ σ, τ < ⊤}` is measurable.
 * `MeasureTheory.isStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`, a time `τ`
   is a stopping time of `ℱ` exactly when `τ + 1` is one of `𝒢`.
+* `MeasureTheory.IsStoppingTime.sub_one`, `MeasureTheory.IsStoppingTime.measurableSpace_le_sub_one`:
+  for such filtrations, `τ - 1` is a stopping time of `ℱ` if `τ` is one of `𝒢`, and what is known of
+  `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`.
 * `MeasureTheory.isStoppingTime_natCast_add_comp`: if `Y` is what comes after time `n` and `Z` is
   known at time `n`, then `n + σ (Z ω) (Y ω)` is a stopping time, for random times `σ z` such that
   the events `σ z ω' ≤ k` are jointly measurable;
@@ -72,6 +75,8 @@ which the process dominates its lift.
 * `MeasureTheory.exists_isStoppingTime_forall_mem_finset_eq`: finitely many stopping times with
   values in `[k, N]`, one for each value of a variable known at time `k` in a space with measurable
   singletons, glue into a stopping time.
+* `MeasureTheory.exists_isStoppingTime_forall_mem_eq`: for finitely many disjoint events `A k`, each
+  known at the time `t k`, some bounded stopping time is `t k` on `A k`.
 * `MeasureTheory.Adapted.extend`: the lift of a process adapted to the reduced filtration is
   adapted.
 * `MeasureTheory.IsStoppingTime.exists_isStoppingTime_comp_stoppedValue_extend_le`: the first block
@@ -82,7 +87,8 @@ which the process dominates its lift.
 `MeasureTheory.isStoppingTime_natCast_add_comp` is adapted from
 `EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Restart.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, which has the case of the coordinates of a
-sequence and of an integer `Z`.
+sequence and of an integer `Z`. `MeasureTheory.exists_isStoppingTime_forall_mem_eq` is adapted from
+`EValuesResearch/Results/Atlas/PriceLowerBound.lean` in the same repository at commit `7eebb86`.
 -/
 
 public section
@@ -230,6 +236,27 @@ theorem isStoppingTime_add_one_iff {𝒢 : Filtration ℕ mΩ} (h : ∀ n, 𝒢 
     · rw [← Nat.cast_withTop, h, hset]
       exact hτ.measurableSet_le_natCast n
 
+/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, if
+`τ` is a stopping time of `𝒢`, then `τ - 1`, which is `0` where `τ = 0`, is a stopping time of
+`ℱ`. -/
+theorem IsStoppingTime.sub_one {𝒢 : Filtration ℕ mΩ} (h : ∀ n, 𝒢 (n + 1) = ℱ n)
+    (hτ : IsStoppingTime 𝒢 τ) : IsStoppingTime ℱ fun ω ↦ τ ω - 1 := by
+  intro n
+  rw [← h, ← Nat.cast_withTop]
+  simpa only [tsub_le_iff_right, Nat.cast_add, Nat.cast_one] using
+    hτ.measurableSet_le_natCast (n + 1)
+
+/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, and a
+stopping time `τ` of `𝒢`, an event known of `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`. -/
+theorem IsStoppingTime.measurableSpace_le_sub_one {𝒢 : Filtration ℕ mΩ}
+    (h : ∀ n, 𝒢 (n + 1) = ℱ n) (hτ : IsStoppingTime 𝒢 τ) :
+    hτ.measurableSpace ≤ (hτ.sub_one h).measurableSpace := by
+  refine fun s hs ↦ ((hτ.sub_one h).measurableSet s).2 ⟨?_, fun n ↦ ?_⟩
+  · exact iSup_mono' (fun n ↦ ⟨n, (𝒢.mono n.le_succ).trans_eq (h n)⟩) s hs.1
+  · have h1 := hs.2 (n + 1)
+    rw [h, ← Nat.cast_withTop] at h1
+    simpa only [← Nat.cast_withTop, tsub_le_iff_right, Nat.cast_add, Nat.cast_one] using h1
+
 /-- **Waiting for `n` steps, and then stopping at a time chosen from the information at `n`.** Let
 `ℱ` and `𝒢` be filtrations indexed by `ℕ`, and let `Y` be a map such that what `𝒢` knows of `Y` at
 time `k` is known by `ℱ` at time `k + n`. Let `Z` be known by `ℱ` at time `n`, and let `σ z` be
@@ -303,10 +330,7 @@ theorem IsStoppingTime.eq_zero_or_exists_eq_add_one {𝒢 : Filtration ℕ mΩ} 
     (h : ∀ n, 𝒢 (n + 1) = ℱ n) (hτ : IsStoppingTime 𝒢 τ) :
     τ = 0 ∨ ∃ σ : Ω → WithTop ℕ, IsStoppingTime ℱ σ ∧ τ = fun ω ↦ σ ω + 1 := by
   refine (hτ.eq_zero_or_one_le h₀).imp_right fun h1 ↦ ?_
-  -- `τ` is at least `1`, and `τ - 1` is a stopping time of `ℱ`
-  have hτ1 (ω : Ω) : τ ω - 1 + 1 = τ ω := tsub_add_cancel_of_le (h1 ω)
-  refine ⟨fun ω ↦ τ ω - 1, (isStoppingTime_add_one_iff h).1 ?_, funext fun ω ↦ (hτ1 ω).symm⟩
-  simpa only [hτ1] using hτ
+  exact ⟨fun ω ↦ τ ω - 1, hτ.sub_one h, funext fun ω ↦ (tsub_add_cancel_of_le (h1 ω)).symm⟩
 
 /-- The shift `fun n ↦ M (n + 1)` of a process adapted to `𝒢` is adapted to any filtration `ℱ`
 with `𝒢 (n + 1) = ℱ n`. -/
@@ -399,6 +423,42 @@ theorem exists_isStoppingTime_forall_mem_finset_eq {α : Type*} [MeasurableSpace
     by_cases hy : Z ω = y <;> simp_all [Set.piecewise]
 
 end Piecewise
+
+/-- **Stopping at disjoint events.** For finitely many disjoint events `A k`, each known at the time
+`t k` of a filtration indexed by a nonempty directed preorder, some bounded stopping time is equal
+to `t k` on `A k` for every `k`. -/
+theorem exists_isStoppingTime_forall_mem_eq {ι κ : Type*} [Preorder ι] [IsDirectedOrder ι]
+    [Nonempty ι] [Finite κ] {𝒢 : Filtration ι mΩ} {t : κ → ι} {A : κ → Set Ω}
+    (hA : ∀ k, MeasurableSet[𝒢 (t k)] (A k)) (hdisj : Pairwise (Function.onFun Disjoint A)) :
+    ∃ (τ : Ω → WithTop ι) (N : ι), IsStoppingTime 𝒢 τ ∧ (∀ ω, τ ω ≤ N) ∧
+      ∀ k, ∀ ω ∈ A k, τ ω = t k := by
+  classical
+  obtain ⟨N, hN⟩ := Finite.exists_le t
+  -- the time `t k` on the event `A k`, and `N` where no event occurs
+  set τ : Ω → WithTop ι := fun ω ↦ if h : ∃ k, ω ∈ A k then (t h.choose : WithTop ι) else N
+  have hτA (k : κ) (ω : Ω) (hω : ω ∈ A k) : τ ω = t k := by
+    have h : ∃ k, ω ∈ A k := ⟨k, hω⟩
+    have hk : h.choose = k := hdisj.eq (Set.not_disjoint_iff.2 ⟨ω, h.choose_spec, hω⟩)
+    simp only [τ, h, dite_true, hk]
+  have hτ_none (ω : Ω) (hω : ¬ ∃ k, ω ∈ A k) : τ ω = N := by simp only [τ, hω, dite_false]
+  have hτN (ω : Ω) : τ ω ≤ N := by
+    by_cases h : ∃ k, ω ∈ A k
+    · obtain ⟨k, hk⟩ := h
+      exact (hτA k ω hk).trans_le (WithTop.coe_le_coe.2 (hN k))
+    · exact (hτ_none ω h).le
+  refine ⟨τ, N, fun n ↦ ?_, hτN, hτA⟩
+  by_cases hn : N ≤ n
+  · simp [(hτN _).trans (WithTop.coe_le_coe.2 hn)]
+  · have : {ω | τ ω ≤ n} = ⋃ k, ⋃ (_ : t k ≤ n), A k := by
+      ext ω
+      simp only [Set.mem_ofPred_eq, Set.mem_iUnion, exists_prop]
+      refine ⟨fun h ↦ ?_, fun ⟨k, hk, hω⟩ ↦ (hτA k ω hω).trans_le (WithTop.coe_le_coe.2 hk)⟩
+      by_cases hω : ∃ k, ω ∈ A k
+      · obtain ⟨k, hk⟩ := hω
+        exact ⟨k, WithTop.coe_le_coe.1 ((hτA k ω hk).symm.trans_le h), hk⟩
+      · exact absurd (WithTop.coe_le_coe.1 ((hτ_none ω hω).symm.trans_le h)) hn
+    rw [this]
+    exact .iUnion fun k ↦ .iUnion fun hk ↦ 𝒢.mono hk _ (hA k)
 
 /-! ### Lifting a process from the block ends -/
 

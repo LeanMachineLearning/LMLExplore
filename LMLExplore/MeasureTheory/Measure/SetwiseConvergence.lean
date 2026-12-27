@@ -9,7 +9,7 @@ public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Integral.Layercake
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 
@@ -27,6 +27,9 @@ functions `f i`, bounded by a constant, converge `μ`-almost everywhere to `g`, 
 `∫ f i ∂μs i → ∫ g ∂μ`. No uniform absolute continuity of the `μs i` (the conclusion of the
 Vitali–Hahn–Saks theorem) is needed. For a fixed bounded measurable function, the integrals
 converge along any filter.
+
+On a space with finitely many measurable sets, for instance a finite space, the same lower bounds
+imply that `μs i` is eventually at least `c • μ`, for every `c < 1`.
 
 Random measures may converge almost surely on each measurable set, on an event that depends on the
 set, and converge setwise on no event of positive probability: the empirical measures of an i.i.d.
@@ -47,10 +50,23 @@ semicontinuity of the masses of the points: the masses of all sets are then lowe
 which gives the bounds `κ x s ≤ liminf (κ y s)` as `y → x`, and the mass of the whole space is
 constant.
 
+On a finite space with measurable singletons, setwise convergence is the convergence of the masses
+of the points. On a finite space, if these masses converge for `μs i`, and if every point of mass
+`0` under the limit has eventually mass `0` under `νs i`, then eventually `νs i ≪ μs i`.
+
 ## Main statements
 
+* `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure`:
+  if `μ s ≤ liminf (μs i s)` along a filter for every measurable set `s`, then
+  `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`; in particular the Lebesgue integral
+  is lower semicontinuous for the setwise convergence of measures. This is the measurable-set
+  counterpart of the portmanteau inequality
+  `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_isOpen_measure_le_liminf_measure`.
 * `MeasureTheory.lintegral_liminf_le_of_forall_measurableSet_measure_le_liminf_measure`: Fatou's
   lemma along measures whose values on measurable sets are lower semicontinuous.
+* `MeasureTheory.eventually_smul_le_of_measure_le_liminf`: on a space with finitely many measurable
+  sets, if `μ` is finite and `μ s ≤ liminf (μs i s)` for every measurable `s`, then eventually
+  `c • μ ≤ μs i`, for every `c < 1`.
 * `MeasureTheory.tendsto_lintegral_of_tendsto_measure`,
   `MeasureTheory.tendsto_integral_of_tendsto_measure`: setwise convergence gives the convergence of
   the integrals of a bounded measurable function, along any filter.
@@ -72,6 +88,8 @@ constant.
 * `MeasureTheory.tendsto_measure_of_measure_le_liminf`: conversely, if `μ` is finite,
   `μ s ≤ liminf (μs i s)` for every measurable set `s`, and the masses `μs i univ` tend to `μ univ`,
   then `μs i` converges setwise to `μ`.
+* `MeasureTheory.eventually_isFiniteMeasure_of_tendsto_measure_univ`: measures whose total masses
+  tend to that of a finite measure are eventually finite.
 * `MeasureTheory.measure_prod_le_liminf_measure_prod`,
   `MeasureTheory.measure_pi_le_liminf_measure_pi`: the bounds `μ s ≤ liminf (μs i s)` on measurable
   sets pass to the products of two families and to finite products.
@@ -81,10 +99,23 @@ constant.
 * `MeasureTheory.continuous_measure_of_lowerSemicontinuous_singleton`: on a countable space, a
   family of probability measures is continuous for setwise convergence as soon as the masses of the
   points are lower semicontinuous.
+* `MeasureTheory.tendsto_measure_of_tendsto_measure_singleton`: on a finite space with measurable
+  singletons, the convergence of the masses of the points gives setwise convergence.
+* `MeasureTheory.eventually_absolutelyContinuous_of_tendsto_measure_singleton`: on a finite space,
+  if the masses of the points under `μs i` tend to those under `μ`, and if every point of mass `0`
+  under `μ` has eventually mass `0` under `νs i`, then eventually `νs i ≪ μs i`.
 
 ## Implementation notes
 
-Except for the statement on countable spaces, the statements and proofs are adapted from
+`MeasureTheory.eventually_absolutelyContinuous_of_tendsto_measure_singleton` is adapted from a step
+of the proof of `eventually_klDiv_le_of_tendsto_measureReal_singleton` in
+`EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/FiniteTilt.lean` (commit `6db2ef6`)
+of the paper project `RemyDegenne/evalues_research`.
+
+Except for the statements on countable and on finite spaces, and for
+`MeasureTheory.tendsto_measureReal_of_tendsto_measure` and
+`MeasureTheory.eventually_isFiniteMeasure_of_tendsto_measure_univ`, the other statements and proofs
+are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/SetwiseConvergence.lean` (commit `83205cb`)
 in the paper project `RemyDegenne/evalues_research`, stated there for sequences of probability
 measures, functions converging everywhere and the powers `Measure.pi fun _ : Fin n ↦ μs k`, and
@@ -92,7 +123,10 @@ rewritten here on the API of LMLExplore: the proofs go through Fatou's lemma alo
 measures, built on the lower semicontinuity of the Lebesgue integral
 `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure`,
 instead of a uniform approximation by functions with finitely many values. The section on random
-measures is not adapted from that file.
+measures is not adapted from that file. The statement on spaces with finitely many measurable sets
+is adapted from a step of the proof of `cellRate_le_neg_log_of_forall_exists` in
+`EValuesResearch/Results/ExplicitEProcesses/BlocksLemmas.lean` (commit `6db2ef6`) in the same
+project.
 
 `MeasureTheory.measure_prod_le_liminf_measure_prod` and
 `MeasureTheory.measure_pi_le_liminf_measure_pi` are adapted from the same file at commit `6db2ef6`,
@@ -130,15 +164,45 @@ lemma measure_le_liminf_of_tendsto_measure [l.NeBot]
     ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l :=
   fun s hs ↦ (hμ s hs).liminf_eq.ge
 
-/-- A set that is eventually `μs i`-null is `μ`-null when `μs i s → μ s`. -/
-private lemma measure_eq_zero_of_tendsto_measure [l.NeBot] {s : Set α}
+/-- Along a nontrivial filter, if `μs i s` tends to `μ s` and `μs i s = 0` eventually, then
+`μ s = 0`. The set `s` need not be measurable. -/
+lemma measure_eq_zero_of_tendsto_measure [l.NeBot] {s : Set α}
     (hμ : Tendsto (fun i ↦ μs i s) l (𝓝 (μ s))) (h : ∀ᶠ i in l, μs i s = 0) : μ s = 0 :=
   tendsto_nhds_unique hμ (tendsto_const_nhds.congr' (h.mono fun _ hi ↦ hi.symm))
+
+/-- If the masses `μs i s` of a set tend to a finite mass `μ s`, then the real numbers
+`(μs i).real s` tend to `μ.real s`. -/
+lemma tendsto_measureReal_of_tendsto_measure {s : Set α} (hs : μ s ≠ ∞)
+    (hμ : Tendsto (fun i ↦ μs i s) l (𝓝 (μ s))) :
+    Tendsto (fun i ↦ (μs i).real s) l (𝓝 (μ.real s)) :=
+  (ENNReal.tendsto_toReal hs).comp hμ
+
+/-- If the total masses `μs i univ` tend to that of a finite measure `μ`, then the measures `μs i`
+are eventually finite. -/
+lemma eventually_isFiniteMeasure_of_tendsto_measure_univ [IsFiniteMeasure μ]
+    (hμ : Tendsto (fun i ↦ μs i univ) l (𝓝 (μ univ))) : ∀ᶠ i in l, IsFiniteMeasure (μs i) :=
+  (hμ.eventually_lt_const (measure_lt_top μ univ)).mono fun _ hi ↦ ⟨hi⟩
 
 /-- If `μs i univ → μ univ < ∞`, then eventually `μs i univ < μ univ + 1`. -/
 private lemma eventually_measure_univ_lt [IsFiniteMeasure μ]
     (hμ : Tendsto (fun i ↦ μs i univ) l (𝓝 (μ univ))) : ∀ᶠ i in l, μs i univ < μ univ + 1 :=
   hμ.eventually (gt_mem_nhds (ENNReal.lt_add_right (measure_ne_top μ univ) one_ne_zero))
+
+/-- **Lower setwise limits on a space with finitely many measurable sets.** Let `μ` be a finite
+measure with `μ s ≤ liminf (μs i s)` along a filter for every measurable set `s`. If there are
+finitely many measurable sets, in particular on a finite space, then eventually `c • μ ≤ μs i`, for
+every `c < 1`. -/
+theorem eventually_smul_le_of_measure_le_liminf [IsFiniteMeasure μ]
+    (hα : {s : Set α | MeasurableSet s}.Finite)
+    (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) {c : ℝ≥0∞} (hc : c < 1) :
+    ∀ᶠ i in l, c • μ ≤ μs i := by
+  simp only [Measure.le_iff, smul_apply, smul_eq_mul]
+  refine (eventually_all_finite hα).2 fun s hs ↦ ?_
+  rcases eq_or_ne (μ s) 0 with h0 | h0
+  · simp [h0]
+  have hlt : c * μ s < μ s := by
+    simpa using ENNReal.mul_lt_mul_left h0 (measure_ne_top μ s) hc
+  exact (eventually_lt_of_lt_liminf (hlt.trans_le (h s hs))).mono fun _ ↦ le_of_lt
 
 /-- A bound `‖f i x‖ ≤ C` gives the bound `ofReal (f i x) ≤ ofReal C` of the positive part. -/
 private lemma eventually_ae_ofReal_le {f : ι → α → ℝ} {C : ℝ}
@@ -148,7 +212,47 @@ private lemma eventually_ae_ofReal_le {f : ι → α → ℝ} {C : ℝ}
 
 end Setwise
 
+section FiniteSpace
+
+variable [Finite α]
+
+/-- **Setwise convergence on a finite space.** On a finite space with measurable singletons, if the
+masses `μs i {x}` tend to `μ {x}` along a filter for every point `x`, then `μs i s` tends to `μ s`
+for every set `s`. -/
+theorem tendsto_measure_of_tendsto_measure_singleton [MeasurableSingletonClass α]
+    (hμ : ∀ x, Tendsto (fun i ↦ μs i {x}) l (𝓝 (μ {x}))) (s : Set α) :
+    Tendsto (fun i ↦ μs i s) l (𝓝 (μ s)) := by
+  simpa using tendsto_finsetSum s.toFinite.toFinset fun x _ ↦ hμ x
+
+/-- **Absolute continuity along measures on a finite space whose masses converge.** Let the masses
+`μs i {x}` tend to `μ {x}` along a filter for every point `x` of a finite space. If every point of
+mass `0` under the limit `μ` has eventually mass `0` under `νs i`, then eventually `νs i ≪ μs i`.
+The singletons need not be measurable. -/
+theorem eventually_absolutelyContinuous_of_tendsto_measure_singleton {νs : ι → Measure α}
+    (hμ : ∀ x, Tendsto (fun i ↦ μs i {x}) l (𝓝 (μ {x})))
+    (h : ∀ x, μ {x} = 0 → ∀ᶠ i in l, νs i {x} = 0) : ∀ᶠ i in l, νs i ≪ μs i := by
+  have h' (x : α) : ∀ᶠ i in l, μs i {x} = 0 → νs i {x} = 0 := by
+    rcases eq_or_ne (μ {x}) 0 with hx | hx
+    · exact (h x hx).mono fun i hi _ ↦ hi
+    · exact ((hμ x).eventually_ne hx).mono fun i hi h0 ↦ absurd h0 hi
+  filter_upwards [eventually_all.2 h'] with i hi s hs
+  exact (measure_null_iff_singleton s.to_countable).2 fun x hx ↦
+    hi x (measure_mono_null (singleton_subset_iff.2 hx) hs)
+
+end FiniteSpace
+
 section Fatou
+
+/-- **Lower semicontinuity of the Lebesgue integral.** If `μ s ≤ liminf (μs i s)` along a filter
+for every measurable set `s`, then `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`. This
+covers the setwise convergence of measures along any filter, so it holds for nets of measures and
+not only for sequences. -/
+theorem lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure
+    {f : α → ℝ≥0∞} (hf : Measurable f)
+    (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) :
+    ∫⁻ x, f x ∂μ ≤ liminf (fun i ↦ ∫⁻ x, f x ∂μs i) l :=
+  lintegral_le_liminf_lintegral_of_forall_measure_lt_le_liminf_measure
+    (fun _ ↦ hf.aemeasurable) hf.aemeasurable fun _ ↦ h _ (measurableSet_lt measurable_const hf)
 
 /-- Fatou's lemma along a sequence of measures whose values on measurable sets are lower
 semicontinuous. -/
@@ -352,8 +456,7 @@ private lemma tendsto_integral_of_tendsto_lintegral_ofReal [IsFiniteMeasure μ]
   rw [integral_eq_lintegral_pos_part_sub_lintegral_neg_part hg]
   refine (((ENNReal.tendsto_toReal hg.lintegral_lt_top.ne).comp h₁).sub
     ((ENNReal.tendsto_toReal hg.neg.lintegral_lt_top.ne).comp h₂)).congr' ?_
-  filter_upwards [hfC, hμ.eventually (gt_mem_nhds (measure_lt_top μ univ))] with i hi hfin
-  have : IsFiniteMeasure (μs i) := ⟨hfin⟩
+  filter_upwards [hfC, eventually_isFiniteMeasure_of_tendsto_measure_univ hμ] with i hi _
   exact (integral_eq_lintegral_pos_part_sub_lintegral_neg_part
     (.of_bound (hf i).aestronglyMeasurable C hi)).symm
 
@@ -404,7 +507,7 @@ theorem SimpleFunc.tendsto_integral_of_tendsto_measure_preimage_singleton {E : T
     (g.integral_eq_sum hi).symm)
   rcases eq_or_ne y 0 with rfl | h0
   · simp [tendsto_const_nhds]
-  · exact ((ENNReal.tendsto_toReal (hμ y h0).ne).comp (h y hy h0)).smul_const y
+  · exact (tendsto_measureReal_of_tendsto_measure (hμ y h0).ne (h y hy h0)).smul_const y
 
 /-- The almost everywhere limit `g` of measurable real functions `f i`, eventually bounded by a
 constant `μs i`-almost everywhere, is `μ`-integrable when `μs i → μ` setwise, by Fatou's lemma for
@@ -489,11 +592,6 @@ theorem ae_tendsto_integral_of_forall_ae_tendsto_measure [CompleteSpace E] {Ω :
     ae_all_iff.2 fun m ↦ (ae_ball_iff (g m).range.countable_toSet).2 fun y _ ↦
       hν _ ((g m).measurableSet_fiber y)
   filter_upwards [hν _ .univ, ae_all_iff.2 fun m ↦ hν _ (hB m), hgν] with ω hu hBω hgω
-  have hreal {s : Set α} (h : Tendsto (fun i ↦ νs i ω s) l (𝓝 (μ s))) :
-      Tendsto (fun i ↦ (νs i ω).real s) l (𝓝 (μ.real s)) :=
-    (ENNReal.tendsto_toReal (measure_ne_top μ s)).comp h
-  have hfin : ∀ᶠ i in l, IsFiniteMeasure (νs i ω) :=
-    (hu.eventually (gt_mem_nhds (measure_lt_top μ univ))).mono fun _ h ↦ ⟨h⟩
   refine Metric.tendsto_nhds.2 fun δ hδ ↦ ?_
   obtain ⟨m, hm⟩ : ∃ m, ε m * (2 * (μ.real univ + 2 * C)) < δ := by
     have h := (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).mul_const
@@ -507,11 +605,13 @@ theorem ae_tendsto_integral_of_forall_ae_tendsto_measure [CompleteSpace E] {Ω :
     linarith
   have hlim : Tendsto (fun i ↦ (ε m * (νs i ω).real univ + 2 * C * (νs i ω).real (B m)) +
       dist (∫ x, g m x ∂νs i ω) (∫ x, g m x ∂μ) + c) l (𝓝 (c + 0 + c)) :=
-    ((((hreal hu).const_mul _).add ((hreal (hBω m)).const_mul _)).add
+    ((((tendsto_measureReal_of_tendsto_measure (measure_ne_top μ _) hu).const_mul _).add
+      ((tendsto_measureReal_of_tendsto_measure (measure_ne_top μ _) (hBω m)).const_mul _)).add
       (tendsto_iff_dist_tendsto_zero.1
         ((g m).tendsto_integral_of_tendsto_measure_preimage_singleton
           (g m).integrable_of_isFiniteMeasure fun y hy _ ↦ hgω m y hy))).add_const c
-  filter_upwards [hlim.eventually (gt_mem_nhds hc), hfin] with i hi _
+  filter_upwards [hlim.eventually (gt_mem_nhds hc),
+    eventually_isFiniteMeasure_of_tendsto_measure_univ hu] with i hi _
   refine ((dist_triangle4 _ (∫ x, g m x ∂νs i ω) (∫ x, g m x ∂μ) _).trans ?_).trans_lt hi
   rw [dist_eq_norm (∫ x, f x ∂νs i ω), dist_comm (∫ x, g m x ∂μ) (∫ x, f x ∂μ),
     dist_eq_norm (∫ x, f x ∂μ)]

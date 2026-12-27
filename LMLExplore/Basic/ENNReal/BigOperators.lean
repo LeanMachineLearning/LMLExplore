@@ -33,6 +33,8 @@ import Mathlib.Algebra.BigOperators.Intervals
   bound for two independent events.
 * `ENNReal.one_sub_prod_le_sum_one_sub`: `1 - ∏ i ∈ s, m i ≤ ∑ i ∈ s, (1 - m i)`, the union
   bound for independent events of probabilities `1 - m i`.
+* `ENNReal.prod_add_add_one_le`: `∏ i ∈ s, (u i + v i) + 1 ≤ ∏ i ∈ s, u i + ∏ i ∈ s, (1 + v i)` for
+  `u i ≤ 1`: adding the `v i` to the factors increases the product most at `u = 1`.
 * `ENNReal.sum_Ico_div_mul_add_one_add_div`: for `m ≤ n`, the sum of the gaps
   `a / (j * (j + 1))` between the quotients `a / j` for `m ≤ j < n` telescopes:
   `∑ j ∈ Ico m n, a / (j * (j + 1)) + a / n = a / m`.
@@ -42,6 +44,15 @@ import Mathlib.Algebra.BigOperators.Intervals
   `ENNReal.sum_div_card_le_sum_div_card_of_forall_ge`: enlarging a finite set by elements whose
   values are at least the mean `(∑ i ∈ s, f i) / #s` does not decrease the mean, and enlarging it
   by elements whose values are at most the mean does not increase it.
+* `ENNReal.exists_lt_le_div_and_add_le`: a nondecreasing sequence of `N` terms with sum at most `K`
+  has an index `i < J` at which it is at most `K / L` and increases by at most `m * K / (J * L)` in
+  the next `m` steps, if `J + m + L ≤ N` with `J` and `L` positive.
+
+## Implementation notes
+
+`prod_add_add_one_le` is adapted from the lemma of the same name for real numbers in
+`EValuesResearch/ForLMLExplore/MeasureTheory/Integral/PiGeometricMixture.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -131,6 +142,38 @@ lemma one_sub_prod_le_sum_one_sub {ι : Type*} (s : Finset ι) (m : ι → ℝ�
     rw [Finset.prod_insert hj, Finset.sum_insert hj]
     exact (one_sub_mul_le_one_sub_add_one_sub _ _).trans (by gcongr)
 
+/-- For numbers `u i ≤ 1`, the increase of the product `∏ i ∈ s, u i` when numbers `v i` are added
+to its factors is largest at `u = 1`:
+`∏ i ∈ s, (u i + v i) + 1 ≤ ∏ i ∈ s, u i + ∏ i ∈ s, (1 + v i)`. -/
+lemma prod_add_add_one_le {ι : Type*} (s : Finset ι) {u v : ι → ℝ≥0∞}
+    (hu : ∀ i ∈ s, u i ≤ 1) :
+    ∏ i ∈ s, (u i + v i) + 1 ≤ ∏ i ∈ s, u i + ∏ i ∈ s, (1 + v i) := by
+  classical
+  induction s using Finset.cons_induction with
+  | empty => simp
+  | cons a s ha ih =>
+    have hs (i : ι) (hi : i ∈ s) : i ∈ Finset.cons a s ha := Finset.mem_cons_of_mem hi
+    have h := ih fun i hi ↦ hu i (hs i hi)
+    have hU : ∏ i ∈ s, u i ≤ 1 := Finset.prod_le_one fun i hi ↦ hu i (hs i hi)
+    have hW : 1 ≤ ∏ i ∈ s, (1 + v i) := Finset.one_le_prod fun i _ ↦ le_self_add
+    rw [Finset.prod_cons, Finset.prod_cons, Finset.prod_cons]
+    obtain ⟨a', ha'⟩ := exists_add_of_le (hu a (Finset.mem_cons_self a s))
+    rcases eq_or_ne (v a) ∞ with hv | hv
+    · have htop : (1 + v a) * ∏ i ∈ s, (1 + v i) = ∞ := by
+        rw [hv, add_top, ENNReal.top_mul (zero_lt_one.trans_le hW).ne']
+      rw [htop, add_top]
+      exact le_top
+    refine (ENNReal.add_le_add_iff_right hv).1 ?_
+    calc (u a + v a) * ∏ i ∈ s, (u i + v i) + 1 + v a
+    _ = (u a + v a) * ∏ i ∈ s, (u i + v i) + (u a + a') + v a := by rw [← ha']
+    _ = (u a + v a) * (∏ i ∈ s, (u i + v i) + 1) + a' * 1 := by ring
+    _ ≤ (u a + v a) * (∏ i ∈ s, u i + ∏ i ∈ s, (1 + v i)) + a' * ∏ i ∈ s, (1 + v i) := by gcongr
+    _ = u a * ∏ i ∈ s, u i + (u a + a' + v a) * ∏ i ∈ s, (1 + v i) + v a * ∏ i ∈ s, u i := by ring
+    _ ≤ _ := by
+      rw [← ha']
+      gcongr
+      exact mul_le_of_le_one_right' hU
+
 /-- For `m ≤ n`, the gaps `a / (j * (j + 1))` between the quotients `a / j` for `m ≤ j < n`
 telescope: `∑ j ∈ Ico m n, a / (j * (j + 1)) + a / n = a / m`. -/
 lemma sum_Ico_div_mul_add_one_add_div (a : ℝ≥0∞) {m n : ℕ} (hmn : m ≤ n) :
@@ -185,5 +228,44 @@ lemma sum_div_card_le_sum_div_card_of_forall_ge {ι : Type*} {s t : Finset ι} {
   rw [mul_comm, ← nsmul_eq_mul]
   exact Finset.sum_le_card_nsmul _ _ _ fun j hj ↦
     h j (Finset.mem_sdiff.1 hj).1 (Finset.mem_sdiff.1 hj).2
+
+/-- **An index after which a monotone sequence stays almost constant.** Let `w` be nondecreasing on
+the indices less than `N`, with `∑ j ∈ range N, w j ≤ K`. If `J + m + L ≤ N` with `J` and `L`
+positive, there is an index `i < J` at which `w i ≤ K / L`, and at which `w` increases by at most
+`m * K / (J * L)` in the next `m` steps. -/
+lemma exists_lt_le_div_and_add_le {w : ℕ → ℝ≥0∞} {N J m L : ℕ} (hw : MonotoneOn w (Set.Iio N))
+    {K : ℝ≥0∞} (hK : ∑ j ∈ Finset.range N, w j ≤ K) (hN : J + m + L ≤ N) (hJ : J ≠ 0)
+    (hL : L ≠ 0) :
+    ∃ i < J, w i ≤ K / L ∧ w (i + m) ≤ w i + m * (K / (J * L)) := by
+  -- each of the first `J + m` terms is at most each of the last `L` terms
+  have hle {j : ℕ} (hj : j < J + m) : w j ≤ K / L := by
+    rw [ENNReal.le_div_iff_mul_le (by simp [hL]) (by simp), mul_comm]
+    calc (L : ℝ≥0∞) * w j = ∑ _k ∈ Finset.Ico (N - L) N, w j := by
+          rw [Finset.sum_const, Nat.card_Ico, Nat.sub_sub_self (by lia), nsmul_eq_mul]
+    _ ≤ ∑ k ∈ Finset.Ico (N - L) N, w k := Finset.sum_le_sum fun k hk ↦ by
+          rw [Finset.mem_Ico] at hk
+          exact hw (Set.mem_Iio.2 (by lia)) (Set.mem_Iio.2 hk.2) (by lia)
+    _ ≤ ∑ k ∈ Finset.range N, w k := Finset.sum_le_sum_of_subset fun k hk ↦ by simp_all
+    _ ≤ K := hK
+  by_contra! h
+  have hlt : ∑ i ∈ Finset.range J, (w i + m * (K / (J * L))) <
+      ∑ i ∈ Finset.range J, w (i + m) :=
+    ENNReal.sum_lt_sum_of_nonempty (Finset.nonempty_range_iff.2 hJ) fun i hi ↦
+      h i (Finset.mem_range.1 hi) (hle (by grind))
+  refine hlt.not_ge ?_
+  -- the sum of the increments over the first `J` indices telescopes
+  calc ∑ i ∈ Finset.range J, w (i + m)
+      ≤ ∑ i ∈ Finset.range m, w i + ∑ i ∈ Finset.range J, w (m + i) := by
+        simp_rw [add_comm _ m]; exact le_add_self
+  _ = ∑ i ∈ Finset.range J, w i + ∑ i ∈ Finset.range m, w (J + i) := by
+        rw [← Finset.sum_range_add, ← Finset.sum_range_add, add_comm]
+  _ ≤ ∑ i ∈ Finset.range J, w i + ∑ _i ∈ Finset.range m, K / L := by
+        gcongr with i hi
+        exact hle (by grind)
+  _ = ∑ i ∈ Finset.range J, (w i + m * (K / (J * L))) := by
+        rw [Finset.sum_add_distrib, Finset.sum_const, Finset.sum_const, Finset.card_range,
+          Finset.card_range]
+        rw [nsmul_eq_mul, nsmul_eq_mul, mul_left_comm, ← mul_div_assoc (J : ℝ≥0∞) K,
+          ENNReal.mul_div_mul_left _ _ (by simpa using hJ) (natCast_ne_top J)]
 
 end ENNReal
