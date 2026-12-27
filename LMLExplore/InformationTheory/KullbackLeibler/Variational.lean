@@ -331,13 +331,11 @@ theorem klIntegral_le_liminf_of_tendsto_measure [IsFiniteMeasure μ] [IsFiniteMe
       (𝓝 (∫ x, f x ∂μ - ∫ x, Real.exp (f x) ∂ν + μ.real Set.univ)) :=
     ((tendsto_integral_of_tendsto_measure hμ hf (.of_forall fun _ ↦ .of_forall hC)).sub
       (tendsto_integral_of_tendsto_measure hν hf.exp (.of_forall fun _ ↦ .of_forall hexp))).add
-      ((ENNReal.tendsto_toReal (measure_ne_top μ _)).comp (hμ _ .univ))
+      (tendsto_measureReal_of_tendsto_measure (measure_ne_top μ _) (hμ _ .univ))
   rw [← (EReal.tendsto_coe.2 hlim).liminf_eq]
   refine liminf_le_liminf ?_
-  filter_upwards [(hμ _ .univ).eventually (gt_mem_nhds (measure_lt_top μ _)),
-    (hν _ .univ).eventually (gt_mem_nhds (measure_lt_top ν _))] with i hμi hνi
-  have : IsFiniteMeasure (μs i) := ⟨hμi⟩
-  have : IsFiniteMeasure (νs i) := ⟨hνi⟩
+  filter_upwards [eventually_isFiniteMeasure_of_tendsto_measure_univ (hμ _ .univ),
+    eventually_isFiniteMeasure_of_tendsto_measure_univ (hν _ .univ)] with i _ _
   exact integral_sub_integral_exp_add_le_klIntegral (LMLExplore.integrable_of_abs_le hf hC _)
     (LMLExplore.integrable_exp_of_abs_le hf hC _)
 

@@ -14,6 +14,7 @@ public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.EffectiveSet.Basic
+import LMLExplore.EValues.KLInf.Map
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
