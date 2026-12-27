@@ -9,7 +9,7 @@ public import LMLExplore.Probability.ShiftedMaximum
 public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.Distributions.Gaussian.Real
 import LMLExplore.Probability.Distributions.Gaussian.Maximum
-import LMLExplore.Probability.Moments.Covariance
+import LMLExplore.Probability.Moments.Covariance.Basic
 import Mathlib.MeasureTheory.Integral.Pi
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import TauCeti.Probability.Distributions.Gaussian.Pi
