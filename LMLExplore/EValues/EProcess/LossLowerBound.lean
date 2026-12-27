@@ -283,7 +283,7 @@ theorem IsEProcess.exists_integral_sub_log_two_le_of_density [IsProbabilityMeasu
       (hA k) (hℓm k) (hℓ k) hf
   exact exists_integral_sub_log_two_le_eintegral_log_div hE hF
     (fun k ↦ (hM.measurable (t k)).aemeasurable) (fun k ↦ (hmm k).aemeasurable)
-    (fun k ↦ (measurable_setLIntegral_ofPred (hAm k) (hℓm k)).aemeasurable) hFE hm hg hd hdF
+    (fun k ↦ (measurable_setLIntegral_setOfPred (hAm k) (hℓm k)).aemeasurable) hFE hm hg hd hdF
 
 /-- **Likelihood ratios to a mixture that selects disjoint sets of null laws.** Let `ρ` be a prior
 of mass at most one on the parameters `u` of null laws `P u`, with densities at least `ℓ k u` with
@@ -307,7 +307,7 @@ theorem IsEProcess.exists_integral_log_posterior_sub_log_two_le [IsProbabilityMe
   have : IsFiniteMeasure ρ := ⟨hρ.trans_lt ENNReal.one_lt_top⟩
   have hmm (k : ι) : Measurable fun ω ↦ ∫⁻ u, ℓ k u ω ∂ρ :=
     ((hℓm k).comp measurable_swap).lintegral_prod_right'
-  have hgm (k : ι) := measurable_setLIntegral_ofPred (ν := ρ) (hAm k) (hℓm k)
+  have hgm (k : ι) := measurable_setLIntegral_setOfPred (ν := ρ) (hAm k) (hℓm k)
   have hEm (k : ι) : AEMeasurable (E k) Q := ⟨_, (hmm k).inv, hE k⟩
   have hG1 (k : ι) (ω : Ω) :
       (∫⁻ u in {u | ω ∈ A k u}, ℓ k u ω ∂ρ) / ∫⁻ u, ℓ k u ω ∂ρ ≤ 1 :=

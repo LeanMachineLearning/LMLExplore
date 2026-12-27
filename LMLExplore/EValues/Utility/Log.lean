@@ -78,6 +78,13 @@ namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q : Measure Ω} {f : Ω → ℝ≥0∞}
 
+/-- The logarithm of a function with a finite expectation has an integral in the extended reals,
+with no measurability assumption. -/
+lemma eintegrable_log_of_lintegral_ne_top (h : ∫⁻ ω, f ω ∂Q ≠ ∞) :
+    EIntegrable (fun ω ↦ ENNReal.log (f ω)) Q := by
+  refine .inl (ne_top_of_le_ne_top h (lintegral_mono fun ω ↦ ?_))
+  simpa using ENNReal.toENNReal_log_le_div_add (a := f ω) one_pos ENNReal.one_ne_top
+
 /-- **Jensen's inequality for the logarithm**: a function whose expectation under a probability
 measure is at most `1` has a nonpositive expected logarithm. -/
 lemma eintegral_log_nonpos_of_lintegral_le_one [IsProbabilityMeasure Q] (hf : AEMeasurable f Q)
@@ -98,11 +105,8 @@ lemma eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le [IsProbabilityM
   have hZ : AEMeasurable Z Q := by fun_prop
   rcases eq_or_ne (∫ᵉ ω, (g ω : EReal) ∂Q) ⊤ with hg_top | hg_top
   · simp [hg_top]
-  -- the positive part of `log Z` is at most `Z`, which has a finite mean
   have hZ_int : EIntegrable (fun ω ↦ ENNReal.log (Z ω)) Q :=
-    .inl <| ne_top_of_le_ne_top (ne_top_of_le_ne_top ENNReal.ofReal_ne_top h) <|
-      lintegral_mono fun ω ↦ by
-        simpa using ENNReal.toENNReal_log_le_div_add (a := Z ω) one_pos ENNReal.one_ne_top
+    eintegrable_log_of_lintegral_ne_top (ne_top_of_le_ne_top ENNReal.ofReal_ne_top h)
   -- Jensen's inequality for `Z`
   have hZ_le : ∫ᵉ ω, ENNReal.log (Z ω) ∂Q ≤ c := by
     refine (Utility.eintegral_le_map logUtility hZ).trans ?_
@@ -286,13 +290,6 @@ lemma lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos [IsProbab
     ∫⁻ ω, f ω ∂Q ≤ 1 ↔ ∀ t ∈ Ioo (0 : ℝ≥0∞) 1, ∫ᵉ ω, ENNReal.log (1 - t + t * f ω) ∂Q ≤ 0 :=
   ⟨fun h _ ht ↦ eintegral_log_one_sub_add_mul_nonpos hf h ht.2.le,
     lintegral_le_one_of_forall_eintegral_log_one_sub_add_mul_nonpos hf⟩
-
-/-- The logarithm of a function with a finite expectation has an integral in the extended reals,
-with no measurability assumption. -/
-lemma eintegrable_log_of_lintegral_ne_top (h : ∫⁻ ω, f ω ∂Q ≠ ∞) :
-    EIntegrable (fun ω ↦ ENNReal.log (f ω)) Q := by
-  refine .inl (ne_top_of_le_ne_top h (lintegral_mono fun ω ↦ ?_))
-  simpa using ENNReal.toENNReal_log_le_div_add (a := f ω) one_pos ENNReal.one_ne_top
 
 /-- The logarithm of the product of two functions with finite expectations has an integral in the
 extended reals. Only `f` is assumed to be almost everywhere measurable. -/

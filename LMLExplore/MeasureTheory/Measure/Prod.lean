@@ -13,7 +13,7 @@ import TauCeti.MeasureTheory.Measure.Prod
 
 ## Main statements
 
-* `MeasureTheory.measurable_setLIntegral_ofPred`: for s-finite `ν`, if `f y x` and the relation
+* `MeasureTheory.measurable_setLIntegral_setOfPred`: for s-finite `ν`, if `f y x` and the relation
   `x ∈ A y` are jointly measurable, then `∫⁻ y in {y | x ∈ A y}, f y x ∂ν` is measurable in `x`.
 * `MeasureTheory.Measure.prod_preimage_fst`: `μ.prod ν (Prod.fst ⁻¹' s) = ν univ * μ s`, for any
   set `s`, measurable or not.
@@ -63,7 +63,7 @@ open scoped ENNReal
 
 /-- The integral `x ↦ ∫⁻ y in {y | x ∈ A y}, f y x ∂ν` is measurable, for an s-finite measure `ν`, a
 jointly measurable function `f` and a jointly measurable relation `x ∈ A y`. -/
-lemma MeasureTheory.measurable_setLIntegral_ofPred {α β : Type*} {mα : MeasurableSpace α}
+lemma MeasureTheory.measurable_setLIntegral_setOfPred {α β : Type*} {mα : MeasurableSpace α}
     {mβ : MeasurableSpace β} {ν : Measure β} [SFinite ν] {A : β → Set α}
     (hA : MeasurableSet {p : β × α | p.2 ∈ A p.1}) {f : β → α → ℝ≥0∞}
     (hf : Measurable (Function.uncurry f)) :
