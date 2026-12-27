@@ -68,7 +68,7 @@ which the criteria for two observations are stated.
 
 public section
 
-open MeasureTheory Matrix Finset Filter Topology TauCeti.Probability
+open MeasureTheory Matrix Finset TauCeti.Probability
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -93,7 +93,7 @@ private lemma descFactorial_mul_lintegral_pi_le (P : Measure 𝓧) [IsProbabilit
   rw [lintegral_finsetSum _ fun i _ ↦ by fun_prop]
   simpa only [Fintype.card_fin, nsmul_eq_mul] using
     Fintype.descFactorial_card_nsmul_le_sum (f := fun i ↦ ∫⁻ y, H (y ∘ i) ∂(Measure.pi fun _ ↦ P))
-      (fun _ ↦ zero_le) h_emb
+      (fun _ ↦ zero_le) fun e ↦ (h_emb e).ge
 
 /-- **The e-variables of an i.i.d. sample are those with V-statistics at most `1`.** On any
 measurable space, a function `H` of a finite number `n` of observations has expectation at most
@@ -114,25 +114,21 @@ theorem isEVar_pi_iff_sum_comp_le_one (H : (ι → 𝓧) → ℝ≥0∞) :
   · rintro _ ⟨P, hP, rfl⟩
     have : IsProbabilityMeasure P := hP
     set I := ∫⁻ x, H x ∂(Measure.pi fun _ : ι ↦ P)
-    -- for every `M > 0`, `I * (M (M - 1) ⋯ (M - n + 1) / Mⁿ) ≤ 1`
-    have hM (M : ℕ) (hM : 0 < M) :
-        I * ((M.descFactorial (Fintype.card ι) : ℝ≥0∞) * (M : ℝ≥0∞)⁻¹ ^ Fintype.card ι) ≤ 1 := by
-      calc I * ((M.descFactorial (Fintype.card ι) : ℝ≥0∞) * (M : ℝ≥0∞)⁻¹ ^ Fintype.card ι)
-      _ = (M : ℝ≥0∞)⁻¹ ^ Fintype.card ι * ((M.descFactorial (Fintype.card ι) : ℝ≥0∞) * I) := by
-        ring
-      _ ≤ (M : ℝ≥0∞)⁻¹ ^ Fintype.card ι *
-          ∫⁻ y, ∑ i : ι → Fin M, H (y ∘ i) ∂(Measure.pi fun _ : Fin M ↦ P) := by
-        gcongr
-        exact descFactorial_mul_lintegral_pi_le P hH M
-      _ = ∫⁻ y, (M : ℝ≥0∞)⁻¹ ^ Fintype.card ι * ∑ i : ι → Fin M, H (y ∘ i)
-          ∂(Measure.pi fun _ : Fin M ↦ P) := by
-        exact (lintegral_const_mul _ (by fun_prop)).symm
-      _ ≤ ∫⁻ _, 1 ∂(Measure.pi fun _ : Fin M ↦ P) := lintegral_mono fun y ↦ hV M hM y
-      _ = 1 := by simp
-    have h := ENNReal.Tendsto.const_mul (ENNReal.tendsto_descFactorial_mul_inv_pow (Fintype.card ι))
-      (a := I) (.inl one_ne_zero)
-    rw [mul_one] at h
-    exact le_of_tendsto h (eventually_atTop.2 ⟨1, fun M hM' ↦ hM M hM'⟩)
+    -- for every `M ≠ 0`, `M (M - 1) ⋯ (M - n + 1) / Mⁿ * I ≤ 1`
+    refine ENNReal.le_of_forall_descFactorial_mul_inv_pow_mul_le (Fintype.card ι) fun M hM ↦ ?_
+    calc (M.descFactorial (Fintype.card ι) : ℝ≥0∞) * (M : ℝ≥0∞)⁻¹ ^ Fintype.card ι * I
+    _ = (M : ℝ≥0∞)⁻¹ ^ Fintype.card ι * ((M.descFactorial (Fintype.card ι) : ℝ≥0∞) * I) := by
+      ring
+    _ ≤ (M : ℝ≥0∞)⁻¹ ^ Fintype.card ι *
+        ∫⁻ y, ∑ i : ι → Fin M, H (y ∘ i) ∂(Measure.pi fun _ : Fin M ↦ P) := by
+      gcongr
+      exact descFactorial_mul_lintegral_pi_le P hH M
+    _ = ∫⁻ y, (M : ℝ≥0∞)⁻¹ ^ Fintype.card ι * ∑ i : ι → Fin M, H (y ∘ i)
+        ∂(Measure.pi fun _ : Fin M ↦ P) := by
+      exact (lintegral_const_mul _ (by fun_prop)).symm
+    _ ≤ ∫⁻ _, 1 ∂(Measure.pi fun _ : Fin M ↦ P) :=
+      lintegral_mono fun y ↦ hV M (Nat.pos_of_ne_zero hM) y
+    _ = 1 := by simp
 
 end General
 

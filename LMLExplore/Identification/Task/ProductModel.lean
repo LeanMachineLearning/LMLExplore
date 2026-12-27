@@ -642,7 +642,7 @@ theorem altCost_baiTask_productBandit_restrict_eq [Fintype α] [MeasurableSingle
     ((baiTask (productBandit κ) id).restrict (univ.pi S)).altCost θ w a =
       ⨅ (b) (_ : b ≠ a) (u : ℝ), (ENNReal.ofReal (w a) * kInfLower (κ a) (S a) id (θ a) u +
         ENNReal.ofReal (w b) * kInfUpper (κ b) (S b) id (θ b) u) := by
-  rw [altCost_baiTask_restrict_eq_iInf _ (isOpen_set_pi finite_univ fun c _ ↦ hS c) hc]
+  rw [altCost_baiTask_restrict_eq_iInf _ .id (isOpen_set_pi finite_univ fun c _ ↦ hS c) hc]
   refine iInf_congr fun b ↦ iInf_congr fun hb ↦ ?_
   exact IdentTask.iInf_cost_eq_iInf_kInfLower_add_kInfUpper (m := fun _ ↦ id) (by simp) hθ
     hb.symm (hw a) (hw b)

@@ -10,7 +10,7 @@ public import Mathlib.Probability.ProductMeasure
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
-import LMLExplore.Probability.Moments.Covariance
+import LMLExplore.Probability.Moments.Covariance.Basic
 import LMLExplore.Probability.Moments.Variance
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Independence.InfinitePi
@@ -109,8 +109,7 @@ theorem tendsto_measure_infinitePi_update_of_tendsto_measure {κ : Type*} {l : F
   · exact tendsto_bot
   have : IsProbabilityMeasure ν := ⟨tendsto_nhds_unique (hν _ .univ) (by simp)⟩
   have hs' := measurable_update' (a := j) hs
-  simp_rw [Measure.infinitePi_update, Measure.map_apply measurable_update' hs,
-    Measure.prod_apply_symm hs']
+  simp_rw [Measure.infinitePi_update_apply μ j _ hs]
   exact tendsto_lintegral_of_tendsto_measure hν (measurable_measure_prodMk_right hs')
     ENNReal.one_ne_top (.of_forall fun k ↦ .of_forall fun x ↦ prob_le_one)
 

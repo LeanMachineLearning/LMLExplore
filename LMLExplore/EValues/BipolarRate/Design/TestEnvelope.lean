@@ -64,6 +64,9 @@ alphabet.
 ## Main statements
 
 * `ProbabilityTheory.testEnvelope_le_designGrowth`: `Ψ^G_x(μ) ≤ D(x)`.
+* `ProbabilityTheory.testEnvelope_eq_weightedKLInf_of_forall_mul_klDiv_le`: `Ψ^G_x(μ) = Ψ_x(μ)` for
+  every `x` if, at each `μ a`, the relative entropies to the laws `ν a`, `ν ∈ Λ`, are lower
+  semicontinuous for the topology of the test functions, uniformly in `ν`.
 * `ProbabilityTheory.iSup_testEnvelope_le_designRate`: `⨆ w ∈ Δ, Ψ^G_w(μ) ≤ D*`.
 * `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_testEnvelope_eq`,
   `ProbabilityTheory.designRate_eq_iSup_weightedKLInf_of_testEnvelope_eq`: the equality cases.
@@ -275,6 +278,57 @@ lemma testEnvelope_le_of_forall {b : EReal} (hb : 0 ≤ b)
   refine iSup_le fun F ↦ iSup_le fun q ↦ iSup_le fun ε ↦ iSup_le fun hFG ↦ iSup_le fun hV ↦ ?_
   rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_toENNReal hb]
   exact h F q ε hFG hV
+
+/-- **The envelope is `Ψ_x(μ)` where the relative entropies are semicontinuous, uniformly in the
+instance.** Let `μ` be an instance of probability measures. Suppose that, for every source `a` and
+every `ε > 0`, there are finitely many `μ a`-integrable test functions in `G a` such that
+`(1 - ε) KL(μ a, ν a) ≤ KL(R, ν a) + ε` for all `ν ∈ Λ` at once and every probability measure `R`
+that gives to these functions integrals close enough to those under `μ a`. Then
+`Ψ^G_x(μ) = Ψ_x(μ)` for every `x`. -/
+theorem testEnvelope_eq_weightedKLInf_of_forall_mul_klDiv_le [∀ a, IsProbabilityMeasure (μ a)]
+    (h : ∀ a, ∀ ε > (0 : ℝ), ∃ D : Finset (𝓧 → ℝ), ↑D ⊆ G a ∧ (∀ g ∈ D, Integrable g (μ a)) ∧
+      ∃ r > (0 : ℝ), ∀ R : Measure 𝓧, IsProbabilityMeasure R →
+        (∀ g ∈ D, Integrable g R ∧ |∫ y, g y ∂R - ∫ y, g y ∂(μ a)| ≤ r) → ∀ ν ∈ Λ,
+          ENNReal.ofReal (1 - ε) * klDiv (μ a) (ν a) ≤ klDiv R (ν a) + ENNReal.ofReal ε)
+    (x : α → ℝ≥0) : testEnvelope G μ Λ x = weightedKLInf μ Λ x := by
+  refine le_antisymm (testEnvelope_le_weightedKLInf G μ Λ x) ?_
+  have key (ε : ℝ) (hε : 0 < ε) : ENNReal.ofReal (1 - ε) * weightedKLInf μ Λ x ≤
+      testEnvelope G μ Λ x + ENNReal.ofReal ε * ∑ a, (x a : ℝ≥0∞) := by
+    choose D hDG hDi r hr hD using fun a ↦ h a ε hε
+    -- a common radius for all the sources
+    obtain ⟨δ, hδr, hδ⟩ : ∃ δ, (∀ a, δ < r a) ∧ 0 < δ :=
+      ((eventually_all.2 fun a ↦ nhdsWithin_le_nhds (eventually_lt_nhds (hr a))).and
+        (eventually_mem_nhdsWithin (s := Set.Ioi 0))).exists
+    have hV : IsTestBoxAround D (fun a g ↦ ∫ y, g y ∂(μ a)) δ μ :=
+      ⟨fun a ↦ inferInstance, fun a g hg ↦ hDi a g hg, fun a g _ ↦ by simpa using hδ⟩
+    refine le_trans ?_ (add_le_add_left (iInf_weightedKLInf_le_testEnvelope hDG hV) _)
+    rw [← tsub_le_iff_right]
+    refine le_iInf₂ fun κ hκ ↦ ?_
+    rw [ProbabilityTheory.mem_testBox] at hκ
+    rw [weightedKLInf_def κ]
+    refine le_iInf₂ fun ν hν ↦ ?_
+    rw [tsub_le_iff_right]
+    refine (mul_le_mul_right (weightedKLInf_le_sum hν) _).trans ?_
+    rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+    refine Finset.sum_le_sum fun a _ ↦ ?_
+    calc ENNReal.ofReal (1 - ε) * (x a * klDiv (μ a) (ν a))
+    _ = x a * (ENNReal.ofReal (1 - ε) * klDiv (μ a) (ν a)) := mul_left_comm _ _ _
+    _ ≤ x a * (klDiv (κ a) (ν a) + ENNReal.ofReal ε) := by
+      gcongr
+      exact hD a (κ a) (hκ a).1 (fun g hg ↦ ⟨((hκ a).2 g hg).1, ((hκ a).2 g hg).2.trans
+        (hδr a).le⟩) ν hν
+    _ = x a * klDiv (κ a) (ν a) + ENNReal.ofReal ε * x a := by ring
+  -- let `ε` tend to `0`
+  have h0 : Tendsto (fun ε : ℝ ↦ ε) (𝓝[>] 0) (𝓝 0) := nhdsWithin_le_nhds
+  have h₁ : Tendsto (fun ε : ℝ ↦ ENNReal.ofReal (1 - ε) * weightedKLInf μ Λ x) (𝓝[>] 0)
+      (𝓝 (weightedKLInf μ Λ x)) := by
+    simpa using ENNReal.Tendsto.mul_const (b := weightedKLInf μ Λ x)
+      (ENNReal.tendsto_ofReal (h0.const_sub 1)) (.inl (by simp))
+  have h₂ : Tendsto (fun ε : ℝ ↦ testEnvelope G μ Λ x + ENNReal.ofReal ε * ∑ a, (x a : ℝ≥0∞))
+      (𝓝[>] 0) (𝓝 (testEnvelope G μ Λ x)) := by
+    simpa using (ENNReal.Tendsto.mul_const (b := ∑ a, (x a : ℝ≥0∞)) (ENNReal.tendsto_ofReal h0)
+      (.inr (ENNReal.sum_ne_top.2 fun _ _ ↦ ENNReal.coe_ne_top))).const_add (testEnvelope G μ Λ x)
+  exact le_of_tendsto_of_tendsto h₁ h₂ (eventually_mem_nhdsWithin.mono key)
 
 end Envelope
 
