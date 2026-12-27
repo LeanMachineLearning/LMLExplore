@@ -9,6 +9,8 @@ public import LMLExplore.Analysis.Asymptotics.RegularVariation.Basic
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 
 import LMLExplore.Analysis.Asymptotics.RegularVariation.UniformConvergence
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.Topology.Order.LeftRightNhds
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 
 /-!
@@ -33,8 +35,6 @@ masses of `(x, ∞)`, `(0, x]` and `[-x, x]`.
 
 In the namespace `Asymptotics.IsRegularlyVarying`:
 
-* `tendsto_atTop`, `tendsto_nhdsGT_zero_atTop`: a regularly varying function of index `ρ` tends to
-  `∞` at `∞` if `ρ > 0`, and at `0⁺` if `ρ < 0`.
 * `isEquivalent_integral_Ioi`: **Karamata's theorem** for `∫_x^∞ f`, for `ρ < -1` at `∞`. The
   function is integrable on `(x, ∞)` for all large `x` (`eventually_integrableOn_Ioi`).
 * `isEquivalent_intervalIntegral_atTop`: **Karamata's theorem** for `∫_a^x f`, for `ρ > -1` at `∞`.
@@ -44,18 +44,18 @@ In the namespace `Asymptotics.IsRegularlyVarying`:
 * `isEquivalent_intervalIntegral_nhdsGT_zero`: **Karamata's theorem** for `∫_x^a f`, for `ρ < -1` at
   `0⁺`.
 * `isEquivalent_measureReal_Ioi`, `isEquivalent_measureReal_Ioc_nhdsGT_zero`,
-  `isEquivalent_measureReal_Icc_neg`: the masses of `(x, ∞)`, of `(0, x]` and of `[-x, x]` for the
-  measure of density `f`.
+  `isEquivalent_measureReal_Icc_neg_nhdsGT_zero`: the masses of `(x, ∞)`, of `(0, x]` and of
+  `[-x, x]` for the measure of density `f`.
 
 In the namespace `Asymptotics`:
 
-* `isEquivalent_measureReal_Icc_of_isEquivalent_abs_rpow`: if a measure has a density equivalent to
-  `c * |x| ^ p` at `0`, for `c > 0` and `p > -1`, then the mass of `[-x, x]` is equivalent to
-  `2 * c * x ^ (p + 1) / (p + 1)` as `x → 0⁺`.
+* `isEquivalent_measureReal_Icc_neg_nhdsGT_zero_of_isEquivalent_abs_rpow`: if a measure has a
+  density equivalent to `c * |x| ^ p` at `0`, for `c > 0` and `p > -1`, then the mass of `[-x, x]`
+  is equivalent to `2 * c * x ^ (p + 1) / (p + 1)` as `x → 0⁺`.
 
 ## Implementation notes
 
-`isEquivalent_measureReal_Icc_of_isEquivalent_abs_rpow` is adapted from
+`isEquivalent_measureReal_Icc_neg_nhdsGT_zero_of_isEquivalent_abs_rpow` is adapted from
 `EValuesResearch/ForLMLExplore/Analysis/Asymptotics/RegularVariation/Density.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the density is integrable.
 
@@ -76,25 +76,21 @@ variable {f F : ℝ → ℝ} {ρ δ : ℝ} {l : Filter ℝ}
 
 namespace IsRegularlyVarying
 
-/-! ### Limits -/
-
-/-- A regularly varying function of positive index at `∞` tends to `∞` at `∞`. -/
-lemma tendsto_atTop (hf : IsRegularlyVarying f ρ atTop) (hρ : 0 < ρ) : Tendsto f atTop atTop := by
-  have h : Tendsto (fun x ↦ Real.log (f x)) atTop atTop := by
-    refine (hf.tendsto_log_div_log.pos_mul_atTop hρ Real.tendsto_log_atTop).congr' ?_
-    filter_upwards [eventually_gt_atTop 1] with x hx
-    exact div_mul_cancel₀ _ (Real.log_pos hx).ne'
-  refine (Real.tendsto_exp_atTop.comp h).congr' ?_
-  filter_upwards [hf.eventually_pos] with x hx using Real.exp_log hx
-
-/-- A regularly varying function of negative index at `0⁺` tends to `∞` at `0⁺`. -/
-lemma tendsto_nhdsGT_zero_atTop (hf : IsRegularlyVarying f ρ (𝓝[>] 0)) (hρ : ρ < 0) :
-    Tendsto f (𝓝[>] 0) atTop := by
-  have h := ((isRegularlyVarying_comp_inv_atTop_iff.2 hf).tendsto_atTop (neg_pos.2 hρ)).comp
-    tendsto_inv_nhdsGT_zero
-  simpa only [Function.comp_def, inv_inv] using h
-
 /-! ### Restriction to a neighborhood of the limit point -/
+
+/-- If `f` is positive on `A` and `f y / f x` satisfies Potter's bound for all `y ∈ A`, where
+`x ∈ A`, then the restriction of `f` to `A` satisfies it at `s * x` for all `s > 0`. -/
+private lemma norm_indicator_div_le {A : Set ℝ} {x s : ℝ} (hx0 : 0 < x) (hx : x ∈ A) (hs : 0 < s)
+    (hf : ∀ y ∈ A, 0 < f y)
+    (hP : ∀ y ∈ A, f y / f x ≤ 2 * max ((y / x) ^ (ρ + δ)) ((y / x) ^ (ρ - δ))) :
+    ‖A.indicator f (s * x) / A.indicator f x‖ ≤ 2 * max (s ^ (ρ + δ)) (s ^ (ρ - δ)) := by
+  rw [indicator_of_mem hx]
+  by_cases hsx : s * x ∈ A
+  · have h := hP (s * x) hsx
+    rw [mul_div_cancel_right₀ s hx0.ne'] at h
+    rwa [indicator_of_mem hsx, Real.norm_of_nonneg (div_pos (hf _ hsx) (hf x hx)).le]
+  · rw [indicator_of_notMem hsx, zero_div, norm_zero]
+    positivity
 
 /-- Potter's bounds for a function `f` that is regularly varying at `∞`, restricted to a half-line
 `[X, ∞)`: they hold for all the ratios `F (s * x) / F x` with `s > 0` and `x ≥ X`. -/
@@ -112,17 +108,9 @@ private lemma exists_indicator_Ici (hf : IsRegularlyVarying f ρ atTop) (hδ : 0
       fun t ht ↦ tendsto_id.const_mul_atTop ht
     refine EventuallyEq.isEquivalent ?_
     filter_upwards [eventually_ge_atTop X] with x hx using indicator_of_mem (mem_Ici.2 hx) f
-  · obtain ⟨hfx, hxt⟩ := hX₀ x (hX.trans hx)
-    have hx0 : 0 < x := hX1.trans_le hx
-    rw [indicator_of_mem hx]
-    by_cases hsx : s * x ∈ Ici X
-    · obtain ⟨hfs, hst⟩ := hX₀ (s * x) (hX.trans hsx)
-      have h : f (s * x) / f x ≤ 2 * max ((s * x / x) ^ (ρ + δ)) ((s * x / x) ^ (ρ - δ)) :=
-        hP (mk_mem_prod hxt hst)
-      rw [mul_div_cancel_right₀ s hx0.ne'] at h
-      rwa [indicator_of_mem hsx, Real.norm_of_nonneg (div_pos hfs hfx).le]
-    · rw [indicator_of_notMem hsx, zero_div, norm_zero]
-      positivity
+  · have hA (y : ℝ) (hy : y ∈ Ici X) : 0 < f y ∧ y ∈ t := hX₀ y (hX.trans (mem_Ici.1 hy))
+    exact norm_indicator_div_le (hX1.trans_le (mem_Ici.1 hx)) hx hs (fun y hy ↦ (hA y hy).1)
+      fun y hy ↦ hP (mk_mem_prod (hA x hx).2 (hA y hy).2)
 
 /-- Potter's bounds for a function `f` that is regularly varying at `0⁺`, restricted to an interval
 `(0, X]`: they hold for all the ratios `F (s * x) / F x` with `s > 0` and `x ∈ (0, X]`. -/
@@ -139,18 +127,21 @@ private lemma exists_indicator_Ioc (hf : IsRegularlyVarying f ρ (𝓝[>] 0)) (h
       fun t ht _ h ↦ eventually_nhdsGT_zero_mul_left ht h
     refine EventuallyEq.isEquivalent ?_
     filter_upwards [Ioc_mem_nhdsGT hX] with x hx using indicator_of_mem hx f
-  · obtain ⟨hfx, hxt⟩ := hX₀ (Ioc_subset_Ioc_right (min_le_left _ _) hx)
-    rw [indicator_of_mem hx]
-    by_cases hsx : s * x ∈ Ioc 0 (min X₀ a)
-    · obtain ⟨hfs, hst⟩ := hX₀ (Ioc_subset_Ioc_right (min_le_left _ _) hsx)
-      have h : f (s * x) / f x ≤ 2 * max ((s * x / x) ^ (ρ + δ)) ((s * x / x) ^ (ρ - δ)) :=
-        hP (mk_mem_prod hxt hst)
-      rw [mul_div_cancel_right₀ s hx.1.ne'] at h
-      rwa [indicator_of_mem hsx, Real.norm_of_nonneg (div_pos hfs hfx).le]
-    · rw [indicator_of_notMem hsx, zero_div, norm_zero]
-      positivity
+  · have hA (y : ℝ) (hy : y ∈ Ioc 0 (min X₀ a)) : 0 < f y ∧ y ∈ t :=
+      hX₀ (Ioc_subset_Ioc_right (min_le_left _ _) hy)
+    exact norm_indicator_div_le hx.1 hx hs (fun y hy ↦ (hA y hy).1)
+      fun y hy ↦ hP (mk_mem_prod (hA x hx).2 (hA y hy).2)
 
 /-! ### The common part of the four limits -/
+
+/-- If the ratios `F (s * x) / F x`, for `s` in a set `S`, are dominated by an integrable power of
+`s`, then they are integrable on `S`. -/
+private lemma integrableOn_comp_mul_div (hF : IsRegularlyVarying F ρ l) {S : Set ℝ}
+    (hS : MeasurableSet S) {p x : ℝ} (hb : ∀ s ∈ S, ‖F (s * x) / F x‖ ≤ 2 * s ^ p)
+    (hp : IntegrableOn (fun s : ℝ ↦ s ^ p) S) : IntegrableOn (fun s ↦ F (s * x) / F x) S :=
+  (hp.integrable.const_mul 2).mono'
+    ((hF.measurable.comp (measurable_mul_const x)).div_const _).aestronglyMeasurable
+    ((ae_restrict_mem hS).mono hb)
 
 /-- If the ratios `F (s * x) / F x`, for `s` in a set `S` of positive numbers, are dominated by an
 integrable power of `s`, then their integrals converge to that of `s ^ ρ`. -/
@@ -160,8 +151,9 @@ private lemma tendsto_setIntegral_comp_mul_div [l.IsCountablyGenerated]
     (hp : IntegrableOn (fun s : ℝ ↦ s ^ p) S) :
     Tendsto (fun x ↦ ∫ s in S, F (s * x) / F x) l (𝓝 (∫ s in S, s ^ ρ)) := by
   refine tendsto_integral_filter_of_dominated_convergence (fun s ↦ 2 * s ^ p)
-    (.of_forall fun x ↦ ?_) ?_ (hp.integrable.const_mul 2) ?_
-  · exact ((hF.measurable.comp (measurable_mul_const x)).div_const _).aestronglyMeasurable
+    ?_ ?_ (hp.integrable.const_mul 2) ?_
+  · filter_upwards [hb] with x hx
+      using (hF.integrableOn_comp_mul_div hS hx hp).aestronglyMeasurable
   · filter_upwards [hb] with x hx
     filter_upwards [ae_restrict_mem hS] with s hs using hx s hs
   · filter_upwards [ae_restrict_mem hS] with s hs using hF.tendsto_div s (hS0 hs)
@@ -174,17 +166,14 @@ private lemma isEquivalent_setIntegral_Ioi [l.IsCountablyGenerated] (hl : ∀ᶠ
       (fun x ↦ ∫ y in Ioi x, F y) ~[l] fun x ↦ -(x * F x) / (ρ + 1) := by
   have hb' : ∀ᶠ x in l, ∀ s ∈ Ioi (1 : ℝ), ‖F (s * x) / F x‖ ≤ 2 * s ^ (ρ + δ) := by
     filter_upwards [hb] with x hx s hs
-    have hs : 1 < s := hs
+    rw [mem_Ioi] at hs
     refine (hx s (one_pos.trans hs)).trans_eq ?_
     rw [max_eq_left (Real.rpow_le_rpow_of_exponent_le hs.le (by linarith))]
   have hp := integrableOn_Ioi_rpow_of_lt hρ one_pos
   have hρ' : ρ + 1 ≠ 0 := by linarith
   constructor
   · filter_upwards [hb', hl, hF.eventually_pos] with x hx hx0 hFx
-    have h : IntegrableOn (fun s ↦ F (s * x) / F x) (Ioi 1) :=
-      (hp.integrable.const_mul 2).mono'
-        ((hF.measurable.comp (measurable_mul_const x)).div_const _).aestronglyMeasurable
-        ((ae_restrict_mem measurableSet_Ioi).mono hx)
+    have h := hF.integrableOn_comp_mul_div measurableSet_Ioi hx hp
     have h1 := (integrableOn_Ioi_comp_mul_right_iff F 1 hx0).1 <|
       (h.integrable.mul_const (F x)).congr (.of_forall fun s ↦ div_mul_cancel₀ _ hFx.ne')
     rwa [one_mul] at h1
@@ -217,10 +206,7 @@ private lemma isEquivalent_setIntegral_Ioc [l.IsCountablyGenerated] (hl : ∀ᶠ
   have hρ' : ρ + 1 ≠ 0 := by linarith
   constructor
   · filter_upwards [hb', hl, hF.eventually_pos] with x hx hx0 hFx
-    have h : IntegrableOn (fun s ↦ F (s * x) / F x) (Ioc 0 1) :=
-      (hp.integrable.const_mul 2).mono'
-        ((hF.measurable.comp (measurable_mul_const x)).div_const _).aestronglyMeasurable
-        ((ae_restrict_mem measurableSet_Ioc).mono hx)
+    have h := hF.integrableOn_comp_mul_div measurableSet_Ioc hx hp
     have h1 := (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).2 <|
       (h.integrable.mul_const (F x)).congr (.of_forall fun s ↦ div_mul_cancel₀ _ hFx.ne')
     have h2 := h1.comp_mul_right (c := x⁻¹)
@@ -252,7 +238,7 @@ private lemma integrableOn_and_isEquivalent_atTop (hf : IsRegularlyVarying f ρ 
   obtain ⟨h1, h2⟩ := isEquivalent_setIntegral_Ioi (eventually_gt_atTop 0) hF (by linarith)
     (by linarith) (eventually_atTop.2 ⟨X, hb⟩)
   have heq (x : ℝ) (hx : X ≤ x) : EqOn ((Ici X).indicator f) f (Ioi x) := fun y hy ↦
-    indicator_of_mem (mem_Ici.2 (hx.trans (le_of_lt hy))) f
+    indicator_of_mem (mem_Ici.2 (hx.trans (mem_Ioi.1 hy).le)) f
   constructor
   · filter_upwards [h1, eventually_ge_atTop X] with x hx hxX
     exact (integrableOn_congr_fun (heq x hxX) measurableSet_Ioi).1 hx
@@ -370,14 +356,6 @@ theorem isEquivalent_intervalIntegral_nhdsGT_zero (hf : IsRegularlyVarying f ρ 
 
 /-! ### Measures with a regularly varying density -/
 
-/-- If `f` is nonnegative on `s`, the mass of `s` for the measure of density `f` is the integral of
-`f` on `s`. -/
-private lemma measureReal_withDensity_ofReal {s : Set ℝ} (hs : MeasurableSet s)
-    (hf : Measurable f) (hf0 : ∀ᵐ x ∂volume.restrict s, 0 ≤ f x) :
-    (volume.withDensity fun x ↦ ENNReal.ofReal (f x)).real s = ∫ x in s, f x := by
-  rw [measureReal_def, withDensity_apply _ hs,
-    integral_eq_lintegral_of_nonneg_ae hf0 hf.aestronglyMeasurable]
-
 /-- **The tail of a law with a regularly varying density.** If a measure has a density `f` with
 respect to the Lebesgue measure that is regularly varying of index `ρ < -1` at `∞`, then the mass of
 `(x, ∞)` is equivalent to `-(x * f x) / (ρ + 1)` as `x → ∞`. -/
@@ -387,9 +365,10 @@ theorem isEquivalent_measureReal_Ioi (hf : IsRegularlyVarying f ρ atTop) (hρ :
   refine (hf.isEquivalent_integral_Ioi hρ).congr_left ?_
   obtain ⟨X, hX⟩ := eventually_atTop.1 hf.eventually_pos
   filter_upwards [eventually_ge_atTop X] with x hx
-  refine (measureReal_withDensity_ofReal measurableSet_Ioi hf.measurable ?_).symm
+  refine (measureReal_withDensity_ofReal hf.measurable.aemeasurable ?_
+    measurableSet_Ioi.nullMeasurableSet).symm
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with y hy
-  exact (hX y (hx.trans (le_of_lt hy))).le
+  exact (hX y (hx.trans (mem_Ioi.1 hy).le)).le
 
 /-- If a measure has a density `f` with respect to the Lebesgue measure that is regularly varying of
 index `ρ > -1` at `0⁺`, then the mass of `(0, x]` is equivalent to `x * f x / (ρ + 1)` as
@@ -399,18 +378,18 @@ theorem isEquivalent_measureReal_Ioc_nhdsGT_zero (hf : IsRegularlyVarying f ρ (
     (fun x ↦ (volume.withDensity fun y ↦ ENNReal.ofReal (f y)).real (Ioc 0 x)) ~[𝓝[>] 0]
       fun x ↦ x * f x / (ρ + 1) := by
   refine (hf.isEquivalent_integral_Ioc_nhdsGT_zero hρ).congr_left ?_
-  obtain ⟨X, hX0, hX⟩ := mem_nhdsGT_iff_exists_Ioc_subset.1 hf.eventually_pos
-  filter_upwards [Ioc_mem_nhdsGT hX0] with x hx
-  refine (measureReal_withDensity_ofReal measurableSet_Ioc hf.measurable ?_).symm
+  filter_upwards [eventually_nhdsGT_forall_mem_Ioc_iff.2 hf.eventually_pos] with x hx
+  refine (measureReal_withDensity_ofReal hf.measurable.aemeasurable ?_
+    measurableSet_Ioc.nullMeasurableSet).symm
   filter_upwards [ae_restrict_mem measurableSet_Ioc] with y hy
-  exact (hX (Ioc_subset_Ioc_right hx.2 hy)).le
+  exact (hx y hy).le
 
 /-- **The mass of small symmetric intervals.** If a measure has a density `f` with respect to the
 Lebesgue measure that is regularly varying of index `ρ > -1` at `0⁺`, and `f (-x)` is equivalent to
 `f x` as `x → 0⁺`, then the mass of `[-x, x]` is equivalent to `2 * (x * f x) / (ρ + 1)` as
 `x → 0⁺`. -/
-theorem isEquivalent_measureReal_Icc_neg (hf : IsRegularlyVarying f ρ (𝓝[>] 0)) (hρ : -1 < ρ)
-    (hs : (fun x ↦ f (-x)) ~[𝓝[>] 0] f) :
+theorem isEquivalent_measureReal_Icc_neg_nhdsGT_zero (hf : IsRegularlyVarying f ρ (𝓝[>] 0))
+    (hρ : -1 < ρ) (hs : (fun x ↦ f (-x)) ~[𝓝[>] 0] f) :
     (fun x ↦ (volume.withDensity fun y ↦ ENNReal.ofReal (f y)).real (Icc (-x) x)) ~[𝓝[>] 0]
       fun x ↦ 2 * (x * f x) / (ρ + 1) := by
   have hg : IsRegularlyVarying (fun x ↦ f (-x)) ρ (𝓝[>] 0) :=
@@ -429,18 +408,16 @@ theorem isEquivalent_measureReal_Icc_neg (hf : IsRegularlyVarying f ρ (𝓝[>] 
       ring
     · ring
   refine h3.congr_left ?_
-  have hnonneg {g : ℝ → ℝ} (hg : ∀ᶠ y in 𝓝[>] (0 : ℝ), 0 < g y) :
-      ∀ᶠ x in 𝓝[>] (0 : ℝ), ∀ y ∈ Ioc 0 x, 0 < g y := by
-    obtain ⟨X, hX0, hX⟩ := mem_nhdsGT_iff_exists_Ioc_subset.1 hg
-    filter_upwards [Ioc_mem_nhdsGT hX0] with x hx y hy using hX (Ioc_subset_Ioc_right hx.2 hy)
-  filter_upwards [self_mem_nhdsWithin, hnonneg hf.eventually_pos, hnonneg hg.eventually_pos,
+  filter_upwards [self_mem_nhdsWithin, eventually_nhdsGT_forall_mem_Ioc_iff.2 hf.eventually_pos,
+    eventually_nhdsGT_forall_mem_Ioc_iff.2 hg.eventually_pos,
     hf.eventually_integrableOn_Ioc_nhdsGT_zero hρ, hg.eventually_integrableOn_Ioc_nhdsGT_zero hρ]
     with x (hx : 0 < x) hf0 hg0 hfi hgi
   have hfi' := (intervalIntegrable_iff_integrableOn_Ioc_of_le hx.le).2 hfi
   have hgi' : IntervalIntegrable f volume (-x) 0 := by
     have h := (intervalIntegrable_iff_integrableOn_Ioc_of_le hx.le).2 hgi
     simpa using (IntervalIntegrable.iff_comp_neg (f := fun y ↦ f (-y))).1 h.symm
-  rw [measureReal_withDensity_ofReal measurableSet_Icc hf.measurable ?_,
+  rw [measureReal_withDensity_ofReal hf.measurable.aemeasurable ?_
+      measurableSet_Icc.nullMeasurableSet,
     integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hx.le,
     ← intervalIntegral.integral_of_le hx.le, ← intervalIntegral.integral_of_le (by linarith),
     intervalIntegral.integral_comp_neg, neg_zero,
@@ -456,7 +433,7 @@ end IsRegularlyVarying
 /-- If a measure has a measurable density `f` with respect to the Lebesgue measure that is
 equivalent to `c * |x| ^ p` at `0`, for `c > 0` and `p > -1`, then the mass of `[-x, x]` is
 equivalent to `2 * c * x ^ (p + 1) / (p + 1)` as `x → 0⁺`. -/
-theorem isEquivalent_measureReal_Icc_of_isEquivalent_abs_rpow {c p : ℝ}
+theorem isEquivalent_measureReal_Icc_neg_nhdsGT_zero_of_isEquivalent_abs_rpow {c p : ℝ}
     (hf : Measurable f) (hc : 0 < c) (hp : -1 < p) (h : f ~[𝓝[≠] 0] fun x ↦ c * |x| ^ p) :
     (fun x ↦ (volume.withDensity fun y ↦ ENNReal.ofReal (f y)).real (Icc (-x) x)) ~[𝓝[>] 0]
       fun x ↦ 2 * c * x ^ (p + 1) / (p + 1) := by
@@ -475,7 +452,7 @@ theorem isEquivalent_measureReal_Icc_of_isEquivalent_abs_rpow {c p : ℝ}
     filter_upwards [self_mem_nhdsWithin] with x (hx : 0 < x)
     rw [Function.comp_apply, abs_neg, abs_of_pos hx]
   have hreg := hpow.of_isEquivalent hf h1 fun t ht _ h ↦ eventually_nhdsGT_zero_mul_left ht h
-  refine ((hreg.isEquivalent_measureReal_Icc_neg hp (h2.trans h1.symm)).trans
+  refine ((hreg.isEquivalent_measureReal_Icc_neg_nhdsGT_zero hp (h2.trans h1.symm)).trans
     (((IsEquivalent.refl (u := fun _ ↦ 2)).mul (IsEquivalent.refl.mul h1)).div
       IsEquivalent.refl)).congr_right ?_
   filter_upwards [self_mem_nhdsWithin] with x (hx : 0 < x)

@@ -19,7 +19,8 @@ import TauCeti.MeasureTheory.Integral.Lebesgue.Truncation
 /-!
 # Expectations of finite suprema, of finite sums, of shifts by constants, of positive parts, of
 truncations from above, of products with a weight, of logarithms `log (1 + h / c)`, of functions
-that are close outside a small set, under combinations of measures and under Dirac measures
+that are close outside a small set, under combinations of measures and under Dirac measures, and
+masses under a measure with a real density
 
 ## Main statements
 
@@ -93,6 +94,9 @@ that are close outside a small set, under combinations of measures and under Dir
   (at least `c`) under the finite nonnegative (convex) combinations of members of `S`. They are
   used to bound integrals against signed combinations by the total variation
   (`ProbabilityTheory.le_mul_tvDist_of_isExactEVar`).
+* `MeasureTheory.measureReal_withDensity_ofReal`: for a real function `f` that is almost everywhere
+  nonnegative on `s`, the mass of `s` under the measure of density `f` is the integral of `f` on
+  `s`.
 * `MeasureTheory.AEStronglyMeasurable.integral_dirac`: the integral under the Dirac measure at `a`
   of a function that is almost everywhere strongly measurable for this measure is its value at `a`,
   also when the singleton `{a}` is not measurable.
@@ -608,6 +612,20 @@ theorem norm_integral_sub_integral_le_add [IsFiniteMeasure μ] (hf : AEStronglyM
         simp [mul_comm]
 
 end BoundedFunctions
+
+section WithDensity
+
+/-- If the real function `f` is almost everywhere nonnegative on `s`, the mass of `s` under the
+measure of density `f` with respect to `μ` is the integral of `f` on `s`. -/
+theorem measureReal_withDensity_ofReal {α : Type*} {mα : MeasurableSpace α} {μ : Measure α}
+    {f : α → ℝ} {s : Set α} (hf : AEMeasurable f (μ.restrict s)) (hf0 : 0 ≤ᵐ[μ.restrict s] f)
+    (hs : NullMeasurableSet s μ) :
+    (μ.withDensity fun x ↦ ENNReal.ofReal (f x)).real s = ∫ x in s, f x ∂μ := by
+  rw [withDensity_real_apply_eq_integral hf.ennreal_ofReal (ae_of_all _ fun _ _ ↦
+    ENNReal.ofReal_lt_top) hs]
+  exact integral_congr_ae (hf0.mono fun _ ↦ ENNReal.toReal_ofReal)
+
+end WithDensity
 
 section Dirac
 

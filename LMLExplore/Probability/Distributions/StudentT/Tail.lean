@@ -13,23 +13,21 @@ import LMLExplore.Analysis.Asymptotics.RegularVariation.Karamata
 /-!
 # The tail of Student's laws
 
-The density of Student's law with `ν > 0` degrees of freedom is nonincreasing on `[0, ∞)` and
-regularly varying of index `-(ν + 1)` at `∞`. By Karamata's theorem, the probability of `(x, ∞)` is
+The density of Student's law with `ν > 0` degrees of freedom is regularly varying of index
+`-(ν + 1)` at `∞`. By Karamata's theorem, the probability of `(x, ∞)` is
 equivalent to `C * ν ^ ((ν - 1) / 2) * x ^ (-ν)` as `x → ∞`, with
 `C = Γ((ν + 1) / 2) / (√(ν π) Γ(ν / 2))` the density at `0`.
 
 ## Main statements
 
-* `ProbabilityTheory.antitoneOn_studentTPDFReal`: the density is nonincreasing on `[0, ∞)`.
 * `ProbabilityTheory.isEquivalent_studentTPDFReal`: the density is equivalent to a constant times
   `x ^ (-(ν + 1))` at `∞`. It is regularly varying of index `-(ν + 1)`
   (`ProbabilityTheory.isRegularlyVarying_studentTPDFReal`).
-* `ProbabilityTheory.isEquivalent_studentTMeasure_real_Ioi`: the tail of Student's law.
+* `ProbabilityTheory.isEquivalent_measureReal_Ioi_studentTMeasure`: the tail of Student's law.
 
 ## Implementation notes
 
-`ProbabilityTheory.antitoneOn_studentTPDFReal` and
-`ProbabilityTheory.isRegularlyVarying_studentTPDFReal` are adapted from
+`ProbabilityTheory.isRegularlyVarying_studentTPDFReal` is adapted from
 `EValuesResearch/ForLMLExplore/Probability/Distributions/StudentT/Tail.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
@@ -42,15 +40,6 @@ open scoped Real Topology
 namespace ProbabilityTheory
 
 variable {ν : ℝ}
-
-/-- The Student density is nonincreasing on `[0, ∞)`. -/
-theorem antitoneOn_studentTPDFReal (hν : 0 < ν) : AntitoneOn (studentTPDFReal ν) (Ici 0) := by
-  intro x hx y _ hxy
-  rw [mem_Ici] at hx
-  rw [studentTPDFReal_of_pos hν, studentTPDFReal_of_pos hν]
-  refine mul_le_mul_of_nonneg_left ?_ (studentT_const_pos hν).le
-  refine Real.rpow_le_rpow_of_nonpos (by positivity) ?_ (by linarith)
-  gcongr
 
 /-- The Student density with `ν` degrees of freedom is equivalent to `c * x ^ (-(ν + 1))` at `∞`,
 with `c = Γ((ν + 1) / 2) / (√(ν π) Γ(ν / 2)) * ν ^ ((ν + 1) / 2)`. -/
@@ -89,7 +78,7 @@ theorem isRegularlyVarying_studentTPDFReal (hν : 0 < ν) :
 /-- **The tail of Student's laws.** For the Student law with `ν > 0` degrees of freedom, the
 probability of `(x, ∞)` is equivalent to `C * ν ^ ((ν - 1) / 2) * x ^ (-ν)` as `x → ∞`, where
 `C = Γ((ν + 1) / 2) / (√(ν π) Γ(ν / 2))` is the density at `0`. -/
-theorem isEquivalent_studentTMeasure_real_Ioi (hν : 0 < ν) :
+theorem isEquivalent_measureReal_Ioi_studentTMeasure (hν : 0 < ν) :
     (fun x ↦ (studentTMeasure ν).real (Ioi x)) ~[atTop]
       fun x ↦ Real.Gamma ((ν + 1) / 2) / (√(ν * π) * Real.Gamma (ν / 2)) *
         ν ^ ((ν - 1) / 2) * x ^ (-ν) := by
