@@ -94,6 +94,8 @@ adapted from a step of
 * `MeasureTheory.lintegral_min_abs_log_sub_sq_div_nine_le`: the inequality [LRR25, (4.5)] in
   expectation, `∫ min (|u|, u²) / 9 ≤ ∫ log (m / a) + ∫ log (m / b)` for `u = log a - log b`
   and `m = (a + b) / 2`, under a finite measure.
+* `MeasureTheory.eintegral_trim`: a function measurable for a sub-σ-algebra has the same extended
+  integral for a measure and for its restriction to this σ-algebra.
 * `MeasureTheory.eintegral_add_const`: under a probability measure, the extended integral of
   `f + c`, for a constant `c ≠ ⊥, ⊤`, is that of `f` plus `c`.
 * `MeasureTheory.eintegral_log_const_mul`: under a probability measure, the extended integral of
@@ -411,6 +413,13 @@ theorem lintegral_min_abs_log_sub_sq_div_nine_le {Ω : Type*} [MeasurableSpace �
   refine eintegral_mono_ae ?_
   filter_upwards [ha0, ha_top, hb0, hb_top] with x ha0 ha_top hb0 hb_top
   exact ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log ha0 ha_top hb0 hb_top
+
+/-- A function measurable for a sub-σ-algebra `m` has the same extended integral for a measure and
+for its restriction to `m`. This is the version of Mathlib's `lintegral_trim` for `∫ᵉ`. -/
+theorem eintegral_trim {Ω : Type*} {m mΩ : MeasurableSpace Ω} {μ : Measure Ω} (hm : m ≤ mΩ)
+    {f : Ω → EReal} (hf : Measurable[m] f) : ∫ᵉ x, f x ∂μ.trim hm = ∫ᵉ x, f x ∂μ := by
+  rw [trim_eq_map hm, eintegral_map (mβ := m) hf (measurable_id'' hm)]
+  simp only [id_eq]
 
 /-- Under a probability measure, the extended integral of `f + c`, for a constant `c ≠ ⊥, ⊤`, is
 the extended integral of `f` plus `c`. -/
