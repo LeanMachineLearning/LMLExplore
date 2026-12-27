@@ -15,6 +15,7 @@ public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Function.SimpleFunc.Dense
+import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Independence.Integration
 import LeanMachineLearning.ForMathlib.Probability.ConditionalProbability
 
@@ -77,6 +78,9 @@ partial products a test supermartingale.
   a conditional e-variable given `m` for `{P}`.
 * `ProbabilityTheory.IsEVar.isCondEVar_of_indep`: an e-variable independent of `m` is a conditional
   e-variable given `m`.
+* `ProbabilityTheory.IsEVar.isCondEVar_of_forall_measure_eq_zero_or_one`: an e-variable for a set
+  of measures is a conditional e-variable given a σ-algebra whose events have measure `0` or `1`
+  under every measure of the set.
 * `ProbabilityTheory.IsCondEVar.setLIntegral_mul_le`: an `m`-measurable factor can be pulled out.
 * `ProbabilityTheory.isCondEVar_sum_mul`, `ProbabilityTheory.isExactCondEVar_sum_mul`:
   portfolios of conditional e-variables.
@@ -99,6 +103,8 @@ partial products a test supermartingale.
 `ProbabilityTheory.IsEVar.isCondEVar_of_indep` and the products over a finite set are adapted from
 `Vovk2021EValues/ForLMLExplore/Probability/Martingale/CondEVariable.lean` in
 `RemyDegenne/Vovk2021EValues` at commit `7edfe3191ce5e7bf5c83cc3b565adda73084a0f8`.
+`ProbabilityTheory.IsEVar.isCondEVar_of_forall_measure_eq_zero_or_one` is adapted from
+`EValuesResearch/Results/ErrorExponent.lean` in `RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -282,6 +288,15 @@ theorem IsEVar.isCondEVar_of_indep (hm : m ≤ mΩ) (hX : IsEVar X S)
     aemeasurable_id']
   exact mul_le_of_le_one_right' (hX.lintegral_le_one hP)
 
+/-- An e-variable for a set `S` of measures is a conditional e-variable given a σ-algebra whose
+events all have measure `0` or `1` under every measure of `S`. -/
+theorem IsEVar.isCondEVar_of_forall_measure_eq_zero_or_one (hX : IsEVar X S)
+    (hm : ∀ P ∈ S, ∀ s, MeasurableSet[m] s → P s = 0 ∨ P s = 1) : IsCondEVar X m S := by
+  refine ⟨hX.measurable, fun P hP s hs ↦ ?_⟩
+  rcases hm P hP s hs with h | h
+  · simp [Measure.restrict_eq_zero.2 h]
+  · exact (setLIntegral_le_lintegral s X).trans ((hX.lintegral_le_one hP).trans_eq h.symm)
+
 /-- `X` is a conditional e-variable given `m` for `S` exactly when it is measurable with mean at
 most `1` under the conditional law `P[|s]` of every `P ∈ S` given every `m`-measurable set `s`
 with `P s ≠ 0`. -/
@@ -298,8 +313,7 @@ theorem isCondEVar_iff_forall_lintegral_cond_le :
     · simp [Measure.restrict_eq_zero.2 hPs]
     rcases eq_or_ne (P s) ∞ with hPs_top | hPs_top
     · simp [hPs_top]
-    have h := hX.2 P hP s hs hPs
-    rwa [lintegral_cond, ENNReal.inv_mul_le_iff hPs hPs_top, mul_one] at h
+    simpa using (lintegral_cond_le_iff hPs_top).1 (hX.2 P hP s hs hPs)
 
 /-! ### Pulling out a known factor -/
 

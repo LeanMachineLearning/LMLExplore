@@ -38,6 +38,9 @@ under the MOSS algorithm drops below its mean. It holds in particular for indepe
   `LMLExplore.isENNSupermartingale_exp_mul_sum_sub_sum`.
 * `LMLExplore.measure_exists_le_mul_sum_sub_of_isCondSubgaussian`: with probability at least
   `1 - exp (-x)`, `t * T n - c * t ^ 2 * A n / 2 < x` for all `n` simultaneously.
+* `LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubgaussian`: the maximal inequality after a
+  time `u`, on an event `F` of `ℱ u`, under any measure:
+  `μ(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, Y (u + k)}) ≤ exp (-ε ^ 2 / (2 N c)) μ(F)` for `ε ≥ 0`.
 * `LMLExplore.measure_exists_le_sum_le_of_isCondSubgaussian`: the maximal inequality
   `P(∃ n ≤ N, ε ≤ ∑ k < n, Y k) ≤ exp (-ε ^ 2 / (2 N c))` for `ε ≥ 0`.
 * `LMLExplore.measure_exists_le_sum_le_of_iIndepFun`: the same inequality for independent
@@ -63,6 +66,11 @@ with an integral and obtains the constant `15`. Here the inequality
 The versions for independent variables are deduced from the conditional ones on the product space
 `ℕ → ℝ` with the law of the sequence, whose coordinates are measurable, so that almost everywhere
 measurable variables are allowed.
+
+The maximal inequality after a time `u` generalizes, from the runs of a bandit to any filtration, a
+statement of `EValuesResearch/ForLMLExplore/SequentialLearning/BanditNoise.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The proof there conditions on the event `F`;
+here the event is in the extended Ville inequality, for a measure that need not be finite.
 
 ## References
 
@@ -117,6 +125,40 @@ theorem measure_exists_le_mul_sum_sub_of_isCondSubgaussian [IsProbabilityMeasure
       (fun n ↦ ae_of_all _ fun ω ↦ (exp_pos _).le) (exp_pos x)
   simpa [← exp_neg] using h
 
+/-- **Maximal inequality for sub-Gaussian sums after a time `u`, on an event of the past.** Under
+any measure `μ`, if for `n ≥ u` the increment `Y n` is `ℱ (n + 1)`-measurable and conditionally
+`c`-sub-Gaussian given `ℱ n`, then for every event `F` of `ℱ u`, every `ε ≥ 0` and every number `N`
+of increments,
+`μ(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, Y (u + k)}) ≤ exp (-ε ^ 2 / (2 N c)) μ(F)`. -/
+theorem measure_inter_exists_le_sum_le_of_isCondSubgaussian {u : ℕ}
+    (hY : ∀ n ≥ u, Measurable[ℱ (n + 1)] (Y n))
+    (hsubG : ∀ n ≥ u, IsCondSubgaussian (ℱ n) (Y n) c μ) {F : Set Ω}
+    (hF : MeasurableSet[ℱ u] F) {ε : ℝ} (hε : 0 ≤ ε) (N : ℕ) :
+    μ (F ∩ {ω | ∃ n ≤ N, ε ≤ ∑ k ∈ range n, Y (u + k) ω}) ≤
+      ENNReal.ofReal (exp (-ε ^ 2 / (2 * N * c))) * μ F := by
+  rcases (by positivity : (0 : ℝ) ≤ N * c).eq_or_lt with hNc | hNc
+  · simpa [mul_assoc, ← hNc] using measure_mono Set.inter_subset_left
+  have hN : (N : ℝ) ≠ 0 := left_ne_zero_of_mul hNc.ne'
+  have hc : (c : ℝ) ≠ 0 := right_ne_zero_of_mul hNc.ne'
+  set t := ε / (N * c) with ht_def
+  have ht : 0 ≤ t := div_nonneg hε hNc.le
+  have key : t * ε - c * t ^ 2 * N / 2 = ε ^ 2 / (2 * N * c) := by
+    rw [ht_def]
+    field_simp
+    ring
+  have h := measure_inter_exists_le_sum_le_of_isCondEVar
+    (fun n hn ↦ ((hY n hn).const_mul t).sub_const (c * t ^ 2 / 2))
+    (fun n hn ↦ isCondSubgaussian_iff.1 (hsubG n hn) t) hF (ε ^ 2 / (2 * N * c))
+  rw [neg_div]
+  refine (measure_mono (Set.inter_subset_inter_right F ?_)).trans h
+  rintro ω ⟨n, hn, hεn⟩
+  refine ⟨n, ?_⟩
+  simp only [sum_sub_distrib, ← mul_sum, sum_const, card_range, nsmul_eq_mul]
+  have h1 : t * ε ≤ t * ∑ k ∈ range n, Y (u + k) ω := mul_le_mul_of_nonneg_left hεn ht
+  have h2 : (n : ℝ) * (c * t ^ 2 / 2) ≤ N * (c * t ^ 2 / 2) :=
+    mul_le_mul_of_nonneg_right (Nat.cast_le.2 hn) (by positivity)
+  linarith
+
 /-- **Maximal inequality for sub-Gaussian sums** ([LS, Theorem 9.2], for conditionally
 sub-Gaussian increments): if `Y n` is `ℱ (n + 1)`-measurable and conditionally `c`-sub-Gaussian
 given `ℱ n`, then for `ε ≥ 0` and every horizon `N`,
@@ -126,27 +168,8 @@ theorem measure_exists_le_sum_le_of_isCondSubgaussian [IsProbabilityMeasure μ]
     (hsubG : ∀ n, IsCondSubgaussian (ℱ n) (Y n) c μ) {ε : ℝ} (hε : 0 ≤ ε)
     (N : ℕ) :
     μ {ω | ∃ n ≤ N, ε ≤ ∑ k ∈ range n, Y k ω} ≤ ENNReal.ofReal (exp (-ε ^ 2 / (2 * N * c))) := by
-  rcases (by positivity : (0 : ℝ) ≤ N * c).eq_or_lt with hNc | hNc
-  · simpa [mul_assoc, ← hNc] using prob_le_one
-  have hN : (N : ℝ) ≠ 0 := left_ne_zero_of_mul hNc.ne'
-  have hc : (c : ℝ) ≠ 0 := right_ne_zero_of_mul hNc.ne'
-  set t := ε / (N * c) with ht_def
-  have ht : 0 ≤ t := div_nonneg hε hNc.le
-  have key : t * ε - c * t ^ 2 * N / 2 = ε ^ 2 / (2 * N * c) := by
-    rw [ht_def]
-    field_simp
-    ring
-  have h := measure_exists_le_mul_sum_sub_of_isCondSubgaussian hY hsubG (w := fun _ _ ↦ 1)
-    (fun _ ↦ measurable_const) t
-    (ε ^ 2 / (2 * N * c))
-  refine (measure_mono fun ω hω ↦ ?_).trans (h.trans_eq (by rw [neg_div]))
-  obtain ⟨n, hn, hεn⟩ := hω
-  refine ⟨n, ?_⟩
-  simp only [one_mul, one_pow, sum_const, card_range, nsmul_eq_mul, mul_one]
-  have h1 : t * ε ≤ t * ∑ k ∈ range n, Y k ω := mul_le_mul_of_nonneg_left hεn ht
-  have h2 : (c : ℝ) * t ^ 2 * n ≤ c * t ^ 2 * N :=
-    mul_le_mul_of_nonneg_left (Nat.cast_le.2 hn) (by positivity)
-  linarith
+  simpa using measure_inter_exists_le_sum_le_of_isCondSubgaussian (u := 0) (fun n _ ↦ hY n)
+    (fun n _ ↦ hsubG n) .univ hε N
 
 /-- **From conditionally sub-Gaussian to independent variables**: a bound on the probability that
 a sequence of variables satisfies `p` that holds for the coordinates of `ℕ → ℝ` whenever they are

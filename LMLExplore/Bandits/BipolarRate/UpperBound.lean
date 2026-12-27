@@ -248,7 +248,7 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
   -- been pulled `k m` times, the product has reached every level `c t ≤ c n`, and `a` is no longer
   -- played
   rw [hK, ← ENat.toENNReal_withTop_natCast (pullCount _ a n ω)]
-  refine toENNReal_le_mul_toENNReal_hittingAfter hm fun k hk ↦ ?_
+  refine toENNReal_le_mul_toENNReal_hittingAfter hm fun k _ hk ↦ ?_
   have hreach : BlockBetReaches V (c n) (k * m) fun i ↦ ω.2 i a :=
     blockBetReaches_iff.2 ⟨k, (Nat.mul_div_cancel k (Nat.pos_of_ne_zero hm)).ge, Set.mem_Ici.1 hk⟩
   have hle : pullCount (Bandits.ArrayModel.action (blockBetAlgorithm a b x₀ hV c)) a n ω ≤

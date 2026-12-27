@@ -22,9 +22,12 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 
 * `Real.min_one_le_two_mul_log_one_add`: `min 1 u ≤ 2 log (1 + u)` for `u ≥ 0`.
 * `Real.abs_log_one_add_le_log_two`: `|log (1 + x)| ≤ log 2` for `|x| ≤ 1 / 2`.
-* `Real.sub_sq_le_log_one_add`, `Real.log_one_add_le_sub_sq_div_four`: the quadratic bounds
-  `x - x² ≤ log (1 + x)` for `x ≥ -1 / 2` and `log (1 + x) ≤ x - x² / 4` for `-1 < x ≤ 1`, which
-  linearize logarithmic losses and log-wealths in online learning [Ora, Example 7.39, §13.7].
+* `Real.sub_sq_le_log_one_add`, `Real.log_one_add_le_sub_sq_div_two_mul_one_add`: the quadratic
+  bounds `x - x² ≤ log (1 + x)` for `x ≥ -1 / 2` and `log (1 + x) ≤ x - x² / (2 (1 + Y))` for
+  `-1 < x ≤ Y` and `0 ≤ Y`, which linearize logarithmic losses and log-wealths in online learning
+  [Ora, Example 7.39, §13.7].
+* `Real.one_add_le_exp_sub_sq_div_two_mul_one_add`: the exponential form
+  `1 + x ≤ exp (x - x² / (2 (1 + Y)))` of the upper bound, for every `x ≤ Y` with `0 ≤ Y`.
 * `Real.monotoneOn_log_one_add_mul_log_sq`: `x ↦ log (1 + x log² x)` is monotone on `[1, ∞)`.
 * `Real.log_natCast_le_log_natCast`: `log` is monotone on natural numbers.
 * `Real.one_le_log_natCast_of_three_le`: `1 ≤ log n` for a natural number `n ≥ 3`.
@@ -55,8 +58,11 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.tendsto_log_add_one_div_natCast`: if `u n / n` converges, for a nonnegative sequence `u`,
   then `log (u n + 1) / n → 0`.
 * `Real.mul_log_add_lt`: `a log x + b < x` as soon as `x ≥ 2 a log (2 a) + 2 b`, for `a, x > 0`.
+* `Real.exists_forall_mul_log_one_add_le`: for every real `a` and every `ε > 0`, there is `K` with
+  `a log (1 + x) ≤ ε x + K` for all `x ≥ 0`.
 * `Real.log_one_add_div`: `log (1 + y / x) = log (x + y) - log x` for `x ≠ 0` and `x + y ≠ 0`.
 * `Real.log_one_add_sq_le_two_mul_log_add_one`: `log (1 + z²) ≤ 2 log (z + 1)` for `z ≥ 0`.
+* `Real.log_add_one_le_two_mul_log_one_add`: `log m + 1 ≤ 2 log (1 + m)` for `m > 0`.
 * `Real.one_le_add_half_mul_log_one_add_inv`: `1 ≤ (x + 1 / 2) log (1 + 1 / x)` for `x > 0`.
 * `Real.one_add_mul_log_one_add_sub_sub_mul_log_nonpos`:
   `(1 + t) log (1 + t) - t - t log (1 + t / 2) ≤ 0` for `t ≥ 0`.
@@ -65,7 +71,8 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
   Bennett's form `exp (-(v / b ^ 2) h (b ε / v))` of a tail bound into Bernstein's form
   `exp (-ε ^ 2 / (2 (v + b ε / 3)))`.
 * `Real.add_one_mul_log_sub_le_one`: `(y + 1) log (y + 1) - y log y - log (y + 1 / 2) ≤ 1` for
-  `y ≥ 0`.
+  `y ≥ 0`, and its consequence `Real.mul_log_sub_mul_log_le_log_add_one`:
+  `m log m - (m - 1) log (m - 1) ≤ log m + 1` for `m ≥ 1`.
 * `Real.log_div_le_log_one_div_add_log`: `log (x / δ) ≤ log (1 / δ) + log x` for `δ ∈ (0, 1]`.
 * `Real.log_sub_log_le_log_of_le_mul`: `log a - log b ≤ log M` for `0 < a ≤ M b` and `M > 0`.
 * `Real.natCeil_log_inv_one_sub_add_one_le`: `⌈log (1 - γ)⁻¹⌉₊ + 1 ≤ 2 log (e / (1 - γ))` for
@@ -136,13 +143,22 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 The two forms of [LRR25, (4.5)] are adapted from
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `42b67fac04b5`, and
-`Real.le_add_mul_log_sub_mul_log_of_forall_le` from
+`Real.le_add_mul_log_sub_mul_log_of_forall_le` and `Real.mul_log_sub_mul_log_le_log_add_one` from
 `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
+
+`Real.log_one_add_le_sub_sq_div_two_mul_one_add` and
+`Real.one_add_le_exp_sub_sq_div_two_mul_one_add` are adapted from
+`EValuesResearch/ForLMLExplore/Analysis/SpecialFunctions/Log/Basic.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 `Real.mul_max_sub_one_div_le_max_log` and `Real.max_neg_log_le_mul_max_one_sub_div` are adapted
 from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
 `RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`.
+
+`Real.exists_forall_mul_log_one_add_le` generalizes a lemma on `2 log (1 + x)` of
+`EValuesResearch/ForLMLExplore/EValues/EDetector/LogDelay.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
 
 ## References
 
@@ -223,38 +239,45 @@ theorem sub_sq_le_log_one_add {x : ℝ} (hx : -1 / 2 ≤ x) : x - x ^ 2 ≤ log 
     sub_self, neg_zero, neg_add_rev, neg_sub] at h
   linarith
 
-/-- **A quadratic upper bound on `log (1 + x)`**: `log (1 + x) ≤ x - x² / 4` for `-1 < x ≤ 1`.
+/-- **A quadratic upper bound on `log (1 + x)`**: `log (1 + x) ≤ x - x² / (2 (1 + Y))` for
+`-1 < x ≤ Y` and `0 ≤ Y`.
 
-It turns exp-concavity into the quadratic lower bound on the losses that the Online Newton Step
-uses [Ora, Example 7.39]. -/
-theorem log_one_add_le_sub_sq_div_four {x : ℝ} (hx₁ : -1 < x) (hx₂ : x ≤ 1) :
-    log (1 + x) ≤ x - x ^ 2 / 4 := by
-  -- `y ↦ log (1 + y) + y² / 4 - y` has derivative `-y (1 - y) / (2 (1 + y))`: it increases on
-  -- `(-1, 0]` and decreases on `[0, 1]`, so it is at most its value `0` at `0`
-  have hd' : ∀ y : ℝ, -1 < y → (1 + y)⁻¹ + (y / 2 - 1) = -(y * (1 - y)) / (2 * (1 + y)) :=
-    fun y hy ↦ by
-      have : 1 + y ≠ 0 := by linarith
-      field_simp
-      ring
-  have hd : ∀ y ∈ Set.uIcc x 0, HasDerivAt (fun z ↦ log (1 + z) + (z ^ 2 / 4 - z))
-      ((1 + y)⁻¹ + (y / 2 - 1)) y := fun y hy ↦
-    hasDerivAt_log_one_add_add (p := fun z ↦ z ^ 2 / 4 - z)
-      ((((hasDerivAt_pow 2 y).div_const 4).sub (hasDerivAt_id y)).congr_deriv (by simp; ring))
-      (by rcases Set.mem_uIcc.1 hy with hy | hy <;> linarith [hy.1, hy.2])
+At `Y = 1`, the bound `log (1 + x) ≤ x - x² / 4` turns exp-concavity into the quadratic lower bound
+on the losses that the Online Newton Step uses [Ora, Example 7.39]. -/
+theorem log_one_add_le_sub_sq_div_two_mul_one_add {x Y : ℝ} (hY : 0 ≤ Y) (hx : -1 < x)
+    (hxY : x ≤ Y) : log (1 + x) ≤ x - x ^ 2 / (2 * (1 + Y)) := by
+  -- `y ↦ log (1 + y) + y² / (2 (1 + Y)) - y` has derivative `-y (Y - y) / ((1 + y) (1 + Y))`: it
+  -- increases on `(-1, 0]` and decreases on `[0, Y]`, so it is at most its value `0` at `0`
+  have hd (y : ℝ) (hy : -1 < y) : HasDerivAt (fun z ↦ log (1 + z) + (z ^ 2 / (2 * (1 + Y)) - z))
+      (-(y * (Y - y)) / ((1 + y) * (1 + Y))) y := by
+    have hy' : 1 + y ≠ 0 := by linarith
+    refine (hasDerivAt_log_one_add_add (p := fun z ↦ z ^ 2 / (2 * (1 + Y)) - z)
+      (((hasDerivAt_pow 2 y).div_const _).sub (hasDerivAt_id y)) hy).congr_deriv ?_
+    push_cast
+    field_simp
+    ring
+  have hx₀ (y : ℝ) (hy : y ∈ Set.uIcc x 0) : -1 < y := by
+    rcases Set.mem_uIcc.1 hy with hy | hy <;> linarith [hy.1]
   have h := LMLExplore.apply_le_apply_of_hasDerivAt_of_nonneg_of_nonpos
-    (f := fun z ↦ log (1 + z) + (z ^ 2 / 4 - z))
-    (f' := fun y ↦ (1 + y)⁻¹ + (y / 2 - 1)) (x := x) (x₀ := 0)
-    (fun y hy ↦ (hd y hy).continuousAt.continuousWithinAt)
-    (fun y hy ↦ hd y (Set.uIoo_subset_uIcc_self hy))
-    (fun y hy ↦ by
-      rw [hd' y (hx₁.trans hy.1)]
-      exact div_nonneg (by nlinarith [hy.1, hy.2]) (by linarith [hx₁.trans hy.1]))
-    (fun y hy ↦ by
-      rw [hd' y (by linarith [hy.1])]
-      exact div_nonpos_of_nonpos_of_nonneg (by nlinarith [hy.1, hy.2]) (by linarith [hy.1]))
+    (f := fun z ↦ log (1 + z) + (z ^ 2 / (2 * (1 + Y)) - z))
+    (f' := fun y ↦ -(y * (Y - y)) / ((1 + y) * (1 + Y))) (x := x) (x₀ := 0)
+    (fun y hy ↦ (hd y (hx₀ y hy)).continuousAt.continuousWithinAt)
+    (fun y hy ↦ hd y (hx₀ y (Set.uIoo_subset_uIcc_self hy)))
+    (fun y hy ↦ div_nonneg (by nlinarith [hy.1, hy.2]) (by nlinarith [hy.1, hy.2]))
+    (fun y hy ↦ div_nonpos_of_nonpos_of_nonneg (by nlinarith [hy.1, hy.2])
+      (by nlinarith [hy.1, hy.2]))
   simp only [add_zero, log_one, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
     zero_div, sub_self] at h
   linarith
+
+/-- **A quadratic upper bound on `1 + x` in exponential form**:
+`1 + x ≤ exp (x - x² / (2 (1 + Y)))` for `x ≤ Y` and `0 ≤ Y`. -/
+theorem one_add_le_exp_sub_sq_div_two_mul_one_add {x Y : ℝ} (hY : 0 ≤ Y) (hxY : x ≤ Y) :
+    1 + x ≤ exp (x - x ^ 2 / (2 * (1 + Y))) := by
+  rcases le_or_gt x (-1) with hx | hx
+  · exact (by linarith : 1 + x ≤ 0).trans (exp_pos _).le
+  · exact (log_le_iff_le_exp (by linarith)).1
+      (log_one_add_le_sub_sq_div_two_mul_one_add hY hx hxY)
 
 /-- The function `x ↦ log (1 + x log² x)` is monotone on `[1, ∞)`. It is the logarithm of the
 exploration function `f(x) = 1 + x log² x` of the asymptotically optimal UCB and KL-UCB
@@ -557,6 +580,24 @@ theorem mul_log_add_lt {a b x : ℝ} (ha : 0 < a) (hx : 0 < x)
     exact this
   linarith
 
+/-- A multiple of `log (1 + x)` is negligible with respect to any linear function: for every real
+`a` and every `ε > 0`, some constant `K` satisfies `a log (1 + x) ≤ ε x + K` for all `x ≥ 0`. -/
+theorem exists_forall_mul_log_one_add_le (a : ℝ) {ε : ℝ} (hε : 0 < ε) :
+    ∃ K, ∀ x, 0 ≤ x → a * log (1 + x) ≤ ε * x + K := by
+  rcases le_or_gt a 0 with ha | ha
+  · refine ⟨0, fun x hx ↦ ?_⟩
+    linarith [mul_nonpos_of_nonpos_of_nonneg ha (log_nonneg (by linarith : 1 ≤ 1 + x)),
+      mul_nonneg hε.le hx]
+  refine ⟨ε + a * log (2 * (a / ε)), fun x hx ↦ ?_⟩
+  have h := mul_log_add_lt (a := a / ε) (b := -(a / ε * log (2 * (a / ε)))) (x := 1 + x)
+    (div_pos ha hε) (by linarith) (by linarith)
+  calc a * log (1 + x)
+  _ = ε * (a / ε * log (1 + x) + -(a / ε * log (2 * (a / ε)))) + a * log (2 * (a / ε)) := by
+    field_simp
+    ring
+  _ ≤ ε * (1 + x) + a * log (2 * (a / ε)) := by gcongr
+  _ = ε * x + (ε + a * log (2 * (a / ε))) := by ring
+
 /-- For `δ ∈ (0, 1]`, `log (x / δ) ≤ log (1 / δ) + log x`, with equality for `x ≠ 0`. The
 thresholds `log (r n / δ)` of fixed-confidence identification are thus at most
 `log (1 / δ) + log (r n)`. -/
@@ -831,6 +872,16 @@ theorem log_one_add_sq_le_two_mul_log_add_one {z : ℝ} (hz : 0 ≤ z) :
   calc log (1 + z ^ 2) ≤ log ((z + 1) ^ 2) := log_le_log (by positivity) (by nlinarith)
     _ = 2 * log (z + 1) := by rw [log_pow, Nat.cast_ofNat]
 
+/-- `log m + 1 ≤ 2 log (1 + m)` for every `m > 0`. -/
+theorem log_add_one_le_two_mul_log_one_add {m : ℝ} (hm : 0 < m) :
+    log m + 1 ≤ 2 * log (1 + m) := by
+  -- `4 m ≤ (1 + m) ^ 2` and `log 4 ≥ 1`
+  have h : log (2 ^ 2 * m) ≤ log ((1 + m) ^ 2) :=
+    log_le_log (by positivity) (by nlinarith [sq_nonneg (1 - m)])
+  rw [log_mul (by positivity) hm.ne', log_pow, log_pow] at h
+  push_cast at h
+  linarith [log_two_gt_d9]
+
 /-- `1 ≤ (x + 1 / 2) log (1 + x⁻¹)` for `x > 0`: the first term of the series of
 `log (1 + 1 / x)` in powers of `1 / (2 x + 1)` (`Real.hasSum_log_one_add_inv`). -/
 theorem one_le_add_half_mul_log_one_add_inv {x : ℝ} (hx : 0 < x) :
@@ -920,6 +971,14 @@ theorem add_one_mul_log_sub_le_one {y : ℝ} (hy : 0 ≤ y) :
     field_simp
     ring
   rw [this] at h'
+  linarith
+
+/-- `m log m - (m - 1) log (m - 1) ≤ log m + 1` for every `m ≥ 1`, with `0 log 0 = 0`. -/
+theorem mul_log_sub_mul_log_le_log_add_one {m : ℝ} (hm : 1 ≤ m) :
+    m * log m - (m - 1) * log (m - 1) ≤ log m + 1 := by
+  have h1 := add_one_mul_log_sub_le_one (y := m - 1) (by linarith)
+  have h2 : log (m - 1 + 1 / 2) ≤ log m := log_le_log (by linarith) (by linarith)
+  rw [sub_add_cancel] at h1
   linarith
 
 /-- One step of the logarithmic sum bound: for `0 ≤ U`, `0 ≤ u` and `u ≤ max 1 U`,

@@ -61,8 +61,8 @@ treatment, and a negative entry of `w` counts as `0`.
 * `IdentTask.altCost_eq_biInf_of_subset_closure`: if the transportation cost is continuous in
   the alternative model, `D(θ, w, ¬i)` is also the infimum of the cost over any set between `¬i`
   and its closure.
-* `IdentTask.mem_optAlloc_iff_isMaxOn`: the optimal allocations are the maximizers of
-  `w ↦ D(θ, w, ¬i)` on the simplex.
+* `IdentTask.mem_optAlloc_iff_isMaxOn`, `IdentTask.coe_mem_optAlloc_iff_isMaxOn_univ`: the optimal
+  allocations are the maximizers of `w ↦ D(θ, w, ¬i)` on the simplex, as a set or as a subtype.
 * `IdentTask.convex_optAlloc`: the optimal allocations of an answer form a convex set.
 * `IdentTask.answerValue_eq_of_altCost_eq_iInf`, `IdentTask.optAlloc_eq_of_altCost_eq_iInf`: if
   `D(θ, w, ¬i) = min_a w a c a` on the simplex for positive weights `c`, then
@@ -378,6 +378,12 @@ lemma mem_optAlloc_iff_isMaxOn :
   refine (task.altCost_le_answerValue hw).antisymm ?_
   rw [answerValue_def]
   exact iSup₂_le h
+
+/-- An element of the subtype `simplex α` is an optimal allocation of the answer `i` at `θ` if and
+only if it maximizes the cost `w ↦ D(θ, w, ¬i)` of the alternatives over this subtype. -/
+lemma coe_mem_optAlloc_iff_isMaxOn_univ {w : simplex α} :
+    ↑w ∈ task.optAlloc θ i ↔ IsMaxOn (fun v : simplex α ↦ task.altCost θ v i) Set.univ w := by
+  simp [mem_optAlloc_iff_isMaxOn, -mem_optAlloc_iff, isMaxOn_iff]
 
 /-- **The game value of a weighted minimum.** If `D(θ, w, ¬i) = min_a w a c a` on the simplex, for
 positive weights `c`, then `D(θ, ¬i) = (∑ a, (c a)⁻¹)⁻¹`. -/

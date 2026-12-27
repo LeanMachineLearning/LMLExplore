@@ -343,7 +343,7 @@ theorem lintegral_toENNReal_le_of_le_sum_seqBlock (μ : ℕ → Measure 𝓧)
   _ ≤ ∫⁻ ω, m * ENat.toENNReal (hittingAfter
         (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0 ω)
         ∂Measure.infinitePi μ :=
-    lintegral_mono fun ω ↦ toENNReal_le_mul_toENNReal_hittingAfter hm fun k hk ↦ hτ k ω hk
+    lintegral_mono fun ω ↦ toENNReal_le_mul_toENNReal_hittingAfter hm fun k _ hk ↦ hτ k ω hk
   _ = m * ∫⁻ ω, ENat.toENNReal (hittingAfter
         (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0 ω)
         ∂Measure.infinitePi μ :=

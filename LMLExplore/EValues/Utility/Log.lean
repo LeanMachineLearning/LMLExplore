@@ -7,28 +7,35 @@ module
 
 public import Statlib.EValues.Utility.Log
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Basic.ENNReal.Real
 
 /-!
 # Expected logarithms of nonnegative functions with mean at most one
 
 Under a probability measure `Q`, a function `f : Ω → ℝ≥0∞` with `∫⁻ f ∂Q ≤ 1` has a nonpositive
-expected logarithm, by Jensen's inequality for Statlib's logarithmic utility. The converse fails,
-but it holds along segments: for an almost everywhere measurable `f`, `∫⁻ f ∂Q ≤ 1` exactly when
-`∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)`, as in the proof of [LRR25, Theorem 4.7]. The
-derivative at `t = 0` of the expected logarithm is `∫ (f - 1) ∂Q`, so that a nonpositive expected
-logarithm along the whole segment forces `∫⁻ f ∂Q ≤ 1`.
+expected logarithm, by Jensen's inequality for Statlib's logarithmic utility. More generally, if
+the mean of `f` weighted by `exp (-g)`, for a real function `g`, is at most `exp c`, then the
+expected logarithm of `f` is at most `∫ g ∂Q + c`.
+
+The converse of the first statement fails, but it holds along segments: for an almost everywhere
+measurable `f`, `∫⁻ f ∂Q ≤ 1` exactly when `∫ log (1 - t + t f) ∂Q ≤ 0` for every `t ∈ (0, 1)`, as
+in the proof of [LRR25, Theorem 4.7]. The derivative at `t = 0` of the expected logarithm is
+`∫ (f - 1) ∂Q`, so that a nonpositive expected logarithm along the whole segment forces
+`∫⁻ f ∂Q ≤ 1`.
 
 Throughout, `f : Ω → ℝ≥0∞` is almost everywhere measurable with respect to `Q`.
 
-This is the form in which the first-order conditions of the reverse information projection pass
-from a logarithmic condition, which is concave in the alternative measure, to the linear condition
-`∫⁻ dP/dR ∂Q ≤ 1` (`LMLExplore.EValues.Numeraire.Duality`).
+This equivalence is the form in which the first-order conditions of the reverse information
+projection pass from a logarithmic condition, which is concave in the alternative measure, to the
+linear condition `∫⁻ dP/dR ∂Q ≤ 1` (`LMLExplore.EValues.Numeraire.Duality`).
 
 ## Main statements
 
 * `ProbabilityTheory.eintegral_log_nonpos_of_lintegral_le_one`: **Jensen's inequality for the
   logarithm**: `∫⁻ f ∂Q ≤ 1` implies `∫ log f ∂Q ≤ 0`.
+* `ProbabilityTheory.eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le`:
+  `∫⁻ f * exp (-g) ∂Q ≤ exp c` implies `∫ log f ∂Q ≤ ∫ g ∂Q + c`.
 * `ProbabilityTheory.ae_ne_top_of_eintegral_log_one_sub_add_mul_nonpos`: under a finite measure,
   a function with `∫ log (1 - t + t f) ∂Q ≤ 0` for one `t ∈ (0, 1)` is almost surely finite.
 * `ProbabilityTheory.lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos`:
@@ -44,6 +51,12 @@ For the converse, `log y ≥ 1 - 1 / y` and `-log y ≤ 1 / y - 1` give, with `x
 
 The proofs are adapted from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean`
 in `RemyDegenne/Larsson2025Numeraire` at commit `ba7355f`.
+
+The bound for a function weighted by `exp (-g)` is adapted from `maxEPower_le_integral_add` in
+`EValuesResearch/ForLMLExplore/EValues/KLInf/Bounds.lean` of `RemyDegenne/evalues_research` at
+commit `6db2ef6`, which states it for the e-variables of a null and an integrable `g`. Integrability
+is not needed for an integral in `EReal`, which is `⊥` when the positive and the negative parts of
+`g` both have an infinite integral.
 
 ## References
 
@@ -70,6 +83,37 @@ lemma eintegral_log_nonpos_of_lintegral_le_one [IsProbabilityMeasure Q] (hf : AE
   have h_jensen := Utility.eintegral_le_map logUtility hf
   simp only [logUtility_apply] at h_jensen
   exact h_jensen.trans (ENNReal.log_le_zero_iff.mpr h)
+
+/-- **Expected logarithm of a function with a weighted mean bound.** For a probability measure `Q`
+and a real function `g`, if the mean of `f` weighted by `exp (-g)` is at most `exp c`, then the
+expected logarithm of `f` is at most `∫ g ∂Q + c`. The integral of `g` is taken in `EReal`; for an
+integrable `g` it is the Bochner integral (Statlib's `eintegral_eq_integral`). -/
+lemma eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le [IsProbabilityMeasure Q]
+    (hf : AEMeasurable f Q) {g : Ω → ℝ} (hg : AEMeasurable g Q) {c : ℝ}
+    (h : ∫⁻ ω, f ω * ENNReal.ofReal (Real.exp (-g ω)) ∂Q ≤ ENNReal.ofReal (Real.exp c)) :
+    ∫ᵉ ω, ENNReal.log (f ω) ∂Q ≤ ∫ᵉ ω, (g ω : EReal) ∂Q + c := by
+  set Z : Ω → ℝ≥0∞ := fun ω ↦ f ω * ENNReal.ofReal (Real.exp (-g ω)) with hZ_def
+  have hZ : AEMeasurable Z Q := by fun_prop
+  rcases eq_or_ne (∫ᵉ ω, (g ω : EReal) ∂Q) ⊤ with hg_top | hg_top
+  · simp [hg_top]
+  -- the positive part of `log Z` is at most `Z`, which has a finite mean
+  have hZ_int : EIntegrable (fun ω ↦ ENNReal.log (Z ω)) Q :=
+    .inl <| ne_top_of_le_ne_top (ne_top_of_le_ne_top ENNReal.ofReal_ne_top h) <|
+      lintegral_mono fun ω ↦ by
+        simpa using ENNReal.toENNReal_log_le_div_add (a := Z ω) one_pos ENNReal.one_ne_top
+  -- Jensen's inequality for `Z`
+  have hZ_le : ∫ᵉ ω, ENNReal.log (Z ω) ∂Q ≤ c := by
+    refine (Utility.eintegral_le_map logUtility hZ).trans ?_
+    rw [logUtility_apply, ← ENNReal.log_ofReal_exp]
+    exact ENNReal.log_le_log h
+  calc ∫ᵉ ω, ENNReal.log (f ω) ∂Q
+  _ = ∫ᵉ ω, ((g ω : EReal) + ENNReal.log (Z ω)) ∂Q := eintegral_congr fun ω ↦ by
+    rw [hZ_def, ENNReal.log_mul_add, ENNReal.log_ofReal_exp, add_left_comm, ← EReal.coe_add]
+    simp
+  _ = ∫ᵉ ω, (g ω : EReal) ∂Q + ∫ᵉ ω, ENNReal.log (Z ω) ∂Q :=
+    eintegral_add (by fun_prop) (by fun_prop) hZ_int
+      (.inr (ne_top_of_le_ne_top (EReal.coe_ne_top c) hZ_le)) (.inl hg_top)
+  _ ≤ ∫ᵉ ω, (g ω : EReal) ∂Q + c := by gcongr
 
 /-- Under a finite measure, a function `f` with `∫ log (1 - t + t f) ∂Q ≤ 0` for some
 `t ∈ (0, 1)` is almost everywhere finite. -/

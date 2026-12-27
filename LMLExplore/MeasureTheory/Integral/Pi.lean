@@ -5,11 +5,13 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.InnerProductSpace.Defs
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Algebra.BigOperators.Perm
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Measure.Prod
 import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Integral.Pi
@@ -26,8 +28,10 @@ selected by an embedding of index types (a permutation, or the first `n` of `n +
 its integral under the product of the selected factors, by Tau Ceti's
 `TauCeti.measurePreserving_pi_comp_embedding`. In particular, averaging a bounded measurable
 function over the permutations of the coordinates gives a symmetric function with the same
-integral under every product of copies of one probability measure. Under two copies of a probability
-measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has mean
+integral under every product of copies of one probability measure. The coordinates indexed by the
+two summands of a sum type are independent, so the integral of the inner product of a function of
+the former and of a function of the latter is the inner product of the integrals. Under two copies
+of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has mean
 `2 * (∫ f * g ∂μ - ∫ f ∂μ * ∫ g ∂μ)`, twice the covariance of `f` and `g`. For the indicators of
 `Prod.fst ⁻¹' A` and `Prod.snd ⁻¹' B` under a probability measure `R` on a product, this is the mean
 `2 * (R (A ×ˢ B) - R_X (A) * R_Y (B))` of the independence score of [Ram26, Example 5.3], where
@@ -44,6 +48,10 @@ measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has mean
 * `MeasureTheory.integral_pi_comp_embedding`: under a product of probability measures, a function
   of the coordinates selected by an embedding `e` has the integral it has under the product of the
   selected factors.
+* `MeasureTheory.integral_inner_comp_inl_comp_inr`: against a product of σ-finite measures indexed
+  by `ι ⊕ ι'`, the integral of the inner product of an integrable function of the coordinates in `ι`
+  and of an integrable function of the coordinates in `ι'`, with values in a real Hilbert space, is
+  the inner product of their integrals.
 * `MeasureTheory.exists_symmetric_integral_pi_eq`: a measurable function of finitely many
   coordinates bounded by `C` has a measurable symmetric version bounded by `C` with the same
   integral under every product of copies of one probability measure.
@@ -67,7 +75,7 @@ paper project `RemyDegenne/Ramdas2026Complete`.
 
 public section
 
-open scoped ENNReal
+open scoped ENNReal RealInnerProductSpace
 
 namespace MeasureTheory
 
@@ -118,6 +126,20 @@ theorem integral_pi_comp_embedding {ι κ E : Type*} [Fintype ι] [Fintype κ]
     ∫ x, g (fun i ↦ x (e i)) ∂Measure.pi μ = ∫ x, g x ∂Measure.pi fun i ↦ μ (e i) := by
   have hmp := TauCeti.measurePreserving_pi_comp_embedding μ e
   rw [← hmp.map_eq, integral_map hmp.measurable.aemeasurable (hmp.map_eq ▸ hg)]
+
+/-- Against a product of σ-finite measures indexed by a sum type `ι ⊕ ι'`, the integral of the inner
+product of an integrable function of the coordinates in `ι` and of an integrable function of the
+coordinates in `ι'`, with values in a real Hilbert space, is the inner product of the integrals of
+the two functions. -/
+theorem integral_inner_comp_inl_comp_inr {ι ι' F : Type*} [Fintype ι] [Fintype ι']
+    [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F] (μ : ι ⊕ ι' → Measure α)
+    [∀ i, SigmaFinite (μ i)] {f : (ι → α) → F} {g : (ι' → α) → F}
+    (hf : Integrable f (Measure.pi fun i ↦ μ (.inl i)))
+    (hg : Integrable g (Measure.pi fun i ↦ μ (.inr i))) :
+    ∫ x, ⟪f (x ∘ Sum.inl), g (x ∘ Sum.inr)⟫ ∂Measure.pi μ =
+      ⟪∫ x, f x ∂Measure.pi (fun i ↦ μ (.inl i)), ∫ x, g x ∂Measure.pi (fun i ↦ μ (.inr i))⟫ :=
+  ((measurePreserving_sumPiEquivProdPi μ).integral_comp'
+    fun p : (ι → α) × (ι' → α) ↦ ⟪f p.1, g p.2⟫).trans (integral_prod_bilin (innerSL ℝ) hf hg)
 
 /-- **The symmetrization of a kernel.** A measurable function `h` of finitely many coordinates
 bounded by `C` has a symmetric measurable version bounded by `C`, its average

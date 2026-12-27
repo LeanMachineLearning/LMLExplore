@@ -14,7 +14,8 @@ Mathlib's Bessel inequality (`Orthonormal.inner_products_summable`) asks for an 
 family. An orthogonal family `v` of vectors of norm at most one has square-summable inner
 products with every vector as well: the vectors of positive norm, once normalized, are
 orthonormal, the inner products with the other vectors vanish, and normalizing only enlarges the
-inner products.
+inner products. An orthogonal family of vectors of bounded norm therefore converges weakly to `0`
+along the cofinite filter: its inner products with every vector tend to `0`.
 
 Without a condition on the norms, the squared norms of the projections of a vector on the lines
 spanned by the `v i` sum to at most its squared norm.
@@ -25,11 +26,15 @@ spanned by the `v i` sum to at most its squared norm.
   vectors `v i`, `∑ i ∈ s, (‖⟪v i, x⟫‖ / ‖v i‖) ^ 2 ≤ ‖x‖ ^ 2` for every finite set `s`.
 * `LMLExplore.summable_norm_inner_sq_of_pairwise_inner_eq_zero`: for pairwise orthogonal vectors
   `v i` of norm at most one, `∑ i, ‖⟪v i, x⟫‖ ^ 2` is summable.
+* `LMLExplore.tendsto_inner_cofinite_zero_of_pairwise_inner_eq_zero`: for pairwise orthogonal
+  vectors `v i`, all but finitely many of norm at most `C`, `⟪v i, x⟫` tends to `0` along the
+  cofinite filter.
 -/
 
 public section
 
-open scoped InnerProductSpace
+open Filter
+open scoped InnerProductSpace Topology
 
 namespace LMLExplore
 
@@ -74,5 +79,28 @@ theorem summable_norm_inner_sq_of_pairwise_inner_eq_zero {v : ι → E}
   rcases (norm_nonneg (v i)).eq_or_lt with h0 | h0
   · simpa [← h0] using norm_inner_le_norm (𝕜 := 𝕜) (v i) x
   · exact le_div_self (norm_nonneg _) h0 (hv1 i)
+
+/-- **A bounded orthogonal family converges weakly to `0`**: if the vectors `v i` are pairwise
+orthogonal and all but finitely many of them have norm at most `C`, then `⟪v i, x⟫` tends to `0`
+along the cofinite filter, for every vector `x`. -/
+theorem tendsto_inner_cofinite_zero_of_pairwise_inner_eq_zero {v : ι → E}
+    (hv : Pairwise fun i j ↦ ⟪v i, v j⟫_𝕜 = 0) {C : ℝ} (hC : ∀ᶠ i in cofinite, ‖v i‖ ≤ C) (x : E) :
+    Tendsto (fun i ↦ ⟪v i, x⟫_𝕜) cofinite (𝓝 0) := by
+  -- Bessel's inequality for the vectors `v i / (‖v i‖ + 1)`, of norm at most one
+  let w (i : ι) : E := (((‖v i‖ + 1)⁻¹ : ℝ) : 𝕜) • v i
+  have hw : Pairwise fun i j ↦ ⟪w i, w j⟫_𝕜 = 0 := fun i j hij ↦ by
+    simp only [w, inner_smul_left, inner_smul_right, hv hij, mul_zero]
+  have hw1 (i : ι) : ‖w i‖ ≤ 1 := by
+    rw [norm_smul, RCLike.norm_of_nonneg (by positivity), inv_mul_eq_div]
+    exact div_le_one_of_le₀ (by linarith) (by positivity)
+  have hinner (i : ι) : ‖⟪v i, x⟫_𝕜‖ = (‖v i‖ + 1) * ‖⟪w i, x⟫_𝕜‖ := by
+    have h : ⟪w i, x⟫_𝕜 = (((‖v i‖ + 1)⁻¹ : ℝ) : 𝕜) * ⟪v i, x⟫_𝕜 := by
+      rw [inner_smul_left, RCLike.conj_ofReal]
+    rw [h, norm_mul, RCLike.norm_of_nonneg (by positivity), mul_inv_cancel_left₀ (by positivity)]
+  have h0 := (summable_norm_inner_sq_of_pairwise_inner_eq_zero hw hw1 x).tendsto_cofinite_zero.sqrt
+  simp only [Real.sqrt_zero, Real.sqrt_sq (norm_nonneg _)] at h0
+  refine squeeze_zero_norm' (hC.mono fun i hi ↦ ?_) (by simpa using h0.const_mul (C + 1))
+  rw [hinner]
+  gcongr
 
 end LMLExplore

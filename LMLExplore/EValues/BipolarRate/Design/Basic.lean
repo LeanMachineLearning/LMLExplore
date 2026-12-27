@@ -46,7 +46,9 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 
 * `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
 * `ProbabilityTheory.designRate_empty`: against no instance, the rate of the designs of a nonempty
-  family of sources with probability measures `μ a` is `⊤`.
+  family of sources with probability measures `μ a` is `⊤`, and
+  `ProbabilityTheory.nonempty_of_designRate_ne_top`: a set of instances against which it is finite
+  is nonempty.
 * `ProbabilityTheory.exists_lt_designRate_one_lt_mul`: for `b > 1 / D*`, there is a real `D` with
   `0 ≤ D < D*` and `1 < D b`.
 * `ProbabilityTheory.klDiv_designLaw`: the relative entropy between the tables of a design is
@@ -74,6 +76,9 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 * `ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq`: if the bipolar rates
   of the tables of the designs `r ≠ 0` are `⨅ s ∈ S, ∑ a, r a * k s a` for a family of costs,
   the rate of the designs is `⨆ w, ⨅ s ∈ S, ∑ a, w a * k s a`.
+* `ProbabilityTheory.bipolarRate_designLaw_comp`: the bipolar rate of the tables of a design that
+  observes only sources in the range of an injective map `f` is that of the tables for the sources
+  `b` with the laws `μ (f b)`.
 * `ProbabilityTheory.designRate_unique`: with one source, the rate of the designs is the bipolar
   rate of the law of the source against the laws of the source in `Λ`.
 * `ProbabilityTheory.designValue_eq_maxLogGrowth_of_forall_ne`: if the instances of `Λ` differ
@@ -93,7 +98,10 @@ of the designs from the bipolar rates of the tables
 the additivity of `klIntegral` between the tables (`ProbabilityTheory.klIntegral_designLaw`), here
 derived from the tensorization `ProbabilityTheory.klIntegral_pi`. The weighted smallest relative
 entropy `ProbabilityTheory.weightedKLInf` is adapted from
-`EValuesResearch/Results/DesignTestFunctions.lean` (same commit).
+`EValuesResearch/Results/DesignTestFunctions.lean` (same commit). The bipolar rate of the tables for
+some of the sources (`ProbabilityTheory.bipolarRate_designLaw_comp`) is adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/Subtype.lean` (commit `6db2ef6`) of the
+same project, where the measures are finite.
 
 ## References
 
@@ -191,6 +199,14 @@ theorem designRate_empty [Nonempty α] (μ : α → Measure 𝓧) [∀ a, IsProb
   refine top_le_iff.1 (le_trans (le_of_eq ?_) (designValue_div_le_designRate μ ∅ fun _ ↦ 1))
   rw [designValue_def, Set.image_empty, maxEPower_empty, EReal.top_div_of_pos_ne_top
     (by simpa using Fintype.card_pos) (EReal.natCast_ne_top _)]
+
+/-- A set of instances against which the rate of the designs of a nonempty family of sources with
+probability measures `μ a` is finite is nonempty. -/
+lemma nonempty_of_designRate_ne_top [Nonempty α] [∀ a, IsProbabilityMeasure (μ a)]
+    (hD : designRate μ Λ ≠ ⊤) : Λ.Nonempty :=
+  Set.ne_empty_iff_nonempty.1 <| by
+    rintro rfl
+    exact hD (designRate_empty μ)
 
 /-- For `b > 1 / D*` with `D*` the rate of the designs, there is a real `D` with `0 ≤ D < D*` and
 `1 < D b`. -/
@@ -518,32 +534,36 @@ theorem designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq {ι : Type*} (μ : �
   refine h1.trans (h2.trans (mul_le_mul_left ?_ _))
   exact_mod_cast LMLExplore.sum_ceil_mul_le_of_mem_simplex hw m
 
+/-- **The sources that are not observed do not change the bipolar rate of the tables.** For an
+injective map `f : β → α` and a design `n` that observes only sources in the range of `f`, the
+bipolar rate of the tables of the design `b ↦ n (f b)`, for the sources `b : β` and the instances
+`b ↦ ν (f b)`, `ν ∈ Λ`, is the bipolar rate of the tables of `n`. -/
+theorem bipolarRate_designLaw_comp {β : Type*} [Fintype β] {f : β → α}
+    (hf : Function.Injective f) (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧))
+    (hn : ∀ a ∉ Set.range f, n a = 0) :
+    bipolarRate (designLaw (fun b ↦ μ (f b)) fun b ↦ n (f b))
+        ((fun ν ↦ designLaw ν fun b ↦ n (f b)) '' ((fun ν b ↦ ν (f b)) '' Λ)) =
+      bipolarRate (designLaw μ n) ((fun ν ↦ designLaw ν n) '' Λ) := by
+  rw [← mapNull_designCompEquiv Λ hf hn, ← (measurePreserving_designCompEquiv μ hf hn).map_eq,
+    MeasurableEquiv.bipolarRate_map_eq]
+
 /-! ### One source -/
 
 /-- With one source, the value of a design is the largest expected logarithm of an e-variable of
 that many observations of the source, for the i.i.d. null of the laws of the source in `Λ`. -/
-theorem designValue_unique [Unique α] (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, SigmaFinite (ν a)) (n : α → ℕ) :
+theorem designValue_unique [Unique α] (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧))
+    (n : α → ℕ) :
     designValue μ Λ n = maxLogGrowth (μ default) ((fun ν ↦ ν default) '' Λ) (n default) := by
-  set e := MeasurableEquiv.piCongrLeft (fun _ : Σ a, Fin (n a) ↦ 𝓧)
-    (Equiv.uniqueSigma fun a ↦ Fin (n a)).symm
-  have h_map (ν : α → Measure 𝓧) [∀ a, SigmaFinite (ν a)] :
-      (Measure.pi fun _ : Fin (n default) ↦ ν default).map e = designLaw ν n := by
-    rw [designLaw_def]
-    exact (measurePreserving_piCongrLeft (fun p : Σ a, Fin (n a) ↦ ν p.1)
-      (Equiv.uniqueSigma fun a ↦ Fin (n a)).symm).map_eq
-  rw [maxLogGrowth_def, designValue_def, ← h_map μ, ← e.maxEPower_map_eq,
-    mapNull_sampleNull_image fun ν hν ↦ have := hΛ ν hν; h_map ν]
+  rw [maxLogGrowth_def, designValue_def, ← (measurePreserving_designLaw_unique μ n).map_eq,
+    ← mapNull_designLaw_unique]
+  exact (MeasurableEquiv.maxEPower_map_eq _ _ _).symm
 
 /-- **One source.** With one source, the rate of the designs is the bipolar rate of the law of the
 source against the laws of the source in `Λ` [DS26, Proposition 6.2]. -/
-theorem designRate_unique [Unique α] (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
+theorem designRate_unique [Unique α] (μ : α → Measure 𝓧)
     (hΛ : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1) :
     designRate μ Λ = bipolarRate (μ default) ((fun ν ↦ ν default) '' Λ) := by
-  have hΛ' (ν : α → Measure 𝓧) (hν : ν ∈ Λ) (a : α) : SigmaFinite (ν a) :=
-    have : IsFiniteMeasure (ν a) := ⟨(hΛ ν hν a).trans_lt ENNReal.one_lt_top⟩
-    inferInstance
-  simp_rw [designRate_def, designValue_unique μ hΛ', Fintype.sum_unique]
+  simp_rw [designRate_def, designValue_unique, Fintype.sum_unique]
   refine le_antisymm (iSup_le fun n ↦ ?_) ((bipolarRate_def _ _).trans_le (iSup_le fun k ↦ ?_))
   · rcases Nat.eq_zero_or_pos (n default) with h | h
     · refine (le_of_eq (by simp [h])).trans (bipolarRate_nonneg (μ default) ?_)
@@ -609,10 +629,8 @@ theorem designValue_eq_maxLogGrowth_of_forall_ne [∀ b, IsProbabilityMeasure (�
     exact congrArg Measure.pi (funext fun p ↦ hΛa ν hν _ p.property)
   have h_null : mapNull (designSplitEquiv (m𝓧 := m𝓧) n a) ((fun ν ↦ designLaw ν n) '' Λ) =
       Set.image2 Measure.prod (sampleNull ((fun ν ↦ ν a) '' Λ) (n a)) {R} := by
-    ext P
-    simp only [mem_mapNull, Set.image2_singleton_right, sampleNull_def, Set.image_image,
-      Set.mem_image, exists_exists_and_eq_and]
-    exact exists_congr fun ν ↦ and_congr_right fun hν ↦ by rw [h_map ν hν]
+    rw [Set.image2_singleton_right, sampleNull_def, Set.image_image, Set.image_image]
+    exact mapNull_image h_map
   have hS := measure_univ_le_one_of_mem_sampleNull (Set.forall_mem_image.2 hΛ) (n a)
   rw [designValue_def, ← (designSplitEquiv (m𝓧 := m𝓧) n a).maxEPower_map_eq,
     map_designLaw_designSplitEquiv, h_null, maxEPower_prod_eq_add hS (by simp),

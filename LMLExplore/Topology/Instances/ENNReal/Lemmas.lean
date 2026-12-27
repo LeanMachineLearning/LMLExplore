@@ -5,7 +5,10 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Basic.Real.ENatENNReal
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
+import LMLExplore.Data.ENat.Basic
+import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 import Mathlib.Algebra.Order.Interval.Finset.SuccPred
 import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.Order.SuccPred.Int
@@ -32,6 +35,10 @@ of `c`: the finite sums over the windows `[a, a + n)` telescope. Bounds on a pro
 over a geometric grid `ρ ^ j`, `j : ℤ`, of increments of a nondecreasing ratio are the main
 instance.
 
+If two sequences satisfy `a n + b n = c + a (n + 1)` for a constant `c ≠ 0`, the sum of the `b n`
+over the `n < t` telescopes, also for `t = ∞`. The number of steps to the next visit of a set, along
+a path of a Markov chain, is the main instance.
+
 Countably many series `∑' n, f k n` of finite sums can be summed together with a finite total once
 each starts late enough: the tail of the series `k` from `N k` on is at most `2⁻ᵏ`. A sequential
 test that adds the series `k` to its union bound only from the sample size `N k` on is the main
@@ -49,6 +56,8 @@ on `x` from mixtures that keep a weight `a` on each of `n` factors is the main i
   `⨅ i ∈ s, ⨅ (_ : a i ≠ 0), f i / a i = 0`.
 * `ENNReal.tsum_sub_le_iSup`: for `c : ℤ → ℝ≥0∞` nondecreasing,
   `∑' j, (c (j + 1) - c j) ≤ ⨆ j, c j`.
+* `ENNReal.mul_toENNReal_add_eq_add_tsum_indicator`: if `a n + b n = c + a (n + 1)` for every `n`,
+  with `c ≠ 0`, then `c * t + a t = a 0 + ∑' n < t, b n` for `t : WithTop ℕ`.
 * `ENNReal.exists_tsum_tsum_ite_le_ne_top`: for countably many series `∑' n, f k n` of finite
   sums, there are starting indices `N k` such that the series of the sums
   `∑' k, if N k ≤ n then f k n else 0` is finite.
@@ -161,6 +170,39 @@ theorem tsum_sub_le_iSup {c : ℤ → ℝ≥0∞} (hc : Monotone c) :
         Finset.sum_le_sum_of_subset hn
     _ = c (-(n : ℤ) + (2 * n : ℕ)) - c (-(n : ℤ)) := hsum _ _
     _ ≤ ⨆ j, c j := tsub_le_self.trans (le_iSup c _)
+
+/-- **A telescoping sum up to a time that may be infinite**: if `a n + b n = c + a (n + 1)` for
+every `n`, with `c ≠ 0`, then for `t : WithTop ℕ`, `c * t + a t` is `a 0` plus the sum of the `b n`
+over the `n < t`. For `t = ⊤`, where `a t` is read as `a t.untopA`, both sides are infinite. -/
+theorem mul_toENNReal_add_eq_add_tsum_indicator {a b : ℕ → ℝ≥0∞} {c : ℝ≥0∞} (hc : c ≠ 0)
+    (h : ∀ n, a n + b n = c + a (n + 1)) (t : WithTop ℕ) :
+    c * ENat.toENNReal t + a t.untopA =
+      a 0 + ∑' n : ℕ, {n : ℕ | (n : WithTop ℕ) < t}.indicator b n := by
+  have hs (n : ℕ) : c * n + a n = a 0 + ∑ k ∈ Finset.range n, b k := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      calc c * (n + 1 : ℕ) + a (n + 1) = c * n + (c + a (n + 1)) := by push_cast; ring
+      _ = (c * n + a n) + b n := by rw [← h, add_assoc]
+      _ = _ := by rw [ih, Finset.sum_range_succ, add_assoc]
+  rcases eq_or_ne t ⊤ with rfl | ht
+  · -- the sum is at least `c * n` for every `n`
+    have htop : a 0 + ∑' n, b n = ∞ := by
+      by_contra hne
+      obtain ⟨n, hn⟩ := ENNReal.exists_nat_mul_gt hc hne
+      refine hn.not_ge ?_
+      calc n * c ≤ a 0 + ∑ k ∈ Finset.range n, b k := by
+            rw [mul_comm, ← hs]
+            exact le_self_add
+      _ ≤ a 0 + ∑' n, b n := by
+        gcongr
+        exact sum_le_tsum _
+    -- `ENat.toENNReal_top` is stated in `ℕ∞`, which is by definition `WithTop ℕ`
+    have ht : ENat.toENNReal (⊤ : WithTop ℕ) = ∞ := ENat.toENNReal_top
+    simp [htop, ht, ENNReal.mul_top hc]
+  · rw [LMLExplore.tsum_indicator_natCast_lt_eq_sum_range ht, ← hs]
+    obtain ⟨n, rfl⟩ := WithTop.exists_eq_natCast_of_ne_top ht
+    simp
 
 /-- **Starting countably many finite series late enough.** If each of the series `∑' n, f k n`,
 `k : ℕ`, has a finite sum, then there are indices `N k` such that the terms `f k n` with

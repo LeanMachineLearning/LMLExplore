@@ -107,6 +107,9 @@ finitary bets.
   `ProbabilityTheory.metrizableSpace_generatorParams`: the class is continuous in its parameters,
   which form a compact set, metrizable when `T` is, of measures of mass at most `1`
   [EVR26, Note 56, Theorem 4 (ii)].
+* `ProbabilityTheory.exists_le_add_integral_of_forall_sum_mul_nonpos`: **domination by the cone of
+  the normalized generators**: a real function with nonpositive means under the finitely supported
+  laws of `L` and of the `s t` is at most `ℓ + ∫ s t ∂ν` for some `ℓ ∈ L` and `ν`.
 * `ProbabilityTheory.exists_le_ofReal_generatorMixture_of_mem_finitaryBets`: **normalized
   generators**: every finitary bet is below a member of the class [EVR26, Note 56, Theorem 4 (i)].
 * `ProbabilityTheory.ofReal_generatorMixture_mem_finitaryBets`,
@@ -143,7 +146,9 @@ As `L` restricts injectively to that support, the restriction is a closed embedd
 measures of mass at most `1` (`isCompact_setOfPred_finiteMeasure_le_of_compactSpace`) give a
 compact set of parameters. It contains the parameters of the members of the box, which is then
 compact (`PointedCone.isCompact_setOf_neg_one_le`), and the parameters of the class form a
-closed subset of it. Theorem 2 applied to the cone `{ℓ + ∫ s t ∂ν}` gives the domination.
+closed subset of it. Theorem 2 applied to the cone `{ℓ + ∫ s t ∂ν}` gives the domination of the
+finitary bets, and `PointedCone.exists_le_of_forall_sum_mul_nonpos` that of real functions, without
+(C).
 
 ## References
 
@@ -694,6 +699,45 @@ theorem metrizableSpace_generatorParams [TopologicalSpace.MetrizableSpace T]
   exact (((hφ.continuous.prodMap hΦ).comp continuous_subtypeVal).isClosedEmbedding
     ((hφ.injective.prodMap hΦi).comp Subtype.val_injective)).isEmbedding.metrizableSpace
 
+open scoped Classical in
+/-- The box of `isCompact_setOf_neg_one_le_add_integral` for the union of the supports of `p` and
+`q'`, as a set of members of the cone. -/
+private lemma isCompact_box_generatorCone [T2Space T]
+    (hs : ∀ x, Continuous fun t ↦ s t x) (hp : p ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
+    (hps : ∀ t, (p.sum fun x a ↦ a * s t x) ≤ -1)
+    (hq' : q' ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
+    (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) :
+    IsCompact {κ ∈ (generatorCone L hs : Set (X → ℝ)) |
+      ∀ x ∈ p.support ∪ q'.support, -1 ≤ κ x} := by
+  simp only [SetLike.mem_coe, mem_generatorCone_iff]
+  exact isCompact_setOf_neg_one_le_add_integral hs hp hps hq' hLq' Finset.subset_union_left
+    Finset.subset_union_right
+
+/-- **Domination by the cone of the normalized generators.** For `T`, `L`, `s`, `p` and `q'` as in
+`isCompact_setOf_neg_one_le_add_integral`, a function `φ : X → ℝ` with a nonpositive mean under
+every finitely supported probability law under which the members of `L` and the `s t` have
+nonpositive means is at most `ℓ + ∫ s t ∂ν` at every point, for some `ℓ ∈ L` and some finite measure
+`ν` on `T`. -/
+theorem exists_le_add_integral_of_forall_sum_mul_nonpos [T2Space T]
+    (hs : ∀ x, Continuous fun t ↦ s t x) (hp : p ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
+    (hps : ∀ t, (p.sum fun x a ↦ a * s t x) ≤ -1)
+    (hq' : q' ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
+    (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) {φ : X → ℝ}
+    (hφ : ∀ q ∈ finSuppConstraintLaws ((L : Set (X → ℝ)) ∪ range s),
+      (q.sum fun x a ↦ a * φ x) ≤ 0) :
+    ∃ ℓ ∈ L, ∃ ν : FiniteMeasure T, ∀ x, φ x ≤ ℓ x + ∫ t, s t x ∂(ν : Measure T) := by
+  have hGK : (L : Set (X → ℝ)) ∪ range s ⊆ generatorCone L hs := by
+    rintro g (hg | ⟨t, rfl⟩)
+    · exact mem_generatorCone_iff.2 ⟨g, hg, 0, by simp⟩
+    · exact mem_generatorCone_iff.2
+        ⟨0, L.zero_mem, ⟨Measure.dirac t, inferInstance⟩, funext fun x ↦ by simp⟩
+  obtain ⟨κ, hκ, hφκ⟩ := PointedCone.exists_le_of_forall_sum_mul_nonpos hGK
+    (isCompact_box_generatorCone hs hp hps hq' hLq') (φ := φ) fun A w hw hw1 hwG ↦ by
+      obtain ⟨q, hq, -, hqφ, -⟩ := exists_mem_finSuppConstraintLaws_of_sum hw hw1 hwG
+      exact (hqφ φ).symm.trans_le (hφ q hq)
+  obtain ⟨ℓ, hℓ, ν, rfl⟩ := mem_generatorCone_iff.1 hκ
+  exact ⟨ℓ, hℓ, ν, hφκ⟩
+
 /-- **Normalized generators** [EVR26, Note 56, Theorem 4 (i)]. Let every point be charged by a law
 of `finSuppConstraintLaws G`. Let `L` be a vector space of real functions on `X`, and
 `s t`, `t` in a compact Hausdorff space `T` with its Borel σ-algebra, real functions on `X` with
@@ -713,7 +757,6 @@ theorem exists_le_ofReal_generatorMixture_of_mem_finitaryBets [T2Space T]
     (hq' : q' ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
     (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) (hf : f ∈ finitaryBets G) :
     ∃ θ ∈ generatorParams L s, ∀ x, f x ≤ ENNReal.ofReal (generatorMixture s θ.1 θ.2 x) := by
-  classical
   -- every constraint `ℓ + c • s t` is `ℓ + ∫ s ∂(c • δ_t)`
   have hGK : G ⊆ generatorCone L hs := by
     rintro g hg
@@ -722,12 +765,8 @@ theorem exists_le_ofReal_generatorMixture_of_mem_finitaryBets [T2Space T]
       ⟨⟨c • Measure.dirac t, inferInstance⟩, rfl⟩
     refine mem_generatorCone_iff.2 ⟨ℓ, hℓ, δ, funext fun x ↦ ?_⟩
     simp only [hδ, integral_smul_nnreal_measure, integral_dirac, Pi.add_apply, Pi.smul_apply]
-  have hbox : IsCompact {κ ∈ (generatorCone L hs : Set (X → ℝ)) |
-      ∀ x ∈ p.support ∪ q'.support, -1 ≤ κ x} := by
-    simp only [SetLike.mem_coe, mem_generatorCone_iff]
-    exact isCompact_setOf_neg_one_le_add_integral hs hp hps hq' hLq' Finset.subset_union_left
-      Finset.subset_union_right
-  obtain ⟨κ, hκK, hκ1, hκf⟩ := exists_le_one_add_of_mem_finitaryBets hC hGK hbox hf
+  obtain ⟨κ, hκK, hκ1, hκf⟩ := exists_le_one_add_of_mem_finitaryBets hC hGK
+    (isCompact_box_generatorCone hs hp hps hq' hLq') hf
   obtain ⟨ℓ, hℓ, ν, rfl⟩ := mem_generatorCone_iff.1 hκK
   refine ⟨(⟨ℓ, hℓ⟩, ν), fun x ↦ ?_, fun x ↦ ?_⟩
   · rw [generatorMixture_apply, add_assoc]
