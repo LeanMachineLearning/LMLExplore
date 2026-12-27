@@ -6,9 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.InnerProductSpace.Defs
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Algebra.BigOperators.Perm
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.MeasureTheory.Integral.Prod
@@ -24,7 +28,9 @@ integral. So is an integral against a product indexed by `Fin (n + 1)`, over the
 and the `n` others. Against a product of finitely many σ-finite measures, the integral of a function
 of one coordinate is its integral against that factor, times the masses of the others, and the
 integral of a function of the images of the coordinates under maps to finite types is a sum over the
-masses of the fibres.
+masses of the fibres. Against a product of probability measures, the extended integral of the
+logarithm of a product of functions of one coordinate each is the sum of the extended integrals of
+their logarithms.
 
 Under a product of probability measures, the Bochner integral of a function of the coordinates
 selected by an embedding of index types (a permutation, or the first `n` of `n + 1` coordinates) is
@@ -53,6 +59,9 @@ of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has m
   integral against the factor `μ i`, times the masses of the other factors.
 * `MeasureTheory.lintegral_pi_comp_eq_sum`: the integral of `g fun i ↦ φ i (e i)`, for maps `φ i`
   to finite types, is `∑ k, g k * ∏ i, μ i (φ i ⁻¹' {k i})`.
+* `MeasureTheory.eintegral_pi_log_prod`: under a product of probability measures, the extended
+  integral of `log (∏ i, f i (x i))` is the sum of those of `log (f i)` under the factors, when none
+  of them is `⊥`.
 * `MeasureTheory.integral_pi_comp_embedding`: under a product of probability measures, a function
   of the coordinates selected by an embedding `e` has the integral it has under the product of the
   selected factors.
@@ -75,7 +84,9 @@ of a probability measure `μ`, `(f (x 0) - f (x 1)) * (g (x 0) - g (x 1))` has m
 adapted from `integral_independenceScore` in `Ram2026/Example5_3.lean` (commit `8f331f5`) in the
 paper project `RemyDegenne/Ramdas2026Complete`. `lintegral_pi_fin_succ` is adapted from
 `EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/RandomOrthogonal.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. `eintegral_pi_log_prod` is adapted
+from a step of the proof in `EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Numeraire.lean`
+in the same repository, which has it for copies of one function.
 
 ## References
 
@@ -155,6 +166,27 @@ lemma lintegral_pi_comp_eq_sum {ι : Type*} [Fintype ι] [DecidableEq ι] {Ω κ
     ext e
     simp [funext_iff]
   rw [hpre, Measure.pi_pi]
+
+/-- **The expected logarithm of a product of independent factors**: under a product of probability
+measures `μ i`, the extended integral of `log (∏ i, f i (x i))` is the sum of the extended integrals
+of `log (f i)` under `μ i`, for almost everywhere measurable functions `f i` with values in
+`[0, ∞]`, when none of these integrals is `⊥`. -/
+theorem eintegral_pi_log_prod {ι : Type*} [Fintype ι] {Ω : ι → Type*} [∀ i, MeasurableSpace (Ω i)]
+    (μ : ∀ i, Measure (Ω i)) [∀ i, IsProbabilityMeasure (μ i)] {f : ∀ i, Ω i → ℝ≥0∞}
+    (hf : ∀ i, AEMeasurable (f i) (μ i)) (h : ∀ i, ∫ᵉ x, ENNReal.log (f i x) ∂μ i ≠ ⊥) :
+    ∫ᵉ x, ENNReal.log (∏ i, f i (x i)) ∂Measure.pi μ = ∑ i, ∫ᵉ x, ENNReal.log (f i x) ∂μ i := by
+  have hmp (i : ι) := measurePreserving_eval μ i
+  have hlog (i : ι) : AEMeasurable (fun x ↦ ENNReal.log (f i x)) (μ i) :=
+    ENNReal.measurable_log.comp_aemeasurable (hf i)
+  have h_eval (i : ι) :
+      ∫ᵉ x, ENNReal.log (f i (x i)) ∂Measure.pi μ = ∫ᵉ x, ENNReal.log (f i x) ∂μ i := by
+    conv_rhs => rw [← (hmp i).map_eq]
+    exact (eintegral_map' ((hmp i).map_eq ▸ hlog i) (hmp i).aemeasurable).symm
+  simp_rw [ENNReal.log_prod]
+  rw [eintegral_finsetSum (f := fun i (x : ∀ i, Ω i) ↦ ENNReal.log (f i (x i))) _
+    (fun i _ ↦ (hlog i).comp_quasiMeasurePreserving (hmp i).quasiMeasurePreserving)
+    fun i _ ↦ (h_eval i).trans_ne (h i)]
+  exact Finset.sum_congr rfl fun i _ ↦ h_eval i
 
 /-- Under a product of probability measures, the integral of a function of the coordinates selected
 by an embedding `e` of index types is its integral under the product of the selected factors. -/
