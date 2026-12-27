@@ -30,6 +30,10 @@ everywhere do not grow exponentially.
   `limsup (1/n) log (f n ω) ≤ limsup (1/n) log (∫⁻ f n)`.
 * `MeasureTheory.ae_expGrowthSup_nonpos_of_lintegral_le`: if `∫⁻ f n ≤ C < ∞` for all large `n`,
   then almost everywhere `limsup (1/n) log (f n ω) ≤ 0`.
+* `MeasureTheory.ae_expGrowthSup_add_expGrowthInf_le`: for weights `r n`, almost everywhere
+  `limsup (1/n) log (f n ω) + liminf (1/n) log (r n ω) ≤ limsup (1/n) log (∫⁻ f n * r n)`.
+* `MeasureTheory.ae_expGrowthSup_le_neg_expGrowthInf`: if the integrals `∫⁻ f n * r n` do not grow
+  exponentially, then almost everywhere `limsup (1/n) log (f n ω) ≤ -liminf (1/n) log (r n ω)`.
 
 ## Implementation notes
 
@@ -40,6 +44,10 @@ everywhere do not grow exponentially.
 integrals, the integrals of the functions `f n / exp (n r)` have a finite sum, up to finitely many
 of them, so that these functions tend to `0` almost everywhere
 (`TauCeti.ae_tendsto_zero_of_tsum_lintegral_ne_top`).
+
+`MeasureTheory.ae_expGrowthSup_le_neg_expGrowthInf` is adapted from
+`EValuesResearch.ae_limsup_log_div_le` of `EValuesResearch/Results/DependentNulls/Lemmas.lean` at
+the same commit, which bounds the integrals `∫⁻ f n * r n` by a constant.
 -/
 
 public section
@@ -98,9 +106,29 @@ almost everywhere `limsup (1/n) log (f n ω) ≤ 0`. -/
 theorem ae_expGrowthSup_nonpos_of_lintegral_le (hf : ∀ n, AEMeasurable (f n) μ) {C : ℝ≥0∞}
     (hC : C ≠ ∞) (h : ∀ᶠ n in atTop, ∫⁻ ω, f n ω ∂μ ≤ C) :
     ∀ᵐ ω ∂μ, expGrowthSup (fun n ↦ f n ω) ≤ 0 := by
-  have h0 : expGrowthSup (fun n ↦ ∫⁻ ω, f n ω ∂μ) ≤ 0 :=
-    (expGrowthSup_le_of_eventually_le (v := 1) hC (by simpa using h)).trans_eq
-      (expGrowthSup_const one_ne_zero ENNReal.one_ne_top)
-  exact (ae_expGrowthSup_le_expGrowthSup_lintegral hf).mono fun ω hω ↦ hω.trans h0
+  exact (ae_expGrowthSup_le_expGrowthSup_lintegral hf).mono fun ω hω ↦
+    hω.trans (expGrowthSup_nonpos_of_eventually_le hC h)
+
+/-- **Growth against weights.** For functions `f n` and weights `r n` with almost everywhere
+measurable products, almost everywhere the upper exponential growth of the values `f n ω` plus the
+lower exponential growth of the weights `r n ω` is at most the upper exponential growth of the
+integrals `∫⁻ ω, f n ω * r n ω ∂μ`. -/
+theorem ae_expGrowthSup_add_expGrowthInf_le {r : ℕ → Ω → ℝ≥0∞}
+    (hfr : ∀ n, AEMeasurable (fun ω ↦ f n ω * r n ω) μ) :
+    ∀ᵐ ω ∂μ, expGrowthSup (fun n ↦ f n ω) + expGrowthInf (fun n ↦ r n ω) ≤
+      expGrowthSup fun n ↦ ∫⁻ ω, f n ω * r n ω ∂μ :=
+  (ae_expGrowthSup_le_expGrowthSup_lintegral hfr).mono fun _ hω ↦ le_expGrowthSup_mul.trans hω
+
+/-- **Weights that bound a growth.** Let the products `f n * r n` be almost everywhere measurable,
+with integrals `∫⁻ ω, f n ω * r n ω ∂μ` of upper exponential growth at most `0`, for instance
+bounded integrals (`ExpGrowth.expGrowthSup_nonpos_of_eventually_le`). Then almost everywhere the
+functions grow at most as fast as the inverses of the weights: `limsup (1/n) log (f n ω)` is at most
+`-liminf (1/n) log (r n ω)`. -/
+theorem ae_expGrowthSup_le_neg_expGrowthInf {r : ℕ → Ω → ℝ≥0∞}
+    (hfr : ∀ n, AEMeasurable (fun ω ↦ f n ω * r n ω) μ)
+    (h : expGrowthSup (fun n ↦ ∫⁻ ω, f n ω * r n ω ∂μ) ≤ 0) :
+    ∀ᵐ ω ∂μ, expGrowthSup (fun n ↦ f n ω) ≤ -expGrowthInf fun n ↦ r n ω := by
+  filter_upwards [ae_expGrowthSup_add_expGrowthInf_le hfr] with ω hω
+  exact EReal.sub_nonpos.1 (by simpa only [sub_eq_add_neg, neg_neg] using hω.trans h)
 
 end MeasureTheory

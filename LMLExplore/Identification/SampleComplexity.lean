@@ -133,9 +133,8 @@ lemma expectedStoppingTime_le_of_stopSet_subset {A' : IdentAlg 𝓞 𝓐 𝓨 �
     (hs : A.stopSet ⊆ A'.stopSet) :
     expectedStoppingTime A' env ≤ expectedStoppingTime A env := by
   rw [expectedStoppingTime_def, expectedStoppingTime_def, halg]
-  refine lintegral_mono fun ω ↦ ENat.toENNReal_le.2 ?_
-  simp only [IdentAlg.stoppingTime_def]
-  exact hittingAfter_anti _ 0 hs ω
+  exact lintegral_mono fun ω ↦
+    ENat.toENNReal_le.2 (IdentAlg.stoppingTime_le_of_stopSet_subset hs)
 
 end LMLExplore.Identification
 
@@ -192,12 +191,7 @@ lemma mul_one_sub_le_expectedStoppingTime (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (en
       ← IdentAlg.stoppingTime_def, ← IdentAlg.stoppedHist_def,
       Measure.map_apply (A.measurable_stoppedHist hseq.measurable_obs hseq.measurable_action
         hseq.measurable_feedback) hB]
-    refine measure_mono fun ω hω ↦ ?_
-    have hne : τ ω ≠ ⊤ := ne_top_of_le_ne_top (WithTop.coe_ne_top) hω
-    refine ⟨IdentAlg.stoppedHist_mem_stopSet_iff.2 hne, ?_⟩
-    -- the length of the stopped history is the stopping time
-    rw [IdentAlg.fst_stoppedHist]
-    exact WithTop.coe_le_coe.1 ((WithTop.natCast_untopA hne).trans_le hω)
+    exact measure_mono fun ω hω ↦ IdentAlg.stoppedHist_mem_stopSet_and_fst_le_iff.2 hω
   have h_compl : 1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T} ≤
       trajMeasure A.alg env {ω | τ ω ≤ T}ᶜ := by
     calc 1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ T}

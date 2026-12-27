@@ -6,9 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Add
-public import Mathlib.Order.Filter.ENNReal
 public import Mathlib.Topology.Semicontinuity.Defs
-public import TauCeti.Topology.Instances.ENNReal
 import Mathlib.Topology.Semicontinuity.Basic
 
 /-!
@@ -26,6 +24,9 @@ import Mathlib.Topology.Semicontinuity.Basic
 * `MeasureTheory.lintegral_finsetSum_div`: the Lebesgue integral of a finite sum of almost
   everywhere measurable functions divided by a constant is the sum of their integrals divided by
   the constant.
+* `MeasureTheory.sum_lintegral_le_lintegral_sum`, `MeasureTheory.tsum_lintegral_le_lintegral_tsum`:
+  the lower Lebesgue integral is superadditive on the families of functions of any index type, with
+  no measurability assumption.
 * `MeasureTheory.lintegral_tsum_const_mul`: the Lebesgue integral of a countable weighted sum
   `∑' i, w i * f i` of almost everywhere measurable functions is the weighted sum of their
   integrals.
@@ -54,14 +55,6 @@ import Mathlib.Topology.Semicontinuity.Basic
   first-countable space is lower semicontinuous in the parameter.
 * `MeasureTheory.SimpleFunc.tendsto_lintegral_of_tendsto_measure`: the integral of a simple function
   with finite values is continuous for the setwise convergence of measures.
-* `MeasureTheory.SimpleFunc.lintegral_le_liminf_lintegral`: the integral of a simple function with
-  finite values is lower semicontinuous when the measures of measurable sets are.
-* `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure`:
-  if `μ s ≤ liminf (μs i s)` along a filter for every measurable set `s`, then
-  `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`; in particular the Lebesgue integral
-  is lower semicontinuous for the setwise convergence of measures. This is the measurable-set
-  counterpart of the portmanteau inequality
-  `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_isOpen_measure_le_liminf_measure`.
 -/
 
 public section
@@ -111,6 +104,25 @@ lemma lintegral_finsetSum_div {f : ι → α → ℝ≥0∞} (hf : ∀ i ∈ s, 
     (c : ℝ≥0∞) : ∫⁻ a, ∑ i ∈ s, f i a / c ∂μ = (∑ i ∈ s, ∫⁻ a, f i a ∂μ) / c := by
   simp_rw [div_eq_mul_inv, ← Finset.sum_mul]
   rw [lintegral_mul_const'' _ (Finset.aemeasurable_fun_sum s hf), lintegral_finsetSum' s hf]
+
+/-- **Superadditivity of the lower Lebesgue integral**: the sum of the integrals of finitely many
+functions, not assumed to be measurable, is at most the integral of their sum. -/
+lemma sum_lintegral_le_lintegral_sum (μ : Measure α) (s : Finset ι) (f : ι → α → ℝ≥0∞) :
+    ∑ i ∈ s, ∫⁻ x, f i x ∂μ ≤ ∫⁻ x, ∑ i ∈ s, f i x ∂μ := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert i s hi ih =>
+    simp only [Finset.sum_insert hi]
+    exact (add_le_add le_rfl ih).trans (le_lintegral_add _ _)
+
+/-- **Superadditivity of the lower Lebesgue integral**, for a family of functions of any index type,
+not assumed to be measurable. -/
+lemma tsum_lintegral_le_lintegral_tsum (μ : Measure α) (f : ι → α → ℝ≥0∞) :
+    ∑' i, ∫⁻ x, f i x ∂μ ≤ ∫⁻ x, ∑' i, f i x ∂μ := by
+  rw [tsum_eq_iSup_sum]
+  exact iSup_le fun s ↦ (sum_lintegral_le_lintegral_sum μ s f).trans
+    (lintegral_mono fun x ↦ sum_le_tsum s)
 
 /-- The Lebesgue integral of a countable weighted sum `∑' i, w i * f i` of almost everywhere
 measurable functions is the weighted sum `∑' i, w i * ∫⁻ a, f i a ∂μ` of their integrals. -/
@@ -246,35 +258,6 @@ theorem SimpleFunc.tendsto_lintegral_of_tendsto_measure (f : SimpleFunc α ℝ�
   unfold SimpleFunc.lintegral
   exact tendsto_finsetSum _ fun y hy ↦
     ENNReal.Tendsto.const_mul (h _ (f.measurableSet_preimage _)) (.inr (hf y hy))
-
-/-- The integral of a simple function with finite values is lower semicontinuous along a filter
-when the measures of measurable sets are: if `μ s ≤ liminf (μs i s)` for every measurable set
-`s`, then `f.lintegral μ ≤ liminf (f.lintegral (μs i))`. -/
-theorem SimpleFunc.lintegral_le_liminf_lintegral [l.NeBot] (f : SimpleFunc α ℝ≥0∞)
-    (hf : ∀ y ∈ f.range, y ≠ ∞) (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) :
-    f.lintegral μ ≤ liminf (fun i ↦ f.lintegral (μs i)) l := by
-  unfold SimpleFunc.lintegral
-  refine (Finset.sum_le_sum fun y hy ↦ ?_).trans (ENNReal.sum_liminf_le_liminf_sum _ _)
-  rw [ENNReal.liminf_const_mul_of_ne_top (hf y hy)]
-  gcongr
-  exact h _ (f.measurableSet_preimage _)
-
-/-- **Lower semicontinuity of the Lebesgue integral.** If `μ s ≤ liminf (μs i s)` along a filter
-for every measurable set `s`, then `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`. This
-covers the setwise convergence of measures along any filter, so it holds for nets of measures and
-not only for sequences. -/
-theorem lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure [l.NeBot]
-    {f : α → ℝ≥0∞} (hf : Measurable f)
-    (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) :
-    ∫⁻ x, f x ∂μ ≤ liminf (fun i ↦ ∫⁻ x, f x ∂μs i) l := by
-  rw [lintegral_eq_iSup_eapprox_lintegral hf]
-  refine iSup_le fun n ↦ ?_
-  refine ((SimpleFunc.eapprox f n).lintegral_le_liminf_lintegral (fun y hy ↦ ?_) h).trans
-    (liminf_le_liminf (.of_forall fun i ↦ ?_))
-  · obtain ⟨x, rfl⟩ := SimpleFunc.mem_range.mp hy
-    exact (SimpleFunc.eapprox_lt_top f n x).ne
-  · rw [lintegral_eq_iSup_eapprox_lintegral hf]
-    exact le_iSup (fun n ↦ (SimpleFunc.eapprox f n).lintegral (μs i)) n
 
 end Setwise
 

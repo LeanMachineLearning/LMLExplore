@@ -10,7 +10,7 @@ public import LMLExplore.MeasureTheory.Measure.AddContent.YosidaHewitt
 public import Mathlib.Topology.Instances.EReal.Lemmas
 public import Mathlib.Topology.Semicontinuity.Defs
 public import Statlib.EValues.RIPr
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Measure.Real

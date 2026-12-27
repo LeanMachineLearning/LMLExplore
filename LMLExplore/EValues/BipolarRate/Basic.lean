@@ -14,6 +14,7 @@ public import Statlib.EValues.Product
 public import Statlib.EValues.RIPr
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.EffectiveSet.Basic
+import LMLExplore.EValues.KLInf.Map
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
@@ -56,6 +57,8 @@ else: no domination, convexity or compactness.
   the bipolar rate [RR26, Lemma 3.2].
 * `ProbabilityTheory.maxLogGrowth_le_mul_bipolarRate`:
   `maxLogGrowth Q₁ S₁ n ≤ n * bipolarRate Q₁ S₁` for `n ≠ 0`.
+* `ProbabilityTheory.maxLogGrowth_ne_top_of_bipolarRate_ne_top`: against a null of measures of mass
+  at most `1`, `maxLogGrowth Q₁ S₁ n` is finite for every `n` when the bipolar rate is.
 * `ProbabilityTheory.mul_maxLogGrowth_one_le`: `n * maxLogGrowth Q₁ S₁ 1 ≤ maxLogGrowth Q₁ S₁ n`.
 * `ProbabilityTheory.IsEVar.integral_le_maxLogGrowth`,
   `ProbabilityTheory.integral_div_le_bipolarRate`: a function `f` with `exp f` an `n`-sample
@@ -69,6 +72,9 @@ else: no domination, convexity or compactness.
   above `t * (m + 1)`.
 * `ProbabilityTheory.maxLogGrowth_one_le_bipolarRate`: the growth of one observation is at most
   the bipolar rate.
+* `ProbabilityTheory.absolutelyContinuousSet_of_bipolarRate_ne_top`: if the bipolar rate of `Q₁`
+  against a null of measures of mass at most `1` is finite, then `Q₁` is absolutely continuous with
+  respect to the null, `Q₁.AbsolutelyContinuousSet S₁`.
 * `ProbabilityTheory.maxLogGrowth_zero`: for a nonempty null, with no observation, `maxLogGrowth`
   vanishes.
 * `ProbabilityTheory.maxLogGrowth_anti`, `ProbabilityTheory.bipolarRate_anti`: both are antitone
@@ -477,6 +483,25 @@ lemma nonempty_of_bipolarRate_ne_top [IsProbabilityMeasure Q₁] (hd : bipolarRa
   Set.ne_empty_iff_nonempty.1 <| by
     rintro rfl
     exact hd (bipolarRate_empty Q₁)
+
+/-- If the bipolar rate of `Q₁` against a null of measures of mass at most `1` is finite, then `Q₁`
+is absolutely continuous with respect to the null: every measurable set of mass `0` under all the
+members of the null has mass `0` under `Q₁`. -/
+theorem absolutelyContinuousSet_of_bipolarRate_ne_top (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1)
+    (hd : bipolarRate Q₁ S₁ ≠ ⊤) : Q₁.AbsolutelyContinuousSet S₁ :=
+  absolutelyContinuousSet_of_maxEPower_ne_top hS₁ <| ne_top_of_le_ne_top hd <| by
+    simpa using maxLogGrowth_one_le_bipolarRate Q₁ S₁
+
+/-- The maximal expected logarithm of `n`-sample e-variables, against a null of measures of mass at
+most `1`, is finite when the bipolar rate is. -/
+lemma maxLogGrowth_ne_top_of_bipolarRate_ne_top [IsProbabilityMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (hd : bipolarRate Q₁ S₁ ≠ ⊤) (n : ℕ) :
+    maxLogGrowth Q₁ S₁ n ≠ ⊤ := by
+  obtain rfl | hn := eq_or_ne n 0
+  · simp [maxLogGrowth_zero Q₁ (nonempty_of_bipolarRate_ne_top hd)]
+  refine ne_top_of_le_ne_top ?_ (maxLogGrowth_le_mul_bipolarRate Q₁ S₁ hn)
+  rw [← coe_toReal_bipolarRate hS₁ hd]
+  exact_mod_cast EReal.coe_ne_top (n * (bipolarRate Q₁ S₁).toReal)
 
 /-- **Fekete's lemma** for the maximal expected logarithm of e-variables for an i.i.d. null:
 `maxLogGrowth Q₁ S₁ n / n` tends to its supremum, the bipolar rate [RR26, Lemma 3.2]. The limit

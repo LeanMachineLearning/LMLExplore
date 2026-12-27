@@ -10,6 +10,8 @@ public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Basic
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
+import LMLExplore.EValues.TestSupermartingale.IID
+import LMLExplore.MeasureTheory.Measure.Decomposition.RNDeriv.Prod
 
 /-!
 # Universal inference
@@ -29,7 +31,9 @@ No i.i.d. assumption, no parametrization of the null and no absolute continuity 
 needed; `ℓ n` need not be a maximum, only an upper envelope of the densities of the null. For
 i.i.d. nulls on `ℕ → 𝓧`, the density of every member on the first `n` observations is the product
 of its `n` one-observation densities (`MeasureTheory.Measure.rnDeriv_trim_piLT_infinitePi`), and
-an envelope of these products suffices.
+an envelope of these products suffices. For a countable i.i.d. null and a simple alternative `Q₁`,
+no reference measure is needed: the smallest over the null of the products of the likelihood ratios
+`Q₁.rnDeriv P` of the observations is an e-process.
 
 The e-process gives the anytime-valid p-value of [WRB20, Theorem 10] and, inverted over
 parameters, the universal confidence sequence of [WRB20, Theorem 11]. Its fixed-time ancestor is
@@ -43,6 +47,9 @@ divided by an envelope of the null densities of the second block.
   is an e-process [WRB20, Theorem 9; RW, Proposition 7.18].
 * `ProbabilityTheory.isEProcess_rnDeriv_trim_div_infinitePi`: the same for an i.i.d. null, with an
   envelope of the products of the densities of the first `n` observations at time `n`.
+* `ProbabilityTheory.isEProcess_biInf_prod_rnDeriv`: for a countable i.i.d. null of probability
+  measures and a simple alternative of mass at most `1`, the smallest likelihood ratio against the
+  null laws is an e-process.
 * `ProbabilityTheory.isPProcess_inv_partialSups_rnDeriv_trim_div`: the anytime-valid p-value
   [WRB20, Theorem 10].
 * `ProbabilityTheory.isConfSeq_rnDeriv_trim_div`: the universal confidence sequence
@@ -55,6 +62,10 @@ divided by an envelope of the null densities of the second block.
 The split likelihood ratio is one round of a sequential predictor (`ProbabilityTheory.HasCondLaw`):
 given the first block, the conditional law of the second block is its law, by independence, and
 the fitted alternative divided by the envelope is a sub-probability density against it.
+
+`ProbabilityTheory.isEProcess_biInf_prod_rnDeriv` is adapted from
+`EValuesResearch/Results/Atlas/FiniteNull.lean` in the paper project
+`RemyDegenne/evalues_research`.
 
 ## References
 
@@ -165,6 +176,25 @@ theorem isEProcess_rnDeriv_trim_div_infinitePi [IsProbabilityMeasure ν]
     filter_upwards [ae_of_ae_trim _ (Measure.rnDeriv_trim_piLT_infinitePi (fun _ ↦ P)
       (fun _ ↦ ν) n), hle P hP n] with ω h1 h2
     exact h1.le.trans h2
+
+/-- **Universal inference for a countable null** with a simple alternative, a special case of
+[WRB20, Theorem 9]: for a countable set `S₁` of probability measures and an alternative `Q₁` of mass
+at most `1`, the smallest likelihood ratio of the observations against the laws in `S₁` is an
+e-process for their i.i.d. laws. -/
+theorem isEProcess_biInf_prod_rnDeriv {Q₁ : Measure 𝓧} (hQ₁ : Q₁ univ ≤ 1)
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁_count : S₁.Countable) :
+    IsEProcess (fun n ω ↦ ⨅ P ∈ S₁, ∏ i : Fin n, Q₁.rnDeriv P (ω i))
+      (piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
+  have hE : Adapted (piLT (X := fun _ : ℕ ↦ 𝓧))
+      fun n ω ↦ ⨅ P ∈ S₁, ∏ i : Fin n, Q₁.rnDeriv P (ω i) := fun n ↦
+    .biInf S₁ hS₁_count fun P _ ↦ by
+      simpa only [Function.comp_def, initSeg_apply] using
+        (Measure.measurable_prod_rnDeriv (fun _ : Fin n ↦ Q₁) fun _ ↦ P).comp
+          (measurable_piLT_initSeg le_rfl)
+  refine isEProcess_iff_forall_singleton.2 ⟨hE, forall_mem_iidNull.2 fun P hP ↦ ?_⟩
+  have h := (isEVar_rnDeriv (P := P) hQ₁).isEProcess_prod_piLT (by simpa using hS₁ P hP)
+  rw [iidNull_singleton] at h
+  exact h.mono hE fun n ω ↦ iInf₂_le P hP
 
 end IID
 

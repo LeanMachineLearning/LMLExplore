@@ -10,7 +10,7 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 import TauCeti.Analysis.SpecialFunctions.Pow.Asymptotics
 
 /-!
-# Powers near `0` from above, and powers of the natural numbers
+# Powers near `0` from above, powers of the natural numbers, and bounds by powers
 
 A complement to `Mathlib/Analysis/SpecialFunctions/Pow/Asymptotics.lean`.
 
@@ -22,6 +22,9 @@ Along the natural numbers, constants are `o(n)`, constants and `log n` are `o(�
 and for a sequence `f n = o(n)` and constants `c` and `d`, `c √(d f n) = o(√n)`. These are the
 growth rates of the slacks of the sample complexity bounds of sequential algorithms, which must be
 `o(n)` for asymptotic optimality.
+
+A function `f = O(y ^ p)` at infinity that is monotone on `[X, ∞)`, with `X > 0`, is at most a
+multiple of `y ^ p` on all of `[X, ∞)`.
 
 ## Main statements
 
@@ -37,6 +40,8 @@ growth rates of the slacks of the sample complexity bounds of sequential algorit
   `log n` are `o(√n)`.
 * `Real.isLittleO_sqrt_natCast_natCast`: `√n = o(n)`.
 * `Real.isLittleO_mul_sqrt_mul_sqrt_natCast`: if `f n = o(n)`, then `c √(d f n) = o(√n)`.
+* `Asymptotics.IsBigO.exists_forall_le_mul_rpow`: if `f = O(y ^ p)` at infinity is monotone on
+  `[X, ∞)`, with `X > 0`, then `f y ≤ K * y ^ p` for all `y ≥ X`.
 -/
 
 public section
@@ -156,3 +161,38 @@ theorem isLittleO_mul_sqrt_mul_sqrt_natCast {f : ℕ → ℝ} (hf : f =o[atTop] 
   ((hf.const_mul_left d).sqrt (.of_forall fun n ↦ n.cast_nonneg)).const_mul_left c
 
 end Real
+
+/-! ### Bounds by a power on a half-line -/
+
+/-- If `f y = O(y ^ p)` as `y → ∞` and `f` is monotone on `[X, ∞)`, with `X > 0`, then
+`f y ≤ K * y ^ p` for all `y ≥ X`, with a constant `K ≥ 0` that depends on `X`. -/
+theorem Asymptotics.IsBigO.exists_forall_le_mul_rpow {f : ℝ → ℝ} {p X : ℝ}
+    (hf : f =O[atTop] fun y ↦ y ^ p) (hX : 0 < X) (hmono : MonotoneOn f (Ici X)) :
+    ∃ K, 0 ≤ K ∧ ∀ y, X ≤ y → f y ≤ K * y ^ p := by
+  obtain ⟨c, hc⟩ := hf.bound
+  obtain ⟨Y, hY⟩ := eventually_atTop.1 (hc.and (eventually_ge_atTop X))
+  have hXY : X ≤ Y := (hY Y le_rfl).2
+  -- the smallest value of `y ^ p` on `[X, Y]`
+  set m := min (X ^ p) (Y ^ p)
+  have hm : 0 < m := lt_min (Real.rpow_pos_of_pos hX p) (Real.rpow_pos_of_pos (hX.trans_le hXY) p)
+  refine ⟨|c| + |f Y| / m, by positivity, fun y hy ↦ ?_⟩
+  have hy0 : 0 < y := hX.trans_le hy
+  have hyp : 0 < y ^ p := Real.rpow_pos_of_pos hy0 p
+  rw [add_mul]
+  rcases le_total Y y with h | h
+  · calc f y ≤ ‖f y‖ := Real.le_norm_self _
+      _ ≤ c * ‖y ^ p‖ := (hY y h).1
+      _ ≤ |c| * y ^ p := by
+          rw [Real.norm_of_nonneg hyp.le]
+          gcongr
+          exact le_abs_self c
+      _ ≤ |c| * y ^ p + |f Y| / m * y ^ p := le_add_of_nonneg_right (by positivity)
+  · have hmy : m ≤ y ^ p := by
+      rcases le_total 0 p with hp | hp
+      · exact (min_le_left _ _).trans (Real.rpow_le_rpow hX.le hy hp)
+      · exact (min_le_right _ _).trans (Real.rpow_le_rpow_of_nonpos hy0 h hp)
+    calc f y ≤ f Y := hmono hy hXY h
+      _ ≤ |f Y| := le_abs_self _
+      _ = |f Y| / m * m := (div_mul_cancel₀ _ hm.ne').symm
+      _ ≤ |f Y| / m * y ^ p := by gcongr
+      _ ≤ |c| * y ^ p + |f Y| / m * y ^ p := le_add_of_nonneg_left (by positivity)

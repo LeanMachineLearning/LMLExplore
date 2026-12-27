@@ -8,7 +8,7 @@ module
 public import LMLExplore.SequentialLearning.FiniteActions
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import LMLExplore.Analysis.SpecialFunctions.Log.NegMulLog
-import LMLExplore.InformationTheory.LaplaceMixture
+import LMLExplore.InformationTheory.Laplace.Mixture
 import LMLExplore.InformationTheory.MethodOfTypes
 
 /-!

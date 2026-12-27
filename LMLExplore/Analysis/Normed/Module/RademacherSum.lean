@@ -29,6 +29,9 @@ about the real Rademacher sums `∑ i ∈ s, ε i` that the lower bounds of onli
   `√(#s / 3) ≤ 𝔼 |∑ i ∈ s, ε i|` [Ora, Theorem A.14]. It follows from the two moments through the
   pointwise inequality `3 c ^ 2 x ^ 2 - x ^ 4 ≤ 2 c ^ 3 |x|` with `c = √(3 #s)`, a form of Hölder's
   inequality `(𝔼 S ^ 2) ^ 3 ≤ (𝔼 |S|) ^ 2 𝔼 S ^ 4`. The sharp constant `1 / √2` is Szarek's.
+  For `s ≠ ∅` this mean is also at least `√(#s + 1) / 2`.
+* The moments of the positive part of a sum, by symmetry: `𝔼 (∑ i ∈ s, ε i)⁺` is half of
+  `𝔼 |∑ i ∈ s, ε i|`, and `𝔼 (∑ i ∈ s, ε i)⁺ ^ 2 = #s / 2`.
 * The law of `∑ i, ε i`: it is `2 X - card ι` for `X` binomial with parameters `card ι` and `1 / 2`
   (`card_filter_le_sum_units_eq_sum_Icc_choose`), and it is symmetric
   (`card_filter_le_abs_sum_units_eq_two_mul`). The first counts the signs through
@@ -44,9 +47,19 @@ about the real Rademacher sums `∑ i ∈ s, ε i` that the lower bounds of onli
   `LMLExplore.expect_sum_units_pow_four`: the first, second and fourth moments of
   `∑ i ∈ s, ε i`.
 * `LMLExplore.sqrt_card_div_three_le_expect_abs_sum_units`: `√(#s / 3) ≤ 𝔼 |∑ i ∈ s, ε i|`.
+* `LMLExplore.sqrt_card_add_one_div_two_le_expect_abs_sum_units`:
+  `√(#s + 1) / 2 ≤ 𝔼 |∑ i ∈ s, ε i|` for a nonempty `s`.
+* `LMLExplore.expect_posPart_sum_units`, `LMLExplore.expect_posPart_sum_units_sq`: the first and
+  second moments of `(∑ i ∈ s, ε i)⁺`.
 * `LMLExplore.card_filter_le_sum_units_eq_sum_Icc_choose`,
   `LMLExplore.card_filter_le_abs_sum_units_eq_two_mul`: the number of signs with
   `∑ i, ε i ≥ 2 k - card ι`, and with `|∑ i, ε i| ≥ d`.
+
+## Implementation notes
+
+The bound `√(#s + 1) / 2` and the second moment of the positive part are adapted from
+`EValuesResearch/Results/DistributionBands/BinarySearch.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
 
 ## References
 
@@ -176,6 +189,56 @@ theorem sqrt_card_div_three_le_expect_abs_sum_units (s : Finset ι) :
     nlinarith [mul_le_mul hcm hcm hn.le (by positivity)]
   rw [Real.sqrt_le_left hm, div_le_iff₀ (by norm_num : (0 : ℝ) < 3)]
   nlinarith
+
+/-- A Rademacher sum of `#s ≠ 0` signs has mean absolute value at least `√(#s + 1) / 2`. For
+`#s ≥ 3` this is weaker than the lower Khintchine inequality
+`sqrt_card_div_three_le_expect_abs_sum_units`. -/
+theorem sqrt_card_add_one_div_two_le_expect_abs_sum_units {s : Finset ι} (hs : s.Nonempty) :
+    √(#s + 1) / 2 ≤ 𝔼 ε : ι → ℤˣ, |∑ i ∈ s, ((ε i : ℤ) : ℝ)| := by
+  have hs0 : (1 : ℝ) ≤ #s := by exact_mod_cast hs.card_pos
+  rcases le_total (#s : ℝ) 3 with h3 | h3
+  · -- the mean is at least `1`, since `S ^ 2 ≤ #s |S|` and `𝔼 S ^ 2 = #s`
+    have h1 : (1 : ℝ) ≤ 𝔼 ε : ι → ℤˣ, |∑ i ∈ s, ((ε i : ℤ) : ℝ)| := by
+      have h : 𝔼 ε : ι → ℤˣ, (∑ i ∈ s, ((ε i : ℤ) : ℝ)) ^ 2 ≤
+          𝔼 ε : ι → ℤˣ, #s * |∑ i ∈ s, ((ε i : ℤ) : ℝ)| := by
+        refine expect_le_expect fun ε _ ↦ ?_
+        rw [← sq_abs, sq]
+        gcongr
+        exact (abs_sum_le_sum_abs _ _).trans_eq (by simp [abs_unit_intCast])
+      rw [expect_sum_units_sq, ← mul_expect] at h
+      exact le_of_mul_le_mul_left (by rwa [mul_one]) (by linarith)
+    have h2 : √((#s : ℝ) + 1) ≤ 2 := by
+      rw [Real.sqrt_le_left (by norm_num)]
+      linarith
+    linarith
+  · refine le_trans ?_ (sqrt_card_div_three_le_expect_abs_sum_units s)
+    refine Real.le_sqrt_of_sq_le ?_
+    rw [div_pow, Real.sq_sqrt (by positivity)]
+    linarith
+
+/-- The mean of the positive part of a Rademacher sum is half of the mean of its absolute value. -/
+theorem expect_posPart_sum_units (s : Finset ι) :
+    𝔼 ε : ι → ℤˣ, (∑ i ∈ s, ((ε i : ℤ) : ℝ))⁺ = (𝔼 ε : ι → ℤˣ, |∑ i ∈ s, ((ε i : ℤ) : ℝ)|) / 2 := by
+  have h (x : ℝ) : x⁺ = |x| / 2 + 2⁻¹ * x := by
+    linarith [posPart_add_negPart x, posPart_sub_negPart x]
+  simp_rw [h, expect_add_distrib, ← mul_expect, expect_sum_units_eq_zero]
+  rw [mul_zero, add_zero, expect_div]
+
+/-- The second moment of the positive part of a Rademacher sum is half of the second moment of the
+sum: `𝔼 (∑ i ∈ s, ε i)⁺ ^ 2 = #s / 2`. -/
+theorem expect_posPart_sum_units_sq (s : Finset ι) :
+    𝔼 ε : ι → ℤˣ, (∑ i ∈ s, ((ε i : ℤ) : ℝ))⁺ ^ 2 = (#s : ℝ) / 2 := by
+  -- flipping all the signs exchanges the positive and the negative parts
+  have h1 : 𝔼 ε : ι → ℤˣ, (∑ i ∈ s, ((ε i : ℤ) : ℝ))⁻ ^ 2 =
+      𝔼 ε : ι → ℤˣ, (∑ i ∈ s, ((ε i : ℤ) : ℝ))⁺ ^ 2 :=
+    Fintype.expect_equiv (Equiv.neg _) _ _ fun ε ↦ by simp [← posPart_neg]
+  have h2 (x : ℝ) : x⁻ ^ 2 + x⁺ ^ 2 = x ^ 2 := by
+    rcases le_total 0 x with hx | hx <;> simp [hx]
+  have h3 : 𝔼 ε : ι → ℤˣ,
+      ((∑ i ∈ s, ((ε i : ℤ) : ℝ))⁻ ^ 2 + (∑ i ∈ s, ((ε i : ℤ) : ℝ))⁺ ^ 2) = #s := by
+    simp_rw [h2, expect_sum_units_sq]
+  rw [expect_add_distrib, h1] at h3
+  linarith
 
 /-! ### The law of a Rademacher sum -/
 

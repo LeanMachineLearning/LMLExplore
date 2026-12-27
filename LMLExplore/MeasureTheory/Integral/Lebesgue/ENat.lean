@@ -12,6 +12,7 @@ public import Mathlib.Topology.Algebra.InfiniteSum.NatInt
 public import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Analysis.SpecificLimits.Normed
+import LMLExplore.Basic.ENNReal.Floor
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.Probability.ConditionalProbability
 
@@ -34,6 +35,13 @@ integers, and they add at most `m μ {s < f} / (1 - q)` to the expectation. It f
 time of expectation larger than `n / ε` is, at some time `k`, unlikely to stop soon: given that it
 exceeds `k`, it is at most `k + n` with conditional probability at most `ε`.
 
+In the other direction, a random time that is at most `t` with probability at most `t γ`, for every
+`t`, has expectation at least `1 / (2 γ)` under a probability measure: it is unlikely to stop at
+times much smaller than `1 / γ`. For instance, if for each `t ≠ 0` the law of the first `t`
+observations under some member of a null hypothesis is at least `1 / t` times their law under the
+alternative, then a sequential test of level `γ` stops by the time `t` with probability at most
+`t γ` under the alternative.
+
 The generating function `∫_{f < ∞} r ^ f ∂μ` of `f`, for `r < 1`, is the sum
 `∑ t, (1 - r) r ^ t μ {f ≤ t}` (summation by parts). A random time with `μ {f ≤ t} ≤ t / γ` for
 every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, therefore has
@@ -45,6 +53,9 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
   a.e.-measurable `f`.
 * `MeasureTheory.natCast_mul_measure_univ_le_sum_measure_le_add`:
   `n * μ univ ≤ ∑ t < n, μ {f ≤ t} + ∫⁻ f ∂μ` for a.e.-measurable `f`.
+* `MeasureTheory.sq_measure_univ_div_le_lintegral_toENNReal_add_tsum`: if
+  `μ {f ≤ t} ≤ t * γ + e t` for every `t`, then `(μ univ) ^ 2 / (2 * γ) ≤ ∫⁻ f ∂μ + ∑' t, e t`, for
+  a.e.-measurable `f`.
 * `MeasureTheory.lintegral_toENNReal_le_add_tsum_measure_compl`: if `f ≤ T` on `E T` for every
   `T ≥ T₀`, then `∫⁻ f ∂μ ≤ T₀ + ∑' T, μ (E (T + T₀))ᶜ`.
 * `MeasureTheory.lintegral_toENNReal_le_sum_measure_lt_add_mul_div`: if
@@ -52,8 +63,11 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
   `∫⁻ f ∂μ ≤ ∑ t < s, μ {t < f} + m μ {s < f} / (1 - q)`.
 * `MeasureTheory.exists_measure_lt_ne_zero_and_cond_le`: if `n / ε * μ univ < ∫⁻ f ∂μ`, then
   there is `k` with `μ {k < f} ≠ 0` and `μ[{f ≤ k + n} | {k < f}] ≤ ε`.
-* `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`: Markov's inequality
-  `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`.
+* `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`,
+  `MeasureTheory.measure_univ_sub_lintegral_toENNReal_div_le`: Markov's inequality
+  `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`, and `μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`.
+* `MeasureTheory.lintegral_toENNReal_min_natCast`: if `f` is almost everywhere infinite, then
+  `∫⁻ min f c ∂μ = c * μ univ`.
 * `MeasureTheory.lintegral_toENNReal_eq_top_of_measure_ne_zero`: a function with values in
   `WithTop ℕ` that is infinite on a set of positive measure has infinite integral.
 * `MeasureTheory.mul_measure_univ_le_lintegral_toENNReal`: a lower bound `c * μ {f ≠ ⊤}` on the
@@ -63,7 +77,9 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
 * `MeasureTheory.setLIntegral_pow_toNat_eq_tsum`:
   `∫_{f < ∞} r ^ f ∂μ = ∑ t, (1 - r) r ^ t μ {f ≤ t}` for `r < 1`.
 * `MeasureTheory.setLIntegral_pow_toNat_le_div`: if `μ {f ≤ t} ≤ t / γ` for every `t`, then
-  `∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` for `r < 1`.
+  `∫_{f < ∞} r ^ f ∂μ ≤ r / ((1 - r) γ)` for `r < 1`, and
+  `MeasureTheory.setLIntegral_ofReal_mul_pow_toNat_le_one`: `∫_{f < ∞} γ (1 - r) / r * r ^ f ∂μ ≤ 1`
+  for `r ∈ (0, 1)`.
 
 ## Implementation notes
 
@@ -76,8 +92,9 @@ and where they apply Mathlib's `ENat.toENNReal_le`, `ENat.toENNReal_eq_top`,
 default transparency. Only `rw` and `simp`, which match up to reducible transparency, need the
 versions for `WithTop ℕ` of `LMLExplore.Data.ENat.Basic`, such as `ENat.toENNReal_withTop_natCast`.
 
-`MeasureTheory.setLIntegral_pow_toNat_eq_tsum` and `MeasureTheory.setLIntegral_pow_toNat_le_div`
-are adapted from `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
+`MeasureTheory.setLIntegral_pow_toNat_eq_tsum`, `MeasureTheory.setLIntegral_pow_toNat_le_div` and
+`MeasureTheory.setLIntegral_ofReal_mul_pow_toNat_le_one` are adapted from
+`Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 `MeasureTheory.natCast_mul_measure_univ_le_sum_measure_le_add` is adapted from a step of
 `exists_test_of_isFixedHorizonARLValid` in `Ramdas2026Complete/Ram2026/Theorem4_6.lean` of the same
@@ -88,6 +105,12 @@ project at commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`.
 `RemyDegenne/evalues_research` at commit `6db2ef6`. There the first one assumes
 `μ {t + m < f} ≤ q μ {t < f}` for every `t`, and the second one is stated for `n ≠ 0`, `ε ≤ 1` and
 probability measures.
+`MeasureTheory.sq_measure_univ_div_le_lintegral_toENNReal_add_tsum` is adapted from
+`inv_two_mul_le_lintegral_add` in `EValuesResearch/Results/DependentNulls/PeriodicNulls.lean` of the
+same project at the same commit, stated there for probability measures.
+`MeasureTheory.lintegral_toENNReal_min_natCast` is adapted from
+`EValuesResearch/Results/DelayCertificates/FirstBlock.lean` in the same project at the same commit,
+where it is stated for probability measures.
 
 ## References
 
@@ -130,6 +153,29 @@ lemma natCast_mul_measure_univ_le_sum_measure_le_add (hf : AEMeasurable f μ) (n
     Finset.sum_le_sum fun t _ ↦ h t
   _ ≤ ∑ t ∈ Finset.range n, μ {ω | f ω ≤ t} + ∫⁻ ω, ENat.toENNReal (f ω) ∂μ := by
     rw [Finset.sum_add_distrib, lintegral_toENNReal_eq_tsum_measure_lt hf]
+    gcongr
+    exact sum_le_tsum _
+
+/-- **A lower bound on the expectation of a random time.** Let `f` be a.e.-measurable with values in
+`WithTop ℕ`. If `μ {f ≤ t} ≤ t * γ + e t` for every natural number `t`, then
+`(μ univ) ^ 2 / (2 * γ) ≤ ∫⁻ f ∂μ + ∑' t, e t`. For a probability measure and `e = 0`, a random time
+that is at most `t` with probability at most `t * γ` has expectation at least `1 / (2 * γ)`. -/
+lemma sq_measure_univ_div_le_lintegral_toENNReal_add_tsum (hf : AEMeasurable f μ) {γ : ℝ≥0∞}
+    {e : ℕ → ℝ≥0∞} (h : ∀ t : ℕ, μ {ω | f ω ≤ t} ≤ t * γ + e t) :
+    μ Set.univ ^ 2 / (2 * γ) ≤ ∫⁻ ω, ENat.toENNReal (f ω) ∂μ + ∑' t, e t := by
+  refine ENNReal.sq_div_two_mul_le_of_forall_natCast_mul_le fun n ↦ ?_
+  have hsum : ∑ t ∈ Finset.range n, (t : ℝ≥0∞) = n.choose 2 := by
+    rw [← Nat.cast_sum, Finset.sum_range_id, Nat.choose_two_right]
+  calc n * μ Set.univ
+  _ ≤ ∑ t ∈ Finset.range n, μ {ω | f ω ≤ t} + ∫⁻ ω, ENat.toENNReal (f ω) ∂μ :=
+    natCast_mul_measure_univ_le_sum_measure_le_add hf n
+  _ ≤ ∑ t ∈ Finset.range n, (t * γ + e t) + ∫⁻ ω, ENat.toENNReal (f ω) ∂μ := by
+    gcongr with t
+    exact h t
+  _ = n.choose 2 * γ + (∫⁻ ω, ENat.toENNReal (f ω) ∂μ + ∑ t ∈ Finset.range n, e t) := by
+    rw [Finset.sum_add_distrib, ← Finset.sum_mul, hsum]
+    ring
+  _ ≤ n.choose 2 * γ + (∫⁻ ω, ENat.toENNReal (f ω) ∂μ + ∑' t, e t) := by
     gcongr
     exact sum_le_tsum _
 
@@ -223,6 +269,27 @@ lemma measure_natCast_lt_le_lintegral_toENNReal_div (hf : AEMeasurable f μ) (k 
   calc (k : ℝ≥0∞) + 1 = ENat.toENNReal (k + 1 : WithTop ℕ) := by simp
   _ ≤ ENat.toENNReal (f ω) := ENat.toENNReal_le.2 (ENat.natCast_add_one_le_iff.2 hω)
 
+/-- **Markov's inequality for a function with values in `WithTop ℕ`**, for the complementary set:
+for an a.e.-measurable `f` and a natural number `k`,
+`μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`. -/
+lemma measure_univ_sub_lintegral_toENNReal_div_le (hf : AEMeasurable f μ) (k : ℕ) :
+    μ Set.univ - (∫⁻ ω, ENat.toENNReal (f ω) ∂μ) / (k + 1) ≤ μ {ω | f ω ≤ k} := by
+  have h : μ Set.univ ≤ μ {ω | f ω ≤ k} + μ {ω | (k : WithTop ℕ) < f ω} :=
+    (measure_mono fun ω _ ↦ le_or_gt (f ω) k).trans (measure_union_le _ _)
+  exact tsub_le_iff_right.2 (h.trans (by
+    gcongr
+    exact measure_natCast_lt_le_lintegral_toENNReal_div hf k))
+
+/-- The integral of the minimum of a natural number `c` and of an almost everywhere infinite
+function with values in `WithTop ℕ`, such as a random time that is almost surely infinite, is `c`
+times the total mass. -/
+lemma lintegral_toENNReal_min_natCast (hf : μ {ω | f ω < ⊤} = 0) (c : ℕ) :
+    ∫⁻ ω, ENat.toENNReal (min (f ω) c : WithTop ℕ) ∂μ = c * μ Set.univ := by
+  rw [← lintegral_const]
+  refine lintegral_congr_ae ?_
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 hf] with ω hω
+  rw [not_lt_top_iff.1 hω, min_eq_right le_top, ENat.toENNReal_withTop_natCast]
+
 /-- An a.e.-measurable function with values in `WithTop ℕ` that is infinite on a set of positive
 measure, such as a random time that is infinite with positive probability, has infinite
 integral. -/
@@ -306,5 +373,25 @@ lemma setLIntegral_pow_toNat_le_div (hf : AEMeasurable f μ) {r : ℝ≥0∞} (h
     calc (1 - r) * γ⁻¹ * (r * ((1 - r)⁻¹ ^ 2))
     _ = ((1 - r) * (1 - r)⁻¹) * (r * ((1 - r)⁻¹ * γ⁻¹)) := by ring
     _ = r * ((1 - r)⁻¹ * γ⁻¹) := by rw [ENNReal.mul_inv_cancel h0 htop, one_mul]
+
+/-- **The bet on an alarm time** [Ram26, proof of Proposition 4.7]: if `μ {f ≤ t} ≤ t / γ` for every
+`t`, where `γ > 0`, then `∫_{f < ∞} γ (1 - r) / r * r ^ f ∂μ ≤ 1` for every `r ∈ (0, 1)`. For a
+stopping time `f` with these false-alarm bounds under a null, `γ (1 - r) / r * r ^ f` is thus an
+e-variable at the time `f`. -/
+lemma setLIntegral_ofReal_mul_pow_toNat_le_one (hf : AEMeasurable f μ) {γ r : ℝ} (hγ : 0 < γ)
+    (hr0 : 0 < r) (hr1 : r < 1) (hfγ : ∀ t : ℕ, μ {ω | f ω ≤ t} ≤ t / ENNReal.ofReal γ) :
+    ∫⁻ ω in {ω | f ω ≠ ⊤}, ENNReal.ofReal (γ * ((1 - r) / r)) *
+      ENNReal.ofReal r ^ ENat.toNat (f ω) ∂μ ≤ 1 := by
+  have hc : 0 < γ * ((1 - r) / r) := mul_pos hγ (div_pos (by linarith) hr0)
+  rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine (mul_le_mul_right (setLIntegral_pow_toNat_le_div hf (ENNReal.ofReal_lt_one.2 hr1) hfγ)
+    _).trans_eq ?_
+  -- the real identity `γ ((1 - r) / r) * (r / ((1 - r) γ)) = 1`, transferred by `toReal`
+  rw [← ENNReal.toReal_eq_one_iff]
+  simp only [ENNReal.toReal_mul, ENNReal.toReal_div, ENNReal.toReal_ofReal, hc.le, hr0.le,
+    hγ.le, ENNReal.toReal_sub_of_le, ENNReal.ofReal_le_one, hr1.le, ne_eq, ENNReal.one_ne_top,
+    not_false_eq_true, ENNReal.toReal_one]
+  have : 1 - r ≠ 0 := by linarith
+  field_simp
 
 end MeasureTheory
