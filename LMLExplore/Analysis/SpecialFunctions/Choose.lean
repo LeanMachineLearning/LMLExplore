@@ -19,6 +19,8 @@ Mathlib's `isEquivalent_descFactorial`.
 
 * `Nat.tendsto_descFactorial_div_pow`: the limit in `ℝ`.
 * `ENNReal.tendsto_descFactorial_mul_inv_pow`: the limit in `ℝ≥0∞`.
+* `ENNReal.le_of_forall_descFactorial_mul_inv_pow_mul_le`: if `b` is at least this fraction of `a`
+  for every `n ≠ 0`, then `a ≤ b`.
 -/
 
 public section
@@ -47,5 +49,13 @@ theorem tendsto_descFactorial_mul_inv_pow (k : ℕ) :
   filter_upwards [eventually_ne_atTop 0] with n hn
   simp [div_eq_mul_inv, ENNReal.ofReal_mul, ENNReal.ofReal_inv_of_pos, ENNReal.ofReal_pow,
     Nat.pos_of_ne_zero hn, ENNReal.inv_pow]
+
+/-- If `n (n - 1) ⋯ (n - k + 1) / nᵏ * a ≤ b` for every `n ≠ 0`, then `a ≤ b`. -/
+theorem le_of_forall_descFactorial_mul_inv_pow_mul_le (k : ℕ) {a b : ℝ≥0∞}
+    (h : ∀ n : ℕ, n ≠ 0 → (n.descFactorial k : ℝ≥0∞) * (n : ℝ≥0∞)⁻¹ ^ k * a ≤ b) : a ≤ b := by
+  have h_lim := ENNReal.Tendsto.mul_const (b := a) (tendsto_descFactorial_mul_inv_pow k)
+    (.inl one_ne_zero)
+  rw [one_mul] at h_lim
+  exact le_of_tendsto h_lim ((eventually_ne_atTop 0).mono h)
 
 end ENNReal

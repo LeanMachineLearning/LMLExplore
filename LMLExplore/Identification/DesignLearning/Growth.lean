@@ -124,7 +124,7 @@ values of the selected expert on its completed exploitation blocks, if some expe
 the selected expert has answer `i`, and it does not change otherwise. -/
 private lemma logWealth_sub_logWealth_roundStart [DecidableEq ℐ] {t n : ℕ} (h1 : roundStart t ≤ n)
     (h2 : n ≤ roundStart (t + 1)) (y : ℕ → 𝓨) :
-    logWealth S c g j i n y - logWealth S c g j i (roundStart t) y =
+    logWealth S c g (sel S c g) j i n y - logWealth S c g (sel S c g) j i (roundStart t) y =
       if (admittedSet S c t).Nonempty ∧ j (sel S c g t y) = i then
         exploitSum S c g t (completedBlocks S t (sel S c g t y) n) y else 0 := by
   induction n, h1 using Nat.le_induction with
@@ -147,7 +147,7 @@ private lemma logWealth_sub_logWealth_roundStart [DecidableEq ℐ] {t n : ℕ} (
 round `t`. -/
 private lemma neg_le_logWealth_sub (hc : ∀ e y, |g e y| ≤ c e) {t n : ℕ} (h1 : roundStart t ≤ n)
     (h2 : n ≤ roundStart (t + 1)) (y : ℕ → 𝓨) : -(Nat.log 2 t * 2 ^ t : ℝ) ≤
-      logWealth S c g j i n y - logWealth S c g j i (roundStart t) y := by
+      logWealth S c g (sel S c g) j i n y - logWealth S c g (sel S c g) j i (roundStart t) y := by
   classical
   rw [logWealth_sub_logWealth_roundStart h1 h2]
   split_ifs with hcond
@@ -164,7 +164,7 @@ private lemma neg_le_logWealth_sub (hc : ∀ e y, |g e y| ≤ c e) {t n : ℕ} (
 /-- With `|g e| ≤ c e` for every expert, the rounds before round `t` lose at most `t 2 ^ t` in
 total. -/
 private lemma neg_le_logWealth_roundStart (hc : ∀ e y, |g e y| ≤ c e) (t : ℕ) (y : ℕ → 𝓨) :
-    -(t * 2 ^ t : ℝ) ≤ logWealth S c g j i (roundStart t) y := by
+    -(t * 2 ^ t : ℝ) ≤ logWealth S c g (sel S c g) j i (roundStart t) y := by
   induction t with
   | zero => simp
   | succ t ih =>
@@ -190,7 +190,7 @@ private lemma le_logWealth_sub_of_isGoodRound {e₀ t n : ℕ} (he₀ : e₀ ∈
     (hw : w ≤ task.expertValue (S e₀) (g e₀) θ - 2 * η) {y : ℕ → 𝓨}
     (hgood : IsGoodRound S c g task θ η t y) (h1 : roundStart t ≤ n) (h2 : n ≤ roundStart (t + 1)) :
     ((n : ℝ) - decisionTime t - Nat.log 2 t) * w - η * 2 ^ t ≤
-      logWealth S c g j i n y - logWealth S c g j i (roundStart t) y := by
+      logWealth S c g (sel S c g) j i n y - logWealth S c g (sel S c g) j i (roundStart t) y := by
   classical
   have hA : (admittedSet S c t).Nonempty := ⟨e₀, he₀⟩
   set e := sel S c g t y with he_def
@@ -235,11 +235,11 @@ private lemma le_logWealth_of_isGoodRound_of_Icc (hc : ∀ e y, |g e y| ≤ c e)
     (hgood : ∀ u ∈ Icc p t, IsGoodRound S c g task θ η u y)
     (h1 : roundStart t ≤ n) (h2 : n ≤ roundStart (t + 1)) :
     ((n : ℝ) - roundStart p - (∑ u ∈ range (t + 1), (explLen u + Nat.log 2 u) : ℕ)) * w -
-      η * 2 ^ (t + 1) - p * 2 ^ p ≤ logWealth S c g j i n y := by
+      η * 2 ^ (t + 1) - p * 2 ^ p ≤ logWealth S c g (sel S c g) j i n y := by
   -- the gain of one round, in terms of the start of the round
   have hstep {u m : ℕ} (hu : u ∈ Icc p t) (hm1 : roundStart u ≤ m) (hm2 : m ≤ roundStart (u + 1)) :
       ((m : ℝ) - roundStart u) * w - (explLen u + Nat.log 2 u : ℕ) * w - η * 2 ^ u ≤
-        logWealth S c g j i m y - logWealth S c g j i (roundStart u) y := by
+        logWealth S c g (sel S c g) j i m y - logWealth S c g (sel S c g) j i (roundStart u) y := by
     refine le_trans (le_of_eq ?_)
       (le_logWealth_sub_of_isGoodRound (he₀ u hu) hwrong hw0 hw (hgood u hu) hm1 hm2)
     rw [decisionTime_def]
@@ -248,7 +248,7 @@ private lemma le_logWealth_of_isGoodRound_of_Icc (hc : ∀ e y, |g e y| ≤ c e)
   -- the gain at the start of the rounds of the window
   have key (u : ℕ) (hpu : p ≤ u) (hut : u ≤ t) :
       ((roundStart u : ℝ) - roundStart p - (∑ v ∈ range u, (explLen v + Nat.log 2 v) : ℕ)) * w -
-        η * 2 ^ u - p * 2 ^ p ≤ logWealth S c g j i (roundStart u) y := by
+        η * 2 ^ u - p * 2 ^ p ≤ logWealth S c g (sel S c g) j i (roundStart u) y := by
     induction u, hpu using Nat.le_induction with
     | base =>
       have h := neg_le_logWealth_roundStart (j := j) (i := i) hc p y
@@ -309,7 +309,7 @@ eventually_le_logWealth_of_isGoodRound [MeasurableSpace α] {task : IdentTask α
     (hwrong : ∀ e, j e ≠ i → task.expertValue (S e) (g e) θ ≤ 0) :
     ∀ᶠ n in atTop, ∀ y : ℕ → 𝓨,
       (∀ t ∈ Icc (roundOf n / 2) (roundOf n), IsGoodRound S c g task θ η t y) →
-        D * n ≤ logWealth S c g j i n y := by
+        D * n ≤ logWealth S c g (sel S c g) j i n y := by
   set w := task.expertValue (S e₀) (g e₀) θ - 2 * η with hw
   have hw0 : 0 < w := by linarith
   filter_upwards [eventually_ge_atTop 2, tendsto_roundOf_atTop.eventually_ge_atTop
@@ -357,7 +357,7 @@ namespace Learning.IsAlgEnvSeq
 
 variable {α Θ 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableSingletonClass α]
   {m𝓨 : MeasurableSpace 𝓨} [Nonempty 𝓨] {S : ℕ → α → ℕ} {c : ℕ → ℕ}
-  {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ} {hg : ∀ e, Measurable (g e)} {a₀ : α}
+  {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ} (hg : ∀ e, Measurable (g e)) {a₀ : α}
   {j : ℕ → ℐ} {i : ℐ} {task : IdentTask α Θ ℐ 𝓨} {θ : Θ} {Ω : Type*} {mΩ : MeasurableSpace Ω}
   {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
 
@@ -366,11 +366,12 @@ of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e` 
 the value of the expert `e₀` at `θ` be above `D ≥ 0`, and let the experts of the answers other than
 `i` have nonpositive values. Then `∑ n, P(logWealth i n < D n) < ∞`. -/ theorem
 tsum_measure_logWealth_lt_ne_top_of_lt_expertValue
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     (hc : ∀ e y, |g e y| ≤ c e) {e₀ : ℕ} {D : ℝ} (hD : 0 ≤ D)
     (hv : D < task.expertValue (S e₀) (g e₀) θ)
     (hwrong : ∀ e, j e ≠ i → task.expertValue (S e) (g e) θ ≤ 0) :
-    ∑' n, P {ω | logWealth S c g j i n (fun k ↦ Y k ω) < D * n} ≠ ∞ := by
+    ∑' n, P {ω | logWealth S c g (sel S c g) j i n (fun k ↦ Y k ω) < D * n} ≠ ∞ := by
   set η := (task.expertValue (S e₀) (g e₀) θ - D) / 8
   have hη : 0 < η := by simp only [η]; linarith
   obtain ⟨n₁, hn₁⟩ := eventually_atTop.1 (eventually_le_logWealth_of_isGoodRound (j := j) (i := i)
@@ -379,15 +380,15 @@ tsum_measure_logWealth_lt_ne_top_of_lt_expertValue
   set f : ℕ → ℝ≥0∞ := fun n ↦ ∑' t, if roundOf n ≤ 2 * t + 1 then p t else 0
   -- Step 1: for `n ≥ n₁`, a slow growth needs a bad round in the window of `n`
   have hle (n : ℕ) (hn : n₁ ≤ n) :
-      P {ω | logWealth S c g j i n (fun k ↦ Y k ω) < D * n} ≤ f n := by
-    have hsub : {ω | logWealth S c g j i n (fun k ↦ Y k ω) < D * n} ⊆
+      P {ω | logWealth S c g (sel S c g) j i n (fun k ↦ Y k ω) < D * n} ≤ f n := by
+    have hsub : {ω | logWealth S c g (sel S c g) j i n (fun k ↦ Y k ω) < D * n} ⊆
         ⋃ t ∈ Icc (roundOf n / 2) (roundOf n),
           {ω | ¬ IsGoodRound S c g task θ η t fun k ↦ Y k ω} := by
       intro ω hω
       by_contra hgood
       simp only [Set.mem_iUnion, Set.mem_ofPred_eq, not_exists, not_not] at hω hgood
       exact not_lt.2 (hn₁ n hn _ hgood) hω
-    calc P {ω | logWealth S c g j i n (fun k ↦ Y k ω) < D * n}
+    calc P {ω | logWealth S c g (sel S c g) j i n (fun k ↦ Y k ω) < D * n}
     _ ≤ ∑ t ∈ Icc (roundOf n / 2) (roundOf n), p t :=
         (measure_mono hsub).trans (measure_biUnion_finset_le _ _)
     _ = ∑ t ∈ Icc (roundOf n / 2) (roundOf n), (if roundOf n ≤ 2 * t + 1 then p t else 0) :=
@@ -396,7 +397,7 @@ tsum_measure_logWealth_lt_ne_top_of_lt_expertValue
   -- Step 2: a round is in the windows of at most `roundStart (2 t + 2)` times
   have hf : ∑' n, f n ≠ ∞ := by
     refine ne_top_of_le_ne_top
-      (h.tsum_measure_not_isGoodRound_mul_roundStart_ne_top hc hη) ?_
+      (h.tsum_measure_not_isGoodRound_mul_roundStart_ne_top hg hc hη) ?_
     rw [tsum_comm]
     refine tsum_le_tsum fun t ↦ ?_
     simp_rw [roundOf_le_iff]
@@ -417,13 +418,14 @@ of experts with `|g e| ≤ c e`, against the laws of the arms at an admissible m
 single correct answer `i` at which the experts determine `D*`, for every `0 ≤ D < D*`, the
 probabilities that the log-wealth of `i` after `n` rounds is below `D n` have a finite sum. -/
 theorem tsum_measure_logWealth_lt_ne_top
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     (hj : ∀ e, task.IsExpert (j e) (S e) (g e)) (hc : ∀ e y, |g e y| ≤ c e) (hθ : θ ∈ task.M)
     (hi : task.correct θ = {i}) (hdet : task.DeterminesDesignRate j S g θ i) {D : ℝ} (hD0 : 0 ≤ D)
     (hD : (D : EReal) < designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)) :
-    ∑' n, P {ω | logWealth S c g j i n (fun k ↦ Y k ω) < D * n} ≠ ∞ := by
+    ∑' n, P {ω | logWealth S c g (sel S c g) j i n (fun k ↦ Y k ω) < D * n} ≠ ∞ := by
   obtain ⟨e₀, -, hv⟩ := (IdentTask.determinesDesignRate_iff_forall_lt hj).1 hdet D hD
-  exact h.tsum_measure_logWealth_lt_ne_top_of_lt_expertValue hc hD0 hv
+  exact h.tsum_measure_logWealth_lt_ne_top_of_lt_expertValue hg hc hD0 hv
     fun e he ↦ (hj e).expertValue_nonpos (task.mem_alt_iff.2 ⟨hθ, by rw [hi]; exact he⟩)
 
 /-- **Almost sure growth of the log-wealth of the correct answer** [DS26, proof of Theorem 6.10].
@@ -431,20 +433,21 @@ Along a run of the sampling rule of a sequence of experts with `|g e| ≤ c e`, 
 the arms at an admissible model `θ` with the single correct answer `i` at which the experts
 determine `D* > 0`, almost surely, for every `D < D*`, eventually `D n ≤ logWealth i n`. -/ theorem
 ae_eventually_le_logWealth
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     (hj : ∀ e, task.IsExpert (j e) (S e) (g e)) (hc : ∀ e y, |g e y| ≤ c e) (hθ : θ ∈ task.M)
     (hi : task.correct θ = {i}) (hdet : task.DeterminesDesignRate j S g θ i)
     (hpos : 0 < designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)) :
     ∀ᵐ ω ∂P, ∀ D : ℝ,
       (D : EReal) < designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) →
-        ∀ᶠ n in atTop, D * n ≤ logWealth S c g j i n (fun k ↦ Y k ω) := by
+        ∀ᶠ n in atTop, D * n ≤ logWealth S c g (sel S c g) j i n (fun k ↦ Y k ω) := by
   set Dstar := designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)
   -- Step 1: Borel–Cantelli at each nonnegative rational below `D*`
   have hq (q : ℚ) : ∀ᵐ ω ∂P, (0 ≤ (q : ℝ) ∧ ((q : ℝ) : EReal) < Dstar) →
-      ∀ᶠ n in atTop, (q : ℝ) * n ≤ logWealth S c g j i n (fun k ↦ Y k ω) := by
+      ∀ᶠ n in atTop, (q : ℝ) * n ≤ logWealth S c g (sel S c g) j i n (fun k ↦ Y k ω) := by
     by_cases hq : 0 ≤ (q : ℝ) ∧ ((q : ℝ) : EReal) < Dstar
     · filter_upwards [ae_eventually_notMem
-        (h.tsum_measure_logWealth_lt_ne_top hj hc hθ hi hdet hq.1 hq.2)] with ω hω _
+        (h.tsum_measure_logWealth_lt_ne_top hg hj hc hθ hi hdet hq.1 hq.2)] with ω hω _
       filter_upwards [hω] with n hn
       simpa only [Set.mem_ofPred_eq, not_lt] using hn
     · exact ae_of_all _ fun ω h' ↦ absurd h' hq

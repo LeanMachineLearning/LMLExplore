@@ -8,9 +8,9 @@ module
 public import LMLExplore.EValues.BipolarRate.Semicontinuity
 public import LMLExplore.MeasureTheory.Measure.TauEnvelope
 import LMLExplore.EValues.BipolarRate.Game
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!

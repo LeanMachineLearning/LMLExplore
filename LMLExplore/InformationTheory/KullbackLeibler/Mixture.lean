@@ -8,7 +8,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 
 /-!
@@ -20,6 +20,12 @@ generally this holds, with `log (1 / c)` multiplied by the mass of `μ`, for fin
 that `c • ν ≤ ν'` and the mass of `ν'` is at most that of `ν`. The bound is the monotonicity of the
 relative entropy in the reference measure, on which a multiplicative constant acts by its
 logarithm.
+
+So the relative entropy from `μ` to measures of the same mass that are eventually at least `c • μ`,
+for every `c < 1`, tends to `0`. This is adapted from the last steps of the proof of
+`cellRate_le_neg_log_of_forall_exists` of
+`EValuesResearch/Results/ExplicitEProcesses/BlocksLemmas.lean` (commit `6db2ef6`) in the paper
+project `RemyDegenne/evalues_research`, which is for the laws of the cells of a finite partition.
 
 For probability measures `μ` and `ν` with `ν` singular to `μ`, and `ε ≤ 1`, the relative entropy
 from `μ` to the mixture `(1 - ε) ν + ε μ` is equal to `log (1 / ε)`: the density of `μ` with respect
@@ -39,6 +45,9 @@ the perturbation does not contribute at first order.
   `ν' univ ≤ ν univ`, `klDiv μ ν' ≤ klDiv μ ν + log (1 / c) * μ univ`.
 * `InformationTheory.coe_klDiv_le_log_inv_of_smul_le`: for probability measures `c • μ ≤ ν`,
   `klDiv μ ν ≤ log (1 / c)`.
+* `InformationTheory.tendsto_klDiv_nhds_zero_of_eventually_smul_le`: for a finite measure `μ`, if
+  `νs i univ ≤ μ univ` eventually and `c • μ ≤ νs i` eventually for every `c < 1`, then
+  `klDiv μ (νs i)` tends to `0`.
 * `InformationTheory.klDiv_mixture_of_mutuallySingular`:
   `klDiv μ ((1 - ε) • ν + ε • μ) = log (1 / ε)` for `ν ⟂ₘ μ`.
 * `InformationTheory.klDiv_mixture_eq_lintegral_klFun`: for `μ ≪ ν` and `ε ≤ 1`, the relative
@@ -101,23 +110,31 @@ theorem klDiv_le_klDiv_add_log_inv_mul_of_smul_le {μ ν ν' : Measure 𝓧} [Is
 `c = 0`. -/
 theorem coe_klDiv_le_log_inv_of_smul_le {μ ν : Measure 𝓧} [IsProbabilityMeasure μ]
     [IsProbabilityMeasure ν] {c : ℝ≥0∞} (h : c • μ ≤ ν) :
-    (klDiv μ ν : EReal) ≤ ENNReal.log c⁻¹ := by
-  rcases eq_or_ne c 0 with rfl | hc0
-  · simp
-  have hc1 : c ≤ 1 := by simpa using h Set.univ
-  lift c to ℝ≥0 using (hc1.trans_lt ENNReal.one_lt_top).ne
-  rw [ENNReal.coe_ne_zero] at hc0
-  rw [← ENNReal.smul_def] at h
-  have hkl := klDiv_le_klDiv_add_log_inv_mul_of_smul_le (μ := μ) hc0 h (by simp)
-  rw [klDiv_self, zero_add, measure_univ, mul_one] at hkl
-  have hlog : 0 ≤ Real.log (c : ℝ)⁻¹ :=
-    Real.log_nonneg ((one_le_inv₀ (by positivity)).2 (by exact_mod_cast hc1))
-  calc (klDiv μ ν : EReal)
-  _ ≤ (ENNReal.ofReal (Real.log (c : ℝ)⁻¹) : ℝ≥0∞) := EReal.coe_ennreal_le_coe_ennreal_iff.2 hkl
-  _ = (Real.log (c : ℝ)⁻¹ : ℝ) := by rw [EReal.coe_ennreal_ofReal, max_eq_left hlog]
-  _ = ENNReal.log (c : ℝ≥0∞)⁻¹ := by
-    rw [← ENNReal.log_ofReal_of_pos (by positivity), ENNReal.ofReal_inv_of_pos (by positivity),
-      ENNReal.ofReal_coe_nnreal]
+    (klDiv μ ν : EReal) ≤ ENNReal.log c⁻¹ :=
+  (klIntegral_eq_klDiv (by simp)).symm.trans_le (klIntegral_le_log_inv_of_smul_le h)
+
+/-- **Measures that are asymptotically at least `μ`.** Let `μ` be a finite measure and `νs i`
+measures of mass eventually at most that of `μ`. If `c • μ ≤ νs i` eventually, for every `c < 1`,
+then `klDiv μ (νs i)` tends to `0`. -/
+theorem tendsto_klDiv_nhds_zero_of_eventually_smul_le {ι : Type*} {l : Filter ι} {μ : Measure 𝓧}
+    [IsFiniteMeasure μ] {νs : ι → Measure 𝓧} (hν : ∀ᶠ i in l, νs i Set.univ ≤ μ Set.univ)
+    (h : ∀ c : ℝ≥0, c < 1 → ∀ᶠ i in l, c • μ ≤ νs i) :
+    Tendsto (fun i ↦ klDiv μ (νs i)) l (𝓝 0) := by
+  -- the bound `log (1 / c) * μ univ` for `c • μ ≤ νs i` tends to `0` as `c` tends to `1`
+  have hlim : Tendsto (fun c : ℝ≥0 ↦ ENNReal.ofReal (Real.log c⁻¹) * μ Set.univ) (𝓝[<] 1)
+      (𝓝 0) := by
+    have hlog : ContinuousAt (fun c : ℝ≥0 ↦ Real.log c⁻¹) 1 :=
+      ContinuousAt.log (by fun_prop (disch := simp)) (by simp)
+    have h0 := ENNReal.Tendsto.mul_const (b := μ Set.univ) (ENNReal.tendsto_ofReal hlog.tendsto)
+      (.inr (measure_ne_top μ Set.univ))
+    simpa using h0.mono_left (nhdsWithin_le_nhds (s := Set.Iio 1))
+  have : (𝓝[<] (1 : ℝ≥0)).NeBot := nhdsLT_neBot_of_exists_lt ⟨0, zero_lt_one⟩
+  refine ENNReal.tendsto_nhds_zero.2 fun ε hε ↦ ?_
+  obtain ⟨c, hcε, hc0, hc1⟩ := ((hlim.eventually_le_const hε).and
+    (Ioo_mem_nhdsLT zero_lt_one)).exists
+  filter_upwards [hν, h c hc1] with i hi hci
+  refine (klDiv_le_klDiv_add_log_inv_mul_of_smul_le hc0.ne' hci hi).trans ?_
+  simpa using hcε
 
 /-- The relative entropy from a probability measure `μ` to its mixture `(1 - ε) ν + ε μ` with a
 probability measure `ν` singular to `μ` is `log (1 / ε)`, for `ε ≤ 1`. It is infinite for
@@ -131,11 +148,7 @@ theorem klDiv_mixture_of_mutuallySingular {μ ν : Measure 𝓧} [IsProbabilityM
   -- the divergence to the mixture is the divergence to its part `ε • μ`
   have h_sing : μ ⟂ₘ (1 - ε) • ν := hνμ.symm.mono_ac .rfl Measure.smul_absolutelyContinuous
   rw [← klIntegral_eq_klDiv (by simp [tsub_add_cancel_of_le hε]), add_comm,
-    klIntegral_add_right_of_mutuallySingular h_sing]
-  rcases eq_or_ne ε 0 with rfl | hε0
-  · simp
-  rw [klIntegral_smul_right_self hε0 hε_top, ENNReal.log_inv, ENNReal.log_pos_real hε0 hε_top]
-  simp
+    klIntegral_add_right_of_mutuallySingular h_sing, klIntegral_smul_right_self_eq_log_inv hε_top]
 
 /-- The relative entropy from the mixture `(1 - ε) • ν + ε • μ` to `ν`, for `μ ≪ ν` and `ε ≤ 1`, is
 the integral of `klFun` of its density `1 - ε + ε dμ/dν` with respect to `ν`. -/
