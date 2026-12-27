@@ -34,6 +34,9 @@ property comes with a statement about every run of the algorithm (`Learning.Iden
   the output of every run of `A` in `env` is `histOutputMeasure A env`.
 * `Learning.IdentAlg.IsRun.measureReal_stoppingTime_ne_top_and_notMem_eq`: along every run, the
   probability of stopping with an output outside `s` is given by `histOutputMeasure A env`.
+* `LMLExplore.Identification.histOutputMeasure_eq_setLIntegral`: the probability of a measurable
+  event `E` on which `A` has stopped is the expectation, under the law of the stopped history `h`,
+  of the probability under the output rule that the output `d` satisfies `(h, d) ∈ E`.
 * `Learning.IdentAlg.measurable_indicator_output`, `Learning.IdentAlg.indicator_output_le_one`:
   the probability of an output in `s` after a history, set to `0` outside the stopping rule, is
   measurable in the history if `s` is measurable, and at most `1`.
@@ -124,6 +127,22 @@ lemma fst_histOutputMeasure :
 @[simp]
 lemma snd_histOutputMeasure : (histOutputMeasure A env).snd = A.outputMeasure env :=
   Measure.snd_compProd _ _
+
+/-- Let `E` be a measurable event of the stopped history and the output, on which `A` has stopped.
+Its probability is the integral over the stopped histories `h` of the stopping rule, under the law
+of the stopped history, of the probability under the output rule that the output `d` satisfies
+`(h, d) ∈ E`. -/
+lemma histOutputMeasure_eq_setLIntegral {E : Set ((Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × 𝓓)}
+    (hE : MeasurableSet E) (hES : E ⊆ Prod.fst ⁻¹' A.stopSet) :
+    histOutputMeasure A env E = ∫⁻ h in A.stopSet, A.output h (Prod.mk h ⁻¹' E)
+      ∂stoppedHistMeasure A.alg env A.stopSet := by
+  rw [histOutputMeasure_def, Measure.compProd_apply hE,
+    ← lintegral_indicator A.measurableSet_stopSet]
+  refine lintegral_congr fun h ↦ ?_
+  by_cases hh : h ∈ A.stopSet
+  · rw [Set.indicator_of_mem hh]
+  · have hemp : Prod.mk h ⁻¹' E = ∅ := Set.eq_empty_of_forall_notMem fun d hd ↦ hh (hES hd)
+    rw [Set.indicator_of_notMem hh, hemp, measure_empty]
 
 variable (A env) in
 /-- The probability that `A` stops with an output in the measurable set `s` is the expectation,
