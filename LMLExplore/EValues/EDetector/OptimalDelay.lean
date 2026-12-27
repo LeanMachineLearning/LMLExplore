@@ -13,6 +13,7 @@ import LMLExplore.Data.EReal.Basic
 import LMLExplore.EValues.BipolarRate.AlarmTime
 import LMLExplore.EValues.BipolarRate.RateRecovery
 import LMLExplore.EValues.BipolarRate.RestartedTest
+import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.BipolarRate.WeakSemicontinuity
 import LMLExplore.EValues.EDetector.Detectability
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
@@ -35,7 +36,9 @@ place of the bipolar rate [Ram26, Corollary 4.9]: they are achievable exactly wh
 in testing (`ProbabilityTheory.IsAttainableProfile`). The bound is attained on every class `𝒬`
 separable in total variation, on every class on which the smallest relative entropy to the null is
 weakly lower semicontinuous, and on every class against a weakly compact null
-[Ram26, Corollary 4.10].
+[Ram26, Corollary 4.10]. A class with one law is separable, so the bound is attained at one law `Q`
+with no hypothesis on the null. For one law, a rate `c < bipolarRate Q S₁` is even attained at every
+scale up to a constant: the delay is at most `log γ / c + C` [EVR26, Note 61].
 
 The rates are extended reals: `1 / r Q` is `(r Q).toENNReal⁻¹`, which is `∞` if `r Q ≤ 0` and `0`
 if `r Q = ∞`.
@@ -45,6 +48,9 @@ if `r Q = ∞`.
 * `ProbabilityTheory.exists_isEDetector_limsup_lordenDelay_div_log_le`: one e-detector from
   countably many bets `exp (g i)` with each `g i` bounded above, whose threshold rules have
   `limsup_{γ → ∞} (delay at γ) / log γ ≤ 1 / sup_i (∫ g i ∂Q ^ m i / m i)` at every `Q`.
+* `ProbabilityTheory.exists_isEDetector_lordenDelay_le_of_lt_bipolarRate`: for one law `Q` and
+  `0 < c < bipolarRate Q S₁`, one e-detector whose threshold rules have delay at most
+  `log γ / c + C` at every scale `γ ≥ 1` and after every past.
 * `ProbabilityTheory.inv_toENNReal_bipolarRate_le_liminf_lordenDelay_div_log`: the lower bound
   `1 / bipolarRate Q S₁` on the `liminf` of the delays divided by `log γ` [Ram26, (4.25)].
 * `ProbabilityTheory.exists_limsup_lordenDelay_div_log_le_tfae`: the equivalence of attainable
@@ -55,6 +61,8 @@ if `r Q = ∞`.
   `ProbabilityTheory.exists_isEDetector_tendsto_lordenDelay_div_log_of_lowerSemicontinuousAt`,
   `ProbabilityTheory.exists_isEDetector_tendsto_lordenDelay_div_log_of_isCompact`: three classes on
   which the bound is attained [Ram26, Corollary 4.10].
+* `ProbabilityTheory.exists_isEDetector_tendsto_lordenDelay_div_log`: the bound is attained at every
+  law, for every null.
 
 ## Implementation notes
 
@@ -72,10 +80,16 @@ their expected values under the i.i.d. laws of the alternatives, at most their d
 
 The statements and proofs are adapted from `Ramdas2026Complete/Ram2026/Theorem4_8.lean`,
 `Ramdas2026Complete/Ram2026/Corollary4_9.lean` and `Ramdas2026Complete/Ram2026/Corollary4_10.lean`
-in `RemyDegenne/Ramdas2026Complete` at commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`.
+in `RemyDegenne/Ramdas2026Complete` at commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`. The delays
+at every scale for one post-change law are adapted from
+`EValuesResearch/Results/DetectionDelay/FixedHorizon.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
 
 ## References
 
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 61.
 * [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
   detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
@@ -125,8 +139,38 @@ theorem exists_isEDetector_limsup_lordenDelay_div_log_le {m : ℕ → ℕ} (hm :
     (ENNReal.tendsto_ofReal_atTop.comp Real.tendsto_log_atTop) ENNReal.ofReal_ne_top ?_
   filter_upwards [eventually_ge_atTop 1] with γ hγ
   rw [← ENNReal.ofReal_mul (Real.log_nonneg hγ)]
-  refine (hdelay i (c * m i) (by positivity) Q hi.le γ hγ).trans
+  refine (hdelay i (c * m i) (by positivity) Q hi.le γ hγ S₁).trans
     (le_of_eq_of_le (congrArg ENNReal.ofReal ?_) ENNReal.ofReal_add_le)
+  field_simp
+  ring
+
+/-- **Delays at every scale, for one post-change law** [EVR26, Note 61]. Let `S₁` be a null of
+probability measures and `0 < c < bipolarRate Q S₁`. For every `η > 0`, there are a constant `C` and
+an e-detector `D` for the i.i.d. null, vanishing at time `0`, whose threshold family is calibrated
+with slack `η` and has a delay of Lorden at most `log γ / c + C` under `Q` at every scale `γ ≥ 1`.
+This bound holds after every past, so for every class `T₁` of pre-change laws, contained in the null
+or not. -/
+theorem exists_isEDetector_lordenDelay_le_of_lt_bipolarRate
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {Q : Measure 𝓧} [IsProbabilityMeasure Q] {c : ℝ}
+    (hc : 0 < c) (hcQ : (c : EReal) < bipolarRate Q S₁) {η : ℝ} (hη : 0 < η) :
+    ∃ (D : ℕ → (ℕ → 𝓧) → ℝ≥0∞) (C : ℝ), IsEDetector D Filtration.piLT (iidNull S₁) ∧
+      (∀ ω, D 0 ω = 0) ∧
+      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+        (iidNull S₁) η ∧
+      ∀ γ : ℝ, 1 ≤ γ → ∀ T₁ : Set (Measure 𝓧),
+        lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
+          ENNReal.ofReal (Real.log γ / c + C) := by
+  obtain ⟨m, hm, v, hv, ⟨K, hK⟩, hvS, hvQ⟩ := exists_bounded_bet Q hcQ
+  have hm₀ : (0 : ℝ) < m := by exact_mod_cast Nat.pos_of_ne_zero hm
+  -- the e-detector of the constant family of bets `exp v`, of which only the first one is used
+  obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_bets
+    (m := fun _ ↦ m) (g := fun _ ↦ v) (fun _ ↦ hm) (fun _ ↦ hv)
+    (fun _ x ↦ (le_abs_self _).trans (hK x)) (fun _ ↦ ⟨by fun_prop, by
+      rw [forall_mem_sampleNull]
+      exact fun P hP ↦ hvS P hP (hS₁ P hP)⟩) hη
+  refine ⟨D, (K + Real.log (1 + η⁻¹) + Real.log 2) / c, hD, hD0, hcal, fun γ hγ T₁ ↦
+    (hdelay 0 (m * c) (by positivity) Q hvQ.le γ hγ T₁).trans_eq (congrArg ENNReal.ofReal ?_)⟩
+  push_cast
   field_simp
   ring
 
@@ -278,6 +322,26 @@ theorem exists_isEDetector_tendsto_lordenDelay_div_log_of_isTVSeparable
           ENNReal.ofReal (Real.log γ)) atTop (𝓝 (bipolarRate Q S₁).toENNReal⁻¹) := by
   have h := (exists_tendsto_lordenDelay_div_log_tfae (𝒬 := 𝒬) hS₁).out 1 3
   exact h.1 (exists_isEProcess_attainsBipolarRate_of_isTVSeparable hS₁ h𝒬) η hη
+
+/-- **Optimal detection of a change to one law** [EVR26, Note 61]. For a null `S₁` of probability
+measures on any measurable space, a probability measure `Q` and every `η > 0`, the threshold rules
+of one e-detector for the i.i.d. null, vanishing at time `0`, form a calibrated family with slack
+`η` and have robust Lorden delays with `(delay at γ) / log γ → 1 / bipolarRate Q S₁` as `γ → ∞`. No
+alarms that are fixed-horizon ARL-valid at the scales `γ` have a smaller limit
+(`ProbabilityTheory.inv_toENNReal_bipolarRate_le_liminf_lordenDelay_div_log`). -/
+theorem exists_isEDetector_tendsto_lordenDelay_div_log (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (Q : Measure 𝓧) [IsProbabilityMeasure Q] {η : ℝ} (hη : 0 < η) :
+    ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
+      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+        (iidNull S₁) η ∧
+      Tendsto (fun γ : ℝ ↦ lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
+        ENNReal.ofReal (Real.log γ)) atTop (𝓝 (bipolarRate Q S₁).toENNReal⁻¹) := by
+  have hQ : IsTVSeparable {Q} := (countable_singleton Q).isTVSeparable fun R hR ↦ by
+    rw [mem_singleton_iff.1 hR]
+    infer_instance
+  obtain ⟨D, hD, hD0, hcal, hlim⟩ :=
+    exists_isEDetector_tendsto_lordenDelay_div_log_of_isTVSeparable hS₁ hQ hη
+  exact ⟨D, hD, hD0, hcal, hlim Q rfl⟩
 
 section Weak
 
