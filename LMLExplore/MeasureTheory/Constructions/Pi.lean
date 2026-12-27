@@ -28,7 +28,7 @@ import all Mathlib.MeasureTheory.Constructions.Pi
 
 /-!
 # Measures on products: monotonicity, laws of coordinatewise images, determining sets, restricted
-factors, mixtures, bounds by lines and on boxes, binds and blocks
+factors, mixtures, bounds by lines and on boxes, binds, blocks and random maps
 
 The product `Measure.pi μ` is the largest measure that gives to every measurable box at most the
 product of the masses of its sides (`MeasureTheory.Measure.le_pi_iff`). So, for any measures,
@@ -181,6 +181,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
   coordinates is at most `Measure.pi fun i ↦ (μ i).map (f i)`;
   `MeasureTheory.Measure.pi_map_piCongrRight`: for measurable equivalences they are equal.
 * `MeasureTheory.Measure.pi_map_eval_prod`: the law of two coordinates.
+* `MeasureTheory.Measure.ae_injective_pi`: almost every point of a product of σ-finite measures
+  that give mass `0` to singletons has distinct coordinates.
 * `MeasureTheory.Measure.pi_sum_smul`: the product of the finite mixtures `∑ k, w i k • μ i k` is
   `∑ σ, (∏ i, w i (σ i)) • Measure.pi fun i ↦ μ i (σ i)`.
 * `MeasureTheory.Measure.lintegral_pi_sum_smul`: the integral of `F` under
@@ -249,6 +251,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
   concatenations of the points of `A` and of `B` the product of the masses of `A` and `B`.
 * `MeasureTheory.map_pi_finProdFin_blocks`: the images under `f` of the consecutive blocks of `n`
   terms among `L * n` independent terms of law `μ` are `L` independent variables.
+* `MeasureTheory.ae_pi_map_apply_eq_zero`: a null set of tuples has mass `0` for the power of almost
+  every image of a finite measure that gives mass `0` to singletons by a jointly measurable random
+  map, if the joint laws of its values at distinct points are absolutely continuous.
 
 ## Implementation notes
 
@@ -259,6 +264,9 @@ measures only. The proof of `MeasureTheory.Measure.le_pi_iff` needs the definiti
 `MeasureTheory.Measure.pi_comap_piMap` is adapted from `MeasurableEmbedding.map_pi_comap` in
 `EValuesResearch/ForLMLExplore/EValues/BipolarRate/MeasurableEmbedding.lean` of the paper project
 `RemyDegenne/evalues_research` at commit `6db2ef6`, stated there for the powers of a finite measure.
+`MeasureTheory.ae_pi_map_apply_eq_zero` is adapted from `ae_pi_map_randomDyadicMap_eq_zero` in
+`EValuesResearch/ForLMLExplore/MeasureTheory/Measure/RandomDyadicMap.lean` of the same project at
+the same commit, stated there for one random map of `ℝ` and the Lebesgue measure.
 
 ## References
 
@@ -488,6 +496,25 @@ lemma pi_map_eval_prod [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) [∀ i, Sig
     ← map_map measurable_fst (MeasurableEquiv.measurable _),
     (measurePreserving_piEquivPiSubtypeProd μ p).map_eq, map_fst_prod]
   rw [Measure.map_smul _ hf.aemeasurable, h_pair, pi_univ, h_prod]
+
+/-- **Almost every tuple has distinct coordinates** under a product of σ-finite measures that give
+mass `0` to singletons, on a space with measurable diagonal. -/
+lemma ae_injective_pi {α : Type*} [MeasurableSpace α] [MeasurableEq α] (μ : ι → Measure α)
+    [∀ i, SigmaFinite (μ i)] [∀ i, NullSingletonClass (μ i)] :
+    ∀ᵐ x ∂Measure.pi μ, Function.Injective x := by
+  classical
+  have hdiag : MeasurableSet {p : α × α | p.1 = p.2} :=
+    measurableSet_eq_fun measurable_fst measurable_snd
+  simp only [Function.Injective, ae_all_iff]
+  intro i j
+  by_cases hij : i = j
+  · exact ae_of_all _ fun _ _ ↦ hij
+  have h : (Measure.pi μ).map (fun x ↦ (x i, x j)) {p | p.1 = p.2} = 0 := by
+    have h0 : ((μ i).prod (μ j)) {p | p.1 = p.2} = 0 := by simp [Measure.prod_apply hdiag]
+    rw [pi_map_eval_prod μ hij, smul_apply, h0, smul_zero]
+  rw [map_apply (by fun_prop) hdiag] at h
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 h] with x hx hxij
+  exact absurd hxij hx
 
 /-- The mass of a point under a product of finite measures, as the product of the real masses of
 its coordinates. -/
@@ -1207,5 +1234,23 @@ lemma map_pi_finProdFin_blocks {X : Type*} [MeasurableSpace X] (μ : Measure X)
   rw [h, ← Measure.map_map (by fun_prop) (MeasurableEquiv.measurable _),
     (measurePreserving_piFinProdFin μ L n).symm.map_eq]
   exact Measure.pi_map_pi fun _ ↦ hf.aemeasurable
+
+/-- Let `F` be a jointly measurable random map, such that the joint law of its values at any
+distinct points `z i`, for `i` in the finite type `ι`, is absolutely continuous with respect to `m`.
+Let `ρ` be a finite measure that gives mass `0` to singletons. Then an `m`-null set `B` of tuples,
+measurable or not, has mass `0` for the power of the image of `ρ` by almost every realization of
+`F`. -/
+theorem ae_pi_map_apply_eq_zero {Ω Z X : Type*} [MeasurableSpace Ω] [MeasurableSpace Z]
+    [MeasurableEq Z] [MeasurableSpace X] {P : Measure Ω} [SFinite P] {ρ : Measure Z}
+    [IsFiniteMeasure ρ] [NullSingletonClass ρ] {F : Ω → Z → X} {ι : Type*} [Fintype ι]
+    (hF : Measurable (Function.uncurry F)) {m : Measure (ι → X)}
+    (hac : ∀ z : ι → Z, Function.Injective z → P.map (fun ω i ↦ F ω (z i)) ≪ m)
+    {B : Set (ι → X)} (hB : m B = 0) :
+    ∀ᵐ ω ∂P, Measure.pi (fun _ : ι ↦ ρ.map (F ω)) B = 0 := by
+  have hF' : Measurable (Function.uncurry fun ω (z : ι → Z) i ↦ F ω (z i)) :=
+    .of_eval fun i ↦ hF.comp (measurable_fst.prodMk ((measurable_pi_apply i).comp measurable_snd))
+  filter_upwards [ae_map_apply_eq_zero hF' ((Measure.ae_injective_pi fun _ ↦ ρ).mono hac) hB]
+    with ω hω
+  rwa [← Measure.pi_map_pi fun _ ↦ hF.of_uncurry_left.aemeasurable]
 
 end MeasureTheory
