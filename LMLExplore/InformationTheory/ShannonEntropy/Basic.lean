@@ -12,6 +12,7 @@ public import Mathlib.Probability.Distributions.Bernoulli
 import LMLExplore.InformationTheory.KullbackLeibler.Countable
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
 import LMLExplore.MeasureTheory.Measure.Singletons
+import LMLExplore.Probability.Kernel.Basic
 import Statlib.ForMathlib.Probability.Distributions.Bernoulli
 
 /-!
@@ -114,6 +115,14 @@ lemma crossEntropy_def (μ ν : Measure α) :
 
 lemma shannonEntropy_def (μ : Measure α) :
     shannonEntropy μ = ∫⁻ x, (ENNReal.log (μ {x})⁻¹).toENNReal ∂μ := (rfl)
+
+/-- The entropy of the measure `κ a` is a measurable function of `a`, for an s-finite kernel `κ` to
+a space with a measurable diagonal, for example a standard Borel space. -/
+lemma _root_.ProbabilityTheory.Kernel.measurable_shannonEntropy [MeasurableEq β]
+    (κ : Kernel α β) [IsSFiniteKernel κ] : Measurable fun a ↦ shannonEntropy (κ a) := by
+  simp_rw [shannonEntropy_def]
+  exact (ENNReal.continuous_toENNReal_log_inv.measurable.comp
+    κ.measurable_apply_singleton).lintegral_kernel_prod_right'
 
 /-- The cross-entropy of a measure with respect to itself is its entropy. -/
 @[simp]

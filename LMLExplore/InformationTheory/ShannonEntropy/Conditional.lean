@@ -7,9 +7,9 @@ module
 
 public import LMLExplore.InformationTheory.ShannonEntropy.Basic
 public import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
+public import Mathlib.Probability.IdentDistrib
 import LMLExplore.Probability.HasCondDistrib
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
-import LeanMachineLearning.ForMathlib.Probability.Independence.Conditional
 
 /-!
 # Conditional entropy
@@ -30,6 +30,9 @@ measurable singletons.
 
 * `ProbabilityTheory.HasCondDistrib.condEntropy_eq`: the conditional entropy can be computed with
   any version of the conditional law.
+* `InformationTheory.condEntropy_congr`, `ProbabilityTheory.IdentDistrib.condEntropy_eq`: the
+  conditional entropy depends only on the almost everywhere equivalence classes of `X` and `Y`, and
+  only on the joint law of `(X, Y)`, for `Y` with values in any nonempty standard Borel space.
 * `ProbabilityTheory.IndepFun.condEntropy_eq_shannonEntropy_map`: `H(Y | X) = H(Y)` if `X` and `Y`
   are independent, and `InformationTheory.condEntropy_comp_self`: `H(g(X) | X) = 0`, for `Y` and
   `g(X)` with values in any nonempty standard Borel space.
@@ -41,9 +44,10 @@ measurable singletons.
   `InformationTheory.condEntropy_le_condEntropy_comp`: `H(Y | X) ≤ H(Y | g(X))`, for a random
   variable `X` with values in any measurable space.
 * `InformationTheory.shannonEntropy_map_prodMk`: the chain rule `H(X, Y) = H(X) + H(Y | X)`, for `X`
-  with values in a countable space.
+  with values in a countable space with measurable singletons.
 * `InformationTheory.shannonEntropy_map_prodMk_prodMk_add_le`: strong subadditivity,
-  `H(X, Y, Z) + H(X) ≤ H(X, Y) + H(X, Z)`.
+  `H(X, Y, Z) + H(X) ≤ H(X, Y) + H(X, Z)`, for `X` with values in a countable space with measurable
+  singletons.
 
 ## Implementation notes
 
@@ -91,20 +95,42 @@ theorem _root_.ProbabilityTheory.HasCondDistrib.condEntropy_eq {κ : Kernel α �
   filter_upwards [ae_of_ae_map h.aemeasurable_fst h.condDistrib_ae_eq] with ω hω
   rw [hω]
 
+/-- The conditional entropy does not change when the two random variables are replaced by almost
+everywhere equal ones. -/
+lemma condEntropy_congr {X' : Ω → α} {Y' : Ω → β} (hY : Y =ᵐ[μ] Y') (hX : X =ᵐ[μ] X') :
+    condEntropy Y X μ = condEntropy Y' X' μ := by
+  rw [condEntropy_def, condEntropy_def, condDistrib_congr hY hX]
+  refine lintegral_congr_ae ?_
+  filter_upwards [hX] with ω hω
+  rw [hω]
+
+/-- The conditional entropy depends only on the joint law: it is the same for two pairs of random
+variables with the same joint law, possibly on different probability spaces. -/
+theorem _root_.ProbabilityTheory.IdentDistrib.condEntropy_eq {Ω' : Type*} {mΩ' : MeasurableSpace Ω'}
+    {μ' : Measure Ω'} [IsFiniteMeasure μ'] {X' : Ω' → α} {Y' : Ω' → β}
+    (h : IdentDistrib (fun ω ↦ (X ω, Y ω)) (fun ω ↦ (X' ω, Y' ω)) μ μ') :
+    condEntropy Y X μ = condEntropy Y' X' μ' := by
+  have hX : IdentDistrib X X' μ μ' := h.comp measurable_fst
+  -- the conditional law of `Y` given `X` is a version of the conditional law of `Y'` given `X'`
+  have hκ : HasCondDistrib Y' X' (condDistrib Y X μ) μ' := by
+    refine ⟨h.aemeasurable_snd, ?_⟩
+    rw [← h.map_eq, ← hX.map_eq,
+      compProd_map_condDistrib hX.aemeasurable_fst h.aemeasurable_fst.snd]
+  rw [hκ.condEntropy_eq, condEntropy_def]
+  exact (hX.comp (condDistrib Y X μ).measurable_shannonEntropy).lintegral_eq
+
 /-- The conditional entropy of `Y` given an independent random variable `X` is the entropy of `Y`:
 `H(Y | X) = H(Y)`. -/
 theorem _root_.ProbabilityTheory.IndepFun.condEntropy_eq_shannonEntropy_map {μ : Measure Ω}
     [IsProbabilityMeasure μ] (h : IndepFun X Y μ) (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ) :
     condEntropy Y X μ = shannonEntropy (μ.map Y) := by
-  have hκ : HasCondDistrib Y X (Kernel.const α (μ.map Y)) μ :=
-    hasCondDistrib_of_condDistrib_ae_eq hX hY (condDistrib_ae_eq_of_indepFun h hX hY)
-  simp [hκ.condEntropy_eq]
+  simp [(h.hasCondDistrib_const hX (hasLaw_map hY)).condEntropy_eq]
 
 /-- A measurable function of `X` has conditional entropy `0` given `X`: `H(g(X) | X) = 0`. -/
 theorem condEntropy_comp_self (hX : AEMeasurable X μ) {g : α → β} (hg : Measurable g) :
     condEntropy (fun ω ↦ g (X ω)) X μ = 0 := by
   have hκ : HasCondDistrib (fun ω ↦ g (X ω)) X (Kernel.deterministic g hg) μ :=
-    hasCondDistrib_of_condDistrib_ae_eq hX (hg.comp_aemeasurable hX) (condDistrib_comp_self hX hg)
+    hasCondDistrib_comp_self hg hX
   simp [hκ.condEntropy_eq, Kernel.deterministic_apply]
 
 end StandardBorel
@@ -115,7 +141,8 @@ variable [Countable β] [MeasurableSingletonClass β] [Nonempty β]
 
 /-- For a random variable `Y` with values in a countable space with measurable singletons and a
 kernel `η`, the mean over `X` of the cross-entropy of the conditional law of `Y` given `X` with
-respect to `η (X)` is the mean of `log (1 / η (X) {Y})`. -/
+respect to `η (X)` is the mean of the positive part `(log (1 / η (X) {Y}))⁺`, which is the logarithm
+itself if `η` is a Markov kernel. -/
 lemma lintegral_crossEntropy_condDistrib [IsFiniteMeasure μ] (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) (η : Kernel α β) :
     ∫⁻ ω, crossEntropy (condDistrib Y X μ (X ω)) (η (X ω)) ∂μ =
