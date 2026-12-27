@@ -18,7 +18,7 @@ import LMLExplore.MeasureTheory.Integral.Scheffe
 # The lower bound of identification with several correct answers
 
 Let `θ` be an admissible model of an identification task with finitely many correct answers. For
-every family of `δ`-correct algorithms `A δ`,
+every family of algorithms `A δ` that are `δ`-correct when they stop,
 `liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ) ≥ T*(θ)`, where
 `T*(θ)⁻¹ = max_{i ∈ i*(θ)} D(θ, ¬i)` [DK19, Theorem 1]. When `θ` has a single correct answer this
 is the lower bound of Garivier and Kaufmann
@@ -48,9 +48,9 @@ over the correct answers, `A δ` stops by `T` with probability tending to `0`, a
 `E_θ[τ_δ] ≥ T (1 - P_θ(τ_δ ≤ T))`.
 
 The bound in probability says more than the bound on the expected stopping time. It is uniform over
-the algorithms that are `δ`-correct when they stop, and if the expected stopping time has the
-optimal first order `T*(θ) log (1 / δ)`, it implies that `τ_δ / log (1 / δ)` converges to `T*(θ)`
-in mean: the stopping time concentrates around its expectation.
+the algorithms that are `δ`-correct when they stop, and if `T*(θ) < ∞` and the expected stopping
+time has the optimal first order `T*(θ) log (1 / δ)`, it implies that `τ_δ / log (1 / δ)` converges
+to `T*(θ)` in mean: the stopping time concentrates around its expectation.
 
 Degenne and Koolen assume sub-Gaussian arms, under which the log-likelihood ratios of exponential
 families concentrate by the Hoeffding–Azuma inequality. Here the arm laws are arbitrary: the weak
@@ -60,7 +60,8 @@ the relative entropies to the alternatives in the support of `q`.
 ## Main statements
 
 * `IdentTask.IsDeltaCorrectOnStop.histOutputMeasure_le_add`: for an algorithm `δ`-correct when it
-  stops and a finitely supported distribution `q` on the alternatives to `i`, the probability of
+  stops and a finitely supported distribution `q` on the alternatives to `i`, with
+  `ν_a(θ) ≪ ν_a(λ)` for every arm `a` and every `λ` in the support of `q`, the probability of
   stopping by `T` with the answer `i` is at most `e^γ δ` plus the probability that the weighted
   log-likelihood ratio exceeds `γ` before `T` [DK19, Proposition 18, Lemma 19].
 * `IdentTask.klDiv_ne_top_of_sum_lt`, `IdentTask.sum_sum_mul_llr_le_add`: if
@@ -70,18 +71,19 @@ the relative entropies to the alternatives in the support of `q`.
 * `IdentTask.eventually_measure_exists_le_lt_sum_sum_mul_llr_le`: then, uniformly over the
   algorithms, the weighted log-likelihood ratio exceeds `(d + ε) T` before `T` with probability
   tending to `0`.
-* `IdentTask.IsDeltaCorrectOnStop.histOutputMeasure_le_add_sum`: the probability of stopping by `T`
-  is at most `δ` plus the sum of these probabilities over the correct answers.
+* `IdentTask.IsDeltaCorrectOnStop.histOutputMeasure_le_add_sum`: for an algorithm `δ`-correct when
+  it stops, the probability of stopping by `T` is at most `δ` plus the sum over the correct answers
+  `i` of the probability of stopping by `T` with the answer `i`.
 * `IdentTask.eventually_forall_histOutputMeasure_stop_le_le_of_finite`: for every `c < T*(θ)`, the
   probability of stopping by `c log (1 / δ)` tends to `0` as `δ → 0`, uniformly over the algorithms
   that are `δ`-correct when they stop.
 * `IdentTask.eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite`: **the lower bound with
-  several correct answers** [DK19, Theorem 1]: for every `c < T*(θ)`, `c log (1 / δ) ≤ E_θ[τ_δ]`
-  for all small enough `δ`.
+  several correct answers** [DK19, Theorem 1]: for algorithms `δ`-correct when they stop and every
+  `c < T*(θ)`, `c log (1 / δ) ≤ E_θ[τ_δ]` for all small enough `δ`.
 * `IdentTask.tendsto_expectedStoppingTime_div_log_of_finite`: asymptotic optimality from a matching
   upper bound, for models with finitely many correct answers.
-* `IdentTask.tendsto_integral_abs_stoppingTime_div_log_sub_of_finite`: under such an upper bound,
-  `τ_δ / log (1 / δ)` converges to `T*(θ)` in mean.
+* `IdentTask.tendsto_integral_abs_stoppingTime_div_log_sub_of_finite`: if moreover `T*(θ) < ∞`,
+  under such an upper bound `τ_δ / log (1 / δ)` converges to `T*(θ)` in mean.
 
 ## Implementation notes
 
@@ -456,12 +458,12 @@ theorem eventually_forall_histOutputMeasure_stop_le_le_of_finite [Nonempty α] (
   _ ≤ η := hκ.le
 
 /-- **The lower bound with several correct answers** [DK19, Theorem 1]. Let `A δ` be `δ`-correct
-for all small enough `δ`, and let `θ` be an admissible model with finitely many correct answers.
-Then for every `c < T*(θ)`, `c log (1 / δ) ≤ E_θ[τ_δ]` for all small enough `δ`:
+when it stops for all small enough `δ`, and let `θ` be an admissible model with finitely many
+correct answers. Then for every `c < T*(θ)`, `c log (1 / δ) ≤ E_θ[τ_δ]` for all small enough `δ`:
 `liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ) ≥ T*(θ)`, where `T*(θ)⁻¹ = max_{i ∈ i*(θ)} D(θ, ¬i)`. The
 arms may have any laws on any measurable space. -/
 theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite [Nonempty α]
-    {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrect (A δ) δ)
+    {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)
     (hθ : θ ∈ task.M) (hfin : (task.correct θ).Finite) {c : ℝ≥0} (hc : c < task.charTime θ) :
     ∀ᶠ δ in 𝓝[>] 0, c * ENNReal.ofReal (Real.log (1 / δ)) ≤
       expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) := by
@@ -475,7 +477,7 @@ theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite [Nonempty α
     exact hcc'_real
   filter_upwards [eventually_forall_histOutputMeasure_stop_le_le_of_finite hθ hfin hc'
     (ENNReal.ofReal_pos.2 hκ0).ne', hA, Ioo_mem_nhdsGT (zero_lt_one' ℝ)] with δ h_stop hAδ hδ
-  replace h_stop := h_stop (A δ) hAδ.isDeltaCorrectOnStop
+  replace h_stop := h_stop (A δ) hAδ
   set T := ⌈(c' : ℝ) * Real.log (1 / δ)⌉₊ with hT_def
   have hLδ : 0 < Real.log (1 / δ) := Real.log_pos (one_lt_one_div hδ.1 hδ.2)
   -- hence `E_θ[τ_δ] ≥ (T + 1) (1 - κ) ≥ c' log (1 / δ) · c / c'`
@@ -497,13 +499,13 @@ theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite [Nonempty α
   _ ≤ _ := mul_one_sub_le_expectedStoppingTime _ _ T
 
 /-- **Asymptotic optimality from a matching upper bound, with several correct answers.** Let
-`A δ` be `δ`-correct for all small enough `δ` and let `θ` be an admissible model with finitely many
-correct answers. If for every `c > T*(θ)`, `E_θ[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`,
-then `E_θ[τ_δ] / log (1 / δ) → T*(θ)` as `δ → 0`: by the lower bound
+`A δ` be `δ`-correct when it stops for all small enough `δ` and let `θ` be an admissible model with
+finitely many correct answers. If for every `c > T*(θ)`, `E_θ[τ_δ] ≤ c log (1 / δ)` for all small
+enough `δ`, then `E_θ[τ_δ] / log (1 / δ) → T*(θ)` as `δ → 0`: by the lower bound
 `eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite`, the family `A` has the optimal sample
 complexity. -/
 theorem tendsto_expectedStoppingTime_div_log_of_finite [Nonempty α]
-    {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrect (A δ) δ)
+    {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)
     (hθ : θ ∈ task.M) (hfin : (task.correct θ).Finite)
     (h_upper : ∀ c : ℝ≥0, task.charTime θ < c → ∀ᶠ δ in 𝓝[>] 0,
       expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) ≤

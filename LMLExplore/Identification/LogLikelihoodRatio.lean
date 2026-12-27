@@ -99,17 +99,13 @@ theorem histOutputMeasure_sum_llr_le_le_exp_mul {κ : Kernel α 𝓨} [IsMarkovK
     ∑ t, llr (ν (x.2 t).action) (κ (x.2 t).action) (x.2 t).feedback with hΛ
   have hΛm : Measurable Λ := measurable_sigma_sum_llr ν κ
   have hE : MeasurableSet {x | Λ x ≤ γ} := measurableSet_le hΛm measurable_const
-  -- the two events are products
+  -- the event at `ν` is a product, like the event at `κ`
   have h_left : {p : (Σ n : ℕ, Hist Unit α 𝓨 n) × 𝓓 |
       p.1 ∈ A.stopSet ∧ p.2 ∈ s ∧ Λ p.1 ≤ γ} = (A.stopSet ∩ {x | Λ x ≤ γ}) ×ˢ s := by
     ext p
     simp only [Set.mem_ofPred_eq, Set.mem_prod, Set.mem_inter_iff]
     tauto
-  have h_right : {p : (Σ n : ℕ, Hist Unit α 𝓨 n) × 𝓓 | p.1 ∈ A.stopSet ∧ p.2 ∈ s} =
-      A.stopSet ×ˢ s := by
-    ext p
-    simp
-  rw [h_left, h_right, histOutputMeasure_def, histOutputMeasure_def,
+  rw [h_left, A.ofPred_mem_stopSet_and_mem_eq_prod, histOutputMeasure_def, histOutputMeasure_def,
     Measure.compProd_apply_prod (A.measurableSet_stopSet.inter hE) hs,
     Measure.compProd_apply_prod A.measurableSet_stopSet hs]
   -- the change of measure for `φ x = 𝟙{Λ x ≤ γ} A.output x s`, which vanishes where `Λ > γ`

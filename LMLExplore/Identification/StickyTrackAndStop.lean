@@ -965,6 +965,6 @@ theorem tendsto_expectedStoppingTime_stickyTrackAndStop_unionBoundThreshold_div_
       hrec_ge (h_cont μ hμM) hc
   filter_upwards [Ioc_mem_nhdsGT one_pos] with δ hδ
   exact (isDeltaPAC_stickyTrackAndStop_unionBoundThreshold_of_klDiv_le hT hμ hν hkl h_sep hp hr_ge
-    hr_le hw_mem hw_opt hrec_ge h_cont h_charTime hδ.1 hδ.2).isDeltaCorrect
+    hr_le hw_mem hw_opt hrec_ge h_cont h_charTime hδ.1 hδ.2).isDeltaCorrectOnStop
 
 end LMLExplore.Identification.IdentTask
