@@ -108,6 +108,9 @@ adapted from a step of
 * `MeasureTheory.eintegral_log_ofReal_mul_pow_toNat`: under a probability measure, the extended
   integral of `log (c * r ^ f)`, for `c, r > 0` and a function `f` with values in `WithTop ℕ` and
   with a finite mean, such as an alarm time, is `log c + (∫⁻ f) * log r`.
+* `MeasureTheory.eintegral_log_ofReal_le_integral_log_add_log`: under a finite measure, the
+  extended integral of `log f⁺`, for a real function `f ≤ K * h` with `log h` integrable, is at most
+  `∫ (log K + log h)`.
 
 ## References
 
@@ -487,5 +490,24 @@ theorem eintegral_log_ofReal_mul_pow_toNat {Ω : Type*} [MeasurableSpace Ω] {μ
     integral_mul_const]
   rw [integral_toReal hfe (ae_lt_top' hfe hfμ)]
   simp
+
+/-- The extended integral of `log f⁺`, for a real function `f` almost everywhere at most `K * h`,
+is at most the integral of `log K + log h`, when `log h` is integrable for a finite measure. No sign
+of `K` or `h` is assumed: `Real.log` is the logarithm of the absolute value. -/
+theorem eintegral_log_ofReal_le_integral_log_add_log {Ω : Type*} [MeasurableSpace Ω]
+    {μ : Measure Ω} [IsFiniteMeasure μ] {f h : Ω → ℝ} {K : ℝ}
+    (hh : Integrable (fun x ↦ Real.log (h x)) μ) (hf : ∀ᵐ x ∂μ, f x ≤ K * h x) :
+    ∫ᵉ x, ENNReal.log (ENNReal.ofReal (f x)) ∂μ ≤
+      ((∫ x, (Real.log K + Real.log (h x)) ∂μ : ℝ) : EReal) := by
+  have hint : Integrable (fun x ↦ Real.log K + Real.log (h x)) μ := (integrable_const _).add hh
+  rw [← eintegral_eq_integral hint]
+  refine eintegral_mono_ae ?_
+  filter_upwards [hf] with x hx
+  rcases le_or_gt (f x) 0 with h0 | h0
+  · simp [ENNReal.ofReal_of_nonpos h0]
+  have hKh : K * h x ≠ 0 := (h0.trans_le hx).ne'
+  rw [ENNReal.log_ofReal_of_pos h0, ← Real.log_mul (left_ne_zero_of_mul hKh)
+    (right_ne_zero_of_mul hKh), EReal.coe_le_coe_iff]
+  exact Real.log_le_log h0 hx
 
 end MeasureTheory

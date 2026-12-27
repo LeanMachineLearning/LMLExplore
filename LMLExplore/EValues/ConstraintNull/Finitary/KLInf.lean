@@ -10,8 +10,8 @@ public import LMLExplore.EValues.Numeraire.Completion
 import LMLExplore.Analysis.SpecialFunctions.Integrability.PosLog
 import LMLExplore.LinearAlgebra.FiniteDimensional.Lemmas
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Metric
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.Weighted
-import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
 # Compact families of constraints: the dual formula for `klInf`
@@ -571,7 +571,6 @@ theorem maxEPower_constraintNull_ne_top_of_compactSpace_of_integrable_posLog
   -- the member of the class with the largest e-power is at most `K * (1 + H)`
   set H := constraintBound s b
   set K : ℝ := 1 + |C| + (ν : Measure T).real univ
-  have hK : 0 < K := by positivity
   have hle (x : X) : generatorMixture s ℓ ν x ≤ K * (1 + H x) := by
     have hH0 : 0 ≤ H x := constraintBound_nonneg x
     have h1 : |∫ t, s t x ∂(ν : Measure T)| ≤ H x * (ν : Measure T).real univ := by
@@ -584,15 +583,9 @@ theorem maxEPower_constraintNull_ne_top_of_compactSpace_of_integrable_posLog
     rw [generatorMixture_apply]
     nlinarith [le_abs_self (∫ t, s t x ∂(ν : Measure T)), abs_nonneg C,
       measureReal_nonneg (μ := (ν : Measure T)) (s := univ)]
-  have hint : Integrable (fun x ↦ Real.log K + Real.log (1 + H x)) Q :=
-    (integrable_const _).add (integrable_log_one_add_constraintBound hs hsm hm hLm hLQ hB hBQ)
   rw [← hθ]
-  refine ne_top_of_le_ne_top (EReal.coe_ne_top (∫ x, (Real.log K + Real.log (1 + H x)) ∂Q)) ?_
-  rw [← eintegral_eq_integral hint]
-  refine eintegral_mono fun x ↦ ?_
-  have h1 : 0 < 1 + H x := by linarith [constraintBound_nonneg (s := s) (b := b) x]
-  rw [← Real.log_mul hK.ne' h1.ne', ← ENNReal.log_ofReal_of_pos (by positivity)]
-  exact ENNReal.log_le_log (ENNReal.ofReal_le_ofReal (hle x))
+  exact ne_top_of_le_ne_top (EReal.coe_ne_top _) (eintegral_log_ofReal_le_integral_log_add_log
+    (integrable_log_one_add_constraintBound hs hsm hm hLm hLQ hB hBQ) (ae_of_all _ hle))
 
 end DualFormula
 
