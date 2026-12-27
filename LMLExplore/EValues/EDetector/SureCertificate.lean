@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.EValues.BipolarRate.Saturation
 public import LMLExplore.EValues.EDetector.AverageRunLength
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 import LMLExplore.Analysis.PSeries
@@ -81,6 +82,8 @@ is no sure certificate.
   is one for all laws that are absolutely continuous with respect to a law of the null, two nulls
   with sure certificates have one for their union, and a finite null has one exactly when each of
   its laws has one.
+* `ProbabilityTheory.HasSureCertificate.notMem_iidSaturation`: an alternative `Q ≠ 0` of a pair with
+  a sure certificate is not in the i.i.d. saturation of the null.
 * `ProbabilityTheory.hasSureCertificate_of_isFixedHorizonARLValid`,
   `ProbabilityTheory.hasSureCertificate_of_isFixedHorizonARLValid_natCast`: for a null and
   alternatives that are probability measures, fixed-horizon ARL-valid alarms with a finite lower
@@ -442,6 +445,18 @@ theorem not_absolutelyContinuous (h : HasSureCertificate S₁ T₁) {P Q : Measu
   obtain ⟨B, -, hnull, hpos⟩ := h
   obtain ⟨n, hn⟩ := hpos Q hQ
   exact fun hQP ↦ hn (Measure.AbsolutelyContinuous.pi (fun _ ↦ hQP) (hnull n P hP))
+
+/-- **No sure certificate against the i.i.d. saturation.** A nonzero alternative of a pair with a
+sure certificate is not in the i.i.d. saturation of the null. -/
+theorem notMem_iidSaturation (h : HasSureCertificate S₁ T₁) {Q : Measure 𝓧} [NeZero Q]
+    (hQ : Q ∈ T₁) : Q ∉ iidSaturation S₁ := by
+  intro hsat
+  rcases S₁.eq_empty_or_nonempty with rfl | hS₁
+  · exact NeZero.ne Q (by simpa using hsat)
+  · obtain ⟨B, hB, hnull, hpos⟩ := h
+    obtain ⟨n, hn⟩ := hpos Q hQ
+    exact hn (nonpos_iff_eq_zero.1 ((measure_pi_le_iSup_of_mem_iidSaturation hS₁ hsat
+      (hB n)).trans (iSup₂_le fun P hP ↦ (hnull n P hP).le)))
 
 /-- The events of a sure certificate can be used from one observation on: every alternative charges
 one of them with `n ≠ 0`. -/

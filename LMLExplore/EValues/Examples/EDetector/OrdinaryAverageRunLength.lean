@@ -11,7 +11,6 @@ public import Mathlib.MeasureTheory.Constructions.UnitInterval
 public import Mathlib.Probability.UniformOn
 import LMLExplore.EValues.BipolarRate.Saturation
 import LMLExplore.EValues.EDetector.Detectability
-import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.Examples.BipolarRate.PairwiseIndependent
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.ConditionalProbability
@@ -440,6 +439,17 @@ theorem not_exists_tendsto_lordenDelay_div_prod_infinitePi_uniformOn_cond (ν : 
     (forall_mem_range.2 (isProbabilityMeasure_prod_infinitePi_uniformOn_cond ν)) _).2 h).ne'
     (bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero ν)
 
+/-- The product of a probability measure and of independent fair bits is in the i.i.d. saturation of
+its conditional laws given that one bit is `1`. -/
+private lemma prod_infinitePi_uniformOn_mem_iidSaturation (ν : Measure 𝓨) [IsProbabilityMeasure ν] :
+    ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool)) ∈
+      iidSaturation (range fun k : ℕ ↦
+        (ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool)))[|
+          {x | x.2 k = true}]) :=
+  have := isProbabilityMeasure_prod_infinitePi_uniformOn_cond ν
+  (bipolarRate_eq_zero_iff_mem_iidSaturation _ (forall_mem_range.2 fun _ ↦ prob_le_one)).1
+    (bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero ν)
+
 /-- **No event separates the fair bits from the laws with one fixed bit** [Ram26, Example 4.21]. Let
 `Q` be the product of a probability measure `ν` on `𝓨` and of independent fair bits on `ℕ → Bool`.
 The probability under `Q ^ n` of a measurable event of `n` observations is at most the supremum
@@ -452,18 +462,8 @@ theorem measure_pi_le_iSup_prod_infinitePi_uniformOn_cond (ν : Measure 𝓨) [I
       ⨆ k : ℕ, Measure.pi (fun _ : Fin n ↦
         (ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool)))[|
           {x | x.2 k = true}]) B := by
-  have := isProbabilityMeasure_prod_infinitePi_uniformOn_cond ν
-  rcases eq_or_ne n 0 with rfl | hn
-  · -- all the laws of an empty sample are equal
-    refine le_iSup_of_le 0 (le_of_eq ?_)
-    rw [Measure.pi_of_empty, Measure.pi_of_empty]
-  · -- `Q` is in the i.i.d. saturation of the null, of bipolar rate zero
-    have hsat := (bipolarRate_eq_zero_iff_mem_iidSaturation _
-      (forall_mem_range.2 fun k ↦ prob_le_one)).1
-      (bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero ν)
-    refine (measure_le_iSup_of_mem_effectiveSet ((mem_iidSaturation_iff.1 hsat).2 n hn)
-      hB).trans_eq ?_
-    rw [sampleNull_def, iSup_image, iSup_range]
+  simpa only [iSup_range] using measure_pi_le_iSup_of_mem_iidSaturation (range_nonempty _)
+    (prod_infinitePi_uniformOn_mem_iidSaturation ν) hB
 
 /-- **No sure certificate for the laws with one fixed bit** [EVR26, Note 65, Theorem 1.2 (ii)]. Let
 `Q` be the product of a probability measure `ν` on `𝓨` and of independent fair bits on `ℕ → Bool`.
@@ -474,11 +474,7 @@ theorem not_hasSureCertificate_prod_infinitePi_uniformOn_cond (ν : Measure 𝓨
     ¬ HasSureCertificate
       (range fun k : ℕ ↦ (ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool)))[|
         {x | x.2 k = true}])
-      {ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool))} := by
-  rw [hasSureCertificate_def]
-  rintro ⟨B, hB, hnull, hpos⟩
-  obtain ⟨n, hn⟩ := hpos _ (mem_singleton _)
-  refine hn (nonpos_iff_eq_zero.1 ((measure_pi_le_iSup_prod_infinitePi_uniformOn_cond ν
-    (hB n)).trans (iSup_le fun k ↦ (hnull n _ (mem_range_self k)).le)))
+      {ν.prod (Measure.infinitePi fun _ : ℕ ↦ uniformOn (univ : Set Bool))} :=
+  fun h ↦ h.notMem_iidSaturation (mem_singleton _) (prod_infinitePi_uniformOn_mem_iidSaturation ν)
 
 end ProbabilityTheory

@@ -83,6 +83,9 @@ converge setwise to `Q` (`ProbabilityTheory.tendsto_cond_apply_of_pairwise`).
   finite measures, is solid, and has members of mass at most one when the null has.
 * `ProbabilityTheory.iidSaturation_subset_effectiveSet`: the saturation is contained in the
   effective null of one observation.
+* `ProbabilityTheory.measure_pi_le_iSup_of_mem_iidSaturation`: for a nonempty null, no measurable
+  event of finitely many observations separates a member of the saturation from the null: its
+  measure is at most the supremum over the null.
 * `ProbabilityTheory.iidSaturation_eq_effectiveSet_of_convex`: **the saturation of a convex null**
   of measures of mass at most one, on any measurable space, is its effective null.
 * `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`: on a countable space with measurable
@@ -245,6 +248,21 @@ theorem iidSaturation_subset_effectiveSet : iidSaturation S₁ ⊆ effectiveSet 
     ⟨hE.measurable.comp (measurable_pi_apply 0), forall_mem_sampleNull.2 fun P hP ↦ ?_⟩
   rw [h_int P hE.measurable]
   exact hE.lintegral_le_one hP
+
+/-- **No event separates a member of the i.i.d. saturation from the null.** For a nonempty null `S₁`
+and a member `R` of its i.i.d. saturation, the measure under `R ^ n` of a measurable event of `n`
+observations is at most the supremum of its measures under the `P ^ n`, `P ∈ S₁`. -/
+theorem measure_pi_le_iSup_of_mem_iidSaturation (hS₁ : S₁.Nonempty) (hR : R ∈ iidSaturation S₁)
+    {n : ℕ} {B : Set (Fin n → 𝓧)} (hB : MeasurableSet B) :
+    Measure.pi (fun _ : Fin n ↦ R) B ≤ ⨆ P ∈ S₁, Measure.pi (fun _ : Fin n ↦ P) B := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · -- all the laws of an empty sample are equal
+    obtain ⟨P, hP⟩ := hS₁
+    refine le_iSup₂_of_le P hP (le_of_eq ?_)
+    rw [Measure.pi_of_empty, Measure.pi_of_empty]
+  · refine (measure_le_iSup_of_mem_effectiveSet ((mem_iidSaturation_iff.1 hR).2 n hn)
+      hB).trans_eq ?_
+    rw [sampleNull_def, iSup_image]
 
 /-- **The i.i.d. saturation of a convex null is its effective null** [EVR26, Note 72, Theorem 2]:
 on any measurable space, for a convex null `S₁` of measures of mass at most one, the measures whose
