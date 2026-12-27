@@ -11,7 +11,7 @@ public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Independence.Basic
 import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 import LeanMachineLearning.ForMathlib.Probability.Independence.Basic
-import LMLExplore.MeasureTheory.Function.L2Space
+import LMLExplore.MeasureTheory.Function.L2Space.Basic
 import LMLExplore.Probability.HasCondDistrib
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.ReinforcementLearning.LearningRate

@@ -10,7 +10,7 @@ public import Mathlib.Probability.ProductMeasure
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
-import LMLExplore.Probability.Moments.Covariance
+import LMLExplore.Probability.Moments.Covariance.Basic
 import LMLExplore.Probability.Moments.Variance
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Independence.InfinitePi
