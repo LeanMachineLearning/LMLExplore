@@ -230,10 +230,13 @@ theorem stoppingTime_firstToStop :
   refine le_antisymm (le_min (stoppingTime_le_of_stopSet_subset (by simp))
     (stoppingTime_le_of_stopSet_subset (by simp))) ?_
   by_cases htop : (A.firstToStop B).stoppingTime O X Y ω = ⊤
-  · exact htop ▸ le_top
+  · rw [htop]
+    exact le_top
   obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.1 htop
   rw [← hn]
-  rcases (stoppingTime_eq_coe_iff.1 hn.symm).1 with hA | hB
+  have hmem := (stoppingTime_eq_coe_iff.1 hn.symm).1
+  rw [stopSet_firstToStop, Set.mem_union] at hmem
+  rcases hmem with hA | hB
   · exact min_le_of_left_le (stoppingTime_le_of_mem_stopSet hA)
   · exact min_le_of_right_le (stoppingTime_le_of_mem_stopSet hB)
 
@@ -268,10 +271,12 @@ theorem IsDeltaCorrectOnStop.mapOutput {env : Θ → Environment 𝓞 𝓐 𝓨}
     (hε : 0 ≤ ε) (h : ∀ θ d, ¬ bad θ d → (κ d).real {d' | bad' θ d'} ≤ ε) :
     IsDeltaCorrectOnStop (A.mapOutput κ) env bad' (δ + ε) := by
   refine isDeltaCorrectOnStop_iff.2 fun θ ↦ ?_
+  rw [stopSet_mapOutput]
   have h1 := histOutputMeasure_mapOutput_le A κ (env θ) (B := {d | bad θ d}) (hbad' θ)
     (ε := ENNReal.ofReal ε) fun d hd ↦ by
       rw [← ofReal_measureReal]
       exact ENNReal.ofReal_le_ofReal (h θ d hd)
+  simp only [Set.mem_ofPred_eq] at h1
   refine le_trans ?_ (add_le_add (isDeltaCorrectOnStop_iff.1 hA θ) (ENNReal.toReal_ofReal hε).le)
   exact ENNReal.toReal_le_add h1 (measure_ne_top _ _) ENNReal.ofReal_ne_top
 
@@ -309,7 +314,8 @@ theorem histOutputMeasure_firstToStop_le (h : B.alg = A.alg) {s : Set 𝓓} (hs 
       (A.stoppedHist (IT.obs (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)) IT.action IT.feedback ω) :=
     (A.measurable_indicator_output hs).comp
       (A.measurable_stoppedHist IT.measurable_obs IT.measurable_action IT.measurable_feedback)
-  rw [histOutputMeasure_mem_stopSet_and_mem_eq_lintegral (A := A.firstToStop B) hseq hs,
+  rw [histOutputMeasure_mem_stopSet_and_mem_eq_lintegral (A := A.firstToStop B)
+      (by rwa [alg_firstToStop]) hs,
     histOutputMeasure_mem_stopSet_and_mem_eq_lintegral hseq hs,
     histOutputMeasure_mem_stopSet_and_mem_eq_lintegral hseqB hs,
     ← lintegral_add_left hmA]
@@ -340,7 +346,8 @@ theorem IsDeltaCorrectOnStop.firstToStop {env : Θ → Environment 𝓞 𝓐 �
     IsDeltaCorrectOnStop (A.firstToStop B) env bad (δ₁ + δ₂) := by
   refine isDeltaCorrectOnStop_iff.2 fun θ ↦ le_trans ?_
     (add_le_add (isDeltaCorrectOnStop_iff.1 hA θ) (isDeltaCorrectOnStop_iff.1 hB θ))
-  exact ENNReal.toReal_le_add (histOutputMeasure_firstToStop_le h (hbad θ)) (measure_ne_top _ _)
-    (measure_ne_top _ _)
+  have h1 := histOutputMeasure_firstToStop_le (env := env θ) h (hbad θ)
+  simp only [Set.mem_ofPred_eq] at h1
+  exact ENNReal.toReal_le_add h1 (measure_ne_top _ _) (measure_ne_top _ _)
 
 end LMLExplore.Identification
