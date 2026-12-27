@@ -66,6 +66,10 @@ supported distributions, not a subset of `α → ℝ`.
 * `LMLExplore.one_sub_smul_add_smul_uniform_mem_truncatedSimplex`: for `γ ∈ [0, 1]`, mixing a
   vector of the simplex with the uniform distribution with weight `γ` gives a vector of the
   truncated simplex of level `γ / card α`.
+* `LMLExplore.infDist_truncatedSimplex_le`: for `c ∈ [0, 1 / k]`, with `k` the cardinality of `α`,
+  the sup distance of a vector of the simplex to the truncated simplex of level `c` is at most
+  `(k - 1) c`, and `LMLExplore.abs_sub_le_of_infDist_truncatedSimplex_eq_dist`: so is the distance
+  between the entries of the vector and those of any of its projections.
 * `LMLExplore.sum_ofReal_mul_le_iSup`: an average `∑ a, w a * x a` of extended nonnegative reals
   with weights `w` of the simplex is at most their supremum.
 * `LMLExplore.sum_mul_toReal_sub_one_nonpos_of_sum_ofReal_mul_le_one`: the real form of a mean
@@ -97,6 +101,8 @@ supported distributions, not a subset of `α → ℝ`.
   simplex is a bound on the entries of `v`.
 * `LMLExplore.one_le_card_mul_of_mem_simplex`: a largest entry of a vector of the simplex is at
   least `1 / k`, with `k` the cardinality of `α`.
+* `LMLExplore.abs_one_sub_card_mul_le_of_mem_simplex`: `|1 - k w a| ≤ k - 1` for every entry of a
+  vector `w` of the simplex, with `k` the cardinality of `α`.
 * `LMLExplore.one_le_card_sub_one_mul_of_mem_simplex`: for a vector of the simplex vanishing at
   `b`, a largest entry among those off `b` is at least `1 / (k - 1)`.
 * `LMLExplore.le_sum_ceil_mul_of_mem_simplex`, `LMLExplore.sum_ceil_mul_le_of_mem_simplex`: for
@@ -492,6 +498,20 @@ lemma one_le_card_mul_of_mem_simplex (hw : w ∈ simplex α) {a : α} (ha : ∀ 
   have h := Finset.sum_le_card_nsmul Finset.univ w (w a) fun b _ ↦ ha b
   rwa [hw.2, Finset.card_univ, nsmul_eq_mul] at h
 
+/-- The entries of a vector `w` of the simplex satisfy `|1 - k w a| ≤ k - 1`, with `k` the
+cardinality of `α`: they are at distance at most `(k - 1) / k` from the entries `1 / k` of the
+uniform distribution. -/
+lemma abs_one_sub_card_mul_le_of_mem_simplex (hw : w ∈ simplex α) (a : α) :
+    |1 - Fintype.card α * w a| ≤ Fintype.card α - 1 := by
+  rcases subsingleton_or_nontrivial α with _ | _
+  · have : Fintype.card α = 1 := Fintype.card_eq_one_iff.2 ⟨a, fun _ ↦ Subsingleton.elim _ _⟩
+    simp [eq_one_of_mem_simplex hw, this]
+  · have hk : (2 : ℝ) ≤ Fintype.card α := by exact_mod_cast Fintype.one_lt_card (α := α)
+    have hwa := (simplex_subset_Icc hw).2 a
+    rw [Pi.one_apply] at hwa
+    rw [abs_le]
+    constructor <;> nlinarith [hw.1 a]
+
 /-- If a vector `w` of the simplex vanishes at `b`, then a largest entry `w a` among the other
 entries is at least `1 / (k - 1)`: `1 ≤ (k - 1) w a`, with `k` the cardinality of `α`. -/
 lemma one_le_card_sub_one_mul_of_mem_simplex (hw : w ∈ simplex α) {a b : α}
@@ -874,6 +894,40 @@ lemma one_sub_smul_add_smul_uniform_mem_truncatedSimplex (hw : w ∈ simplex α)
   have := mul_nonneg (sub_nonneg.mpr hγ1) (hw.1 a)
   simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, div_eq_mul_inv]
   linarith
+
+/-- For `c ∈ [0, 1 / k]`, with `k` the cardinality of `α`, the distance for the sup norm of a vector
+of the simplex to the truncated simplex of level `c` is at most `(k - 1) c`. -/
+lemma infDist_truncatedSimplex_le (hw : w ∈ simplex α) {c : ℝ} (hc0 : 0 ≤ c)
+    (hc : Fintype.card α * c ≤ 1) :
+    Metric.infDist w (truncatedSimplex α c) ≤ (Fintype.card α - 1) * c := by
+  have := nonempty_of_mem_simplex hw
+  have hk1 : (1 : ℝ) ≤ Fintype.card α := Nat.one_le_cast.2 Fintype.card_pos
+  have hk : (0 : ℝ) < Fintype.card α := zero_lt_one.trans_le hk1
+  -- The mixture of `w` with the uniform distribution with weight `k c` is close to `w`.
+  have hmix := one_sub_smul_add_smul_uniform_mem_truncatedSimplex hw (by positivity) hc
+  rw [mul_div_cancel_left₀ c hk.ne'] at hmix
+  refine (Metric.infDist_le_dist_of_mem hmix).trans ?_
+  refine (dist_pi_le_iff (mul_nonneg (sub_nonneg.2 hk1) hc0)).2 fun a ↦ ?_
+  calc dist (w a) _ = |(1 - Fintype.card α * w a) * c| := by
+        rw [dist_comm, Real.dist_eq]
+        congr 1
+        simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+        field_simp
+        ring
+    _ = |1 - Fintype.card α * w a| * c := by rw [abs_mul, abs_of_nonneg hc0]
+    _ ≤ (Fintype.card α - 1) * c := by
+        gcongr
+        exact abs_one_sub_card_mul_le_of_mem_simplex hw a
+
+/-- For `c ∈ [0, 1 / k]`, with `k` the cardinality of `α`, a projection `p` for the sup norm of a
+vector `w` of the simplex on the truncated simplex of level `c` satisfies
+`|p a - w a| ≤ (k - 1) c` for every entry `a`. -/
+lemma abs_sub_le_of_infDist_truncatedSimplex_eq_dist (hw : w ∈ simplex α) {p : α → ℝ} {c : ℝ}
+    (hc0 : 0 ≤ c) (hc : Fintype.card α * c ≤ 1)
+    (hp : Metric.infDist w (truncatedSimplex α c) = dist w p) (a : α) :
+    |p a - w a| ≤ (Fintype.card α - 1) * c := by
+  rw [abs_sub_comm, ← Real.dist_eq]
+  exact (dist_le_pi_dist w p a).trans (hp ▸ infDist_truncatedSimplex_le hw hc0 hc)
 
 end Truncated
 

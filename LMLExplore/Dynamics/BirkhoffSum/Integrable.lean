@@ -8,30 +8,43 @@ module
 public import Mathlib.Dynamics.BirkhoffSum.Basic
 public import Mathlib.Dynamics.Ergodic.MeasurePreserving
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
 
 /-!
-# The integral of a Birkhoff sum
+# Birkhoff sums of functions in `ℒᵖ`, and the integral of a Birkhoff sum
 
 Complement to Mathlib's `Mathlib.Dynamics.BirkhoffSum.Integrable`, which proves that the Birkhoff
 sums of an integrable function along a measure-preserving map are integrable.
 
 ## Main statements
 
+* `MeasureTheory.MeasurePreserving.memLp_birkhoffSum`: the Birkhoff sums of a function in `ℒᵖ` are
+  in `ℒᵖ`.
 * `MeasureTheory.MeasurePreserving.integral_birkhoffSum`: the integral of the Birkhoff sum of
   length `n` of an integrable function is `n` times the integral of the function.
 
 ## Implementation notes
 
-The statement is adapted from `EValuesResearch/ForLMLExplore/Dynamics/BirkhoffSum/Pointwise.lean` in
+The integral of a Birkhoff sum is adapted from
+`EValuesResearch/ForLMLExplore/Dynamics/BirkhoffSum/Pointwise.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the function is real.
 -/
 
 public section
 
+open scoped ENNReal
+
 namespace MeasureTheory.MeasurePreserving
 
 variable {α E : Type*} {mα : MeasurableSpace α} {μ : Measure α} {T : α → α} [NormedAddCommGroup E]
-  [NormedSpace ℝ E] {f : α → E}
+  {f : α → E}
+
+/-- If `T` preserves the measure `μ`, the Birkhoff sums of a function in `ℒᵖ` are in `ℒᵖ`. -/
+theorem memLp_birkhoffSum {p : ℝ≥0∞} (hT : MeasurePreserving T μ μ) (hf : MemLp f p μ) (n : ℕ) :
+    MemLp (birkhoffSum T f n) p μ :=
+  memLp_finsetSum _ fun i _ ↦ hf.comp_measurePreserving (hT.iterate i)
+
+variable [NormedSpace ℝ E]
 
 /-- If `T` preserves the measure `μ`, the integral of the Birkhoff sum of length `n` of an
 integrable function `f` is `n` times the integral of `f`. -/

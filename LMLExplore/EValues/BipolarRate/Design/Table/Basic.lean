@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.ProductMeasure.Table
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.Probability.ProductMeasure
@@ -21,9 +22,11 @@ product `designLaw μ n`.
 
 For any measures of the sources, the law of the table is monotone in the instance, a finite factor
 `c` for every source gives the factor `c ^ (∑ a, n a)`, and the permutations of the observations of
-each source preserve the law. For σ-finite measures, it is the only measure with the given masses of
-the boxes, and the laws of one entry and of two entries are the measures of their sources, times the
-masses of the other entries.
+each source preserve the law. The table of a design for one source is a sample of this source, and
+the table of a design that does not observe some sources is a table for the other sources. For
+σ-finite measures, the law of the table is the only measure with the given masses of the boxes, and
+the laws of one entry and of two entries are the measures of their sources, times the masses of the
+other entries.
 
 An infinite table `x : ℕ → α → 𝓧` contains the tables of all designs. For probability measures, the
 blocks of a design `r` read in one infinite table at distinct entries are independent, with the law
@@ -34,6 +37,8 @@ tables of `r` have the law of the table of `m • r`.
 
 * `ProbabilityTheory.designLaw μ n`: the law of the table of the design `n` under the instance
   `μ`, the product of `n a` copies of `μ a` for every source `a`.
+* `ProbabilityTheory.designCompEquiv hf hn`: for an injective map `f : β → α`, the table of a design
+  that observes only sources in the range of `f`, as a table for the sources `b : β`.
 * `ProbabilityTheory.designEntryEquiv n`: an enumeration of the `∑ a, n a` entries of the table of
   the design `n`.
 * `ProbabilityTheory.designBlockEquiv r m`: `m` tables of the design `r`, as one table of the
@@ -49,6 +54,13 @@ tables of `r` have the law of the table of `m • r`.
   which gives `c ^ (∑ a, n a)`.
 * `ProbabilityTheory.measurePreserving_designLaw_perm`: the invariance under the permutations of the
   observations of each source.
+* `ProbabilityTheory.measurePreserving_designLaw_single`: the law of a table of one observation;
+  `ProbabilityTheory.measurePreserving_designLaw_unique`: the law of a table for one source.
+* `ProbabilityTheory.measurePreserving_designCompEquiv`: the table of a design that observes only
+  sources in the range of an injective map `f` has the law of a table for the sources `b` with the
+  measures `μ (f b)`.
+* `ProbabilityTheory.mapNull_designLaw_unique` and `ProbabilityTheory.mapNull_designCompEquiv`: the
+  same two facts for the null of the tables under the instances of a set `Λ`.
 * `ProbabilityTheory.map_designLaw_eval` and `ProbabilityTheory.map_designLaw_eval_prod`: the laws
   of one entry and of two entries; `ProbabilityTheory.measurePreserving_designLaw_eval` and
   `ProbabilityTheory.measurePreserving_designLaw_eval_prod` are the cases of probability measures.
@@ -75,7 +87,9 @@ The definitions of the table and of its blocks are adapted from the draft
 of the table are adapted from
 `EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/Table.lean`, and the blocks of the
 infinite table from `EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/BlockSeq.lean`, in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The tables for one source and for some of the
+sources are adapted from `Saturation.lean` and `Subtype.lean` in the same folder, where the measures
+are σ-finite and the observed sources are given by a predicate.
 -/
 
 public section
@@ -151,6 +165,11 @@ lemma designLaw_zero (ν : α → Measure 𝓧) :
   have : IsEmpty (Σ a, Fin ((0 : α → ℕ) a)) := ⟨fun p ↦ p.2.elim0⟩
   rw [designLaw_def]
   exact Measure.pi_of_empty _ _
+
+/-- The table of a design that observes a source with the measure `0` has the law `0`. -/
+lemma designLaw_eq_zero {a : α} (ha : n a ≠ 0) (h : μ a = 0) : designLaw μ n = 0 := by
+  rw [designLaw_def]
+  exact Measure.pi_eq_zero (i := ⟨a, ⟨0, Nat.pos_of_ne_zero ha⟩⟩) h
 
 /-! ### Monotonicity, scaling and permutations -/
 
@@ -237,7 +256,110 @@ lemma measurePreserving_designLaw_row (μ : α → Measure 𝓧)
   rw [designLaw_def, ← Measure.infinitePi_eq_pi, ← Measure.infinitePi_eq_pi]
   exact Measure.map_infinitePi_infinitePi_of_inj sigma_mk_injective
 
+/-- The only entry of the table of one observation of the source `a` has the law `μ a`, for any
+measures of the sources. -/
+lemma measurePreserving_designLaw_single [DecidableEq α] (μ : α → Measure 𝓧) {a : α}
+    (p : Σ b, Fin ((Pi.single a 1 : α → ℕ) b)) :
+    MeasurePreserving (fun y : (Σ b, Fin ((Pi.single a 1 : α → ℕ) b)) → 𝓧 ↦ y p)
+      (designLaw μ (Pi.single a 1)) (μ a) := by
+  have h (q : Σ b, Fin ((Pi.single a 1 : α → ℕ) b)) : q.1 = a := by
+    by_contra hq
+    exact (Fin.cast (Pi.single_eq_of_ne hq 1) q.2).elim0
+  have : Subsingleton (Σ b, Fin ((Pi.single a 1 : α → ℕ) b)) := by
+    refine Fintype.card_le_one_iff_subsingleton.1 ?_
+    simp [Finset.sum_pi_single']
+  let _ : Unique (Σ b, Fin ((Pi.single a 1 : α → ℕ) b)) :=
+    ⟨⟨p⟩, fun q ↦ Subsingleton.elim q p⟩
+  have h1 := measurePreserving_piUnique
+    fun q : Σ b, Fin ((Pi.single a 1 : α → ℕ) b) ↦ μ q.1
+  rw [h default] at h1
+  rw [designLaw_def]
+  -- `MeasurableEquiv.piUnique` is the evaluation at `default`, which is `p` by definition
+  exact h1
+
+/-- **One source.** The table of a design for one source is a sample of `n default` independent
+observations of the source, for any measure of the source. -/
+lemma measurePreserving_designLaw_unique [Unique α] (μ : α → Measure 𝓧) (n : α → ℕ) :
+    MeasurePreserving
+      (MeasurableEquiv.piCongrLeft (fun _ ↦ 𝓧) (Equiv.uniqueSigma fun a ↦ Fin (n a)))
+      (designLaw μ n) (Measure.pi fun _ : Fin (n default) ↦ μ default) := by
+  have h : ⇑(MeasurableEquiv.piCongrLeft (fun _ ↦ 𝓧) (Equiv.uniqueSigma fun a ↦ Fin (n a))) =
+      fun (x : (Σ a, Fin (n a)) → 𝓧) i ↦ x ((Equiv.uniqueSigma fun a ↦ Fin (n a)).symm i) := by
+    ext x i
+    rw [MeasurableEquiv.coe_piCongrLeft, Equiv.piCongrLeft_apply_eq_cast, cast_eq]
+  rw [designLaw_def, h]
+  -- by definition, `(Equiv.uniqueSigma _).symm i` is the entry `⟨default, i⟩`
+  exact measurePreserving_pi_comp_equiv (fun p : Σ a, Fin (n a) ↦ μ p.1)
+    (Equiv.uniqueSigma fun a ↦ Fin (n a)).symm
+
+/-- With one source, the null of the tables of a design under the instances of `Λ` is the null of
+the samples of `n default` observations of the laws of the source in `Λ`. -/
+lemma mapNull_designLaw_unique [Unique α] (Λ : Set (α → Measure 𝓧)) (n : α → ℕ) :
+    mapNull (MeasurableEquiv.piCongrLeft (fun _ ↦ 𝓧) (Equiv.uniqueSigma fun a ↦ Fin (n a)))
+      ((fun ν ↦ designLaw ν n) '' Λ) = sampleNull ((fun ν ↦ ν default) '' Λ) (n default) := by
+  rw [sampleNull_def, Set.image_image]
+  exact mapNull_image fun ν _ ↦ (measurePreserving_designLaw_unique ν n).map_eq
+
 end Table
+
+/-! ### Designs that observe some of the sources only -/
+
+section Comp
+
+variable {β : Type*} {f : β → α} {n : α → ℕ}
+
+/-- For an injective map `f : β → α` and a design `n` that observes only sources in the range of
+`f`, the entries of the table of `n` are the entries `⟨f b, i⟩`, each for one pair `⟨b, i⟩`. -/
+private lemma bijective_sigmaMap_id (hf : Function.Injective f)
+    (hn : ∀ a ∉ Set.range f, n a = 0) :
+    Function.Bijective (Sigma.map f fun _ ↦ id : (Σ b, Fin (n (f b))) → Σ a, Fin (n a)) := by
+  refine ⟨hf.sigma_map fun _ ↦ Function.injective_id, fun ⟨a, i⟩ ↦ ?_⟩
+  obtain ⟨b, rfl⟩ : a ∈ Set.range f := by
+    by_contra ha
+    exact (Fin.cast (hn a ha) i).elim0
+  exact ⟨⟨b, i⟩, rfl⟩
+
+/-- For an injective map `f : β → α` and a design `n` that observes only sources in the range of
+`f`, the table of `n` as a table of the design `b ↦ n (f b)` for the sources `b : β`: the
+observations of the source `b` are those of the source `f b`. -/
+noncomputable def designCompEquiv (hf : Function.Injective f)
+    (hn : ∀ a ∉ Set.range f, n a = 0) :
+    ((Σ a, Fin (n a)) → 𝓧) ≃ᵐ ((Σ b, Fin (n (f b))) → 𝓧) :=
+  (MeasurableEquiv.piCongrLeft (fun _ ↦ 𝓧)
+    (Equiv.ofBijective _ (bijective_sigmaMap_id hf hn))).symm
+
+/-- The entry `q` of the table for the sources `b : β` is an entry of the source `f q.1`. -/
+@[simp]
+lemma designCompEquiv_apply (hf : Function.Injective f) (hn : ∀ a ∉ Set.range f, n a = 0)
+    (y : (Σ a, Fin (n a)) → 𝓧) (q : Σ b, Fin (n (f b))) :
+    designCompEquiv (m𝓧 := m𝓧) hf hn y q = y ⟨f q.1, q.2⟩ :=
+  (rfl)
+
+/-- **Designs that observe some of the sources only.** The table of a design that observes only
+sources in the range of an injective map `f` has, for any measures of the sources, the law of a
+table for the sources `b : β` with the measures `μ (f b)`. -/
+lemma measurePreserving_designCompEquiv [Fintype α] [Fintype β] (μ : α → Measure 𝓧)
+    (hf : Function.Injective f) (hn : ∀ a ∉ Set.range f, n a = 0) :
+    MeasurePreserving (designCompEquiv (m𝓧 := m𝓧) hf hn) (designLaw μ n)
+      (designLaw (fun b ↦ μ (f b)) fun b ↦ n (f b)) := by
+  have h : ⇑(designCompEquiv (m𝓧 := m𝓧) hf hn) = fun y q ↦ y ⟨f q.1, q.2⟩ := by
+    ext y q
+    rw [designCompEquiv_apply]
+  rw [designLaw_def, designLaw_def, h]
+  simpa only [Equiv.ofBijective_apply, Sigma.map, id] using measurePreserving_pi_comp_equiv
+    (fun p : Σ a, Fin (n a) ↦ μ p.1) (Equiv.ofBijective _ (bijective_sigmaMap_id hf hn))
+
+/-- For a design `n` that observes only sources in the range of an injective map `f`, the null of
+the tables of `n` under the instances of `Λ` is, up to relabelling, the null of the tables for the
+sources `b : β` under the instances `b ↦ ν (f b)`, `ν ∈ Λ`. -/
+lemma mapNull_designCompEquiv [Fintype α] [Fintype β] (Λ : Set (α → Measure 𝓧))
+    (hf : Function.Injective f) (hn : ∀ a ∉ Set.range f, n a = 0) :
+    mapNull (designCompEquiv (m𝓧 := m𝓧) hf hn) ((fun ν ↦ designLaw ν n) '' Λ) =
+      (fun ν ↦ designLaw ν fun b ↦ n (f b)) '' ((fun ν b ↦ ν (f b)) '' Λ) := by
+  rw [Set.image_image]
+  exact mapNull_image fun ν _ ↦ (measurePreserving_designCompEquiv ν hf hn).map_eq
+
+end Comp
 
 /-! ### Blocks of observations -/
 

@@ -204,10 +204,8 @@ private def snocStates {n : ℕ} (p : Hist (𝓢 × ℕ) 𝓐 ℝ n × 𝓢) : F
 
 private lemma measurable_snocStates (n : ℕ) :
     Measurable (snocStates (𝓢 := 𝓢) (𝓐 := 𝓐) (n := n)) := by
-  refine Measurable.of_eval fun i ↦ ?_
-  induction i using Fin.lastCases with
-  | last => simpa [snocStates] using measurable_snd
-  | cast i => simp only [snocStates, Fin.snoc_castSucc]; fun_prop
+  unfold snocStates
+  fun_prop
 
 /-- The kernel of the reward and the next augmented state given the past and the action of round
 `n`, composed with the policy and restricted to the states at the step `k`, is the kernel of the

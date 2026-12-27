@@ -28,9 +28,11 @@ measure `π` on the measures of `𝓧` carried by the pointwise closure,
 nonemptiness, for a mixing measure of mass at most one.
 
 * **Mixtures are in the effective null.** The products of a member `R` of the pointwise closure
-  are in the effective null, by Fatou's lemma for sums: the masses of the points of the products
-  of members tend to those of the products of `R`. A measure below a mixture of them integrates an
-  e-variable to at most the mixture of the integrals, written as sums over the points.
+  are in the effective null, by Fatou's lemma: the mass `R s` of a set is at most the limit
+  inferior of the masses of `s` under a sequence of members, and this passes to the products
+  (`ProbabilityTheory.pi_mem_effectiveSet_sampleNull_of_measure_le_liminf`). A measure below a
+  mixture of them integrates an e-variable to at most the mixture of the integrals, written as sums
+  over the points.
 * **The effective null is made of mixtures.** With the counting measure as reference, the masses
   of the points of a member of the effective null lie in the closed solid convex hull of the masses
   of the points of the members of the `n`-sample null
@@ -85,21 +87,16 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} [Countable 𝓧] [Measura
 /-- **The products of the pointwise closure are in the effective null** [DS26, proof of Theorem
 4.14]. On a countable space with measurable singletons, for a null `S₁` of measures of mass at most
 one and a member `R` of the pointwise closure of `S₁`, the `n`-fold product of `R` is in the
-effective null of the `n`-sample null, for every `n`. -/ theorem
-pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
+effective null of the `n`-sample null, for every `n`. -/
+theorem pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
     (hR : R ∈ pointwiseClosure S₁) :
     (Measure.pi fun _ : Fin n ↦ R) ∈ effectiveSet (sampleNull S₁ n) := by
   have : IsFiniteMeasure R := isFiniteMeasure_of_mem_pointwiseClosure hS₁ ENNReal.one_ne_top hR
   obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
-  have hP (k : ℕ) : IsFiniteMeasure (P k) := ⟨(hS₁ _ (hPS k)).trans_lt ENNReal.one_lt_top⟩
-  refine mem_effectiveSet_iff.2 fun X hX ↦ ?_
-  -- the masses of the points of the products converge
-  have hpt (x : Fin n → 𝓧) : Tendsto (fun k ↦ (Measure.pi fun _ : Fin n ↦ P k) {x}) atTop
-      (𝓝 ((Measure.pi fun _ : Fin n ↦ R) {x})) :=
-    Measure.tendsto_pi_singleton x fun i ↦ hPR (x i)
-  refine (lintegral_le_liminf_of_tendsto_measure_singleton hpt X).trans ?_
-  exact liminf_le_of_frequently_le' (.of_forall fun k ↦
-    hX.lintegral_le_one (pi_mem_sampleNull (hPS k)))
+  refine pi_mem_effectiveSet_sampleNull_of_measure_le_liminf (fun P hP ↦ ?_) (.of_forall hPS)
+    (fun s _ ↦ measure_le_liminf_of_tendsto_measure_singleton hPR s) n
+  have : IsFiniteMeasure P := ⟨(hS₁ P hP).trans_lt ENNReal.one_lt_top⟩
+  infer_instance
 
 /-- **Mixtures of products of the pointwise closure are in the effective null**, one direction of
 [DS26, Theorem 4.14]. On a countable space with measurable singletons, let `S₁` be a null
