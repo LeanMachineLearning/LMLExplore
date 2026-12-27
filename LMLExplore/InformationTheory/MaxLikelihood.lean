@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
+public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
 public import Mathlib.MeasureTheory.Measure.MeasureSpaceDef
 import LMLExplore.Analysis.SpecialFunctions.Pow.Continuity
 

@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.InformationTheory.MaxLikelihood
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import LMLExplore.Data.EReal.Operations
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
