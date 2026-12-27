@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 public import Mathlib.MeasureTheory.Function.L1Space.Integrable
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.HasLaw
+import LeanMachineLearning.ForMathlib.Probability.ConditionalProbability
 import Mathlib.MeasureTheory.Measure.AEMeasurable
 
 /-!
@@ -27,6 +28,8 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
   is multiplied by a constant `c ∉ {0, ∞}`.
 * `ProbabilityTheory.restrict_absolutelyContinuous_cond`: the restriction of a measure to a set of
   finite measure is absolutely continuous with respect to the measure conditioned on that set.
+* `ProbabilityTheory.lintegral_cond_le_iff`: the mean of `f` given a set `s` of finite measure is at
+  most `c` if and only if `∫⁻ x in s, f x ∂μ ≤ c * μ s`.
 * `MeasureTheory.Integrable.cond`: a function integrable under a measure is integrable under that
   measure conditioned on any set.
 * `ProbabilityTheory.integral_condExp_cond`: under a measure conditioned on an `m`-measurable set, a
@@ -38,6 +41,8 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
 * `ProbabilityTheory.hasLaw_pi_cond_of_measure_inter_forall_mem`: if
   `P(F ∩ {∀ i, Z i ∈ B i}) = P(F) ∏ i, μ i (B i)` for all measurable boxes `B`, then `Z` has law
   `Measure.pi μ` under `P` conditioned on `F`.
+* `ProbabilityTheory.indepFun_of_forall_hasLaw_cond`: if `Y` has the same law under `P` conditioned
+  on every event of `X` of positive probability, then `X` and `Y` are independent.
 -/
 
 public section
@@ -92,6 +97,14 @@ lemma restrict_absolutelyContinuous_cond {μ : Measure Ω} {s : Set Ω} (hs : μ
   rw [cond]
   exact Measure.absolutelyContinuous_smul (ENNReal.inv_ne_zero.mpr hs)
 
+/-- The mean of `f` under `μ` conditioned on a set `s` of finite measure is at most `c` if and only
+if the integral of `f` over `s` is at most `c * μ s`. -/
+lemma lintegral_cond_le_iff {μ : Measure Ω} {s : Set Ω} (hs : μ s ≠ ∞) {f : Ω → ℝ≥0∞} {c : ℝ≥0∞} :
+    ∫⁻ ω, f ω ∂μ[|s] ≤ c ↔ ∫⁻ ω in s, f ω ∂μ ≤ c * μ s := by
+  rcases eq_or_ne (μ s) 0 with h0 | h0
+  · simp [h0, lintegral_cond, setLIntegral_measure_zero]
+  · rw [lintegral_cond, ENNReal.inv_mul_le_iff h0 hs, mul_comm]
+
 /-- Conditioning the image of `μ` by `f` on a measurable set `s` is the image by `f` of `μ`
 conditioned on the preimage `f ⁻¹' s`. -/
 lemma cond_map {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {μ : Measure Ω} {f : Ω → Ω'}
@@ -143,5 +156,20 @@ lemma hasLaw_pi_cond_of_measure_inter_forall_mem {ι : Type*} [Fintype ι] {𝓨
   rw [Measure.map_apply hZ (.univ_pi hB), cond_apply' (hZ (.univ_pi hB))]
   simp only [Set.preimage, Set.mem_univ_pi]
   rw [h B hB, ← mul_assoc, ENNReal.inv_mul_cancel hPF hPF_top, one_mul]
+
+/-- If a random variable `Y` has the law `ν` under a probability measure `P` conditioned on every
+event `X ⁻¹' s` of positive probability, with `s` a measurable set, then `X` and `Y` are
+independent. -/
+lemma indepFun_of_forall_hasLaw_cond {𝓧 𝓨 : Type*} [MeasurableSpace 𝓧] [MeasurableSpace 𝓨]
+    {P : Measure Ω} [IsProbabilityMeasure P] {X : Ω → 𝓧} {Y : Ω → 𝓨} {ν : Measure 𝓨}
+    (hX : Measurable X)
+    (h : ∀ s, MeasurableSet s → P (X ⁻¹' s) ≠ 0 → HasLaw Y ν P[|X ⁻¹' s]) : X ⟂ᵢ[P] Y := by
+  have hY : HasLaw Y ν P := by
+    simpa only [Set.preimage_univ, cond_univ] using h Set.univ .univ (by simp)
+  refine indepFun_iff_measure_inter_preimage_eq_mul.2 fun s t hs ht ↦ ?_
+  have h_eq {Q : Measure Ω} (hQ : HasLaw Y ν Q) : Q (Y ⁻¹' t) = ν t := hQ.measure_eq ht
+  rcases eq_or_ne (P (X ⁻¹' s)) 0 with h0 | h0
+  · rw [h0, zero_mul, measure_inter_null_of_null_left _ h0]
+  · rw [← cond_mul_eq_inter (hX hs), h_eq (h s hs h0), h_eq hY, mul_comm]
 
 end ProbabilityTheory

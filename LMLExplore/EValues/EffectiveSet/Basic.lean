@@ -13,6 +13,7 @@ public import LMLExplore.EValues.PVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
 
 /-!
 # The effective null
@@ -48,10 +49,14 @@ the same e-variables and the same effective null.
   `ProbabilityTheory.mem_effectiveSet_of_tendsto`: the effective null is closed under setwise
   convergence, along any filter, and more generally contains every measure `μ` with
   `μ s ≤ liminf (μs · s)` for every measurable `s`, for a net `μs` eventually in it.
+* `ProbabilityTheory.pi_mem_effectiveSet_sampleNull_of_measure_le_liminf`: along a countably
+  generated filter, for σ-finite measures, the `n`-fold product of such a `μ` for a family `μs`
+  eventually in `S` is in the effective null of the `n`-sample null of `S`.
 * `ProbabilityTheory.withDensity_mem_effectiveSet_of_le_liminf`: **Fatou's lemma for the
   effective null**: for any measure `μ`, a measure whose density with respect to `μ` is almost
   everywhere at most the limit inferior of the densities of members of the effective null is in
   the effective null.
+* `ProbabilityTheory.effectiveSet_empty`: the effective null of `∅` is `{0}`.
 * `ProbabilityTheory.absolutelyContinuousSet_of_mem_effectiveSet`: every member of the effective
   null is absolutely continuous with respect to `S`
   (`MeasureTheory.Measure.AbsolutelyContinuousSet`).
@@ -73,6 +78,9 @@ the same e-variables and the same effective null.
   No measurable singletons are needed.
 * `ProbabilityTheory.exists_isEVar_le_lt_lintegral_of_notMem_effectiveSet`: a measure outside the
   effective null of `S` is detected by a bounded e-variable.
+* `ProbabilityTheory.mem_effectiveSet_iff_forall_le_natCast`: a measure is in the effective null of
+  `S` exactly when the e-variables for `S` bounded by integers have expectation at most `1` under
+  it.
 * `ProbabilityTheory.isTest_effectiveSet_iff`: the tests of level `α` for the effective null of
   `S` are the tests of level `α` for `S`.
 * `ProbabilityTheory.exists_powered_test_iff`: a measure `Q` admits, for some `α ∈ (0, 1)`, a
@@ -90,6 +98,10 @@ The direction of `maxEPower_eq_zero_iff_mem_effectiveSet` from the vanishing to 
 stated, in its contrapositive form and with another proof, in
 `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`; the proof here goes through the reverse information projection.
+
+`ProbabilityTheory.pi_mem_effectiveSet_sampleNull_of_measure_le_liminf` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/SaturationLimit.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 `ProbabilityTheory.comp_mem_effectiveSet_image` is adapted from
 `Grunwald2024Safe/ForLMLExplore/EValues/EffectiveSet/BayesMixture.lean` in the paper project
@@ -125,6 +137,11 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {S T : Set (Measure Ω)} {μ ν
 theorem effectiveSet_mono (hST : S ⊆ T) : effectiveSet S ⊆ effectiveSet T := by
   rw [effectiveSet_eq_polarNull, effectiveSet_eq_polarNull]
   exact polarNull_anti fun _ hX ↦ hX.anti_set hST
+
+/-- The measure `0` is in the effective null of every null. -/
+@[simp]
+theorem zero_mem_effectiveSet (S : Set (Measure Ω)) : (0 : Measure Ω) ∈ effectiveSet S :=
+  mem_effectiveSet_iff.2 fun X _ ↦ by simp
 
 /-- The effective null contains every mixture `κ ∘ₘ π` over a measure `π` of mass at most `1` of
 a kernel `κ` whose values are `π`-almost surely in the effective null. With
@@ -211,6 +228,30 @@ theorem mem_effectiveSet_of_tendsto {ι : Type*} {l : Filter ι} [l.NeBot] {μs 
   rw [effectiveSet_eq_polarNull] at hμs ⊢
   exact mem_polarNull_of_tendsto hμs h
 
+/-- **Products of a lower setwise limit are in the effective null of a sample.** Let `P i` be
+eventually in a null `S` of σ-finite measures along a countably generated filter, and let `R` be a
+σ-finite measure with `R s ≤ liminf (P i s)` for every measurable set `s`. Then the `n`-fold product
+of `R` is in the effective null of the `n`-sample null `sampleNull S n`, for every `n`. -/
+theorem pi_mem_effectiveSet_sampleNull_of_measure_le_liminf {ι : Type*} {l : Filter ι} [l.NeBot]
+    [l.IsCountablyGenerated] {R : Measure Ω} [SigmaFinite R] {P : ι → Measure Ω}
+    (hS : ∀ P ∈ S, SigmaFinite P) (hP : ∀ᶠ i in l, P i ∈ S)
+    (h : ∀ s, MeasurableSet s → R s ≤ liminf (fun i ↦ P i s) l) (n : ℕ) :
+    (Measure.pi fun _ : Fin n ↦ R) ∈ effectiveSet (sampleNull S n) := by
+  -- replace the measures outside the null by a member of the null
+  obtain ⟨P', hP'S, hP'P⟩ : ∃ P' : ι → Measure Ω, (∀ i, P' i ∈ S) ∧ P' =ᶠ[l] P := by
+    classical
+    obtain ⟨i₀, hi₀⟩ := hP.exists
+    refine ⟨fun i ↦ if P i ∈ S then P i else P i₀, fun i ↦ ?_, hP.mono fun i hi ↦ ite_eq_left hi⟩
+    dsimp only
+    split_ifs with hi
+    exacts [hi, hi₀]
+  have (i : ι) : SigmaFinite (P' i) := hS _ (hP'S i)
+  have hRP' (s : Set Ω) (hs : MeasurableSet s) : R s ≤ liminf (fun i ↦ P' i s) l :=
+    (h s hs).trans_eq (liminf_congr (hP'P.symm.mono fun i hi ↦ by rw [hi]))
+  exact mem_effectiveSet_of_measure_le_liminf (l := l) (μs := fun i ↦ Measure.pi fun _ ↦ P' i)
+    (.of_forall fun i ↦ subset_effectiveSet (pi_mem_sampleNull (hP'S i)))
+    fun s hs ↦ measure_pi_le_liminf_measure_pi (fun _ ↦ hRP') hs
+
 /-- A measurable set that is null for every member of `S` is null for every member of the
 effective null of `S`. -/
 theorem measure_eq_zero_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {s : Set Ω}
@@ -222,6 +263,14 @@ theorem measure_eq_zero_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {s : S
     by_cases hω : ω ∈ s <;> simp [hω]
   by_contra h_ne
   simp [ENNReal.top_mul h_ne] at h
+
+/-- The effective null of the empty null contains only the measure `0`: every measurable function,
+`∞` included, is an e-variable for the empty null. -/
+@[simp]
+theorem effectiveSet_empty : effectiveSet (∅ : Set (Measure Ω)) = {0} :=
+  Subset.antisymm (fun _ hμ ↦ Measure.measure_univ_eq_zero.1
+      (measure_eq_zero_of_mem_effectiveSet hμ .univ (by simp)))
+    (singleton_subset_iff.2 (zero_mem_effectiveSet ∅))
 
 /-- Every member of the effective null of `S` is absolutely continuous with respect to `S`. -/
 theorem absolutelyContinuousSet_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) :
@@ -247,6 +296,17 @@ theorem lintegral_le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {φ : Ω 
     exact (h P hP).trans le_self_add⟩
   have h_le := hμ _ hY
   rwa [lintegral_div_const _ hd0, ENNReal.div_le_iff hd0 hd_top, one_mul] at h_le
+
+/-- For a density `c ≤ a` with respect to a member `μ` of the effective null, every e-variable has
+mean at most `a` under `μ.withDensity c`. -/
+theorem lintegral_withDensity_le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {X : Ω → ℝ≥0∞}
+    (hX : IsEVar X S) {c : Ω → ℝ≥0∞} {a : ℝ≥0∞} (hca : ∀ᵐ ω ∂μ, c ω ≤ a) :
+    ∫⁻ ω, X ω ∂μ.withDensity c ≤ a :=
+  calc ∫⁻ ω, X ω ∂μ.withDensity c
+      ≤ ∫⁻ ω, X ω ∂a • μ :=
+        lintegral_mono' ((withDensity_mono hca).trans_eq (withDensity_const a)) le_rfl
+    _ = a * ∫⁻ ω, X ω ∂μ := lintegral_smul_measure _ _
+    _ ≤ a := mul_le_of_le_one_right' (hμ X hX)
 
 /-- **Events under the effective null** (one inequality of [RR26, Lemma 3.8]). Every member of the
 effective null of `S` gives a measurable set at most the supremum of its measures under the
@@ -314,6 +374,16 @@ theorem exists_isEVar_le_lt_lintegral_of_notMem_effectiveSet (hQ : Q ∉ effecti
   refine ⟨_, max N 2, le_max_right _ _, hX.min_const (max N 2 : ℕ),
     fun _ ↦ min_le_right _ _, hN.trans_le (lintegral_mono fun ω ↦ ?_)⟩
   exact min_le_min_left _ (Nat.cast_le.mpr (le_max_left N 2))
+
+/-- A measure is in the effective null of `S` exactly when every e-variable for `S` bounded by an
+integer has expectation at most `1` under it. -/
+theorem mem_effectiveSet_iff_forall_le_natCast :
+    μ ∈ effectiveSet S ↔
+      ∀ (X : Ω → ℝ≥0∞) (N : ℕ), IsEVar X S → (∀ ω, X ω ≤ N) → ∫⁻ ω, X ω ∂μ ≤ 1 := by
+  refine ⟨fun hμ X _ hX _ ↦ mem_effectiveSet_iff.1 hμ X hX, fun h ↦ ?_⟩
+  by_contra hμ
+  obtain ⟨X, N, -, hX, hXN, hlt⟩ := exists_isEVar_le_lt_lintegral_of_notMem_effectiveSet hμ
+  exact hlt.not_ge (h X N hX hXN)
 
 /-- The tests of level `α` for the effective null of `S` are the tests of level `α` for `S`: a
 test for `S` keeps its level under every member of the effective null. This is the form for tests

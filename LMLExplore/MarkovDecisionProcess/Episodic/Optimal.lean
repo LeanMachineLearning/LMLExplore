@@ -322,8 +322,9 @@ theorem runReturn_augmented_le_integral_optValue (hM : M.RewardsIn (Set.Icc (-C)
     {μ : Measure (𝓢 × ℕ)} [IsProbabilityMeasure μ] (hμ : ∀ᵐ p ∂μ, p.2 = h)
     (alg : Algorithm (𝓢 × ℕ) 𝓐 ℝ) :
     M.augmented.runReturn 1 (H - h) 0 alg μ ≤ ∫ p, M.optValue H h p.1 ∂μ := by
-  refine (MDP.runReturn_le_integral_bellman_iterate hM.ae_abs_augmented_R_le measurable_zero
-    (B := 0) (by simp) alg).trans_eq (integral_congr_ae (hμ.mono ?_))
+  refine (MDP.runReturn_le_integral_bellman_iterate hM.ae_abs_augmented_R_le
+    (MDP.measurable_bellman_iterate measurable_zero) (B := 0) (by simp) alg).trans_eq
+    (integral_congr_ae (hμ.mono ?_))
   rintro ⟨s, _⟩ rfl
   exact (optValue_eq_bellman_iterate_augmented M H _ s).symm
 
