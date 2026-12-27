@@ -17,9 +17,11 @@ import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
 import LMLExplore.Analysis.Convex.Cone.Dual
 import LMLExplore.Analysis.Convex.Simplex
 import LMLExplore.Basic.ENNReal.BigOperators
+import LMLExplore.LinearAlgebra.FiniteDimensional.Lemmas
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import Mathlib.Algebra.BigOperators.Finsupp.Basic
+import Mathlib.MeasureTheory.Function.LpSpace.ContinuousFunctions
 import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
 import Mathlib.MeasureTheory.Measure.Prokhorov
 import Mathlib.Topology.Algebra.Module.FiniteDimension
@@ -94,6 +96,11 @@ finitary bets.
   carried by a finite set is a finitary bet.
 * `ProbabilityTheory.exists_mem_finSuppConstraintLaws_of_mem_constraintNull`: with measurable
   singletons, a member of the null carried by a finite set is a law of `finSuppConstraintLaws G`.
+* `ProbabilityTheory.exists_mem_finSuppConstraintLaws_submodule_pos`,
+  `ProbabilityTheory.exists_mem_finSuppConstraintLaws_pos_of_sum_le_neg_one`: (C) holds for a vector
+  space `L` that restricts injectively to the support of a law `q'` of `finSuppConstraintLaws L`,
+  and for the constraints `ℓ + c • s t`, `ℓ ∈ L`, `c ≥ 0`, when moreover the `s t x` are bounded
+  above in `t` and there is a uniform Slater point.
 * `ProbabilityTheory.exists_le_one_add_of_mem_finitaryBets`: **domination from a compact box**
   [EVR26, Note 56, Theorem 2].
 * `ProbabilityTheory.exists_le_one_add_integral_of_mem_finitaryBets`: **normalized generators**,
@@ -107,6 +114,9 @@ finitary bets.
   `ProbabilityTheory.metrizableSpace_generatorParams`: the class is continuous in its parameters,
   which form a compact set, metrizable when `T` is, of measures of mass at most `1`
   [EVR26, Note 56, Theorem 4 (ii)].
+* `ProbabilityTheory.continuous_generatorMixture_right`: on a topological space `X`, for jointly
+  continuous generators and a continuous `ℓ`, the member `1 + ℓ + ∫ s t ∂ν` of the class is a
+  continuous function on `X`.
 * `ProbabilityTheory.exists_le_add_integral_of_forall_sum_mul_nonpos`: **domination by the cone of
   the normalized generators**: a real function with nonpositive means under the finitely supported
   laws of `L` and of the `s t` is at most `ℓ + ∫ s t ∂ν` for some `ℓ ∈ L` and `ν`.
@@ -355,6 +365,107 @@ theorem exists_mem_finSuppConstraintLaws_of_mem_constraintNull [MeasurableSingle
 
 end ConstraintNull
 
+/-! ### Points charged by the laws -/
+
+section Charged
+
+variable {T : Type*} {s : T → X → ℝ} {L : Submodule ℝ (X → ℝ)} {p q' : X →₀ ℝ}
+
+/-- If a vector space `L` of functions restricts injectively to the support of a law `q'` of
+`finSuppConstraintLaws L`, then every point is charged by a law of `finSuppConstraintLaws L`. -/
+theorem exists_mem_finSuppConstraintLaws_submodule_pos
+    (hq' : q' ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
+    (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) (x : X) :
+    ∃ r ∈ finSuppConstraintLaws (L : Set (X → ℝ)), 0 < r x := by
+  classical
+  by_cases hx : x ∈ q'.support
+  · exact ⟨q', hq', (hq'.1 x).lt_of_ne' (Finsupp.mem_support_iff.1 hx)⟩
+  have hpos (y : X) (hy : y ∈ q'.support) : 0 < q' y :=
+    (hq'.1 y).lt_of_ne' (Finsupp.mem_support_iff.1 hy)
+  obtain ⟨c, hc⟩ := Submodule.exists_forall_apply_eq_sum_mul hLq' x
+  -- the weights `1` at `x` and `M * q' y - c y ≥ 0` on the support of `q'`, for a large `M`
+  set M : ℝ := ∑ y ∈ q'.support, |c y| / q' y
+  have hM (y : X) (hy : y ∈ q'.support) : 0 ≤ M * q' y - c y := by
+    have h : |c y| / q' y ≤ M := Finset.single_le_sum (f := fun y ↦ |c y| / q' y)
+      (fun z hz ↦ div_nonneg (abs_nonneg _) (hpos z hz).le) hy
+    linarith [(div_le_iff₀ (hpos y hy)).1 h, le_abs_self (c y)]
+  let w : X → ℝ := fun y ↦ if y = x then 1 else M * q' y - c y
+  have hwx : w x = 1 := by simp [w]
+  have hw (y : X) (hy : y ∈ q'.support) : w y = M * q' y - c y := by
+    simp [w, ne_of_mem_of_not_mem hy hx]
+  have hw0 : ∀ y ∈ insert x q'.support, 0 ≤ w y :=
+    (Finset.forall_mem_insert _ _ _).2 ⟨by simp [hwx], fun y hy ↦ (hM y hy).trans_eq (hw y hy).symm⟩
+  set Z : ℝ := ∑ y ∈ insert x q'.support, w y
+  have hZ0 : 0 < Z := Finset.sum_pos' hw0 ⟨x, Finset.mem_insert_self _ _, by simp [hwx]⟩
+  obtain ⟨r, hr, hrw, -⟩ := exists_mem_finSuppConstraintLaws_of_sum (G := (L : Set (X → ℝ)))
+    (A := insert x q'.support) (w := fun y ↦ Z⁻¹ * w y)
+    (fun y hy ↦ mul_nonneg (inv_nonneg.2 hZ0.le) (hw0 y hy))
+    (by rw [← Finset.mul_sum, inv_mul_cancel₀ hZ0.ne']) fun ℓ hℓ ↦ by
+      -- the mean of `ℓ` is `ℓ x + M * 0 - ℓ x`
+      have h0 : ∑ y ∈ q'.support, q' y * ℓ y = 0 :=
+        sum_mul_eq_zero_of_mem_finSuppConstraintLaws hq' hℓ (L.neg_mem hℓ)
+      have h1 : ∑ y ∈ q'.support, w y * ℓ y = -ℓ x := by
+        rw [Finset.sum_congr rfl fun y hy ↦ by rw [hw y hy], hc ℓ hℓ]
+        simp only [sub_mul, Finset.sum_sub_distrib, mul_assoc, ← Finset.mul_sum, h0, mul_comm (c _)]
+        ring
+      simp only [mul_assoc, ← Finset.mul_sum, Finset.sum_insert hx, hwx, h1]
+      simp
+  refine ⟨r, hr, ?_⟩
+  rw [hrw x (Finset.mem_insert_self _ _)]
+  simpa [hwx] using hZ0
+
+/-- **Every point is charged by a law under a uniform Slater condition.** Let every constraint of
+`G` be `ℓ + c • s t`, for some `ℓ` in a vector space `L` of functions, `c ≥ 0` and `t`, with
+`t ↦ s t x` bounded above for every `x`. Let `p` and `q'` be laws of `finSuppConstraintLaws L`, with
+`∑ x, p x * s t x ≤ -1` for every `t` and `L` restricting injectively to the support of `q'`. Then
+every point is charged by a law of `finSuppConstraintLaws G`. -/
+theorem exists_mem_finSuppConstraintLaws_pos_of_sum_le_neg_one
+    (hs : ∀ x, BddAbove (range fun t ↦ s t x))
+    (hG : ∀ g ∈ G, ∃ ℓ ∈ L, ∃ (c : ℝ≥0) (t : T), g = ℓ + c • s t)
+    (hp : p ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
+    (hps : ∀ t, (p.sum fun x a ↦ a * s t x) ≤ -1)
+    (hq' : q' ∈ finSuppConstraintLaws (L : Set (X → ℝ)))
+    (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) (x : X) :
+    ∃ q ∈ finSuppConstraintLaws G, 0 < q x := by
+  obtain ⟨r, hr, hrx⟩ := exists_mem_finSuppConstraintLaws_submodule_pos hq' hLq' x
+  obtain ⟨hp0, hp1, -⟩ := mem_finSuppConstraintLaws_iff.1 hp
+  obtain ⟨hr0, hr1, -⟩ := mem_finSuppConstraintLaws_iff.1 hr
+  -- the means of the `s t` under `r` are at most some `C ≥ 0`
+  choose B hB using hs
+  set C : ℝ := max (r.sum fun y a ↦ a * B y) 0
+  have hC0 : 0 ≤ C := le_max_right _ _
+  have hC (t : T) : (r.sum fun y a ↦ a * s t y) ≤ C :=
+    (Finset.sum_le_sum fun y _ ↦ mul_le_mul_of_nonneg_left (hB y (mem_range_self t))
+      (hr0 y)).trans (le_max_left _ _)
+  -- so they are nonpositive under `(1 + C)⁻¹ * (C * p + r)`
+  have hsum (F : X → ℝ) : (((1 + C)⁻¹ • (C • p + r)).sum fun y a ↦ a * F y) =
+      (1 + C)⁻¹ * (C * (p.sum fun y a ↦ a * F y) + r.sum fun y a ↦ a * F y) := by
+    simp only [← Finsupp.linearCombination_apply, ← smul_eq_mul, map_smul, map_add]
+  refine ⟨(1 + C)⁻¹ • (C • p + r), mem_finSuppConstraintLaws_iff.2 ⟨fun y ↦ ?_, ?_, ?_⟩, ?_⟩
+  · simp only [Finsupp.smul_apply, Finsupp.add_apply, smul_eq_mul]
+    exact mul_nonneg (by positivity) (add_nonneg (mul_nonneg hC0 (hp0 y)) (hr0 y))
+  · have h := hsum fun _ ↦ 1
+    simp only [mul_one, hp1, hr1] at h
+    rw [h]
+    field_simp
+    ring
+  · intro g hg
+    obtain ⟨ℓ, hℓ, c, t, rfl⟩ := hG g hg
+    have hmean {q : X →₀ ℝ} (hq : q ∈ finSuppConstraintLaws (L : Set (X → ℝ))) :
+        (q.sum fun y a ↦ a * (ℓ + c • s t) y) = c * q.sum fun y a ↦ a * s t y := by
+      have h0 := sum_mul_eq_zero_of_mem_finSuppConstraintLaws hq hℓ (L.neg_mem hℓ)
+      simp only [Pi.add_apply, Pi.smul_apply, NNReal.smul_def, smul_eq_mul, mul_add,
+        Finsupp.sum_add, h0, zero_add, Finsupp.mul_sum, mul_left_comm]
+    rw [hsum, hmean hp, hmean hr]
+    refine mul_nonpos_of_nonneg_of_nonpos (by positivity) ?_
+    have h1 : C * (p.sum fun y a ↦ a * s t y) + (r.sum fun y a ↦ a * s t y) ≤ 0 := by
+      nlinarith [hps t, hC t]
+    nlinarith [mul_nonpos_of_nonneg_of_nonpos c.coe_nonneg h1]
+  · simp only [Finsupp.smul_apply, Finsupp.add_apply, smul_eq_mul]
+    exact mul_pos (by positivity) (add_pos_of_nonneg_of_pos (mul_nonneg hC0 (hp0 x)) hrx)
+
+end Charged
+
 /-! ### Domination from a compact box -/
 
 section Box
@@ -535,6 +646,20 @@ theorem continuous_generatorMixture (hs : ∀ x, Continuous fun t ↦ s t x) :
   exact (continuous_const.add ((continuous_apply x).comp continuous_fst)).add
     ((continuous_apply x).comp ((continuous_integralVec hs).comp continuous_snd))
 
+/-- **The members of the class are continuous functions.** If `X` is a topological space,
+`(t, x) ↦ s t x` is jointly continuous and `ℓ` is continuous, then `1 + ℓ + ∫ s t ∂ν` is
+continuous, for every finite measure `ν` on the compact space `T`. -/
+theorem continuous_generatorMixture_right [TopologicalSpace X]
+    (hs : Continuous (Function.uncurry s)) {ℓ : X → ℝ} (hℓ : Continuous ℓ) (ν : FiniteMeasure T) :
+    Continuous (generatorMixture s ℓ ν) := by
+  -- `x ↦ s · x` is continuous into `C(T, ℝ)`, on which the integral is continuous
+  let F : C(X, C(T, ℝ)) := ContinuousMap.curry ⟨fun p ↦ s p.2 p.1, hs.comp continuous_swap⟩
+  have hF : Continuous fun x ↦ ∫ t, s t x ∂(ν : Measure T) := by
+    refine (continuous_integral.comp
+      ((ContinuousMap.toLp 1 (ν : Measure T) ℝ).continuous.comp F.continuous)).congr fun x ↦ ?_
+    exact integral_congr_ae (ContinuousMap.coeFn_toLp (𝕜 := ℝ) (ν : Measure T) (F x))
+  exact ((continuous_const.add hℓ).add hF).congr fun x ↦ (generatorMixture_apply ℓ ν x).symm
+
 /-- The parameters of the class of the normalized generators form a closed set. -/
 theorem isClosed_generatorParams (hs : ∀ x, Continuous fun t ↦ s t x) :
     IsClosed (generatorParams L s) := by
@@ -583,11 +708,10 @@ a closed embedding of `L`, which is then finite-dimensional. -/
 private lemma isClosedEmbedding_supportRestrict
     (hLq' : ∀ ℓ ∈ L, (∀ x ∈ q'.support, ℓ x = 0) → ℓ = 0) :
     IsClosedEmbedding (supportRestrict L q') := by
-  have hker : LinearMap.ker (supportRestrict L q') = ⊥ := LinearMap.ker_eq_bot'.2 fun ℓ hℓ ↦
-    Subtype.ext <| hLq' ℓ ℓ.property fun x hx ↦ congrFun hℓ ⟨x, hx⟩
-  -- `L` injects into the functions on a finite set
-  have : FiniteDimensional ℝ L := .of_injective _ (LinearMap.ker_eq_bot.1 hker)
-  exact LinearMap.isClosedEmbedding_of_injective hker
+  have := Submodule.finiteDimensional_of_forall_eq_zero q'.support.finite_toSet hLq'
+  -- `supportRestrict L q'` is by definition the restriction in the lemma on the kernel
+  exact LinearMap.isClosedEmbedding_of_injective
+    (Submodule.ker_funLeft_coe_comp_subtype_eq_bot (A := {x | x ∈ q'.support}) hLq')
 
 /-- The parameters with a compensator in given intervals on the support of `q'` and a measure of
 mass at most `1` form a compact set, when `L` restricts injectively to the support of `q'`. -/

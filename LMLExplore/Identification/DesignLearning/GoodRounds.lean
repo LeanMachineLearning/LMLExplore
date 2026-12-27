@@ -188,7 +188,7 @@ namespace Learning.IsAlgEnvSeq
 
 variable {α Θ 𝓨 ℐ : Type*} [Fintype α] [MeasurableSpace α] [MeasurableSingletonClass α]
   {m𝓨 : MeasurableSpace 𝓨} [Nonempty 𝓨] {S : ℕ → α → ℕ} {c : ℕ → ℕ}
-  {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ} {hg : ∀ e, Measurable (g e)} {a₀ : α}
+  {g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ} (hg : ∀ e, Measurable (g e)) {a₀ : α}
   {task : IdentTask α Θ ℐ 𝓨} {θ : Θ} {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
   [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
 
@@ -262,7 +262,8 @@ a run of the sampling rule against the laws of the arms at `θ`, the estimate of
 `e` with `|g e| ≤ C` in round `t` is more than `η ≥ 0` away from its value at `θ` with probability
 at most `2 exp (-t² η² / (2 C²))`. -/
 theorem measure_lt_abs_estimate_sub_le
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     {t e : ℕ} (he : e ∈ admittedSet S c t) {C : ℝ} (hC : ∀ x, |g e x| ≤ C) {η : ℝ} (hη : 0 ≤ η) :
     P {ω | η < |estimate S g t e (fun k ↦ Y k ω) - task.expertValue (S e) (g e) θ|} ≤
       ENNReal.ofReal (2 * Real.exp (-(t ^ 2 * η ^ 2) / (2 * C ^ 2))) := by
@@ -314,7 +315,8 @@ expert, let `e` be an expert with `|g e| ≤ C`. The probability that `e` is sel
 that the sum of its values on its first `k` exploitation blocks is below its mean at `θ` by more
 than `x ≥ 0` for some `k` is at most the probability that `e` is selected times
 `exp (-x² / (2 * 2 ^ t * C²))`. -/ theorem measure_sel_eq_and_exploitSum_lt_le
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     {t e : ℕ} (ht : (admittedSet S c t).Nonempty) {C : ℝ} (hC : ∀ x, |g e x| ≤ C) {x : ℝ}
     (hx : 0 ≤ x) :
     P {ω | sel S c g t (fun k ↦ Y k ω) = e ∧ ∃ k ≤ exploitCount S t e,
@@ -367,7 +369,8 @@ than `x ≥ 0` for some `k` is at most the probability that `e` is selected time
 every expert, the estimate of some admitted expert in round `t` is more than `η ≥ 0` away from its
 value at `θ` with probability at most `2 (log₂ t + 1) exp (-t² η² / (2 log₂² t))`. -/
 private lemma measure_biUnion_lt_abs_estimate_sub_le
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     (hc : ∀ e y, |g e y| ≤ c e) {η : ℝ} (hη : 0 ≤ η) (t : ℕ) :
     P (⋃ e ∈ admittedSet S c t,
         {ω | η < |estimate S g t e (fun k ↦ Y k ω) - task.expertValue (S e) (g e) θ|}) ≤
@@ -383,7 +386,7 @@ private lemma measure_biUnion_lt_abs_estimate_sub_le
         P {ω | η < |estimate S g t e (fun k ↦ Y k ω) - task.expertValue (S e) (g e) θ|} :=
       measure_biUnion_finset_le _ _
   _ ≤ ∑ _e ∈ admittedSet S c t, ENNReal.ofReal (2 * b) := sum_le_sum fun e he ↦
-      h.measure_lt_abs_estimate_sub_le he (abs_le_log_of_mem_admittedSet (hc e) he) hη
+      h.measure_lt_abs_estimate_sub_le hg he (abs_le_log_of_mem_admittedSet (hc e) he) hη
   _ = #(admittedSet S c t) * ENNReal.ofReal (2 * b) := by rw [sum_const, nsmul_eq_mul]
   _ ≤ ENNReal.ofReal (Nat.log 2 t + 1) * ENNReal.ofReal (2 * b) := by gcongr
   _ = ENNReal.ofReal (2 * (Nat.log 2 t + 1) * b) := by
@@ -395,7 +398,8 @@ every expert, in a round `t` with an admitted expert, some sum of the values of 
 on its first exploitation blocks is below its mean at `θ` by more than `η 2 ^ t`, for `η ≥ 0`, with
 probability at most `exp (-η² 2 ^ t / (2 log₂² t))`. -/
 private lemma measure_biUnion_exploitSum_lt_le
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     (hc : ∀ e y, |g e y| ≤ c e) {η : ℝ} (hη : 0 ≤ η) {t : ℕ} (ht : (admittedSet S c t).Nonempty) :
     P (⋃ e ∈ admittedSet S c t, {ω | sel S c g t (fun k ↦ Y k ω) = e ∧ ∃ k ≤ exploitCount S t e,
         exploitSum S c g t k (fun k ↦ Y k ω) <
@@ -411,7 +415,7 @@ private lemma measure_biUnion_exploitSum_lt_le
         ∃ k ≤ exploitCount S t e, exploitSum S c g t k (fun k ↦ Y k ω) <
           k * (∑ a, S e a : ℕ) * task.expertValue (S e) (g e) θ - η * 2 ^ t}
   _ ≤ ∑ e ∈ admittedSet S c t, P {ω | sel S c g t (fun k ↦ Y k ω) = e} * ENNReal.ofReal b := by
-      refine sum_le_sum fun e he ↦ (h.measure_sel_eq_and_exploitSum_lt_le ht
+      refine sum_le_sum fun e he ↦ (h.measure_sel_eq_and_exploitSum_lt_le hg ht
         (abs_le_log_of_mem_admittedSet (hc e) he) (by positivity)).trans_eq ?_
       congr 3
       field_simp
@@ -425,7 +429,8 @@ run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c
 round `t` is bad for the tolerance `η ≥ 0` with probability at most
 `2 (log₂ t + 1) exp (-t² η² / (2 log₂² t)) + exp (-η² 2 ^ t / (2 log₂² t))`. -/
 theorem measure_not_isGoodRound_le
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     (hc : ∀ e y, |g e y| ≤ c e) {η : ℝ} (hη : 0 ≤ η) (t : ℕ) :
     P {ω | ¬ IsGoodRound S c g task θ η t fun k ↦ Y k ω} ≤ ENNReal.ofReal
       (2 * (Nat.log 2 t + 1) * Real.exp (-(t ^ 2 * η ^ 2) / (2 * (Nat.log 2 t : ℝ) ^ 2)) +
@@ -438,8 +443,8 @@ theorem measure_not_isGoodRound_le
   rw [ENNReal.ofReal_add (by positivity) (by positivity)]
   -- a bad round has a bad estimate or a bad exploitation
   refine (measure_mono fun ω hω ↦ ?_).trans ((measure_union_le _ _).trans (add_le_add
-    (h.measure_biUnion_lt_abs_estimate_sub_le hc hη t)
-    (h.measure_biUnion_exploitSum_lt_le hc hη hA)))
+    (h.measure_biUnion_lt_abs_estimate_sub_le hg hc hη t)
+    (h.measure_biUnion_exploitSum_lt_le hg hc hη hA)))
   rw [Set.mem_ofPred_eq] at hω
   by_contra hω'
   simp only [Set.mem_union, Set.mem_iUnion, Set.mem_ofPred_eq, exists_prop, not_or, not_exists,
@@ -450,13 +455,14 @@ theorem measure_not_isGoodRound_le
 6.10]. Along a run of the sampling rule against the laws of the arms at `θ`, with `|g e| ≤ c e` for
 every expert, `∑ t, P(round t is bad) * roundStart (2 t + 2) < ∞` for every tolerance `η > 0`. -/
 theorem tsum_measure_not_isGoodRound_mul_roundStart_ne_top
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     (hc : ∀ e y, |g e y| ≤ c e) {η : ℝ} (hη : 0 < η) :
     ∑' t, P {ω | ¬ IsGoodRound S c g task θ η t fun k ↦ Y k ω} * roundStart (2 * t + 2) ≠ ∞ := by
   refine ne_top_of_le_ne_top (summable_bound_mul_roundStart hη).tsum_ofReal_ne_top
     (tsum_le_tsum fun t ↦ ?_)
   rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_natCast]
   gcongr
-  exact h.measure_not_isGoodRound_le hc hη.le t
+  exact h.measure_not_isGoodRound_le hg hc hη.le t
 
 end Learning.IsAlgEnvSeq

@@ -9,6 +9,7 @@ public import LMLExplore.EValues.Admissible
 public import LMLExplore.EValues.Numeraire
 public import Mathlib.Probability.Distributions.Poisson.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.Probability.Distributions.Poisson
 
 /-!
@@ -324,9 +325,7 @@ theorem isAdmissibleEVar_indicator_odd_poissonMeasure :
 private lemma exists_odd_gt_measure_singleton_lt (Q : Measure ℕ) [IsFiniteMeasure Q] {k₀ : ℕ}
     (hk₀ : Q {k₀} ≠ 0) : ∃ k₁, Odd k₁ ∧ k₀ < k₁ ∧ Q {k₁} < Q {k₀} := by
   have h_sum : ∑' k, Q {k} ≠ ∞ := by
-    have h := lintegral_countable' (μ := Q) (fun _ ↦ (1 : ℝ≥0∞))
-    simp only [one_mul, lintegral_const] at h
-    rw [← h]
+    rw [Measure.tsum_measure_singleton]
     exact measure_ne_top Q _
   obtain ⟨N, hN⟩ := eventually_atTop.1 ((ENNReal.tendsto_atTop_zero_of_tsum_ne_top h_sum).eventually
     (gt_mem_nhds (pos_iff_ne_zero.2 hk₀)))

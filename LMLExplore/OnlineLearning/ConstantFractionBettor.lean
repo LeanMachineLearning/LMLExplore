@@ -192,18 +192,14 @@ theorem mul_exp_sq_div_sub_sum_le_wealth (hε : 0 ≤ ε) (ha : 0 < a) (hc : ∀
     field_simp
     ring
   -- each factor `1 + β t c t` is at least `1 / 2`, and its logarithm at least `β t c t - β t ^ 2`
-  have hbc (t : ℕ) (ht : t < n) : |β t * c t| ≤ 1 / 2 := by
+  have hbc (t : ℕ) (ht : t < n) : |β t * c t| ≤ |β t| := by
     rw [abs_mul]
-    nlinarith [hβ t ht.le, hc t ht, abs_nonneg (β t), abs_nonneg (c t)]
+    exact mul_le_of_le_one_right (abs_nonneg _) (hc t ht)
   have hlog (t : ℕ) (ht : t < n) : β t * c t - β t ^ 2 ≤ log (1 + β t * c t) := by
-    have hc2 : (β t * c t) ^ 2 ≤ β t ^ 2 := by
-      rw [mul_pow]
-      nlinarith [mul_le_mul_of_nonneg_left ((sq_le_one_iff_abs_le_one _).2 (hc t ht))
-        (sq_nonneg (β t))]
-    linarith [Real.sub_sq_le_log_one_add (by linarith [(abs_le.1 (hbc t ht)).1] :
-      -1 / 2 ≤ β t * c t)]
+    rw [← sq_abs (β t)]
+    exact sub_sq_le_log_one_add_of_abs_le (hbc t ht) (hβ t ht.le)
   have hpos (t : ℕ) (ht : t < n) : 0 < 1 + β t * c t := by
-    linarith [(abs_le.1 (hbc t ht)).1]
+    linarith [(abs_le.1 (hbc t ht)).1, hβ t ht.le]
   -- `∑ t < n, β t ^ 2 ≤ ∑ t < n, β (t + 1) ^ 2`, since `β 0 = 0`
   have hshift : ∑ t ∈ range n, β t ^ 2 ≤ ∑ t ∈ range n, β (t + 1) ^ 2 := by
     have h := sum_range_succ' (fun t ↦ β t ^ 2) n

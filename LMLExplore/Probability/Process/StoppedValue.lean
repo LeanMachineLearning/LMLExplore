@@ -51,6 +51,9 @@ occur, where it is infinite [RRLK, Lemma 2]. This event is contained in the unio
   everywhere.
 * `MeasureTheory.stoppedValue_congr`: the value of a process at a random time at `ω` depends only
   on the time at `ω`.
+* `MeasureTheory.aemeasurable_stoppedValue_of_countable`: in countable time, the value of a process
+  of almost everywhere measurable functions at an almost everywhere measurable random time is almost
+  everywhere measurable.
 * `MeasureTheory.stoppedValueLimsup_natCast`: at the cast of a random time with values in `ℕ` it
   reads the process at that time.
 * `MeasureTheory.stoppedValueLimsup_of_forall_ne_top`: at a random time that is finite
@@ -148,6 +151,19 @@ theorem stoppedValue_add_one (u : ℕ → Ω → β) (h : ∀ ω, τ ω ≠ ⊤)
     stoppedValue (fun n ↦ u (n + 1)) τ = stoppedValue u (fun ω ↦ τ ω + 1) := by
   obtain ⟨τ, rfl⟩ := WithTop.exists_eq_natCast_of_forall_ne_top h
   simp only [← Nat.cast_add_one, stoppedValue_natCast]
+
+/-- In countable time, the value of a process of almost everywhere measurable functions at an almost
+everywhere measurable random time is almost everywhere measurable. This is the counterpart of Tau
+Ceti's `measurable_stoppedValue_of_countable`. -/
+theorem aemeasurable_stoppedValue_of_countable {ι : Type*} [Nonempty ι] [Countable ι]
+    [MeasurableSpace (WithTop ι)] [MeasurableSingletonClass (WithTop ι)] {mΩ : MeasurableSpace Ω}
+    [MeasurableSpace β] {μ : Measure Ω} {u : ι → Ω → β} {τ : Ω → WithTop ι}
+    (hu : ∀ i, AEMeasurable (u i) μ) (hτ : AEMeasurable τ μ) :
+    AEMeasurable (stoppedValue u τ) μ := by
+  refine ⟨stoppedValue (fun i ↦ (hu i).mk (u i)) (hτ.mk τ),
+    measurable_stoppedValue_of_countable (fun i ↦ (hu i).measurable_mk) hτ.measurable_mk, ?_⟩
+  filter_upwards [ae_all_iff.2 fun i ↦ (hu i).ae_eq_mk, hτ.ae_eq_mk] with ω huω hτω
+  rw [stoppedValue_congr hτω, stoppedValue, stoppedValue, huω]
 
 section ConditionallyCompleteLattice
 
