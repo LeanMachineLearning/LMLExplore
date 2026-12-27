@@ -106,12 +106,11 @@ lemma Kernel.hasCondDistrib_strategyLaw (ha : ∀ n, Measurable (a n)) (n : ℕ)
 previous ones is `γ y`, for the state `y` that the strategy chooses. -/
 theorem Kernel.hasCondLaws_strategyLaw (ha : ∀ n, Measurable (a n)) :
     HasCondLaws (fun n (x : ℕ → 𝓧) ↦ x n) (fun n x ↦ γ (a n (initSeg n x))) Filtration.piLT
-      (γ.strategyLaw ha) where
-  isProbabilityMeasure := inferInstance
-  measurable n := Filtration.measurable_piLT_apply n.lt_succ_self
-  exists_hasCondDistrib n := ⟨_, (Kernel.hasCondDistrib_strategyLaw ha n).id_of_le_comap
-    (Filtration.le _ n) (Filtration.measurable_piLT_initSeg le_rfl)
-    (Filtration.piLT_eq_comap_initSeg n).le, .rfl⟩
+      (γ.strategyLaw ha) := by
+  rw [Filtration.piLT_eq_naturalLT]
+  simpa only [Kernel.comap_apply] using
+    (hasCondLaws_naturalLT_iff (κ := fun n ↦ γ.comap (a n) (ha n)) measurable_pi_apply).2
+      (Kernel.hasCondDistrib_strategyLaw ha)
 
 /-- **Uniqueness of the law of the observations.** If the conditional law of `X n` given `ℱ n` is
 `γ y`, for the state `y` that a deterministic strategy chooses after the previous observations, then
