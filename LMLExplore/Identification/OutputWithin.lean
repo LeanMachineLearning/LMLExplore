@@ -205,9 +205,7 @@ theorem IsRun.measureReal_stoppingTime_le_and_mem_eq_integral_outputWithin [IsPr
     (hC : MeasurableSet C) :
     P.real {ω | A.stoppingTime O X Y ω ≤ n ∧ out ω ∈ C} =
       ∫ x, (A.outputWithin n x).real C ∂P.map (history O X Y n) := by
-  have hseq := h.isAlgEnvSeq
-  have hH : Measurable (history O X Y n) :=
-    measurable_history hseq.measurable_obs hseq.measurable_action hseq.measurable_feedback n
+  have hH := h.isAlgEnvSeq.measurable_history n
   have hm : Measurable fun x ↦ A.outputWithin n x C := (A.outputWithin n).measurable_coe hC
   simp only [measureReal_def]
   rw [integral_toReal hm.aemeasurable (ae_of_all _ fun x ↦ measure_lt_top _ _),

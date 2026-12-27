@@ -21,7 +21,8 @@ differ by at most half the total variation distance between the laws of the firs
 bandits whose arms have laws at distance at most `ε`, they differ by at most `n * ε / 2`.
 
 This bounds from below the number of rounds that an algorithm needs to separate two bandits that
-differ with a small probability only, also when the relative entropy between them is infinite.
+differ with a small probability only, also when the relative entropy of one with respect to the
+other is infinite.
 
 ## Main statements
 

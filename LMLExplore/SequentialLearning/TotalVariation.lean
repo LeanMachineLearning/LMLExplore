@@ -8,6 +8,7 @@ module
 public import LMLExplore.SequentialLearning.Environments.SeededBandit
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 import LMLExplore.Probability.Kernel.TotalVariation
+import LMLExplore.SequentialLearning.Algorithm
 import Statlib.Divergence.TotalVariation
 
 /-!
@@ -20,9 +21,11 @@ rounds of bounds on the distances between the laws of one round given the past. 
 in two bandits whose arms have laws at distance at most `ε`, this gives the bound `n * ε`.
 
 The bounds that compare two environments through relative entropies, such as Pinsker's inequality
-(`LMLExplore/SequentialLearning/Pinsker.lean`), say nothing when the relative entropy is infinite.
-The bounds of this file apply to such pairs, for instance to a law and to the same law conditioned
-on an event of large probability.
+(`LMLExplore/SequentialLearning/Pinsker.lean`), need a finite relative entropy in the direction
+used. For an arm with law `Q` in one bandit and `Q[|sᶜ]` in the other, with `0 < Q s < 1`, the
+relative entropy of `Q` with respect to `Q[|sᶜ]` is infinite, and the other one, which is finite,
+only gives a bound of order `√(n * Q s)` when `Q s` is small. The bound of this file is
+`2 * n * Q s`, by `ProbabilityTheory.tvDist_cond_compl`.
 
 ## Main statements
 
@@ -64,18 +67,13 @@ theorem IsAlgEnvSeq.tvDist_map_history_le_sum (h : IsAlgEnvSeq O A Y alg env P)
     (hε : ∀ t, ∀ᵐ x ∂P.map (history O A Y t),
       tvDist (stepKernel alg env t x) (stepKernel alg' env' t x) ≤ ε t) (n : ℕ) :
     tvDist (P.map (history O A Y n)) (P'.map (history O' A' Y' n)) ≤ ∑ t ∈ range n, ε t := by
-  have hO := h.measurable_obs
-  have hA := h.measurable_action
-  have hY := h.measurable_feedback
-  have hO' := h'.measurable_obs
-  have hA' := h'.measurable_action
-  have hY' := h'.measurable_feedback
   induction n with
   | zero => simp [history_zero, Measure.map_const]
   | succ n ih =>
-    rw [history_succ, history_succ, ← Measure.map_map (by fun_prop) (by fun_prop),
-      ← Measure.map_map (by fun_prop) (by fun_prop), (h.hasCondDistrib_step n).map_eq,
-      (h'.hasCondDistrib_step n).map_eq, sum_range_succ]
+    have e := h.map_restrict_history_succ (M := n) .univ
+    have e' := h'.map_restrict_history_succ (M := n) .univ
+    simp only [Set.preimage_univ, Measure.restrict_univ] at e e'
+    rw [e, e', sum_range_succ]
     refine (tvDist_map_le _ _ (by fun_prop)).trans ((tvDist_triangle _
       (P.map (history O A Y n) ⊗ₘ stepKernel alg' env' n) _).trans ?_)
     rw [add_comm]

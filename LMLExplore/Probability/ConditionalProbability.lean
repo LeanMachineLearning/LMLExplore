@@ -42,8 +42,9 @@ Complements to Mathlib's `ProbabilityTheory.cond`.
   `Measure.pi μ` under `P` conditioned on `F`.
 * `ProbabilityTheory.indepFun_of_forall_hasLaw_cond`: if `Y` has the same law under `P` conditioned
   on every event of `X` of positive probability, then `X` and `Y` are independent.
-* `ProbabilityTheory.tvDist_cond_compl`: the total variation distance between a law and the law
-  conditioned on the complement of `s` is twice the probability of `s`.
+* `ProbabilityTheory.tvDist_cond_compl`: for a probability measure and a measurable set `s` that
+  does not have probability one, the total variation distance between the measure and the measure
+  conditioned on `sᶜ` is twice the probability of `s`.
 -/
 
 public section
@@ -169,9 +170,7 @@ lemma indepFun_of_forall_hasLaw_cond {𝓧 𝓨 : Type*} [MeasurableSpace 𝓧] 
 probability of `s`, if `s` does not have probability one. If it does, `Q[|sᶜ]` is `0`. -/
 lemma tvDist_cond_compl (Q : Measure Ω) [IsProbabilityMeasure Q] {s : Set Ω}
     (hs : MeasurableSet s) (hs1 : Q s ≠ 1) : tvDist Q Q[|sᶜ] = 2 * Q.real s := by
-  have h0 : Q sᶜ ≠ 0 := by
-    rw [prob_compl_eq_one_sub hs]
-    exact (tsub_pos_of_lt (prob_le_one.lt_of_ne hs1)).ne'
+  have h0 : Q sᶜ ≠ 0 := (prob_compl_eq_zero_iff hs).not.2 hs1
   have := cond_isProbabilityMeasure h0
   have hreal (t : Set Ω) : Q[|sᶜ].real t = (Q.real sᶜ)⁻¹ * Q.real (sᶜ ∩ t) := by
     simp only [measureReal_def, cond_apply hs.compl, ENNReal.toReal_mul, ENNReal.toReal_inv]
