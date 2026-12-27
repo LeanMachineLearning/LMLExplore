@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.EVariable
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.Probability.Moments.SubGaussian.Basic
@@ -161,10 +160,9 @@ theorem IsEVar.chernoffSteinExponent_le_klDiv [IsProbabilityMeasure P] [IsProbab
   by_cases hPQ : P ≪ Q
   swap
   · simp [klDiv_of_not_ac hPQ]
-  have hint : EIntegrable (fun ω ↦ ENNReal.log (E ω)) P := by
-    refine .inl ((lintegral_mono fun ω ↦ ?_).trans_lt
-      ((hE.lintegral_le_one hP).trans_lt ENNReal.one_lt_top)).ne
-    simpa using ENNReal.toENNReal_log_le_div_add (a := E ω) one_pos ENNReal.one_ne_top
+  have hint : EIntegrable (fun ω ↦ ENNReal.log (E ω)) P :=
+    eintegrable_log_of_lintegral_ne_top
+      (ne_top_of_le_ne_top ENNReal.one_ne_top (hE.lintegral_le_one hP))
   -- the mean of `log E` under `P` is nonpositive, so that the mean of `log (E ^ (-s))` is not
   have h0 : 0 ≤ ∫ᵉ ω, ENNReal.log (E ω ^ (-(s : ℝ))) ∂P := by
     simp_rw [ENNReal.log_rpow]
