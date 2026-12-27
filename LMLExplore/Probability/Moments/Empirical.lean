@@ -46,9 +46,16 @@ order in question. This covers the bounded random variables, which are in all th
   first `n` terms is `n` times the difference between the empirical mean and `θ`.
 * `ProbabilityTheory.empiricalMean_sub_pow`: the change of the center `c` in the means of the powers
   `(x i - c) ^ k`.
+* `ProbabilityTheory.sum_sub_pow_eq_mul_sum_empiricalCentralMoment`: the sum of the powers
+  `(x i - θ) ^ k` of the first `n` terms, from the empirical central moments of order at most `k`.
 * `ProbabilityTheory.sum_sub_sq_eq_mul_empiricalCentralMoment_add`: the sum of the squares
   `(x i - θ) ^ 2` of the first `n` terms is `n` times the sum of the empirical variance and of the
   square of the difference between the empirical mean and `θ`.
+* `ProbabilityTheory.sum_sub_pow_three_eq_mul_empiricalCentralMoment_add`: the sum of the cubes
+  `(x i - θ) ^ 3` of the first `n` terms.
+* `ProbabilityTheory.empiricalCentralMoment_succ_le_mul`: for an even `k` and terms at most `b` with
+  empirical mean `m`, the empirical central moment of order `k + 1` is at most `b - m` times the one
+  of order `k`.
 * `ProbabilityTheory.empiricalCentralMoment_two_le_sub_mul_sub`: for `n ≠ 0` terms in `[a, b]` with
   empirical mean `m`, the empirical variance is at most `(b - m) (m - a)`.
 * `ProbabilityTheory.tendsto_empiricalCentralMoment`: if the empirical means of the powers of a
@@ -75,7 +82,10 @@ central moments with the binomial formula.
 
 The definitions and the strong laws are adapted from
 `EValuesResearch/ForLMLExplore/Probability/Moments/Empirical.lean` in `RemyDegenne/evalues_research`
-at commit `6db2ef6`, where the random variables are bounded.
+at commit `6db2ef6`, where the random variables are bounded. The sum of the cubes and the bound on
+the central moments of odd order are adapted from
+`EValuesResearch/Results/MixtureMeanEstimator/CubicBias.lean` in the same repository, at the same
+commit.
 -/
 
 public section
@@ -232,6 +242,15 @@ lemma empiricalCentralMoment_affine (x : ℕ → ℝ) (a b : ℝ) (k n : ℕ) :
     ← mul_sub, mul_pow]
   simp_rw [empiricalMean_eq_expect _ n, mul_expect]
 
+/-- **Powers of the differences and central moments**: the sum of the powers `(x i - θ) ^ k` of the
+first `n` terms is `n` times a combination of the empirical central moments of order `j ≤ k`, whose
+coefficients are powers of the difference of the empirical mean with `θ`. -/
+lemma sum_sub_pow_eq_mul_sum_empiricalCentralMoment (x : ℕ → ℝ) (θ : ℝ) (k n : ℕ) :
+    ∑ i ∈ range n, (x i - θ) ^ k = n * ∑ j ∈ range (k + 1),
+      empiricalCentralMoment x j n * (empiricalMean x n - θ) ^ (k - j) * k.choose j := by
+  rw [← mul_empiricalMean, empiricalMean_sub_pow x (empiricalMean x n) θ]
+  simp only [empiricalCentralMoment_def]
+
 /-- **Bias and variance**: the sum of the squares of the differences of the first `n` terms with
 `θ` is `n` times the sum of the empirical variance and of the square of the difference of the
 empirical mean with `θ`. -/
@@ -240,12 +259,38 @@ lemma sum_sub_sq_eq_mul_empiricalCentralMoment_add (x : ℕ → ℝ) (θ : ℝ) 
       n * (empiricalCentralMoment x 2 n + (empiricalMean x n - θ) ^ 2) := by
   rcases eq_or_ne n 0 with rfl | hn
   · simp
-  rw [← mul_empiricalMean, empiricalMean_sub_pow x (empiricalMean x n) θ]
   -- in the binomial formula, the term of order `1` is `0` and the one of order `0` is the square
-  simp only [sum_range_succ, sum_range_zero, ← empiricalCentralMoment_def]
+  simp only [sum_sub_pow_eq_mul_sum_empiricalCentralMoment, sum_range_succ, sum_range_zero]
   rw [empiricalCentralMoment_zero_left x hn, empiricalCentralMoment_one, Nat.choose_zero_right,
     Nat.choose_self]
   ring
+
+/-- The sum of the cubes of the differences of the first `n` terms with `θ` is
+`n * (m₃ + 3 * δ * m₂ + δ ^ 3)`, where `m₂` and `m₃` are the empirical variance and the third
+empirical central moment, and `δ` is the difference of the empirical mean with `θ`. -/
+lemma sum_sub_pow_three_eq_mul_empiricalCentralMoment_add (x : ℕ → ℝ) (θ : ℝ) (n : ℕ) :
+    ∑ i ∈ range n, (x i - θ) ^ 3 = n * (empiricalCentralMoment x 3 n +
+      3 * (empiricalMean x n - θ) * empiricalCentralMoment x 2 n +
+        (empiricalMean x n - θ) ^ 3) := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  have h : Nat.choose 3 2 = 3 := by decide
+  -- in the binomial formula, the term of order `1` is `0` and the one of order `0` is the cube
+  simp only [sum_sub_pow_eq_mul_sum_empiricalCentralMoment, sum_range_succ, sum_range_zero, h]
+  rw [empiricalCentralMoment_zero_left x hn, empiricalCentralMoment_one, Nat.choose_zero_right,
+    Nat.choose_self]
+  push_cast
+  ring
+
+/-- For an even `k` and terms at most `b` with empirical mean `m`, the empirical central moment of
+order `k + 1` is at most `b - m` times the empirical central moment of order `k`. -/
+lemma empiricalCentralMoment_succ_le_mul (hk : Even k) (hx : ∀ i < n, x i ≤ b) :
+    empiricalCentralMoment x (k + 1) n ≤
+      (b - empiricalMean x n) * empiricalCentralMoment x k n := by
+  simp only [empiricalCentralMoment_def, empiricalMean_eq_expect _ n, mul_expect]
+  refine expect_le_expect fun i hi ↦ ?_
+  rw [pow_succ']
+  exact mul_le_mul_of_nonneg_right (sub_le_sub_right (hx i (mem_range.1 hi)) _) (hk.pow_nonneg _)
 
 /-- For `n ≠ 0` terms in `[a, b]` with empirical mean `m`, the empirical variance is at most
 `(b - m) (m - a)`: the **inequality of Bhatia and Davis** for the empirical measure. -/
