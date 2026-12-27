@@ -9,7 +9,7 @@ public import LMLExplore.Analysis.Calculus.LineDeriv.Basic
 public import Mathlib.Analysis.Convex.Deriv
 
 /-!
-# One-sided derivatives of convex functions
+# One-sided and second derivatives of convex functions
 
 A convex function on `ℝ` has, at each point of its domain from which its slopes to the right are
 bounded below, a right derivative: the infimum of these slopes. Mathlib proves this at interior
@@ -19,6 +19,10 @@ value at the endpoint. Along a segment `[a, b]` of the domain of a convex functi
 vector space, `t ↦ F (a + t • (b - a))` is convex on `[0, 1]`, so that `F` has a one-sided
 directional derivative at `a` towards `b` as soon as its increments from `a` are bounded below by a
 multiple of the step.
+
+A twice differentiable function on an open convex set of `ℝ` is convex if and only if its second
+derivative is nonnegative, and concave if and only if it is nonpositive. Mathlib has the direction
+from the derivative to the convexity (`convexOn_of_deriv2_nonneg'`, `concaveOn_of_deriv2_nonpos'`).
 
 ## Main statements
 
@@ -31,6 +35,9 @@ multiple of the step.
 * `ConvexOn.exists_le_hasLineDerivWithinAt_segment`: a convex function whose increments from `a`
   towards `b` are at least `c` times the step has a directional derivative at `a` towards `b`,
   within the segment `[a, b]`, at least `c`.
+* `Convex.convexOn_iff_deriv2_nonneg`, `Convex.concaveOn_iff_deriv2_nonpos`: on an open convex set
+  of `ℝ`, a function that is differentiable, with a differentiable derivative, is convex if and only
+  if its second derivative is nonnegative, and concave if and only if it is nonpositive.
 -/
 
 public section
@@ -62,6 +69,24 @@ theorem ConvexOn.exists_nonneg_hasDerivWithinAt_Ioi {S : Set ℝ} {f : ℝ → �
     exact div_nonneg (sub_nonneg.2 (hfx y hy)) (sub_nonneg.2 hy.1.le)
   exact ⟨_, le_csInf ((nonempty_Ioo.2 hxb).image _) h0,
     hf.hasDerivWithinAt_sInf_slope_of_bddBelow hxb hS ⟨0, h0⟩⟩
+
+/-- A function that is twice differentiable on an open convex set `D ⊆ ℝ` is convex on `D` if and
+only if its second derivative is nonnegative on `D`. -/
+theorem Convex.convexOn_iff_deriv2_nonneg {D : Set ℝ} (hD : Convex ℝ D) (hDo : IsOpen D)
+    {f : ℝ → ℝ} (hf : DifferentiableOn ℝ f D) (hf' : DifferentiableOn ℝ (deriv f) D) :
+    ConvexOn ℝ D f ↔ ∀ x ∈ D, 0 ≤ deriv^[2] f x := by
+  refine ⟨fun h x hx ↦ ?_, convexOn_of_deriv2_nonneg' hD hf hf'⟩
+  have hmono := h.monotoneOn_deriv fun y hy ↦ hf.differentiableAt (hDo.mem_nhds hy)
+  simpa [derivWithin_of_isOpen hDo hx] using hmono.derivWithin_nonneg (x := x)
+
+/-- A function that is twice differentiable on an open convex set `D ⊆ ℝ` is concave on `D` if and
+only if its second derivative is nonpositive on `D`. -/
+theorem Convex.concaveOn_iff_deriv2_nonpos {D : Set ℝ} (hD : Convex ℝ D) (hDo : IsOpen D)
+    {f : ℝ → ℝ} (hf : DifferentiableOn ℝ f D) (hf' : DifferentiableOn ℝ (deriv f) D) :
+    ConcaveOn ℝ D f ↔ ∀ x ∈ D, deriv^[2] f x ≤ 0 := by
+  refine ⟨fun h x hx ↦ ?_, concaveOn_of_deriv2_nonpos' hD hf hf'⟩
+  have hanti := h.antitoneOn_deriv fun y hy ↦ hf.differentiableAt (hDo.mem_nhds hy)
+  simpa [derivWithin_of_isOpen hDo hx] using hanti.derivWithin_nonpos (x := x)
 
 variable {E : Type*} [AddCommGroup E] [Module ℝ E] {K : Set E} {F : E → ℝ} {a b : E}
 

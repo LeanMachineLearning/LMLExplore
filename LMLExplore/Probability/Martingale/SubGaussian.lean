@@ -9,6 +9,7 @@ public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.Probability.Martingale.MGFBound
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.Probability.Moments.SubGaussian.Conditional
+public import LMLExplore.Probability.Process.BernsteinIncrements
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
 public import Mathlib.Probability.Independence.InfinitePi
@@ -41,6 +42,9 @@ under the MOSS algorithm drops below its mean. It holds in particular for indepe
 * `LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubgaussian`: the maximal inequality after a
   time `u`, on an event `F` of `ℱ u`, under any measure:
   `μ(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, Y (u + k)}) ≤ exp (-ε ^ 2 / (2 N c)) μ(F)` for `ε ≥ 0`.
+* `LMLExplore.hasBernsteinIncrements_of_isCondSubgaussian`: a real process whose increments
+  `M (n + 1) - M n` are `ℱ (n + 1)`-measurable and conditionally `c`-sub-Gaussian given `ℱ n` has
+  increments with Bernstein tails given the past, with the constants `2` and `1 / (2 c)`.
 * `LMLExplore.measure_exists_le_sum_le_of_isCondSubgaussian`: the maximal inequality
   `P(∃ n ≤ N, ε ≤ ∑ k < n, Y k) ≤ exp (-ε ^ 2 / (2 N c))` for `ε ≥ 0`.
 * `LMLExplore.measure_exists_le_sum_le_of_iIndepFun`: the same inequality for independent
@@ -158,6 +162,39 @@ theorem measure_inter_exists_le_sum_le_of_isCondSubgaussian {u : ℕ}
   have h2 : (n : ℝ) * (c * t ^ 2 / 2) ≤ N * (c * t ^ 2 / 2) :=
     mul_le_mul_of_nonneg_right (Nat.cast_le.2 hn) (by positivity)
   linarith
+
+/-- **Conditionally sub-Gaussian increments have Bernstein tails given the past.** If the
+increments `M (n + 1) - M n` of a real process are `ℱ (n + 1)`-measurable and conditionally
+`c`-sub-Gaussian given `ℱ n`, then the increments of `M` have Bernstein tails given the past
+(`HasBernsteinIncrements`), with the constants `2` and `1 / (2 c)`. -/
+theorem hasBernsteinIncrements_of_isCondSubgaussian {M : ℕ → Ω → ℝ}
+    (hM : ∀ n, Measurable[ℱ (n + 1)] fun ω ↦ M (n + 1) ω - M n ω)
+    (hsubG : ∀ n, IsCondSubgaussian (ℱ n) (fun ω ↦ M (n + 1) ω - M n ω) c μ) :
+    HasBernsteinIncrements ℱ M 2 (1 / (2 * c)) μ := by
+  refine hasBernsteinIncrements_iff.2 fun u N F hF v hv ↦ ?_
+  have hsum (n : ℕ) (ω : Ω) :
+      ∑ k ∈ range n, (M (u + k + 1) ω - M (u + k) ω) = M (u + n) ω - M u ω :=
+    sum_range_sub (fun k ↦ M (u + k) ω) n
+  -- the maximal inequality for the increments and for their opposites
+  have h₁ := measure_inter_exists_le_sum_le_of_isCondSubgaussian (fun n _ ↦ hM n)
+    (fun n _ ↦ hsubG n) hF hv N
+  have h₂ := measure_inter_exists_le_sum_le_of_isCondSubgaussian (fun n _ ↦ (hM n).neg)
+    (fun n _ ↦ (hsubG n).neg) hF hv N
+  simp only [Pi.neg_apply, sum_neg_distrib, hsum] at h₁ h₂
+  have hle : -v ^ 2 / (2 * N * c) ≤ -(1 / (2 * c) * min (v ^ 2 / N) v) := by
+    rw [show -v ^ 2 / (2 * N * c) = -(1 / (2 * c) * (v ^ 2 / N)) by ring]
+    gcongr
+    exact min_le_left _ _
+  calc μ (F ∩ {ω | ∃ n ≤ N, v ≤ ‖M (u + n) ω - M u ω‖})
+  _ ≤ μ (F ∩ {ω | ∃ n ≤ N, v ≤ M (u + n) ω - M u ω} ∪
+      F ∩ {ω | ∃ n ≤ N, v ≤ -(M (u + n) ω - M u ω)}) := by
+    refine measure_mono fun ω ⟨hωF, n, hn, hω⟩ ↦ ?_
+    exact (le_abs.1 (Real.norm_eq_abs _ ▸ hω)).imp (⟨hωF, n, hn, ·⟩) (⟨hωF, n, hn, ·⟩)
+  _ ≤ 2 * (ENNReal.ofReal (exp (-v ^ 2 / (2 * N * c))) * μ F) :=
+    (measure_union_le _ _).trans ((add_le_add h₁ h₂).trans_eq (two_mul _).symm)
+  _ ≤ _ := by
+    rw [ENNReal.ofReal_mul zero_le_two, ENNReal.ofReal_ofNat, ← mul_assoc]
+    gcongr
 
 /-- **Maximal inequality for sub-Gaussian sums** ([LS, Theorem 9.2], for conditionally
 sub-Gaussian increments): if `Y n` is `ℱ (n + 1)`-measurable and conditionally `c`-sub-Gaussian

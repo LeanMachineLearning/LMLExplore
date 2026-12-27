@@ -110,6 +110,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   `MeasureTheory.Measure.rnDeriv_trim_piLT_infinitePi`: restricted to the first `n` terms, the
   product of the laws `μ i` is absolutely continuous with respect to that of the laws `ν i` when
   `μ i ≪ ν i` for `i < n`, and its Radon–Nikodym derivative is `∏ i < n, ∂(μ i)/∂(ν i) (ω i)`.
+* `MeasureTheory.Measure.setLIntegral_prod_range_le_infinitePi`: if `(μ i).withDensity (f i) ≤ ν i`
+  for `i < n`, with `f i` measurable, then on the events of the first `n` terms the product of the
+  laws `ν i` has a density at least `∏ i < n, f i (ω i)` with respect to that of the laws `μ i`.
 * `MeasureTheory.Measure.infinitePi_ne_zero_of_measurableSet_piLT`: a product of probability
   measures whose first `n` factors charge the first `n` terms of a sequence `ω` charges every event
   of these terms that contains `ω`.
@@ -411,46 +414,52 @@ theorem ae_of_ae_infinitePi_map {ι : Type*} {X Y : ι → Type*} [∀ i, Measur
 
 section Reindex
 
-variable {ι κ κ' X : Type*} [MeasurableSpace X]
+variable {ι κ κ' : Type*} {X : ι → Type*} [∀ k, MeasurableSpace (X k)]
 
 /-- **Rows of independent variables.** Independent variables read at the distinct indices `g i j`
 are independent rows `i` of independent variables: the image of the product of probability measures
 `μ k` by `x ↦ fun i j ↦ x (g i j)`, for an injective `g`, is the product over `i` of the products
 over `j` of the `μ (g i j)`. -/
-lemma infinitePi_map_rows_of_inj (μ : ι → Measure X) [∀ k, IsProbabilityMeasure (μ k)]
+lemma infinitePi_map_rows_of_inj (μ : ∀ k, Measure (X k)) [∀ k, IsProbabilityMeasure (μ k)]
     {g : κ → κ' → ι} (hg : Function.Injective fun p : κ × κ' ↦ g p.1 p.2) :
     (infinitePi μ).map (fun x i j ↦ x (g i j)) =
       infinitePi fun i ↦ infinitePi fun j ↦ μ (g i j) := by
-  have h : (fun (x : ι → X) i j ↦ x (g i j)) =
-      MeasurableEquiv.curry κ κ' X ∘ fun x p ↦ x (g p.1 p.2) := by
+  have h : (fun (x : ∀ k, X k) i j ↦ x (g i j)) =
+      MeasurableEquiv.piCurry (fun i j ↦ X (g i j)) ∘ fun x p ↦ x (g p.1 p.2) := by
     ext x i j
-    simp [MeasurableEquiv.coe_curry]
+    simp [MeasurableEquiv.coe_piCurry, Sigma.curry]
+  have hg' : Function.Injective fun p : (_ : κ) × κ' ↦ g p.1 p.2 :=
+    hg.comp (Equiv.sigmaEquivProd κ κ').injective
   rw [h, ← map_map (MeasurableEquiv.measurable _) (by fun_prop),
-    map_infinitePi_infinitePi_of_inj hg, infinitePi_map_curry fun i j ↦ μ (g i j)]
+    map_infinitePi_infinitePi_of_inj hg', infinitePi_map_piCurry fun i j ↦ μ (g i j)]
 
-variable {ι' : Type*} (μ : ι → ι' → Measure X) [∀ k l, IsProbabilityMeasure (μ k l)]
+variable {ι' : Type*} (μ : ∀ k, ι' → Measure (X k)) [∀ k l, IsProbabilityMeasure (μ k l)]
 
 /-- **Reading a table of independent variables at distinct entries.** The image of the product over
 `k` of the products over `l` of probability measures `μ k l` by the map that reads the entries
-`(g i).1, (g i).2` of a table, for an injective `g`, is the product of the laws of these entries. -/
+`(g i).1, (g i).2` of a table, for an injective `g`, is the product of the laws of these entries.
+The type of the entries may depend on `k`. -/
 lemma map_infinitePi_infinitePi_table_of_inj {g : κ → ι × ι'} (hg : Function.Injective g) :
     (infinitePi fun k ↦ infinitePi (μ k)).map (fun x i ↦ x (g i).1 (g i).2) =
       infinitePi fun i ↦ μ (g i).1 (g i).2 := by
-  rw [← infinitePi_map_curry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
-    MeasurableEquiv.coe_curry]
-  exact map_infinitePi_infinitePi_of_inj (P := fun p : ι × ι' ↦ μ p.1 p.2) hg
+  rw [← infinitePi_map_piCurry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
+    MeasurableEquiv.coe_piCurry]
+  exact map_infinitePi_infinitePi_of_inj (P := fun p : (_ : ι) × ι' ↦ μ p.1 p.2)
+    ((Equiv.sigmaEquivProd ι ι').symm.injective.comp hg)
 
 /-- **Rows read in a table of independent variables.** The image of the product over `k` of the
 products over `l` of probability measures `μ k l` by the map that reads the entry
 `(g i j).1, (g i j).2` of a table as the term `j` of the row `i`, for an injective `g`, is the
-product over `i` of the products over `j` of the laws of these entries. -/
+product over `i` of the products over `j` of the laws of these entries. The type of the entries may
+depend on `k`. -/
 lemma map_infinitePi_infinitePi_table_rows_of_inj {g : κ → κ' → ι × ι'}
     (hg : Function.Injective fun p : κ × κ' ↦ g p.1 p.2) :
     (infinitePi fun k ↦ infinitePi (μ k)).map (fun x i j ↦ x (g i j).1 (g i j).2) =
       infinitePi fun i ↦ infinitePi fun j ↦ μ (g i j).1 (g i j).2 := by
-  rw [← infinitePi_map_curry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
-    MeasurableEquiv.coe_curry]
-  exact infinitePi_map_rows_of_inj (fun p : ι × ι' ↦ μ p.1 p.2) hg
+  rw [← infinitePi_map_piCurry μ, map_map (by fun_prop) (MeasurableEquiv.measurable _),
+    MeasurableEquiv.coe_piCurry]
+  exact infinitePi_map_rows_of_inj (fun p : (_ : ι) × ι' ↦ μ p.1 p.2)
+    (g := fun i j ↦ ⟨(g i j).1, (g i j).2⟩) ((Equiv.sigmaEquivProd ι ι').symm.injective.comp hg)
 
 end Reindex
 
@@ -563,6 +572,33 @@ theorem rnDeriv_trim_piLT_infinitePi {𝓧 : Type*} [MeasurableSpace 𝓧] (μ �
     (rnDeriv_pi (μ := fun i : Fin n ↦ μ i) (ν := fun i : Fin n ↦ ν i))] with ω hω
   rw [hω, ← Fin.prod_univ_eq_prod_range fun i ↦ (μ i).rnDeriv (ν i) (ω i)]
   simp only [initSeg_apply]
+
+/-- **Densities of independent observations.** If the measure of density `f i` with respect to
+`μ i` is at most `ν i` for `i < n`, with `f i` measurable, then on the events of the first `n`
+terms, time `n` of `Filtration.piLT`, the law of independent observations of laws `ν i` has a
+density at least `ω ↦ ∏ i < n, f i (ω i)` with respect to that of independent observations of laws
+`μ i`. -/
+theorem setLIntegral_prod_range_le_infinitePi {𝓧 : Type*} [MeasurableSpace 𝓧]
+    {μ ν : ℕ → Measure 𝓧} [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (ν i)]
+    {f : ℕ → 𝓧 → ℝ≥0∞} {n : ℕ} (hf : ∀ i < n, Measurable (f i))
+    (h : ∀ i < n, (μ i).withDensity (f i) ≤ ν i) {s : Set (ℕ → 𝓧)}
+    (hs : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) n] s) :
+    ∫⁻ ω in s, ∏ i ∈ Finset.range n, f i (ω i) ∂(infinitePi μ) ≤ infinitePi ν s := by
+  rw [Filtration.piLT_eq_comap_initSeg] at hs
+  obtain ⟨B, hB, rfl⟩ := hs
+  have hprod : Measurable fun x : Fin n → 𝓧 ↦ ∏ i : Fin n, f i (x i) :=
+    Finset.measurable_fun_prod _ fun i _ ↦ (hf i i.isLt).comp (measurable_pi_apply i)
+  calc ∫⁻ ω in initSeg n ⁻¹' B, ∏ i ∈ Finset.range n, f i (ω i) ∂(infinitePi μ)
+      = ∫⁻ ω in initSeg n ⁻¹' B, ∏ i : Fin n, f i (initSeg n ω i) ∂(infinitePi μ) := by
+        simp only [Finset.prod_range, initSeg_apply]
+    _ = (Measure.pi fun i : Fin n ↦ μ i).withDensity (fun x ↦ ∏ i : Fin n, f i (x i)) B := by
+        rw [(measurePreserving_initSeg μ n).setLIntegral_comp_preimage hB hprod,
+          withDensity_apply _ hB]
+    _ ≤ (Measure.pi fun i : Fin n ↦ ν i) B :=
+        withDensity_prod_le_pi (f := fun i : Fin n ↦ f i) (fun i ↦ hf i i.isLt)
+          (fun i ↦ h i i.isLt) B
+    _ = infinitePi ν (initSeg n ⁻¹' B) :=
+        ((measurePreserving_initSeg ν n).measure_preimage hB.nullMeasurableSet).symm
 
 /-- **A product charges the histories of the atoms of its factors.** If the first `n` factors of a
 product of probability measures charge the first `n` terms of a sequence `ω`, then the product

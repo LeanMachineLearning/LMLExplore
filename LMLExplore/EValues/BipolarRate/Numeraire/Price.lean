@@ -7,10 +7,10 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.Basic
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.Numeraire.Basic
 import LMLExplore.EValues.EProcess.UniversalInference
+import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.Decomposition.RNDeriv.Prod
@@ -225,11 +225,9 @@ theorem IsEVar.numeraireLoss_eq [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsPr
     ne_bot_of_le_ne_bot EReal.zero_ne_bot (maxLogGrowth_nonneg Q hS1 t)
   -- `log (M t / E* t)` has an expectation, since `M t / E* t` has mean at most `1`
   have hint : EIntegrable (fun ω ↦ ENNReal.log (M t ω / seqNumeraire Q S t ω))
-      (Measure.infinitePi fun _ : ℕ ↦ Q) := by
-    refine .inl (ne_top_of_le_ne_top ENNReal.one_ne_top ((lintegral_mono fun ω ↦ ?_).trans
-      (hM.lintegral_div_seqNumeraire_le_one hS hMt)))
-    simpa using ENNReal.toENNReal_log_le_div_add (a := M t ω / seqNumeraire Q S t ω) one_pos
-      ENNReal.one_ne_top
+      (Measure.infinitePi fun _ : ℕ ↦ Q) :=
+    eintegrable_log_of_lintegral_ne_top
+      (ne_top_of_le_ne_top ENNReal.one_ne_top (hM.lintegral_div_seqNumeraire_le_one hS hMt))
   have h1 : numeraireLoss Q S M t = ∫ᵉ ω, -ENNReal.log (M t ω / seqNumeraire Q S t ω)
       ∂Measure.infinitePi fun _ : ℕ ↦ Q := by
     refine eintegral_congr_ae ?_

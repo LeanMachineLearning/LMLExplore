@@ -8,11 +8,9 @@ module
 public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import Mathlib.MeasureTheory.Measure.GiryMonad
-import LMLExplore.EValues.EffectiveSet.Dominated
+import LMLExplore.EValues.EffectiveSet.Compact
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
-import Mathlib.MeasureTheory.Measure.LevyProkhorovMetric
-import Mathlib.MeasureTheory.Measure.Prokhorov
 
 /-!
 # The effective null of a sample on a countable alphabet
@@ -33,15 +31,11 @@ nonemptiness, for a mixing measure of mass at most one.
   (`ProbabilityTheory.pi_mem_effectiveSet_sampleNull_of_measure_le_liminf`). A measure below a
   mixture of them integrates an e-variable to at most the mixture of the integrals, written as sums
   over the points.
-* **The effective null is made of mixtures.** With the counting measure as reference, the masses
-  of the points of a member of the effective null lie in the closed solid convex hull of the masses
-  of the points of the members of the `n`-sample null
-  (`ProbabilityTheory.withDensity_mem_effectiveSet_iff`). The masses below a mixture of products
-  form a convex, solid and closed set of functions that contains them, so they contain that hull.
-  The set is closed since the mixing measures can be read on the closure of the masses of the
-  points of the members, a compact metrizable space: a subsequence of the mixing measures
-  converges weakly (Mathlib's Prokhorov theorem on a compact space), and the masses of the points
-  of the products are bounded continuous functions of the masses.
+* **The effective null is made of mixtures.** The closure of the masses of the points of the
+  members of `S₁` is a compact space, and it parametrizes the measures of the pointwise closure. The
+  masses of the points of their products are bounded continuous functions on it, so that the masses
+  of the points of a member of the effective null are below those of a mixture of the products
+  (`ProbabilityTheory.exists_forall_measure_le_lintegral_of_mem_effectiveSet_range`).
 
 ## Main statements
 
@@ -55,16 +49,15 @@ nonemptiness, for a mixing measure of mass at most one.
 
 ## Implementation notes
 
-The mixing measures of the proof of closedness are probability measures on the closure of the
-masses of the points of the members of `S₁`, a closed set of functions `𝓧 → ℝ≥0∞`, and are carried
-to the measures of `𝓧` at the end by the measurable map `z ↦ Measure.count.withDensity z`. The
-first statement, for every `n`, gives `ProbabilityTheory.pointwiseClosure_subset_iidSaturation`
-in `LMLExplore.EValues.BipolarRate.Saturation`. The statements and proofs are
-adapted from `EValuesResearch/Results/Saturation.lean` and
-`EValuesResearch/Results/SaturationAux.lean` (commit `83205cb`) in the paper project
-`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore, with the mixing measures of
-the proof of closedness on the closure of the masses instead of on the measures, and with members
-of mass at most one instead of probability measures.
+The mixing measures of the proof are probability measures on the closure of the masses of the points
+of the members of `S₁`, a closed set of functions `𝓧 → ℝ≥0∞`, and are carried to the measures of
+`𝓧` at the end by the measurable map `z ↦ Measure.count.withDensity z`. The first statement, for
+every `n`, gives `ProbabilityTheory.pointwiseClosure_subset_iidSaturation` in
+`LMLExplore.EValues.BipolarRate.Saturation`. The statements are adapted from
+`EValuesResearch/Results/Saturation.lean` and `EValuesResearch/Results/SaturationAux.lean` (commit
+`83205cb`) in the paper project `RemyDegenne/evalues_research`, with members of mass at most one
+instead of probability measures; the proof of the second direction is replaced by the compactness
+argument of `LMLExplore.EValues.EffectiveSet.Compact`.
 
 ## References
 
@@ -74,8 +67,8 @@ of mass at most one instead of probability measures.
 
 public section
 
-open MeasureTheory Filter Set
-open scoped BoundedContinuousFunction ENNReal NNReal Topology
+open MeasureTheory Set
+open scoped ENNReal
 
 namespace ProbabilityTheory
 
@@ -126,92 +119,6 @@ theorem mem_effectiveSet_sampleNull_of_le_lintegral_pi (hS₁ : ∀ P ∈ S₁, 
 
 /-! ### The effective null is made of mixtures -/
 
-/-- The masses of the points of `n` observations below a mixture of products, with mixing
-measures on the closure of the masses of the points of the members of `S₁`: the functions `f`
-with `f y ≤ ∫⁻ z, ∏ i, z (y i) ∂ρ` for every `y`, for some probability measure `ρ` on that
-closure. -/
-private def productMixtures (S₁ : Set (Measure 𝓧)) (n : ℕ) : Set ((Fin n → 𝓧) → ℝ≥0∞) :=
-  {f | ∃ ρ : Measure (closure ((fun P x ↦ P {x}) '' S₁)), IsProbabilityMeasure ρ ∧
-    ∀ y, f y ≤ ∫⁻ z, ∏ i, (z : 𝓧 → ℝ≥0∞) (y i) ∂ρ}
-
-omit [Countable 𝓧] [MeasurableSingletonClass 𝓧] in
-/-- The masses of the points of the products of the members of `S₁` are mixtures of products. -/
-private lemma image_sampleNull_subset_productMixtures (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) :
-    (fun ν y ↦ ν {y}) '' sampleNull S₁ n ⊆ productMixtures S₁ n := by
-  rintro _ ⟨ν, hν, rfl⟩
-  obtain ⟨P, hP, rfl⟩ := mem_sampleNull.1 hν
-  have : IsFiniteMeasure P := ⟨(hS₁ P hP).trans_lt ENNReal.one_lt_top⟩
-  refine ⟨Measure.dirac ⟨fun x ↦ P {x}, subset_closure (mem_image_of_mem _ hP)⟩, inferInstance,
-    fun y ↦ ?_⟩
-  rw [lintegral_dirac' _ (Finset.measurable_prod _ fun i _ ↦
-    (measurable_pi_apply (y i)).comp measurable_subtypeVal)]
-  exact (Measure.pi_singleton _ y).le
-
-omit [Countable 𝓧] [MeasurableSingletonClass 𝓧] in
-/-- The mixtures of products form a convex set: the mixing measures mix. -/
-private lemma convex_productMixtures : Convex ℝ≥0∞ (productMixtures S₁ n) := by
-  rintro f ⟨ρ₁, h₁, hf⟩ g ⟨ρ₂, h₂, hg⟩ a b - - hab
-  refine ⟨a • ρ₁ + b • ρ₂, ⟨by simp [hab]⟩, fun y ↦ ?_⟩
-  rw [lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure]
-  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-  gcongr
-  exacts [hf y, hg y]
-
-omit [Countable 𝓧] [MeasurableSingletonClass 𝓧] in
-/-- The mixtures of products form a solid set for the counting measure. -/
-private lemma isAESolid_productMixtures : IsAESolid Measure.count (productMixtures S₁ n) := by
-  rw [isAESolid_iff]
-  rintro f g ⟨ρ, hρ, hf⟩ - hgf
-  exact ⟨ρ, hρ, fun y ↦ (Measure.ae_count_iff.1 hgf y).trans (hf y)⟩
-
-/-- Along a subsequence, any sequence of probability measures `ρ k` on a closed set `Z` of
-functions bounded by one converges, in the sense that the mixtures `∫⁻ z, ∏ i, z (y i) ∂ρ k` of
-the masses of every point `y` of `n` observations converge to those of a probability measure on
-`Z`. -/
-private lemma exists_tendsto_lintegral_prod_apply {Z : Set (𝓧 → ℝ≥0∞)} (hZ : IsClosed Z)
-    (hZ1 : ∀ z ∈ Z, ∀ x, z x ≤ 1) (ρ : ℕ → Measure Z) (hρ : ∀ k, IsProbabilityMeasure (ρ k)) :
-    ∃ (ρl : Measure Z) (φ : ℕ → ℕ), IsProbabilityMeasure ρl ∧ StrictMono φ ∧
-      ∀ y : Fin n → 𝓧, Tendsto (fun j ↦ ∫⁻ z, ∏ i, (z : 𝓧 → ℝ≥0∞) (y i) ∂ρ (φ j)) atTop
-        (𝓝 (∫⁻ z, ∏ i, (z : 𝓧 → ℝ≥0∞) (y i) ∂ρl)) := by
-  have : CompactSpace Z := isCompact_iff_compactSpace.1 hZ.isCompact
-  let ρ' : ℕ → ProbabilityMeasure Z := fun k ↦ ⟨ρ k, hρ k⟩
-  obtain ⟨ρl, φ, hφ, hlim⟩ := CompactSpace.tendsto_subseq ρ'
-  refine ⟨ρl, φ, inferInstance, hφ, fun y ↦ ?_⟩
-  -- the mass of the point `y`, as a bounded continuous function on `Z`
-  have hfin (z : Z) (i : Fin n) : (z : 𝓧 → ℝ≥0∞) (y i) ≠ ∞ :=
-    ((hZ1 z z.property _).trans_lt ENNReal.one_lt_top).ne
-  let F : Z →ᵇ ℝ≥0 := BoundedContinuousFunction.mkOfCompact
-    ⟨fun z ↦ ∏ i, ((z : 𝓧 → ℝ≥0∞) (y i)).toNNReal, continuous_finsetProd _ fun i _ ↦
-      ENNReal.continuousOn_toNNReal.comp_continuous
-        ((continuous_apply (y i)).comp continuous_subtypeVal) fun z ↦ hfin z i⟩
-  have hF (z : Z) : ((F z : ℝ≥0) : ℝ≥0∞) = ∏ i, (z : 𝓧 → ℝ≥0∞) (y i) := by
-    simp [F, ENNReal.coe_toNNReal (hfin z _)]
-  have h := ProbabilityMeasure.tendsto_iff_forall_lintegral_tendsto.1 hlim F
-  simp only [hF] at h
-  -- the measure underlying the probability measure `(ρ' ∘ φ) j` is `ρ (φ j)`
-  exact h
-
-omit [MeasurableSingletonClass 𝓧] in
-/-- The mixtures of products form a closed set for the counting measure, for a null of measures of
-mass at most one. -/
-private lemma isAESeqClosed_productMixtures (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) :
-    IsAESeqClosed Measure.count (productMixtures S₁ n) := by
-  -- the masses in the closure are at most one
-  have hZ1 : ∀ z ∈ closure ((fun P x ↦ P {x}) '' S₁), ∀ x, z x ≤ 1 := by
-    intro z hz x
-    have h : closure ((fun P x ↦ P {x}) '' S₁) ⊆ {z | z x ≤ 1} := by
-      refine closure_minimal ?_ (isClosed_le (continuous_apply x) continuous_const)
-      rintro _ ⟨P, hP, rfl⟩
-      rw [mem_ofPred_eq]
-      exact (measure_mono (subset_univ _)).trans (hS₁ P hP)
-    simpa only [mem_ofPred_eq] using h hz
-  rw [isAESeqClosed_iff]
-  intro f g hf _ _ hfg
-  choose ρ hρ hfρ using hf
-  obtain ⟨ρl, φ, hρl, hφ, hlim⟩ := exists_tendsto_lintegral_prod_apply isClosed_closure hZ1 ρ hρ
-  exact ⟨ρl, hρl, fun y ↦ le_of_tendsto_of_tendsto'
-    ((Measure.ae_count_iff.1 hfg y).comp hφ.tendsto_atTop) (hlim y) fun j ↦ hfρ (φ j) y⟩
-
 /-- **The effective null of a sample on a countable alphabet** [DS26, Theorem 4.14]. On a
 countable space with measurable singletons, let `S₁` be a nonempty null of measures of mass at
 most one. For every `n`, a measure `μ` on `Fin n → 𝓧` is in the effective null of the `n`-sample
@@ -225,52 +132,51 @@ theorem mem_effectiveSet_sampleNull_iff_exists_le_lintegral_pi (hS₁ : ∀ P �
       ∀ A, MeasurableSet A → μ A ≤ ∫⁻ R, (Measure.pi fun _ : Fin n ↦ R) A ∂π := by
   refine ⟨fun hμ ↦ ?_, fun ⟨π, hπ, hπS₁, hle⟩ ↦
     mem_effectiveSet_sampleNull_of_le_lintegral_pi hS₁ prob_le_one hπS₁ hle⟩
-  -- Step 1: with the counting measure as reference, the masses of the points of `μ` are in the
-  -- closed solid convex hull of those of the members of the `n`-sample null
-  have hD : (fun p ↦ Measure.count.withDensity p) '' ((fun ν y ↦ ν {y}) '' sampleNull S₁ n) =
-      sampleNull S₁ n := by
-    simp only [image_image, count_withDensity, Measure.sum_smul_dirac, image_id']
-  have hμfin (y : Fin n → 𝓧) : μ {y} ≠ ∞ := by
-    refine ((measure_mono (subset_univ _)).trans ?_).trans_lt ENNReal.one_lt_top |>.ne
-    simpa using mem_effectiveSet_iff.1 hμ 1
-      (isEVar_one (measure_univ_le_one_of_mem_sampleNull hS₁ n))
-  have hq : (fun y ↦ μ {y}) ∈
-      closedSolidConvexHull Measure.count ((fun ν y ↦ ν {y}) '' sampleNull S₁ n) := by
-    obtain ⟨P, hP⟩ := hne
-    refine (withDensity_mem_effectiveSet_iff (μ := Measure.count)
-      ⟨_, mem_image_of_mem _ (pi_mem_sampleNull (n := n) hP)⟩
-      (fun p _ ↦ measurable_of_countable p) (measurable_of_countable _)
-      (ae_of_all _ hμfin)).1 ?_
-    rwa [hD, count_withDensity, Measure.sum_smul_dirac]
-  -- Step 2: the hull is made of mixtures of products, with mixing measures on the closure of the
-  -- masses of the points of the members
-  obtain ⟨ρ, hρ, hρμ⟩ := closedSolidConvexHull_subset (image_sampleNull_subset_productMixtures hS₁)
-    convex_productMixtures isAESolid_productMixtures (isAESeqClosed_productMixtures hS₁) hq
-  -- Step 3: carry the mixing measure to the measures with these masses
-  set Φ : closure ((fun P x ↦ P {x}) '' S₁) → Measure 𝓧 :=
-    fun z ↦ Measure.count.withDensity (z : 𝓧 → ℝ≥0∞)
+  -- the closure `Z` of the masses of the points of the members is compact, and `Φ z` is the measure
+  -- with masses `z`, a member of the pointwise closure
+  set Z : Set (𝓧 → ℝ≥0∞) := closure ((fun P x ↦ P {x}) '' S₁)
+  have : CompactSpace Z := isCompact_iff_compactSpace.1 isClosed_closure.isCompact
+  have : Nonempty Z := (hne.image _).closure.to_subtype
+  set Φ : Z → Measure 𝓧 := fun z ↦ Measure.count.withDensity (z : 𝓧 → ℝ≥0∞)
   have hΦ : Measurable Φ := (measurable_withDensity (μ := Measure.count)
     (f := fun (z : 𝓧 → ℝ≥0∞) x ↦ z x)
     (measurable_from_prod_countable_left fun x ↦ measurable_pi_apply x)).comp
       measurable_subtypeVal
-  have hΦx (z : closure ((fun P x ↦ P {x}) '' S₁)) (x : 𝓧) : Φ z {x} = (z : 𝓧 → ℝ≥0∞) x := by
+  have hΦx (z : Z) (x : 𝓧) : Φ z {x} = (z : 𝓧 → ℝ≥0∞) x := by
     simp only [Φ, count_withDensity, Measure.sum_smul_dirac_singleton]
-  have hπS₁ : ∀ᵐ R ∂ρ.map Φ, R ∈ pointwiseClosure S₁ := by
-    refine (ae_map_iff hΦ.aemeasurable measurableSet_pointwiseClosure).2
-      (ae_of_all _ fun z ↦ mem_pointwiseClosure_iff.2 ?_)
-    simpa only [hΦx] using z.property
-  have hfin : ∀ᵐ R ∂ρ.map Φ, IsFiniteMeasure R := hπS₁.mono fun R hR ↦
+  have hΦS₁ (z : Z) : Φ z ∈ pointwiseClosure S₁ := by
+    simpa only [mem_pointwiseClosure_iff, hΦx] using z.property
+  have hΦ1 (z : Z) : Φ z univ ≤ 1 := measure_univ_le_of_mem_pointwiseClosure hS₁ (hΦS₁ z)
+  have hΦfin (z : Z) : IsFiniteMeasure (Φ z) := ⟨(hΦ1 z).trans_lt ENNReal.one_lt_top⟩
+  -- the `n`-sample null is made of products of the `Φ z`, whose masses of points are continuous in
+  -- `z`: the masses of the points of `μ` are below those of a mixture of them
+  have hsub : sampleNull S₁ n ⊆ range fun z ↦ Measure.pi fun _ : Fin n ↦ Φ z := by
+    intro ν hν
+    obtain ⟨P, hP, rfl⟩ := mem_sampleNull.1 hν
+    refine ⟨⟨fun x ↦ P {x}, subset_closure (mem_image_of_mem _ hP)⟩, ?_⟩
+    simp only [Φ, count_withDensity, Measure.sum_smul_dirac]
+  have hcont (y : Fin n → 𝓧) : Continuous fun z ↦ (Measure.pi fun _ : Fin n ↦ Φ z) {y} := by
+    refine continuous_iff_continuousAt.2 fun z ↦ Measure.tendsto_pi_singleton y fun i ↦ ?_
+    simp only [hΦx]
+    exact ((continuous_apply (y i)).comp continuous_subtypeVal).tendsto z
+  obtain ⟨ρ, hρμ⟩ := exists_forall_measure_le_lintegral_of_mem_effectiveSet_range
+    ENNReal.one_ne_top (fun z ↦ by simpa [Measure.pi_univ] using pow_le_one₀ zero_le (hΦ1 z))
+    measurableSet_singleton hcont (effectiveSet_mono hsub hμ)
+  -- carry the mixing measure to the measures of `𝓧`
+  have hπS₁ : ∀ᵐ R ∂(ρ : Measure Z).map Φ, R ∈ pointwiseClosure S₁ :=
+    (ae_map_iff hΦ.aemeasurable measurableSet_pointwiseClosure).2 (ae_of_all _ hΦS₁)
+  have hfin : ∀ᵐ R ∂(ρ : Measure Z).map Φ, IsFiniteMeasure R := hπS₁.mono fun R hR ↦
     isFiniteMeasure_of_mem_pointwiseClosure hS₁ ENNReal.one_ne_top hR
-  refine ⟨ρ.map Φ, inferInstance, hπS₁, fun A hA ↦ ?_⟩
+  refine ⟨(ρ : Measure Z).map Φ, inferInstance, hπS₁, fun A hA ↦ ?_⟩
   calc μ A = ∑' y, A.indicator 1 y * μ {y} := by
         rw [← lintegral_indicator_one hA, lintegral_countable']
-    _ ≤ ∑' y, A.indicator 1 y * ∫⁻ R, ∏ i, R {y i} ∂ρ.map Φ := by
+    _ ≤ ∑' y, A.indicator 1 y * ∫⁻ R, ∏ i, R {y i} ∂(ρ : Measure Z).map Φ := by
         refine tsum_le_tsum fun y ↦ ?_
         gcongr
         refine (hρμ y).trans_eq ?_
         rw [lintegral_map (Measure.measurable_prod_measure_singleton y) hΦ]
-        simp only [hΦx]
-    _ = ∫⁻ R, (Measure.pi fun _ : Fin n ↦ R) A ∂ρ.map Φ := by
+        simp only [Measure.pi_singleton]
+    _ = ∫⁻ R, (Measure.pi fun _ : Fin n ↦ R) A ∂(ρ : Measure Z).map Φ := by
         rw [Measure.tsum_mul_lintegral_prod_eq hfin]
         simp only [lintegral_indicator_one hA]
 
