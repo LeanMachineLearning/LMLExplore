@@ -391,21 +391,19 @@ theorem tendsto_measure_pi_forall_abs_sum_div_sub_le {ι : Type*} [Finite ι] {f
     (hfQ : ∀ i, Integrable (f i) Q) {a : ι → ℝ} {ε : ℝ} (ha : ∀ i, |∫ y, f i y ∂Q - a i| < ε) :
     Tendsto (fun m : ℕ ↦
       (Measure.pi fun _ : Fin m ↦ Q) {x | ∀ i, |(∑ j, f i (x j)) / m - a i| ≤ ε}) atTop (𝓝 1) := by
-  have hmeas := measurableSet_setOf_forall_abs_sum_div_sub_le hf a ε
-  -- the complements of the events: by the strong law, almost surely, only finitely many occur
-  have h := tendsto_measure_pi_zero_of_ae_eventually_notMem Q (fun m ↦ (hmeas m).compl) <| by
-    have hopen (i : ι) : IsOpen {y : ℝ | |y - a i| < ε} :=
-      isOpen_lt (continuous_abs.comp (continuous_sub_right (a i))) continuous_const
-    filter_upwards [ae_all_iff.2 fun i ↦ TauCeti.Probability.strong_law_ae_infinitePi Q (hfQ i)]
-      with ω hω
-    filter_upwards [eventually_all.2 fun i ↦ (hω i).eventually ((hopen i).mem_nhds (ha i))]
-      with m hm
-    simp only [initSeg_def, smul_eq_mul, Set.mem_compl_iff, not_not, Set.mem_ofPred_eq] at hm ⊢
-    intro i
-    rw [Fin.sum_univ_eq_sum_range (fun j ↦ f i (ω j)) m, div_eq_inv_mul]
-    exact (hm i).le
-  simpa [prob_compl_eq_one_sub (hmeas _), ENNReal.sub_sub_cancel ENNReal.one_ne_top prob_le_one]
-    using ENNReal.Tendsto.sub tendsto_const_nhds h (.inl ENNReal.one_ne_top)
+  -- by the strong law, almost surely, all but finitely many of the events occur
+  refine tendsto_measure_pi_one_of_ae_eventually_mem Q
+    (measurableSet_setOf_forall_abs_sum_div_sub_le hf a ε) ?_
+  have hopen (i : ι) : IsOpen {y : ℝ | |y - a i| < ε} :=
+    isOpen_lt (continuous_abs.comp (continuous_sub_right (a i))) continuous_const
+  filter_upwards [ae_all_iff.2 fun i ↦ TauCeti.Probability.strong_law_ae_infinitePi Q (hfQ i)]
+    with ω hω
+  filter_upwards [eventually_all.2 fun i ↦ (hω i).eventually ((hopen i).mem_nhds (ha i))]
+    with m hm
+  simp only [initSeg_def, smul_eq_mul] at hm ⊢
+  intro i
+  rw [Fin.sum_univ_eq_sum_range (fun j ↦ f i (ω j)) m, div_eq_inv_mul]
+  exact (hm i).le
 
 /-- **Weak law of large numbers** for an integrable function: if `|∫ g dQ - q| < ε`, the probability
 under `Q ^ m` that the empirical average of `g` is more than `ε` away from `q` tends to `0`. -/

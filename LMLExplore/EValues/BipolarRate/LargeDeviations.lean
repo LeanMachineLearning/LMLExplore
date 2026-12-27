@@ -235,18 +235,17 @@ theorem tauNbhdInf_le_liminf_log_inv_nbhdUpperProb_div (hT : ∀ P ∈ T, IsProb
 /-! ### The upper exponent -/
 
 /-- **No decay when the null meets a smaller neighbourhood.** For a null `T` of measures of mass
-at most one, bounded measurable `g i` and `δ' < δ`, if a probability measure `P` of the null has
-`|∫ g i ∂P - ∫ g i ∂Q| ≤ δ'` for every `i`, then the upper probability under the null that the
-empirical averages of the `g i` are within `δ` of their means under `Q` tends to one. -/
+at most one, measurable `g i` and `δ' < δ`, if a probability measure `P` of the null integrates
+the `g i` and has `|∫ g i ∂P - ∫ g i ∂Q| ≤ δ'` for every `i`, then the upper probability under the
+null that the empirical averages of the `g i` are within `δ` of their means under `Q` tends to
+one. -/
 theorem tendsto_nbhdUpperProb_atTop_nhds_one (hT : ∀ P ∈ T, P Set.univ ≤ 1) {P : Measure Ω}
     [IsProbabilityMeasure P] (hP : P ∈ T) (hg : ∀ i, Measurable (g i))
-    (hgb : ∀ i, ∃ C, ∀ x, |g i x| ≤ C) {δ' : ℝ} (hδ' : δ' < δ)
+    (hgP : ∀ i, Integrable (g i) P) {δ' : ℝ} (hδ' : δ' < δ)
     (hPg : ∀ i, |∫ x, g i x ∂P - ∫ x, g i x ∂Q| ≤ δ') :
-    Tendsto (nbhdUpperProb T Q g δ) atTop (𝓝 1) := by
-  choose C hC using hgb
-  exact tendsto_of_tendsto_of_tendsto_of_le_of_le
-    (tendsto_measure_pi_forall_abs_sum_div_sub_le hg
-      (fun i ↦ LMLExplore.integrable_of_abs_le (hg i) (hC i) P) fun i ↦ (hPg i).trans_lt hδ')
+    Tendsto (nbhdUpperProb T Q g δ) atTop (𝓝 1) :=
+  tendsto_of_tendsto_of_tendsto_of_le_of_le
+    (tendsto_measure_pi_forall_abs_sum_div_sub_le hg hgP fun i ↦ (hPg i).trans_lt hδ')
     tendsto_const_nhds (fun _ ↦ measure_pi_le_nbhdUpperProb hP) fun _ ↦ nbhdUpperProb_le_one hT
 
 /-- **The upper exponent of the upper probability** [EVR26, Note 15]. For a null `T` of
@@ -272,9 +271,10 @@ theorem limsup_log_inv_nbhdUpperProb_div_le_tauNbhdInf (hT : ∀ P ∈ T, IsProb
   set a : ℕ → ℝ := fun m ↦ (Measure.pi fun _ : Fin m ↦ R).real
     {x | ∀ i, |(∑ j, g i (x j)) / m - ∫ y, g i y ∂Q| ≤ δ} with ha
   have hRA : Tendsto a atTop (𝓝 1) := by
+    choose C hC using hgb
     have h := (ENNReal.tendsto_toReal ENNReal.one_ne_top).comp
-      (tendsto_nbhdUpperProb_atTop_nhds_one (T := {R}) (by simp) (Set.mem_singleton R) hg hgb hδ'
-        hRg)
+      (tendsto_nbhdUpperProb_atTop_nhds_one (T := {R}) (by simp) (Set.mem_singleton R) hg
+        (fun i ↦ LMLExplore.integrable_of_abs_le (hg i) (hC i) R) hδ' hRg)
     rw [ENNReal.toReal_one] at h
     refine h.congr fun m ↦ ?_
     simp [ha, measureReal_def]
