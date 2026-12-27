@@ -43,7 +43,8 @@ property comes with a statement about every run of the algorithm (`Learning.Iden
   built by `ofStop` with a deterministic output rule `rec` stops with an output outside `s` with
   probability at most that of the event `∃ n, stop n hₙ ∧ rec n hₙ ∉ s`, for a measurable set `s`.
   `LMLExplore.Identification.measureReal_histOutputMeasure_ofStop_deterministic_le_of_countable`
-  is the same for any set `s` if the outputs `rec n h` lie in a countable set, and
+  is the same for any set `s` if the outputs `rec n h` lie in a countable set and the singletons of
+  the output space are measurable, and
   `LMLExplore.Identification.measureReal_histOutputMeasure_ofStop_deterministic_notMem_or_le`
   bounds in the same way the probability that it does not stop or stops with an output outside a
   measurable set `s`.
@@ -228,11 +229,12 @@ theorem measureReal_histOutputMeasure_ofStop_deterministic_le (hseq : IsAlgEnvSe
   rw [IdentAlg.stoppedHist_eq_of_stoppingTime_eq hn.symm] at hω_stop hω_wrong
   exact ⟨n, (mem_stopSet_ofStop _ _ _ _).1 hω_stop, hω_wrong⟩
 
-/-- **Stopping with a wrong deterministic output, for outputs in a countable set.** Let an algorithm
-stop after `n` rounds with history `h` if `stop n h` holds, and then output `rec n h`, an element of
-a countable set `r`. Along any algorithm-environment sequence of its sampling rule, for every set
-`s`, measurable or not, the probability that it stops with an output outside `s` is at most the
-probability that at some round `n`, the stopping rule holds and `rec n hₙ ∉ s`. -/
+/-- **Stopping with a wrong deterministic output, for outputs in a countable set.** Let the
+singletons of the output space be measurable. Let an algorithm stop after `n` rounds with history
+`h` if `stop n h` holds, and then output `rec n h`, an element of a countable set `r`. Along any
+algorithm-environment sequence of its sampling rule, for every set `s`, measurable or not, the
+probability that it stops with an output outside `s` is at most the probability that at some round
+`n`, the stopping rule holds and `rec n hₙ ∉ s`. -/
 theorem measureReal_histOutputMeasure_ofStop_deterministic_le_of_countable
     [MeasurableSingletonClass 𝓓] (hseq : IsAlgEnvSeq O X Y alg env P) {r : Set 𝓓}
     (hr : r.Countable) (hrec_mem : ∀ n h, rec n h ∈ r) (s : Set 𝓓) :
