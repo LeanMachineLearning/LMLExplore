@@ -25,7 +25,8 @@ import TauCeti.Analysis.SpecialFunctions.Sqrt
   `b ≥ 0`. It is the tuning of the learning rate `η` in regret bounds of the form
   `log k / η + η n / 2`, as for exponential weights, Exp3 and Exp4.
 * `Real.sqrt_le_mul_of_one_le_sq_mul`: `√x ≤ c x` for `c ≥ 0` and `1 ≤ c² x`. It bounds the
-  exploration threshold `√k` of D-tracking after `k` rounds by a small multiple of `k`.
+  term `√k` of the exploration threshold `√k - K / 2` of D-tracking, for `K` arms after `k` rounds,
+  by a small multiple of `k`.
 * `Real.sqrt_mul_sqrt_add_one_le`: `√x √(x + 1) ≤ x + 1 / 2` for `x ≥ 0`, the inequality between
   the geometric and arithmetic means of `x` and `x + 1`.
 * `Real.one_div_two_mul_sqrt_add_one_le_sqrt_add_one_sub_sqrt`,

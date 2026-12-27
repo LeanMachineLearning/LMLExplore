@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.CTracking
-public import LMLExplore.Identification.DTracking
+public import LMLExplore.Identification.DTracking.Basic
 public import LMLExplore.Identification.GLR
 public import LMLExplore.Identification.Task.Continuity
 public import LMLExplore.Analysis.Convex.Normed
@@ -20,8 +20,8 @@ that their proportions of pulls follow an optimal allocation at the current esti
 and stops with the generalized likelihood ratio test. For an identification task with models `Θ`
 and observations in `𝓨`, and an estimator `est` of the model, after `n` rounds with history `h`,
 with pull counts `N_a` and estimated model `θ̂ = est n h`, it
-* samples with the D-tracking rule of `Identification/DTracking.lean` or the C-tracking rule of
-  `Identification/CTracking.lean`, whose target is `w(θ̂)` for a target map `w`, typically a
+* samples with the D-tracking rule of `Identification/DTracking/Basic.lean` or the C-tracking rule
+  of `Identification/CTracking.lean`, whose target is `w(θ̂)` for a target map `w`, typically a
   selection of the optimal allocations `w*(θ̂, ¬i)`;
 * recommends the answer `rec(θ̂)`, typically the correct answer of `θ̂`;
 * stops when the GLR statistic of the plug-in statistic

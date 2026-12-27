@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.DTracking
+public import LMLExplore.Identification.DTracking.Basic
 public import Mathlib.Analysis.Normed.Operator.Basic
 import LMLExplore.SequentialLearning.VectorEmpiricalMean
 
@@ -13,9 +13,9 @@ import LMLExplore.SequentialLearning.VectorEmpiricalMean
 # The tracking error of D-tracking
 
 At round `k`, the D-tracking rule of Garivier and Kaufmann (2016) follows a target allocation
-computed from the data (`Identification/DTracking.lean`). When the targets converge, the proportions
-of pulls converge to the same limit (`Identification/Tracking.lean`). This file bounds the
-difference between the number of pulls `N_a(n)` and the current target `n w_a(n)`, for targets
+computed from the data (`Identification/DTracking/Basic.lean`). When the targets converge, the
+proportions of pulls converge to the same limit (`Identification/Tracking.lean`). This file bounds
+the difference between the number of pulls `N_a(n)` and the current target `n w_a(n)`, for targets
 `w(k) = W(x(k))` that are a Lipschitz function `W` of the empirical means `x(k)`, close to the means
 `m` from some round `n₀` on. The observations of the arm `a`, or a statistic of them, are vectors of
 a normed space `E a`, and the noise `M(n)` has the coordinates `M_a(n) = N_a(n) (x_a(n) - m_a)`.
