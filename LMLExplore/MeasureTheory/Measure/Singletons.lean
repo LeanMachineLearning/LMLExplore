@@ -18,13 +18,15 @@ Facts about measures read off their masses on points: a Dirac mass is absolutely
 respect to the measures that charge its point; on a countable space, absolute continuity is read
 off the points, the total mass is the sum of the masses of the points, and a finite measure puts
 arbitrarily small mass off some finite set; if there are at least two points, a measure that charges
-every point charges the complement of each point; on a countable additive monoid with an
-antidiagonal (such as `ℕ`), the law of the sum of the coordinates of a measure on pairs gives a
-point `s` the total mass of the pairs with sum `s`; and on a finite type, for a finite measure `ν`,
-`a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, and is a density of the vector `p` with
-respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every point. On a countable
-space, the measure of density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, and it is `μ`
-if `μ ≪ ν` and the points have finite mass under `ν`.
+every point charges the complement of each point; on a finite type, the masses of the points under a
+finite measure that charges every point have a positive lower bound; on a countable additive monoid
+with an antidiagonal (such as `ℕ`), the law of the sum of the coordinates of a measure on pairs
+gives a point `s` the total mass of the pairs with sum `s`; and on a finite type, for a finite
+measure `ν`, `a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, and is a density of the vector
+`p` with respect to `ν`, of total `ν`-integral `∑ a, p a`, when `ν` charges every point. On a
+countable space, the measure of density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, and
+it is `μ` if `μ ≪ ν` and the points have finite mass under `ν`. On a countable space with measurable
+singletons, measures are ordered as their masses on points.
 
 ## Main statements
 
@@ -37,12 +39,16 @@ if `μ ≪ ν` and the points have finite mass under `ν`.
   charges every point charges the complement of each point.
 * `MeasureTheory.Measure.map_add_singleton_eq_sum_antidiagonal`: the mass of `{s}` under the law of
   `x.1 + x.2` is `∑ x ∈ antidiagonal s, μ {x}`.
+* `MeasureTheory.Measure.le_iff_singleton`: on a countable space with measurable singletons, `μ ≤ ν`
+  exactly when `μ {x} ≤ ν {x}` for every `x`.
 * `MeasureTheory.Measure.withDensity_measure_singleton_div_le`,
   `MeasureTheory.Measure.withDensity_measure_singleton_div_eq`: on a countable space, the measure of
   density `x ↦ μ {x} / ν {x}` with respect to `ν` is at most `μ`, with equality if `μ ≪ ν` and
   `ν {x} ≠ ∞` for every `x`.
 * `MeasureTheory.exists_finset_measureReal_compl_lt`: on a countable space, a finite measure puts
   arbitrarily small mass off some finite set.
+* `MeasureTheory.exists_pos_forall_le_measureReal_singleton`: on a finite type, the masses of the
+  points under a finite measure that charges every point are at least some `q > 0`.
 * `MeasureTheory.lintegral_ofReal_div_measureReal_le`,
   `MeasureTheory.lintegral_ofReal_div_measureReal_eq`: for a nonnegative vector `p`,
   `a ↦ p a / ν{a}` has `ν`-integral at most `∑ a, p a`, with equality if `ν` charges every point.
@@ -73,6 +79,7 @@ theorem absolutelyContinuous_iff_forall_singleton {α : Type*} [MeasurableSpace 
 
 /-- On a countable space with measurable singletons, the masses of the points sum to the total
 mass. -/
+@[simp]
 theorem tsum_measure_singleton {α : Type*} [MeasurableSpace α] [Countable α]
     [MeasurableSingletonClass α] (μ : Measure α) : ∑' x, μ {x} = μ univ := by
   simpa using μ.tsum_indicator_apply_singleton univ .univ
@@ -91,15 +98,19 @@ section RatioOfMasses
 
 variable {α : Type*} [MeasurableSpace α] [Countable α] [MeasurableSingletonClass α]
 
+/-- On a countable space with measurable singletons, a measure `μ` is at most `ν` if and only if it
+is on singletons. This is the order version of Mathlib's `Measure.ext_iff_singleton`. -/
+theorem le_iff_singleton {μ ν : Measure α} : μ ≤ ν ↔ ∀ x, μ {x} ≤ ν {x} := by
+  refine ⟨fun h x ↦ h {x}, fun h ↦ Measure.le_iff.2 fun s hs ↦ ?_⟩
+  rw [← tsum_indicator_apply_singleton μ s hs, ← tsum_indicator_apply_singleton ν s hs]
+  exact tsum_le_tsum fun x ↦ indicator_le_indicator (h x)
+
 /-- On a countable space, the measure whose density with respect to `ν` is the ratio
 `x ↦ μ {x} / ν {x}` of the masses of the points is at most `μ`, for any measures `μ` and `ν`. -/
 theorem withDensity_measure_singleton_div_le (μ ν : Measure α) :
     ν.withDensity (fun x ↦ μ {x} / ν {x}) ≤ μ := by
-  refine Measure.le_iff.2 fun s hs ↦ ?_
-  rw [withDensity_apply _ hs, lintegral_countable _ s.to_countable, ← setLIntegral_one,
-    lintegral_countable _ s.to_countable]
-  refine tsum_le_tsum fun x ↦ ?_
-  rw [one_mul]
+  refine le_iff_singleton.2 fun x ↦ ?_
+  rw [withDensity_apply _ (measurableSet_singleton x), lintegral_singleton]
   exact ENNReal.mul_le_of_le_div le_rfl
 
 /-- On a countable space, a measure `μ` that is absolutely continuous with respect to `ν` has the
@@ -144,6 +155,15 @@ theorem exists_finset_measureReal_compl_lt [Countable α] [MeasurableSingletonCl
   obtain ⟨s, hs⟩ := (h.eventually (lt_mem_nhds (sub_lt_self _ hδ))).exists
   simp only [Function.comp_apply, sum_measure_singleton, ← measureReal_def] at hs
   exact ⟨s, by rw [measureReal_compl s.measurableSet]; linarith⟩
+
+/-- On a finite type, the masses of the points under a finite measure that charges every point are
+at least some `q > 0`. The singletons need not be measurable. -/
+theorem exists_pos_forall_le_measureReal_singleton [Finite α] (hν : ∀ a, ν {a} ≠ 0) :
+    ∃ q, 0 < q ∧ ∀ a, q ≤ ν.real {a} := by
+  rcases isEmpty_or_nonempty α with hα | hα
+  · exact ⟨1, one_pos, fun a ↦ hα.elim a⟩
+  obtain ⟨a₀, ha₀⟩ := Finite.exists_min fun a ↦ ν.real {a}
+  exact ⟨_, ENNReal.toReal_pos (hν a₀) (measure_ne_top _ _), ha₀⟩
 
 variable [Fintype α] [MeasurableSingletonClass α]
 

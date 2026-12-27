@@ -58,7 +58,11 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
 `tendsto_cgf_id_sub_mul_cocompact` and
 `mem_expFamilyMeans_id_of_measure_Iio_ne_zero_of_measure_Ioi_ne_zero` are adapted from the file
 `Degenne2023Existence/ForLMLExplore/Probability/LargeDeviations/Cramer.lean`, commit
-`5afa57772d415c17cfd89de287fb004ca51d8fb3`, of the same formalization.
+`5afa57772d415c17cfd89de287fb004ca51d8fb3`, of the same formalization. The lemmas
+`hasDerivAt_expFamilyPairCost_right` and `deriv_expFamilyDiv_div_expFamilyDiv_pos` are adapted, from
+the natural parameters to the means, from the file
+`EValuesResearch/Results/SecondOrderIdentification/ExpFamilyRegularity.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## Main definitions
 
@@ -149,6 +153,10 @@ commit `a4244176eae7d9dd79c5c082f361c3b3b2541c0f`, by Rémy Degenne, Apache 2.0)
   for nonnegative weights, the cost `w₁ d(μ₁, m) + w₂ d(μ₂, m)` of moving two means to their
   weighted mean `m` is nonnegative and monotone in the pair of weights; it is zero when a weight
   vanishes, and homogeneous in the weights.
+* `MeasureTheory.Measure.hasDerivAt_expFamilyPairCost_right`: the derivative of this cost in the
+  weight `w₂` is `d(μ₂, m)`.
+* `MeasureTheory.Measure.deriv_expFamilyDiv_div_expFamilyDiv_pos`: for `μ₂ < μ₁` and positive
+  weights, the ratio `d(μ₁, m) / d(μ₂, m)` has a positive derivative in the weight `w₂`.
 * `MeasureTheory.Measure.sum_mul_expFamilyDiv_left_eq`: the compensation identity with the free
   mean first, `∑ i, w i d(z, μ i) = ∑ i, w i d(x, μ i) + (∑ i, w i) d(z, x)` for
   `(∑ i, w i) η(x) = ∑ i, w i η(μ i)`.
@@ -982,6 +990,69 @@ lemma expFamilyPairCost_mono {μ₁ μ₂ v₁ v₂ w₁ w₂ : ℝ} (hμ₁ : �
   rw [expFamilyPairCost_def]
   gcongr
   exacts [expFamilyDiv_nonneg hμ₁ hm, expFamilyDiv_nonneg hμ₂ hm]
+
+/-- For weights with `w₁ + w₂ ≠ 0` whose weighted mean `m = (w₁ μ₁ + w₂ μ₂) / (w₁ + w₂)` is a mean
+of the family, the cost `w₁ d(μ₁, m) + w₂ d(μ₂, m)` of moving `μ₁` and `μ₂` to `m` has the
+derivative `d(μ₂, m)` in the weight `w₂`. -/
+theorem hasDerivAt_expFamilyPairCost_right (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) {μ₁ μ₂ w₁ w₂ : ℝ}
+    (hW : w₁ + w₂ ≠ 0) (hm : (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂) ∈ ρ.expFamilyMeans T) :
+    HasDerivAt (fun w ↦ ρ.expFamilyPairCost T μ₁ μ₂ w₁ w)
+      (ρ.expFamilyDiv T μ₂ ((w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂))) w₂ := by
+  set m := (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂)
+  -- By the compensation identity at `m`, the cost is a linear function of the weight `w` minus
+  -- `(w₁ + w) d(m', m)`, with `m'` the weighted mean for `w`, and this divergence has derivative
+  -- `0` at `m' = m`.
+  have h_eq : (fun w ↦ ρ.expFamilyPairCost T μ₁ μ₂ w₁ w) =ᶠ[𝓝 w₂] fun w ↦
+      w₁ * ρ.expFamilyDiv T μ₁ m + w * ρ.expFamilyDiv T μ₂ m -
+        (w₁ + w) * ρ.expFamilyDiv T ((w₁ * μ₁ + w * μ₂) / (w₁ + w)) m := by
+    have h_cont : ContinuousAt (fun w ↦ w₁ + w) w₂ := by fun_prop
+    filter_upwards [h_cont.eventually_ne hW] with w hw
+    rw [mul_expFamilyDiv_add_mul_expFamilyDiv_eq hw, add_sub_cancel_right]
+  have h_mean : DifferentiableAt ℝ (fun w ↦ (w₁ * μ₁ + w * μ₂) / (w₁ + w)) w₂ := by
+    fun_prop (disch := exact hW)
+  have h_div := (hasDerivAt_expFamilyDiv_left hT hm m).comp w₂ h_mean.hasDerivAt
+  refine HasDerivAt.congr_of_eventuallyEq ?_ h_eq
+  convert! (((hasDerivAt_id' w₂).mul_const (ρ.expFamilyDiv T μ₂ m)).const_add
+    (w₁ * ρ.expFamilyDiv T μ₁ m)).sub (((hasDerivAt_id' w₂).const_add w₁).mul h_div) using 1
+  simp [m]
+
+/-- For two means `μ₂ < μ₁` of the family and positive weights, the ratio `d(μ₁, m) / d(μ₂, m)` of
+the divergences to the weighted mean `m = (w₁ μ₁ + w₂ μ₂) / (w₁ + w₂)` has a positive derivative in
+the weight `w₂`. -/
+lemma deriv_expFamilyDiv_div_expFamilyDiv_pos {μ₁ μ₂ w₁ w₂ : ℝ} (hμ₁ : μ₁ ∈ ρ.expFamilyMeans T)
+    (hμ₂ : μ₂ ∈ ρ.expFamilyMeans T) (hμ : μ₂ < μ₁) (hw₁ : 0 < w₁) (hw₂ : 0 < w₂) :
+    0 < deriv (fun w ↦ ρ.expFamilyDiv T μ₁ ((w₁ * μ₁ + w * μ₂) / (w₁ + w)) /
+      ρ.expFamilyDiv T μ₂ ((w₁ * μ₁ + w * μ₂) / (w₁ + w))) w₂ := by
+  have hT := not_ae_eq_const_of_mem_expFamilyMeans hμ₂ hμ₁ hμ.ne
+  have hW : 0 < w₁ + w₂ := add_pos hw₁ hw₂
+  have hm := div_mem_expFamilyMeans hμ₁ hμ₂ hw₁.le hw₂.le hW
+  have hB := expFamilyDiv_div_pos hμ₁ hμ₂ hμ.ne' hw₁ hw₂.le
+  have hA := expFamilyDiv_nonneg hμ₁ hm
+  have h_mean : HasDerivAt (fun w ↦ (w₁ * μ₁ + w * μ₂) / (w₁ + w))
+      (-(w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2)) w₂ := by
+    refine ((((hasDerivAt_id' w₂).mul_const μ₂).const_add (w₁ * μ₁)).div
+      ((hasDerivAt_id' w₂).const_add w₁) hW.ne').congr_deriv ?_
+    ring
+  have h₁ : 0 < μ₁ - (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂) := by
+    rw [sub_pos, div_lt_iff₀ hW]
+    linarith [mul_lt_mul_of_pos_left hμ hw₂]
+  have h₂ : 0 < (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂) - μ₂ := by
+    rw [sub_pos, lt_div_iff₀ hW]
+    linarith [mul_lt_mul_of_pos_left hμ hw₁]
+  set m := (w₁ * μ₁ + w₂ * μ₂) / (w₁ + w₂)
+  have hV := iteratedDeriv_two_cgf_pos hT (natParam_mem_interior_integrableExpSet hm)
+  set V := iteratedDeriv 2 (cgf T ρ) (ρ.natParam T m)
+  have h_div (x : ℝ) : HasDerivAt (fun w ↦ ρ.expFamilyDiv T x ((w₁ * μ₁ + w * μ₂) / (w₁ + w)))
+      ((m - x) / V * -(w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2)) w₂ :=
+    HasDerivAt.comp w₂ (h₂ := fun y ↦ ρ.expFamilyDiv T x y)
+      (hasDerivAt_expFamilyDiv_right hT x hm) h_mean
+  have h : (m - μ₁) / V * -(w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2) * ρ.expFamilyDiv T μ₂ m -
+      ρ.expFamilyDiv T μ₁ m * ((m - μ₂) / V * -(w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2)) =
+      w₁ * (μ₁ - μ₂) / (w₁ + w₂) ^ 2 / V *
+        ((μ₁ - m) * ρ.expFamilyDiv T μ₂ m + (m - μ₂) * ρ.expFamilyDiv T μ₁ m) := by ring
+  have h₃ := sub_pos.2 hμ
+  rw [((h_div μ₁).fun_div (h_div μ₂) hB.ne').deriv, h]
+  positivity
 
 /-! ### Weighted divergences with the free mean first -/
 

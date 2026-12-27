@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Design.Basic
 public import LMLExplore.Identification.SampleComplexity
 import LeanMachineLearning.SequentialLearning.Deterministic
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
@@ -433,16 +434,9 @@ theorem tendsto_iInf_expectedStoppingTime_div_log [StandardBorelSpace α] [Nonem
   set D := designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ)
   refine tendsto_of_le_liminf_of_limsup_le ?_ ?_ (by isBoundedDefault) (by isBoundedDefault)
   · -- no test does better than `log (1/δ) / D*`
-    refine le_liminf_of_le (by isBoundedDefault) ?_
-    filter_upwards [Ioo_mem_nhdsGT (zero_lt_one' ℝ≥0∞)] with δ hδ
-    have h0 : (ENNReal.log δ⁻¹).toENNReal ≠ 0 := EReal.toENNReal_ne_zero_iff.2
-      (ENNReal.zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hδ.2))
-    have htop : (ENNReal.log δ⁻¹).toENNReal ≠ ⊤ := EReal.toENNReal_ne_top_iff.2
-      (ENNReal.log_eq_top_iff.not.2 (ENNReal.inv_ne_top.2 hδ.1.ne'))
-    rw [ENNReal.le_div_iff_mul_le (Or.inl h0) (Or.inl htop)]
-    refine le_iInf₂ fun A hA ↦ ?_
-    have h := hA.toENNReal_log_inv_div_designRate_le_expectedStoppingTime κ hΛ
-    rwa [ENNReal.div_eq_inv_mul] at h
+    refine ENNReal.le_liminf_div_toENNReal_log_inv (.of_forall fun δ ↦ le_iInf₂ fun A hA ↦ ?_)
+    rw [← div_eq_mul_inv]
+    exact hA.toENNReal_log_inv_div_designRate_le_expectedStoppingTime κ hΛ
   -- the tests in blocks do better than every `c > 1 / D*`
   refine le_of_forall_gt_imp_ge_of_dense fun c hc ↦ ?_
   rcases eq_or_ne c ⊤ with rfl | hctop

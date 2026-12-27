@@ -7,11 +7,13 @@ module
 
 public import LMLExplore.EValues.BipolarRate.EProcess
 public import LMLExplore.Probability.ProductMeasure.Blocks
+import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ExpGrowth
 import LMLExplore.Order.Filter.CountableInter
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
@@ -125,8 +127,8 @@ theorem isEVar_numeraire_sampleNull (Q₁ : Measure 𝓧) (hS₁ : ∀ P ∈ S�
 e-variables `M n` for the `n`-fold products of the members of `S₁` and every `ε > 0`, almost
 surely under the i.i.d. law of `Q₁`, eventually `log (M n) ≤ log (X* n) + n ε` at the first `n`
 observations, where `X* n` is Statlib's `numeraire` of the `n`-sample null under `Q₁ ^ n`. The
-ratio `M n / X* n` has mean at most `1` under `Q₁ ^ n`, so this is Markov's inequality and the
-Borel–Cantelli lemma [EVR26, Note 01]. The members of `S₁` need only have mass at most `1`. -/
+ratio `M n / X* n` has mean at most `1` under `Q₁ ^ n`, so that almost surely it does not grow
+exponentially [EVR26, Note 01]. The members of `S₁` need only have mass at most `1`. -/
 theorem ae_eventually_log_le_log_numeraire_add (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) {M : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞}
     (hM : ∀ n, IsEVar (M n) (sampleNull S₁ n)) {ε : ℝ}
@@ -136,14 +138,17 @@ theorem ae_eventually_log_le_log_numeraire_add (Q₁ : Measure 𝓧) [IsProbabil
         (sampleNull S₁ n) (initSeg n ω)) + ((n * ε : ℝ) : EReal) := by
   set E : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞ := fun n ↦ numeraire (Measure.pi fun _ : Fin n ↦ Q₁)
     (sampleNull S₁ n)
-  -- Markov's inequality and the Borel–Cantelli lemma for the ratio to the numeraire
-  filter_upwards [ae_eventually_lt_exp_of_lintegral_le Q₁ (F := fun n x ↦ M n x / E n x)
-    (fun n ↦ ((hM n).measurable.div (measurable_numeraire _ _)).aemeasurable) ENNReal.one_ne_top
-    (fun n ↦ lintegral_div_numeraire_le_one _
-      (measure_univ_le_one_of_mem_sampleNull hS₁ n) (hM n))
-    hε] with ω hω
-  filter_upwards [hω] with n hn
-  exact ENNReal.log_le_log_add_of_div_le hn.le
+  have hME (n : ℕ) : Measurable fun x ↦ M n x / E n x :=
+    (hM n).measurable.div (measurable_numeraire _ _)
+  -- the ratios to the numeraire have mean at most `1`
+  filter_upwards [ae_expGrowthSup_nonpos_of_lintegral_le
+    (fun n ↦ ((hME n).comp (measurable_initSeg n)).aemeasurable) ENNReal.one_ne_top
+    (.of_forall fun n ↦
+      ((measurePreserving_initSeg (fun _ ↦ Q₁) n).lintegral_comp (hME n)).trans_le
+        (lintegral_div_numeraire_le_one _ (measure_univ_le_one_of_mem_sampleNull hS₁ n) (hM n)))]
+    with ω hω
+  filter_upwards [ExpGrowth.expGrowthSup_le_iff_forall_real.1 hω ε (mod_cast hε)] with n hn
+  exact ENNReal.log_le_log_add_of_div_le hn
 
 /-- **Comparison of a function of the first observations with the numeraire.** Let `F n` be
 e-variables for the i.i.d. laws of the members of `S₁` such that `F n` is a function of the first

@@ -198,15 +198,11 @@ theorem measure_inter_exists_le_sum_le_of_isCondEVar {Z : ℕ → Ω → ℝ} {u
     (fun k ↦ by simpa [add_assoc] using hZ (u + k) (Nat.le_add_right u k))
     fun k ↦ by simpa using h (u + k) (Nat.le_add_right u k)
   -- the extended Ville inequality at the level `exp x`, from the time `0` of this filtration
-  have hville := hM.measure_inter_exists_le_le (m := 0) (Set.mem_singleton μ)
+  have hville := hM.measure_inter_exists_le_le_div_mul (m := 0) (C := 1) (Set.mem_singleton μ)
     (ENNReal.ofReal_pos.2 (exp_pos x)).ne' ENNReal.ofReal_ne_top (s := F) (by simpa using hF)
-  simp only [ge_iff_le, zero_le, true_and, ENNReal.ofReal_le_ofReal_iff (exp_pos _).le,
-    exp_le_exp] at hville
-  refine hville.trans ?_
-  rw [ENNReal.div_eq_inv_mul, ← ENNReal.ofReal_inv_of_pos (exp_pos x), ← exp_neg]
-  gcongr
-  rw [← setLIntegral_one]
-  exact lintegral_mono fun ω ↦ by simp
+    (by simp)
+  simpa only [ge_iff_le, zero_le, true_and, ENNReal.ofReal_le_ofReal_iff (exp_pos _).le,
+    exp_le_exp, one_div, ← ENNReal.ofReal_inv_of_pos (exp_pos x), ← exp_neg] using hville
 
 /-- **Time-uniform Chernoff bound of weighted conditional bets.** Let each `Z n` be
 `ℱ (n + 1)`-measurable such that the bet `exp (Z n)` is a conditional e-variable given `ℱ n`, and

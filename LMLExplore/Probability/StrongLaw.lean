@@ -15,15 +15,15 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.Order.Filter.CountableInter
+import LMLExplore.Probability.BorelCantelli
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.MeasureTheory.Integral.Indicator
-import Mathlib.Probability.BorelCantelli
-import TauCeti.Probability.Independence.Basic
 import TauCeti.Probability.Independence.InfinitePi
+import TauCeti.Probability.Moments.Variance
 import TauCeti.Probability.StrongLaw
 
 /-!
-# The strong law with an infinite mean, its converse, and products of i.i.d. factors
+# Strong laws: infinite means, the converse, normalized sums, and products of i.i.d. factors
 
 Under `Measure.infinitePi (fun _ : ℕ ↦ μ)`, the coordinates are i.i.d. of law `μ`, so Tau Ceti's
 strong laws `TauCeti.Probability.strong_law_ae_infinitePi` (finite mean) and
@@ -36,6 +36,11 @@ real normed space whose common law is not integrable have averages that diverge 
 since `∫⁻ ‖X 0‖ ≤ ∑' n, P (n < ‖X 0‖)` (`MeasureTheory.lintegral_enorm_le_tsum_measure_lt`), the
 independent events `{n < ‖X n‖}` have probabilities that are not summable, so infinitely many of
 them occur (the second Borel–Cantelli lemma), while convergent averages force `(1/n) • X n → 0`.
+
+**Normalized sums over finite sets.** For pairwise independent, square integrable real random
+variables `X i`, finite sets `s k` of indices and real numbers `b k`, the centered sums
+`∑ i ∈ s k, (X i - E[X i])` divided by `b k` tend to `0` almost surely if their variances
+`(∑ i ∈ s k, Var[X i]) / b k ^ 2` are summable. The variables need not be identically distributed.
 
 **Products of i.i.d. factors.** For pairwise independent, identically distributed factors
 `X k : Ω → ℝ≥0∞`, the strong law for their logarithms gives the almost sure growth rate of the
@@ -60,6 +65,9 @@ the limit of its truncations in `L¹`, at the rate `1 / A` when it is square-int
 * `ProbabilityTheory.ae_tendsto_average_add_atTop_infinitePi`: if `ψ` is integrable and `χ` is
   measurable, with a negative part of finite mean and a positive part of infinite mean, then
   almost surely the averages of `ψ (x i) + χ (x i)` tend to `+∞`.
+* `ProbabilityTheory.ae_tendsto_inv_mul_sum_sub_of_summable_variance`: for pairwise independent,
+  square integrable `X i`, if `∑ k, (∑ i ∈ s k, Var[X i]) / b k ^ 2` converges, then almost surely
+  `(1 / b k) ∑ i ∈ s k, (X i - E[X i]) → 0`.
 * `ProbabilityTheory.ae_eintegral_log_le_liminf_log_prod_div`: almost surely,
   `∫ᵉ log (X 0) ≤ liminf (1/n) log (∏ k < n, X k)`, with no integrability assumption.
 * `ProbabilityTheory.ae_limsup_log_prod_div_le_eintegral_log`: almost surely,
@@ -88,6 +96,11 @@ finiteness of the mean of the negative part of the logarithm. The upper bound is
 for the inverses `(X k)⁻¹`, whose logarithms are `-log (X k)`. Independence is only used through
 the strong law, so pairwise independence suffices, and no measurability of the factors is
 assumed beyond the almost everywhere measurability that their identical distribution carries.
+
+`ProbabilityTheory.ae_tendsto_inv_mul_sum_sub_of_summable_variance` generalizes a step of the proof
+in `EValuesResearch/ForLMLExplore/Probability/Independence/IteratedLogarithm.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the variables are i.i.d. and the sets are
+initial segments of `ℕ`.
 
 ## References
 
@@ -136,35 +149,44 @@ theorem ae_not_tendsto_average_of_not_integrable {Ω E : Type*} {mΩ : Measurabl
     (hint : ¬ Integrable (X 0) μ) :
     ∀ᵐ ω ∂μ, ¬ ∃ c : E,
       Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ • ∑ i ∈ Finset.range n, X i ω) atTop (𝓝 c) := by
-  obtain ⟨Y, hY, hXY, hindepY, hidentY, -⟩ := hindep.exists_measurable_ae_eq_of_identDistrib hident
-  -- the independent events `{n < ‖Y n‖}`, of probabilities `μ {n < ‖X 0‖}` that are not summable
+  -- the independent events `{n < ‖X n‖}`, of probabilities `μ {n < ‖X 0‖}` that are not summable
   have hlt (n : ℕ) : MeasurableSet {y : E | (n : ℝ) < ‖y‖} :=
     measurableSet_lt measurable_const measurable_norm
-  have hsm (n : ℕ) : MeasurableSet (Y n ⁻¹' {y | (n : ℝ) < ‖y‖}) := hY n (hlt n)
-  have hindep_s : iIndepSet (fun n ↦ Y n ⁻¹' {y | (n : ℝ) < ‖y‖}) μ :=
-    (iIndepSet_iff_meas_biInter hsm).2 fun _ ↦ hindepY.meas_biInter fun n _ ↦ ⟨_, hlt n, rfl⟩
-  have hsum : ∑' n : ℕ, μ (Y n ⁻¹' {y | (n : ℝ) < ‖y‖}) = ∞ := by
-    rw [tsum_congr fun n ↦ (hidentY n).measure_mem_eq (hlt n)]
-    have hY0 := hX.congr (hXY 0)
-    refine not_lt_top_iff.1 fun hlt_top ↦ hint (Integrable.congr ?_ (hXY 0).symm)
-    exact ⟨hY0, (lintegral_enorm_le_tsum_measure_lt hY0).trans_lt hlt_top⟩
-  -- by the second Borel–Cantelli lemma, almost surely `n < ‖Y n‖` for infinitely many `n`
-  have := hindep.isProbabilityMeasure
-  have hlimsup : ∀ᵐ ω ∂μ, ω ∈ limsup (fun n ↦ Y n ⁻¹' {y | (n : ℝ) < ‖y‖}) atTop :=
-    (mem_ae_iff_prob_eq_one (MeasurableSet.measurableSet_limsup hsm)).2
-      (measure_limsup_eq_one hsm hindep_s hsum)
-  have hfreq : ∀ᵐ ω ∂μ, ∃ᶠ n : ℕ in atTop, (n : ℝ) < ‖Y n ω‖ :=
-    hlimsup.mono fun ω hω ↦ mem_limsup_iff_frequently_mem.1 hω
-  filter_upwards [hfreq, ae_all_iff.2 hXY] with ω hω hXYω
+  have hsum : ∑' n : ℕ, μ (X n ⁻¹' {y | (n : ℝ) < ‖y‖}) = ∞ := by
+    rw [tsum_congr fun n ↦ (hident n).measure_mem_eq (hlt n)]
+    exact not_lt_top_iff.1 fun hlt_top ↦
+      hint ⟨hX, (lintegral_enorm_le_tsum_measure_lt hX).trans_lt hlt_top⟩
+  -- by the second Borel–Cantelli lemma, almost surely `n < ‖X n‖` for infinitely many `n`
+  filter_upwards [hindep.ae_frequently_mem_of_tsum_eq_top
+    (fun n ↦ (hident n).aemeasurable_fst) hlt hsum] with ω hω
   rintro ⟨c, hc⟩
-  -- convergent averages force `‖Y n ω‖ < n` eventually
-  have h0 := LMLExplore.tendsto_inv_natCast_smul_of_tendsto_average (x := fun i ↦ Y i ω)
-    (by simpa only [hXYω] using hc)
+  -- convergent averages force `‖X n ω‖ < n` eventually
+  have h0 := LMLExplore.tendsto_inv_natCast_smul_of_tendsto_average hc
   obtain ⟨n, hn, hn0, hnY⟩ := (hω.and_eventually ((eventually_ne_atTop 0).and
     (h0.norm.eventually (gt_mem_nhds (by simp : ‖(0 : E)‖ < 1))))).exists
   have hpos : (0 : ℝ) < n := Nat.cast_pos.2 (Nat.pos_of_ne_zero hn0)
   rw [norm_smul, norm_inv, Real.norm_natCast, inv_mul_lt_one₀ hpos] at hnY
   exact lt_asymm hn hnY
+
+/-- For pairwise independent, square integrable real random variables `X i`, finite sets `s k` of
+indices and real numbers `b k`, almost surely `(1 / b k) ∑ i ∈ s k, (X i - E[X i])` tends to `0`
+as `k → ∞`, if the variances `(∑ i ∈ s k, Var[X i]) / b k ^ 2` of these sums are summable. -/
+theorem ae_tendsto_inv_mul_sum_sub_of_summable_variance {Ω ι : Type*} {mΩ : MeasurableSpace Ω}
+    {μ : Measure Ω} [IsFiniteMeasure μ] {X : ι → Ω → ℝ} (hX : ∀ i, MemLp (X i) 2 μ)
+    (hindep : Pairwise fun i j ↦ IndepFun (X i) (X j) μ) {s : ℕ → Finset ι} {b : ℕ → ℝ}
+    (hvar : Summable fun k ↦ (∑ i ∈ s k, Var[X i; μ]) / b k ^ 2) :
+    ∀ᵐ ω ∂μ, Tendsto (fun k ↦ (b k)⁻¹ * ∑ i ∈ s k, (X i ω - μ[X i])) atTop (𝓝 0) := by
+  have hY (k : ℕ) : MemLp (fun ω ↦ (b k)⁻¹ * ∑ i ∈ s k, X i ω) 2 μ :=
+    (memLp_finsetSum _ fun i _ ↦ hX i).const_mul _
+  have hYv (k : ℕ) :
+      Var[fun ω ↦ (b k)⁻¹ * ∑ i ∈ s k, X i ω; μ] = (∑ i ∈ s k, Var[X i; μ]) / b k ^ 2 := by
+    rw [variance_const_mul, ← Finset.sum_fn, IndepFun.variance_sum (fun i _ ↦ hX i)
+      fun i _ j _ hij ↦ hindep hij, inv_pow, inv_mul_eq_div]
+  filter_upwards [TauCeti.Probability.ae_tendsto_sub_integral_of_summable_variance hY
+    (by simpa only [hYv] using hvar)] with ω hω
+  refine hω.congr fun k ↦ ?_
+  rw [integral_const_mul, integral_finsetSum _ fun i _ ↦ (hX i).integrable one_le_two,
+    Finset.sum_sub_distrib, mul_sub]
 
 /-- The truncations of an integrable function tend to it in `L¹`: `∫ |f - truncation f A| → 0`
 as `A → ∞`, by dominated convergence (compare `tendsto_integral_truncation`). -/

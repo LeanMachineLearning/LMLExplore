@@ -8,6 +8,8 @@ module
 public import LMLExplore.InformationTheory.ShannonEntropy.Basic
 public import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 import LMLExplore.Probability.HasCondDistrib
+import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
+import LeanMachineLearning.ForMathlib.Probability.Independence.Conditional
 
 /-!
 # Conditional entropy
@@ -28,6 +30,9 @@ measurable singletons.
 
 * `ProbabilityTheory.HasCondDistrib.condEntropy_eq`: the conditional entropy can be computed with
   any version of the conditional law.
+* `ProbabilityTheory.IndepFun.condEntropy_eq_shannonEntropy_map`: `H(Y | X) = H(Y)` if `X` and `Y`
+  are independent, and `InformationTheory.condEntropy_comp_self`: `H(g(X) | X) = 0`, for `Y` and
+  `g(X)` with values in any nonempty standard Borel space.
 * `InformationTheory.condEntropy_eq_lintegral_log_inv`: `H(Y | X)` is the mean of
   `log (1 / p(Y | X))`.
 * `InformationTheory.condEntropy_le_lintegral_log_inv`: Gibbs' inequality for conditional laws:
@@ -85,6 +90,22 @@ theorem _root_.ProbabilityTheory.HasCondDistrib.condEntropy_eq {κ : Kernel α �
   refine lintegral_congr_ae ?_
   filter_upwards [ae_of_ae_map h.aemeasurable_fst h.condDistrib_ae_eq] with ω hω
   rw [hω]
+
+/-- The conditional entropy of `Y` given an independent random variable `X` is the entropy of `Y`:
+`H(Y | X) = H(Y)`. -/
+theorem _root_.ProbabilityTheory.IndepFun.condEntropy_eq_shannonEntropy_map {μ : Measure Ω}
+    [IsProbabilityMeasure μ] (h : IndepFun X Y μ) (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ) :
+    condEntropy Y X μ = shannonEntropy (μ.map Y) := by
+  have hκ : HasCondDistrib Y X (Kernel.const α (μ.map Y)) μ :=
+    hasCondDistrib_of_condDistrib_ae_eq hX hY (condDistrib_ae_eq_of_indepFun h hX hY)
+  simp [hκ.condEntropy_eq]
+
+/-- A measurable function of `X` has conditional entropy `0` given `X`: `H(g(X) | X) = 0`. -/
+theorem condEntropy_comp_self (hX : AEMeasurable X μ) {g : α → β} (hg : Measurable g) :
+    condEntropy (fun ω ↦ g (X ω)) X μ = 0 := by
+  have hκ : HasCondDistrib (fun ω ↦ g (X ω)) X (Kernel.deterministic g hg) μ :=
+    hasCondDistrib_of_condDistrib_ae_eq hX (hg.comp_aemeasurable hX) (condDistrib_comp_self hX hg)
+  simp [hκ.condEntropy_eq, Kernel.deterministic_apply]
 
 end StandardBorel
 
@@ -150,9 +171,7 @@ theorem shannonEntropy_map_prodMk [IsProbabilityMeasure μ] (hX : AEMeasurable X
     shannonEntropy (μ.map fun ω ↦ (X ω, Y ω)) = shannonEntropy (μ.map X) + condEntropy Y X μ := by
   have hs (x : α) (y : β) :
       μ.map (fun ω ↦ (X ω, Y ω)) {(x, y)} = μ.map X {x} * condDistrib Y X μ x {y} := by
-    rw [← compProd_map_condDistrib hX hY, ← Set.singleton_prod_singleton,
-      Measure.compProd_apply_prod (measurableSet_singleton x) (measurableSet_singleton y)]
-    rw [lintegral_singleton, mul_comm]
+    rw [← compProd_map_condDistrib hX hY, Measure.compProd_apply_singleton]
   have hm : AEMeasurable (fun ω ↦ (ENNReal.log (μ.map X {X ω})⁻¹).toENNReal) μ :=
     (measurable_of_countable fun x ↦ (ENNReal.log (μ.map X {x})⁻¹).toENNReal).comp_aemeasurable hX
   rw [shannonEntropy_map_eq_lintegral (hX.prodMk hY), shannonEntropy_map_eq_lintegral hX,

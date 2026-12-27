@@ -12,9 +12,9 @@ public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SumIntegralComparisons
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.Analysis.Complex.ExponentialBounds
-import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.NumberTheory.ZetaValues
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Analysis.SumIntegralComparisons
 import LMLExplore.Data.Fintype.BigOperators
 
 /-!
@@ -92,37 +92,16 @@ theorem hasDerivAt_neg_log_mul_rpow_div {x : ℝ} (hx : 0 < x) (hp : p ≠ 1) :
 /-- For `p > 1`, the partial sums of `∑ 1 / n ^ p` are at most `1 + 1 / (p - 1)`. -/
 theorem sum_range_one_div_nat_rpow_le (hp : 1 < p) (N : ℕ) :
     ∑ n ∈ range N, 1 / (n : ℝ) ^ p ≤ 1 + 1 / (p - 1) := by
-  have hp0 : 0 < p := by linarith
-  have hp1 : 0 < p - 1 := by linarith
-  have h_anti : AntitoneOn (fun x : ℝ ↦ 1 / x ^ p) (Icc 1 (1 + N)) := fun x hx y _ hxy ↦
-    one_div_le_one_div_of_le (rpow_pos_of_pos (by linarith [hx.1]) p)
-      (rpow_le_rpow (by linarith [hx.1]) hxy hp0.le)
-  -- the terms of index `n ≥ 2` are at most the integral of `1 / x ^ p` over `[n - 1, n]`
-  have h_int : ∫ x in (1 : ℝ)..1 + N, 1 / x ^ p = ((1 + N : ℝ) ^ (1 - p) - 1) / (1 - p) := by
-    have h0 : (0 : ℝ) ∉ Set.uIcc 1 (1 + (N : ℝ)) := by
-      rw [Set.uIcc_of_le (by simp)]
-      exact fun h ↦ by linarith [h.1]
-    rw [intervalIntegral.integral_congr (g := fun x : ℝ ↦ x ^ (-p)) fun x hx ↦ ?_,
-      integral_rpow (Or.inr ⟨by linarith, h0⟩), show -p + 1 = 1 - p by ring, one_rpow]
-    rw [Set.uIcc_of_le (by simp)] at hx
-    simp only [one_div, rpow_neg (by linarith [hx.1] : (0 : ℝ) ≤ x)]
-  have h_sum := h_anti.sum_le_integral
-  rw [h_int] at h_sum
-  have h_pos : 0 ≤ (1 + N : ℝ) ^ (1 - p) / (p - 1) := by positivity
-  have h_eq : ((1 + N : ℝ) ^ (1 - p) - 1) / (1 - p) =
-      1 / (p - 1) - (1 + N : ℝ) ^ (1 - p) / (p - 1) := by
-    rw [← neg_sub p 1, div_neg, ← neg_div, neg_sub, sub_div]
-  rw [h_eq] at h_sum
+  have hp0 : p ≠ 0 := by linarith
+  have h_eq (j : ℕ) : (((j : ℝ) + 1) ^ p)⁻¹ = (1 + (j : ℝ)) ^ (-p) := by
+    rw [rpow_neg (by positivity), add_comm]
   calc ∑ n ∈ range N, 1 / (n : ℝ) ^ p
-  _ ≤ ∑ n ∈ range (2 + N), 1 / (n : ℝ) ^ p :=
-    sum_le_sum_of_subset_of_nonneg (range_mono (by omega)) fun _ _ _ ↦ by positivity
-  _ = 1 + ∑ i ∈ range N, 1 / (1 + ((i + 1 : ℕ) : ℝ)) ^ p := by
-    have h_cast (i : ℕ) : ((2 + i : ℕ) : ℝ) = 1 + ((i + 1 : ℕ) : ℝ) := by push_cast; ring
-    rw [sum_range_add]
-    simp only [Finset.sum_range_succ, Finset.sum_range_zero, Nat.cast_zero, Nat.cast_one,
-      zero_rpow hp0.ne', div_zero, one_rpow, div_one, h_cast]
-    ring
-  _ ≤ 1 + 1 / (p - 1) := by linarith
+  _ ≤ ∑ n ∈ range (N + 1), 1 / (n : ℝ) ^ p :=
+    sum_le_sum_of_subset_of_nonneg (range_mono N.le_succ) fun _ _ _ ↦ by positivity
+  _ = ∑ j ∈ range N, ((1 : ℝ) + j) ^ (-p) := by simp [sum_range_succ', h_eq, zero_rpow hp0]
+  _ ≤ ∑' j : ℕ, ((1 : ℝ) + j) ^ (-p) :=
+    (summable_add_natCast_rpow_neg one_pos hp).sum_le_tsum _ fun _ _ ↦ by positivity
+  _ ≤ 1 + 1 / (p - 1) := by simpa using tsum_add_natCast_rpow_neg_le one_pos hp
 
 /-- For `p > 1`, `∑_{n ≥ 1} 1 / n ^ p ≤ 1 + 1 / (p - 1)`. -/
 theorem tsum_one_div_nat_rpow_le (hp : 1 < p) :

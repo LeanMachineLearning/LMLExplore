@@ -39,12 +39,12 @@ Countable and finite spaces are assumed to have measurable singletons.
 * `InformationTheory.shannonEntropy_eq_tsum`, `InformationTheory.crossEntropy_eq_tsum`: on a
   countable space, the formulas above; `InformationTheory.shannonEntropy_eq_tsum_ofReal_negMulLog`
   and, for a probability measure on a finite space,
-  `InformationTheory.toReal_shannonEntropy_eq_sum_negMulLog`: the same sum with Mathlib's
-  `Real.negMulLog`.
+  `InformationTheory.toReal_shannonEntropy_eq_sum_negMulLog`: the entropy as a sum with Mathlib's
+  `Real.negMulLog`, of positive parts for a general measure.
 * `InformationTheory.shannonEntropy_bernoulliMeasure`: the entropy of a Bernoulli law on two
   distinct points is Mathlib's `Real.binEntropy`.
-* `InformationTheory.shannonEntropy_map_le`: the entropy does not increase under a map to a
-  countable space, and `MeasurableEmbedding.shannonEntropy_map`: it is invariant under measurable
+* `InformationTheory.shannonEntropy_map_le`: the entropy does not increase under a map, between any
+  measurable spaces, and `MeasurableEmbedding.shannonEntropy_map`: it is invariant under measurable
   embeddings.
 * `InformationTheory.klDiv_add_shannonEntropy`: `KL(μ, ν) + H(μ)` is the cross-entropy of `μ` with
   respect to `ν`, for probability measures on a countable space;
@@ -64,8 +64,14 @@ Countable and finite spaces are assumed to have measurable singletons.
 The entropy and the cross-entropy are defined as Lebesgue integrals under `μ`, which makes sense on
 every measurable space. On a countable space with measurable singletons they are the sums above. The
 entropy of a nonzero measure that gives mass `0` to every point is `∞`: this is not the differential
-entropy. The logarithm of `1 / μ {x}` is written `(ENNReal.log (μ {x})⁻¹).toENNReal`, which is `∞`
-when `μ {x} = 0`, and the logarithm itself when `μ {x} ≤ 1`.
+entropy.
+
+The logarithm of `1 / μ {x}` is written `(ENNReal.log (μ {x})⁻¹).toENNReal`: it is replaced by its
+positive part. It is `∞` when `μ {x} = 0`, the logarithm itself when `μ {x} ≤ 1`, and `0` when
+`μ {x} ≥ 1`. For probability measures the positive part changes nothing. For other measures, the
+points of mass above `1` contribute `0` to the entropy, and those of mass above `1` under `ν`
+contribute `0` to the cross-entropy with respect to `ν`. The docstrings write `(log (1 / μ {x}))⁺`
+for this positive part when the measure is arbitrary.
 
 The definition of the entropy, its behaviour under maps and the bound by `log |A|` are adapted from
 `EValuesResearch/ForLMLExplore/InformationTheory/ShannonEntropy.lean`, and the identity with the
@@ -88,13 +94,17 @@ namespace InformationTheory
 variable {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
 
 /-- The **cross-entropy** of a measure `μ` with respect to a measure `ν`: the mean of
-`log (1 / ν {x})` under `μ`, in `[0, ∞]`. On a countable space with measurable singletons it is
-`∑' x, μ {x} * log (1 / ν {x})` (`InformationTheory.crossEntropy_eq_tsum`). -/
+the positive part `(log (1 / ν {x}))⁺` under `μ`, in `[0, ∞]`. The positive part is the logarithm
+itself where `ν {x} ≤ 1`, in particular if `ν` is a probability measure, and `0` where `ν {x} ≥ 1`.
+On a countable space with measurable singletons the cross-entropy is
+`∑' x, μ {x} * (log (1 / ν {x}))⁺` (`InformationTheory.crossEntropy_eq_tsum`). -/
 noncomputable def crossEntropy (μ ν : Measure α) : ℝ≥0∞ :=
   ∫⁻ x, (ENNReal.log (ν {x})⁻¹).toENNReal ∂μ
 
-/-- The **Shannon entropy** of a measure `μ`: the mean of `log (1 / μ {x})` under `μ`, in
-`[0, ∞]`. On a countable space with measurable singletons it is `∑' x, μ {x} * log (1 / μ {x})`
+/-- The **Shannon entropy** of a measure `μ`: the mean of the positive part `(log (1 / μ {x}))⁺`
+under `μ`, in `[0, ∞]`. The positive part is the logarithm itself where `μ {x} ≤ 1`, in particular
+if `μ` is a probability measure, and `0` where `μ {x} ≥ 1`. On a countable space with measurable
+singletons the entropy is `∑' x, μ {x} * (log (1 / μ {x}))⁺`
 (`InformationTheory.shannonEntropy_eq_tsum`). -/
 noncomputable def shannonEntropy (μ : Measure α) : ℝ≥0∞ :=
   ∫⁻ x, (ENNReal.log (μ {x})⁻¹).toENNReal ∂μ
@@ -111,9 +121,11 @@ lemma crossEntropy_self (μ : Measure α) : crossEntropy μ μ = shannonEntropy 
 
 /-- A point mass has entropy `0`. -/
 @[simp]
-lemma shannonEntropy_dirac [MeasurableSingletonClass α] (x : α) :
-    shannonEntropy (Measure.dirac x) = 0 := by
-  simp [shannonEntropy_def]
+lemma shannonEntropy_dirac (x : α) : shannonEntropy (Measure.dirac x) = 0 := by
+  -- the singleton `{x}` need not be measurable: write the point mass as the law of a constant
+  have h := lintegral_map_le (μ := Measure.dirac x)
+    (fun y ↦ (ENNReal.log (Measure.dirac x {y})⁻¹).toENNReal) (aemeasurable_const (b := x))
+  simpa [shannonEntropy_def, Measure.map_const] using h
 
 /-- The entropy of the Bernoulli law on two distinct points is the binary entropy of its
 parameter. -/
@@ -130,23 +142,24 @@ lemma shannonEntropy_bernoulliMeasure [MeasurableSingletonClass α] {x y : α} (
 
 /-! ### Maps -/
 
-/-- The entropy of the law of a random variable `X` with values in a countable space is the mean of
-`log (1 / p (X))`, with `p` the probability mass function of `X`. -/
+/-- The entropy of the law of a random variable `X` with values in a countable space with measurable
+singletons is the mean of `(log (1 / p (X)))⁺`, with `p x` the mass of `{x}` under the law of `X`.
+-/
 lemma shannonEntropy_map_eq_lintegral [Countable β] [MeasurableSingletonClass β] {μ : Measure α}
     {X : α → β} (hX : AEMeasurable X μ) :
     shannonEntropy (μ.map X) = ∫⁻ ω, (ENNReal.log (μ.map X {X ω})⁻¹).toENNReal ∂μ := by
   rw [shannonEntropy_def, lintegral_map' (measurable_of_countable _).aemeasurable hX]
 
-/-- The entropy does not increase under a map to a countable space: `H(f(X)) ≤ H(X)`. The map need
-not be measurable: the image of a measure by a map that is not almost everywhere measurable is a
-point mass. -/
-theorem shannonEntropy_map_le [Countable β] [MeasurableSingletonClass β] (μ : Measure α)
-    (f : α → β) : shannonEntropy (μ.map f) ≤ shannonEntropy μ := by
+/-- The entropy does not increase under a map: `H(f(X)) ≤ H(X)`, for any measurable spaces. The map
+need not be measurable: the image of a nonzero measure by a map that is not almost everywhere
+measurable is a point mass. -/
+theorem shannonEntropy_map_le (μ : Measure α) (f : α → β) :
+    shannonEntropy (μ.map f) ≤ shannonEntropy μ := by
   by_cases hf : AEMeasurable f μ
-  · rw [shannonEntropy_map_eq_lintegral hf, shannonEntropy_def]
-    refine lintegral_mono fun x ↦ ENNReal.antitone_toENNReal_log_inv ?_
-    rw [Measure.map_apply_of_aemeasurable hf (measurableSet_singleton _)]
-    exact measure_mono (by simp)
+  · rw [shannonEntropy_def, shannonEntropy_def]
+    refine (lintegral_map_le _ hf).trans (lintegral_mono fun x ↦
+      ENNReal.antitone_toENNReal_log_inv ?_)
+    exact (measure_mono (by simp)).trans (Measure.le_map_apply hf {f x})
   · -- the image is a point mass
     have hμ : μ ≠ 0 := by
       rintro rfl
@@ -168,19 +181,20 @@ variable [Countable α] [MeasurableSingletonClass α]
 /-! ### Entropy and cross-entropy as sums -/
 
 /-- On a countable space with measurable singletons, the cross-entropy is the sum
-`∑' x, μ {x} * log (1 / ν {x})`. -/
+`∑' x, μ {x} * (log (1 / ν {x}))⁺`. The positive part changes nothing if `ν {x} ≤ 1`. -/
 lemma crossEntropy_eq_tsum (μ ν : Measure α) :
     crossEntropy μ ν = ∑' x, μ {x} * (ENNReal.log (ν {x})⁻¹).toENNReal := by
   simp_rw [crossEntropy_def, lintegral_countable', mul_comm]
 
 /-- On a countable space with measurable singletons, the Shannon entropy is the sum
-`∑' x, μ {x} * log (1 / μ {x})`. -/
+`∑' x, μ {x} * (log (1 / μ {x}))⁺`. The positive part changes nothing if `μ {x} ≤ 1`. -/
 lemma shannonEntropy_eq_tsum (μ : Measure α) :
     shannonEntropy μ = ∑' x, μ {x} * (ENNReal.log (μ {x})⁻¹).toENNReal := by
   rw [← crossEntropy_self, crossEntropy_eq_tsum]
 
-/-- On a countable space with measurable singletons, the Shannon entropy is the sum of the values of
-`negMulLog` at the masses of the points. -/
+/-- On a countable space with measurable singletons, the Shannon entropy is the sum of the positive
+parts of the values of `negMulLog` at the masses of the points, which are the values themselves for
+the masses at most `1`. -/
 lemma shannonEntropy_eq_tsum_ofReal_negMulLog (μ : Measure α) :
     shannonEntropy μ = ∑' x, ENNReal.ofReal (negMulLog (μ.real {x})) := by
   simp_rw [shannonEntropy_eq_tsum, ENNReal.mul_toENNReal_log_inv, measureReal_def]

@@ -28,6 +28,12 @@ For a probability measure `Q`, `tauEnvelope Φ Q ≤ seqTauEnvelope Φ Q ≤ Φ 
 convergent sequence of probability measures is eventually in every basic neighbourhood, since the
 integrals of a bounded measurable function converge along it
 (`MeasureTheory.tendsto_integral_of_tendsto_measure`).
+
+If every basic neighbourhood of a finite measure `Q` contains a member of a set `𝓤` of measures,
+then the members of `𝓤` approach `Q` in the multiplicative sense too, from below: for finitely many
+bounded measurable functions `g i` with values in `ℝ≥0∞` and `c < 1`, some `U ∈ 𝓤` has
+`∫⁻ g i ∂U ≥ c * ∫⁻ g i ∂Q` for every `i`.
+
 The smallest relative entropy to a null hypothesis is the function these envelopes are applied to
 in `LMLExplore.EValues.BipolarRate.Envelope`, where they bound the optimal growth rate of
 e-processes.
@@ -45,6 +51,9 @@ e-processes.
   `Φ Q` at a probability measure `Q`.
 * `MeasureTheory.tauEnvelope_le_seqTauEnvelope`: the neighbourhood envelope is at most the
   sequential envelope.
+* `MeasureTheory.exists_forall_mul_lintegral_le_lintegral`: a set of measures that meets every
+  basic neighbourhood of `Q` contains, for `c < 1` and finitely many bounded measurable
+  `g i : Ω → ℝ≥0∞`, a measure `U` with `c * ∫⁻ g i ∂Q ≤ ∫⁻ g i ∂U` for every `i`.
 
 ## Implementation notes
 
@@ -52,7 +61,9 @@ Basic neighbourhoods are written with `≤ ε`. Every neighbourhood of `Q` for t
 integrals of the bounded measurable functions contains one of them, so the supremum over them is
 the lower semicontinuous envelope. The infima are over probability measures only, so `Φ` matters
 only on probability measures. The definitions and their first properties are adapted from
-`EValuesResearch/Results/Envelopes.lean` in the paper project `RemyDegenne/evalues_research`.
+`EValuesResearch/Results/Envelopes.lean` in the paper project `RemyDegenne/evalues_research`. The
+comparison of the lower integrals generalizes a step of the proof of
+`EValuesResearch/Results/ExplicitEProcesses/Blocks.lean` in the same project (commit `6db2ef6`).
 
 ## References
 
@@ -65,7 +76,7 @@ only on probability measures. The definitions and their first properties are ada
 public section
 
 open Filter
-open scoped Topology
+open scoped ENNReal Topology
 
 namespace MeasureTheory
 
@@ -112,6 +123,52 @@ lemma seqTauEnvelope_def (Φ : Measure Ω → EReal) (Q : Measure Ω) :
       (_ : ∀ A, MeasurableSet A → Tendsto (fun n ↦ R n A) atTop (𝓝 (Q A))),
       liminf (fun n ↦ Φ (R n)) atTop :=
   (rfl)
+
+/-! ### Sets of measures that meet every basic neighbourhood -/
+
+/-- **Approximation from below up to a factor.** Let `Q` be a finite measure and `𝓤` a set of
+measures that meets every basic neighbourhood of `Q`: for finitely many bounded measurable
+functions `g i : Ω → ℝ` and `δ > 0`, some `U ∈ 𝓤` has `|∫ g i ∂U - ∫ g i ∂Q| ≤ δ` for every `i`.
+Then, for every finite family of measurable functions `g i : Ω → ℝ≥0∞`, each bounded by a finite
+constant, and `c < 1`, some `U ∈ 𝓤` has `c * ∫⁻ g i ∂Q ≤ ∫⁻ g i ∂U` for every `i`. -/
+theorem exists_forall_mul_lintegral_le_lintegral [IsFiniteMeasure Q] {𝓤 : Set (Measure Ω)}
+    (h𝓤 : ∀ (k : ℕ) (g : Fin k → Ω → ℝ), (∀ i, Measurable (g i)) → (∀ i, ∃ C, ∀ x, |g i x| ≤ C) →
+      ∀ δ, 0 < δ → ∃ U ∈ 𝓤, ∀ i, |∫ x, g i x ∂U - ∫ x, g i x ∂Q| ≤ δ)
+    {κ : Type*} [Finite κ] {g : κ → Ω → ℝ≥0∞} (hg : ∀ i, Measurable (g i))
+    (hgb : ∀ i, ∃ C ≠ ∞, ∀ x, g i x ≤ C) {c : ℝ≥0∞} (hc : c < 1) :
+    ∃ U ∈ 𝓤, ∀ i, c * ∫⁻ x, g i x ∂Q ≤ ∫⁻ x, g i x ∂U := by
+  obtain ⟨k, ⟨e⟩⟩ := Finite.exists_equiv_fin κ
+  choose C hC hgC using hgb
+  let m (i : κ) : ℝ≥0∞ := ∫⁻ x, g i x ∂Q
+  have hm (i : κ) : m i ≠ ∞ := by
+    refine ((lintegral_mono (hgC i)).trans_lt ?_).ne
+    rw [lintegral_const]
+    exact ENNReal.mul_lt_top (hC i).lt_top (measure_lt_top Q _)
+  have hc' : c.toReal < 1 := by simpa using ENNReal.toReal_strict_mono ENNReal.one_ne_top hc
+  -- the functions `g i` divided by their integrals under `Q`
+  let h (j : Fin k) (x : Ω) : ℝ≥0∞ := g (e.symm j) x / m (e.symm j)
+  have hh (j : Fin k) : Measurable (h j) := (hg _).div_const _
+  have hhm (j : Fin k) (R : Measure Ω) :
+      ∫⁻ x, h j x ∂R = (∫⁻ x, g (e.symm j) x ∂R) / m (e.symm j) := by
+    simp_rw [h, div_eq_mul_inv, lintegral_mul_const _ (hg _)]
+  obtain ⟨U, hU, hUh⟩ := h𝓤 k (fun j x ↦ (h j x).toReal) (fun j ↦ (hh j).ennreal_toReal)
+    (fun j ↦ ⟨(C (e.symm j)).toReal / (m (e.symm j)).toReal, fun x ↦ by
+      rw [ENNReal.toReal_div, abs_of_nonneg (by positivity)]
+      gcongr
+      exacts [hC _, hgC _ x]⟩) (1 - c.toReal) (sub_pos.2 hc')
+  refine ⟨U, hU, fun i ↦ ?_⟩
+  rcases eq_or_ne (m i) 0 with h0 | h0
+  · simp [m, h0]
+  have hfin (R : Measure Ω) : ∀ᵐ x ∂R, h (e i) x < ∞ := .of_forall fun x ↦
+    ENNReal.div_lt_top (by simpa using ((hgC i x).trans_lt (hC i).lt_top).ne) (by simpa)
+  have hi := hUh (e i)
+  rw [integral_toReal (hh _).aemeasurable (hfin U), integral_toReal (hh _).aemeasurable (hfin Q),
+    hhm _ Q, e.symm_apply_apply, ENNReal.div_self h0 (hm i), ENNReal.toReal_one] at hi
+  have hle : c ≤ ∫⁻ x, h (e i) x ∂U := by
+    rw [← ENNReal.ofReal_toReal hc.ne_top]
+    refine (ENNReal.ofReal_le_ofReal ?_).trans ENNReal.ofReal_toReal_le
+    linarith [(abs_le.1 hi).1]
+  rwa [hhm, e.symm_apply_apply, ENNReal.le_div_iff_mul_le (.inl h0) (.inl (hm i))] at hle
 
 /-! ### The infimum over a basic neighbourhood -/
 
