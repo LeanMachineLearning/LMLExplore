@@ -10,7 +10,7 @@ public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Statlib.EValues.RIPr
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
