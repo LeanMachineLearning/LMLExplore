@@ -9,9 +9,7 @@ public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import LMLExplore.Probability.Process.ConditionalLaws
 public import LeanMachineLearning.ForMathlib.Probability.Kernel.IonescuTulcea.Traj
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
-import LMLExplore.Probability.ProductMeasure
-import Mathlib.MeasureTheory.Integral.Average
-import TauCeti.Probability.Kernel.Randomization
+import LMLExplore.Probability.Kernel.Randomization
 
 /-!
 # Randomized strategies do not do better than deterministic ones
@@ -72,7 +70,7 @@ observations, and the strategies here are these functions.
 public section
 
 open MeasureTheory
-open scoped ENNReal unitInterval
+open scoped ENNReal
 
 namespace ProbabilityTheory
 
@@ -130,17 +128,10 @@ theorem HasCondLaws.hasLaw_strategyLaw (ha : ∀ n, Measurable (a n))
 theorem Kernel.strategyLaw_const (y : 𝓨) :
     γ.strategyLaw (a := fun _ _ ↦ y) (fun _ ↦ measurable_const) =
       Measure.infinitePi fun _ ↦ γ y := by
-  have hlaw := Kernel.hasLaw_trajMeasureFin (P := Measure.infinitePi fun _ : ℕ ↦ γ y)
-    (Y := fun n x ↦ x n) (κ' := fun n ↦ γ.comap (fun _ : Fin n → 𝓧 ↦ y) measurable_const)
-    (fun n ↦ measurable_pi_apply n) fun n ↦ ?_
-  · rw [Kernel.strategyLaw_def, ← hlaw.map_eq]
-    exact Measure.map_id
-  · have hind := (indepFun_initSeg_shift_iterate (γ y) n).comp measurable_id (measurable_pi_apply 0)
-    simp only [Function.comp_def, TauCeti.Probability.shift_iterate_apply, zero_add, id_eq] at hind
-    have h := hind.hasCondDistrib_const (measurable_initSeg n).aemeasurable
-      (hasLaw_eval_infinitePi (fun _ : ℕ ↦ γ y) n)
-    simp only [initSeg_def] at h
-    exact h
+  have h := (Kernel.hasCondLaws_strategyLaw (γ := γ) (a := fun _ _ ↦ y)
+    fun _ ↦ measurable_const).hasLaw_infinitePi_of_const
+  -- the sequence `fun x n ↦ x n` in `h` is the identity
+  exact Measure.map_id.symm.trans h.map_eq
 
 /-- The law of the first `n` observations depends only on the choices of the strategy in the rounds
 before `n`: it is the same for two strategies that agree in these rounds. -/
@@ -181,11 +172,10 @@ private lemma HasCondLaws.lintegral_history_succ (h : HasCondLaws X (fun n ω �
     ∫⁻ ω, g (fun i ↦ (Y i ω, X i ω)) ∂P =
       ∫⁻ ω, ∫⁻ x, g (Fin.snoc (α := fun _ ↦ 𝓨 × 𝓧) (fun i : Fin n ↦ (Y i ω, X i ω)) (Y n ω, x))
         ∂γ (Y n ω) ∂P := by
-  have hH : Measurable[ℱ n] fun ω ↦ fun i : Fin n ↦ (Y i ω, X i ω) :=
-    @Measurable.of_eval _ _ _ (ℱ n) _ _ fun i ↦ ((hY i).mono (ℱ.mono i.isLt.le) le_rfl).prodMk
-      ((h.measurable i).mono (ℱ.mono i.isLt) le_rfl)
+  have hH := Filtration.measurable_initSeg_comp (u := fun i ω ↦ (Y i ω, X i ω))
+    (fun i ↦ ((hY i).mono (ℱ.mono i.le_succ) le_rfl).prodMk (h.measurable i)) (le_refl n)
   have hsucc (ω : Ω) := initSeg_succ n fun i ↦ (Y i ω, X i ω)
-  simp only [initSeg_def] at hsucc
+  simp only [initSeg_def] at hH hsucc
   simp_rw [hsucc]
   exact (h.hasCondLaw n).lintegral_comp
     (fun ω x ↦ g (Fin.snoc (α := fun _ ↦ 𝓨 × 𝓧) (fun i : Fin n ↦ (Y i ω, X i ω)) (Y n ω, x)))
@@ -222,39 +212,29 @@ theorem HasCondLaws.exists_lintegral_le_lintegral_strategyLaw [StandardBorelSpac
     have hH : Measurable H := .of_eval fun i ↦ (hYm i).prodMk (h.measurable' i)
     have hstep : ∫⁻ ω, g (fun i ↦ (Y i ω, X i ω)) ∂P = ∫⁻ ω, ψ (H ω, Y n ω) ∂P :=
       h.lintegral_history_succ hY hg
-    -- the last state is a function of the past and of an independent uniform variable
-    obtain ⟨f, hf, hfeq⟩ :=
-      TauCeti.Probability.exists_measurable_map_prod_volume_eq_map_prodMk (μ := P) H (Y n) hH
-        (hYm n).aemeasurable
-    have hf' : Measurable fun p : Ω × I ↦ (H p.1, f (H p.1) p.2) :=
-      (hH.comp measurable_fst).prodMk (hf.comp ((hH.comp measurable_fst).prodMk measurable_snd))
-    have hmean : ∫⁻ ω, ψ (H ω, Y n ω) ∂P = ∫⁻ u : I, ∫⁻ ω, ψ (H ω, f (H ω) u) ∂P := by
-      rw [← lintegral_map hψ (hH.prodMk (hYm n)), ← hfeq, lintegral_map hψ hf',
-        lintegral_prod_symm (fun p : Ω × I ↦ ψ (H p.1, f (H p.1) p.2)) (hψ.comp hf').aemeasurable]
-    -- some value `u` of this variable is at least as good as the mean, and gives a finite mean
-    rw [hstep, hmean] at hg_top
-    have hae := ae_lt_top (hψ.comp hf').lintegral_prod_left' hg_top
-    obtain ⟨u, hu_top, hu⟩ := exists_notMem_null_lintegral_le hg_top (ae_iff.1 hae)
-    have hfu : Measurable fun h ↦ f h u := hf.comp measurable_prodMk_right
-    have hg' : Measurable fun h ↦ ψ (h, f h u) := hψ.comp (measurable_id.prodMk hfu)
-    obtain ⟨a, ha, hle⟩ := ih (g := fun h ↦ ψ (h, f h u)) hg' (not_not.1 hu_top).ne
-    -- the strategy plays as in the induction hypothesis, and then uses `u`
-    let b := Function.update a n fun x ↦ f (strategyHistory a n x) u
+    -- some choice `φ` of the last state, a function of the past, is at least as good as `Y n`
+    rw [hstep] at hg_top
+    obtain ⟨φ, hφ, hφ_le, hφ_top⟩ := exists_measurable_lintegral_le_lintegral_comp
+      hH.aemeasurable (hYm n).aemeasurable hψ hg_top
+    have hg' : Measurable fun h ↦ ψ (h, φ h) := hψ.comp (measurable_id.prodMk hφ)
+    obtain ⟨a, ha, hle⟩ := ih (g := fun h ↦ ψ (h, φ h)) hg' hφ_top
+    -- the strategy plays as in the induction hypothesis, and then uses `φ`
+    let b := Function.update a n fun x ↦ φ (strategyHistory a n x)
     have hba (i : ℕ) (hi : i < n) : b i = a i := Function.update_of_ne hi.ne _ _
-    have hbn : b n = fun x ↦ f (strategyHistory a n x) u := Function.update_self _ _ _
+    have hbn : b n = fun x ↦ φ (strategyHistory a n x) := Function.update_self _ _ _
     have hb (k : ℕ) : Measurable (b k) := by
       by_cases hk : k = n
       · subst hk
         rw [hbn]
-        exact hfu.comp (measurable_strategyHistory ha k)
+        exact hφ.comp (measurable_strategyHistory ha k)
       · simpa only [b, Function.update_of_ne hk] using ha k
     refine ⟨b, hb, ?_⟩
     calc ∫⁻ ω, g (fun i ↦ (Y i ω, X i ω)) ∂P
-    _ ≤ ∫⁻ ω, ψ (H ω, f (H ω) u) ∂P := by rwa [hstep, hmean]
-    _ ≤ ∫⁻ x, ψ (strategyHistory a n (initSeg n x), f (strategyHistory a n (initSeg n x)) u)
+    _ ≤ ∫⁻ ω, ψ (H ω, φ (H ω)) ∂P := hstep.trans_le hφ_le
+    _ ≤ ∫⁻ x, ψ (strategyHistory a n (initSeg n x), φ (strategyHistory a n (initSeg n x)))
           ∂γ.strategyLaw ha := by simpa only [strategyHistory_initSeg] using hle
     _ = ∫⁻ x, ψ (strategyHistory a n (initSeg n x), b n (initSeg n x)) ∂γ.strategyLaw hb := by
-      have hG : Measurable fun x ↦ ψ (strategyHistory a n x, f (strategyHistory a n x) u) :=
+      have hG : Measurable fun x ↦ ψ (strategyHistory a n x, φ (strategyHistory a n x)) :=
         hg'.comp (measurable_strategyHistory ha n)
       rw [hbn, ← lintegral_map hG (measurable_initSeg n), ← lintegral_map hG (measurable_initSeg n),
         Kernel.map_initSeg_strategyLaw_congr hb ha hba]
