@@ -56,6 +56,8 @@ For a measure `π` on `ℝ` and `v : ℝ≥0`, such that the marginal density is
   `n`, `n = ω` included: it is analytic. For `v = 0` it is the zero function.
 * `ProbabilityTheory.measureReal_Icc_mul_gaussianPDFReal_le`: `gaussianConvPDFReal π v x` is at
   least the mass that `π` gives to `[-K, K]` times the density of `𝒩(0, v)` at `|x| + K`.
+* `ProbabilityTheory.gaussianConvPDFReal_gaussianReal`: for `v ≠ 0` and `π = gaussianReal m u`, it
+  is the density of `gaussianReal m (u + v)`, at every point.
 * `ProbabilityTheory.gaussianPosterior_ae_eq_posterior`: for `v ≠ 0`, a finite measure `π` and a
   finite kernel `κ` with `κ θ = gaussianReal θ v` for `π`-almost every `θ`, `gaussianPosterior π v`
   is equal to Mathlib's posterior `κ†π` at almost every observation, for the law `κ ∘ₘ π` of the
@@ -153,6 +155,12 @@ lemma gaussianConvPDFReal_zero_measure (v : ℝ≥0) (x : ℝ) : gaussianConvPDF
 lemma gaussianConvPDFReal_dirac (θ : ℝ) (v : ℝ≥0) (x : ℝ) :
     gaussianConvPDFReal (Measure.dirac θ) v x = gaussianPDFReal θ v x := by
   rw [gaussianConvPDFReal_def, integral_dirac]
+
+/-- For a scalar multiple of a measure, `gaussianConvPDFReal` is multiplied by the scalar. -/
+@[simp]
+lemma gaussianConvPDFReal_smul_measure (c : ℝ≥0∞) (π : Measure ℝ) (v : ℝ≥0) (x : ℝ) :
+    gaussianConvPDFReal (c • π) v x = c.toReal * gaussianConvPDFReal π v x := by
+  simp [gaussianConvPDFReal_def, integral_smul_measure]
 
 /-- The density `gaussianConvPDFReal π v` is nonnegative. -/
 lemma gaussianConvPDFReal_nonneg (π : Measure ℝ) (v : ℝ≥0) (x : ℝ) :
@@ -255,6 +263,16 @@ lemma ofReal_gaussianConvPDFReal (hx : ∫⁻ θ, gaussianPDF θ v x ∂π ≠ �
   simp only [gaussianConvPDFReal_def, gaussianPDF_def]
   exact ofReal_integral_eq_lintegral_ofReal (integrable_gaussianPDFReal_mean_iff.2 hx)
     (.of_forall fun θ ↦ gaussianPDFReal_nonneg θ v x)
+
+/-- For a sum of two measures whose marginal densities are finite at `x`, `gaussianConvPDFReal` is
+at `x` the sum of the two functions. -/
+lemma gaussianConvPDFReal_add_measure (hx : ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞)
+    (hx' : ∫⁻ θ, gaussianPDF θ v x ∂π' ≠ ∞) :
+    gaussianConvPDFReal (π + π') v x =
+      gaussianConvPDFReal π v x + gaussianConvPDFReal π' v x := by
+  simp_rw [gaussianConvPDFReal_def]
+  exact integral_add_measure (integrable_gaussianPDFReal_mean_iff.2 hx)
+    (integrable_gaussianPDFReal_mean_iff.2 hx')
 
 /-- The marginal density of a convolution `π ∗ π'` is the integral over `π` of the translates of the
 marginal density of `π'`. -/
@@ -450,6 +468,27 @@ theorem contDiff_gaussianConvPDFReal (hπ : ∀ x, ∫⁻ θ, gaussianPDF θ v x
   have h : ContDiff ℝ n (mgf id (gaussianPosterior π v 0)) := contDiff_iff_contDiffAt.2 fun t ↦
     (analyticAt_mgf (by simp [integrableExpSet_id_gaussianPosterior hv hπ])).contDiffAt
   fun_prop
+
+/-- **The convolution of two Gaussian laws**: for `v ≠ 0` and the Gaussian law `π` of mean `m` and
+variance `u`, `gaussianConvPDFReal π v` is, at every point, the density of the Gaussian law of mean
+`m` and variance `u + v`. -/
+@[simp]
+theorem gaussianConvPDFReal_gaussianReal (m : ℝ) (u : ℝ≥0) (hv : v ≠ 0) (x : ℝ) :
+    gaussianConvPDFReal (gaussianReal m u) v x = gaussianPDFReal m (u + v) x := by
+  have hfin := lintegral_gaussianPDF_mean_ne_top (gaussianReal m u) v
+  have hc : Continuous (gaussianConvPDFReal (gaussianReal m u) v) :=
+    (contDiff_gaussianConvPDFReal (n := 0) hfin).continuous
+  have hc' : Continuous (gaussianPDFReal m (u + v)) := by
+    unfold gaussianPDFReal
+    fun_prop
+  -- the two functions are densities of the same law, and they are continuous
+  have h := conv_gaussianReal_eq_withDensity hv (ae_of_all _ hfin)
+  rw [gaussianReal_conv_gaussianReal, add_zero, gaussianReal_of_var_ne_zero m (by positivity),
+    withDensity_eq_iff_of_sigmaFinite (by fun_prop) (by fun_prop)] at h
+  refine congrFun ((hc.ae_eq_iff_eq volume hc').1 ?_) x
+  filter_upwards [h] with y hy
+  exact ((ENNReal.ofReal_eq_ofReal_iff (gaussianPDFReal_nonneg _ _ _)
+    (gaussianConvPDFReal_nonneg _ _ _)).1 hy).symm
 
 /-! ### Tweedie's formula -/
 

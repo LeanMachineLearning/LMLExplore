@@ -28,8 +28,8 @@ the expected number of rounds at which an optimal arm is underestimated [LS, Exe
 
 * `LMLExplore.div_mul_gaussianPDFReal_le_measureReal_Ici_gaussianReal_zero_one`: the Mills-ratio
   lower bound `t / (1 + t²) φ(t) ≤ P(Z ≥ t)`.
-* `LMLExplore.measureReal_Ici_gaussianReal_zero_one_le_div`: the Mills-ratio upper bound
-  `P(Z ≥ t) ≤ φ(t) / t`.
+* `LMLExplore.measureReal_Ici_gaussianReal_le_div`: the Mills-ratio upper bound
+  `P(X ≥ t) ≤ v φ(t) / (t - μ)` for `X ~ N(μ, v)` of density `φ` and `t > μ`.
 * `LMLExplore.gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one`: the lower
   bound `φ(t) / (1 + t) ≤ P(Z ≥ t)` for `t ≥ 0`.
 * `LMLExplore.eventually_exp_neg_mul_sq_lt_measureReal_Ioi_gaussianReal`: for `a > 1 / (2 v)` and
@@ -43,9 +43,12 @@ the expected number of rounds at which an optimal arm is underestimated [LS, Exe
   `𝔼[1 / P(Z > U) - 1] ≤ exp (-a² / 4) / √2 + exp (-a² / 2) (1 / a + 1 / a²)`.
 
 Along the way: the tail probability as an integral of the density
-(`measureReal_Ici_gaussianReal`), `P(X ≥ μ) = 1 / 2` for `X ~ N(μ, v)` with `v ≠ 0`
-(`measureReal_Ici_gaussianReal_self`), and `∫ x in Ioi t, (x - μ) φ x = v φ t` for the density `φ`
-of `N(μ, v)` (`integral_Ioi_sub_mul_gaussianPDFReal`).
+(`measureReal_Ici_gaussianReal`, `measureReal_Iic_gaussianReal`), `P(X ≥ μ) = P(X ≤ μ) = 1 / 2` for
+`X ~ N(μ, v)` with `v ≠ 0` (`measureReal_Ici_gaussianReal_self`,
+`measureReal_Iic_gaussianReal_self`), the lower tail as an integral of `exp (-u² / (2 v))` over a
+bounded interval (`measureReal_Iic_gaussianReal_eq_sub_integral`), and
+`∫ x in Ioi t, (x - μ) φ x = v φ t` for the density `φ` of `N(μ, v)`
+(`integral_Ioi_sub_mul_gaussianPDFReal`).
 
 ## Implementation notes
 
@@ -59,6 +62,11 @@ helpers are adapted from the LMLPapers project (Rémy Degenne),
 integration argument with the antiderivative `-φ(x) / (1 + x)`. The Chernoff bound
 `measureReal_Ici_gaussianReal_le_exp` is Mathlib's sub-Gaussian tail bound
 `HasSubgaussianMGF.measure_ge_le` applied to the Gaussian distribution.
+
+`measureReal_Iic_gaussianReal_eq_sub_integral` and the Mills-ratio upper bound for every mean and
+variance are adapted from
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/TaylorBounds.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 `eventually_exp_neg_mul_sq_lt_measureReal_Ioi_gaussianReal` is adapted from
 `EValuesResearch/ForLMLExplore/Probability/Independence/IteratedLogarithm.lean` in
@@ -101,6 +109,47 @@ lemma measureReal_Ici_gaussianReal_self (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) 
     rw [gaussianReal_map_add_const, zero_add]
   rw [hmap, map_measureReal_apply (measurable_add_const μ) measurableSet_Ici,
     show (· + μ) ⁻¹' Ici μ = Ici (0 : ℝ) by ext x; simp, h0]
+
+/-- For `v ≠ 0`, the lower tail probability of `N(μ, v)` at `t` is the integral of the density
+over `Iic t`. -/
+lemma measureReal_Iic_gaussianReal (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) (t : ℝ) :
+    (gaussianReal μ v).real (Iic t) = ∫ x in Iic t, gaussianPDFReal μ v x := by
+  rw [measureReal_def, gaussianReal_apply_eq_integral μ hv,
+    ENNReal.toReal_ofReal (integral_nonneg (gaussianPDFReal_nonneg μ v))]
+
+/-- A Gaussian distribution with nonzero variance puts mass `1 / 2` below its mean. -/
+@[simp]
+lemma measureReal_Iic_gaussianReal_self (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
+    (gaussianReal μ v).real (Iic μ) = 1 / 2 := by
+  have := nullSingletonClass_gaussianReal (μ := μ) hv
+  rw [← measureReal_congr Iio_ae_eq_Iic, ← compl_Ici, probReal_compl_eq_one_sub measurableSet_Ici,
+    measureReal_Ici_gaussianReal_self μ hv]
+  norm_num
+
+/-- For `v ≠ 0`, the lower tail probability of `N(μ, v)` at `t` is `1 / 2` minus the integral of
+`exp (-u² / (2 v)) / √(2 π v)` over `[0, μ - t]`, with the sign convention of interval integrals for
+`t > μ`. -/
+lemma measureReal_Iic_gaussianReal_eq_sub_integral (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) (t : ℝ) :
+    (gaussianReal μ v).real (Iic t) =
+      1 / 2 - (√(2 * π * v))⁻¹ * ∫ u in 0..(μ - t), exp (-((2 * (v : ℝ))⁻¹ * u ^ 2)) := by
+  have hi := integrable_gaussianPDFReal μ v
+  -- the mass of `[t, μ]`
+  have h : ∫ x in t..μ, gaussianPDFReal μ v x =
+      (√(2 * π * v))⁻¹ * ∫ u in 0..(μ - t), exp (-((2 * (v : ℝ))⁻¹ * u ^ 2)) := by
+    have h3 := intervalIntegral.integral_comp_sub_left (a := t) (b := μ)
+      (fun u ↦ (√(2 * π * v))⁻¹ * exp (-((2 * (v : ℝ))⁻¹ * u ^ 2))) μ
+    rw [sub_self] at h3
+    rw [← intervalIntegral.integral_const_mul, ← h3]
+    refine intervalIntegral.integral_congr fun x _ ↦ ?_
+    simp only [gaussianPDFReal_def]
+    congr 2
+    field_simp
+    ring
+  have h4 := intervalIntegral.integral_Iic_sub_Iic (hi.integrableOn (s := Iic t))
+    (hi.integrableOn (s := Iic μ))
+  rw [← measureReal_Iic_gaussianReal μ hv, ← measureReal_Iic_gaussianReal μ hv,
+    measureReal_Iic_gaussianReal_self μ hv, h] at h4
+  linarith
 
 /-- `∫ x in Ioi t, (x - μ) φ x = v φ t` for the Gaussian density `φ = gaussianPDFReal μ v`. -/
 lemma integral_Ioi_sub_mul_gaussianPDFReal (μ : ℝ) (v : ℝ≥0) (t : ℝ) :
@@ -181,20 +230,21 @@ lemma div_mul_gaussianPDFReal_le_measureReal_Ici_gaussianReal_zero_one {t : ℝ}
         gcongr
     _ = ∫ x in Ioi t, gaussianPDFReal 0 1 x := by field_simp; ring
 
-/-- **Mills-ratio upper bound**: `P(Z ≥ t) ≤ φ(t) / t` for a standard Gaussian `Z` and `t > 0`,
-where `φ = gaussianPDFReal 0 1` is its density. -/
-lemma measureReal_Ici_gaussianReal_zero_one_le_div {t : ℝ} (ht : 0 < t) :
-    (gaussianReal 0 1).real (Ici t) ≤ gaussianPDFReal 0 1 t / t := by
-  have hint : Integrable (fun x ↦ x * gaussianPDFReal 0 1 x) := by
-    simpa using integrable_sub_mul_gaussianPDFReal 0 1
-  have h : ∫ x in Ioi t, x * gaussianPDFReal 0 1 x = gaussianPDFReal 0 1 t := by
-    simpa using integral_Ioi_sub_mul_gaussianPDFReal 0 1 t
-  rw [measureReal_Ici_gaussianReal 0 one_ne_zero, ← h, div_eq_inv_mul, ← integral_const_mul]
-  refine setIntegral_mono_on (integrable_gaussianPDFReal 0 1).integrableOn
-    (hint.integrableOn.const_mul _) measurableSet_Ioi fun x hx ↦ ?_
-  have hx' : t < x := hx
-  rw [← mul_assoc, ← div_eq_inv_mul]
-  exact le_mul_of_one_le_left (gaussianPDFReal_nonneg 0 1 x) ((one_le_div ht).2 hx'.le)
+/-- **Mills-ratio upper bound**: `P(X ≥ t) ≤ v φ(t) / (t - μ)` for `X ~ N(μ, v)` and `t > μ`, where
+`φ = gaussianPDFReal μ v` is its density. -/
+lemma measureReal_Ici_gaussianReal_le_div {μ t : ℝ} (v : ℝ≥0) (ht : μ < t) :
+    (gaussianReal μ v).real (Ici t) ≤ v * gaussianPDFReal μ v t / (t - μ) := by
+  rcases eq_or_ne v 0 with rfl | hv
+  · simp [ht]
+  have ht' : 0 < t - μ := sub_pos.2 ht
+  rw [measureReal_Ici_gaussianReal μ hv, le_div_iff₀ ht', ← integral_Ioi_sub_mul_gaussianPDFReal,
+    ← integral_mul_const]
+  refine setIntegral_mono_on ((integrable_gaussianPDFReal μ v).integrableOn.mul_const _)
+    (integrable_sub_mul_gaussianPDFReal μ v).integrableOn measurableSet_Ioi fun x hx ↦ ?_
+  rw [mul_comm]
+  gcongr
+  · exact gaussianPDFReal_nonneg _ _ _
+  · exact (mem_Ioi.1 hx).le
 
 /-- Derivative of `-φ x / (1 + x)` for `x ≥ 0`: it equals `φ x (x² + x + 1) / (1 + x)²`. -/
 private lemma hasDerivAt_neg_gaussianPDFReal_div_one_add {x : ℝ} (hx : 0 ≤ x) :
