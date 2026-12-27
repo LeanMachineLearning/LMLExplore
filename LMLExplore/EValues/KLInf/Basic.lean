@@ -22,7 +22,6 @@ import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.EReal
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Kernel
@@ -378,24 +377,6 @@ theorem maxEPower_empty [NeZero Q] : maxEPower Q ∅ = ⊤ := by
 theorem maxEPower_zero_measure (S : Set (Measure Ω)) : maxEPower 0 S = 0 :=
   maxUtility_zero_measure S logUtility
 
-/-- The largest e-power at the point mass at `x`, on a space with measurable singletons, is
-`log (1 / c)`, where `c` is the supremum of the masses that the members of the null give to `x`. -/
-theorem maxEPower_dirac [MeasurableSingletonClass Ω] (x : Ω) (S : Set (Measure Ω)) :
-    maxEPower (Measure.dirac x) S = ENNReal.log (⨆ P ∈ S, P {x})⁻¹ := by
-  set c := ⨆ P ∈ S, P {x}
-  refine le_antisymm (maxEPower_le_iff.2 fun X hX ↦ ?_) ?_
-  · rw [eintegral_dirac, ENNReal.log_le_log_iff, ENNReal.le_inv_iff_mul_le]
-    simp_rw [c, ENNReal.mul_iSup]
-    refine iSup₂_le fun P hP ↦ ?_
-    exact (mul_measure_singleton_le_lintegral X x).trans (hX.lintegral_le_one hP)
-  · -- the e-variable `𝟙{x} / c` attains the bound
-    have hX : IsEVar (({x} : Set Ω).indicator fun _ ↦ c⁻¹) S := by
-      refine ⟨measurable_const.indicator (measurableSet_singleton x), fun P hP ↦ ?_⟩
-      rw [lintegral_indicator_const (measurableSet_singleton x)]
-      exact (mul_le_mul_right (le_iSup₂ (f := fun P _ ↦ P {x}) P hP) _).trans
-        (ENNReal.inv_mul_le_one _)
-    simpa [eintegral_dirac] using hX.eintegral_log_le_maxEPower (Measure.dirac x)
-
 /-- `maxEPower` is antitone in the null. -/
 @[gcongr]
 theorem maxEPower_anti (hST : S ⊆ T) : maxEPower Q T ≤ maxEPower Q S :=
@@ -676,6 +657,18 @@ theorem maxEPower_le_log_of_forall_inv_le_iSup_measure [IsProbabilityMeasure Q] 
   _ ≤ ∫ᵉ _, ENNReal.log c ∂Q := eintegral_mono_ae <|
     (hE.ae_le_of_forall_inv_le_iSup_measure h).mono fun _ ↦ ENNReal.log_le_log
   _ = ENNReal.log c := by simp
+
+/-- The largest e-power at the point mass at `x`, on a space with measurable singletons, is
+`log (1 / c)`, where `c` is the supremum of the masses that the members of the null give to `x`. -/
+theorem maxEPower_dirac [MeasurableSingletonClass Ω] (x : Ω) (S : Set (Measure Ω)) :
+    maxEPower (Measure.dirac x) S = ENNReal.log (⨆ P ∈ S, P {x})⁻¹ := by
+  refine le_antisymm (maxEPower_le_log_of_forall_inv_le_iSup_measure fun B hB hxB ↦ ?_)
+    (log_le_maxEPower_of_forall_measure_le (N := {x}) (by simp) fun P hP ↦ ?_)
+  · have hx : x ∈ B := by simpa [Measure.dirac_apply' x hB] using hxB
+    rw [inv_inv]
+    exact iSup₂_mono fun P _ ↦ measure_mono (Set.singleton_subset_iff.2 hx)
+  · rw [inv_inv]
+    exact le_iSup₂ (f := fun P _ ↦ P {x}) P hP
 
 /-- Let `Q` be a probability measure and `S` a null of finite measures. If for every member `P` of
 `S` some set carries `Q` and has mass at most `1 / c` under `P`, then the smallest relative entropy
