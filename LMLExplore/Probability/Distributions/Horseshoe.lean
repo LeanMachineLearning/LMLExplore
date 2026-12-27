@@ -83,9 +83,8 @@ lemma horseshoeMeasure_def (τ : ℝ) :
 instance isProbabilityMeasure_horseshoeMeasure (τ : ℝ) :
     IsProbabilityMeasure (horseshoeMeasure τ) := by
   have := isProbabilityMeasure_halfStudentTMeasure one_pos one_pos
-  refine ⟨?_⟩
-  rw [horseshoeMeasure_def, Measure.bind_apply MeasurableSet.univ (by fun_prop)]
-  simp
+  rw [horseshoeMeasure_def]
+  exact isProbabilityMeasure_bind (by fun_prop) (ae_of_all _ fun _ ↦ inferInstance)
 
 /-- The horseshoe law of scale `0` is the point mass at `0`. -/
 @[simp]
