@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Compact
-import LMLExplore.MeasureTheory.Measure.SetwiseConvergence
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 
 /-!

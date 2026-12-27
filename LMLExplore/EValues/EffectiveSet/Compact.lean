@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
-public import LMLExplore.MeasureTheory.Measure.SetwiseCompact
+public import LMLExplore.MeasureTheory.Measure.Setwise.Compact
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Compact
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import LMLExplore.Analysis.Convex.ENNReal
