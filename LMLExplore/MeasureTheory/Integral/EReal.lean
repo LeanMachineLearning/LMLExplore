@@ -30,8 +30,9 @@ For `f = log E` with `E` nonnegative, the truncations are bounded by real integr
 with a constant `ε ∈ (0, 1)` bounds its logarithm below, at a cost of at most `- log (1 - ε)`.
 
 Fatou's lemma `∫ liminf f n ≤ liminf ∫ f n` holds for functions whose negative parts are bounded
-by a common function of finite integral; it follows from Statlib's reverse Fatou lemma
-`limsup_eintegral_le` applied to `-f n`. Integrating the inequality [LRR25, (4.5)] bounds
+by a common function of finite integral; it follows from the reverse Fatou lemma, for functions
+whose positive parts are bounded in this way, applied to `-f n`. The reverse lemma is Statlib's
+`limsup_eintegral_le` without its side condition. Integrating the inequality [LRR25, (4.5)] bounds
 `∫ min (|u|, u²)` for `u = log a - log b` by the expected logarithms of `m / a` and `m / b`, with
 `m` the midpoint of `a` and `b`; Larsson, Ramdas and Ruf use it to show that the log-densities
 `log p_n` of members of a convex null are Cauchy in `L¹(Q)` when
@@ -89,11 +90,17 @@ adapted from a step of
 * `MeasureTheory.setEIntegral_log_eq_eintegral_log_piecewise`: the extended integral of `log f`
   over a measurable set `s` is that over the whole space of the logarithm of `f` replaced by `1`
   outside `s`.
+* `MeasureTheory.limsup_eintegral_le_of_toENNReal_le`: the **reverse Fatou lemma** for the extended
+  integral of functions whose positive parts are bounded by a common function of finite integral.
+* `MeasureTheory.limsup_eintegral_le_of_le_const`: the same under a finite measure for functions
+  bounded above by a common real.
 * `MeasureTheory.eintegral_liminf_le`: **Fatou's lemma** for the extended integral of functions
   whose negative parts are bounded by a common function of finite integral.
 * `MeasureTheory.lintegral_min_abs_log_sub_sq_div_nine_le`: the inequality [LRR25, (4.5)] in
   expectation, `∫ min (|u|, u²) / 9 ≤ ∫ log (m / a) + ∫ log (m / b)` for `u = log a - log b`
   and `m = (a + b) / 2`, under a finite measure.
+* `MeasureTheory.eintegral_trim`: a function measurable for a sub-σ-algebra has the same extended
+  integral for a measure and for its restriction to this σ-algebra.
 * `MeasureTheory.eintegral_add_const`: under a probability measure, the extended integral of
   `f + c`, for a constant `c ≠ ⊥, ⊤`, is that of `f` plus `c`.
 * `MeasureTheory.eintegral_log_const_mul`: under a probability measure, the extended integral of
@@ -346,6 +353,32 @@ theorem setEIntegral_log_eq_eintegral_log_piecewise {Ω : Type*} [MeasurableSpac
   rw [Set.piecewise_eq_of_mem _ _ _ hx]
 
 open Filter in
+/-- **The reverse Fatou lemma for the extended integral, dominated version**: measurable functions
+`f n` whose positive parts are almost everywhere at most a common function `g` with `∫⁻ g < ∞` have
+`limsup ∫ f n ≤ ∫ limsup f n`. Statlib's `limsup_eintegral_le` has an additional hypothesis on the
+integrals of the positive and negative parts. -/
+theorem limsup_eintegral_le_of_toENNReal_le {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    {f : ℕ → Ω → EReal} (hf : ∀ n, Measurable (f n)) {g : Ω → ℝ≥0∞}
+    (h_bound : ∀ n, EReal.toENNReal ∘ f n ≤ᵐ[μ] g) (h_fin : ∫⁻ x, g x ∂μ ≠ ∞) :
+    limsup (fun n ↦ ∫ᵉ x, f n x ∂μ) atTop ≤ ∫ᵉ x, limsup (fun n ↦ f n x) atTop ∂μ := by
+  refine limsup_eintegral_le hf h_bound h_fin (.inl ?_)
+  refine ne_top_of_le_ne_top (EReal.coe_ennreal_eq_top_iff.not.mpr h_fin) ?_
+  refine limsup_le_of_le (by isBoundedDefault) (Eventually.of_forall fun n ↦ ?_)
+  exact EReal.coe_ennreal_le_coe_ennreal_iff.2 (lintegral_mono_ae (h_bound n))
+
+open Filter in
+/-- **The reverse Fatou lemma for functions bounded above**: under a finite measure, measurable
+functions `f n` that are almost everywhere at most a common real `B` have
+`limsup ∫ f n ≤ ∫ limsup f n`. -/
+theorem limsup_eintegral_le_of_le_const {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+    [IsFiniteMeasure μ] {f : ℕ → Ω → EReal} (hf : ∀ n, Measurable (f n)) {B : ℝ}
+    (hB : ∀ n, ∀ᵐ x ∂μ, f n x ≤ B) :
+    limsup (fun n ↦ ∫ᵉ x, f n x ∂μ) atTop ≤ ∫ᵉ x, limsup (fun n ↦ f n x) atTop ∂μ :=
+  limsup_eintegral_le_of_toENNReal_le hf (g := fun _ ↦ (B : EReal).toENNReal)
+    (fun n ↦ (hB n).mono fun _ hx ↦ EReal.toENNReal_le_toENNReal hx)
+    (by simp [ENNReal.mul_eq_top])
+
+open Filter in
 /-- **Fatou's lemma for the extended integral**: measurable functions `f n` whose negative parts
 are almost everywhere at most a common function `g` with `∫⁻ g < ∞` have
 `∫ liminf f n ≤ liminf ∫ f n`. -/
@@ -367,13 +400,9 @@ theorem eintegral_liminf_le {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
       _ ≤ g x := EReal.coe_ennreal_le_coe_ennreal_iff.2 (hx n)
     rw [Function.comp_apply, ← EReal.toENNReal_coe (x := g x)]
     exact EReal.toENNReal_le_toENNReal h
-  -- Statlib's reverse Fatou lemma applies to `-f n`
-  have h_pos : limsup (fun n ↦ ((∫⁻ x, (-f n x).toENNReal ∂μ : ℝ≥0∞) : EReal)) atTop ≠ ⊤ := by
-    refine ne_top_of_le_ne_top (EReal.coe_ennreal_eq_top_iff.not.mpr h_fin) ?_
-    refine limsup_le_of_le (by isBoundedDefault) (Eventually.of_forall fun n ↦ ?_)
-    exact_mod_cast lintegral_mono_ae (h_bound n)
-  have h_fatou := limsup_eintegral_le (f := fun n x ↦ -f n x) (fun n ↦ (hf n).neg) h_bound h_fin
-    (Or.inl h_pos)
+  -- the reverse Fatou lemma applies to `-f n`
+  have h_fatou := limsup_eintegral_le_of_toENNReal_le (f := fun n x ↦ -f n x) (fun n ↦ (hf n).neg)
+    h_bound h_fin
   have h_lim : ∫ᵉ x, limsup (fun n ↦ -f n x) atTop ∂μ =
       -∫ᵉ x, liminf (fun n ↦ f n x) atTop ∂μ := by
     rw [← eintegral_neg (h_int h_lim_bound)]
@@ -411,6 +440,13 @@ theorem lintegral_min_abs_log_sub_sq_div_nine_le {Ω : Type*} [MeasurableSpace �
   refine eintegral_mono_ae ?_
   filter_upwards [ha0, ha_top, hb0, hb_top] with x ha0 ha_top hb0 hb_top
   exact ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log ha0 ha_top hb0 hb_top
+
+/-- A function measurable for a sub-σ-algebra `m` has the same extended integral for a measure and
+for its restriction to `m`. This is the version of Mathlib's `lintegral_trim` for `∫ᵉ`. -/
+theorem eintegral_trim {Ω : Type*} {m mΩ : MeasurableSpace Ω} {μ : Measure Ω} (hm : m ≤ mΩ)
+    {f : Ω → EReal} (hf : Measurable[m] f) : ∫ᵉ x, f x ∂μ.trim hm = ∫ᵉ x, f x ∂μ := by
+  rw [trim_eq_map hm, eintegral_map (mβ := m) hf (measurable_id'' hm)]
+  simp only [id_eq]
 
 /-- Under a probability measure, the extended integral of `f + c`, for a constant `c ≠ ⊥, ⊤`, is
 the extended integral of `f` plus `c`. -/

@@ -8,7 +8,6 @@ module
 public import LMLExplore.SequentialLearning.Algorithm
 import LMLExplore.Probability.Martingale.LikelihoodRatio.Mixture
 import LMLExplore.SequentialLearning.Bandit.Feedback
-import LMLExplore.SequentialLearning.Means
 
 /-!
 # Likelihood ratio supermartingales along a bandit run
@@ -107,7 +106,7 @@ theorem _root_.Learning.IsAlgEnvSeq.measure_inter_exists_le_lintegral_prod_le_ba
   refine measure_inter_exists_le_lintegral_prod_le_of_hasCondLaw (X := Y)
     (κ := fun k ω ↦ ν (A k ω)) (q := fun l k ω y ↦ q l (A k ω, y))
     (fun k _ ↦ h.measurable_feedback_filtrationAction_of_lt k.lt_succ_self) (fun k _ ↦ ?_)
-    (fun k _ ↦ by simpa only [Environment.feedbackKernel_bandit] using h.hasCondLaw_feedback k)
+    (fun k _ ↦ h.hasCondLaw_feedback_bandit k)
     (fun k _ ↦ ae_of_all _ fun ω ↦ hq1 (A k ω)) hF hc0 hc
   exact hq.comp (measurable_fst.prodMk (((h.adapted_action_filtrationAction k).comp
     (measurable_fst.comp measurable_snd)).prodMk (measurable_snd.comp measurable_snd)))
