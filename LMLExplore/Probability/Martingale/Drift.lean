@@ -43,10 +43,6 @@ not assumed to have a finite mean.
 
 ## Main statements
 
-* `MeasureTheory.Adapted.tsum_lintegral_le_two_mul_mul_tsum`: let `S` be an adapted real process
-  that visits each interval `[z, z + 1)` at most `V` times in mean. If the quantities `f t ≥ 0` have
-  integrals at most `g k * μ F` on the events `F` of the past of `t` on which `|S t - y| ≥ k`, then
-  the sum over all times of their integrals is at most `2 V ∑' k, g k`.
 * `MeasureTheory.Submartingale.ofReal_mul_tsum_measure_lt_le`: if `S t - D t` is a submartingale
   under a finite measure, if `S` visits each interval `[z, z + 1)` at most `V` times in mean, and if
   the mean excess of `|S (t + 1) - S t|` over `k` is at most `g k` given the past, then
@@ -83,63 +79,12 @@ public section
 open Set
 open scoped ENNReal
 
-/-! ### Processes with bounded expected numbers of visits to the intervals of length one -/
+/-! ### Processes with a drift and bounded expected numbers of visits -/
 
 namespace MeasureTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {ℱ : Filtration ℕ mΩ}
   {S : ℕ → Ω → ℝ} {D : ℝ} {V : ℝ≥0∞} {g : ℕ → ℝ≥0∞}
-
-/-- The intervals of length one that start at `y + k` and at `y - k - 1`, for `k : ℕ`, cover the
-real line. -/
-private lemma exists_mem_Ico_or_mem_Ico (y s : ℝ) :
-    ∃ k : ℕ, s ∈ Ico (y + k) (y + k + 1) ∨ s ∈ Ico (y - k - 1) (y - k - 1 + 1) := by
-  rcases le_or_gt y s with hs | hs
-  · have h1 := Nat.floor_le (sub_nonneg.2 hs)
-    have h2 := Nat.lt_floor_add_one (s - y)
-    exact ⟨⌊s - y⌋₊, .inl ⟨by linarith, by linarith⟩⟩
-  · obtain ⟨k, hk⟩ := Nat.exists_eq_add_one_of_ne_zero (Nat.ceil_pos.2 (sub_pos.2 hs)).ne'
-    have h1 := Nat.le_ceil (y - s)
-    have h2 := Nat.ceil_lt_add_one (sub_pos.2 hs).le
-    rw [hk, Nat.cast_add_one] at h1 h2
-    exact ⟨k, .inr ⟨by linarith, by linarith⟩⟩
-
-/-- **Sums of quantities that are small far from a level.** Let `S` be an adapted real process whose
-expected number of visits to each interval `[z, z + 1)` is at most `V`. Let `f t ≥ 0` be at most
-`h t k` whenever `S t` is at distance at least `k` from a level `y`, for `k : ℕ`, and suppose that
-`∫⁻ ω in F, h t k ω ∂μ ≤ g k * μ F` for every event `F` of the past of `t`. Then the sum over all
-the times `t` of the integrals of `f t` is at most `2 * V * ∑' k, g k`, uniformly in the level. -/
-theorem Adapted.tsum_lintegral_le_two_mul_mul_tsum (hS : Adapted ℱ S)
-    (hV : ∀ z, ∑' t, μ {ω | S t ω ∈ Ico z (z + 1)} ≤ V) {y : ℝ} {f : ℕ → Ω → ℝ≥0∞}
-    {h : ℕ → ℕ → Ω → ℝ≥0∞} (hf : ∀ t (k : ℕ) ω, k ≤ |S t ω - y| → f t ω ≤ h t k ω)
-    (hg : ∀ t k F, MeasurableSet[ℱ t] F → ∫⁻ ω in F, h t k ω ∂μ ≤ g k * μ F) :
-    ∑' t, ∫⁻ ω, f t ω ∂μ ≤ 2 * V * ∑' k, g k := by
-  -- the two intervals of length one at distance `k` from the level
-  set B : ℕ → ℕ → Set Ω := fun k t ↦ {ω | S t ω ∈ Ico (y + k) (y + k + 1)}
-  set B' : ℕ → ℕ → Set Ω := fun k t ↦ {ω | S t ω ∈ Ico (y - k - 1) (y - k - 1 + 1)}
-  have hB (k t : ℕ) : MeasurableSet[ℱ t] (B k t ∪ B' k t) :=
-    (hS t measurableSet_Ico).union (hS t measurableSet_Ico)
-  have hcover (t : ℕ) : ⋃ k, (B k t ∪ B' k t) = univ :=
-    eq_univ_of_forall fun ω ↦ mem_iUnion.2 (exists_mem_Ico_or_mem_Ico y (S t ω))
-  have hdist {k t : ℕ} {ω : Ω} (hω : ω ∈ B k t ∪ B' k t) : (k : ℝ) ≤ |S t ω - y| := by
-    rcases hω with hω | hω
-    · exact (by linarith [hω.1] : (k : ℝ) ≤ S t ω - y).trans (le_abs_self _)
-    · exact (by linarith [hω.2] : (k : ℝ) ≤ -(S t ω - y)).trans (neg_le_abs _)
-  have hstep (t : ℕ) : ∫⁻ ω, f t ω ∂μ ≤ ∑' k, g k * (μ (B k t) + μ (B' k t)) := by
-    rw [← setLIntegral_univ, ← hcover t]
-    refine (lintegral_iUnion_le _ _).trans (tsum_le_tsum fun k ↦ ?_)
-    calc ∫⁻ ω in B k t ∪ B' k t, f t ω ∂μ
-    _ ≤ ∫⁻ ω in B k t ∪ B' k t, h t k ω ∂μ :=
-      setLIntegral_mono' (ℱ.le t _ (hB k t)) fun ω hω ↦ hf t k ω (hdist hω)
-    _ ≤ g k * μ (B k t ∪ B' k t) := hg t k _ (hB k t)
-    _ ≤ g k * (μ (B k t) + μ (B' k t)) := by gcongr; exact measure_union_le _ _
-  calc ∑' t, ∫⁻ ω, f t ω ∂μ
-  _ ≤ ∑' t, ∑' k, g k * (μ (B k t) + μ (B' k t)) := tsum_le_tsum hstep
-  _ = ∑' k, g k * (∑' t, μ (B k t) + ∑' t, μ (B' k t)) := by
-    rw [tsum_comm]
-    simp_rw [ENNReal.tsum_mul_left, tsum_add]
-  _ ≤ ∑' k, g k * (V + V) := tsum_le_tsum fun k ↦ by gcongr <;> exact hV _
-  _ = 2 * V * ∑' k, g k := by rw [ENNReal.tsum_mul_right, ← two_mul, mul_comm]
 
 /-- One step of a process, before and after which its position below a level `y` is compared: the
 step counts only if it starts below `y`, and the error is the amount by which the length of the
