@@ -260,13 +260,10 @@ theorem IsNaturalConfBand.empiricalCDF_mem_Icc (h : IsNaturalConfBand T V L U α
     empiricalCDF x t v ∈ Icc (L x t v) (U x t v) := by
   by_contra hx
   -- the law of the observations is the point mass at `x`, and so are the conditional laws
-  have hdirac (n : ℕ) : HasLaw (fun x' : ℕ → ℝ ↦ x' n) (Measure.dirac (x n)) (Measure.dirac x) :=
-    ⟨(measurable_pi_apply n).aemeasurable, Measure.map_dirac' (measurable_pi_apply n) x⟩
   have hlaw : HasCondLaws (fun n x ↦ x n) (fun n _ ↦ Measure.dirac (x n)) Filtration.piLT
       (Measure.dirac x) :=
-    hasCondLaws_of_hasCondLaw (fun n ↦ Filtration.measurable_piLT_apply n.lt_succ_self)
-      (fun _ ↦ measurable_const) fun n ↦ hasCondLaw_of_indep (Filtration.le _ n)
-        (Filtration.indep_piLT_of_ae_forall_lt_eq (ω := x) (by simp [ae_dirac_eq]) _) (hdirac n)
+    hasCondLaws_dirac_dirac (X := fun n x ↦ x n)
+      (fun n ↦ Filtration.measurable_piLT_apply n.lt_succ_self) x
   refine (hα.trans_le (Measure.dirac_apply_of_mem ?_).ge).not_ge (h hlaw)
   exact ⟨t, ht, v, hv, by rwa [← empiricalCDF_def]⟩
 

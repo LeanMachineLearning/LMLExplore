@@ -77,6 +77,8 @@ other extreme, the conditional law of an observation that is known in advance is
   observations is countably generated.
 * `ProbabilityTheory.hasCondLaws_dirac`: the conditional laws of a predictable sequence are the
   Dirac masses at its values.
+* `ProbabilityTheory.hasCondLaws_dirac_dirac`: under a point mass, the conditional laws of every
+  adapted sequence are the Dirac masses at its values at this point.
 * `ProbabilityTheory.HasCondLaws.piecewise`: the conditional laws of the sequence that takes its
   term `n` in one of two sequences, on an event of the past `ℱ n`, and in the other one elsewhere.
 * `ProbabilityTheory.HasCondLaws.of_le`: conditional laws given `ℱ` that are measurable for a
@@ -391,7 +393,7 @@ theorem HasCondLaws.condExp_preimage_ae_eq_measureReal (h : HasCondLaws X G ℱ 
     (h.measurable' n hs))).trans (.of_forall fun ω ↦ ?_)
   exact integral_indicator_one hs
 
-/-! ### Predictable sequences and sequences defined piecewise -/
+/-! ### Predictable sequences, point masses and sequences defined piecewise -/
 
 /-- **The conditional laws of a predictable sequence.** If every `X n` is `ℱ n`-measurable, that is,
 known one step in advance, then its conditional laws are the Dirac masses at its values. -/
@@ -399,6 +401,19 @@ theorem hasCondLaws_dirac [IsProbabilityMeasure P] (hX : ∀ n, Measurable[ℱ n
     HasCondLaws X (fun n ω ↦ Measure.dirac (X n ω)) ℱ P :=
   hasCondLaws_of_hasCondLaw (fun n ↦ (hX n).mono (ℱ.mono n.le_succ) le_rfl)
     (fun n ↦ Measure.measurable_dirac.comp (hX n)) fun _ ↦ hasCondLaw_dirac
+
+/-- **The conditional laws under a point mass.** Under the point mass at `ω₀`, the conditional laws
+of every adapted sequence `X` are the Dirac masses at its values at `ω₀`, for every filtration. -/
+theorem hasCondLaws_dirac_dirac (hX : ∀ n, Measurable[ℱ (n + 1)] (X n)) (ω₀ : Ω) :
+    HasCondLaws X (fun n _ ↦ Measure.dirac (X n ω₀)) ℱ (Measure.dirac ω₀) := by
+  refine hasCondLaws_of_hasCondLaw hX (fun _ ↦ measurable_const) fun n ↦ ⟨fun g hg ↦ ?_⟩
+  have hg' : Measurable (Function.uncurry g) :=
+    hg.mono (MeasurableSpace.prod_mono (ℱ.le n) le_rfl) le_rfl
+  have hXn : Measurable (X n) := (hX n).mono (ℱ.le _) le_rfl
+  have hgX : Measurable fun ω ↦ g ω (X n ω) := hg'.comp (measurable_id.prodMk hXn)
+  have hgω (ω : Ω) : Measurable (g ω) := hg'.comp measurable_prodMk_left
+  have hgx : Measurable fun ω ↦ g ω (X n ω₀) := hg'.comp measurable_prodMk_right
+  simp only [lintegral_dirac' _ (hgω _), lintegral_dirac' _ hgX, lintegral_dirac' _ hgx]
 
 /-- **The conditional laws of a sequence defined piecewise.** Let `X` and `Y` have the conditional
 laws `G` and `H` for the same filtration `ℱ`, and let `s n` be events of the past `ℱ n`. The
