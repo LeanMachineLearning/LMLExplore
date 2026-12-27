@@ -23,6 +23,9 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
   polynomial.
 * `LMLExplore.tendsto_gaussianPDFReal_atTop`: the Gaussian density tends to `0` at `+∞`.
 * `LMLExplore.integrable_sub_mul_gaussianPDFReal`: `x ↦ (x - μ) φ x` is integrable.
+* `LMLExplore.prod_gaussianPDFReal_mul_gaussianPDFReal_expect`: the likelihood ratio of two means,
+  for a finite sample of a Gaussian law of variance `v`, is the ratio of the densities of the laws
+  of the sample mean.
 * `MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal`: a function integrable for
   `𝒩(μ, v)`, with `v ≠ 0`, is locally integrable for the Lebesgue measure.
 * `LMLExplore.integral_sub_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`, `𝔼[X - c] = μ - c`, with
@@ -92,7 +95,7 @@ public section
 
 open MeasureTheory ProbabilityTheory Real Filter Topology
 
-open scoped NNReal
+open scoped BigOperators NNReal
 
 namespace LMLExplore
 
@@ -134,6 +137,35 @@ lemma integrable_sub_mul_gaussianPDFReal (μ : ℝ) (v : ℝ≥0) :
     ring
   rw [this]
   exact ((integrable_mul_exp_neg_mul_sq (by positivity)).comp_sub_right μ).const_mul _
+
+/-- **Sufficiency of the sample mean.** For a sample `x` of size `n` and two means `μ` and `ν`, the
+ratio of the likelihoods `∏ i, gaussianPDFReal μ v (x i)` and `∏ i, gaussianPDFReal ν v (x i)` is
+the ratio at the sample mean of the densities of `𝒩(μ, v / n)` and `𝒩(ν, v / n)`. The equality is
+stated without quotients. It holds for `v = 0` and for the empty sample, where both sides are `0`.
+-/
+lemma prod_gaussianPDFReal_mul_gaussianPDFReal_expect {ι : Type*} [Fintype ι] (v : ℝ≥0)
+    (x : ι → ℝ) (μ ν : ℝ) :
+    (∏ i, gaussianPDFReal μ v (x i)) * gaussianPDFReal ν (v / Fintype.card ι) (𝔼 i, x i) =
+      (∏ i, gaussianPDFReal ν v (x i)) * gaussianPDFReal μ (v / Fintype.card ι) (𝔼 i, x i) := by
+  rcases eq_or_ne v 0 with rfl | hv
+  · simp
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · simp
+  have h : ∑ i, (x i - μ) ^ 2 + Fintype.card ι * (𝔼 i, x i - ν) ^ 2 =
+      ∑ i, (x i - ν) ^ 2 + Fintype.card ι * (𝔼 i, x i - μ) ^ 2 := by
+    have h1 : ∑ i, (x i - μ) ^ 2 - ∑ i, (x i - ν) ^ 2 =
+        ∑ i, (2 * (ν - μ) * x i + (μ ^ 2 - ν ^ 2)) := by
+      rw [← Finset.sum_sub_distrib]
+      exact Finset.sum_congr rfl fun i _ ↦ by ring
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Fintype.card_mul_expect x] at h1
+    simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at h1
+    linear_combination h1
+  simp only [gaussianPDFReal_def, Finset.prod_mul_distrib, ← exp_sum, ← Finset.sum_div,
+    Finset.sum_neg_distrib, mul_mul_mul_comm _ (rexp _), ← exp_add]
+  congr 2
+  push_cast
+  field_simp
+  linear_combination -h
 
 /-- A function that is integrable for a real Gaussian law of nonzero variance is locally integrable
 for the Lebesgue measure. -/
