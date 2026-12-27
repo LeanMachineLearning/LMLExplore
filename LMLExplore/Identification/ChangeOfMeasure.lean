@@ -41,8 +41,9 @@ transportation lemma bounds an expected number of pulls.
 ## Main statements
 
 * `LMLExplore.Identification.histOutputMeasure_bandit_le_liminf`: if the densities of the arms of
-  `κ` are at most the lower limits of those of the bandits `κ' i`, then
-  `P_κ(E) ≤ liminf_i P_{κ' i}(E)` for every event `E` on which the algorithm has stopped.
+  `κ` are at most the lower limits of those of the bandits `κ' i` along a countably generated
+  filter, then `P_κ(E) ≤ liminf_i P_{κ' i}(E)` for every event `E` on which the algorithm has
+  stopped.
 * `LMLExplore.Identification.sq_histOutputMeasure_bandit_pullCount'_le`: if `κ` and `κ₀` differ at
   the arm `c` only and `κ c` has a density `g` with respect to `κ₀ c`, with `∫ g dκ_c ≤ D`, then
   `P_κ(E, N_c(τ) ≤ r) ^ 2 ≤ D ^ r P_κ₀(E)` for every event `E` on which the algorithm has stopped.

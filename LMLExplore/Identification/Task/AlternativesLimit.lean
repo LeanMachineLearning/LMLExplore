@@ -18,15 +18,17 @@ alternatives, which are often in the closure of the set of alternatives and not 
 best arm identification, where the admissible models have a unique best arm, they are models in
 which two arms are tied for the best, and `δ`-correctness says nothing about them.
 
-This file proves that the bound extends to these models: if the arm laws of the task have densities
-with respect to fixed laws, lower semicontinuous in the model, then the algorithm stops and answers
-`i` with probability at most `δ` on every model of the closure of the alternatives to `i`. This is
-Fatou's lemma for the likelihood ratio of the stopped history.
+This file proves that the bound extends to these models: if the topology of the space of models is
+first countable and the arm laws of the task have densities with respect to fixed laws, lower
+semicontinuous in the model, then the algorithm stops and answers `i` with probability at most `δ`
+on every model of the closure of the alternatives to `i`. This is Fatou's lemma for the likelihood
+ratio of the stopped history.
 
 ## Main statements
 
 * `IdentTask.IsDeltaCorrectOnStop.measureReal_histOutputMeasure_le_of_mem_closure_alt`: the bound on
-  the closure of the alternatives.
+  the closure of the alternatives, for a first-countable space of models and arm laws with densities
+  that are lower semicontinuous in the model.
 
 ## Implementation notes
 
@@ -59,13 +61,14 @@ variable {α Θ ℐ 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : Measurable
   {θ : Θ} {i : ℐ}
 
 /-- **An algorithm that is `δ`-correct when it stops errs with probability at most `δ` at the limits
-of the alternatives** [EVR26, Note 67, Lemma 2]. Let `θ` be a model in the closure of the
-alternatives to the answer `i`. Suppose that at `θ` and at every alternative `θ'` to `i`, the law of
-every arm `a` has the density `g θ' a` with respect to a law `ν₀ a`, where `g θ'` is measurable in
-the arm and the observation, and that for every arm `a` and every observation `y`, the density
-`g θ' a y` is lower semicontinuous at `θ` as a function of `θ'` in the set of alternatives. Then on
-`θ`, the algorithm stops and answers `i` with probability at most `δ`. The model `θ` need not be
-admissible. -/
+of the alternatives** [EVR26, Note 67, Lemma 2]. Let the space of models `Θ` have a first-countable
+topology, let the singletons of the space of answers be measurable, and let `θ` be a model in the
+closure of the alternatives to the answer `i`. Suppose that at `θ` and at every alternative `θ'` to
+`i`, the law of every arm `a` has the density `g θ' a` with respect to a law `ν₀ a`, where `g θ'` is
+measurable in the arm and the observation, and that for every arm `a` and every observation `y`, the
+density `g θ' a y` is lower semicontinuous at `θ` as a function of `θ'` in the set of alternatives.
+Then on `θ`, the algorithm stops and answers `i` with probability at most `δ`. The model `θ` need
+not be admissible. -/
 theorem IsDeltaCorrectOnStop.measureReal_histOutputMeasure_le_of_mem_closure_alt
     [TopologicalSpace Θ] [FirstCountableTopology Θ] [MeasurableSingletonClass ℐ]
     (h : task.IsDeltaCorrectOnStop A δ) {ν₀ : Kernel α 𝓨} [IsMarkovKernel ν₀]
