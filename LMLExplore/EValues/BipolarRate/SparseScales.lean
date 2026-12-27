@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Stein
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.Dynamics.BirkhoffSum.Basic
 import LMLExplore.Dynamics.BirkhoffSum.Integrable
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.Null.PrefixBet
@@ -68,7 +69,7 @@ commit `6db2ef6`.
 
 public section
 
-open MeasureTheory Finset
+open MeasureTheory Finset LMLExplore
 open TauCeti.Probability (shift)
 open scoped ENNReal
 
@@ -90,10 +91,6 @@ such costs are paid in advance. -/
 private noncomputable def logWealth (F : Set (ℕ → 𝓧)) (u : ℝ) (L N : ℕ) (ω : ℕ → 𝓧) : ℝ :=
   u * N - (u + Real.log 2) * (L + birkhoffSum (shift 𝓧) (F.indicator 1) N ω)
 
-private lemma birkhoffSum_indicator_nonneg (N : ℕ) (ω : ℕ → 𝓧) :
-    0 ≤ birkhoffSum (shift 𝓧) (F.indicator (1 : (ℕ → 𝓧) → ℝ)) N ω :=
-  Finset.sum_nonneg fun _ _ ↦ Set.indicator_nonneg (fun _ _ ↦ zero_le_one) _
-
 /-- Skipping an observation divides the wealth by `2` at a position in `F`. -/
 private lemma logWealth_succ_of_mem (hω : ω ∈ F) :
     logWealth F u L (N + 1) ω = logWealth F u L N (shift 𝓧 ω) - Real.log 2 := by
@@ -104,17 +101,17 @@ private lemma logWealth_succ_of_mem (hω : ω ∈ F) :
 /-- The wealth gained on the first `l` observations is at most `exp (u l)`. -/
 private lemma logWealth_le_add (hu : 0 ≤ u) (hl : l ≤ N) :
     logWealth F u L N ω ≤ u * l + logWealth F u L (N - l) ((shift 𝓧)^[l] ω) := by
-  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hl
-  have h := mul_nonneg (add_nonneg hu (Real.log_nonneg one_le_two))
-    (birkhoffSum_indicator_nonneg (F := F) l ω)
-  rw [logWealth, logWealth, birkhoffSum_add_right_apply, Nat.add_sub_cancel_left]
-  push_cast
+  have h := mul_le_mul_of_nonneg_left (birkhoffSum_sub_iterate_le (f := F.indicator 1)
+    (Set.indicator_nonneg fun _ _ ↦ zero_le_one) (shift 𝓧) hl ω)
+    (add_nonneg hu (Real.log_nonneg one_le_two))
+  rw [logWealth, logWealth, Nat.cast_sub hl]
   linarith
 
 /-- The wealth is at most `1` after at most `L` observations. -/
 private lemma logWealth_nonpos (hu : 0 ≤ u) (hN : N ≤ L) : logWealth F u L N ω ≤ 0 := by
   have h2 := Real.log_nonneg one_le_two
-  have h := birkhoffSum_indicator_nonneg (F := F) N ω
+  have h := birkhoffSum_nonneg (f := F.indicator (1 : (ℕ → 𝓧) → ℝ))
+    (Set.indicator_nonneg fun _ _ ↦ zero_le_one) (shift 𝓧) N ω
   have hNL : (N : ℝ) ≤ L := by exact_mod_cast hN
   rw [logWealth]
   nlinarith [mul_nonneg hu h, mul_nonneg h2 h, mul_nonneg hu (sub_nonneg.2 hNL),
@@ -187,13 +184,9 @@ private lemma isEVar_ofReal_exp_logWealth (hu : 0 ≤ u) (hGe : ∀ i ∈ I, IsE
     exact ENNReal.ofReal_le_one.2 (Real.exp_le_one_iff.2 (logWealth_nonpos hu hN))
   obtain ⟨n, rfl⟩ := Nat.exists_eq_add_one_of_ne_zero (Nat.ne_zero_of_lt hN)
   -- the mixture that dominates the wealth is an e-variable
-  have hskip := (ih n n.lt_succ_self).comp_shift_iterate 1
-  have hbets := isEVar_finsetSum_mul I (w := fun _ ↦ (#I : ℝ≥0∞)⁻¹)
-    (fun i hi ↦ (hGe i hi).mul_comp_shift_iterate (hGm i hi)
-      (ih (n + 1 - ℓ i) (by have := hℓ0 i hi; omega)))
-    (by simp)
-  have hmix := convex_isEVar (iidNull S) hskip hbets (a := 2⁻¹) (b := 2⁻¹) zero_le zero_le
-    ENNReal.inv_two_add_inv_two
+  have hmix := isEVar_mul_comp_shift_iterate_add_mul_sum ENNReal.inv_two_add_inv_two
+    (w := fun _ ↦ (#I : ℝ≥0∞)⁻¹) (by simp) (ih n n.lt_succ_self) hGe hGm
+    (fun i hi ↦ ih (n + 1 - ℓ i) (by have := hℓ0 i hi; omega)) 1
   exact hmix.mono_ae (hmeas _) (.of_forall fun ω ↦
     ofReal_exp_logWealth_succ_le hu (fun i hi ↦ (hℓL i hi).trans hN.le) hG ω)
 
@@ -203,21 +196,17 @@ private lemma integral_logWealth (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hF
     Integrable (logWealth F u L N) (Measure.infinitePi fun _ : ℕ ↦ Q) ∧
       ∫ ω, logWealth F u L N ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) =
         u * N - (u + Real.log 2) * (L + N * (Measure.infinitePi fun _ : ℕ ↦ Q).real F) := by
-  have hF' : Integrable (F.indicator (1 : (ℕ → 𝓧) → ℝ)) (Measure.infinitePi fun _ : ℕ ↦ Q) :=
-    (integrable_const 1).indicator hF
-  have hsum := integrable_birkhoffSum (n := N) (measurePreserving_shift Q) hF'
+  have hsum : Integrable (birkhoffSum (shift 𝓧) (F.indicator (1 : (ℕ → 𝓧) → ℝ)) N)
+      (Measure.infinitePi fun _ : ℕ ↦ Q) :=
+    integrable_birkhoffSum (measurePreserving_shift Q) ((integrable_const 1).indicator hF)
   have hcost : Integrable (fun ω ↦ (u + Real.log 2) *
       (L + birkhoffSum (shift 𝓧) (F.indicator (1 : (ℕ → 𝓧) → ℝ)) N ω))
       (Measure.infinitePi fun _ : ℕ ↦ Q) := ((integrable_const _).add hsum).const_mul _
   refine ⟨(integrable_const _).sub hcost, ?_⟩
-  have hval : ∫ ω, (L + birkhoffSum (shift 𝓧) (F.indicator (1 : (ℕ → 𝓧) → ℝ)) N ω)
-      ∂Measure.infinitePi (fun _ : ℕ ↦ Q) =
-        L + N * (Measure.infinitePi fun _ : ℕ ↦ Q).real F := by
-    rw [integral_add (integrable_const _) hsum,
-      (measurePreserving_shift Q).integral_birkhoffSum hF', integral_indicator_one hF]
-    simp
   simp only [logWealth]
-  rw [integral_sub (integrable_const _) hcost, integral_const_mul (u + Real.log 2), hval]
+  rw [integral_sub (integrable_const _) hcost, integral_const_mul (u + Real.log 2),
+    integral_add (integrable_const _) hsum,
+    (measurePreserving_shift Q).integral_birkhoffSum_indicator_one hF (measure_ne_top _ _)]
   simp
 
 /-- **Bets chosen by looking at the next observations.** Let `S` be a null of probability measures
@@ -397,7 +386,7 @@ private lemma one_le_mul_and_sum_le_of_sparse {κ : ℝ} (hκ0 : 0 < κ) (hκ : 
 and a ratio `κ` with which `sub_mul_pow_le_bipolarRate` gives a bipolar rate larger than `s'`. -/
 private lemma exists_scales {s' s'' θ : ℝ} (hs' : 0 ≤ s') (hs : s' < s'') (hθ : 0 < θ)
     (hθ1 : θ ≤ 1) :
-    ∃ (M : ℕ) (κ u : ℝ), M ≠ 0 ∧ 0 < κ ∧ 0 ≤ u ∧ s' < u - (u + Real.log 2) * (1 - θ / 2) ^ M ∧
+    ∃ (M : ℕ) (κ u : ℝ), 0 < κ ∧ 0 ≤ u ∧ s' < u - (u + Real.log 2) * (1 - θ / 2) ^ M ∧
       ∀ m : ℕ → ℕ, 1 ≤ κ * m 0 → (∀ k, k + 1 < M → (m k : ℝ) ≤ κ * m (k + 1)) → ∀ k < M,
         m k ≠ 0 ∧ 2 * M * Real.exp (u * ∑ i ∈ range (k + 1), m i - s'' * m k) ≤ θ / 2 := by
   set u := (s' + s'') / 2 with hu
@@ -415,13 +404,11 @@ private lemma exists_scales {s' s'' θ : ℝ} (hs' : 0 ≤ s') (hs : s' < s'') (
   -- the ratio
   set C := Real.log (4 * M / θ) with hC
   have hC0 : 0 < C := Real.log_pos (by rw [lt_div_iff₀ hθ]; linarith)
-  refine ⟨M, min (1 / 2) ((s'' - u) / (2 * u + C)), u, hM0, ?_, hu0.le, by linarith, ?_⟩
-  · exact lt_min (by norm_num) (div_pos (by linarith) (by positivity))
-  intro m h0 hm k hk
   set κ := min (1 / 2) ((s'' - u) / (2 * u + C))
   have hκ0 : 0 < κ := lt_min (by norm_num) (div_pos (by linarith) (by positivity))
   have hκ : κ * (2 * u + C) ≤ s'' - u :=
     (le_div_iff₀ (by positivity)).1 (min_le_right _ _)
+  refine ⟨M, κ, u, hκ0, hu0.le, by linarith, fun m h0 hm k hk ↦ ?_⟩
   obtain ⟨h1, h2⟩ := one_le_mul_and_sum_le_of_sparse hκ0 (min_le_left _ _) h0 hm hk
   refine ⟨fun h ↦ by norm_num [h] at h1, ?_⟩
   have hexp : u * ∑ i ∈ range (k + 1), (m i : ℝ) - s'' * m k ≤ -C := by
@@ -459,7 +446,7 @@ theorem exists_forall_exists_forall_isTest_lintegral_lt {s' s'' θ : ℝ} (hs : 
   · -- the bipolar rate is nonnegative
     refine ⟨0, 1, one_pos, fun 𝓧 _ Q _ S hS hd ↦ ?_⟩
     exact absurd ((bipolarRate_nonneg Q hS).trans hd) (not_le.2 (by exact_mod_cast hs'))
-  obtain ⟨M, κ, u, hM, hκ, hu, hrate, hscales⟩ :=
+  obtain ⟨M, κ, u, hκ, hu, hrate, hscales⟩ :=
     exists_scales hs' hs (lt_min hθ one_pos) (min_le_right θ 1)
   refine ⟨M, κ, hκ, fun 𝓧 _ Q _ S hS hd m h0 hm ↦ ?_⟩
   by_contra! h

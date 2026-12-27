@@ -339,6 +339,7 @@ lemma infinitePi_setOf_forall_shift_iterate_sum_mem (P : Measure 𝓧) [IsProbab
   have hprod := prod_indicator_const_apply (range n)
     (fun k ↦ (shift 𝓧)^[∑ i ∈ range k, m i] ⁻¹' A k) (1 : (ℕ → 𝓧) → ℝ≥0∞) ω
   rw [one_pow] at hprod
+  simp_rw [← Set.indicator_comp_right, Pi.one_comp]
   exact hprod.symm
 
 /-- Under an i.i.d. law, the expectation of the product of a real function of the first `t` terms

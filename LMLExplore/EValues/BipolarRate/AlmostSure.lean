@@ -9,8 +9,11 @@ public import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
+import LMLExplore.Dynamics.BirkhoffSum.Basic
+import LMLExplore.Dynamics.BirkhoffSum.Integrable
 import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ExpGrowth
+import Mathlib.Dynamics.BirkhoffSum.Integrable
 
 /-!
 # E-processes for an i.i.d. null grow at most at the bipolar rate, almost surely
@@ -90,7 +93,7 @@ formalizes [EVR26, Note 01], rewritten on the API of LMLExplore.
 
 public section
 
-open MeasureTheory Filter
+open MeasureTheory Filter LMLExplore
 open TauCeti.Probability (shift measurable_shift_iterate)
 open scoped ENNReal Topology
 
@@ -234,17 +237,12 @@ private lemma isEVar_coverMixture {S : Set (Measure 𝓧)} (hM : ∀ n, IsEVar (
     rcases N with _ | N
     · rw [funext coverMixture_zero]
       exact isEVar_fun_one (measure_univ_le_one_of_mem_iidNull S)
-    have hblocks := isEVar_finsetSum_mul (Finset.range (N + 1))
-      (w := fun j ↦ ENNReal.ofReal (coverWeight (j + 1)))
-      (fun j hj ↦ (hM (j + 1)).mul_comp_shift_iterate (hMa (j + 1))
-        (ih (N - j) (by rw [Finset.mem_range] at hj; omega)))
-      (by
-        rw [← ENNReal.ofReal_sum_of_nonneg fun j _ ↦ coverWeight_nonneg _]
-        exact ENNReal.ofReal_le_one.2 (sum_coverWeight_le_one (N + 1)))
-    have h : IsEVar (_ • _ + _ • _) (iidNull S) := convex_isEVar (iidNull S)
-      ((ih N N.lt_succ_self).comp_shift_iterate 1) hblocks zero_le zero_le
-      ENNReal.inv_two_add_inv_two
-    convert h using 1
+    have hw : ∑ j ∈ Finset.range (N + 1), ENNReal.ofReal (coverWeight (j + 1)) ≤ 1 := by
+      rw [← ENNReal.ofReal_sum_of_nonneg fun j _ ↦ coverWeight_nonneg _]
+      exact ENNReal.ofReal_le_one.2 (sum_coverWeight_le_one (N + 1))
+    convert isEVar_mul_comp_shift_iterate_add_mul_sum ENNReal.inv_two_add_inv_two hw
+      (ih N N.lt_succ_self) (fun j _ ↦ hM (j + 1)) (fun j _ ↦ hMa (j + 1))
+      (fun j hj ↦ ih (N - j) (by rw [Finset.mem_range] at hj; omega)) 1 using 1
     funext ω
     simp [coverMixture_succ, mul_assoc]
 
@@ -276,59 +274,8 @@ private lemma measurableSet_goodSet (hM : ∀ n, Measurable (M n)) (L : ℝ) (k�
   exact Finset.measurableSet_biUnion _ fun k _ ↦ measurableSet_le measurable_const (hM k)
 
 /-- The number of positions `s < N` at which the shifted sequence is not in `G`. -/
-private noncomputable def badCount (G : Set (ℕ → 𝓧)) (N : ℕ) (ω : ℕ → 𝓧) : ℝ :=
-  ∑ s ∈ Finset.range N, Gᶜ.indicator 1 ((shift 𝓧)^[s] ω)
-
-/-- The number of bad positions is nonnegative. -/
-private lemma badCount_nonneg (G : Set (ℕ → 𝓧)) (N : ℕ) (ω : ℕ → 𝓧) : 0 ≤ badCount G N ω :=
-  Finset.sum_nonneg fun _ _ ↦ Set.indicator_nonneg (fun _ _ ↦ zero_le_one) _
-
-/-- There are at most `N` bad positions among the first `N`. -/
-private lemma badCount_le (G : Set (ℕ → 𝓧)) (N : ℕ) (ω : ℕ → 𝓧) : badCount G N ω ≤ N := by
-  calc badCount G N ω ≤ ∑ _s ∈ Finset.range N, (1 : ℝ) :=
-        Finset.sum_le_sum fun _ _ ↦ Set.indicator_le_self' (fun _ _ ↦ zero_le_one) _
-  _ = N := by simp
-
-/-- The bad positions among the first `N + 1` are the first one, if it is bad, and the bad
-positions of the shifted sequence among the first `N`. -/
-private lemma badCount_succ (G : Set (ℕ → 𝓧)) (N : ℕ) (ω : ℕ → 𝓧) :
-    badCount G (N + 1) ω = Gᶜ.indicator 1 ω + badCount G N (shift 𝓧 ω) := by
-  rw [badCount, Finset.sum_range_succ', badCount, add_comm, Function.iterate_zero_apply]
-  simp only [Function.iterate_succ_apply]
-
-/-- The shifted sequence has fewer bad positions. -/
-private lemma badCount_shift_le (G : Set (ℕ → 𝓧)) {k N : ℕ} (hk : k ≤ N) (ω : ℕ → 𝓧) :
-    badCount G (N - k) ((shift 𝓧)^[k] ω) ≤ badCount G N ω := by
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hk
-  rw [Nat.add_sub_cancel_left, badCount, badCount, Finset.sum_range_add,
-    Finset.sum_congr rfl fun x _ ↦ by rw [← Function.iterate_add_apply, Nat.add_comm]]
-  exact le_add_of_nonneg_left (badCount_nonneg G k ω)
-
-/-- The number of bad positions is measurable. -/
-private lemma measurable_badCount {G : Set (ℕ → 𝓧)} (hG : MeasurableSet G) (N : ℕ) :
-    Measurable (badCount G N) :=
-  Finset.measurable_fun_sum _ fun s _ ↦
-    (measurable_one.indicator hG.compl).comp (measurable_shift_iterate s)
-
-/-- The expected number of bad positions is `N` times the probability of the bad event, by
-stationarity. -/
-private lemma integral_badCount (Q : Measure 𝓧) [IsProbabilityMeasure Q] {G : Set (ℕ → 𝓧)}
-    (hG : MeasurableSet G) (N : ℕ) :
-    ∫ ω, badCount G N ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) =
-      N * (Measure.infinitePi (fun _ : ℕ ↦ Q)).real Gᶜ := by
-  set μ := Measure.infinitePi (fun _ : ℕ ↦ Q)
-  have hm (s : ℕ) : Measurable fun ω ↦ Gᶜ.indicator (1 : (ℕ → 𝓧) → ℝ) ((shift 𝓧)^[s] ω) :=
-    (measurable_one.indicator hG.compl).comp (measurable_shift_iterate s)
-  have hi (s : ℕ) : Integrable (fun ω ↦ Gᶜ.indicator (1 : (ℕ → 𝓧) → ℝ) ((shift 𝓧)^[s] ω)) μ :=
-    .of_bound (hm s).aestronglyMeasurable 1 (ae_of_all _ fun ω ↦ by
-      by_cases h : (shift 𝓧)^[s] ω ∈ G <;> simp [Set.indicator, h])
-  have he (s : ℕ) : ∫ ω, Gᶜ.indicator (1 : (ℕ → 𝓧) → ℝ) ((shift 𝓧)^[s] ω) ∂μ = μ.real Gᶜ := by
-    rw [← integral_map (measurable_shift_iterate s).aemeasurable
-      (measurable_one.indicator hG.compl).aestronglyMeasurable,
-      (measurePreserving_shift_iterate Q s).map_eq, integral_indicator_one hG.compl]
-  simp only [badCount]
-  rw [integral_finsetSum _ fun s _ ↦ hi s, Finset.sum_congr rfl fun s _ ↦ he s]
-  simp
+private noncomputable abbrev badCount (G : Set (ℕ → 𝓧)) (N : ℕ) : (ℕ → 𝓧) → ℝ :=
+  birkhoffSum (shift 𝓧) (Gᶜ.indicator 1) N
 
 /-- The exponent of the pointwise covering bound at a good position: taking a block of length
 `k ≥ k₀`, of weight `exp (-w)` with `w ≤ ε k`, and of bet at least `exp (k L)`, with a factor
@@ -365,9 +312,10 @@ private lemma ofReal_exp_le_coverMixture {L ε : ℝ} (hεL : ε ≤ L) {k₀ K 
   have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
   have hk₀' : (0 : ℝ) < k₀ := by exact_mod_cast hk₀
   have hexp2 : Real.exp (-Real.log 2) = 2⁻¹ := by rw [Real.exp_neg, Real.exp_log two_pos]
+  have hG0 : 0 ≤ Gᶜ.indicator (1 : (ℕ → 𝓧) → ℝ) := Set.indicator_nonneg fun _ _ ↦ zero_le_one
   induction N using Nat.strong_induction_on generalizing ω with
   | _ N ih =>
-  have hC := badCount_nonneg G N ω
+  have hC : 0 ≤ badCount G N ω := birkhoffSum_nonneg hG0 _ N ω
   by_cases hNK : N ≤ K
   · -- too few observations: the bound is below `2⁻¹ ^ N`
     refine le_trans ?_ (pow_le_coverMixture N ω)
@@ -405,7 +353,7 @@ private lemma ofReal_exp_le_coverMixture {L ε : ℝ} (hεL : ε ≤ L) {k₀ K 
         ring
       rw [hR, hcast]
       exact Real.exp_le_exp.2 (cover_exponent_le_of_good hεL hlog2 hk₀'
-        (by exact_mod_cast hk₀k) (hw k hk₀k) (badCount_shift_le G hkN ω))
+        (by exact_mod_cast hk₀k) (hw k hk₀k) (birkhoffSum_sub_iterate_le hG0 _ hkN ω))
     calc ENNReal.ofReal (Real.exp ((L - ε) * ((N' + 1 : ℕ) - K - C) -
           ((N' + 1 : ℕ) / k₀ + K + C) * Real.log 2))
     _ ≤ ENNReal.ofReal (2⁻¹ * (coverWeight k * (Real.exp (k * L) * Real.exp B))) :=
@@ -434,8 +382,8 @@ private lemma ofReal_exp_le_coverMixture {L ε : ℝ} (hεL : ε ≤ L) {k₀ K 
       exact le_add_self
   · -- a bad position: skip one observation
     have hIH := ih N' N'.lt_succ_self (shift 𝓧 ω)
-    have hCsucc := badCount_succ G N' ω
-    rw [Set.indicator_of_mem (show ω ∈ Gᶜ from hω), Pi.one_apply] at hCsucc
+    have hCsucc : badCount G (N' + 1) ω = 1 + badCount G N' (shift 𝓧 ω) := by
+      rw [badCount, birkhoffSum_succ_apply', Set.indicator_of_mem (Set.mem_compl hω), Pi.one_apply]
     set C'' := badCount G N' (shift 𝓧 ω)
     have hreal : Real.exp ((L - ε) * ((N' + 1 : ℕ) - K - badCount G (N' + 1) ω) -
         ((N' + 1 : ℕ) / k₀ + K + badCount G (N' + 1) ω) * Real.log 2) ≤
@@ -471,9 +419,7 @@ private lemma cover_le_mul_toReal_bipolarRate (Q : Measure 𝓧) [IsProbabilityM
   set G := goodSet M L k₀ K
   have hG := measurableSet_goodSet (fun n ↦ (hM n).measurable) L k₀ K
   have hbi : Integrable (badCount G N) μ :=
-    .of_bound (measurable_badCount hG N).aestronglyMeasurable N (ae_of_all _ fun ω ↦ by
-      rw [Real.norm_eq_abs, abs_of_nonneg (badCount_nonneg G N ω)]
-      exact badCount_le G N ω)
+    integrable_birkhoffSum (measurePreserving_shift Q) ((integrable_const 1).indicator hG.compl)
   have hA : Integrable (fun ω ↦ (L - ε) * (N - K - badCount G N ω)) μ :=
     ((integrable_const _).sub hbi).const_mul _
   have hB : Integrable (fun ω ↦ (N / k₀ + K + badCount G N ω) * Real.log 2) μ :=
@@ -485,7 +431,8 @@ private lemma cover_le_mul_toReal_bipolarRate (Q : Measure 𝓧) [IsProbabilityM
       (L - ε) * (N - K - N * μ.real Gᶜ) - (N / k₀ + K + N * μ.real Gᶜ) * Real.log 2 := by
     rw [integral_sub hA hB, integral_const_mul, integral_mul_const,
       integral_sub (integrable_const _) hbi, integral_add (integrable_const _) hbi,
-      integral_badCount Q hG N]
+      (measurePreserving_shift Q).integral_birkhoffSum_indicator_one hG.compl
+        (measure_ne_top _ _) N]
     simp only [integral_const, probReal_univ, one_smul, μ, G]
   have hle : (((L - ε) * (N - K - N * μ.real Gᶜ) - (N / k₀ + K + N * μ.real Gᶜ) * Real.log 2 :
       ℝ) : EReal) ≤ N * bipolarRate Q S := by

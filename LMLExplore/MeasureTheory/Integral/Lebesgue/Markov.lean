@@ -105,7 +105,7 @@ lemma lintegral_add_meas_le_le_of_le_one {f : Ω → ℝ≥0∞} (hf : AEMeasura
     ← lintegral_add_left' hf, ← lintegral_const]
   refine lintegral_mono_ae (hf1.mono fun ω hω ↦ ?_)
   by_cases h : f ω ≤ t
-  · rw [Set.indicator_of_mem (s := {ω | f ω ≤ t}) h, add_comm]
+  · rw [Set.indicator_of_mem (s := {ω | f ω ≤ t}) h, Pi.one_apply, add_comm]
     exact add_le_add le_rfl h
   · rw [Set.indicator_of_notMem (s := {ω | f ω ≤ t}) h, add_zero]
     exact hω.trans le_self_add

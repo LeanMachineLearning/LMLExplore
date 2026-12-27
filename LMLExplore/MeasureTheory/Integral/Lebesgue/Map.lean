@@ -31,10 +31,9 @@ variable {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β} {
 integral of `f` under the restriction `μ.comap φ`. -/
 theorem lintegral_extend_zero (hφ : MeasurableEmbedding φ) (μ : Measure β) (f : α → ℝ≥0∞) :
     ∫⁻ y, Function.extend φ f 0 y ∂μ = ∫⁻ x, f x ∂μ.comap φ := by
-  have h_supp : Function.support (Function.extend φ f 0) ⊆ range φ := fun y hy ↦ by
-    by_contra h
-    exact hy (Function.extend_apply' _ _ _ h)
-  rw [← setLIntegral_eq_of_support_subset h_supp, ← hφ.map_comap, hφ.lintegral_map]
+  rw [← setLIntegral_eq_of_support_subset
+    (Function.support_extend_zero_subset.trans (image_subset_range _ _)), ← hφ.map_comap,
+    hφ.lintegral_map]
   simp_rw [hφ.injective.extend_apply]
 
 end MeasurableEmbedding
