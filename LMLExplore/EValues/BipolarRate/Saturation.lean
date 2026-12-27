@@ -15,7 +15,7 @@ import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.ConvexSample
 import LMLExplore.EValues.EffectiveSet.CountableSample
 import LMLExplore.EValues.EffectiveSet.Map
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
@@ -344,8 +344,7 @@ theorem withDensity_prod_rpow_mem_iidSaturation [SigmaFinite ρ]
   -- the densities of the `n`-fold products with respect to `ρ ^ n`
   set D : ι → (Fin n → 𝓧) → ℝ≥0∞ := fun i x ↦ ∏ j, s i (x j)
   have hDm (i : ι) (hi : i ∈ t) : AEMeasurable (D i) (Measure.pi fun _ : Fin n ↦ ρ) :=
-    Finset.aemeasurable_fun_prod _ fun j _ ↦
-      (hs i hi).comp_quasiMeasurePreserving (Measure.quasiMeasurePreserving_eval _ j)
+    aemeasurable_prod_comp_eval fun _ _ ↦ hs i hi
   have hpi (i : ι) (hi : i ∈ t) : (Measure.pi fun _ : Fin n ↦ ρ.withDensity (s i)) =
       (Measure.pi fun _ : Fin n ↦ ρ).withDensity (D i) := by
     have := (hsS i hi).1

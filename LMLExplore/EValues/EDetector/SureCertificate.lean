@@ -12,7 +12,7 @@ import LMLExplore.Analysis.PSeries
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.DominatedConvergence
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
-import LMLExplore.MeasureTheory.Integral.Pi
+import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure.MarkovProperty
 import TauCeti.MeasureTheory.Measure.PiWithDensity

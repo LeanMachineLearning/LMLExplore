@@ -9,7 +9,7 @@ public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Statlib.EValues.RIPr
 import LMLExplore.Data.EReal.BigOperators
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Statlib.Divergence.KullbackLeibler.Basic
 import TauCeti.InformationTheory.KullbackLeibler.Variational

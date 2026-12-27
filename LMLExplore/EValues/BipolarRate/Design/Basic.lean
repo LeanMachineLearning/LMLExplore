@@ -11,7 +11,7 @@ public import LMLExplore.EValues.BipolarRate.Design.Table.Basic
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.Data.EReal.Inv
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import TauCeti.Data.EReal.Operations
 
 /-!
