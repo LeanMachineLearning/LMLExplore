@@ -16,7 +16,8 @@ import Mathlib.MeasureTheory.Function.Floor
 # Sub-Gaussian variables: exponential moments and finitely supported laws
 
 For a `c`-sub-Gaussian variable, `exp (t X - c t ^ 2 / 2)` is integrable with mean at most `1`.
-A finitely supported law is `c`-sub-Gaussian as soon as its moment generating function is at most
+A `c`-sub-Gaussian variable under a probability measure has second moment at most `c`, and a
+finitely supported law is `c`-sub-Gaussian as soon as its moment generating function is at most
 `exp (c t ^ 2 / 2)`. For `c > 0`, any given point `y` of `ℝ` is charged by such a finitely supported
 `c`-sub-Gaussian probability law, measurable in `y` and with mass at least `2⁻¹ ^ ⌈y ^ 2 / c⌉₊`
 at `y`: the law of `y / n` times a sum of `n = ⌈y ^ 2 / c⌉₊` independent uniform signs.
@@ -41,6 +42,8 @@ rational `q`. `LMLExplore.IsCondSubgaussian`, in
   variable, `exp (t X - c t ^ 2 / 2)` has mean at most `1`.
 * `ProbabilityTheory.HasSubgaussianMGF.lintegral_exp_mul_sub_le_one`: the same for the lower
   integral.
+* `ProbabilityTheory.HasSubgaussianMGF.integral_sq_le`: a `c`-sub-Gaussian variable under a
+  probability measure has second moment at most `c`.
 * `ProbabilityTheory.hasSubgaussianMGF_sum_smul_dirac`: a finitely supported law whose moment
   generating function is at most `exp (c t ^ 2 / 2)` is `c`-sub-Gaussian.
 * `ProbabilityTheory.exists_kernel_hasSubgaussianMGF_le_measure_singleton`: for `c > 0`, a Markov
@@ -118,6 +121,12 @@ theorem HasSubgaussianMGF.lintegral_exp_mul_sub_le_one (h : HasSubgaussianMGF X 
     ∫⁻ ω, ENNReal.ofReal (Real.exp (t * X ω - c * t ^ 2 / 2)) ∂μ ≤ 1 :=
   (LMLExplore.hasMGFBound_iff_lintegral_exp_mul_sub_le_one h.aemeasurable).1
     (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h) t (Set.mem_univ t)
+
+/-- A `c`-sub-Gaussian variable under a probability measure has second moment at most `c`. -/
+theorem HasSubgaussianMGF.integral_sq_le [IsProbabilityMeasure μ] (h : HasSubgaussianMGF X c μ) :
+    ∫ ω, X ω ^ 2 ∂μ ≤ c :=
+  (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h).integral_sq_le univ_mem fun ε hε ↦
+    .of_forall fun t ↦ by nlinarith [sq_nonneg t]
 
 /-- A finitely supported law `∑ k, w k • δ_{y k}` on `ℝ`, with nonnegative weights, whose moment
 generating function is at most `exp (c t ^ 2 / 2)` at every `t` is `c`-sub-Gaussian. -/

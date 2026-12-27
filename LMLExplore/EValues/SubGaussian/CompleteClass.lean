@@ -19,7 +19,6 @@ import LMLExplore.MeasureTheory.Integral.Prod
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
 import Mathlib.Topology.Instances.EReal.Lemmas
-import TauCeti.Probability.Moments.SubGaussian.Basic
 
 /-!
 # The complete class for the two-sided sub-Gaussian null

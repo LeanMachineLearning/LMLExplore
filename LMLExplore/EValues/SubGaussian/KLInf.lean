@@ -9,9 +9,9 @@ public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.SubGaussian.Null
 import LMLExplore.EValues.ConstraintNull.SharpTail
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import LMLExplore.Probability.Distributions.Gaussian.Real
 import LMLExplore.Probability.Moments.SubGaussian.Basic
 import Statlib.Divergence.KullbackLeibler.CondKL
-import TauCeti.Probability.Moments.SubGaussian
 
 /-!
 # The smallest relative entropy to the two-sided sub-Gaussian null
@@ -46,9 +46,8 @@ commit `6db2ef6`, where `Q` is a probability measure and only the point mass at 
 `1` is treated.
 
 *A finite value implies a finite second moment.* Under a member `P` of the null, `exp (s x ^ 2)` is
-integrable for `2 σ2 s < 1` (`ProbabilityTheory.HasSubgaussianMGF.integrable_exp_mul_sq` of
-Tau Ceti), and a finite relative entropy from `Q` to `P` transfers the integrability of the positive
-part of its logarithm to `Q`.
+integrable for `s ≥ 0` and `2 σ2 s < 1`, and a finite relative entropy from `Q` to `P` transfers the
+integrability of the positive part of its logarithm to `Q`.
 
 *Upper bound.* Let `κ x` be the law of `x / n` times a sum of `n = ⌈x ^ 2 / σ2⌉₊` independent
 uniform signs, a member of the null with mass at least `2⁻¹ ^ n` at `x`. The null contains the
@@ -117,6 +116,36 @@ theorem klInf_subgaussianNull_le (hσ2 : σ2 ≠ 0) (Q : Measure ℝ) [IsFiniteM
     Real.log_inv, sub_eq_add_neg, ← EReal.coe_neg, neg_mul, neg_neg]
   exact add_le_add (EReal.coe_ennreal_le_coe_ennreal_iff.2 hdiv) le_rfl
 
+-- Tau Ceti's `HasSubgaussianMGF.integrable_exp_mul_sq` states this lemma, but at the pinned
+-- versions its module and LML's sub-Gaussian file both declare `HasSubgaussianMGF.mono`: the two
+-- cannot be imported together, so the lemma is proved here.
+/-- Under a `σ2`-sub-Gaussian law, `exp (s x ^ 2)` is integrable for `s ≥ 0` and `2 σ2 s < 1`: it is
+the mean of `exp (√(2 s) g x)` over a standard Gaussian `g`. -/
+private lemma integrable_exp_mul_sq {P : Measure ℝ} [IsFiniteMeasure P]
+    (h : HasSubgaussianMGF id σ2 P) {s : ℝ} (hs0 : 0 ≤ s) (hs : 2 * σ2 * s < 1) :
+    Integrable (fun x ↦ Real.exp (s * x ^ 2)) P := by
+  have h2s : √(2 * s) ^ 2 = 2 * s := Real.sq_sqrt (by positivity)
+  have hFm : StronglyMeasurable fun p : ℝ × ℝ ↦ Real.exp (√(2 * s) * p.2 * p.1) :=
+    Measurable.stronglyMeasurable (by fun_prop)
+  have hF : Integrable (fun p : ℝ × ℝ ↦ Real.exp (√(2 * s) * p.2 * p.1))
+      (P.prod (gaussianReal 0 1)) := by
+    refine (integrable_prod_iff' hFm.aestronglyMeasurable).2 ⟨ae_of_all _ fun g ↦ by
+      simpa using h.integrable_exp_mul (√(2 * s) * g), ?_⟩
+    have hg : Integrable (fun g : ℝ ↦ Real.exp (σ2 * s * (g - 0) ^ 2)) (gaussianReal 0 1) :=
+      (LMLExplore.integrable_exp_mul_sub_sq_gaussianReal_iff 0 1 _).2
+        (by simpa [mul_assoc] using hs)
+    refine hg.mono' hFm.norm.integral_prod_left'.aestronglyMeasurable (ae_of_all _ fun g ↦ ?_)
+    simp only [Real.norm_eq_abs, Real.abs_exp]
+    rw [abs_of_nonneg (integral_nonneg fun _ ↦ (Real.exp_pos _).le)]
+    refine (h.mgf_le (√(2 * s) * g)).trans_eq ?_
+    rw [mul_pow, h2s]
+    ring_nf
+  refine hF.integral_prod_left.congr (ae_of_all _ fun x ↦ ?_)
+  have hx := congrFun (mgf_fun_id_gaussianReal (μ := 0) (v := 1)) (√(2 * s) * x)
+  simp only [mgf] at hx
+  simp only [mul_right_comm _ _ x, hx, mul_pow, h2s, NNReal.coe_one]
+  ring_nf
+
 /-- A finite measure on the line at finite smallest relative entropy to the two-sided
 `σ2`-sub-Gaussian null has a finite second moment. -/
 theorem memLp_id_two_of_klInf_subgaussianNull_ne_top [IsFiniteMeasure Q]
@@ -125,7 +154,7 @@ theorem memLp_id_two_of_klInf_subgaussianNull_ne_top [IsFiniteMeasure Q]
   obtain ⟨hP1, hPσ⟩ := mem_subgaussianNull_iff_hasSubgaussianMGF.1 hP
   -- `exp (s x ^ 2)` is `P`-integrable for `s = 1 / (4 σ2 + 1)`
   have hs : 0 < (4 * σ2 + 1 : ℝ)⁻¹ := by positivity
-  have hPs := hPσ.integrable_exp_mul_sq (s := (4 * σ2 + 1 : ℝ)⁻¹) <| by
+  have hPs := integrable_exp_mul_sq hPσ hs.le <| by
     rw [← div_eq_mul_inv, div_lt_one (by positivity)]
     linarith [σ2.coe_nonneg]
   have hQs := integrable_posLog_of_klIntegral_ne_top hPs hQP.ne
