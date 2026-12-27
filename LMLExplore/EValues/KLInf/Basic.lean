@@ -144,6 +144,8 @@ of the null have mass at most one.
   most one and a finite measure `Q`, if every e-variable is, `Q`-almost surely, at most a member of
   a class of e-variables, then some member of the class has the largest e-power.
 * `ProbabilityTheory.maxEPower_prod_eq_add`: additivity of `maxEPower` on products of nulls.
+* `ProbabilityTheory.maxEPower_prod_left`: for a probability measure `Q` and a null of measures of
+  mass at most one, an independent variable of a known law does not change `maxEPower`.
 * `ProbabilityTheory.maxEPower_map_le`: data processing for `maxEPower` along a measurable map.
   Cases of equality are in `LMLExplore.EValues.KLInf.Map`.
 * `MeasurableEmbedding.maxEPower_map_left`: for a measurable embedding `φ`, the largest e-power of
@@ -569,6 +571,15 @@ theorem maxEPower_prod_eq_add {Q₁ : Measure Ω} {Q₂ : Measure Ω'} [IsProbab
     (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (hS₂ : ∀ P ∈ S₂, P univ ≤ 1) :
     maxEPower (Q₁.prod Q₂) (image2 Measure.prod S₁ S₂) = maxEPower Q₁ S₁ + maxEPower Q₂ S₂ :=
   maxUtility_prod_eq_add Q₁ Q₂ hS₁ hS₂
+
+/-- **An independent variable of a known law does not change the largest e-power.** For probability
+measures `π` and `Q` and a null `S` of measures of mass at most one, the largest e-power of
+`π.prod Q` against the products `π.prod P`, `P ∈ S`, is that of `Q` against `S`. -/
+theorem maxEPower_prod_left (π : Measure Ω') [IsProbabilityMeasure π] (Q : Measure Ω)
+    [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) :
+    maxEPower (π.prod Q) (image2 Measure.prod {π} S) = maxEPower Q S := by
+  rw [maxEPower_prod_eq_add (by simp) hS, maxEPower_singleton_eq_klDiv, klDiv_self,
+    EReal.coe_ennreal_zero, zero_add]
 
 /-- **Data processing** along a measurable map: pushing the measure and the null forward along `φ`
 does not increase the largest e-power. This is Statlib's `maxUtility_map_le`. -/

@@ -20,6 +20,8 @@ import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 import TauCeti.Probability.Independence.InfinitePi
+import TauCeti.Probability.Independence.Map
+import TauCeti.Probability.Independence.Pi
 import TauCeti.Probability.Process.PathLaw.Shift
 
 /-!
@@ -53,9 +55,12 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.exists_measurableSet_pi_eq_infinitePi_of_piLT`: an event of time `n` of
   `Filtration.piLT` has the probability of one measurable event of `n` terms, for all sequences of
   independent observations.
-* `MeasureTheory.exists_measurable_lintegral_pi_eq_prod_infinitePi`: an event of an independent
-  point, of a given law, and of time `n` of `Filtration.piLT` has for probability the integral of
-  one function of `n` terms, for all sequences of independent observations.
+* `MeasureTheory.exists_measurable_lintegral_pi_eq_prod_infinitePi`: given the sequence, an event
+  of an independent point, of a given law, and of time `n` of `Filtration.piLT` has for probability
+  one function of the first `n` terms, whose integral is the probability of the event, for all
+  sequences of independent observations.
+* `MeasureTheory.measurePreserving_arrowProdEquivProdArrow_infinitePi`: a sequence of independent
+  pairs, each with independent coordinates, is a pair of independent sequences of independent terms.
 * `MeasureTheory.infinitePi_initSeg_preimage_singleton`: the mass of a cylinder of the first `n`
   terms is the product of the masses of its terms.
 * `MeasureTheory.tendsto_measure_pi_of_ae_eventually_iff`: if almost surely, eventually, the
@@ -148,8 +153,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 derivative is the empty product `1`, and the laws of the terms may differ.
 
 `MeasureTheory.exists_measurable_lintegral_pi_eq_prod_infinitePi` is adapted from
-`EValuesResearch/Results/DelayCertificates/AverageRunLength.lean` in `RemyDegenne/evalues_research`
-at commit `6db2ef6`, where it is a step of a proof.
+`EValuesResearch/Results/DelayCertificates/AverageRunLength.lean` and
+`EValuesResearch/ForLMLExplore/EValues/EDetector/SeededTest.lean` in `RemyDegenne/evalues_research`
+at commit `6db2ef6`, where it is a step of a proof and a statement for stopping times.
 
 `MeasureTheory.shift_iterate_appendSeq` is adapted from the lemma of the same name in
 `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
@@ -196,23 +202,56 @@ lemma exists_measurableSet_pi_eq_infinitePi_of_piLT {n : ℕ} {A : Set (ℕ → 
 
 /-- **An event of an independent point and of the first `n` terms.** Let `A` be an event of a point
 of a measurable space `Θ`, of law `ρ`, and of time `n` of `Filtration.piLT`, for a sequence of
-independent terms that is independent of the point. Some measurable function `φ ≤ 1` of `n` terms
-has for integral under the law of the first `n` terms the probability of `A`, for every sequence of
-independent terms. -/
+independent terms that is independent of the point. Given the sequence, the probability of `A` is a
+measurable function `φ ≤ 1` of the first `n` terms, and the integral of `φ` under the law of the
+first `n` terms is the probability of `A`, for every sequence of independent terms. The function `φ`
+does not depend on the laws of the terms. -/
 lemma exists_measurable_lintegral_pi_eq_prod_infinitePi {Θ : Type*} {mΘ : MeasurableSpace Θ}
     (ρ : Measure Θ) [IsZeroOrProbabilityMeasure ρ] {n : ℕ} {A : Set (Θ × (ℕ → 𝓧))}
     (hA : MeasurableSet[mΘ.prod (Filtration.piLT n)] A) :
     ∃ φ : (Fin n → 𝓧) → ℝ≥0∞, Measurable φ ∧ φ ≤ 1 ∧
+      (∀ x : ℕ → 𝓧, φ (initSeg n x) = ρ ((·, x) ⁻¹' A)) ∧
       ∀ (μ : ℕ → Measure 𝓧) [∀ k, IsProbabilityMeasure (μ k)],
         ∫⁻ x, φ x ∂Measure.pi (fun i : Fin n ↦ μ i) = ρ.prod (Measure.infinitePi μ) A := by
   -- `A` is the preimage of an event `B` of the past and of the first `n` terms
-  rw [Filtration.piLT_eq_comap_initSeg, ← MeasurableSpace.comap_id (m := mΘ),
-    ← MeasurableSpace.comap_prodMap] at hA
+  rw [Filtration.prod_piLT_eq_comap] at hA
   obtain ⟨B, hB, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hA
   refine ⟨fun x ↦ ρ ((·, x) ⁻¹' B), measurable_measure_prodMk_right hB, fun x ↦ prob_le_one,
-    fun μ _ ↦ ?_⟩
+    fun x ↦ rfl, fun μ _ ↦ ?_⟩
   rw [((MeasurePreserving.id ρ).prod (measurePreserving_initSeg μ n)).measure_preimage
     hB.nullMeasurableSet, Measure.prod_apply_symm hB]
+
+open ProbabilityTheory in
+/-- **Sequences of independent pairs.** If the pairs `(x i, y i)` are independent and `x i`, of law
+`μ i`, is independent of `y i`, of law `ν i`, then the sequence `x` has independent terms of laws
+`μ i`, the sequence `y` has independent terms of laws `ν i`, and the two sequences are
+independent. -/
+lemma measurePreserving_arrowProdEquivProdArrow_infinitePi {ι 𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    (μ : ι → Measure 𝓧) (ν : ι → Measure 𝓨) [∀ i, IsProbabilityMeasure (μ i)]
+    [∀ i, IsProbabilityMeasure (ν i)] :
+    MeasurePreserving (MeasurableEquiv.arrowProdEquivProdArrow 𝓧 𝓨 ι)
+      (Measure.infinitePi fun i ↦ (μ i).prod (ν i))
+      ((Measure.infinitePi μ).prod (Measure.infinitePi ν)) := by
+  refine ⟨MeasurableEquiv.measurable _, ?_⟩
+  set P := Measure.infinitePi fun i ↦ (μ i).prod (ν i) with hP
+  have hfst : P.map (fun ω i ↦ (ω i).1) = Measure.infinitePi μ := by
+    simp [hP, Measure.infinitePi_map_pi (f := fun _ ↦ Prod.fst) _ fun _ ↦ measurable_fst]
+  have hsnd : P.map (fun ω i ↦ (ω i).2) = Measure.infinitePi ν := by
+    simp [hP, Measure.infinitePi_map_pi (f := fun _ ↦ Prod.snd) _ fun _ ↦ measurable_snd]
+  -- the two coordinates of each pair are independent, hence so are the two sequences
+  have hind (i : ι) : IndepFun (fun ω : ι → 𝓧 × 𝓨 ↦ (ω i).1) (fun ω ↦ (ω i).2) P := by
+    refine (indepFun_map_iff_comp (m := fun ω : ι → 𝓧 × 𝓨 ↦ ω i)
+      (measurable_pi_apply i).aemeasurable (by fun_prop) (by fun_prop)).1 ?_
+    rw [hP, Measure.infinitePi_map_eval]
+    exact indepFun_prod measurable_id measurable_id
+  have hpairs : iIndepFun (fun i (ω : ι → 𝓧 × 𝓨) ↦ ω i) P :=
+    iIndepFun_infinitePi fun _ ↦ measurable_id
+  have hfm (i : ι) : Measurable fun ω : ι → 𝓧 × 𝓨 ↦ (ω i).1 := by fun_prop
+  have hsm (i : ι) : Measurable fun ω : ι → 𝓧 × 𝓨 ↦ (ω i).2 := by fun_prop
+  rw [← hfst, ← hsnd]
+  exact (hpairs.indepFun_pi_of_indepFun (fun i ↦ (hfm i).aemeasurable)
+    (fun i ↦ (hsm i).aemeasurable) hind).map_prod_eq_prod_map_map
+      (Measurable.of_eval hfm).aemeasurable (Measurable.of_eval hsm).aemeasurable
 
 /-- **The mass of a cylinder.** Under a product of probability measures `μ k`, the first `n` terms
 are equal to `c` with probability `∏ i, μ i {c i}`. -/
