@@ -10,7 +10,10 @@ public import Mathlib.Topology.Instances.Matrix
 public import Mathlib.Topology.Order.OrderClosed
 
 /-!
-# Topological properties of stochastic matrices
+# Topological properties of matrices
+
+The space of the matrices with countably many rows and columns is second-countable if the space of
+the entries is.
 
 The row-stochastic matrices, with nonnegative entries and row sums `1`, form a closed set of
 matrices. A limit of stochastic matrices, such as the limit of the Cesàro means of the powers of a
@@ -18,12 +21,20 @@ stochastic matrix, is therefore stochastic.
 
 ## Main statements
 
+* `Matrix.instSecondCountableTopology`: the space of matrices with entries in a second-countable
+  space is second-countable.
 * `Matrix.isClosed_rowStochastic`: the row-stochastic matrices form a closed set.
 -/
 
 public section
 
 namespace Matrix
+
+/-- The matrices with countably many rows and columns and with entries in a second-countable space
+are a second-countable space. -/
+instance instSecondCountableTopology {m n R : Type*} [Countable m] [Countable n]
+    [TopologicalSpace R] [SecondCountableTopology R] : SecondCountableTopology (Matrix m n R) :=
+  inferInstanceAs (SecondCountableTopology (m → n → R))
 
 variable {R n : Type*} [Fintype n] [DecidableEq n] [Semiring R] [PartialOrder R]
   [IsOrderedRing R] [TopologicalSpace R] [IsTopologicalSemiring R] [OrderClosedTopology R]
