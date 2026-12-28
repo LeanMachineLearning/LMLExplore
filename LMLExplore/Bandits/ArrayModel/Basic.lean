@@ -23,7 +23,8 @@ sequences.
 ## Main statements
 
 * `Bandits.ArrayModel.hasLaw_row_arrayMeasure`: under the array measure of `ν`, the row of the
-  action `a` has the i.i.d. law of `ν a`.
+  action `a` has the i.i.d. law of `ν a`. For the seeds of any law, this is
+  `ProbabilityTheory.hasLaw_row_arrayLaw`.
 * `LMLExplore.Bandits.SeedRule.feedback_unique`: with a single action, the feedback of round `n` is
   the entry `n` of its row.
 * `LMLExplore.Bandits.SeedRule.armObs_action_feedback`: the feedbacks of an action before a round
@@ -47,13 +48,8 @@ lemma Bandits.ArrayModel.hasLaw_row_arrayMeasure {α 𝓧 : Type*} {mα : Measur
     {m𝓧 : MeasurableSpace 𝓧} (ν : Kernel α 𝓧) [IsMarkovKernel ν] (a : α) :
     HasLaw (fun ω : ProbSpace α 𝓧 ↦ fun i ↦ ω.2 i a) (Measure.infinitePi fun _ : ℕ ↦ ν a)
       (arrayMeasure ν) := by
-  refine ⟨by fun_prop, ?_⟩
-  have h : (fun ω : ProbSpace α 𝓧 ↦ fun i ↦ ω.2 i a) =
-      (fun x : ℕ → α → 𝓧 ↦ fun i ↦ x i a) ∘ Prod.snd := rfl
-  rw [h, ← Measure.map_map (by fun_prop) measurable_snd, arrayMeasure, Measure.map_snd_prod,
-    measure_univ, one_smul, streamMeasure,
-    Measure.infinitePi_map_pi _ (fun _ ↦ measurable_pi_apply a)]
-  simp_rw [Measure.infinitePi_map_eval]
+  rw [arrayMeasure_eq_arrayLaw]
+  exact hasLaw_row_arrayLaw _ _ a
 
 namespace LMLExplore.Bandits.SeedRule
 

@@ -216,11 +216,9 @@ lemma measurable_hist (n : ℕ) : Measurable (R.hist · n) := by
     have hd : Measurable fun ω : (ℕ → 𝓤) × (ℕ → α → 𝓨) ↦ R.draw n (R.hist ω n, ω.1 n) := by
       fun_prop
     -- the feedback is an entry of the table, at a measurable index
-    have hY : Measurable fun q : ((ℕ → α → 𝓨) × ℕ) × α ↦ q.1.1 q.1.2 q.2 :=
-      measurable_from_prod_countable_left fun a ↦
-        measurable_from_prod_countable_left fun i ↦ by simp only; fun_prop
-    exact ih.finSnoc (hd.fst.prodMk (hd.snd.prodMk (hY.comp ((measurable_snd.prodMk
-      ((measurable_uncurry_pullCount' n).comp (ih.prodMk hd.snd))).prodMk hd.snd))))
+    have hN := (measurable_uncurry_pullCount' n).comp (ih.prodMk hd.snd)
+    exact ih.finSnoc (hd.fst.prodMk (hd.snd.prodMk ((measurable_snd.eval_index hN).eval_index
+      hd.snd)))
 
 @[fun_prop]
 lemma measurable_obs (n : ℕ) : Measurable (R.obs n) := by unfold obs; fun_prop

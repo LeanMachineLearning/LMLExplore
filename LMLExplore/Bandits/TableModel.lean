@@ -202,48 +202,18 @@ lemma hasCondDistrib_action (alg : Algorithm Unit 𝓐 𝓡) (n : ℕ) :
   refine hasCondDistrib_prodMk_right_unique_iff.mpr ?_
   simpa only [hist_eq_history] using hasCondDistrib_action_hist ξ alg n
 
-/-- The table `x` with row `n` removed: the rows before `n` are kept and the later ones are
-shifted down by one. The history and the action of round `n` only read the uniform variables and
-this table. -/
-private def dropRow (n : ℕ) (x : ℕ → 𝓐 → 𝓡) : ℕ → 𝓐 → 𝓡 :=
-  fun i ↦ if i < n then x i else x (i + 1)
-
-omit [Countable 𝓐] in
-private lemma hist_action_dropRow (alg : Algorithm Unit 𝓐 𝓡) (n : ℕ)
-    (ω : ArrayModel.ProbSpace 𝓐 𝓡) :
-    (hist alg (ω.1, dropRow n ω.2) n, action alg n (ω.1, dropRow n ω.2)) =
-      (hist alg ω n, action alg n ω) := by
-  have h : hist alg (ω.1, dropRow n ω.2) n = hist alg ω n :=
-    hist_congr alg (fun _ _ ↦ rfl) fun i hi ↦ by simp [dropRow, hi]
-  rw [action_def, action_def, h]
-
 /-- Under `ArrayModel.arrayMeasure ν`, row `n` of the table is independent of the history and the
 action of round `n`. -/
 private lemma indepFun_row_hist_action (alg : Algorithm Unit 𝓐 𝓡) (ν : Kernel 𝓐 𝓡)
     [IsMarkovKernel ν] (n : ℕ) :
     IndepFun (fun ω : ArrayModel.ProbSpace 𝓐 𝓡 ↦ ω.2 n)
       (fun ω ↦ (hist alg ω n, action alg n ω)) (ArrayModel.arrayMeasure ν) := by
-  have hT : Measurable[⨆ j ∈ {j : ℕ | j ≠ n},
-      MeasurableSpace.comap (fun x : ℕ → 𝓐 → 𝓡 ↦ x j) inferInstance]
-      (dropRow (𝓐 := 𝓐) (𝓡 := 𝓡) n) := by
-    rw [measurable_iff_comap_le, MeasurableSpace.comap_pi]
-    refine iSup_le fun i ↦ ?_
-    by_cases hi : i < n
-    · simp only [dropRow, hi, ↓reduceIte]
-      exact le_iSup₂_of_le i (by simp; omega) le_rfl
-    · simp only [dropRow, hi, ↓reduceIte]
-      exact le_iSup₂_of_le (i + 1) (by simp; omega) le_rfl
-  have hTm : Measurable (dropRow (𝓐 := 𝓐) (𝓡 := 𝓡) n) :=
-    hT.mono (iSup₂_le fun j _ ↦ Measurable.comap_le (by fun_prop)) le_rfl
-  have h := ((iIndepFun_eval_streamMeasure' ν).indepFun_of_measurable_iSup_comap
-    (fun _ ↦ by fun_prop) (i := n) (by simp) hT).snd_prod
-    (μ := Measure.infinitePi fun _ : ℕ ↦ (volume : Measure I)) (by fun_prop) hTm
-  have h_eq : (fun ω ↦ (hist alg ω n, action alg n ω)) =
-      (fun ω ↦ (hist alg ω n, action alg n ω)) ∘ (fun ω ↦ (ω.1, dropRow n ω.2)) := by
-    ext ω : 1
-    exact (hist_action_dropRow alg n ω).symm
-  rw [h_eq]
-  exact h.comp measurable_id (by fun_prop)
+  rw [ArrayModel.arrayMeasure, streamMeasure]
+  refine indepFun_snd_apply_of_dependsOn (fun _ : ℕ ↦ Measure.infinitePi ν) _ (s := Set.Iio n)
+    (by simp) (by fun_prop) fun u x y hxy ↦ ?_
+  -- the history and the action only read the rows of the earlier rounds
+  have h : hist alg (u, x) n = hist alg (u, y) n := hist_congr alg (fun _ _ ↦ rfl) hxy
+  simp only [action_def, h]
 
 /-- Under `ArrayModel.arrayMeasure ν`, the conditional law of the reward of round `n` given the
 history and the action of round `n` is `ν` at that action. -/
@@ -252,8 +222,7 @@ private lemma hasCondDistrib_reward_hist_action (alg : Algorithm Unit 𝓐 𝓡)
     HasCondDistrib (reward alg n) (fun ω ↦ (hist alg ω n, action alg n ω))
       (ν.prodMkLeft _) (ArrayModel.arrayMeasure ν) := by
   have hg : Measurable fun p : (Hist Unit 𝓐 𝓡 n × 𝓐) × (𝓐 → 𝓡) ↦ p.2 p.1.2 :=
-    measurable_from_prod_countable_left (f := fun q : (𝓐 → 𝓡) × 𝓐 ↦ q.1 q.2)
-      (fun a ↦ by fun_prop) |>.comp (measurable_snd.prodMk (measurable_snd.comp measurable_fst))
+    measurable_snd.eval_index measurable_fst.snd
   simp only [funext (reward_def alg n)]
   exact (indepFun_row_hist_action alg ν n).symm.hasCondDistrib_comp_prodMk (by fun_prop)
     ((hasLaw_eval_streamMeasure ν n).comp (hasLaw_snd_prod _ _)) hg

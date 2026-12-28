@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Bandits.ArrayModel.SeedRule
 public import LeanMachineLearning.SequentialLearning.StoppedHistory
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 
 /-!
 # The filtration of a run in the array model
@@ -161,7 +162,7 @@ private lemma measurable_tableOfHist (x₀ : ℕ → α → 𝓧) (n : ℕ) :
   | zero => exact measurable_const
   | succ n ih =>
     have hinit : Measurable fun h : Hist 𝓢 α 𝓧 (n + 1) ↦ (Fin.init h : Hist 𝓢 α 𝓧 n) :=
-      measurable_pi_iff.2 fun i ↦ measurable_pi_apply i.castSucc
+      measurable_finInit (β := fun _ ↦ _)
     refine measurable_pi_iff.2 fun i ↦ measurable_pi_iff.2 fun a ↦ Measurable.ite ?_ ?_ ?_
     · exact ((Round.measurable_action.comp (measurable_pi_apply _))
         (measurableSet_singleton a)).inter

@@ -34,7 +34,9 @@ Here this is a special case of the theorem for seed rules, for feedbacks in any 
 
 ## Main statements
 
-In all statements, the actions are countably many, with measurable singletons.
+The actions are countably many, with measurable singletons. For the statements about LML's array
+model, the last three, they are in a nonempty standard Borel space, which LML's choice of the
+actions from uniform variables needs.
 
 * `LMLExplore.Bandits.SeedRule.hasCondDistrib_feedback_seeds_hist_action`: under `arrayLaw ρ ν`, the
   conditional law of the feedback of round `n` given all the seeds, the history and the action of

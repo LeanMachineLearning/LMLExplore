@@ -453,6 +453,7 @@ lemma HasCondDistrib.prodMkRight_of_indepFun {𝓩 : Type*} {m𝓩 : MeasurableS
     _ = ∫⁻ ω, ∫⁻ y, g ((X ω, Z ω), y) ∂(κ.prodMkRight 𝓩 (X ω, Z ω)) ∂P :=
         lintegral_map' hg₂.aemeasurable (hX.prodMk hZ)
 
+omit [SFinite P] [IsSFiniteKernel κ] in
 /-- **A function of a variable and of independent randomness.** Let `U` be independent of `X` under
 a finite measure, with law `ρ`. If for every `x` the law of `f (x, u)` for `u` of law `ρ` is `κ x`,
 then the conditional distribution of `f (X, U)` given `X` is `κ`. -/
@@ -461,6 +462,10 @@ lemma IndepFun.hasCondDistrib_comp_prodMk [IsFiniteMeasure P] {𝓤 : Type*} {m�
     (hU : HasLaw U ρ P) {f : 𝓧 × 𝓤 → 𝓨} (hf : Measurable f)
     (hκ : ∀ x, ρ.map (fun u ↦ f (x, u)) = κ x) :
     HasCondDistrib (fun ω ↦ f (X ω, U ω)) X κ P := by
+  -- the measures `κ x` are images of the finite measure `ρ`, so `κ` is a finite kernel
+  have hρ : IsFiniteMeasure ρ := by rw [← hU.map_eq]; infer_instance
+  have hκ_fin : IsFiniteKernel κ := ⟨ρ Set.univ, measure_lt_top ρ _, fun x ↦ by
+    rw [← hκ, Measure.map_apply (by fun_prop) .univ, Set.preimage_univ]⟩
   refine (hasCondDistrib_iff_forall_lintegral_eq hX
     (hf.comp_aemeasurable (hX.prodMk hU.aemeasurable))).2 fun g hg ↦ ?_
   have h := hind.symm.lintegral_comp_prodMk_eq_lintegral hU.aemeasurable hX

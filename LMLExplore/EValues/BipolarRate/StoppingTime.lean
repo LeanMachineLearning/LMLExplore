@@ -79,8 +79,8 @@ filtration of the observations to that of the run: in LML's array model with the
 (`LMLExplore.Bandits.SeedRule.feedback_unique`), so a stopping time of `Filtration.piLT` and a
 variable known at it, composed with these observations, are a stopping time of the filtration of the
 run (`LMLExplore.Bandits.SeedRule.runFiltration`) and a variable known at it, and the observations
-have the i.i.d. law under the array measure of every instance
-(`Bandits.ArrayModel.hasLaw_row_arrayMeasure`).
+have the i.i.d. law under the law of the array model of every instance
+(`ProbabilityTheory.hasLaw_row_arrayLaw`).
 
 For an e-process, `Y = E_τ` is known at `τ`, and it has expectation at most `1` on `{τ < ∞}`
 (`ProbabilityTheory.IsEProcess.setLIntegral_stoppedValue_le_one`). For a sequential test of level
@@ -126,8 +126,7 @@ private lemma hasLaw_oneSource (P : Measure 𝓧) [IsProbabilityMeasure P] :
     HasLaw (fun ω : Bandits.ArrayModel.ProbSpace Unit 𝓧 ↦ fun i ↦ ω.2 i ())
       (Measure.infinitePi fun _ : ℕ ↦ P)
       (arrayLaw volume (Kernel.const Unit P)) := by
-  have h := Bandits.ArrayModel.hasLaw_row_arrayMeasure (Kernel.const Unit P) ()
-  rwa [Kernel.const_apply, Bandits.ArrayModel.arrayMeasure_eq_arrayLaw] at h
+  simpa only [Kernel.const_apply] using hasLaw_row_arrayLaw volume (Kernel.const Unit P) ()
 
 /-! ### The Wald inequality at the bipolar rate -/
 
