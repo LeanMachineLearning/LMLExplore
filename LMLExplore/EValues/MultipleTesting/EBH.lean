@@ -6,9 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.MultipleTesting.WeightedEBH
+public import LMLExplore.EValues.Null.SuperUniform
 
 /-!
-# Compound e-variables and the e-BH procedure
+# Compound p-variables and e-variables, and the e-BH procedure
 
 Hypotheses are indexed by a finite type `ι` of cardinality `K`, with nulls
 `H : ι → Set (Measure Ω)`. Statistics `E i : Ω → ℝ≥0∞` are compound e-variables
@@ -20,6 +21,12 @@ e-collection of `LMLExplore.EValues.MultipleTesting.WeightedEBH` for the weights
 e-collection exactly when the statistics are compound e-variables [XSF+26, Proposition 24], so that
 the procedures of this file are instances of the e-Closure Principle of
 `LMLExplore.EValues.MultipleTesting.EClosure`.
+
+Statistics `p i` are compound p-variables (`ProbabilityTheory.IsCompoundPVar`) when, for every
+threshold `t`, the probabilities `P {ω | p i ω ≤ t}` of the true nulls sum to at most `K * t` under
+every probability measure `P` [IWR, Definition 2.1]. P-variables for the hypotheses `H i` are
+compound p-variables, and a calibrator turns compound p-variables into compound e-variables [IWR,
+Theorem 2.3], whatever their dependence.
 
 A set `R` of hypotheses is self-consistent at level `α` for realized values `e : ι → ℝ≥0∞`
 (`ProbabilityTheory.IsSelfConsistent`) when `K ≤ α * #R * e i` for every `i ∈ R`; for a level
@@ -66,6 +73,8 @@ class, is covered by these bounds directly.
 
 * `ProbabilityTheory.IsCompoundEVar E H`: the statistics `E i` are compound e-variables for the
   hypotheses `H`.
+* `ProbabilityTheory.IsCompoundPVar p H`: the statistics `p i` are compound p-variables for the
+  hypotheses `H`.
 * `ProbabilityTheory.IsSelfConsistent e α R`: the rejection set `R` is self-consistent at level
   `α` for the e-values `e`.
 * `ProbabilityTheory.eBH e α`: the rejection set of the e-BH procedure at level `α`.
@@ -80,6 +89,9 @@ class, is covered by these bounds directly.
   `ProbabilityTheory.sum_universalEValue_le_of_mem_eClosure`: statistics dominated by an
   e-collection are compound e-variables, and the universal compound e-values of a member of an
   e-closure are dominated [XSF+26, Proposition 26].
+* `ProbabilityTheory.IsCompoundPVar.isCompoundEVar_comp`: an e-variable for the super-uniform null,
+  for instance a calibrator, composed with compound p-variables gives compound e-variables [IWR,
+  Theorem 2.3].
 * `ProbabilityTheory.IsSelfConsistent.mem_eClosure`: a self-consistent set belongs to the
   e-closure of the means for the false discovery proportion.
 * `ProbabilityTheory.isSelfConsistent_iff_isWeightedSelfConsistent`,
@@ -715,6 +727,92 @@ theorem IsCompoundEVar.isECollection (hE : IsCompoundEVar E H) :
   isCompoundEVar_iff_isECollection.1 hE
 
 end Compound
+
+/-! ### Compound p-variables -/
+
+section CompoundPVar
+
+variable {H H' : ι → Set (Measure Ω)} {p p' : ι → Ω → ℝ≥0∞} {f : ℝ≥0∞ → ℝ≥0∞}
+
+/-- **Compound p-variables** for the hypotheses `H` [IWR, Definition 2.1]: measurable statistics
+`p i` whose probabilities `P {ω | p i ω ≤ t}` over the true nulls sum to at most `K * t`, with `K`
+the number of hypotheses, for every threshold `t` and under every probability measure `P`. The
+bound holds for every `t ≥ 1`, so that it is a condition on the thresholds `t < 1`
+(`isCompoundPVar_iff_forall_lt_one`). -/
+structure IsCompoundPVar (p : ι → Ω → ℝ≥0∞) (H : ι → Set (Measure Ω)) : Prop where
+  /-- Each statistic is measurable. -/
+  measurable (i : ι) : Measurable (p i)
+  /-- The probabilities that the statistics of the true nulls are at most `t` sum to at most
+  `K * t`. -/
+  sum_measure_le (P : Measure Ω) [IsProbabilityMeasure P] (t : ℝ≥0∞) :
+    ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤ Fintype.card ι * t
+
+/-- **Compound p-variables from the thresholds `t < 1`** [IWR, Definition 2.1]: measurable
+statistics are compound p-variables exactly when, under every probability measure `P` and for every
+`t < 1`, the probabilities `P {ω | p i ω ≤ t}` over the true nulls sum to at most `K * t`. -/
+theorem isCompoundPVar_iff_forall_lt_one :
+    IsCompoundPVar p H ↔ (∀ i, Measurable (p i)) ∧
+      ∀ (P : Measure Ω) [IsProbabilityMeasure P], ∀ t < 1,
+        ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤ Fintype.card ι * t := by
+  refine ⟨fun h ↦ ⟨h.measurable, fun P _ t _ ↦ h.sum_measure_le P t⟩,
+    fun h ↦ ⟨h.1, fun P _ t ↦ ?_⟩⟩
+  rcases lt_or_ge t 1 with ht | ht
+  · exact h.2 P t ht
+  · calc ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤ ∑ _i ∈ trueNulls H P, 1 :=
+          sum_le_sum fun _ _ ↦ prob_le_one
+      _ ≤ Fintype.card ι * 1 := by simpa using card_le_univ (trueNulls H P)
+      _ ≤ Fintype.card ι * t := by gcongr
+
+/-- **P-variables are compound p-variables** [IWR, §2]. -/
+theorem IsCompoundPVar.of_isPVar (hp : ∀ i, IsPVar (p i) (H i)) : IsCompoundPVar p H where
+  measurable i := (hp i).measurable
+  sum_measure_le P _ t := by
+    calc ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤ ∑ _i ∈ trueNulls H P, t :=
+          sum_le_sum fun i hi ↦ (hp i).measure_le_le P (mem_trueNulls.1 hi) t
+      _ = #(trueNulls H P) * t := by rw [sum_const, nsmul_eq_mul]
+      _ ≤ Fintype.card ι * t := by gcongr; exact card_le_univ _
+
+/-- Compound p-variables for `H` are compound p-variables for smaller hypotheses. -/
+theorem IsCompoundPVar.anti_set (hp : IsCompoundPVar p H) (hH : ∀ i, H' i ⊆ H i) :
+    IsCompoundPVar p H' where
+  measurable := hp.measurable
+  sum_measure_le P _ t := (sum_le_sum_of_subset fun i hi ↦
+    mem_trueNulls.2 (hH i (mem_trueNulls.1 hi))).trans (hp.sum_measure_le P t)
+
+/-- Measurable statistics above compound p-variables are compound p-variables. -/
+theorem IsCompoundPVar.of_le (hp : IsCompoundPVar p H) (hp' : ∀ i, Measurable (p' i))
+    (hle : ∀ i ω, p i ω ≤ p' i ω) : IsCompoundPVar p' H where
+  measurable := hp'
+  sum_measure_le P _ t := (sum_le_sum fun i _ ↦ measure_mono fun ω hω ↦
+    (hle i ω).trans hω).trans (hp.sum_measure_le P t)
+
+/-- **Calibrated compound p-variables are compound e-variables** [IWR, Theorem 2.3]: if the `p i`
+are compound p-variables for `H` and `f` is an e-variable for the super-uniform null, then the
+`f ∘ p i` are compound e-variables for `H`. The calibrators of [IWR], which are nonincreasing, are
+such e-variables (`isEVar_superUniformNull_iff_of_antitone`). The same `f` is used for all
+hypotheses, and nothing is assumed on the dependence of the `p i`. -/
+theorem IsCompoundPVar.isCompoundEVar_comp (hp : IsCompoundPVar p H)
+    (hf : IsEVar f superUniformNull) : IsCompoundEVar (fun i ↦ f ∘ p i) H where
+  measurable i := hf.measurable.comp (hp.measurable i)
+  sum_lintegral_le P _ := by
+    classical
+    -- Replace the statistics of the false nulls by `∞`, which is above every threshold `t < 1`.
+    let q (i : ι) : Ω → ℝ≥0∞ := if P ∈ H i then p i else fun _ ↦ ∞
+    have hq (i : ι) : Measurable (q i) := by
+      by_cases hi : P ∈ H i <;> simp [q, hi, hp.measurable i]
+    have hqp (t : ℝ≥0∞) (ht : t < 1) :
+        ∑ i, P {ω | q i ω ≤ t} = ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} := by
+      rw [← sum_subset (subset_univ (trueNulls H P)) fun i _ hi ↦ by
+        simp [q, mt mem_trueNulls.2 hi, ht.ne_top]]
+      exact sum_congr rfl fun i hi ↦ by simp [q, mem_trueNulls.1 hi]
+    calc ∑ i ∈ trueNulls H P, ∫⁻ ω, (f ∘ p i) ω ∂P
+        = ∑ i ∈ trueNulls H P, ∫⁻ ω, f (q i ω) ∂P :=
+          sum_congr rfl fun i hi ↦ by simp [q, mem_trueNulls.1 hi]
+      _ ≤ ∑ i, ∫⁻ ω, f (q i ω) ∂P := sum_le_sum_of_subset (subset_univ _)
+      _ ≤ Fintype.card ι := hf.sum_lintegral_comp_le_card_of_sum_measure_le hq fun t ht ↦
+          (hqp t ht).trans_le (hp.sum_measure_le P t)
+
+end CompoundPVar
 
 /-! ### False discovery rate control by self-consistent procedures -/
 
