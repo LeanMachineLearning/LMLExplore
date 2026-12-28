@@ -10,7 +10,6 @@ public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.Distributions.Cauchy
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
-import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.StrongLaw
 import TauCeti.Probability.Distributions.Cauchy.Basic
 import TauCeti.Probability.Independence.InfinitePi
@@ -49,8 +48,9 @@ gives one when the centred first absolute moments of the marginals are bounded.
 
 ## Main statements
 
-* `ProbabilityTheory.measure_not_tendsto_mean_eq_zero_of_mem_iidNull_clampNull`: no member of
-  `iidNull (clampNull μ)` charges the set of the sequences whose sample means do not converge.
+* `ProbabilityTheory.measure_not_tendsto_mean_eq_zero_of_mem_iidNull_clampNull`: for a probability
+  measure `μ`, no member of `iidNull (clampNull μ)` charges the set of the sequences whose sample
+  means do not converge.
 * `ProbabilityTheory.inverseCapital_not_tendsto_mean_clampNull_eq_one`: for a probability measure
   `μ` that is not integrable, that set has inverse capital outer measure `1`.
 * `ProbabilityTheory.inverseCapital_tendsto_mean_clampNull_eq_one`: for a probability measure `μ`,
@@ -112,18 +112,13 @@ theorem integrable_id_of_mem_clampNull [IsFiniteMeasure μ] {ν : Measure ℝ}
     ⟨le_max_left _ _, max_le (by linarith [NNReal.coe_nonneg a]) (min_le_left _ _)⟩) μ
 
 /-- **The members of the null do not charge the divergence of the sample means.** Under the i.i.d.
-law of a clamping of a random variable of law `μ`, the sample means converge almost surely. -/
-theorem measure_not_tendsto_mean_eq_zero_of_mem_iidNull_clampNull {P : Measure (ℕ → ℝ)}
-    (hP : P ∈ iidNull (clampNull μ)) :
+law of a clamping of a random variable of law `μ`, a probability measure, the sample means converge
+almost surely. -/
+theorem measure_not_tendsto_mean_eq_zero_of_mem_iidNull_clampNull [IsProbabilityMeasure μ]
+    {P : Measure (ℕ → ℝ)} (hP : P ∈ iidNull (clampNull μ)) :
     P {ω | ¬ ∃ l : ℝ, Tendsto (fun n : ℕ ↦ (∑ i ∈ Finset.range n, ω i) / n) atTop (𝓝 l)} = 0 := by
   obtain ⟨ν, hν, rfl⟩ := mem_iidNull.1 hP
-  by_cases hνP : IsProbabilityMeasure ν
-  swap
-  · rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ ν) (i := 0) hνP]
-    simp
-  -- `μ` has the mass of its clamping, so the clamped observations are integrable
-  obtain ⟨a, rfl⟩ := id hν
-  have := Measure.isProbabilityMeasure_of_map (measurable_clamp a).aemeasurable (μ := μ)
+  have := isProbabilityMeasure_of_mem_clampNull hν
   refine measure_eq_zero_iff_ae_notMem.2 ?_
   filter_upwards [TauCeti.Probability.strong_law_ae_infinitePi _
     (integrable_id_of_mem_clampNull hν)] with ω hω

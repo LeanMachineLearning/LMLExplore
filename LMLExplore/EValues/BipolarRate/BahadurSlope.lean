@@ -15,13 +15,12 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.Numeraire.Basic
-import LMLExplore.Probability.ProductMeasure
 
 /-!
 # Bahadur slopes: p-variables decrease at most at the bipolar rate
 
-Let `S₁` be a set of probability measures on `𝓧` (the null) and `Q₁` a law on `𝓧` (the
-alternative). The observations are the coordinates of `ℕ → 𝓧`, with the i.i.d. laws
+Let `S₁` be a set of probability measures on `𝓧` (the null) and `Q₁` a probability measure on `𝓧`
+(the alternative). The observations are the coordinates of `ℕ → 𝓧`, with the i.i.d. laws
 `Measure.infinitePi fun _ ↦ P`, and `d = bipolarRate Q₁ S₁`. For p-variables `p n` of the
 `n`-sample nulls `sampleNull S₁ n`, almost surely under the i.i.d. law of `Q₁`,
 `limsup (1/n) log (1 / p n) ≤ d`, with `p n` evaluated at the first `n` observations
@@ -86,19 +85,14 @@ variable {𝓧 β : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure �
 
 /-- **No sequence of p-variables decreases faster than the bipolar rate, almost surely.** For
 p-variables `p n` of the `n`-sample nulls of a set `S₁` of probability measures, almost surely
-under the i.i.d. law of `Q₁`, `p n` evaluated at the first `n` observations has
-`limsup (1/n) log (1 / p n) ≤ bipolarRate Q₁ S₁` [DS26, Theorem 3.9]. No hypothesis on
-`Q₁` is needed: when it is not a probability measure, its i.i.d. law is zero. -/
-theorem ae_limsup_log_inv_div_le_bipolarRate (Q₁ : Measure 𝓧)
+under the i.i.d. law of a probability measure `Q₁`, `p n` evaluated at the first `n` observations
+has `limsup (1/n) log (1 / p n) ≤ bipolarRate Q₁ S₁` [DS26, Theorem 3.9]. -/
+theorem ae_limsup_log_inv_div_le_bipolarRate (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {p : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞}
     (hp : ∀ n, IsPVar (p n) (sampleNull S₁ n)) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁),
       limsup (fun n : ℕ ↦ ENNReal.log (p n (initSeg n ω))⁻¹ / (n : EReal)) atTop ≤
         bipolarRate Q₁ S₁ := by
-  by_cases hQ₁ : IsProbabilityMeasure Q₁
-  swap
-  · simp [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ Q₁) (i := 0)
-      hQ₁]
   -- for a rational `r`, the tests `𝟙{p n ≤ exp (-(n r))}` divided by their levels are e-variables
   have h_ae : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁), ∀ r : ℚ,
       limsup (fun n : ℕ ↦ ENNReal.log
@@ -131,12 +125,13 @@ theorem isPVar_inv_numeraire (Q₁ : Measure 𝓧) (hS₁ : ∀ P ∈ S₁, P Se
 /-- **No exact slope exceeds twice the bipolar rate.** For measurable statistics `T n` of `n`
 observations, with values in a linear order whose topology is order-closed and hereditarily
 Lindelöf (for instance `ℝ` or `ℝ≥0∞`), and `L n` the level attained by `T n` against the
-`n`-sample null of a set `S₁` of probability measures, almost surely under the i.i.d. law of `Q₁`,
-`limsup (2/n) log (1 / L n) ≤ 2 * bipolarRate Q₁ S₁`, where `T n` is evaluated at the first `n`
-observations [DS26, Theorem 3.9]. -/
+`n`-sample null of a set `S₁` of probability measures, almost surely under the i.i.d. law of a
+probability measure `Q₁`, `limsup (2/n) log (1 / L n) ≤ 2 * bipolarRate Q₁ S₁`, where `T n` is
+evaluated at the first `n` observations [DS26, Theorem 3.9]. -/
 theorem ae_limsup_two_mul_log_inv_levelAttained_div_le [LinearOrder β] [TopologicalSpace β]
     [OrderClosedTopology β] [HereditarilyLindelofSpace β] [MeasurableSpace β]
-    [OpensMeasurableSpace β] (Q₁ : Measure 𝓧) (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    [OpensMeasurableSpace β] (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     {T : (n : ℕ) → (Fin n → 𝓧) → β} (hT : ∀ n, Measurable (T n)) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁),
       limsup (fun n : ℕ ↦ 2 * ENNReal.log
@@ -150,21 +145,16 @@ theorem ae_limsup_two_mul_log_inv_levelAttained_div_le [LinearOrder β] [Topolog
   exact mul_le_mul_of_nonneg_left hω zero_le_two
 
 /-- **The numeraires have twice the bipolar rate as exact slope.** For `L n` the level attained by
-the numeraire of the `n`-sample null of a set `S₁` of probability measures under `Q₁ ^ n`, almost
-surely under the i.i.d. law of `Q₁`, `(2/n) log (1 / L n)` tends to `2 * bipolarRate Q₁ S₁`, also
-when the bipolar rate is infinite [DS26, Theorem 3.9]. No hypothesis on `Q₁` is needed:
-when it is not a probability measure, its i.i.d. law is zero. -/
+the numeraire of the `n`-sample null of a set `S₁` of probability measures under `Q₁ ^ n`, for a
+probability measure `Q₁`, almost surely under the i.i.d. law of `Q₁`, `(2/n) log (1 / L n)` tends
+to `2 * bipolarRate Q₁ S₁`, also when the bipolar rate is infinite [DS26, Theorem 3.9]. -/
 theorem ae_tendsto_two_mul_log_inv_levelAttained_numeraire_div (Q₁ : Measure 𝓧)
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁),
       Tendsto (fun n : ℕ ↦ 2 * ENNReal.log
           (levelAttained (numeraire (Measure.pi fun _ : Fin n ↦ Q₁) (sampleNull S₁ n))
             (sampleNull S₁ n) (initSeg n ω))⁻¹ / (n : EReal)) atTop
         (𝓝 (2 * bipolarRate Q₁ S₁)) := by
-  by_cases hQ₁ : IsProbabilityMeasure Q₁
-  swap
-  · simp [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ Q₁) (i := 0)
-      hQ₁]
   have hX := isEVar_numeraire_sampleNull Q₁ fun P hP ↦ (hS₁ P hP).measure_univ.le
   filter_upwards [ae_limsup_log_inv_div_le_bipolarRate Q₁ hS₁
       fun n ↦ isPVar_levelAttained (hX n).measurable _,

@@ -8,6 +8,7 @@ module
 public import LMLExplore.Analysis.Convex.ExpConcave
 public import LMLExplore.OnlineLearning.GibbsMixture
 public import LMLExplore.OnlineLearning.Learner.Basic
+import LMLExplore.Probability.Moments.IntegrableExpMul
 
 /-!
 # The Weighted Average Algorithm
@@ -120,7 +121,7 @@ private lemma integrable_exp_neg_sum_range_div [IsFiniteMeasure μ] {n k : ℕ}
     (hℓm : ∀ t < n, AEMeasurable (ℓ t) μ) (hℓb : ∀ t < n, ∃ c, ∀ᵐ y ∂μ, c ≤ ℓ t y) (hk : k ≤ n)
     {r : ℝ} (hr : 0 < r) : Integrable (fun y ↦ exp (-(∑ s ∈ range k, ℓ s) y / r)) μ :=
   have ⟨_, hc⟩ := exists_le_sum_range hℓb hk
-  Measure.integrable_exp_neg_div_of_le (aemeasurable_sum_range hℓm hk) hr hc
+  integrable_exp_neg_div_of_le (aemeasurable_sum_range hℓm hk) hr hc
 
 /-- **The total loss of the Weighted Average Algorithm** [Ora, Theorem 11.3, second bound]. Let
 `μ` be a probability measure concentrated on a closed set `V`, with a finite first moment, let the
@@ -141,7 +142,7 @@ theorem sum_apply_le_mixLoss_of_expConcaveOn [CompleteSpace E] [IsProbabilityMea
     Measure.gibbs_absolutelyContinuous _ _ _
   refine Measure.sum_le_mixLoss_of_le_mixLoss_gibbs hlam0 hmono (fun t ht ↦ ?_) fun t ht ↦ ?_
   · obtain ⟨c, hc⟩ := hℓb t ht
-    exact Measure.integrable_exp_neg_div_of_le ((hℓm t ht).mono_ac (hac t)) (hlam0 t)
+    exact integrable_exp_neg_div_of_le ((hℓm t ht).mono_ac (hac t)) (hlam0 t)
       ((hac t).ae_le hc)
   -- each round: Jensen's inequality under the Gibbs measure
   · have := Measure.isProbabilityMeasure_gibbs

@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Bandits.LinearBandit.Basic
 public import LMLExplore.Identification.Task.GaussianLinear
-public import LMLExplore.Identification.TrackAndStop
+public import LMLExplore.Identification.GLR
 public import LMLExplore.SequentialLearning.FiniteActions
 
 /-!
@@ -22,7 +22,7 @@ observations of `h` (`LMLExplore.Bandits.ridgeEstimate'`).
 
 For Gaussian observations with known variance `σ²`, the arm `a` of `θ` having the law
 `𝒩(⟪φ a, θ⟫, σ²)`, the plug-in statistic of the ridge estimate against a model `λ'`, the statistic
-of the GLRT of `Identification/TrackAndStop.lean`, is the sum of the squared differences of the
+of the plug-in GLRT of `Identification/GLR.lean`, is the sum of the squared differences of the
 predictions of the two models at the features of the rounds,
 `∑_a N_a KL(ν_a(θ̂_n), ν_a(λ')) = ∑_{s < n} ⟪x s, θ̂_n - λ'⟫² / (2 σ²)`
 (`IdentTask.plugInCost_gaussianReal_inner`), and is therefore at most

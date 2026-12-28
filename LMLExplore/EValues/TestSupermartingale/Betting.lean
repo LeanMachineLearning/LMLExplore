@@ -34,10 +34,11 @@ its corollary]: at a past `ω`, take `ρ ∈ S₁` charging the observations of 
 supermartingale inequality on the cylinder of `ω`, which has positive probability under the i.i.d.
 law of `(1 - a) • ρ + a • ν ∈ S₁`, gives the one-step condition for `(1 - a) • ρ + a • ν`, hence
 `a * ∫⁻ y, M (n + 1) (Function.update ω n y) ∂ν ≤ M n ω` for every `a < 1`. Compare the
-fork-convexity principle of [RRLK22, Theorem 13], which carries the supermartingales of a null to
-its closed fork-convex hull: here the convexity and atom hypotheses reach the larger sequential
-null. Under these hypotheses, an e-process of the i.i.d. null that is not an e-process of the
-sequential null is never a test supermartingale.
+fork-convexity principle of [RRLK22, Theorem 13]
+(`ProbabilityTheory.isENNSupermartingale_closedForkConvexHull_iff`), which carries the
+supermartingales of a null to its closed fork-convex hull: here the convexity and atom hypotheses
+reach the larger sequential null. Under these hypotheses, an e-process of the i.i.d. null that is
+not an e-process of the sequential null is never a test supermartingale.
 
 For a convex `S₁` containing every Dirac mass, as the set of all laws on `𝓧`, the one-step
 condition at the Dirac mass of the actual observation gives `M (n + 1) ω ≤ M n ω`: every

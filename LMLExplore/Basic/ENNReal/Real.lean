@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Basic.ENNReal.Real
 import Mathlib.Basic.ENNReal.Operations
 
@@ -21,6 +22,8 @@ import Mathlib.Basic.ENNReal.Operations
   for `t ∈ [0, 1]` and `x ≥ 0`.
 * `ENNReal.abs_toReal_sub_toReal_le`: if `x ≤ a` and `y ≤ b` with `a` and `b` finite, then
   `|y - x| ≤ b + a` for the real parts.
+* `ENNReal.eNorm_toReal_sub_toReal`: for finite `x` and `y`, the distance of the real parts is
+  the sum `(x - y) + (y - x)` of the truncated differences.
 -/
 
 public section
@@ -61,5 +64,15 @@ theorem abs_toReal_sub_toReal_le {x y a b : ℝ≥0∞} (ha : a ≠ ∞) (hb : b
   rw [abs_le]
   constructor <;> linarith [ENNReal.toReal_mono ha hx, ENNReal.toReal_mono hb hy,
     ENNReal.toReal_nonneg (a := x), ENNReal.toReal_nonneg (a := y)]
+
+/-- For finite `x` and `y`, the distance `‖x.toReal - y.toReal‖ₑ` of the real parts is the sum
+`(x - y) + (y - x)` of the truncated differences, one of which vanishes. -/
+theorem eNorm_toReal_sub_toReal {x y : ℝ≥0∞} (hx : x ≠ ∞) (hy : y ≠ ∞) :
+    ‖x.toReal - y.toReal‖ₑ = (x - y) + (y - x) := by
+  rcases le_total y x with h | h
+  · rw [tsub_eq_zero_of_le h, add_zero, ← toReal_sub_of_le h hx, Real.eNorm_of_nonneg toReal_nonneg,
+      ofReal_toReal (sub_ne_top hx)]
+  · rw [tsub_eq_zero_of_le h, zero_add, eNorm_sub_rev, ← toReal_sub_of_le h hy,
+      Real.eNorm_of_nonneg toReal_nonneg, ofReal_toReal (sub_ne_top hy)]
 
 end ENNReal

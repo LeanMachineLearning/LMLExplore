@@ -33,6 +33,12 @@ The exact e-variables include the bets on antisymmetric payoffs: for a measurabl
 `v z = c * (g z - g (T z))` for a function `g` with values in `[-1/2, 1/2]` and a bet
 `c ∈ [-1, 1]`.
 
+For a nonnegative function `f` on `𝓧` and an involution `T`, the ratio
+`ProbabilityTheory.symmetrizationRatio T f` of `f` to its symmetrization `(f + f ∘ T) / 2`, with
+`0 / 0 = 1`, is an exact e-variable for the invariant laws. When `f` is the density of a law `Q` for
+a measure that `T` preserves, it is the likelihood ratio of `Q` to its symmetrization. On a finite
+space, its expected logarithm is nonnegative and vanishes exactly when `f` is invariant.
+
 The invariant laws are also a constraint null. A finite measure is invariant under `T` exactly
 when every constraint `g - g ∘ T`, for a bounded measurable `g`, has integral zero
 (`ProbabilityTheory.map_eq_iff_forall_mem_invarianceConstraints_integral_eq_zero`), so that the
@@ -45,6 +51,8 @@ invariant laws are the constraint null of these constraints
 * `ProbabilityTheory.invariantLaws T`: the probability measures invariant under `T`.
 * `ProbabilityTheory.invarianceConstraints T`: the constraints `g - g ∘ T` of the bounded
   measurable functions `g`.
+* `ProbabilityTheory.symmetrizationRatio T f`: the ratio of `f` to its symmetrization, with
+  `0 / 0 = 1`.
 
 ## Main statements
 
@@ -58,6 +66,11 @@ invariant laws are the constraint null of these constraints
   function to its symmetrization is an e-variable.
 * `ProbabilityTheory.isExactEVar_invariantLaws_ofReal_one_add`: bets on antisymmetric payoffs are
   exact e-variables.
+* `ProbabilityTheory.isExactEVar_invariantLaws_symmetrizationRatio`: the ratio of a nonnegative
+  function to its symmetrization, with `0 / 0 = 1`, is an exact e-variable.
+* `ProbabilityTheory.sum_mul_log_symmetrizationRatio_nonneg`,
+  `ProbabilityTheory.sum_mul_log_symmetrizationRatio_eq_zero_iff`: on a finite space, its expected
+  logarithm is nonnegative, and zero exactly when the function is invariant.
 * `ProbabilityTheory.map_eq_iff_forall_mem_invarianceConstraints_integral_eq_zero`,
   `ProbabilityTheory.invariantLaws_eq_constraintNull`: invariance through the constraints of
   invariance; the invariant laws are their constraint null.
@@ -237,6 +250,151 @@ theorem isExactEVar_invariantLaws_ofReal_one_add (hT : Measurable T) {v : 𝓧 �
     IsExactEVar (fun z ↦ ENNReal.ofReal (1 + v z)) (invariantLaws T) :=
   isExactEVar_invariantLaws_of_add_eq hT (by fun_prop)
     (ofReal_one_add_add_ofReal_one_add_comp_eq_two hv_anti hv_ge)
+
+/-! ### The ratio of a function to its symmetrization -/
+
+/-- The **ratio of a function to its symmetrization** under an involution `T`: for `f ≥ 0`, this is
+`f z / ((f z + f (T z)) / 2)`, with `0 / 0 = 1` (`ProbabilityTheory.symmetrizationRatio_eq_div`).
+It is written `1 + (f z - f (T z)) / (f z + f (T z))`, a bet on an antisymmetric payoff with values
+in `[-1, 1]`. -/
+noncomputable def symmetrizationRatio (T : 𝓧 → 𝓧) (f : 𝓧 → ℝ) (z : 𝓧) : ℝ :=
+  1 + (f z - f (T z)) / (f z + f (T z))
+
+section SymmetrizationRatio
+
+variable {z : 𝓧}
+
+omit [MeasurableSpace 𝓧]
+
+lemma symmetrizationRatio_def (T : 𝓧 → 𝓧) (f : 𝓧 → ℝ) (z : 𝓧) :
+    symmetrizationRatio T f z = 1 + (f z - f (T z)) / (f z + f (T z)) := (rfl)
+
+/-- Where the symmetrization of `f` does not vanish, the ratio is a quotient. -/
+lemma symmetrizationRatio_eq_div (h : f z + f (T z) ≠ 0) :
+    symmetrizationRatio T f z = f z / ((f z + f (T z)) / 2) := by
+  rw [symmetrizationRatio_def]
+  field_simp
+  ring
+
+/-- The ratio is `1` where `f` and `f ∘ T` agree, in particular where both vanish. -/
+lemma symmetrizationRatio_eq_one (h : f (T z) = f z) : symmetrizationRatio T f z = 1 := by
+  simp [symmetrizationRatio_def, h]
+
+/-- The ratio of a nonnegative function to its symmetrization is nonnegative. -/
+lemma symmetrizationRatio_nonneg (hz : 0 ≤ f z) (hTz : 0 ≤ f (T z)) :
+    0 ≤ symmetrizationRatio T f z := by
+  rcases eq_or_ne (f z + f (T z)) 0 with h | h
+  · simp [symmetrizationRatio_def, h]
+  · rw [symmetrizationRatio_eq_div h]
+    positivity
+
+/-- The ratio of a nonnegative function to its symmetrization is positive where the function is. -/
+lemma symmetrizationRatio_pos (hz : 0 < f z) (hTz : 0 ≤ f (T z)) :
+    0 < symmetrizationRatio T f z := by
+  rw [symmetrizationRatio_eq_div (by positivity)]
+  positivity
+
+/-- The ratios at `z` and `T z`, for an involution `T`, sum to two. -/
+lemma symmetrizationRatio_add_comp (hTT : Function.Involutive T) (f : 𝓧 → ℝ) (z : 𝓧) :
+    symmetrizationRatio T f z + symmetrizationRatio T f (T z) = 2 := by
+  rw [symmetrizationRatio_def, symmetrizationRatio_def, hTT z, add_comm (f (T z)),
+    ← neg_sub (f z), neg_div]
+  ring
+
+/-- For an involution `T` and `f ≥ 0`, the ratios at `z` and `T z` sum to two in `ℝ≥0∞`. -/
+lemma ofReal_symmetrizationRatio_add_comp (hTT : Function.Involutive T) (hf : ∀ z, 0 ≤ f z)
+    (z : 𝓧) : ENNReal.ofReal (symmetrizationRatio T f z) +
+      ENNReal.ofReal (symmetrizationRatio T f (T z)) = 2 := by
+  rw [← ENNReal.ofReal_add (symmetrizationRatio_nonneg (hf _) (hf _))
+    (symmetrizationRatio_nonneg (hf _) (hf _)),
+    symmetrizationRatio_add_comp hTT]
+  simp
+
+end SymmetrizationRatio
+
+/-- The ratio of a measurable function to its symmetrization is measurable. -/
+@[fun_prop]
+lemma measurable_symmetrizationRatio (hT : Measurable T) (hf : Measurable f) :
+    Measurable (symmetrizationRatio T f) :=
+  measurable_const.add ((hf.sub (hf.comp hT)).div (hf.add (hf.comp hT)))
+
+/-- **The ratio of a function to its symmetrization is an exact e-variable** for the laws invariant
+under a measurable involution, for a measurable `f ≥ 0` and with `0 / 0 = 1`. -/
+theorem isExactEVar_invariantLaws_symmetrizationRatio (hT : Measurable T)
+    (hTT : Function.Involutive T) (hf : Measurable f) (hf0 : ∀ z, 0 ≤ f z) :
+    IsExactEVar (fun z ↦ ENNReal.ofReal (symmetrizationRatio T f z)) (invariantLaws T) :=
+  isExactEVar_invariantLaws_of_add_eq hT (by fun_prop) (ofReal_symmetrizationRatio_add_comp hTT hf0)
+
+omit [MeasurableSpace 𝓧] in
+/-- One term of the comparison `1 - 1 / r ≤ log r` for the ratio `r` of `f` to its
+symmetrization. -/
+private lemma sub_div_two_le_mul_log_symmetrizationRatio (hf : ∀ z, 0 ≤ f z) (z : 𝓧) :
+    (f z - f (T z)) / 2 ≤ f z * Real.log (symmetrizationRatio T f z) := by
+  rcases (hf z).eq_or_lt with h | h
+  · rw [← h]
+    linarith [hf (T z)]
+  have hr := symmetrizationRatio_pos h (hf (T z))
+  refine le_of_eq_of_le ?_ (mul_le_mul_of_nonneg_left (Real.one_sub_inv_le_log_of_pos hr) h.le)
+  rw [symmetrizationRatio_eq_div (by positivity [hf (T z)])]
+  field_simp
+  ring
+
+section Fintype
+
+variable [Fintype 𝓧]
+
+omit [MeasurableSpace 𝓧]
+
+/-- For an involution `T` of a finite type, `f` and `f ∘ T` have the same sum. -/
+private lemma sum_sub_comp_div_two (hTT : Function.Involutive T) (f : 𝓧 → ℝ) :
+    ∑ z, (f z - f (T z)) / 2 = 0 := by
+  rw [← Finset.sum_div, Finset.sum_sub_distrib, hTT.bijective.sum_comp f, sub_self, zero_div]
+
+/-- **The expected logarithm of the ratio is nonnegative.** On a finite type, for `f ≥ 0` and an
+involution `T`, the sum of `f * log r`, where `r` is the ratio of `f` to its symmetrization, is
+nonnegative. -/
+theorem sum_mul_log_symmetrizationRatio_nonneg (hTT : Function.Involutive T) (hf : ∀ z, 0 ≤ f z) :
+    0 ≤ ∑ z, f z * Real.log (symmetrizationRatio T f z) :=
+  (sum_sub_comp_div_two hTT f).symm.trans_le
+    (Finset.sum_le_sum fun z _ ↦ sub_div_two_le_mul_log_symmetrizationRatio hf z)
+
+/-- **The expected logarithm of the ratio detects the asymmetry.** On a finite type, for `f ≥ 0` and
+an involution `T`, the sum of `f * log r`, where `r` is the ratio of `f` to its symmetrization,
+vanishes exactly when `f` is invariant under `T`. -/
+theorem sum_mul_log_symmetrizationRatio_eq_zero_iff (hTT : Function.Involutive T)
+    (hf : ∀ z, 0 ≤ f z) :
+    ∑ z, f z * Real.log (symmetrizationRatio T f z) = 0 ↔ ∀ z, f (T z) = f z := by
+  refine ⟨fun h ↦ ?_, fun h ↦ Finset.sum_eq_zero fun z _ ↦ by
+    rw [symmetrizationRatio_eq_one (h z), Real.log_one, mul_zero]⟩
+  -- every term of the comparison is an equality
+  have heq := (Finset.sum_eq_sum_iff_of_le fun z _ ↦
+    sub_div_two_le_mul_log_symmetrizationRatio (T := T) hf z).1
+      ((sum_sub_comp_div_two hTT f).trans h.symm)
+  -- hence `f (T z) = f z` where `f z > 0`, since `1 - 1 / r < log r` for `r ≠ 1`
+  have key (z : 𝓧) (hz : 0 < f z) : f (T z) = f z := by
+    by_contra hne
+    have hs : f z + f (T z) ≠ 0 := by positivity [hf (T z)]
+    have hr := symmetrizationRatio_pos hz (hf (T z))
+    have hr1 : symmetrizationRatio T f z ≠ 1 := by
+      rw [symmetrizationRatio_eq_div hs]
+      intro h1
+      field_simp at h1
+      exact hne (by linarith)
+    have hlog := Real.log_lt_sub_one_of_pos (inv_pos.2 hr) (inv_ne_one.2 hr1)
+    rw [Real.log_inv] at hlog
+    have hlt := mul_lt_mul_of_pos_left (show 1 - (symmetrizationRatio T f z)⁻¹ <
+      Real.log (symmetrizationRatio T f z) by linarith) hz
+    rw [← heq z (Finset.mem_univ z), symmetrizationRatio_eq_div hs] at hlt
+    field_simp at hlt
+    linarith
+  intro z
+  rcases (hf z).eq_or_lt with h0 | h0
+  · rcases (hf (T z)).eq_or_lt with h1 | h1
+    · rw [← h0, ← h1]
+    · simpa [hTT z] using (key (T z) h1).symm
+  · exact key z h0
+
+end Fintype
 
 /-! ### The invariant laws as a constraint null -/
 

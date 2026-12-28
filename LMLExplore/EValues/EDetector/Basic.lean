@@ -9,6 +9,7 @@ public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.Probability.Martingale.OptionalStopping
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 public import Mathlib.Algebra.Order.Ring.Finset
+import LMLExplore.Probability.Process.HittingTime
 
 /-!
 # E-detectors and sequential change detection
@@ -79,7 +80,8 @@ stopping horizon `σ`: `c * P {T ≤ σ, T < ∞} ≤ 𝔼_P σ`.
   in particular so are the products of conditional e-variables from time `j` on.
 * `ProbabilityTheory.isEDetector_shiryaevRoberts`, `ProbabilityTheory.isEDetector_cusum`: the
   Shiryaev–Roberts and CUSUM processes of e-processes from each time are e-detectors
-  [SRR24, Definition 2.6].
+  [SRR24, Definition 2.6]; `ProbabilityTheory.isEDetector_shiryaevRoberts_prod_Ico`: in particular
+  the Shiryaev–Roberts process of the products of conditional e-variables.
 * `ProbabilityTheory.shiryaevRoberts_prod_Ico_succ`, `ProbabilityTheory.cusum_prod_Ico_succ`: the
   recursions of the Shiryaev–Roberts and CUSUM processes of products.
 * `ProbabilityTheory.isEDetector_natCast`, `ProbabilityTheory.IsEDetector.calibrateDetector`: the
@@ -87,7 +89,8 @@ stopping horizon `σ`: `c * P {T ≤ σ, T < ∞} ≤ 𝔼_P σ`.
   e-detector `M`, for `ρ ≤ 1` [Ram26, Remark 4.13].
 * `ProbabilityTheory.hittingAfter_calibrateDetector_le_of_le_mul`: the first time from `n` on at
   which the calibrated process reaches a level `c` is at most every time `t ≥ n` with `c ≤ ρ t`
-  [Ram26, Remark 4.13].
+  [Ram26, Remark 4.13]; `ProbabilityTheory.toENNReal_hittingAfter_calibrateDetector_le`: for
+  `n ≠ 0`, it is at most `c / ρ + n`.
 
 ## Implementation notes
 
@@ -108,7 +111,9 @@ The calibration of an e-detector by the deterministic clock `n ↦ n` is the one
 Remark 4.13]; the proof of [Ram26, Theorem 4.6] calibrates by an exponential clock, which needs an
 auxiliary randomization. The clock and the calibrated process are adapted from
 `Ramdas2026Complete/ForLMLExplore/EValues/Detection/Basic.lean` in
-`RemyDegenne/Ramdas2026Complete` at commit `9770e47`.
+`RemyDegenne/Ramdas2026Complete` at commit `9770e47`, and the bound `c / ρ + n` on the alarm time
+from `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in the same project at commit
+`8021b21f454e6fbeca5799b3fe91e6641be177b9`.
 
 ## References
 
@@ -122,7 +127,7 @@ auxiliary randomization. The clock and the calibrated process are adapted from
 public section
 
 open MeasureTheory Filter Set
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace ProbabilityTheory
 
@@ -198,24 +203,10 @@ first time from time `n` on at which an e-detector reaches a level `c`. At every
 theorem mul_measure_hittingAfter_le_lintegral (hM : IsEDetector M ℱ S) (hP : P ∈ S) (c : ℝ≥0∞)
     (n : ℕ) {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime ℱ σ) :
     c * P {ω | hittingAfter M (Ici c) n ω ≤ σ ω ∧ hittingAfter M (Ici c) n ω < ⊤} ≤
-      ∫⁻ ω, ENat.toENNReal (σ ω) ∂P := by
-  set T := hittingAfter M (Ici c) n
-  have hT : IsStoppingTime ℱ T := hM.adapted.isStoppingTime_hittingAfter measurableSet_Ici
-  set A := {ω | T ω ≤ σ ω ∧ T ω < ⊤}
-  calc c * P A = ∫⁻ ω, A.indicator (fun _ ↦ c) ω ∂P :=
-        (lintegral_indicator_const (hT.measurableSet_le_and_lt_top hσ) c).symm
-    _ ≤ ∫⁻ ω, stoppedValueLimsup M (fun ω ↦ min (T ω) (σ ω)) ω ∂P := by
-      refine lintegral_mono fun ω ↦ ?_
-      by_cases hω : ω ∈ A
-      · -- on `A`, the time `min T σ` is the finite time `T`, at which `M` is at least `c`
-        rw [indicator_of_mem hω, stoppedValueLimsup_congr (τ' := T) (min_eq_left hω.1),
-          stoppedValueLimsup_eq_stoppedValue hω.2.ne]
-        exact hittingAfter_mem_set_of_ne_top hω.2.ne
-      · simp [indicator_of_notMem hω]
-    _ ≤ ∫⁻ ω, ENat.toENNReal (min (T ω) (σ ω) : WithTop ℕ) ∂P :=
-      hM.lintegral_stoppedValueLimsup_le (hT.min hσ) hP
-    _ ≤ ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
-      lintegral_mono fun ω ↦ ENat.toENNReal_le.2 (min_le_right _ _)
+      ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
+  mul_measure_hittingAfter_le_of_forall_isStoppingTime hM.adapted hσ (fun τ hτ ⟨_, hτN⟩ hτσ ↦
+    (hM.lintegral_le τ hτ (fun ω ↦ WithTop.ne_top_of_le_natCast (hτN ω)) P hP).trans
+      (lintegral_mono fun ω ↦ ENat.toENNReal_le.2 (hτσ ω))) c n
 
 /-- **Average run length** [SRR24, Theorem 2.4]. The first time `hittingAfter M (Ici α⁻¹) 0` at
 which an e-detector reaches `α⁻¹` has expectation at least `α⁻¹ * P univ` under every member `P`
@@ -340,8 +331,8 @@ theorem extend {t : ℕ → ℕ} (ht : StrictMono t) (hE : IsEProcessFrom E 0 (�
   refine ⟨hadapted, fun τ hτ hτ_top _ ↦ ?_⟩
   -- the index `κ ≤ τ` of the first block end after `τ`
   obtain ⟨κ, hκ, hκτ, hle⟩ := hτ.exists_isStoppingTime_comp_stoppedValue_extend_le ht hτ_top
-  have h := hE.isCondEVar_stoppedValue κ hκ (fun ω ↦ ne_top_of_le_ne_top (hτ_top ω) (hκτ ω))
-    fun ω ↦ by simp
+  have h := hE.isCondEVar_stoppedValue κ hκ
+    (fun ω ↦ ne_top_of_le_ne_top (hτ_top ω) ((hκτ ω).trans tsub_le_self)) fun ω ↦ by simp
   rw [Filtration.comp_apply] at h
   exact h.mono_ae (measurable_stoppedValue_of_countable (fun _ ↦ hadapted.measurable)
     hτ.measurable') (.of_forall (hle E))
@@ -462,6 +453,16 @@ theorem isEDetector_shiryaevRoberts (hΛ : ∀ j, IsEProcessFrom (Λ j) j ℱ S)
         simpa using (lintegral_toENNReal_eq_tsum_measure_lt (μ := P)
           (f := fun ω ↦ (τ ω : WithTop ℕ)) hτ'.measurable'.aemeasurable).symm
 
+/-- **The Shiryaev–Roberts e-detector of products.** For factors `F k` that are
+`ℱ (k + 1)`-measurable conditional e-variables given `ℱ k`, for instance likelihood ratios of the
+observations, the Shiryaev–Roberts process `n ↦ ∑ j < n, ∏ k ∈ [j, n), F k` of their products is an
+e-detector. It satisfies the recursion `ProbabilityTheory.shiryaevRoberts_prod_Ico_succ`. -/
+theorem isEDetector_shiryaevRoberts_prod_Ico (hF_meas : ∀ k, Measurable[ℱ (k + 1)] (F k))
+    (hF : ∀ k, IsCondEVar (F k) (ℱ k) S) :
+    IsEDetector (shiryaevRoberts fun j n ω ↦ ∏ k ∈ Finset.Ico j n, F k ω) ℱ S :=
+  isEDetector_shiryaevRoberts fun j ↦
+    isEProcessFrom_prod_Ico j (fun k _ ↦ hF_meas k) fun k _ ↦ hF k
+
 /-- **The CUSUM e-detector** [SRR24, Definition 2.6]. For e-processes `Λ j` from each time `j`, the
 CUSUM process `n ↦ max_{j < n} Λ j n` is an e-detector. -/
 theorem isEDetector_cusum (hΛ : ∀ j, IsEProcessFrom (Λ j) j ℱ S) : IsEDetector (cusum Λ) ℱ S :=
@@ -528,5 +529,31 @@ theorem hittingAfter_calibrateDetector_le_of_le_mul {ρ c : ℝ≥0∞} {n t : �
   hittingAfter_le_of_mem hnt (by
     rw [Set.mem_Ici, calibrateDetector_apply]
     exact hct.trans le_add_self)
+
+/-- **The clock bounds the alarm time by `c / ρ + n`** [Ram26, Remark 4.13]: the first time from
+`n ≠ 0` on at which the calibrated process reaches `c` is at most `c / ρ + n`. -/
+theorem toENNReal_hittingAfter_calibrateDetector_le {n : ℕ} (hn : n ≠ 0) (ρ c : ℝ≥0∞) (ω : Ω) :
+    ENat.toENNReal (hittingAfter (calibrateDetector ρ M) (Ici c) n ω) ≤ c / ρ + n := by
+  rcases eq_or_ne (c / ρ) ⊤ with htop | htop
+  · simp [htop]
+  -- the clock `ρ t` has reached `c` at the time `t = max n ⌈c / ρ⌉`
+  set r := (c / ρ).toNNReal
+  have hr : (r : ℝ≥0∞) = c / ρ := ENNReal.coe_toNNReal htop
+  have hct : c ≤ ρ * (max n ⌈r⌉₊ : ℕ) := by
+    have h : c / ρ ≤ (max n ⌈r⌉₊ : ℕ) := by
+      rw [← hr]
+      exact_mod_cast (Nat.le_ceil r).trans (Nat.cast_le.2 (le_max_right _ _))
+    refine (ENNReal.div_le_iff_le_mul (.inr (ENNReal.natCast_ne_top _)) (.inr ?_)).1 h |>.trans_eq
+      (mul_comm _ _)
+    exact_mod_cast (Nat.pos_of_ne_zero hn).trans_le (le_max_left _ _) |>.ne'
+  refine (ENat.toENNReal_le.2 (hittingAfter_calibrateDetector_le_of_le_mul (le_max_left _ _) hct
+    ω)).trans ?_
+  rw [ENat.toENNReal_withTop_natCast, ← hr]
+  have h : ((max n ⌈r⌉₊ : ℕ) : ℝ≥0) ≤ r + n := by
+    rw [Nat.cast_max]
+    refine max_le le_add_self ((Nat.ceil_lt_add_one (zero_le (a := r))).le.trans ?_)
+    gcongr
+    exact_mod_cast Nat.one_le_iff_ne_zero.2 hn
+  exact_mod_cast h
 
 end ProbabilityTheory

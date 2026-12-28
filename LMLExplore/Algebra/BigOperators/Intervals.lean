@@ -43,6 +43,8 @@ the time-uniform deviation bounds of [LS, Lemma 33.8], thus spends at most `δ` 
   formula for the reflected indices `n - i`.
 * `LMLExplore.two_mul_sum_range_cast_add_one`: `2 * ∑ i < n, (i + 1) = n * (n + 1)` in a
   commutative semiring, Gauss' summation formula for the weights `i + 1`.
+* `LMLExplore.inv_mul_sum_range_sub_const`: the average of the terms `f i - c`, for `i < n` and
+  `n ≠ 0`, is that of the terms `f i` minus `c`.
 * `LMLExplore.sum_range_sum_Ico_sub_le_nsmul`: summing the windows `[t - τ, t)` of a nonnegative
   sequence over `t < T` counts each term at most `τ` times.
 * `LMLExplore.apply_sum_range_congr`: a function `f t (∑ s < t, c s)` of the partial sum of `c`
@@ -175,6 +177,14 @@ theorem apply_sum_range_congr {M β : Type*} [AddCommMonoid M] (f : ℕ → M �
     {c c' : ℕ → M} (h : ∀ s < t, c s = c' s) :
     f t (∑ s ∈ range t, c s) = f t (∑ s ∈ range t, c' s) := by
   rw [sum_congr rfl fun s hs ↦ h s (mem_range.1 hs)]
+
+/-- The average of the terms `f i - c` for `i < n`, with `n ≠ 0`, is the average of the terms `f i`
+minus `c`. -/
+theorem inv_mul_sum_range_sub_const [Field α] [CharZero α] {n : ℕ} (hn : n ≠ 0) (f : ℕ → α)
+    (c : α) : (n : α)⁻¹ * ∑ i ∈ range n, (f i - c) = (n : α)⁻¹ * ∑ i ∈ range n, f i - c := by
+  have hn' : (n : α) ≠ 0 := Nat.cast_ne_zero.2 hn
+  rw [sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
+  field_simp
 
 /-- **Sliding windows count each index at most `τ` times**: for a nonnegative sequence `f`,
 `∑_{t < T} ∑_{t - τ ≤ i < t} f i ≤ τ • ∑_{i < T} f i`. -/

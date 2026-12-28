@@ -5,8 +5,10 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.InnerProductSpace.Defs
 public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 public import Mathlib.Probability.Martingale.Basic
+import LMLExplore.MeasureTheory.Function.ConditionalExpectation.SetIntegral
 import Mathlib.Probability.Martingale.Convergence
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 import Mathlib.MeasureTheory.Function.L2Space
@@ -19,8 +21,9 @@ import TauCeti.MeasureTheory.Function.LpSeminorm.Lintegral
 # Convergence of martingales bounded in `L²`
 
 A real submartingale bounded in `Lᵖ` for some `p ≥ 1` is bounded in `L¹`, hence converges almost
-surely. The increments `ζ t` of a martingale, measurable for `ℱ (t + 1)` with `E[ζ t | ℱ t] = 0`,
-are orthogonal in `L²`, so the second moment of `∑ t < T, ζ t` is the sum of the second moments.
+surely. The square-integrable increments `ζ t` of a martingale with values in a Hilbert space,
+measurable for `ℱ (t + 1)` with `E[ζ t | ℱ t] = 0`, are orthogonal in `L²`, so the second moment of
+`∑ t < T, ζ t` is the sum of the second moments.
 Together, these give the almost sure convergence of the martingale transform `∑ t, α t * ξ t` of
 a martingale difference `ξ` with bounded conditional second moment by adapted weights `α` with
 bounded `∑ t, α t ^ 2`: this is the noise of a stochastic approximation.
@@ -29,8 +32,10 @@ bounded `∑ t, α t ^ 2`: this is the noise of a stochastic approximation.
 
 * `MeasureTheory.Submartingale.exists_ae_tendsto_of_bdd_eLpNorm`: a submartingale bounded in `Lᵖ`,
   `1 ≤ p`, converges almost surely.
-* `LMLExplore.integral_sq_sum_range_of_condExp_eq_zero`: the second moment of a sum of martingale
-  increments is the sum of their second moments.
+* `LMLExplore.pairwise_integral_inner_eq_zero_of_condExp_eq_zero`: square-integrable martingale
+  increments with values in a Hilbert space are pairwise orthogonal in `L²`.
+* `LMLExplore.integral_norm_sq_sum_range_of_condExp_eq_zero`: the second moment of a sum of
+  square-integrable martingale increments is the sum of their second moments.
 * `LMLExplore.ae_exists_tendsto_sum_mul_of_condExp_eq_zero`: the weighted noise
   `∑ t, α t * ξ t` of a stochastic approximation converges almost surely, when `ξ` is a
   martingale difference with bounded conditional second moment.
@@ -44,7 +49,7 @@ The conditional second moment of the noise is the conditional expectation `condL
 public section
 
 open MeasureTheory ProbabilityTheory Filter Topology Finset
-open scoped ENNReal NNReal
+open scoped ENNReal NNReal RealInnerProductSpace
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {ℱ : Filtration ℕ mΩ}
 
@@ -69,24 +74,40 @@ end MeasureTheory
 
 namespace LMLExplore
 
-/-- **Martingale increments are orthogonal.** If `ζ t` is measurable for `ℱ (t + 1)`, square
-integrable and `E[ζ t | ℱ t] = 0`, then `E[(∑ t < T, ζ t) ^ 2] = ∑ t < T, E[ζ t ^ 2]`. -/
-theorem integral_sq_sum_range_of_condExp_eq_zero [IsFiniteMeasure P] {ζ : ℕ → Ω → ℝ}
-    (hζ : ∀ t, Measurable[ℱ (t + 1)] (ζ t)) (hζ2 : ∀ t, MemLp (ζ t) 2 P)
-    (hζ_mean : ∀ t, P[ζ t | ℱ t] =ᵐ[P] 0) (T : ℕ) :
-    ∫ ω, (∑ t ∈ range T, ζ t ω) ^ 2 ∂P = ∑ t ∈ range T, ∫ ω, ζ t ω ^ 2 ∂P := by
-  have horth {i j : ℕ} (hij : i < j) : ∫ ω, ζ i ω * ζ j ω ∂P = 0 := by
-    rw [← integral_condExp (ℱ.le j)]
-    refine integral_eq_zero_of_ae ?_
-    filter_upwards [condExp_mul_of_stronglyMeasurable_left
-      ((hζ i).mono (ℱ.mono hij) le_rfl).stronglyMeasurable ((hζ2 i).integrable_mul (hζ2 j))
-      ((hζ2 j).integrable one_le_two), hζ_mean j] with ω h1 h2
-    exact h1.trans (by simp [h2])
-  refine TauCeti.integral_sq_sum_of_pairwise_integral_mul_eq_zero (fun t _ ↦ hζ2 t)
-    fun i _ j _ hij ↦ ?_
+section Orthogonality
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteSpace E]
+  {ζ : ℕ → Ω → E}
+
+/-- **Martingale increments are orthogonal.** Let `ζ t`, with values in a real Hilbert space, be
+almost everywhere strongly measurable for `ℱ (t + 1)`, square integrable, with `E[ζ t | ℱ t] = 0`,
+under a finite measure. Then `E⟪ζ i, ζ j⟫ = 0` for `i ≠ j`. -/
+theorem pairwise_integral_inner_eq_zero_of_condExp_eq_zero [IsFiniteMeasure P]
+    (hζ : ∀ t, AEStronglyMeasurable[ℱ (t + 1)] (ζ t) P) (hζ2 : ∀ t, MemLp (ζ t) 2 P)
+    (hζ_mean : ∀ t, P[ζ t | ℱ t] =ᵐ[P] 0) :
+    Pairwise fun i j ↦ ∫ ω, ⟪ζ i ω, ζ j ω⟫ ∂P = 0 := by
+  have horth {i j : ℕ} (hij : i < j) : ∫ ω, ⟪ζ i ω, ζ j ω⟫ ∂P = 0 :=
+    integral_bilin_eq_zero_of_condExp_ae_eq_zero (innerSL ℝ) (ℱ.le j)
+      ((hζ i).mono (ℱ.mono hij)) ((hζ2 i).integrable_inner (hζ2 j))
+      ((hζ2 j).integrable one_le_two) (hζ_mean j)
+  intro i j hij
   rcases hij.lt_or_gt with h | h
   · exact horth h
-  · simpa only [mul_comm] using horth h
+  · simpa only [real_inner_comm] using horth h
+
+/-- **The second moment of a sum of martingale increments.** Let `ζ t`, with values in a real
+Hilbert space, be almost everywhere strongly measurable for `ℱ (t + 1)`, square integrable, with
+`E[ζ t | ℱ t] = 0`, under a finite measure. Then
+`E[‖∑ t < T, ζ t‖ ^ 2] = ∑ t < T, E[‖ζ t‖ ^ 2]`. -/
+theorem integral_norm_sq_sum_range_of_condExp_eq_zero [IsFiniteMeasure P]
+    (hζ : ∀ t, AEStronglyMeasurable[ℱ (t + 1)] (ζ t) P) (hζ2 : ∀ t, MemLp (ζ t) 2 P)
+    (hζ_mean : ∀ t, P[ζ t | ℱ t] =ᵐ[P] 0) (T : ℕ) :
+    ∫ ω, ‖∑ t ∈ range T, ζ t ω‖ ^ 2 ∂P = ∑ t ∈ range T, ∫ ω, ‖ζ t ω‖ ^ 2 ∂P :=
+  TauCeti.integral_norm_sum_sq_of_pairwise_integral_inner_eq_zero
+    (fun i _ j _ ↦ (hζ2 i).integrable_inner (hζ2 j))
+    ((pairwise_integral_inner_eq_zero_of_condExp_eq_zero hζ hζ2 hζ_mean).set_pairwise _)
+
+end Orthogonality
 
 /-- **The noise of a stochastic approximation converges.** Let `α t` be measurable for `ℱ t`,
 with `∑ t < T, α t ^ 2 ≤ C` almost surely for every `T`. Let `ξ t` be measurable for `ℱ (t + 1)`,
@@ -144,9 +165,12 @@ theorem ae_exists_tendsto_sum_mul_of_condExp_eq_zero [IsFiniteMeasure P] {α ξ 
     simp [ζ, h1, h2]
   -- the second moments of the martingale are bounded
   have hbdd (T : ℕ) : ∫⁻ ω, ‖S T ω‖ₑ ^ 2 ∂P ≤ K * (ENNReal.ofReal C * P Set.univ) := by
+    have hsq : ∫ ω, S T ω ^ 2 ∂P = ∑ t ∈ range T, ∫ ω, ζ t ω ^ 2 ∂P := by
+      simpa only [Real.norm_eq_abs, sq_abs] using integral_norm_sq_sum_range_of_condExp_eq_zero
+        (fun t ↦ (hζm t).aestronglyMeasurable) hζ2 hζ_mean T
     simp_rw [Real.enorm_sq_eq_ofReal_sq]
     rw [← ofReal_integral_eq_lintegral_ofReal (hS2 T).integrable_sq
-      (ae_of_all _ fun _ ↦ sq_nonneg _), integral_sq_sum_range_of_condExp_eq_zero hζm hζ2 hζ_mean,
+      (ae_of_all _ fun _ ↦ sq_nonneg _), hsq,
       ENNReal.ofReal_sum_of_nonneg fun t _ ↦ integral_nonneg fun _ ↦ sq_nonneg _]
     calc ∑ t ∈ range T, ENNReal.ofReal (∫ ω, ζ t ω ^ 2 ∂P)
         = ∑ t ∈ range T, ∫⁻ ω, ‖ζ t ω‖ₑ ^ 2 ∂P := by

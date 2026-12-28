@@ -13,13 +13,20 @@ public import Mathlib.Analysis.SpecialFunctions.Exp
 public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
+import LMLExplore.Analysis.SpecialFunctions.Integrals.Basic
+import LMLExplore.Analysis.SumIntegralComparisons
+import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
+import Mathlib.Analysis.SumIntegralComparisons
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
+import TauCeti.Analysis.Calculus.Taylor.Basic
 
 /-!
 # Sums of exponentials and quadratic bounds on the exponential
 
-The geometric sum `∑_{s ≥ 1} exp (-c s) = 1 / (exp c - 1)` is at most `1 / c` for `c > 0`. This is
+For `c > 0` and a real `x`, the sums of `exp (-c (x + j))` over `j < n` and over all `j ≥ 0` compare
+with the integrals of `exp (-c t)` over `[x, x + n]` and `(x, ∞)`. In particular, the geometric sum
+`∑_{s ≥ 1} exp (-c s) = 1 / (exp c - 1)` is at most `1 / c` for `c > 0`. This is
 the form in which the sums over the sample sizes of sub-Gaussian tail bounds `exp (-s ε² / (2 σ²))`
 are bounded, for example in the proof of [LS, Theorem 8.1]. Weighting the terms by `1 / s` gives
 the logarithmic series `∑_{s ≥ 1} exp (-c s) / s = -log (1 - exp (-c))`, at most
@@ -34,11 +41,11 @@ The sample sizes `s` at which a deviation bound gives nothing, because `(s + 1) 
 divergence `D > 0` and a confidence level `L ≥ 0`, number at most `L / D`. Together with the
 geometric sum above, this bounds the sums over the sample sizes in the proof of [LS, Lemma 10.8].
 
-The tail `∑_{s ≥ m} exp (-s d)` of the geometric series is `exp (-m d) / (1 - exp (-d))`, and a
-sequence `exp (-f n)` is summable as soon as `f n` grows faster than `log n`, for then
-`exp (-f n) ≤ 1 / n²` eventually. With `f n = c m n` for a number `m n` of samples, this sums
-tail bounds `exp (-c m n)` over a sequence of experiments whose sample sizes grow faster than
-logarithmically.
+The tail `∑_{s ≥ m} exp (-s d)` of the geometric series is `exp (-m d) / (1 - exp (-d))`, a
+formula that holds from any real number in place of `m`. A sequence `exp (-f n)` is summable as
+soon as `f n` grows faster than `log n`, for then `exp (-f n) ≤ 1 / n²` eventually. With
+`f n = c m n` for a number `m n` of samples, this sums tail bounds `exp (-c m n)` over a sequence
+of experiments whose sample sizes grow faster than logarithmically.
 
 Tau Ceti's second-order bound `exp x ≤ 1 + x + x ^ 2 / 2` for `x ≤ 0`
 (`Real.exp_le_one_add_add_sq_div_two_of_nonpos`) controls the growth of the potential of
@@ -66,9 +73,17 @@ compare the moment generating functions of two-point laws with sub-ψ bounds. So
 it writes the normalized compensated exponentials of the sub-Gaussian and two-sided sub-ψ nulls in
 a form continuous at the parameter `0`.
 
+At any order, Taylor's formula with Lagrange's remainder gives the sign of the difference between
+the exponential and its Taylor polynomial at `0`: for `t ≥ 0`, the partial sums of the series of
+`exp (-t)` are alternately below and above it.
+
 By the convexity of the exponential, a sum of exponentials is at least its number of terms times
 the exponential of the mean of the exponents. This spreads a bound on a sum of divergences
 `∑ i D i` across the terms of a sum of Bretagnolle–Huber bounds `∑ i exp (-D i)`.
+
+The absolute value of `x` is bounded by exponentials with any offset `y`,
+`|x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y`. This turns bounds on the exponential moments of a
+variable compensated by a random `y` into a bound on its mean absolute value.
 
 Mathlib bounds a finite product `∏ i ∈ s, (1 + f i)` of factors with `f ≥ 0` by
 `exp (∑ i ∈ s, f i)`; for summable `f` this gives the uniform bound `exp (∑' i, f i)`, which
@@ -76,6 +91,13 @@ bounds the running products `∏ k < n, (1 + a k)` of the Robbins–Siegmund the
 Conversely, a product `∏ i ∈ s, (1 - x i)` of factors with `x i ≤ 1` is at most
 `exp (-∑ i ∈ s, x i)`, and it is nonnegative. With `x i = η i (1 - γ)`, these bound the
 contraction factors of TD learning with learning rates `η i ∈ [0, 1]`.
+
+Mathlib's bound `(1 + 1 / n) ^ n ≤ e` also bounds the smaller powers `(1 + 1 / n) ^ m`, `m ≤ n`.
+These are the factors that a recursion over `n` steps with the factor `1 + 1 / n` accumulates.
+
+The numbers `exp (-c (n ε - b)₊ ^ 2 / n)`, for `c, ε > 0` and a real `b`, have a finite sum over
+`n`. They bound the probabilities that an average of `n` terms deviates by `ε`, when the sum of the
+terms has sub-Gaussian tails after an offset `b`.
 
 In `ℝ≥0∞`, the exponential of a finite sum is the product of the exponentials of its terms. This is
 the form in which products of exponential bets and of likelihood ratios are written.
@@ -86,6 +108,12 @@ the form in which products of exponential bets and of likelihood ratios are writ
 
 ## Main statements
 
+* `Real.sum_range_exp_neg_mul_add_natCast_le`,
+  `Real.sub_div_le_sum_range_exp_neg_mul_add_natCast`: for `c > 0` and a real `x`, the sum
+  `∑_{j < n} exp (-c (x + j))` is at least the integral `(exp (-c x) - exp (-c (x + n))) / c` of
+  `exp (-c t)` over `[x, x + n]`, and exceeds it by at most `exp (-c x) - exp (-c (x + n))`.
+* `Real.tsum_exp_neg_mul_add_natCast_le`, `Real.div_le_tsum_exp_neg_mul_add_natCast`: for `c > 0`
+  and a real `x`, `exp (-c x) / c ≤ ∑_{j ≥ 0} exp (-c (x + j)) ≤ exp (-c x) + exp (-c x) / c`.
 * `Real.sum_range_exp_neg_mul_le`: `∑_{s < m} exp (-c (s + 1)) ≤ 1 / c` for `c > 0`.
 * `Real.sum_range_exp_neg_mul_le_one_add`: `∑_{s < m} exp (-c s) ≤ 1 + 1 / c` for `c > 0`.
 * `Real.sum_range_exp_neg_mul_div_le`: `∑_{s < m} exp (-c (s + 1)) / (s + 1) ≤ log (1 + 1 / c)`
@@ -96,11 +124,12 @@ the form in which products of exponential bets and of likelihood ratios are writ
   `L ≥ 0`.
 * `Real.sum_range_ite_mul_le_exp_neg_mul_le`: `∑_{s < n} (1 if s D ≤ L, else exp (-c s))` is at
   most `1 + L / D + 1 / c` for `D, c > 0` and `L ≥ 0`.
-* `Real.hasSum_exp_neg_add_mul`: `∑_{k ≥ 0} exp (-(k + m) d) = exp (-m d) / (1 - exp (-d))` for
-  `d > 0`.
+* `Real.hasSum_exp_neg_add_mul`: `∑_{k ≥ 0} exp (-(k + x) d) = exp (-x d) / (1 - exp (-d))` for
+  `d > 0` and a real `x`.
 * `Real.exp_neg_mul_div_one_sub_exp_neg_nonneg`: the terms `exp (-x d) / (1 - exp (-d))` of these
   tail sums are nonnegative for `d ≥ 0`.
 * `Real.summable_exp_neg_of_tendsto_div_log`: `∑ n, exp (-f n) < ∞` if `f n / log n → ∞`.
+* `Real.summable_exp_neg_mul_sq_max_sub_div`: `∑ n, exp (-c (n ε - b)₊ ^ 2 / n) < ∞` for `c, ε > 0`.
 * `Real.exp_div_one_add_le_one_add`: `exp (x / (1 + l)) ≤ 1 + x` for `0 ≤ x ≤ 2 l`.
 * `Real.hasSum_pow_add_two_div_factorial`: `∑_j x ^ (j + 2) / (j + 2)! = exp x - 1 - x`.
 * `Real.exp_sub_one_sub_id_div_sq_nonneg`: `0 ≤ (exp x - 1 - x) / y ^ 2`.
@@ -111,15 +140,26 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.abs_exp_sub_one_sub_id_sub_sq_div_two_le`: `|exp x - 1 - x - x ^ 2 / 2| ≤ |x| ^ 3` for
   `|x| ≤ 1`.
 * `Real.exp_sub_one_le_mul_exp`: `exp x - 1 ≤ x exp x`.
+* `Real.abs_le_exp_sub_add_exp_neg_sub_div_two_add`:
+  `|x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y`.
+* `Real.log_mul_exp_neg_mul_le`: `log x * exp (-(c x)) ≤ exp (-1) / c` for `x ≥ 0` and `c > 0`.
 * `Real.one_sub_exp_neg_ne_zero`: `1 - exp (-a) ≠ 0` for `a ≠ 0`.
+* `Real.uniformContinuousOn_exp_Iic`: the exponential is uniformly continuous on `(-∞, a]`.
 * `Real.sq_mul_expSubOneSubDivSq`, `Real.one_sub_mul_expSubOneSubDivSq_neg_pos`,
   `Real.continuous_expSubOneSubDivSq`: the extended quotient `F = expSubOneSubDivSq` has
   `x ^ 2 F x = exp x - 1 - x` at every `x`, makes `1 - b F (-b)`, which is `(1 - exp (-b)) / b` for
   `b ≠ 0`, positive, and is continuous.
+* `Real.exists_exp_sub_sum_range_eq`: `exp x - ∑_{k < n} x ^ k / k! = exp ξ * x ^ n / n!` for some
+  `ξ` between `0` and `x`.
+* `Real.neg_one_pow_mul_exp_neg_sub_sum_range_nonneg`: for `t ≥ 0`, the partial sums of the series
+  of `exp (-t)` are alternately below and above `exp (-t)`.
 * `Real.cubic_le_exp`: `1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x`.
 * `Real.exp_mul_le_one_sub_add_mul_exp`: `exp (t x) ≤ 1 - x + x exp t` for `x ∈ [0, 1]`.
+* `Real.one_sub_add_mul_exp_pos`: `0 < 1 - p + p exp t` for `p ∈ [0, 1]`.
 * `Real.exp_mul_le_one_add_mul_add_mul_sq`: Bennett's bound
   `exp (l x) ≤ 1 + l x + (exp (l b) - 1 - l b) / b ^ 2 * x ^ 2` for `b > 0`, `l ≥ 0`, `x ≤ b`.
+* `Real.one_sub_add_mul_exp_le_exp_mul_add`: the moment generating function `1 - p + p exp t` of a
+  Bernoulli law of mean `p` is at most `exp (t p + (exp |t| - 1 - |t|) p (1 - p))`.
 * `Real.exists_pos_le_mul_sqrt_add_sub_mul_exp_sub_one_sub`: the closed-form inversion of the
   sub-gamma bound, `L ≤ t (√(2 v L) + b L / 3) - v (exp (t b) - 1 - t b) / b ^ 2` for some `t > 0`.
 * `Real.exists_nonneg_mul_sub_mul_exp_sub_one_sub_eq_mul_log`: Bennett's exponent,
@@ -128,6 +168,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.exp_neg_le_one_sub_add_sq`: `exp (-x) ≤ 1 - x + x ^ 2` for `x ≥ -1`.
 * `Real.exp_neg_le_factorial_div_pow`: `exp (-y) ≤ n! / y ^ n` for `y > 0`.
 * `Real.prod_one_add_le_exp_tsum`: `∏ i ∈ s, (1 + f i) ≤ exp (∑' i, f i)` for summable `f ≥ 0`.
+* `Real.one_add_inv_pow_le_exp_of_le`: `(1 + 1 / n) ^ m ≤ e` for `m ≤ n`.
 * `Real.prod_one_sub_le_exp_neg_sum`: `∏ i ∈ s, (1 - x i) ≤ exp (-∑ i ∈ s, x i)` for `x ≤ 1`
   on `s`.
 * `Real.prod_one_sub_mul_nonneg`: `0 ≤ ∏ i ∈ s, (1 - η i c)` for `η i, c ∈ [0, 1]`.
@@ -139,17 +180,24 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.tendsto_mul_sub_sq_div_two_atTop`: the exponent `t x - t ^ 2 / 2` of a sub-Gaussian
   exponential tends to `-∞` as `t → ∞`.
 * `ENNReal.ofReal_exp_sum`: `ofReal (exp (∑ i ∈ s, f i)) = ∏ i ∈ s, ofReal (exp (f i))`.
+* `ENNReal.tsum_ofReal_exp_neg_mul_natCast_le`: `∑_{n ≥ 0} exp (-c n) ≤ 1 + 1 / c` in `ℝ≥0∞`, for
+  `c > 0`.
 
 ## References
 
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020.
 * [BLM13] S. Boucheron, G. Lugosi and P. Massart, *Concentration Inequalities*, Oxford University
   Press, 2013.
+* `Real.neg_one_pow_mul_exp_neg_sub_sum_range_nonneg` is adapted from
+  `EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/TaylorBounds.lean` in
+  `RemyDegenne/evalues_research` at commit `6db2ef6`.
 * `Real.one_add_sq_div_two_le_cosh`, `Real.sum_inv_two_pow_mul_exp_mul_sum_sign` and
   `Real.tendsto_mul_sub_sq_div_two_atTop` are adapted from the Lean proof in
   `EValuesResearch/Results/SubGaussianCompleteClass.lean` and
   `EValuesResearch/Results/SubGaussianCompleteClassAux.lean` (commit `dd4072f`) of the paper
-  project `RemyDegenne/evalues_research`.
+  project `RemyDegenne/evalues_research`. The bounds on the sums of `exp (-c (x + j))` are adapted
+  from `EValuesResearch/ForLMLExplore/Analysis/SumIntegralComparisons.lean` (commit `6db2ef6`) of
+  the same project.
 -/
 
 public section
@@ -158,39 +206,70 @@ open Finset Filter
 
 namespace Real
 
+/-- For `c ≥ 0`, `t ↦ exp (-c t)` is antitone. -/
+private lemma antitone_exp_neg_mul {c : ℝ} (hc : 0 ≤ c) : Antitone fun t ↦ exp (-c * t) :=
+  fun _ _ h ↦ exp_le_exp.2 (mul_le_mul_of_nonpos_left h (neg_nonpos.2 hc))
+
+/-- The integral of `exp (-c t)` over `[x, y]`, for `c ≠ 0`. -/
+private lemma integral_exp_neg_mul {c : ℝ} (hc : c ≠ 0) (x y : ℝ) :
+    ∫ t in x..y, exp (-c * t) = (exp (-c * x) - exp (-c * y)) / c := by
+  rw [integral_exp_mul (neg_ne_zero.2 hc), div_neg, ← neg_div, neg_sub]
+
+/-- For `c > 0` and a real `x`, the sum `∑_{j < n} exp (-c (x + j))` is at most
+`exp (-c x) - exp (-c (x + n))` plus the integral `(exp (-c x) - exp (-c (x + n))) / c` of
+`exp (-c t)` over `[x, x + n]`. -/
+theorem sum_range_exp_neg_mul_add_natCast_le {c : ℝ} (hc : 0 < c) (x : ℝ) (n : ℕ) :
+    ∑ j ∈ range n, exp (-(c * (x + j))) ≤ exp (-(c * x)) - exp (-(c * (x + n))) +
+      (exp (-(c * x)) - exp (-(c * (x + n)))) / c := by
+  simp only [← neg_mul]
+  rw [← integral_exp_neg_mul hc.ne']
+  exact ((antitone_exp_neg_mul hc.le).antitoneOn _).sum_range_add_natCast_le
+
+/-- For `c > 0` and a real `x`, the sum `∑_{j < n} exp (-c (x + j))` is at least the integral
+`(exp (-c x) - exp (-c (x + n))) / c` of `exp (-c t)` over `[x, x + n]`. -/
+theorem sub_div_le_sum_range_exp_neg_mul_add_natCast {c : ℝ} (hc : 0 < c) (x : ℝ) (n : ℕ) :
+    (exp (-(c * x)) - exp (-(c * (x + n)))) / c ≤ ∑ j ∈ range n, exp (-(c * (x + j))) := by
+  simp only [← neg_mul]
+  rw [← integral_exp_neg_mul hc.ne']
+  exact ((antitone_exp_neg_mul hc.le).antitoneOn _).integral_le_sum
+
+/-- For `c > 0` and a real `x`, the sum `∑_{j ≥ 0} exp (-c (x + j))` is at most `exp (-c x)` plus
+the integral `exp (-c x) / c` of `exp (-c t)` over `(x, ∞)`. The exact value of the sum is
+`exp (-c x) / (1 - exp (-c))` (`Real.hasSum_exp_neg_add_mul`). -/
+theorem tsum_exp_neg_mul_add_natCast_le {c : ℝ} (hc : 0 < c) (x : ℝ) :
+    ∑' j : ℕ, exp (-(c * (x + j))) ≤ exp (-(c * x)) + exp (-(c * x)) / c := by
+  have h := ((antitone_exp_neg_mul hc.le).antitoneOn _).tsum_add_natCast_le
+    (integrableOn_exp_mul_Ioi (neg_lt_zero.2 hc) x)
+  rw [integral_exp_mul_Ioi (neg_lt_zero.2 hc), neg_div_neg_eq] at h
+  simpa only [neg_mul] using h
+
+/-- For `c > 0` and a real `x`, the sum `∑_{j ≥ 0} exp (-c (x + j))` is at least the integral
+`exp (-c x) / c` of `exp (-c t)` over `(x, ∞)`. -/
+theorem div_le_tsum_exp_neg_mul_add_natCast {c : ℝ} (hc : 0 < c) (x : ℝ) :
+    exp (-(c * x)) / c ≤ ∑' j : ℕ, exp (-(c * (x + j))) := by
+  have h := ((antitone_exp_neg_mul hc.le).antitoneOn (Set.Ici x)).integral_Ioi_le_tsum_add_natCast
+  rw [integral_exp_mul_Ioi (neg_lt_zero.2 hc), neg_div_neg_eq] at h
+  simpa only [neg_mul] using h
+
 /-- For `c > 0`, `∑_{s < m} exp (-c (s + 1)) ≤ 1 / c`, uniformly in `m`. -/
 theorem sum_range_exp_neg_mul_le {c : ℝ} (hc : 0 < c) (m : ℕ) :
     ∑ s ∈ range m, exp (-(c * (s + 1))) ≤ c⁻¹ := by
-  -- each term is at most `v s - v (s + 1)` for `v s = exp (-c s) / c`, since `1 + c ≤ exp c`
-  set v : ℕ → ℝ := fun s ↦ exp (-(c * s)) / c with hv
-  have h_le (s : ℕ) : exp (-(c * (s + 1))) ≤ v s - v (s + 1) := by
-    have h := add_one_le_exp c
-    simp only [hv, Nat.cast_add_one]
-    rw [← sub_div, le_div_iff₀ hc, show -(c * (s + 1)) = -(c * s) + -c by ring, exp_add]
-    have h1 : exp (-c) * (c + 1) ≤ 1 := by
-      calc exp (-c) * (c + 1)
-      _ ≤ exp (-c) * exp c := by gcongr
-      _ = 1 := by rw [← exp_add, neg_add_cancel, exp_zero]
-    nlinarith [mul_le_mul_of_nonneg_left h1 (exp_pos (-(c * s))).le]
-  calc ∑ s ∈ range m, exp (-(c * (s + 1)))
-  _ ≤ ∑ s ∈ range m, (v s - v (s + 1)) := sum_le_sum fun s _ ↦ h_le s
-  _ = v 0 - v m := sum_range_sub' v m
-  _ ≤ c⁻¹ := by
-    have : 0 ≤ v m := by positivity
-    simp only [hv, CharP.cast_eq_zero, mul_zero, neg_zero, exp_zero, one_div] at this ⊢
-    linarith
+  have h := ((antitone_exp_neg_mul hc.le).antitoneOn (Set.Icc 0 (0 + m))).sum_le_integral
+  rw [integral_exp_neg_mul hc.ne'] at h
+  simp only [zero_add, neg_mul, Nat.cast_add_one, mul_zero, exp_zero] at h
+  refine h.trans ?_
+  rw [inv_eq_one_div]
+  gcongr
+  linarith [exp_pos (-(c * m))]
 
 /-- For `c > 0`, `∑_{s < m} exp (-c s) ≤ 1 + 1 / c`, uniformly in `m`. -/
 theorem sum_range_exp_neg_mul_le_one_add {c : ℝ} (hc : 0 < c) (m : ℕ) :
     ∑ s ∈ range m, exp (-(c * s)) ≤ 1 + c⁻¹ := by
-  -- the term of `s = 0` is `1`, and the others are bounded by `sum_range_exp_neg_mul_le`
-  calc ∑ s ∈ range m, exp (-(c * s))
-  _ ≤ ∑ s ∈ range (m + 1), exp (-(c * s)) :=
-    sum_le_sum_of_subset_of_nonneg (range_subset_range.2 m.le_succ) fun _ _ _ ↦ (exp_pos _).le
-  _ = ∑ s ∈ range m, exp (-(c * (s + 1))) + 1 := by
-    rw [sum_range_succ']
-    simp
-  _ ≤ 1 + c⁻¹ := by linarith [sum_range_exp_neg_mul_le hc m]
+  have h := sum_range_exp_neg_mul_add_natCast_le hc 0 m
+  simp only [zero_add, mul_zero, neg_zero, exp_zero] at h
+  refine h.trans ?_
+  rw [inv_eq_one_div]
+  gcongr <;> linarith [exp_pos (-(c * m))]
 
 /-- For `c > 0`, `∑_{s < m} exp (-c (s + 1)) / (s + 1) ≤ log (1 + 1 / c)`, uniformly in `m`: the
 series is the logarithmic series `-log (1 - exp (-c))`, and `1 - exp (-c) ≥ c / (1 + c)`. -/
@@ -291,11 +370,12 @@ theorem sum_range_ite_mul_le_exp_neg_mul_le {D L c : ℝ} (hD : 0 < D) (hL : 0 �
     · exact sum_range_exp_neg_mul_le hc k
   _ = 1 + L / D + c⁻¹ := by ring
 
-/-- The tail `∑_{s ≥ m} exp (-s d)` of a geometric series: for `d > 0`,
-`∑_{k ≥ 0} exp (-(k + m) d) = exp (-m d) / (1 - exp (-d))`. -/
-theorem hasSum_exp_neg_add_mul {d : ℝ} (hd : 0 < d) (m : ℕ) :
-    HasSum (fun k : ℕ ↦ exp (-((k + m) * d))) (exp (-(m * d)) / (1 - exp (-d))) := by
-  have h_eq (k : ℕ) : exp (-((k + m) * d)) = exp (-(m * d)) * exp (-d) ^ k := by
+/-- The geometric series of ratio `exp (-d)` from a real `x`: for `d > 0`,
+`∑_{k ≥ 0} exp (-(k + x) d) = exp (-x d) / (1 - exp (-d))`. For `x = m` a natural number, it is the
+tail `∑_{s ≥ m} exp (-s d)`. -/
+theorem hasSum_exp_neg_add_mul {d : ℝ} (hd : 0 < d) (x : ℝ) :
+    HasSum (fun k : ℕ ↦ exp (-((k + x) * d))) (exp (-(x * d)) / (1 - exp (-d))) := by
+  have h_eq (k : ℕ) : exp (-((k + x) * d)) = exp (-(x * d)) * exp (-d) ^ k := by
     rw [← exp_natCast_mul, ← exp_add]
     ring_nf
   simp_rw [h_eq, div_eq_mul_inv]
@@ -319,6 +399,27 @@ theorem summable_exp_neg_of_tendsto_div_log {f : ℕ → ℝ}
   rw [norm_of_nonneg (exp_pos _).le, one_div, ← exp_log (zero_lt_one.trans hn1), ← exp_natCast_mul,
     ← exp_neg, Nat.cast_ofNat]
   exact exp_le_exp.2 (neg_le_neg hn)
+
+/-- For `c, ε > 0` and any real `b`, the terms `exp (-c (n ε - b)₊ ^ 2 / n)` are summable. Such
+terms bound the probabilities that the average of `n` terms deviates by `ε`, when their sum has
+sub-Gaussian tails after an offset `b`. -/
+theorem summable_exp_neg_mul_sq_max_sub_div (b : ℝ) {c ε : ℝ} (hc : 0 < c) (hε : 0 < ε) :
+    Summable fun n : ℕ ↦ exp (-c * max (n * ε - b) 0 ^ 2 / n) := by
+  -- for `n ≠ 0`, the terms are at most `exp (2 c ε b) * exp (-c ε ^ 2) ^ n`
+  have hr : exp (-(c * ε ^ 2)) < 1 := exp_lt_one_iff.2 (neg_lt_zero.2 (by positivity))
+  refine .of_norm_bounded_eventually_nat
+    ((summable_geometric_of_lt_one (exp_pos _).le hr).mul_left (exp (2 * c * ε * b))) ?_
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
+  rw [norm_of_nonneg (exp_pos _).le, ← exp_natCast_mul, ← exp_add, exp_le_exp]
+  refine (div_le_iff₀ hn').2 ?_
+  have key : n * ε * (n * ε - 2 * b) ≤ max (n * ε - b) 0 ^ 2 := by
+    rcases le_total (n * ε - b) 0 with h | h
+    · rw [max_eq_right h]
+      nlinarith [mul_pos hn' hε]
+    · rw [max_eq_left h]
+      nlinarith [sq_nonneg b]
+  linarith [mul_le_mul_of_nonneg_left key hc.le]
 
 /-- For `0 ≤ x ≤ 2 l`, `exp (x / (1 + l)) ≤ 1 + x` [LS, Lemma 12.5]. -/
 theorem exp_div_one_add_le_one_add {x l : ℝ} (hx : 0 ≤ x) (hxl : x ≤ 2 * l) :
@@ -389,9 +490,32 @@ theorem abs_exp_sub_one_sub_id_sub_sq_div_two_le {x : ℝ} (hx : |x| ≤ 1) :
 theorem exp_sub_one_le_mul_exp (x : ℝ) : exp x - 1 ≤ x * exp x := by
   nlinarith [add_one_le_exp (-x), exp_pos x, show exp (-x) * exp x = 1 by rw [← exp_add]; simp]
 
+/-- The absolute value `|x|` is at most `y` plus the mean of `exp (x - y)` and `exp (-x - y)`, for
+all real `x` and `y`. -/
+theorem abs_le_exp_sub_add_exp_neg_sub_div_two_add (x y : ℝ) :
+    |x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y := by
+  have h1 := two_mul_le_exp (x := x - y)
+  have h2 := two_mul_le_exp (x := -x - y)
+  exact abs_le'.2 ⟨by linarith [exp_pos (-x - y)], by linarith [exp_pos (x - y)]⟩
+
+/-- For `x ≥ 0` and `c > 0`, `log x * exp (-(c * x)) ≤ exp (-1) / c`. -/
+theorem log_mul_exp_neg_mul_le {x c : ℝ} (hx : 0 ≤ x) (hc : 0 < c) :
+    log x * exp (-(c * x)) ≤ exp (-1) / c := by
+  calc log x * exp (-(c * x))
+  _ ≤ x * exp (-(c * x)) := by gcongr; exact log_le_self hx
+  _ = c * x * exp (-(c * x)) / c := by field_simp
+  _ ≤ exp (-1) / c := by gcongr; exact mul_exp_neg_le_exp_neg_one _
+
 /-- `1 - exp (-a) ≠ 0` for `a ≠ 0`. -/
 theorem one_sub_exp_neg_ne_zero {a : ℝ} (ha : a ≠ 0) : 1 - exp (-a) ≠ 0 :=
   sub_ne_zero.2 fun h ↦ ha (neg_eq_zero.1 ((exp_eq_one_iff _).1 h.symm))
+
+/-- The exponential is uniformly continuous on `(-∞, a]`. It is the real counterpart of Mathlib's
+`UniformContinuousOn.cexp`. -/
+theorem uniformContinuousOn_exp_Iic (a : ℝ) : UniformContinuousOn exp (Set.Iic a) :=
+  Complex.uniformContinuous_re.comp_uniformContinuousOn <|
+    (UniformContinuousOn.cexp a).comp
+      Complex.isometry_ofReal.uniformContinuous.uniformContinuousOn fun x hx ↦ by simpa using hx
 
 /-- The quotient `(exp x - 1 - x) / x ^ 2`, extended by its limit `1 / 2` at `0`. It writes the
 normalized compensated exponentials of the sub-ψ nulls in a form continuous at the parameter `0`. -/
@@ -450,28 +574,41 @@ theorem continuous_expSubOneSubDivSq : Continuous expSubOneSubDivSq := by
     exact ((continuous_exp.sub continuous_const).sub continuous_id).continuousAt.div
       (continuous_pow 2).continuousAt (pow_ne_zero 2 hx)
 
+/-- **Taylor's formula for the exponential**, with Lagrange's remainder: for every real `x` and
+every number `n` of terms, `exp x - ∑_{k < n} x ^ k / k! = exp ξ * x ^ n / n!` for some `ξ` between
+`0` and `x`. -/
+theorem exists_exp_sub_sum_range_eq (x : ℝ) (n : ℕ) :
+    ∃ ξ ∈ Set.uIcc 0 x, exp x - ∑ k ∈ range n, x ^ k / k.factorial =
+      exp ξ * x ^ n / n.factorial := by
+  rcases eq_or_ne x 0 with rfl | hx
+  · refine ⟨0, Set.left_mem_uIcc, ?_⟩
+    rcases n with _ | n
+    · simp
+    · simp [sum_range_succ']
+  rcases n with _ | n
+  · exact ⟨x, Set.right_mem_uIcc, by simp⟩
+  obtain ⟨ξ, hξ, h⟩ := taylor_mean_remainder_lagrange_iteratedDeriv (f := exp) (n := n) hx.symm
+    contDiff_exp.contDiffOn
+  refine ⟨ξ, Set.uIoo_subset_uIcc_self hξ, ?_⟩
+  rw [TauCeti.taylorWithinEval_uIcc_eq_univ hx.symm contDiff_exp.contDiffAt] at h
+  simpa [taylor_within_apply, iteratedDeriv_eq_iterate, div_eq_inv_mul] using h
+
+/-- **The partial sums of the series of `exp (-t)` are alternately below and above `exp (-t)`**:
+for `t ≥ 0`, the sum of the first `n` terms is at most `exp (-t)` if `n` is even, and at least
+`exp (-t)` if `n` is odd. For `t < 0` all the terms are positive, and every partial sum is below. -/
+theorem neg_one_pow_mul_exp_neg_sub_sum_range_nonneg (n : ℕ) {t : ℝ} (ht : 0 ≤ t) :
+    0 ≤ (-1) ^ n * (exp (-t) - ∑ k ∈ range n, (-t) ^ k / k.factorial) := by
+  obtain ⟨ξ, -, h⟩ := exists_exp_sub_sum_range_eq (-t) n
+  rw [h, mul_div_assoc', mul_left_comm, ← mul_pow, neg_one_mul, neg_neg]
+  positivity
+
 /-- The exponential lies above its Taylor polynomial of degree `3` at `0`:
 `1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x` for every real `x`. -/
 theorem cubic_le_exp (x : ℝ) : 1 + x + x ^ 2 / 2 + x ^ 3 / 6 ≤ exp x := by
-  rcases le_total 0 x with hx | hx
-  · have h := sum_le_exp_of_nonneg hx 4
-    norm_num [Finset.sum_range_succ, Nat.factorial] at h
-    linarith
-  -- on `(-∞, 0]`, the difference has the nonpositive derivative `exp y - (1 + y + y ^ 2 / 2)`
-  have hanti : AntitoneOn (fun y ↦ exp y - (1 + y + y ^ 2 / 2 + y ^ 3 / 6)) (Set.Iic 0) := by
-    refine antitoneOn_of_hasDerivWithinAt_nonpos (convex_Iic 0) (by fun_prop)
-      (f' := fun y ↦ exp y - (1 + y + y ^ 2 / 2)) (fun y _ ↦ ?_) fun y hy ↦ ?_
-    · have h := ((hasDerivAt_exp y).sub ((((hasDerivAt_id y).const_add 1).add
-        ((hasDerivAt_pow 2 y).div_const 2)).add ((hasDerivAt_pow 3 y).div_const 6)))
-      convert h.hasDerivWithinAt using 1
-      · ext z
-        simp only [Pi.sub_apply, Pi.add_apply, id]
-      · norm_num
-        ring
-    · rw [interior_Iic] at hy
-      linarith [exp_le_one_add_add_sq_div_two_of_nonpos (Set.mem_Iio.1 hy).le]
-  have h := hanti (Set.mem_Iic.2 hx) (Set.mem_Iic.2 le_rfl) hx
-  norm_num at h
+  obtain ⟨ξ, -, h⟩ := exists_exp_sub_sum_range_eq x 4
+  have h0 : 0 ≤ exp ξ * x ^ 4 / Nat.factorial 4 := by positivity
+  rw [← h] at h0
+  norm_num [sum_range_succ, Nat.factorial] at h0
   linarith
 
 /-- **Inversion of the sub-gamma bound**, Chernoff's choice of parameter in Bernstein's
@@ -535,6 +672,12 @@ theorem exp_mul_le_one_sub_add_mul_exp {x : ℝ} (hx : x ∈ Set.Icc 0 1) (t : �
   simpa using convexOn_exp.2 (Set.mem_univ 0) (Set.mem_univ t) (sub_nonneg.2 hx.2) hx.1
     (sub_add_cancel 1 x)
 
+/-- For `p ∈ [0, 1]` and every `t`, the moment generating function `1 - p + p exp t` of a Bernoulli
+law of mean `p` is positive. -/
+theorem one_sub_add_mul_exp_pos {p : ℝ} (hp : p ∈ Set.Icc 0 1) (t : ℝ) :
+    0 < 1 - p + p * exp t :=
+  (exp_pos _).trans_le (exp_mul_le_one_sub_add_mul_exp hp t)
+
 /-- **Bennett's bound on the exponential.** For `b > 0`, `l ≥ 0` and `x ≤ b`,
 `exp (l x) ≤ 1 + l x + ψ x ^ 2` with `ψ = (exp (l b) - 1 - l b) / b ^ 2`. -/
 theorem exp_mul_le_one_add_mul_add_mul_sq {b l x : ℝ} (hb : 0 < b) (hl : 0 ≤ l) (hx : x ≤ b) :
@@ -561,6 +704,48 @@ theorem exp_mul_le_one_add_mul_add_mul_sq {b l x : ℝ} (hb : 0 < b) (hl : 0 ≤
     have h' : exp (l * x) - 1 - l * x = (exp (l * x) - 1 - l * x) / (l * x) ^ 2 * (l * x) ^ 2 :=
       (div_mul_cancel₀ _ (pow_ne_zero 2 hu.ne')).symm
     nlinarith [sq_nonneg (l * x)]
+
+/-- **Bennett's bound for a Bernoulli law.** For `p ∈ [0, 1]` and every `t`, the moment generating
+function `1 - p + p exp t` of a Bernoulli law of mean `p` is at most
+`exp (t p + (exp |t| - 1 - |t|) p (1 - p))`, where `p (1 - p)` is its variance. -/
+theorem one_sub_add_mul_exp_le_exp_mul_add {p : ℝ} (hp : p ∈ Set.Icc 0 1) (t : ℝ) :
+    1 - p + p * exp t ≤ exp (t * p + (exp |t| - 1 - |t|) * (p * (1 - p))) := by
+  -- for `u ≥ 0`, Bennett's bound at the two values `1 - q` and `-q` of a centred Bernoulli variable
+  have key {u q : ℝ} (hu : 0 ≤ u) (hq : q ∈ Set.Icc 0 1) :
+      1 - q + q * exp u ≤ exp (u * q + (exp u - 1 - u) * (q * (1 - q))) := by
+    have h₁ := mul_le_mul_of_nonneg_left (exp_mul_le_one_add_mul_add_mul_sq one_pos hu
+      (sub_le_self 1 hq.1)) hq.1
+    have h₀ := mul_le_mul_of_nonneg_left (exp_mul_le_one_add_mul_add_mul_sq one_pos hu
+      (show -q ≤ 1 by linarith [hq.1])) (sub_nonneg.2 hq.2)
+    simp only [mul_one, one_pow, div_one] at h₁ h₀
+    calc 1 - q + q * exp u
+      _ = exp (u * q) * (q * exp (u * (1 - q)) + (1 - q) * exp (u * -q)) := by
+        have h₂ : exp (u * q) * exp (u * (1 - q)) = exp u := by
+          rw [← exp_add]
+          congr 1
+          ring
+        have h₃ : exp (u * q) * exp (u * -q) = 1 := by
+          rw [← exp_add, mul_neg, add_neg_cancel, exp_zero]
+        linear_combination -q * h₂ - (1 - q) * h₃
+      _ ≤ exp (u * q) * exp ((exp u - 1 - u) * (q * (1 - q))) := by
+        refine mul_le_mul_of_nonneg_left (le_trans ?_ (add_one_le_exp _)) (exp_pos _).le
+        linarith
+      _ = _ := (exp_add _ _).symm
+  rcases le_total 0 t with ht | ht
+  · simpa only [abs_of_nonneg ht] using key ht hp
+  · -- for `t ≤ 0`, exchange the two values: `1 - Z` is a Bernoulli variable of mean `1 - p`
+    have h := mul_le_mul_of_nonneg_left (key (neg_nonneg.2 ht)
+      (q := 1 - p) ⟨sub_nonneg.2 hp.2, sub_le_self 1 hp.1⟩) (exp_pos t).le
+    rw [abs_of_nonpos ht]
+    calc 1 - p + p * exp t
+      _ = exp t * (1 - (1 - p) + (1 - p) * exp (-t)) := by
+        rw [mul_add, mul_left_comm, ← exp_add, add_neg_cancel, exp_zero]
+        ring
+      _ ≤ _ := h
+      _ = _ := by
+        rw [← exp_add]
+        congr 1
+        ring
 
 /-- For `x ≥ -1`, `exp (-x) ≤ 1 - x + x ^ 2`: Bennett's bound `exp u ≤ 1 + u + (e - 2) u ^ 2` for
 `u ≤ 1`, with `e - 2 ≤ 1`. -/
@@ -596,6 +781,10 @@ theorem card_mul_exp_sum_div_card_le_sum_exp {ι : Type*} (s : Finset ι) (x : �
 theorem prod_one_add_le_exp_tsum {ι : Type*} (s : Finset ι) {f : ι → ℝ} (hf : ∀ i, 0 ≤ f i)
     (hs : Summable f) : ∏ i ∈ s, (1 + f i) ≤ exp (∑' i, f i) :=
   (prod_one_add_le_exp_sum s hf).trans (exp_le_exp.2 (hs.sum_le_tsum s fun i _ ↦ hf i))
+
+/-- The powers of `1 + 1 / n` up to the exponent `n` are at most `e`. -/
+lemma one_add_inv_pow_le_exp_of_le {m n : ℕ} (hmn : m ≤ n) : (1 + (n : ℝ)⁻¹) ^ m ≤ exp 1 :=
+  (pow_le_pow_right₀ (by simp) hmn).trans one_add_inv_pow_le_exp
 
 /-- A product of factors `1 - x i` with `x i ≤ 1` is at most `exp (-∑ i ∈ s, x i)`. -/
 theorem prod_one_sub_le_exp_neg_sum {ι : Type*} {s : Finset ι} {x : ι → ℝ}
@@ -661,5 +850,12 @@ exponentials of the terms. -/
 theorem ofReal_exp_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ) :
     ENNReal.ofReal (Real.exp (∑ i ∈ s, f i)) = ∏ i ∈ s, ENNReal.ofReal (Real.exp (f i)) := by
   rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun i _ ↦ (Real.exp_pos (f i)).le]
+
+/-- For `c > 0`, `∑_{n ≥ 0} exp (-c n) ≤ 1 + 1 / c`, as extended nonnegative reals. -/
+theorem tsum_ofReal_exp_neg_mul_natCast_le {c : ℝ} (hc : 0 < c) :
+    ∑' n : ℕ, ENNReal.ofReal (Real.exp (-(c * n))) ≤ ENNReal.ofReal (1 + c⁻¹) := by
+  refine tsum_le_of_sum_range_le fun n ↦ ?_
+  rw [← ofReal_sum_of_nonneg fun _ _ ↦ (Real.exp_pos _).le]
+  exact ofReal_le_ofReal (Real.sum_range_exp_neg_mul_le_one_add hc n)
 
 end ENNReal

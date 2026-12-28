@@ -10,6 +10,7 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.PowerOne.FiniteBlock
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Minimax
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 
 /-!
 # Power one against one alternative
@@ -91,11 +92,7 @@ theorem exists_isLevelStoppingTime_ae_lt_top_bipolarRate_tfae
   have hS₁' : ∀ P ∈ S₁, P univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
   -- the conditions of `exists_isLevelStoppingTime_ae_lt_top_tfae` for the class `{Q}`
   have h := exists_isLevelStoppingTime_ae_lt_top_tfae hS₁ {Q}
-  have hQ {p : Measure 𝓧 → Prop} :
-      (∀ (Q' : Measure 𝓧) [IsProbabilityMeasure Q'], Q' ∈ ({Q} : Set (Measure 𝓧)) → p Q') ↔
-        p Q :=
-    ⟨fun hp ↦ hp Q (mem_singleton Q), fun hp Q' _ hQ' ↦ by rwa [mem_singleton_iff.1 hQ']⟩
-  simp only [hQ] at h
+  simp only [forall_isProbabilityMeasure_mem_singleton] at h
   tfae_have 1 ↔ 2 := h.out 2 1
   tfae_have 2 → 3 := fun hpow ↦ by
     -- an event of `k` observations that is more likely under `Q ^ k` than under the null

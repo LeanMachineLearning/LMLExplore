@@ -9,14 +9,19 @@ public import Mathlib.Analysis.Normed.Group.Real
 import Mathlib.Data.Finset.Order
 import Mathlib.Order.Zorn
 import Mathlib.Topology.Algebra.Order.Group
+import Mathlib.Topology.Order.Compact
 import Mathlib.Topology.UniformSpace.Compact
 
 /-!
-# Maximal elements of compact sets, and functions dominated by a continuous family
+# Compact sets in ordered spaces: maximal elements, infima, domination by a continuous family
 
 In a preordered space whose intervals `Ici a` are closed, such as a product of copies of `ℝ`, every
 element of a compact set is below an element that is maximal in the set: by Zorn's lemma, as the
 sets of the elements above the members of a chain have the finite intersection property.
+
+The infimum over a compact set of a function jointly continuous in a parameter and the variable is
+continuous in the parameter. Mathlib has this for parameters in the whole space
+(`IsCompact.continuous_sInf`); here the parameter ranges over a set.
 
 Let `Φ : T → ι → ℝ` be a family of real functions on `ι`, continuous for the product topology. The
 set of the functions `v` with `v ≤ Φ t` for some `t` is closed as soon as, for a finite set `s` of
@@ -28,6 +33,8 @@ subset of a product with a compact factor.
 
 * `IsCompact.exists_le_maximal`: every element of a compact set is below a maximal element of the
   set.
+* `IsCompact.continuousOn_sInf`: continuity on a set `s` of `x ↦ inf_{y ∈ K} f x y`, for `K` compact
+  and `f` continuous on `s ×ˢ K`.
 * `LMLExplore.isClosed_setOf_exists_le`: the closedness criterion above.
 
 ## References
@@ -55,6 +62,20 @@ theorem IsCompact.exists_le_maximal {α : Type*} [TopologicalSpace α] [Preorder
       obtain ⟨z, hz⟩ := (directedOn_iff_directed.1 hc.directedOn).finset_le u
       exact ⟨z, hcs z.property, mem_iInter₂.2 fun i hi ↦ hz i hi⟩
   exact ⟨ub, hub, fun z hz ↦ mem_iInter.1 hle ⟨z, hz⟩⟩
+
+/-- The infimum `x ↦ inf_{y ∈ K} f x y` over a compact set `K` of a function `f` jointly continuous
+on `s ×ˢ K` is continuous on `s`. This is Mathlib's `IsCompact.continuous_sInf` within a set. -/
+theorem IsCompact.continuousOn_sInf {α β γ : Type*} [ConditionallyCompleteLinearOrder α]
+    [TopologicalSpace α] [OrderTopology α] [TopologicalSpace β] [TopologicalSpace γ]
+    {f : γ → β → α} {K : Set β} {s : Set γ} (hK : IsCompact K) (hf : ContinuousOn ↿f (s ×ˢ K)) :
+    ContinuousOn (fun x ↦ sInf (f x '' K)) s := by
+  have : CompactSpace K := isCompact_iff_compactSpace.1 hK
+  have hf' : Continuous ↿fun (x : s) (y : K) ↦ f x y :=
+    hf.comp_continuous (f := fun p : s × K ↦ ((p.1 : γ), (p.2 : β))) (by fun_prop)
+      fun p ↦ ⟨p.1.property, p.2.property⟩
+  rw [continuousOn_iff_continuous_domRestrict]
+  convert IsCompact.continuous_sInf (K := (univ : Set K)) isCompact_univ hf' using 2 with x
+  rw [Set.domRestrict_apply, image_univ, image_eq_range]
 
 namespace LMLExplore
 

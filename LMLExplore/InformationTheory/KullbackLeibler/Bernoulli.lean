@@ -75,6 +75,7 @@ smallest `q ∈ [0, p]` with `d(p, q) ≤ c`; together they are the confidence b
   inequality `2 (p - q)² ≤ d(p, q)` for `p, q ∈ [0, 1]`.
 * `LMLExplore.klBer_le_ofReal_sq_sub_div`, `LMLExplore.klBerReal_le_sq_sub_div`: the reverse
   bound `d(p, q) ≤ (p - q)² / (q (1 - q))` for `p ∈ [0, 1]` and `q ∈ (0, 1)`.
+  `LMLExplore.klBer_one_div_two_one_div_two_add_le` is the case `p = 1 / 2`, `q = 1 / 2 + x`.
 * `LMLExplore.klBerReal_one_div_two_add_le`: the reverse bound near `1 / 2`,
   `d(1 / 2 + x, 1 / 2) ≤ 2 x² + 8 x⁴ / 3` for `8 x² ≤ 1`, matching Pinsker's inequality to second
   order.
@@ -391,6 +392,13 @@ theorem klBer_le_ofReal_sq_sub_div (hp : p ∈ Set.Icc 0 1) (hq : q ∈ Set.Ioo 
     klBer p q ≤ ENNReal.ofReal ((p - q) ^ 2 / (q * (1 - q))) := by
   rw [klBer_eq_ofReal_klBerReal hp (Set.Ioo_subset_Icc_self hq) (klBer_ne_top hq)]
   exact ENNReal.ofReal_le_ofReal (klBerReal_le_sq_sub_div hp hq)
+
+/-- For `-1 / 2 < x < 1 / 2`, `d(1 / 2, 1 / 2 + x) ≤ x² / ((1 / 2 + x) (1 / 2 - x))`. -/
+theorem klBer_one_div_two_one_div_two_add_le {x : ℝ} (hx : x ∈ Set.Ioo (-(1 / 2)) (1 / 2)) :
+    klBer (1 / 2) (1 / 2 + x) ≤ ENNReal.ofReal (x ^ 2 / ((1 / 2 + x) * (1 / 2 - x))) := by
+  refine (klBer_le_ofReal_sq_sub_div (by norm_num)
+    ⟨by linarith [hx.1], by linarith [hx.2]⟩).trans_eq ?_
+  congr 2 <;> ring
 
 section NearOneHalf
 

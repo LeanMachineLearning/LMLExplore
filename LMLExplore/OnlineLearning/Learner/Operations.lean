@@ -31,6 +31,12 @@ defines these operations on `OnlineLearner`, computes their runs, and transfers 
   the regrets of the coordinates (`regret_run_pi`, `HasRegretBound.pi`): this is how AdaGrad
   [Ora, Section 4.2.4] and coordinatewise coin betting [Ora, Section 13.3] are built from
   one-dimensional learners.
+* `OnlineLearner.piFinsupp A` is the same product for a family of learners indexed by any type and
+  finitely supported feedback `g : ι →₀ G` (`run_piFinsupp`). For losses of the coordinates that
+  vanish for the zero feedback, only the learners of the coordinates with some nonzero feedback
+  contribute to its regret (`regret_run_piFinsupp`, `regret_run_piFinsupp_le`): this is how
+  prediction with infinitely many sleeping experts [Ora, Remark 13.16] is built from
+  one-dimensional learners.
 * `OnlineLearner.sum A`, for a finite family of learners receiving the same feedback, plays the sum
   of their plays (`run_sum`). For linear losses, its regret against `∑ i, v i` is the sum of the
   regrets of the learners `A i` against `v i` (`regret_run_sum`, `regret_run_sum_le`)
@@ -61,6 +67,8 @@ defines these operations on `OnlineLearner`, computes their runs, and transfers 
 * `LMLExplore.OnlineLearning.OnlineLearner.restart A s`: `A` restarted at round `s`.
 * `LMLExplore.OnlineLearning.OnlineLearner.pi A`: the coordinatewise product of a family of
   learners.
+* `LMLExplore.OnlineLearning.OnlineLearner.piFinsupp A`: the coordinatewise product of a family of
+  learners, possibly infinite, for finitely supported feedback.
 * `LMLExplore.OnlineLearning.OnlineLearner.sum A`: the sum of the plays of a finite family of
   learners.
 * `LMLExplore.OnlineLearning.OnlineLearner.map A f`: the images by `f` of the plays of `A`.
@@ -76,6 +84,8 @@ defines these operations on `OnlineLearner`, computes their runs, and transfers 
 * `OnlineLearner.intervalRegret_run_restart`: the regret of a learner restarted at round `s` on the
   rounds `[s, s + τ)` is the regret after `τ` rounds of the learner on the shifted feedback.
 * `OnlineLearner.HasRegretBound.pi`: the regret guarantee of a coordinatewise product.
+* `OnlineLearner.regret_run_piFinsupp_le`: the regret guarantee of a coordinatewise product for
+  finitely supported feedback.
 * `OnlineLearner.regret_run_sum_le`: the regret of a sum of learners is at most the sum of their
   regret bounds, for every decomposition of the comparator.
 * `OnlineLearner.HasRegretBound.map_add_left`: the regret guarantee of a translated learner.
@@ -230,6 +240,66 @@ theorem HasRegretBound.pi (hA : ∀ i, (A i).HasRegretBound (L i) (adm i) (U i) 
     (hA i).regret_le (fun t ht ↦ hg t ht i) (Set.mem_univ_pi.mp hu i)
 
 end Pi
+
+section PiFinsupp
+
+variable {ι : Type*} {X : ι → Type*} [Zero G]
+
+/-- The **coordinatewise product** of a family of learners `A i`, possibly infinite, for finitely
+supported feedback: it plays the family of the plays of the learners, and feeds the coordinate `g i`
+of each feedback `g : ι →₀ G` to `A i`. -/
+def piFinsupp (A : ∀ i, OnlineLearner C G (X i)) : OnlineLearner C (ι →₀ G) (∀ i, X i) where
+  play t h c i := (A i).play t (fun s ↦ ((h s).1, (h s).2 i)) c
+
+variable (A : ∀ i, OnlineLearner C G (X i))
+
+/-- The play of the coordinatewise product is the family of the plays of the learners from the
+coordinates of the history. -/
+@[simp]
+lemma play_piFinsupp (t : ℕ) (h : Fin t → C × (ι →₀ G)) (c : C) (i : ι) :
+    (piFinsupp A).play t h c i = (A i).play t (fun s ↦ ((h s).1, (h s).2 i)) c := (rfl)
+
+/-- The plays of the coordinatewise product are the plays of the learners against the coordinates
+of the feedback. -/
+@[simp]
+lemma run_piFinsupp (c : ℕ → C) (g : ℕ → ι →₀ G) (t : ℕ) (i : ι) :
+    (piFinsupp A).run c g t i = (A i).run c (fun s ↦ g s i) t := by
+  rw [run_def, run_def, play_piFinsupp]
+
+/-- **Regret of a coordinatewise product for finitely supported feedback.** For losses that are
+sums `∑ i ∈ g.support, L i (g i) (x i)` of losses of the coordinates that vanish for the zero
+feedback, the regret of the coordinatewise product against `u` is the sum of the regrets of the
+learners `A i` against `u i`, over any finite set containing the supports of the feedback. -/
+lemma regret_run_piFinsupp {L : ∀ i, G → X i → ℝ} (hL : ∀ i x, L i 0 x = 0) (c : ℕ → C)
+    {g : ℕ → ι →₀ G} (u : ∀ i, X i) {n : ℕ} {s : Finset ι} (hs : ∀ t < n, (g t).support ⊆ s) :
+    regret (fun t x ↦ ∑ i ∈ (g t).support, L i (g t i) (x i)) ((piFinsupp A).run c g) u n =
+      ∑ i ∈ s, regret (fun t ↦ L i (g t i)) ((A i).run c fun r ↦ g r i) (u i) n := by
+  have h (t : ℕ) (ht : t < n) (x : ∀ i, X i) :
+      ∑ i ∈ (g t).support, L i (g t i) (x i) = ∑ i ∈ s, L i (g t i) (x i) :=
+    sum_subset (hs t ht) fun i _ hi ↦ by rw [Finsupp.notMem_support_iff.mp hi, hL]
+  simp only [regret_def]
+  rw [sum_comm]
+  refine sum_congr rfl fun t ht ↦ ?_
+  simp only [h t (mem_range.mp ht), run_piFinsupp, sum_sub_distrib]
+
+variable {A} {L : ∀ i, G → X i → ℝ} {adm : ι → C → G → Prop} {U : ∀ i, Set (X i)}
+  {B : ∀ i, ℕ → (ℕ → C) → (ℕ → G) → X i → ℝ}
+
+/-- **Regret guarantee of a coordinatewise product for finitely supported feedback.** Let `s` be a
+finite set containing the supports of the feedback of the rounds `t < n`. If each learner `A i`,
+`i ∈ s`, has the regret bound `B i` for losses `L i` that vanish for the zero feedback, then the
+regret of the coordinatewise product against `u` for the losses
+`∑ i ∈ g.support, L i (g i) (x i)` is at most `∑ i ∈ s, B i n c (fun t ↦ g t i) (u i)`. -/
+theorem regret_run_piFinsupp_le {n : ℕ} {s : Finset ι}
+    (hA : ∀ i ∈ s, (A i).HasRegretBound (L i) (adm i) (U i) (B i)) (hL : ∀ i x, L i 0 x = 0)
+    {c : ℕ → C} {g : ℕ → ι →₀ G} (hs : ∀ t < n, (g t).support ⊆ s)
+    (hg : ∀ t < n, ∀ i ∈ s, adm i (c t) (g t i)) {u : ∀ i, X i} (hu : ∀ i ∈ s, u i ∈ U i) :
+    regret (fun t x ↦ ∑ i ∈ (g t).support, L i (g t i) (x i)) ((piFinsupp A).run c g) u n ≤
+      ∑ i ∈ s, B i n c (fun t ↦ g t i) (u i) := by
+  rw [regret_run_piFinsupp A hL c u hs]
+  exact sum_le_sum fun i hi ↦ (hA i hi).regret_le (fun t ht ↦ hg t ht i hi) (hu i hi)
+
+end PiFinsupp
 
 section Sum
 

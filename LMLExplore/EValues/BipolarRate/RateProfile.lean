@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.EValues.BipolarRate.AttainsRate
 public import LMLExplore.EValues.BipolarRate.LowerRate
+import LMLExplore.EValues.BipolarRate.EProcess
+import LMLExplore.EValues.BipolarRate.OffsetBlockBet
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 
@@ -30,8 +32,8 @@ for instance. This file proves the parts of [Ram26, Proposition 3.27] that rest 
 mixtures of e-processes:
 
 * a countable mixture `1/2 + (1/2) ∑ i, w i E i` of e-processes is cash-hedged and has at every
-  `Q` a lower rate at least that of each of them [Ram26, (3.22)], so the attainable profiles are
-  closed under countable suprema [Ram26, Proposition 3.27 (i)];
+  probability measure a lower rate at least that of each of them [Ram26, (3.22)], so the attainable
+  profiles are closed under countable suprema [Ram26, Proposition 3.27 (i)];
 * if the bipolar rate is not attainable on `𝒬`, every e-process has a lower rate below it at
   uncountably many probability measures `Q ∈ 𝒬`; and if moreover the bipolar rate is positive on
   `𝒬` and no cash-hedged e-process has a positive lower rate on all of `𝒬`, every e-process has a
@@ -41,10 +43,11 @@ mixtures of e-processes:
   `⨅ E, ⨆ Q, (r Q - lowerRate E Q)` over the cash-hedged e-processes, with `Q` ranging over the
   probability measures of `𝒬`, are attained [Ram26, (3.21)]; if `r` is not attainable, the first
   is below `1` when `0 < r < ⊤` on `𝒬`, and the second is positive; and if the bipolar rate is
-  not attainable, the lower rate of every e-process is improved everywhere, and strictly at some
-  `Q ∈ 𝒬`, by that of a cash-hedged e-process [Ram26, Proposition 3.27 (iii)].
+  not attainable, the lower rate of every e-process is matched at every probability measure, and
+  strictly improved at some probability measure `Q ∈ 𝒬`, by that of a cash-hedged e-process
+  [Ram26, Proposition 3.27 (iii)].
 
-A cash-hedged e-process has a nonnegative lower rate
+A cash-hedged e-process has a nonnegative lower rate at every probability measure
 (`ProbabilityTheory.IsCashHedged.lowerRate_nonneg`), so for it a nonpositive lower rate is a lower
 rate `0`, as in [Ram26].
 
@@ -60,13 +63,17 @@ rate `0`, as in [Ram26].
 * `ProbabilityTheory.exists_isCashHedged_forall_lowerRate_le`: countable mixtures [Ram26, (3.22)].
 * `ProbabilityTheory.IsAttainableProfile.iSup`: closure under countable suprema
   [Ram26, Proposition 3.27 (i), last claim].
+* `ProbabilityTheory.isAttainableProfile_iff_exists_le_iSup_integral_div`: the attainable profiles
+  are those dominated by the normalized expected logarithms of countably many bounded block bets
+  [Ram26, Proposition 3.27 (i)].
 * `ProbabilityTheory.AttainsBipolarRate.isAttainableProfile`: the bipolar rate is attainable on a
   class on which an e-process attains it almost surely.
 * `ProbabilityTheory.not_countable_setOf_lowerRate_lt_bipolarRate`,
   `ProbabilityTheory.not_countable_setOf_lowerRate_nonpos`: uncountable deficits
   [Ram26, Proposition 3.27 (ii)].
 * `ProbabilityTheory.exists_isCashHedged_forall_le_of_monotone`: a criterion of the lower rates,
-  monotone in the pointwise order, is maximized by some cash-hedged e-process [Ram26, (3.21)].
+  monotone in their values at the probability measures, is maximized by some cash-hedged e-process
+  [Ram26, (3.21)].
 * `ProbabilityTheory.exists_isCashHedged_forall_iInf_lowerRate_div_le`,
   `ProbabilityTheory.exists_lt_one_forall_iInf_lowerRate_div_le`,
   `ProbabilityTheory.exists_isCashHedged_forall_iSup_sub_lowerRate_le`,
@@ -90,11 +97,10 @@ The paper closes attainable profiles under countable suprema through the bounded
 part (i). Here the closure comes directly from the mixture with a cash reserve
 `1/2 + (1/2) ∑ i, w i E i`, with positive weights `w i` of sum at most `1`: its logarithm is at
 least `log (w i / 2) + log (E i)`, and a constant factor does not change a lower rate
-(`ProbabilityTheory.lowerRate_le_of_const_mul_le`). The bipolar rate is attained in
-expectation, on a class on which an e-process attains it almost surely, by the e-process built
-from the family of block bets of `ProbabilityTheory.exists_attainsBipolarRate_tfae`
-(`ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`). The statements and proofs
-are adapted from `Ramdas2026Complete/Ram2026/Proposition3_27.lean` and the definition
+(`ProbabilityTheory.lowerRate_le_of_const_mul_le`). On a class on which an e-process attains the
+bipolar rate almost surely, the bipolar rate is attainable because it is the profile of the family
+of block bets of `ProbabilityTheory.exists_attainsBipolarRate_tfae`. The statements and proofs are
+adapted from `Ramdas2026Complete/Ram2026/Proposition3_27.lean` and the definition
 `IsAttainableProfile` of `Ramdas2026Complete/Ram2026/Defs.lean` (commit `de071d9`) in the paper
 project `RemyDegenne/Ramdas2026Complete`, rewritten on the API of LMLExplore.
 
@@ -117,16 +123,17 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ 𝒬 : Set (Measure
 /-! ### Countable mixtures -/
 
 /-- **Countable mixtures of e-processes** [Ram26, (3.22)]. For countably many e-processes `E i`
-for the i.i.d. null, some cash-hedged e-process has, at every `Q`, a lower rate at least that of
-each `E i`. -/
+for the i.i.d. null, some cash-hedged e-process has, at every probability measure `Q`, a lower rate
+at least that of each `E i`. -/
 theorem exists_isCashHedged_forall_lowerRate_le {ι : Type*} [Countable ι]
     {E : ι → ℕ → (ℕ → 𝓧) → ℝ≥0∞}
     (hE : ∀ i, IsEProcess (E i) (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)) :
-    ∃ F, IsCashHedged F S₁ ∧ ∀ i (Q : Measure 𝓧), lowerRate (E i) Q ≤ lowerRate F Q := by
+    ∃ F, IsCashHedged F S₁ ∧
+      ∀ i (Q : Measure 𝓧) [IsProbabilityMeasure Q], lowerRate (E i) Q ≤ lowerRate F Q := by
   -- the mixture `1/2 + (1/2) ∑ i, w i E i`, with positive weights of sum at most `1`
   obtain ⟨w, hw₀, hw⟩ := ENNReal.exists_pos_sum_of_countable one_ne_zero ι
   refine ⟨_, (isEProcess_tsum_mul hE hw.le).isCashHedged_inv_two_add_inv_two_mul,
-    fun i Q ↦ lowerRate_le_of_const_mul_le (c := 2⁻¹ * w i) (by simpa using (hw₀ i).ne')
+    fun i Q _ ↦ lowerRate_le_of_const_mul_le (c := 2⁻¹ * w i) (by simpa using (hw₀ i).ne')
       (ENNReal.mul_ne_top (by simp) ENNReal.coe_ne_top)
       (fun n ↦ ((hE i).measurable n).aemeasurable) fun n ω ↦ ?_⟩
   rw [mul_assoc]
@@ -172,37 +179,58 @@ theorem IsAttainableProfile.iSup {ι : Type*} [Countable ι] {r : ι → Measure
   obtain ⟨F, hF, hle⟩ := exists_isCashHedged_forall_lowerRate_le fun i ↦ (hE i).isEProcess
   exact ⟨F, hF, fun Q _ hQ ↦ iSup_le fun i ↦ (hrE i Q hQ).trans (hle i Q)⟩
 
+/-- **Attainable profiles are the profiles of bounded block bets** [Ram26, Proposition 3.27 (i)].
+For a null `S₁` of probability measures, a profile `r` is attainable on `𝒬` if and only if there
+are bounded measurable functions `g i` of blocks of `len i ≥ 1` observations, with `exp (g i)` an
+e-variable for the `len i`-sample null, such that `r Q ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for
+every probability measure `Q ∈ 𝒬`. -/
+theorem isAttainableProfile_iff_exists_le_iSup_integral_div
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) : IsAttainableProfile r S₁ 𝒬 ↔
+      ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
+        (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
+        (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
+        ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+          r Q ≤
+            ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
+  refine ⟨fun ⟨E, hE, hrE⟩ ↦ ?_, fun ⟨len, g, hlen, hgm, hgb, hge, hle⟩ ↦ ?_⟩
+  · obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
+      hE.isEProcess.exists_lowerRate_le_iSup_integral_div hS₁
+    exact ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦ (hrE Q hQ).trans (hle Q)⟩
+  · -- the cash-hedged mixture of the offset block bets
+    have hlen0 (i : ℕ) : len i ≠ 0 := Nat.one_le_iff_ne_zero.1 (hlen i)
+    refine ⟨expBlockMixture len g 0, isCashHedged_expBlockMixture hlen0 hge fun _ ↦ le_rfl,
+      fun Q _ hQ ↦ ((hle Q hQ).trans (le_max_right _ _)).trans
+        (le_lowerRate_expBlockMixture_of_forall Q hlen0 fun i ↦
+          LMLExplore.integrable_of_abs_le (hgm i) (hgb i).choose_spec _)⟩
+
 /-- **The bipolar rate is attainable where it is attained.** If an e-process for the i.i.d. null
 attains the bipolar rate almost surely on a class `𝒬`, the bipolar rate is attainable on `𝒬`. -/
 theorem AttainsBipolarRate.isAttainableProfile (h : AttainsBipolarRate E S₁ 𝒬)
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hE : IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)) :
     IsAttainableProfile (fun Q ↦ bipolarRate Q S₁) S₁ 𝒬 := by
-  -- the family of block bets of the class gives an e-process at the rate in expectation
+  -- the bipolar rate is the profile of the family of block bets of the class
   have h13 := (exists_attainsBipolarRate_tfae hS₁ 𝒬).out 1 3
-  obtain ⟨len, g, -, hgm, hgb, hge, hsup⟩ := h13.1 ⟨E, hE, h⟩
-  choose C hC using hgb
-  obtain ⟨F, hF, -, -, -, hexp⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup hS₁ hge
-    (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hC i) _) fun Q _ hQ ↦ (hsup Q hQ).ge
-  exact isAttainableProfile_iff_exists_isEProcess.2
-    ⟨F, hF, fun Q _ hQ ↦ by
-      rw [lowerRate_eq_liminf, (hexp Q hQ).liminf_eq]⟩
+  obtain ⟨len, g, hlen, hgm, hgb, hge, hsup⟩ := h13.1 ⟨E, hE, h⟩
+  exact (isAttainableProfile_iff_exists_le_iSup_integral_div hS₁).2
+    ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦ (hsup Q hQ).ge⟩
 
 /-- **Patching countably many alternatives** [Ram26, proof of Proposition 3.27 (ii), (iii)]. For
 an e-process `E` for the i.i.d. null and a countable set `D`, some cash-hedged e-process has a
-lower rate at least that of `E` everywhere and at least the bipolar rate at every probability
-measure of `D`. -/
+lower rate at least that of `E` at every probability measure, and at least the bipolar rate at every
+probability measure of `D`. -/
 theorem exists_isCashHedged_lowerRate_le_and_bipolarRate_le
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hE : IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)) {D : Set (Measure 𝓧)}
     (hD : D.Countable) :
-    ∃ F, IsCashHedged F S₁ ∧ (∀ Q : Measure 𝓧, lowerRate E Q ≤ lowerRate F Q) ∧
+    ∃ F, IsCashHedged F S₁ ∧
+      (∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], lowerRate E Q ≤ lowerRate F Q) ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ D → bipolarRate Q S₁ ≤ lowerRate F Q := by
   obtain ⟨G, hG, hatt⟩ := exists_isEProcess_attainsBipolarRate_of_countable hS₁ hD
   obtain ⟨H, hH, hHD⟩ := hatt.isAttainableProfile hS₁ hG
   obtain ⟨F, hF, hle⟩ := exists_isCashHedged_forall_lowerRate_le (ι := Bool)
     (E := fun b ↦ bif b then E else H) fun b ↦ by cases b; exacts [hH.isEProcess, hE]
-  exact ⟨F, hF, fun Q ↦ by simpa using hle true Q,
+  exact ⟨F, hF, fun Q _ ↦ by simpa using hle true Q,
     fun Q _ hQ ↦ (hHD Q hQ).trans (by simpa using hle false Q)⟩
 
 /-! ### Uncountable deficits -/
@@ -244,11 +272,12 @@ theorem not_countable_setOf_lowerRate_nonpos (hS₁ : ∀ P ∈ S₁, IsProbabil
 /-! ### Scalar optima -/
 
 /-- **Monotone criteria of the lower rates are optimized** [Ram26, (3.21)]. For a criterion `Φ`
-of the lower rates, monotone in the pointwise order, some cash-hedged e-process `E` has
-`Φ (lowerRate E ·)` at least that of every cash-hedged e-process. -/
+of the lower rates, monotone in their values at the probability measures, some cash-hedged e-process
+`E` has `Φ (lowerRate E ·)` at least that of every cash-hedged e-process. -/
 theorem exists_isCashHedged_forall_le_of_monotone {α : Type*} [CompleteLinearOrder α]
     [TopologicalSpace α] [OrderTopology α] [FirstCountableTopology α]
-    {Φ : (Measure 𝓧 → EReal) → α} (hΦ : Monotone Φ) :
+    {Φ : (Measure 𝓧 → EReal) → α} (hΦ : ∀ ⦃f g : Measure 𝓧 → EReal⦄,
+      (∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], f Q ≤ g Q) → Φ f ≤ Φ g) :
     ∃ E, IsCashHedged E S₁ ∧ ∀ F, IsCashHedged F S₁ → Φ (lowerRate F ·) ≤ Φ (lowerRate E ·) := by
   -- mix a sequence of cash-hedged e-processes whose criteria approach the supremum
   have hne : {E | IsCashHedged E S₁}.Nonempty := ⟨1, isCashHedged_one⟩
@@ -259,7 +288,7 @@ theorem exists_isCashHedged_forall_le_of_monotone {α : Type*} [CompleteLinearOr
   refine ⟨F, hF, fun G hG ↦ (le_sSup (mem_image_of_mem (fun E ↦ Φ (lowerRate E ·)) hG)).trans
     (le_of_tendsto' hu fun k ↦ ?_)⟩
   rw [← hEu k]
-  exact hΦ fun Q ↦ hle k Q
+  exact hΦ fun Q _ ↦ hle k Q
 
 /-- **The best worst-case relative rate is attained** [Ram26, (3.21), Proposition 3.27 (iii)].
 For a profile `r` nonnegative at the probability measures of `𝒬`, some cash-hedged e-process `E`
@@ -303,7 +332,9 @@ theorem exists_isCashHedged_forall_iSup_sub_lowerRate_le :
   exists_isCashHedged_forall_le_of_monotone
     (Φ := fun f ↦ OrderDual.toDual (⨆ Q ∈ {Q ∈ 𝒬 | IsProbabilityMeasure Q}, (r Q - f Q)))
     fun _ _ hfg ↦ OrderDual.toDual_le_toDual.2 <|
-      iSup₂_mono fun Q _ ↦ EReal.sub_le_sub le_rfl (hfg Q)
+      iSup₂_mono fun Q hQ ↦
+        haveI := hQ.2
+        EReal.sub_le_sub le_rfl (hfg Q)
 
 /-- **The best worst-case deficit is positive** [Ram26, Proposition 3.27 (iii)]. For a profile `r`
 that is not attainable on `𝒬`, the worst-case deficits `⨆ Q, (r Q - lowerRate E Q)`, over the
@@ -319,13 +350,15 @@ theorem exists_pos_forall_le_iSup_sub_lowerRate (hna : ¬ IsAttainableProfile r 
       (mem_sep (p := fun Q ↦ IsProbabilityMeasure Q) hQ inferInstance)).trans h0)⟩, hle⟩
 
 /-- **No lower rate is undominated** [Ram26, Proposition 3.27 (iii), last claim]. If the bipolar
-rate is not attainable on `𝒬`, the lower rate of every e-process `E` for the i.i.d. null is
-improved everywhere, and strictly at some `Q ∈ 𝒬`, by that of a cash-hedged e-process. -/
+rate is not attainable on `𝒬`, for every e-process `E` for the i.i.d. null, some cash-hedged
+e-process has a lower rate at least that of `E` at every probability measure, and greater than that
+of `E` at some probability measure `Q ∈ 𝒬`. -/
 theorem exists_isCashHedged_lowerRate_le_and_exists_lt (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hna : ¬ IsAttainableProfile (fun Q ↦ bipolarRate Q S₁) S₁ 𝒬)
     (hE : IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)) :
-    ∃ F, IsCashHedged F S₁ ∧ (∀ Q : Measure 𝓧, lowerRate E Q ≤ lowerRate F Q) ∧
-      ∃ Q ∈ 𝒬, lowerRate E Q < lowerRate F Q := by
+    ∃ F, IsCashHedged F S₁ ∧
+      (∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], lowerRate E Q ≤ lowerRate F Q) ∧
+      ∃ Q ∈ 𝒬, IsProbabilityMeasure Q ∧ lowerRate E Q < lowerRate F Q := by
   -- a deficit at one alternative, patched with the bipolar rate there
   obtain ⟨Q₀, _, hQ₀, hlt⟩ : ∃ (Q : Measure 𝓧) (_ : IsProbabilityMeasure Q), Q ∈ 𝒬 ∧
       lowerRate E Q < bipolarRate Q S₁ := by
@@ -333,6 +366,6 @@ theorem exists_isCashHedged_lowerRate_le_and_exists_lt (hS₁ : ∀ P ∈ S₁, 
     exact hna (isAttainableProfile_iff_exists_isEProcess.2 ⟨E, hE, h⟩)
   obtain ⟨F, hF, hEF, hF₀⟩ :=
     exists_isCashHedged_lowerRate_le_and_bipolarRate_le hS₁ hE (countable_singleton Q₀)
-  exact ⟨F, hF, hEF, Q₀, hQ₀, hlt.trans_le (hF₀ Q₀ rfl)⟩
+  exact ⟨F, hF, hEF, Q₀, hQ₀, inferInstance, hlt.trans_le (hF₀ Q₀ rfl)⟩
 
 end ProbabilityTheory

@@ -616,7 +616,7 @@ theorem descriptionGain_le_iSup_of_isSigmaConvex [SigmaFinite μ] [IsFiniteMeasu
 A limit `R` in total variation of measures `Qs n` is their limit in the sense of
 `descriptionGain_le_iSup_of_isSigmaConvex` along a subsequence: the densities converge almost
 everywhere along a subsequence (`MeasureTheory.exists_seq_tendsto_ae_rnDeriv_of_tendsto_etvDist`),
-and `limsup Qs n (Ω) ≤ R(Ω)` (`MeasureTheory.limsup_measure_le_of_tendsto_etvDist`). -/
+and the masses `Qs n (Ω)` tend to `R(Ω)` (`MeasureTheory.tendsto_measure_of_tendsto_etvDist`). -/
 
 /-- **Theorem 2 (3) of Note 27**: for a convex set `𝒞` with description gain
 `D(P‖Q ⇝ 𝒞) > -∞`, every limit `R` in total variation of members of `𝒞` has
@@ -631,7 +631,7 @@ theorem descriptionGain_le_iSup_of_convex_of_tendsto_etvDist [SigmaFinite μ]
     descriptionGain μ P Q R ≤ ⨆ R' ∈ 𝒞, descriptionGain μ P Q R' := by
   obtain ⟨ns, hns, h_ae⟩ := exists_seq_tendsto_ae_rnDeriv_of_tendsto_etvDist (ξ := μ) hR
   exact descriptionGain_le_iSup_of_convex hPμ h𝒞 h_bot (fun i ↦ hQs (ns i)) (hPμ.ae_le h_ae)
-    (limsup_measure_le_of_tendsto_etvDist (hR.comp hns.tendsto_atTop) .univ)
+    (tendsto_measure_of_tendsto_etvDist (hR.comp hns.tendsto_atTop) .univ).limsup_eq.le
 
 /-- **Theorem 2 (2) of Note 27**: for a σ-convex set `𝒞`, every limit `R` in total variation of
 members of `𝒞` has `D(P‖Q ⇝ R) ≤ D(P‖Q ⇝ 𝒞)`.
@@ -644,7 +644,7 @@ theorem descriptionGain_le_iSup_of_isSigmaConvex_of_tendsto_etvDist [SigmaFinite
     descriptionGain μ P Q R ≤ ⨆ R' ∈ 𝒞, descriptionGain μ P Q R' := by
   obtain ⟨ns, hns, h_ae⟩ := exists_seq_tendsto_ae_rnDeriv_of_tendsto_etvDist (ξ := μ) hR
   exact descriptionGain_le_iSup_of_isSigmaConvex hPμ h𝒞 (fun i ↦ hQs (ns i)) (hPμ.ae_le h_ae)
-    (limsup_measure_le_of_tendsto_etvDist (hR.comp hns.tendsto_atTop) .univ)
+    (tendsto_measure_of_tendsto_etvDist (hR.comp hns.tendsto_atTop) .univ).limsup_eq.le
 
 /-- **Theorem 2 (3) of Note 27**, the equality: for a convex set `𝒞` with description gain
 `D(P‖Q ⇝ 𝒞) > -∞`, every set `𝒞'` between `𝒞` and its closure in total variation has the

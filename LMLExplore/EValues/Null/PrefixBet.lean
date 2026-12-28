@@ -9,7 +9,7 @@ public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import LMLExplore.Probability.ProductMeasure.Restart
-import LMLExplore.Algebra.BigOperators.Group.Finset.Indicator
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Bets on the first observations of an i.i.d. sequence
@@ -228,10 +228,8 @@ theorem isEVar_indicator_restartPayoff {σ : (ℕ → 𝓧) → ℕ} {V : (ℕ �
           ∫⁻ ω, {ω | restartTime σ j ω = t}.indicator (restartPayoff σ V j) ω ∂μ :=
       Finset.sum_le_sum fun t _ ↦ mul_le_of_le_one_right'
         ((hVσ (N - t)).lintegral_le_one (infinitePi_mem_iidNull hP))
-    _ = ∫⁻ ω, {ω | restartTime σ j ω ≤ N}.indicator (restartPayoff σ V j) ω ∂μ := by
-      rw [← lintegral_finsetSum (f := fun t ↦ {ω | restartTime σ j ω = t}.indicator
-        (restartPayoff σ V j)) _ fun t _ ↦ hfm.indicator (hTm (measurableSet_singleton t))]
-      exact lintegral_congr fun ω ↦ Finset.sum_range_indicator_setOf_eq _ _ N ω
+    _ = ∫⁻ ω, {ω | restartTime σ j ω ≤ N}.indicator (restartPayoff σ V j) ω ∂μ :=
+      sum_range_lintegral_indicator_setOf_eq hTm.aemeasurable hfm.aemeasurable N
     _ ≤ 1 := ih N
 
 /-- **The bet on the completed rounds.** Let every round, of duration a stopping time `σ ≥ 1`,

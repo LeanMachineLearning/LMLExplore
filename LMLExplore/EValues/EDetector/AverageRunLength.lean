@@ -8,7 +8,9 @@ module
 public import LMLExplore.EValues.EDetector.Basic
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
+public import LMLExplore.Probability.ProductMeasure.Blocks
 public import Mathlib.MeasureTheory.Function.EssSup
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.HittingTime
 
 /-!
@@ -32,6 +34,11 @@ which e-detectors vanishing at time `0` reach `γ` [Ram26, Proposition 4.5]: the
 an e-detector is valid, and every valid alarm `T` is the threshold rule of the canonical e-detector
 `γ * 𝟙{T ≤ n}`. Thresholding e-detectors thus loses nothing among optional-horizon valid alarms.
 
+A family of alarms indexed by the scales `γ ≥ 1` is **calibrated** with slack `η` when each alarm is
+optional-horizon valid at its scale `γ` and has expectation at most `(1 + η) γ + 1` under the null
+[Ram26, (4.7)]: its average run lengths are not only large, they are close to the scale. The
+threshold rules of an e-detector mixed with the deterministic clock form such a family.
+
 The delay of an alarm is measured, for i.i.d. observations on `ℕ → 𝓧` with pre-change laws in
 `S₁` and post-change law `Q`, by the **robust Lorden delay** [Ram26, (4.6)]: the worst, over the
 pre-change law `P ∈ S₁`, the number `k` of pre-change observations and (essentially) the
@@ -43,31 +50,60 @@ The filtration and the null of the validity notions are arbitrary: for i.i.d. ob
 are `Filtration.piLT` and `iidNull S₁`, for which `ProbabilityTheory.robustARL_iidNull` gives the
 robust average run length of [Ram26, Definition 4.1].
 
+An alarm may also read auxiliary variables that are independent of the data, with a law in `S₀`, and
+that are revealed along a filtration `𝒢`. The null is then the product `image2 Measure.prod S₀ S`
+and the filtration is `𝒢.prod ℱ`. When `S₀` is a nonempty set of probability measures, an alarm that
+does not read the auxiliary variables keeps its robust average run length and its validity.
+
 ## Main definitions
 
 * `ProbabilityTheory.IsAlarm T ℱ`: `T` is a stopping time with values in `[1, ∞]`.
 * `ProbabilityTheory.robustARL T S`: the robust average run length `⨅ P ∈ S, 𝔼_P T`.
 * `ProbabilityTheory.IsOptionallyARLValid T ℱ S γ`: optional-horizon validity at scale `γ`.
 * `ProbabilityTheory.IsFixedHorizonARLValid T ℱ S γ`: fixed-horizon validity at scale `γ`.
+* `ProbabilityTheory.IsCalibratedAlarmFamily T ℱ S η`: at every scale `γ ≥ 1`, `T γ` is
+  optional-horizon valid with expectation at most `(1 + η) γ + 1` under the null [Ram26, (4.7)].
 * `ProbabilityTheory.lordenDelay T S₁ Q`: the robust Lorden delay of `T` under the post-change law
   `Q`.
 
 ## Main statements
 
+* `ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast`: for an alarm that is almost surely
+  never raised under the null, its minimum with a time `c ≠ 0` is optional-horizon valid at every
+  scale `γ ≤ c`.
 * `ProbabilityTheory.IsOptionallyARLValid.mul_measure_univ_le_lintegral`: an optional-horizon valid
   alarm at scale `γ` has expectation at least `γ * P univ` under every member `P` of the null.
 * `ProbabilityTheory.IsOptionallyARLValid.isFixedHorizonARLValid`: optional-horizon validity
   implies fixed-horizon validity, for a null of probability measures.
+* `ProbabilityTheory.IsFixedHorizonARLValid.measure_le_natCast_le_div`: a fixed-horizon valid alarm
+  at scale `γ` comes by time `n` with probability at most `n / γ` under the null.
 * `ProbabilityTheory.IsEDetector.isOptionallyARLValid_hittingAfter`: the threshold rule of an
   e-detector is optional-horizon valid.
+* `ProbabilityTheory.IsEDetector.isCalibratedAlarmFamily_hittingAfter`: the threshold rules of an
+  e-detector calibrated by the deterministic clock, `(1 - ρ) M + ρ n` with `ρ = (1 + η)⁻¹`, form a
+  calibrated family of alarms with slack `η`, for a null of measures of mass at most `1`.
+* `ProbabilityTheory.IsCalibratedAlarmFamily.eventually_lt_robustARL`: a function of the scale that
+  is `o(γ)` is eventually less than the robust average run length of a calibrated family, for a null
+  of probability measures.
 * `ProbabilityTheory.IsOptionallyARLValid.isEDetector_mul_indicator`: the canonical e-detector
   `γ * 𝟙{T ≤ n}` of an optional-horizon valid alarm.
 * `ProbabilityTheory.isOptionallyARLValid_iff_exists_isEDetector`: an alarm is optional-horizon
   valid at a scale `γ ≠ 0` exactly when it is the first time an e-detector vanishing at time `0`
   reaches `γ` [Ram26, Proposition 4.5].
+* `ProbabilityTheory.robustARL_comp_snd`, `ProbabilityTheory.IsOptionallyARLValid.comp_snd`,
+  `ProbabilityTheory.IsFixedHorizonARLValid.comp_snd`: the average run length and the validity of an
+  alarm that does not read the auxiliary variables.
 * `ProbabilityTheory.lordenDelay_le_lintegral`, `ProbabilityTheory.lintegral_le_lordenDelay`: a
   pathwise bound on the robust Lorden delay, and the bound of the delay below by the expected alarm
   time under `Q^∞`.
+* `ProbabilityTheory.lintegral_toENNReal_appendSeq_sub_le_div`: an alarm raised at the latest at the
+  end of the first block of `m` post-change observations in `B` has conditional expected delay at
+  most `m / Q ^ m (B)`.
+* `ProbabilityTheory.ae_lintegral_appendSeq_sub_le_lordenDelay`,
+  `ProbabilityTheory.ae_one_sub_lordenDelay_div_le_measure_le`: given almost every tuple of
+  pre-change observations, the expected delay is at most the robust Lorden delay `J` and, for a
+  measurable alarm and a probability measure `Q`, the alarm is raised at most `n` observations after
+  the change with probability at least `1 - J / (n + 1)`.
 
 ## Implementation notes
 
@@ -79,7 +115,18 @@ The definitions and [Ram26, Proposition 4.5] are adapted from
 `Ramdas2026Complete/Ram2026/Defs.lean`, `Ramdas2026Complete/Ram2026/Proposition4_5.lean`,
 `Ramdas2026Complete/Ram2026/Proposition4_7.lean` and `Ramdas2026Complete/Ram2026/Theorem4_6.lean`
 in `RemyDegenne/Ramdas2026Complete` at commit `ed1af87c3ae391e09d9ada4de0975748bf890269`, where
-the validity notions are stated for i.i.d. observations only.
+the validity notions are stated for i.i.d. observations only. The calibrated families of alarms are
+adapted from the same `Defs.lean` and `Theorem4_6.lean` at commit
+`8021b21f454e6fbeca5799b3fe91e6641be177b9`, where the optional-horizon validity of the family and
+the calibration of its average run lengths are separate.
+`ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast` is adapted from
+`EValuesResearch/Results/DelayCertificates/FirstBlock.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`, where the scale is `c`, and
+`ProbabilityTheory.ae_one_sub_lordenDelay_div_le_measure_le` from
+`EValuesResearch/Results/DelayCertificates/AverageRunLength.lean` at the same commit, where it is a
+step of a proof. The statements on auxiliary variables are adapted from
+`EValuesResearch/ForLMLExplore/EValues/EDetector/Seeded.lean` in the same repository at the same
+commit, where they are for i.i.d. observations.
 
 ## References
 
@@ -90,7 +137,7 @@ the validity notions are stated for i.i.d. observations only.
 public section
 
 open MeasureTheory Filter Set
-open scoped ENNReal
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -110,6 +157,12 @@ alarm. -/
 theorem isAlarm_hittingAfter {β : Type*} [MeasurableSpace β] {u : ℕ → Ω → β} (hu : Adapted ℱ u)
     {s : Set β} (hs : MeasurableSet s) : IsAlarm (hittingAfter u s 1) ℱ :=
   ⟨hu.isStoppingTime_hittingAfter hs, fun ω ↦ by exact_mod_cast le_hittingAfter (u := u) ω⟩
+
+/-- An alarm composed with a map that is measurable between two filtrations at every time is an
+alarm. -/
+theorem IsAlarm.comp {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} {𝒢 : Filtration ℕ mΩ'} {φ : Ω' → Ω}
+    (hT : IsAlarm T ℱ) (hφ : ∀ n, Measurable[𝒢 n, ℱ n] φ) : IsAlarm (fun ω ↦ T (φ ω)) 𝒢 :=
+  ⟨hT.isStoppingTime.comp hφ, fun ω ↦ hT.one_le (φ ω)⟩
 
 /-- An alarm is never raised at time `0`. -/
 theorem IsAlarm.setOf_le_zero (hT : IsAlarm T ℱ) : {ω | T ω ≤ (0 : ℕ)} = ∅ :=
@@ -187,6 +240,17 @@ theorem IsFixedHorizonARLValid.anti_set (hSS' : S ⊆ S') (hT : IsFixedHorizonAR
   ⟨hT.isAlarm, hT.le_robustARL.trans (robustARL_anti_set hSS'), fun n P hP ↦
     hT.mul_measure_le n P (hSS' hP)⟩
 
+/-- A fixed-horizon ARL-valid alarm at scale `γ` comes by time `n` with probability at most `n / γ`
+under every member of the null, the form of the bound in [Ram26, Definition 4.4]. -/
+theorem IsFixedHorizonARLValid.measure_le_natCast_le_div (hT : IsFixedHorizonARLValid T ℱ S γ)
+    (hP : P ∈ S) (n : ℕ) : P {ω | T ω ≤ n} ≤ n / γ := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · rw [hT.isAlarm.setOf_le_zero, measure_empty]
+    exact zero_le
+  · rw [ENNReal.le_div_iff_mul_le (.inr (by exact_mod_cast hn)) (.inr (ENNReal.natCast_ne_top n)),
+      mul_comm]
+    exact hT.mul_measure_le n P hP
+
 /-- An optional-horizon ARL-valid alarm at scale `γ` has expectation at least `γ * P univ` under
 every member `P` of the null. -/
 theorem IsOptionallyARLValid.mul_measure_univ_le_lintegral (hT : IsOptionallyARLValid T ℱ S γ)
@@ -217,6 +281,138 @@ theorem IsOptionallyARLValid.isFixedHorizonARLValid (hS : ∀ P ∈ S, IsProbabi
     hP)).trans_eq ?_
   rw [lintegral_const, measure_univ, mul_one, ENat.toENNReal_withTop_natCast]
 
+/-- **The minimum of a time `c ≠ 0` and of an alarm that the null never raises** is optional-horizon
+ARL-valid at every scale `γ ≤ c`. -/
+theorem IsAlarm.isOptionallyARLValid_min_natCast (hT : IsAlarm T ℱ)
+    (hnull : ∀ P ∈ S, P {ω | T ω < ⊤} = 0) {c : ℕ} (hc : c ≠ 0) (hγ : γ ≤ c) :
+    IsOptionallyARLValid (fun ω ↦ min (T ω) c) ℱ S γ := by
+  refine ⟨⟨hT.isStoppingTime.min_natCast c, fun ω ↦ le_min (hT.one_le ω) ?_⟩,
+    fun σ hσ P hP ↦ ?_⟩
+  · exact_mod_cast Nat.one_le_iff_ne_zero.2 hc
+  · -- `T` is infinite almost surely, so the alarm is at most `σ` only if `c` is
+    calc γ * P {ω | min (T ω) c ≤ σ ω ∧ min (T ω) c < ⊤}
+    _ ≤ c * P {ω | (c : ℝ≥0∞) ≤ ENat.toENNReal (σ ω)} := by
+      refine mul_le_mul' hγ (measure_mono_ae ?_)
+      filter_upwards [measure_eq_zero_iff_ae_notMem.1 (hnull P hP)] with ω hω hmem
+      have htop : T ω = ⊤ := not_lt_top_iff.1 hω
+      have hle : (c : WithTop ℕ) ≤ σ ω := by simpa [htop] using hmem.1
+      simpa using ENat.toENNReal_le.2 hle
+    _ ≤ ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
+      mul_meas_ge_le_lintegral (Measurable.of_discrete.comp hσ.measurable') _
+
+/-! ### Independent auxiliary variables
+
+The null of the pairs `(u, ω)` of auxiliary variables `u` with a law in `S₀` and of an independent
+point `ω` with a law in `S` is the product `image2 Measure.prod S₀ S`, and the filtration `𝒢.prod ℱ`
+has at time `n` what `𝒢 n` reveals of `u` and what `ℱ n` reveals of `ω`. -/
+
+section AuxiliaryVariables
+
+variable {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢} {S₀ : Set (Measure 𝓢)}
+
+/-- The robust average run length of a measurable time that does not read the auxiliary variables
+does not change when they are added, for a nonempty set `S₀` of probability measures and a null of
+s-finite measures. -/
+theorem robustARL_comp_snd (hS₀ : ∀ π ∈ S₀, IsProbabilityMeasure π) (hS₀_ne : S₀.Nonempty)
+    (hS : ∀ P ∈ S, SFinite P) (hT : Measurable T) :
+    robustARL (fun ω : 𝓢 × Ω ↦ T ω.2) (image2 Measure.prod S₀ S) = robustARL T S := by
+  have h {π : Measure 𝓢} (hπ : π ∈ S₀) {P : Measure Ω} (hP : P ∈ S) :
+      ∫⁻ ω, ENat.toENNReal (T ω.2) ∂π.prod P = ∫⁻ ω, ENat.toENNReal (T ω) ∂P := by
+    have := hS₀ π hπ
+    have := hS P hP
+    exact measurePreserving_snd.lintegral_comp (f := fun ω ↦ ENat.toENNReal (T ω)) (by fun_prop)
+  obtain ⟨π, hπ⟩ := hS₀_ne
+  refine le_antisymm (le_robustARL_iff.2 fun P hP ↦ ?_) (le_robustARL_iff.2 ?_)
+  · exact (robustARL_le (mem_image2_of_mem hπ hP)).trans_eq (h hπ hP)
+  · rintro _ ⟨π', hπ', P, hP, rfl⟩
+    exact (robustARL_le hP).trans_eq (h hπ' hP).symm
+
+/-- **Auxiliary variables keep the optional-horizon validity.** An optional-horizon ARL-valid alarm
+that does not read the auxiliary variables is optional-horizon ARL-valid at the same scale for the
+horizons that may use them, for any set `S₀` of measures and a null of s-finite measures. -/
+theorem IsOptionallyARLValid.comp_snd (hT : IsOptionallyARLValid T ℱ S γ)
+    (hS : ∀ P ∈ S, SFinite P) (𝒢 : Filtration ℕ m𝓢) (S₀ : Set (Measure 𝓢)) :
+    IsOptionallyARLValid (fun ω : 𝓢 × Ω ↦ T ω.2) (𝒢.prod ℱ) (image2 Measure.prod S₀ S) γ := by
+  have hT' := hT.isAlarm.comp (𝒢.measurable_prod_snd ℱ)
+  refine ⟨hT', ?_⟩
+  rintro σ hσ _ ⟨π, -, P, hP, rfl⟩
+  have := hS P hP
+  have hs := hT'.isStoppingTime.measurableSet_le_and_lt_top hσ
+  have hσm := hσ.measurable'
+  rw [Measure.prod_apply hs, ← lintegral_const_mul _ (measurable_measure_prodMk_left hs),
+    lintegral_prod _ (by fun_prop)]
+  -- for fixed auxiliary variables `u`, the horizon is a stopping time of `ℱ`
+  exact lintegral_mono fun u ↦ hT.mul_measure_le _
+    (fun n ↦ 𝒢.measurable_prod_prodMk_left ℱ n u (hσ n)) P hP
+
+/-- **Auxiliary variables keep the fixed-horizon validity.** A fixed-horizon ARL-valid alarm that
+does not read the auxiliary variables is fixed-horizon ARL-valid at the same scale when they are
+added, for a set `S₀` of probability measures and a null of s-finite measures. -/
+theorem IsFixedHorizonARLValid.comp_snd (hT : IsFixedHorizonARLValid T ℱ S γ)
+    (hS₀ : ∀ π ∈ S₀, IsProbabilityMeasure π) (hS : ∀ P ∈ S, SFinite P) (𝒢 : Filtration ℕ m𝓢) :
+    IsFixedHorizonARLValid (fun ω : 𝓢 × Ω ↦ T ω.2) (𝒢.prod ℱ) (image2 Measure.prod S₀ S) γ := by
+  have hTm : Measurable T := hT.isAlarm.isStoppingTime.measurable'
+  refine ⟨hT.isAlarm.comp (𝒢.measurable_prod_snd ℱ), ?_, ?_⟩
+  · rcases S₀.eq_empty_or_nonempty with rfl | hS₀_ne
+    · simp [robustARL_def]
+    · exact hT.le_robustARL.trans_eq (robustARL_comp_snd hS₀ hS₀_ne hS hTm).symm
+  · rintro n _ ⟨π, hπ, P, hP, rfl⟩
+    have := hS₀ π hπ
+    have := hS P hP
+    have hs : MeasurableSet {ω | T ω ≤ n} := hTm measurableSet_Iic
+    exact (congrArg (γ * ·) (measurePreserving_snd.measure_preimage hs.nullMeasurableSet)).trans_le
+      (hT.mul_measure_le n P hP)
+
+end AuxiliaryVariables
+
+/-! ### Calibrated families of alarms -/
+
+/-- `T : ℝ → Ω → WithTop ℕ` is a **calibrated family of alarms** with slack `η` for the filtration
+`ℱ` and the null `S`: at every scale `γ ≥ 1`, the alarm `T γ` is optional-horizon ARL-valid at
+scale `γ`, and its expectation under every member of the null is at most `(1 + η) γ + 1`
+[Ram26, (4.7)]. -/
+structure IsCalibratedAlarmFamily (T : ℝ → Ω → WithTop ℕ) (ℱ : Filtration ℕ mΩ)
+    (S : Set (Measure Ω)) (η : ℝ) : Prop where
+  isOptionallyARLValid : ∀ γ, 1 ≤ γ → IsOptionallyARLValid (T γ) ℱ S (ENNReal.ofReal γ)
+  lintegral_le : ∀ γ, 1 ≤ γ → ∀ P ∈ S,
+    ∫⁻ ω, ENat.toENNReal (T γ ω) ∂P ≤ ENNReal.ofReal ((1 + η) * γ + 1)
+
+namespace IsCalibratedAlarmFamily
+
+variable {T : ℝ → Ω → WithTop ℕ} {η η' : ℝ}
+
+/-- A calibrated family for a null is calibrated for each of its subsets. -/
+theorem anti_set (hSS' : S ⊆ S') (hT : IsCalibratedAlarmFamily T ℱ S' η) :
+    IsCalibratedAlarmFamily T ℱ S η :=
+  ⟨fun γ hγ ↦ (hT.isOptionallyARLValid γ hγ).anti_set hSS', fun γ hγ P hP ↦
+    hT.lintegral_le γ hγ P (hSS' hP)⟩
+
+/-- A calibrated family with slack `η` is calibrated with every larger slack. -/
+theorem mono (hηη' : η ≤ η') (hT : IsCalibratedAlarmFamily T ℱ S η) :
+    IsCalibratedAlarmFamily T ℱ S η' :=
+  ⟨hT.isOptionallyARLValid, fun γ hγ P hP ↦ (hT.lintegral_le γ hγ P hP).trans
+    (ENNReal.ofReal_le_ofReal (by gcongr))⟩
+
+/-- The alarm at scale `γ ≥ 1` of a calibrated family is fixed-horizon ARL-valid at scale `γ`, for
+a null of probability measures. -/
+theorem isFixedHorizonARLValid (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hT : IsCalibratedAlarmFamily T ℱ S η) {γ : ℝ} (hγ : 1 ≤ γ) :
+    IsFixedHorizonARLValid (T γ) ℱ S (ENNReal.ofReal γ) :=
+  (hT.isOptionallyARLValid γ hγ).isFixedHorizonARLValid hS
+
+/-- For a null of probability measures, a function `f` of the scale with `f γ / γ → 0` is
+eventually less than the robust average run length of the alarms of a calibrated family. -/
+theorem eventually_lt_robustARL (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hT : IsCalibratedAlarmFamily T ℱ S η) {f : ℝ → ℝ≥0∞}
+    (hf : Tendsto (fun γ ↦ f γ / ENNReal.ofReal γ) atTop (𝓝 0)) :
+    ∀ᶠ γ in atTop, f γ < robustARL (T γ) S := by
+  filter_upwards [hf.eventually (gt_mem_nhds zero_lt_one), eventually_ge_atTop 1] with γ hlt hγ
+  refine lt_of_lt_of_le ?_ (hT.isFixedHorizonARLValid hS hγ).le_robustARL
+  have hγ0 : ENNReal.ofReal γ ≠ 0 := (ENNReal.ofReal_pos.2 (by linarith)).ne'
+  rwa [ENNReal.div_lt_iff (.inl hγ0) (.inl ENNReal.ofReal_ne_top), one_mul] at hlt
+
+end IsCalibratedAlarmFamily
+
 /-! ### Optional-horizon validity is e-detector representability -/
 
 /-- **The threshold rule of an e-detector is optional-horizon valid** [Ram26, proof of
@@ -226,6 +422,30 @@ theorem IsEDetector.isOptionallyARLValid_hittingAfter (hM : IsEDetector M ℱ S)
     IsOptionallyARLValid (hittingAfter M (Ici γ) 1) ℱ S γ :=
   ⟨isAlarm_hittingAfter hM.adapted measurableSet_Ici, fun _ hσ _ hP ↦
     hM.mul_measure_hittingAfter_le_lintegral hP γ 1 hσ⟩
+
+/-- **The threshold family of a calibrated e-detector is calibrated** [Ram26, Remark 4.13]: for an
+e-detector `M`, a null of measures of mass at most `1` and a slack `η ≥ 0`, the first times from
+time `1` on at which the e-detector `(1 - ρ) M + ρ n`, with `ρ = (1 + η)⁻¹`, reaches the
+thresholds `γ` form a calibrated family of alarms with slack `η`. -/
+theorem IsEDetector.isCalibratedAlarmFamily_hittingAfter (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hM : IsEDetector M ℱ S) {η : ℝ} (hη : 0 ≤ η) :
+    IsCalibratedAlarmFamily
+      (fun γ ↦ hittingAfter (ProbabilityTheory.calibrateDetector (ENNReal.ofReal (1 + η))⁻¹ M)
+        (Ici (ENNReal.ofReal γ)) 1) ℱ S η where
+  isOptionallyARLValid γ _ := (hM.calibrateDetector (ENNReal.inv_le_one.2
+    (ENNReal.one_le_ofReal.2 (by linarith)))).isOptionallyARLValid_hittingAfter _
+  lintegral_le γ hγ P hP := by
+    -- the clock bounds the alarm at `γ` by `(1 + η) γ + 1`
+    calc ∫⁻ ω, ENat.toENNReal (hittingAfter (ProbabilityTheory.calibrateDetector
+          (ENNReal.ofReal (1 + η))⁻¹ M) (Ici (ENNReal.ofReal γ)) 1 ω) ∂P
+    _ ≤ ∫⁻ _, (ENNReal.ofReal γ / (ENNReal.ofReal (1 + η))⁻¹ + (1 : ℕ)) ∂P :=
+      lintegral_mono fun ω ↦ toENNReal_hittingAfter_calibrateDetector_le one_ne_zero _ _ ω
+    _ ≤ ENNReal.ofReal γ / (ENNReal.ofReal (1 + η))⁻¹ + (1 : ℕ) := by
+      rw [lintegral_const]
+      exact mul_le_of_le_one_right' (hS P hP)
+    _ = ENNReal.ofReal ((1 + η) * γ + 1) := by
+      rw [ENNReal.div_eq_inv_mul, inv_inv, ← ENNReal.ofReal_mul (by linarith), Nat.cast_one,
+        ENNReal.ofReal_add (by positivity) zero_le_one, ENNReal.ofReal_one]
 
 /-- **The canonical e-detector of a valid alarm** [Ram26, proof of Proposition 4.5]: for an
 optional-horizon ARL-valid alarm `T` at scale `γ`, the process `γ * 𝟙{T ≤ n}` is an e-detector. -/
@@ -307,6 +527,21 @@ theorem lordenDelay_le_lintegral {F : (ℕ → 𝓧) → ℝ≥0∞}
   lordenDelay_le_iff.2 fun _ _ k ↦ essSup_le_of_ae_le _ (ae_of_all _ fun x ↦
     lintegral_mono (h k x))
 
+/-- **The delay until a block falls in an event.** Let `B` be a measurable set of `m ≠ 0`
+observations. If, after the `k` pre-change observations `x`, the alarm `A` is raised at the latest
+at the end of every block of `m` post-change observations that is in `B`, then its conditional
+expected delay given `x` is at most `m / Q ^ m (B)`. -/
+theorem lintegral_toENNReal_appendSeq_sub_le_div (Q : Measure 𝓧) [IsProbabilityMeasure Q] {m : ℕ}
+    (hm : m ≠ 0) {B : Set (Fin m → 𝓧)} (hB : MeasurableSet B) {k : ℕ} {x : Fin k → 𝓧}
+    (h : ∀ q y, seqBlock m q y ∈ B → A (appendSeq x y) ≤ (k + (q + 1) * m : ℕ)) :
+    ∫⁻ y, (ENat.toENNReal (A (appendSeq x y)) - k) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      m / Measure.pi (fun _ : Fin m ↦ Q) B := by
+  refine le_of_eq_of_le (lintegral_congr fun y ↦ ?_)
+    (lintegral_toENNReal_le_div_of_seqBlock_mem Q hm hB
+      (τ := fun y ↦ A (appendSeq x y) - (k : WithTop ℕ)) fun q y hq ↦ ?_)
+  · rw [ENat.toENNReal_withTop_sub, ENat.toENNReal_withTop_natCast]
+  · exact tsub_le_iff_left.2 ((h q y hq).trans_eq (Nat.cast_add _ _))
+
 /-- **The robust Lorden delay bounds the expected alarm time** under the post-change law: for a
 nonempty null, `𝔼_{Q^∞} A` is at most the robust Lorden delay, of which it is the term of a change
 before the first observation. -/
@@ -319,6 +554,39 @@ theorem lintegral_le_lordenDelay (hP₁ : P₁ ∈ S₁) :
     funext fun x ↦ by simp
   refine le_of_eq_of_le ?_ (lordenDelay_le_iff.1 le_rfl P₁ hP₁ 0)
   rw [h0, Measure.pi_of_empty, essSup_const']
+
+/-- For a pre-change law `P ∈ S₁` and almost every tuple `x ∼ P^{⊗k}` of pre-change observations,
+the conditional expected delay given `x` is at most the robust Lorden delay. -/
+theorem ae_lintegral_appendSeq_sub_le_lordenDelay (hP₁ : P₁ ∈ S₁) (k : ℕ) :
+    ∀ᵐ x ∂Measure.pi (fun _ : Fin k ↦ P₁),
+      ∫⁻ y, (ENat.toENNReal (A (appendSeq x y)) - k) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+        lordenDelay A S₁ Q := by
+  filter_upwards [ENNReal.ae_le_essSup fun x : Fin k → 𝓧 ↦
+    ∫⁻ y, (ENat.toENNReal (A (appendSeq x y)) - k) ∂Measure.infinitePi fun _ : ℕ ↦ Q] with x hx
+  exact hx.trans (lordenDelay_le_iff.1 le_rfl P₁ hP₁ k)
+
+/-- **A bounded delay makes an alarm soon after the change likely.** For a measurable alarm time
+`A`, a pre-change law `P ∈ S₁`, a probability measure `Q` and almost every tuple `x ∼ P^{⊗k}` of
+pre-change observations, the probability that the alarm is raised at most `n` observations after the
+change to `Q` is at least `1 - J / (n + 1)`, with `J` the robust Lorden delay. -/
+theorem ae_one_sub_lordenDelay_div_le_measure_le (hA : Measurable A) (hP₁ : P₁ ∈ S₁)
+    (Q : Measure 𝓧) [IsProbabilityMeasure Q] (k n : ℕ) :
+    ∀ᵐ x ∂Measure.pi (fun _ : Fin k ↦ P₁), 1 - lordenDelay A S₁ Q / (n + 1) ≤
+      Measure.infinitePi (fun _ : ℕ ↦ Q) {y | A (appendSeq x y) ≤ (k + n : ℕ)} := by
+  filter_upwards [ae_lintegral_appendSeq_sub_le_lordenDelay hP₁ k] with x hx
+  have hm : Measurable fun y ↦ A (appendSeq x y) - (k : WithTop ℕ) :=
+    (measurable_of_countable fun t : WithTop ℕ ↦ t - (k : WithTop ℕ)).comp
+      (hA.comp ((measurable_appendSeq k).comp measurable_prodMk_left))
+  calc 1 - lordenDelay A S₁ Q / (n + 1)
+  _ ≤ 1 - (∫⁻ y, ENat.toENNReal (A (appendSeq x y) - (k : WithTop ℕ))
+        ∂Measure.infinitePi fun _ : ℕ ↦ Q) / (n + 1) := by
+    simp only [ENat.toENNReal_withTop_sub, ENat.toENNReal_withTop_natCast]
+    gcongr
+  _ ≤ Measure.infinitePi (fun _ : ℕ ↦ Q) {y | A (appendSeq x y) - (k : WithTop ℕ) ≤ n} := by
+    simpa using measure_univ_sub_lintegral_toENNReal_div_le
+      (μ := Measure.infinitePi fun _ : ℕ ↦ Q) hm.aemeasurable n
+  _ = Measure.infinitePi (fun _ : ℕ ↦ Q) {y | A (appendSeq x y) ≤ (k + n : ℕ)} := by
+    simp only [tsub_le_iff_left, Nat.cast_add]
 
 /-- The robust Lorden delay is monotone in the null. -/
 @[gcongr]

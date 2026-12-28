@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.Numeraire
 public import LMLExplore.EValues.SubPsi
 import LMLExplore.MeasureTheory.Measure.WithDensity
-import LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian
+import LMLExplore.Probability.Distributions.Gaussian.Real
 import LMLExplore.Probability.Moments.Tilted
 
 /-!

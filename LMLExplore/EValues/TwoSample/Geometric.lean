@@ -13,7 +13,7 @@ import LeanMachineLearning.ForMathlib.MeasureTheory.Measure.AbsolutelyContinuous
 import LMLExplore.Algebra.BigOperators.NatAntidiagonal
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.Probability.Distributions.Geometric
-import LMLExplore.Probability.Distributions.Uniform
+import LMLExplore.Probability.Distributions.Uniform.Basic
 import TauCeti.Probability.Distributions.Geometric.Measurability
 import TauCeti.Probability.Distributions.Uniform.Basic
 

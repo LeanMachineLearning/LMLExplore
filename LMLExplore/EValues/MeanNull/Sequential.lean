@@ -162,7 +162,7 @@ theorem sequentialMeanNull_subset_sequentialNull [StandardBorelSpace 𝓧]
   obtain ⟨κ, _, hκ⟩ := exists_isMarkovKernel_hasCondDistrib_id P (ℱ.le k) (hX k).aemeasurable
   have hint := integrable_of_mem_sequentialMeanNull hP k
   refine ⟨κ, hκ, ?_⟩
-  filter_upwards [hκ.ae_integrable_id (ℱ.le k) hΦ hint,
+  filter_upwards [hκ.ae_integrable_id hΦ hint,
     hκ.condExp_id_ae_eq_integral (ℱ.le k) hΦ hint,
     ae_condExp_mem_of_mem_sequentialMeanNull hP k] with ω h₁ h₂ h₃
   rw [h₂] at h₃

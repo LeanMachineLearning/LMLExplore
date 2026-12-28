@@ -8,6 +8,8 @@ module
 public import LMLExplore.EValues.Admissible
 public import LMLExplore.EValues.Numeraire
 public import Mathlib.Probability.Distributions.Poisson.Basic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.Probability.Distributions.Poisson
 
 /-!
@@ -323,9 +325,7 @@ theorem isAdmissibleEVar_indicator_odd_poissonMeasure :
 private lemma exists_odd_gt_measure_singleton_lt (Q : Measure ℕ) [IsFiniteMeasure Q] {k₀ : ℕ}
     (hk₀ : Q {k₀} ≠ 0) : ∃ k₁, Odd k₁ ∧ k₀ < k₁ ∧ Q {k₁} < Q {k₀} := by
   have h_sum : ∑' k, Q {k} ≠ ∞ := by
-    have h := lintegral_countable' (μ := Q) (fun _ ↦ (1 : ℝ≥0∞))
-    simp only [one_mul, lintegral_const] at h
-    rw [← h]
+    rw [Measure.tsum_measure_singleton]
     exact measure_ne_top Q _
   obtain ⟨N, hN⟩ := eventually_atTop.1 ((ENNReal.tendsto_atTop_zero_of_tsum_ne_top h_sum).eventually
     (gt_mem_nhds (pos_iff_ne_zero.2 hk₀)))
@@ -422,9 +422,7 @@ theorem not_isNumeraire_indicator_odd_poissonMeasure (Q : Measure ℕ) [IsFinite
   have h_two : ∀ᵐ k ∂Q, E k = 2 :=
     ae_iff_of_countable.2 fun k hk ↦ indicator_odd_eq_two (h_odd k hk)
   have h_div : ∫⁻ k, F k / E k ∂Q = (∫⁻ k, F k ∂Q) / 2 := by
-    rw [lintegral_congr_ae (h_two.mono fun k hk ↦ by rw [hk])]
-    simp_rw [div_eq_mul_inv]
-    rw [lintegral_mul_const _ hF.measurable]
+    rw [lintegral_congr_ae (h_two.mono fun k hk ↦ by rw [hk]), lintegral_div_const _ two_ne_zero]
   have h := lintegral_oddShift_add (h_odd k₀ hk₀) hk₁_odd hk₀₁.ne
     (ofReal_exp_neg_two_mul_le_two k₁.cast_nonneg) Q
   rw [lintegral_congr_ae h_two, lintegral_const] at h

@@ -106,20 +106,6 @@ variable [IsMarkovKernel π]
 
 variable [Fintype 𝓢] [MeasurableSingletonClass 𝓢] [DecidableEq 𝓢]
 
-/-- `(1 - P_π) g = 0` is the harmonicity `∫ g ∂(P_π s) = g s` of `g`. -/
-private lemma one_sub_stateMatrix_mulVec_eq_zero_iff {g : 𝓢 → ℝ} :
-    (1 - M.stateMatrix π) *ᵥ g = 0 ↔ ∀ s, ∫ s', g s' ∂(M.stateKernel π s) = g s := by
-  simp only [sub_mulVec, one_mulVec, funext_iff, stateMatrix_mulVec_apply, sub_eq_zero]
-  exact forall_congr' fun _ ↦ eq_comm
-
-/-- `g + (1 - P_π) h = r` is the pointwise equation `g s + h s = r s + ∫ h ∂(P_π s)`. -/
-private lemma add_one_sub_stateMatrix_mulVec_eq_iff {g h r : 𝓢 → ℝ} :
-    g + (1 - M.stateMatrix π) *ᵥ h = r ↔
-      ∀ s, g s + h s = r s + ∫ s', h s' ∂(M.stateKernel π s) := by
-  simp only [sub_mulVec, one_mulVec, funext_iff, Pi.add_apply, Pi.sub_apply,
-    stateMatrix_mulVec_apply]
-  exact forall_congr' fun _ ↦ ⟨fun h ↦ by linarith, fun h ↦ by linarith⟩
-
 /-! ### The gain as an average reward, and the evaluation equations -/
 
 /-- **The gain is the long-run average expected reward** [P, Proposition 8.2.1]:
@@ -152,10 +138,11 @@ theorem integral_gain (s : 𝓢) : ∫ s', M.gain π s' ∂(M.stateKernel π s) 
 /-- **The second evaluation equation** [P, Theorem 8.2.6]:
 `g^π s + h^π s = r_π s + ∫ h^π ∂(P_π s)`. -/
 theorem gain_add_bias (s : 𝓢) :
-    M.gain π s + M.bias π s = M.policyReward π s + ∫ s', M.bias π s' ∂(M.stateKernel π s) :=
-  (M.add_one_sub_stateMatrix_mulVec_eq_iff π).1
-    ((eq_limitingMatrix_mulVec_and_eq_deviationMatrix_mulVec_iff
-      (M.stateMatrix_mem_rowStochastic π)).1 ⟨gain_def .., bias_def ..⟩).2.1 s
+    M.gain π s + M.bias π s = M.policyReward π s + ∫ s', M.bias π s' ∂(M.stateKernel π s) := by
+  refine (M.stateKernel π).add_one_sub_toMatrix_map_coe_mulVec_eq_iff.1 ?_ s
+  rw [← stateMatrix_def]
+  exact ((eq_limitingMatrix_mulVec_and_eq_deviationMatrix_mulVec_iff
+    (M.stateMatrix_mem_rowStochastic π)).1 ⟨gain_def .., bias_def ..⟩).2.1
 
 /-- **The normalization of the bias** [P, Theorem 8.2.6]: `P*_π h^π = 0`. -/
 theorem limitingMatrix_mulVec_bias : (M.stateMatrix π).limitingMatrix *ᵥ M.bias π = 0 :=
@@ -169,8 +156,8 @@ theorem eq_gain_and_eq_bias_iff {g h : 𝓢 → ℝ} :
       (∀ s, ∫ s', g s' ∂(M.stateKernel π s) = g s) ∧
       (∀ s, g s + h s = M.policyReward π s + ∫ s', h s' ∂(M.stateKernel π s)) ∧
       (M.stateMatrix π).limitingMatrix *ᵥ h = 0 := by
-  rw [← M.one_sub_stateMatrix_mulVec_eq_zero_iff π, ← M.add_one_sub_stateMatrix_mulVec_eq_iff π,
-    gain_def, bias_def]
+  rw [← Kernel.one_sub_toMatrix_map_coe_mulVec_eq_zero_iff,
+    ← Kernel.add_one_sub_toMatrix_map_coe_mulVec_eq_iff, ← stateMatrix_def, gain_def, bias_def]
   exact eq_limitingMatrix_mulVec_and_eq_deviationMatrix_mulVec_iff
     (M.stateMatrix_mem_rowStochastic π)
 
@@ -181,8 +168,8 @@ theorem eq_gain_and_eq_bias_add_iff {g h : 𝓢 → ℝ} :
     g = M.gain π ∧ h = M.bias π + (M.stateMatrix π).limitingMatrix *ᵥ h ↔
       (∀ s, ∫ s', g s' ∂(M.stateKernel π s) = g s) ∧
       (∀ s, g s + h s = M.policyReward π s + ∫ s', h s' ∂(M.stateKernel π s)) := by
-  rw [← M.one_sub_stateMatrix_mulVec_eq_zero_iff π, ← M.add_one_sub_stateMatrix_mulVec_eq_iff π,
-    gain_def, bias_def]
+  rw [← Kernel.one_sub_toMatrix_map_coe_mulVec_eq_zero_iff,
+    ← Kernel.add_one_sub_toMatrix_map_coe_mulVec_eq_iff, ← stateMatrix_def, gain_def, bias_def]
   exact eq_limitingMatrix_mulVec_and_eq_deviationMatrix_mulVec_add_iff
     (M.stateMatrix_mem_rowStochastic π)
 
@@ -190,15 +177,13 @@ theorem eq_gain_and_eq_bias_add_iff {g h : 𝓢 → ℝ} :
 all the states of a closed communicating class of the state chain of `π`. -/
 theorem gain_eq_of_mem_communicatingClass {s s' : 𝓢}
     (hs : (M.stateKernel π).IsClosedSet ((M.stateKernel π).communicatingClass s))
-    (hs' : s' ∈ (M.stateKernel π).communicatingClass s) : M.gain π s' = M.gain π s := by
-  refine Kernel.eq_of_toMatrix_map_coe_mulVec_eq_of_mem_communicatingClass ?_ hs hs'
-  rw [← stateMatrix_def, stateMatrix_mulVec_gain]
+    (hs' : s' ∈ (M.stateKernel π).communicatingClass s) : M.gain π s' = M.gain π s :=
+  Kernel.eq_of_integral_eq_of_mem_communicatingClass (M.integral_gain π) hs hs'
 
 /-- When every state reaches every other state under `π`, the gain of `π` is constant. -/
 theorem gain_eq_of_forall_reaches (h : ∀ s s', (M.stateKernel π).Reaches s s') (s s' : 𝓢) :
-    M.gain π s' = M.gain π s := by
-  refine Kernel.eq_of_toMatrix_map_coe_mulVec_eq_of_forall_reaches ?_ h s s'
-  rw [← stateMatrix_def, stateMatrix_mulVec_gain]
+    M.gain π s' = M.gain π s :=
+  Kernel.eq_of_integral_eq_of_forall_reaches (M.integral_gain π) h s s'
 
 /-- **The bias is the Cesàro limit of the excess total reward** [P, Proposition 8.2.2]:
 `h^π s = lim_N N⁻¹ ∑ n < N, ∑ k < n, (∫ r_π ∂(P_π ^ k s) - g^π s)`. -/

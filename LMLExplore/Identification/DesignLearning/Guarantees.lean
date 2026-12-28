@@ -23,19 +23,18 @@ determine `D* = D*(θ, ¬i)` [DS26, Theorem 6.10]:
 * if `D* > 0`, it stops almost surely for every `δ > 0`;
 * along every run of its sampling rule, almost surely, for every `b > 1 / D*`,
   `τ_δ ≤ b log (1/δ)` for all small `δ`;
-* if there are countably many answers and `∑' i, w i ≤ 1`, then `E_θ[τ_δ] / log (1/δ) → 1 / D*` in
-  `ℝ≥0∞` as `δ → 0`, with `1/∞ = 0` and `1/0 = ∞`: the upper half comes from the growth of the
-  log-wealth of `i`, at least `D n` for every `D < D*`, and the lower half from the lower bound for
-  algorithms `δ`-correct when they stop
+* if `∑' i, w i ≤ 1`, then `E_θ[τ_δ] / log (1/δ) → 1 / D*` in `ℝ≥0∞` as `δ → 0`, with `1/∞ = 0` and
+  `1/0 = ∞`: the upper half comes from the growth of the log-wealth of `i`, at least `D n` for every
+  `D < D*`, and the lower half from the lower bound for algorithms `δ`-correct when they stop
   (`IdentTask.eventually_mul_ofReal_log_le_expectedStoppingTime_of_isDeltaCorrectOnStop`).
 
-On a task with countably many answers whose admissible models all have a single correct answer of
-weight `w i ≠ 0` at which the experts determine a positive `D*`, the algorithm is therefore `δ`-PAC
-for every `δ > 0`, if `∑' i, w i ≤ 1`.
+On a task whose admissible models all have a single correct answer of weight `w i ≠ 0` at which the
+experts determine a positive `D*`, the algorithm is therefore `δ`-PAC for every `δ > 0`, if
+`∑' i, w i ≤ 1`.
 
-Throughout, there are finitely many arms and the functions `g e` are measurable. Countably many
-answers, with measurable singletons, are assumed only for the limit and for the `δ`-PAC statement,
-not for the almost sure stopping and the almost sure bound.
+Throughout, there are finitely many arms and the functions `g e` are measurable. The answers form
+any measurable space, countable or not. Its singletons are assumed to be measurable only for the
+limit and for the `δ`-PAC statement, not for the almost sure stopping and the almost sure bound.
 
 ## Main statements
 
@@ -43,10 +42,10 @@ not for the almost sure stopping and the almost sure bound.
 * `LMLExplore.Identification.IdentTask.ae_eventually_stoppingTime_designLearning_le`: almost
   surely, `τ_δ ≤ b log (1/δ)` for small `δ`, for every `b > 1 / D*`.
 * `LMLExplore.Identification.IdentTask.tendsto_expectedStoppingTime_designLearning_div_log`:
-  `E_θ[τ_δ] / log (1/δ) → 1 / D*`, for countably many answers and `∑' i, w i ≤ 1`.
+  `E_θ[τ_δ] / log (1/δ) → 1 / D*`, if `∑' i, w i ≤ 1`.
 * `LMLExplore.Identification.IdentTask.isDeltaPAC_designLearning`: if `∑' i, w i ≤ 1`, the algorithm
-  is `δ`-PAC on the tasks with countably many answers at whose admissible models, each with a single
-  correct answer of nonzero weight, the experts determine a positive `D*`.
+  is `δ`-PAC on the tasks at whose admissible models, each with a single correct answer of nonzero
+  weight, the experts determine a positive `D*`.
 
 ## Implementation notes
 
@@ -95,7 +94,7 @@ e) (g e))
   -- a positive rate below `D*`, at which the log-wealth of `i` grows
   obtain ⟨D, hD0, hD⟩ := EReal.exists_between_coe_real hpos
   have hD0' : 0 < D := by exact_mod_cast hD0
-  filter_upwards [hseq.ae_eventually_le_logWealth hj hc hθ hi hdet hpos] with ω hω
+  filter_upwards [hseq.ae_eventually_le_logWealth hg hj hc hθ hi hdet hpos] with ω hω
   obtain ⟨n, hn, hDn⟩ := ((hω D hD).and
     ((tendsto_natCast_atTop_atTop.const_mul_atTop hD0').eventually_ge_atTop
       (Real.log (1 / δ) + Real.log (1 / (w i).toReal)))).exists
@@ -111,7 +110,8 @@ satisfy `τ_δ ≤ b log (1/δ)` for all small enough `δ > 0`. Here `1/∞ = 0`
 theorem ae_eventually_stoppingTime_designLearning_le {Ω : Type*} {mΩ : MeasurableSpace Ω}
     {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {X : ℕ → Ω → α}
     {Y : ℕ → Ω → 𝓨}
-    (h : IsAlgEnvSeq O X Y (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ)) P)
+    (h : IsAlgEnvSeq O X Y (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+      (Environment.bandit (task.ν θ)) P)
     (hj : ∀ e, task.IsExpert (j e) (S e) (g e)) (hc : ∀ e y, |g e y| ≤ c e) (hw0 : w i ≠ 0)
     (hθ : θ ∈ task.M) (hi : task.correct θ = {i}) (hdet : task.DeterminesDesignRate j S g θ i) :
     ∀ᵐ ω ∂P, ∀ b : ℝ≥0,
@@ -121,7 +121,7 @@ theorem ae_eventually_stoppingTime_designLearning_le {Ω : Type*} {mΩ : Measura
   rcases (designRate_nonneg (fun a ↦ task.ν θ a)
     ((fun θ' a ↦ task.ν θ' a) '' task.alt i)).eq_or_lt with h0 | hpos
   · exact ae_of_all _ fun ω b hb ↦ absurd hb (by simp [← h0])
-  filter_upwards [h.ae_eventually_le_logWealth hj hc hθ hi hdet hpos] with ω hω b hb
+  filter_upwards [h.ae_eventually_le_logWealth hg hj hc hθ hi hdet hpos] with ω hω b hb
   obtain ⟨D, hD, hDb⟩ := exists_lt_designRate_one_lt_mul hb
   obtain ⟨n₀, hn₀⟩ := eventually_atTop.1 (hω D hD)
   filter_upwards [self_mem_nhdsWithin, Real.eventually_exists_add_le_mul_and_forall_add_le_mul hDb
@@ -133,14 +133,14 @@ theorem ae_eventually_stoppingTime_designLearning_le {Ω : Type*} {mΩ : Measura
   rw [add_zero] at hNb
   exact (ENat.toENNReal_le_natCast.2 hle).trans hNb
 
-variable [MeasurableSingletonClass ℐ] [Countable ℐ]
+variable [MeasurableSingletonClass ℐ]
 
 /-- **The algorithm that learns the design attains `D*` wherever its experts determine it**
-[DS26, Theorem 6.10]. On an identification task with countably
-many answers, for a sequence of experts with `|g e| ≤ c e` and weights with `∑' i, w i ≤ 1`, at an
-admissible model `θ` with the single correct answer `i` of weight `w i ≠ 0` at which the experts
-determine `D*`, the expected stopping times of `designLearning` satisfy
-`E_θ[τ_δ] / log (1/δ) → 1 / D*` as `δ → 0⁺`, in `ℝ≥0∞` with `1/∞ = 0` and `1/0 = ∞`. -/
+[DS26, Theorem 6.10]. On an identification task whose answers have measurable singletons, for a
+sequence of experts with `|g e| ≤ c e` and weights with `∑' i, w i ≤ 1`, at an admissible model `θ`
+with the single correct answer `i` of weight `w i ≠ 0` at which the experts determine `D*`, the
+expected stopping times of `designLearning` satisfy `E_θ[τ_δ] / log (1/δ) → 1 / D*` as `δ → 0⁺`, in
+`ℝ≥0∞` with `1/∞ = 0` and `1/0 = ∞`. -/
 theorem tendsto_expectedStoppingTime_designLearning_div_log
     (hj : ∀ e, task.IsExpert (j e) (S e) (g e)) (hc : ∀ e y, |g e y| ≤ c e)
     (hw : ∑' i, w i ≤ 1) (hw0 : w i ≠ 0) (hθ : θ ∈ task.M) (hi : task.correct θ = {i})
@@ -160,14 +160,15 @@ theorem tendsto_expectedStoppingTime_designLearning_div_log
   have hpos : 0 < designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) :=
     (designRate_nonneg _ _).lt_of_ne fun h0 ↦ absurd hb (by simp [← h0])
   obtain ⟨D, hD, hDb⟩ := exists_lt_designRate_one_lt_mul hb
-  have hseq := IT.isAlgEnvSeq_trajMeasure (samplingRule S c g hg a₀)
+  have hseq := IT.isAlgEnvSeq_trajMeasure (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
     (Environment.bandit (task.ν θ))
-  set P := trajMeasure (samplingRule S c g hg a₀) (Environment.bandit (task.ν θ))
-  have hsum := hseq.tsum_measure_logWealth_lt_ne_top hj hc hθ hi hdet D.coe_nonneg hD
+  set P := trajMeasure (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
+    (Environment.bandit (task.ν θ))
+  have hsum := hseq.tsum_measure_logWealth_lt_ne_top hg hj hc hθ hi hdet D.coe_nonneg hD
   filter_upwards [self_mem_nhdsWithin, Real.eventually_exists_add_le_mul_and_forall_add_le_mul hDb
     (Real.log (1 / (w i).toReal)) 0 hsum] with δ hδ0 ⟨N, _, hNb, hND⟩
   set E : ℕ → Set (ℕ → Round Unit α 𝓨) :=
-    fun T ↦ {ω | D * T ≤ logWealth S c g j i T fun k ↦ IT.feedback k ω} with hE
+    fun T ↦ {ω | D * T ≤ logWealth S c g (sel S c g) j i T fun k ↦ IT.feedback k ω} with hE
   calc expectedStoppingTime (designLearning S c g hg a₀ j w δ) (Environment.bandit (task.ν θ))
   _ ≤ N + ∑' T, P (E (T + N))ᶜ :=
       expectedStoppingTime_le_add_tsum_measure_compl (by rw [alg_designLearning]; exact hseq)
@@ -179,8 +180,8 @@ theorem tendsto_expectedStoppingTime_designLearning_div_log
       simpa only [hE, Set.compl_ofPred, not_le] using hNb
 
 /-- **The algorithm that learns the design is `δ`-PAC** on the tasks at whose admissible models
-the experts determine a positive `D*` [DS26, Theorem 6.10]. On an identification task with
-countably many answers, for a sequence of experts with `|g e| ≤ c e` and weights with
+the experts determine a positive `D*` [DS26, Theorem 6.10]. On an identification task whose answers
+have measurable singletons, for a sequence of experts with `|g e| ≤ c e` and weights with
 `∑' i, w i ≤ 1`, if every admissible model has a single correct answer, of nonzero weight, at which
 the experts determine `D* > 0`, then `designLearning` is `δ`-PAC for every `δ > 0`. -/
 theorem isDeltaPAC_designLearning (hj : ∀ e, task.IsExpert (j e) (S e) (g e))
@@ -191,7 +192,11 @@ theorem isDeltaPAC_designLearning (hj : ∀ e, task.IsExpert (j e) (S e) (g e))
     {δ : ℝ} (hδ : 0 < δ) :
     task.IsDeltaPAC (designLearning S c g hg a₀ j w δ) δ :=
   (isDeltaCorrectOnStop_designLearning task (fun e θ' hθ' ↦ (hj e).lintegral_exp_le_one θ' hθ')
-    hw hδ.le).isDeltaPAC (fun _ _ ↦ (Set.to_countable _).measurableSet) fun θ hθ ↦ by
+    hw hδ.le).isDeltaPAC
+    (fun θ hθ ↦ by
+      obtain ⟨i, hi, -⟩ := hdet θ hθ
+      simp [hi])
+    fun θ hθ ↦ by
       obtain ⟨i, hi, hw0, hdetθ, hpos⟩ := hdet θ hθ
       exact stopsAS_designLearning hj hc hw0 hθ hi hdetθ hpos hδ
 

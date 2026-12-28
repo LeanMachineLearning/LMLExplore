@@ -6,10 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Add
-public import Mathlib.Order.Filter.ENNReal
 public import Mathlib.Topology.Semicontinuity.Defs
-public import TauCeti.Topology.Instances.ENNReal
 import Mathlib.Topology.Semicontinuity.Basic
+import LMLExplore.Topology.Semicontinuity.ENNReal
 
 /-!
 # Lebesgue integrals of sums, weighted truncations and mixtures, and lower semicontinuity
@@ -19,9 +18,16 @@ import Mathlib.Topology.Semicontinuity.Basic
 * `MeasureTheory.lintegral_finsetSum_indicator_one`: the Lebesgue integral of a finite sum of
   indicators of measurable sets is the sum of their measures, and
   `MeasureTheory.lintegral_finsetSum_indicator_one₀`, its version for null measurable sets.
+* `MeasureTheory.sum_range_lintegral_indicator_setOf_eq`: the integrals of a function on the level
+  sets `{T = t}`, `t ≤ N`, of a function `T` with values in `ℕ` sum to its integral on `{T ≤ N}`.
+* `MeasureTheory.lintegral_div_const`: the Lebesgue integral of a function divided by a nonzero
+  constant is its integral divided by the constant, with no measurability assumption.
 * `MeasureTheory.lintegral_finsetSum_div`: the Lebesgue integral of a finite sum of almost
   everywhere measurable functions divided by a constant is the sum of their integrals divided by
   the constant.
+* `MeasureTheory.sum_lintegral_le_lintegral_sum`, `MeasureTheory.tsum_lintegral_le_lintegral_tsum`:
+  the lower Lebesgue integral is superadditive on the families of functions of any index type, with
+  no measurability assumption.
 * `MeasureTheory.lintegral_tsum_const_mul`: the Lebesgue integral of a countable weighted sum
   `∑' i, w i * f i` of almost everywhere measurable functions is the weighted sum of their
   integrals.
@@ -33,6 +39,13 @@ import Mathlib.Topology.Semicontinuity.Basic
   `g * min f n` over `n : ℕ`, with no measurability assumption on `f`.
 * `MeasureTheory.lintegral_eq_iSup_lintegral_min_natCast`: the lower integral of any `f` is the
   supremum of the lower integrals of its truncations `min f n` over `n : ℕ`.
+* `MeasureTheory.lintegral_min_const_eq_add`: for a measurable `f`, the integral of `min f c` is
+  the integral of `f` on `{f ≤ c}` plus `c * μ {c < f}`.
+* `MeasureTheory.lintegral_min_const_div`: for `c ≠ 0`, the integral of `min f c` divided by `c`
+  is the integral of `min (f / c) 1`, with no measurability assumption.
+* `MeasureTheory.lintegral_min_div_zero`, `MeasureTheory.lowerSemicontinuous_lintegral_min_div`: for
+  an almost everywhere measurable `f`, the integral of `min (f / c) 1` is lower semicontinuous in
+  `c : ℝ≥0∞`, and is the measure of `{f ≠ 0}` at `c = 0`.
 * `MeasureTheory.lintegral_ofReal_smul_add_smul_ne_top` and
   `MeasureTheory.toReal_lintegral_ofReal_smul_add_smul`: against the mixture
   `ofReal a • μ + ofReal b • ν` of two measures, a function with finite integrals against `μ` and
@@ -48,14 +61,6 @@ import Mathlib.Topology.Semicontinuity.Basic
   first-countable space is lower semicontinuous in the parameter.
 * `MeasureTheory.SimpleFunc.tendsto_lintegral_of_tendsto_measure`: the integral of a simple function
   with finite values is continuous for the setwise convergence of measures.
-* `MeasureTheory.SimpleFunc.lintegral_le_liminf_lintegral`: the integral of a simple function with
-  finite values is lower semicontinuous when the measures of measurable sets are.
-* `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure`:
-  if `μ s ≤ liminf (μs i s)` along a filter for every measurable set `s`, then
-  `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`; in particular the Lebesgue integral
-  is lower semicontinuous for the setwise convergence of measures. This is the measurable-set
-  counterpart of the portmanteau inequality
-  `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_isOpen_measure_le_liminf_measure`.
 -/
 
 public section
@@ -82,12 +87,48 @@ lemma lintegral_finsetSum_indicator_one (hS : ∀ i ∈ s, MeasurableSet (S i)) 
     ∫⁻ a, ∑ i ∈ s, (S i).indicator 1 a ∂μ = ∑ i ∈ s, μ (S i) :=
   lintegral_finsetSum_indicator_one₀ fun i hi ↦ (hS i hi).nullMeasurableSet
 
+/-- For an almost everywhere measurable function `T` with values in `ℕ`, the integrals of an almost
+everywhere measurable `f` on the sets `{T = t}`, `t ≤ N`, sum to its integral on `{T ≤ N}`. -/
+lemma sum_range_lintegral_indicator_setOf_eq {T : α → ℕ} (hT : AEMeasurable T μ) {f : α → ℝ≥0∞}
+    (hf : AEMeasurable f μ) (N : ℕ) :
+    ∑ t ∈ Finset.range (N + 1), ∫⁻ a, {a | T a = t}.indicator f a ∂μ =
+      ∫⁻ a, {a | T a ≤ N}.indicator f a ∂μ := by
+  rw [← lintegral_finsetSum' (f := fun t ↦ {a | T a = t}.indicator f) _ fun t _ ↦
+    hf.indicator₀ (hT.nullMeasurableSet_preimage (measurableSet_singleton t))]
+  simp [Set.indicator_apply]
+
+/-- The Lebesgue integral of a function divided by a nonzero constant is its integral divided by the
+constant. The function need not be measurable. -/
+lemma lintegral_div_const (f : α → ℝ≥0∞) {c : ℝ≥0∞} (hc : c ≠ 0) :
+    ∫⁻ a, f a / c ∂μ = (∫⁻ a, f a ∂μ) / c := by
+  simp only [div_eq_mul_inv]
+  exact lintegral_mul_const' _ _ (ENNReal.inv_ne_top.2 hc)
+
 /-- The Lebesgue integral of a finite sum of almost everywhere measurable functions divided by a
 constant is the sum of their integrals divided by the constant. -/
 lemma lintegral_finsetSum_div {f : ι → α → ℝ≥0∞} (hf : ∀ i ∈ s, AEMeasurable (f i) μ)
     (c : ℝ≥0∞) : ∫⁻ a, ∑ i ∈ s, f i a / c ∂μ = (∑ i ∈ s, ∫⁻ a, f i a ∂μ) / c := by
   simp_rw [div_eq_mul_inv, ← Finset.sum_mul]
   rw [lintegral_mul_const'' _ (Finset.aemeasurable_fun_sum s hf), lintegral_finsetSum' s hf]
+
+/-- **Superadditivity of the lower Lebesgue integral**: the sum of the integrals of finitely many
+functions, not assumed to be measurable, is at most the integral of their sum. -/
+lemma sum_lintegral_le_lintegral_sum (μ : Measure α) (s : Finset ι) (f : ι → α → ℝ≥0∞) :
+    ∑ i ∈ s, ∫⁻ x, f i x ∂μ ≤ ∫⁻ x, ∑ i ∈ s, f i x ∂μ := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert i s hi ih =>
+    simp only [Finset.sum_insert hi]
+    exact (add_le_add le_rfl ih).trans (le_lintegral_add _ _)
+
+/-- **Superadditivity of the lower Lebesgue integral**, for a family of functions of any index type,
+not assumed to be measurable. -/
+lemma tsum_lintegral_le_lintegral_tsum (μ : Measure α) (f : ι → α → ℝ≥0∞) :
+    ∑' i, ∫⁻ x, f i x ∂μ ≤ ∫⁻ x, ∑' i, f i x ∂μ := by
+  rw [tsum_eq_iSup_sum]
+  exact iSup_le fun s ↦ (sum_lintegral_le_lintegral_sum μ s f).trans
+    (lintegral_mono fun x ↦ sum_le_tsum s)
 
 /-- The Lebesgue integral of a countable weighted sum `∑' i, w i * f i` of almost everywhere
 measurable functions is the weighted sum `∑' i, w i * ∫⁻ a, f i a ∂μ` of their integrals. -/
@@ -136,6 +177,20 @@ lemma lintegral_eq_iSup_lintegral_min_natCast (f : α → ℝ≥0∞) :
     ∫⁻ x, f x ∂μ = ⨆ n : ℕ, ∫⁻ x, min (f x) n ∂μ := by
   simpa only [one_mul] using lintegral_mul_eq_iSup_lintegral_mul_min_natCast
     (μ := μ) (g := fun _ ↦ 1) aemeasurable_const f
+
+/-- The integral of the truncation `min f c` of a measurable `f` is the integral of `f` on
+`{f ≤ c}`, plus `c` times the measure of `{c < f}`. -/
+lemma lintegral_min_const_eq_add {f : α → ℝ≥0∞} (hf : Measurable f) (c : ℝ≥0∞) :
+    ∫⁻ x, min (f x) c ∂μ = ∫⁻ x in {x | f x ≤ c}, f x ∂μ + c * μ {x | c < f x} := by
+  have hs : MeasurableSet {x | f x ≤ c} := measurableSet_le hf measurable_const
+  have hc : {x | f x ≤ c}ᶜ = {x | c < f x} := by
+    ext x
+    simp
+  rw [← lintegral_add_compl _ hs, ← setLIntegral_const, hc]
+  congr 1
+  · exact setLIntegral_congr_fun hs fun x hx ↦ min_eq_left hx
+  · exact setLIntegral_congr_fun (measurableSet_lt measurable_const hf) fun x hx ↦
+      min_eq_right (le_of_lt hx)
 
 section Mixture
 
@@ -210,35 +265,40 @@ theorem SimpleFunc.tendsto_lintegral_of_tendsto_measure (f : SimpleFunc α ℝ�
   exact tendsto_finsetSum _ fun y hy ↦
     ENNReal.Tendsto.const_mul (h _ (f.measurableSet_preimage _)) (.inr (hf y hy))
 
-/-- The integral of a simple function with finite values is lower semicontinuous along a filter
-when the measures of measurable sets are: if `μ s ≤ liminf (μs i s)` for every measurable set
-`s`, then `f.lintegral μ ≤ liminf (f.lintegral (μs i))`. -/
-theorem SimpleFunc.lintegral_le_liminf_lintegral [l.NeBot] (f : SimpleFunc α ℝ≥0∞)
-    (hf : ∀ y ∈ f.range, y ≠ ∞) (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) :
-    f.lintegral μ ≤ liminf (fun i ↦ f.lintegral (μs i)) l := by
-  unfold SimpleFunc.lintegral
-  refine (Finset.sum_le_sum fun y hy ↦ ?_).trans (ENNReal.sum_liminf_le_liminf_sum _ _)
-  rw [ENNReal.liminf_const_mul_of_ne_top (hf y hy)]
-  gcongr
-  exact h _ (f.measurableSet_preimage _)
-
-/-- **Lower semicontinuity of the Lebesgue integral.** If `μ s ≤ liminf (μs i s)` along a filter
-for every measurable set `s`, then `∫⁻ f ∂μ ≤ liminf (∫⁻ f ∂μs i)` for every measurable `f`. This
-covers the setwise convergence of measures along any filter, so it holds for nets of measures and
-not only for sequences. -/
-theorem lintegral_le_liminf_lintegral_of_forall_measurableSet_measure_le_liminf_measure [l.NeBot]
-    {f : α → ℝ≥0∞} (hf : Measurable f)
-    (h : ∀ s, MeasurableSet s → μ s ≤ liminf (fun i ↦ μs i s) l) :
-    ∫⁻ x, f x ∂μ ≤ liminf (fun i ↦ ∫⁻ x, f x ∂μs i) l := by
-  rw [lintegral_eq_iSup_eapprox_lintegral hf]
-  refine iSup_le fun n ↦ ?_
-  refine ((SimpleFunc.eapprox f n).lintegral_le_liminf_lintegral (fun y hy ↦ ?_) h).trans
-    (liminf_le_liminf (.of_forall fun i ↦ ?_))
-  · obtain ⟨x, rfl⟩ := SimpleFunc.mem_range.mp hy
-    exact (SimpleFunc.eapprox_lt_top f n x).ne
-  · rw [lintegral_eq_iSup_eapprox_lintegral hf]
-    exact le_iSup (fun n ↦ (SimpleFunc.eapprox f n).lintegral (μs i)) n
-
 end Setwise
+
+/-! ### The integral of `min (f / c) 1` as a function of the level `c` -/
+
+section MinDiv
+
+variable {f : α → ℝ≥0∞}
+
+/-- For a level `c ≠ 0`, finite or not, the integral of `min f c` divided by `c` is that of
+`min (f / c) 1`. -/
+theorem lintegral_min_const_div (f : α → ℝ≥0∞) {c : ℝ≥0∞} (hc0 : c ≠ 0) :
+    (∫⁻ x, min (f x) c ∂μ) / c = ∫⁻ x, min (f x / c) 1 ∂μ := by
+  rcases eq_or_ne c ∞ with rfl | hc
+  · simp
+  rw [← lintegral_div_const _ hc0]
+  have hmono : Monotone fun a : ℝ≥0∞ ↦ a / c := fun _ _ h ↦ ENNReal.div_le_div_right h c
+  exact lintegral_congr fun x ↦ by rw [hmono.map_min, ENNReal.div_self hc0 hc]
+
+/-- For an almost everywhere measurable `f`, the integral of `min (f / c) 1` at the level `c = 0` is
+the measure of the set where `f` is not `0`. -/
+theorem lintegral_min_div_zero (hf : AEMeasurable f μ) :
+    ∫⁻ x, min (f x / 0) 1 ∂μ = μ {x | f x ≠ 0} := by
+  have h (x : α) : min (f x / 0) 1 = {x | f x ≠ 0}.indicator 1 x := by
+    by_cases hx : f x = 0 <;> simp [hx, ENNReal.div_zero]
+  simp_rw [h]
+  exact lintegral_indicator_one₀ (hf.nullMeasurableSet_preimage (measurableSet_singleton 0).compl)
+
+/-- For an almost everywhere measurable `f`, the integral of `min (f / c) 1` is a lower
+semicontinuous function of the level `c`. -/
+theorem lowerSemicontinuous_lintegral_min_div (hf : AEMeasurable f μ) :
+    LowerSemicontinuous fun c ↦ ∫⁻ x, min (f x / c) 1 ∂μ :=
+  lowerSemicontinuous_lintegral (fun c ↦ (hf.div_const c).min aemeasurable_const)
+    fun x ↦ (ENNReal.lowerSemicontinuous_const_div (f x)).inf lowerSemicontinuous_const
+
+end MinDiv
 
 end MeasureTheory

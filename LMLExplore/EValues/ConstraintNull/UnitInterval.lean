@@ -62,8 +62,9 @@ other e-process is at least it at every time and on every sequence [Cle26b, Coro
   a bet.
 * `ProbabilityTheory.isAdmissibleEVar_meanEqNull_iff`: the admissible e-variables for the laws of
   mean `m` are the bets [Cle25, Theorem 1].
-* `ProbabilityTheory.isExactEVar_meanEqNull`: the bets have mean `1` under the laws of
-  mean `m`.
+* `ProbabilityTheory.isExactEVar_meanEqNull_of_nonneg`, `ProbabilityTheory.isExactEVar_meanEqNull`:
+  the bets that are nonnegative on `[0, 1]`, in particular those with a slope in
+  `[-1 / (1 - m), 1 / m]`, have mean `1` under the laws of mean `m`.
 * `ProbabilityTheory.isAdmissible_top_prod_sequentialNull_meanEqNull`: on sequences in `[0, 1]`, the
   wealth of bets chosen from the past against a conditional mean equal to `m` is a maximal
   e-process, a case of [Cle26b, Corollary 1].
@@ -385,6 +386,18 @@ theorem isAdmissibleEVar_meanEqNull_iff (hm₀ : 0 < m) (hm₁ : m < 1) :
 
 /-! ### Betting on the mean of a sequence -/
 
+/-- The bets `1 + l * (x - m)` that are nonnegative on `[0, 1]` are exact e-variables for the laws
+on `[0, 1]` with mean `m`: their mean is `1` under each of these laws. -/
+theorem isExactEVar_meanEqNull_of_nonneg {l : ℝ} (hl : ∀ x : I, 0 ≤ 1 + l * ((x : ℝ) - m)) :
+    IsExactEVar (fun x : I ↦ ENNReal.ofReal (1 + l * ((x : ℝ) - m))) (meanEqNull m) := by
+  refine .of_lintegral_eq_one (by fun_prop) fun μ hμ ↦ ?_
+  obtain ⟨_, hμm⟩ := mem_meanEqNull_iff.1 hμ
+  have hx := unitInterval.integrable_subtypeVal μ
+  -- the bet is a combination of one constraint
+  have h := lintegral_ofReal_one_add_sum_mul (g := fun (_ : Unit) (x : I) ↦ (x : ℝ) - m)
+    (fun _ ↦ hx.sub (integrable_const m)) (fun _ ↦ l) (ae_of_all _ (by simpa using hl))
+  simpa [integral_sub hx (integrable_const m), hμm] using h
+
 /-- The bets `1 + l * (x - m)` with `l ∈ [-1 / (1 - m), 1 / m]` are exact e-variables for the laws
 on `[0, 1]` with mean `m`: their mean is `1` under each of these laws. -/
 theorem isExactEVar_meanEqNull {l : ℝ} (hl : l ∈ Icc (-(1 - m)⁻¹) m⁻¹) :
@@ -396,13 +409,10 @@ theorem isExactEVar_meanEqNull {l : ℝ} (hl : l ∈ Icc (-(1 - m)⁻¹) m⁻¹)
   have hm₁ : 0 ≤ 1 - m := by
     rw [sub_nonneg, ← hμm]
     simpa using integral_mono hx (integrable_const 1) unitInterval.le_one
-  have hpos : ∀ x : I, 0 ≤ 1 + l * ((x : ℝ) - m) := forall_one_add_mul_sub_nonneg_iff.2
+  exact (isExactEVar_meanEqNull_of_nonneg <| forall_one_add_mul_sub_nonneg_iff.2
     ⟨(mul_le_mul_of_nonneg_right hl.2 hm₀).trans inv_mul_le_one, by
-      linarith [mul_le_mul_of_nonneg_right hl.1 hm₁, inv_mul_le_one (a := 1 - m)]⟩
-  -- the bet is a combination of one constraint
-  have h := lintegral_ofReal_one_add_sum_mul (g := fun (_ : Unit) (x : I) ↦ (x : ℝ) - m)
-    (fun _ ↦ hx.sub (integrable_const m)) (fun _ ↦ l) (ae_of_all _ (by simpa using hpos))
-  simpa [integral_sub hx (integrable_const m), hμm] using h
+      linarith [mul_le_mul_of_nonneg_right hl.1 hm₁, inv_mul_le_one (a := 1 - m)]⟩).lintegral_eq_one
+    hμ
 
 /-- **Betting on a conditional mean equal to `m` is maximal**, the case of observations in `[0, 1]`
 in [Cle26b, Corollary 1]. Let `0 < m < 1`. On the sequences `ω : ℕ → [0, 1]` with the filtration

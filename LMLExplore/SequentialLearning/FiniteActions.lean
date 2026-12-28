@@ -6,6 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.SequentialLearning.FiniteActions
+public import LMLExplore.Analysis.Convex.Simplex
+public import TauCeti.Combinatorics.Enumerative.SuccessorArray
+import LMLExplore.Combinatorics.Enumerative.SuccessorArray
+import LMLExplore.MeasureTheory.Integral.Bochner.Set
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Counting the pulls of each arm
@@ -25,12 +30,15 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `sum_range_ite_action_eq`: a sum over the rounds that play arm `a` of a function of the number
   of previous pulls of `a` is the sum of that function over the pull counts
   `0, …, pullCount A a n - 1`.
+* `sum_range_ite_action_eq_mul_le`: a sum over the rounds `t < n` that play arm `a` of a product
+  `f (pullCount A a t) * f' (pullCount A b t)` is at most `(∑ s < n, f s) (∑ s < n, f' s)`.
 * `card_filter_action_eq_and_pullCount_lt_le`: at most `k` rounds play an arm that was pulled fewer
   than `k` times before.
 * `exists_lt_action_eq_and_pullCount_eq`: an arm pulled more than `k` times was played at some
   round before which it had been pulled exactly `k` times.
 * `stepsUntil_lt_of_lt_pullCount`: the pulls of an arm counted by `pullCount A a t` happen
   before round `t`.
+* `pullCount_add_le`: an arm is pulled at most `m` times during `m` rounds.
 * `pullCount_eq_card_filter_fin`: the number of pulls of an arm before round `n` is the number of
   rounds `i : Fin n` that play it.
 * `pullCount_le_of_forall_lt_imp`: an arm that is only played after fewer than `L` previous pulls
@@ -40,19 +48,39 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   `⌈g n⌉₊` times plus the number of `s < n` with `¬ p s`.
 * `pullCount_congr_of_forall_lt`: the number of pulls of an arm before round `t` depends only on
   the actions of the rounds before `t`.
+* `pullCount_comp_stepsUntil`: the counts of a second sequence `B` along the rounds that play `c`
+  are the counts of the pairs `(c, a)`.
 * `cast_pullCount_add_one`, `cast_pullCount_action_add_one`: the recursion for `pullCount`, cast
   to an additive monoid with one.
+* `natCast_pullCount_eq_sum_indicator`: the number of pulls of `a` before round `n`, cast to an
+  additive commutative monoid with one, is the sum over `t < n` of the indicators of `{A t = a}`.
+* `pullCount_eq_visitCount`: the number of pulls of an arm is the number of visits of the sequence
+  of actions to it, Tau Ceti's `TauCeti.visitCount`.
+* `measurable_pullCount_of_forall_lt`: the number of pulls of an arm before round `n` is measurable
+  as soon as the actions of the first `n` rounds are.
+* `measurable_pullCount_comp`: the number of pulls of an arm before a measurable random time is
+  measurable, for any measurable space of arms with measurable singletons.
 * `sum_pullCount_le`: the arms of a finite set have been pulled at most `n` times in total before
   round `n`.
 * `sum_natCast_pullCount`: the pull counts of all arms before `K` add up to `K`, cast to an
   additive commutative monoid with one.
+* `sum_eq_one_of_tendsto_pullCount_div`: if the frequencies `N_n(a) / n` of the actions converge,
+  their limits add up to `1`.
 * `tsum_pullCount_mul`: `∑_a N_a(n) f(a) = ∑_{s < n} f(A_s)` for an `ℝ≥0∞`-valued function `f` and
   any set of actions, finite in LML's `sum_pullCount_mul`.
+* `pullCount'_le`: an arm has been pulled at most `n` times in a history of length `n`.
 * `sum_pullCount'_mul`: `∑_a N_a f(a) = ∑_{s < n} f(A_s)` for the pull counts and the actions of a
   history.
+* `pullCount'_div_mem_simplex`: after `n ≠ 0` rounds, the proportions of pulls of a history are a
+  vector of the probability simplex.
+* `prod_range_ite_action_eq`: the multiplicative form of `sum_range_ite_action_eq`.
 * `prod_comp_pullCount`: a product over the rounds of a function of the number of previous pulls
   of the arm played, regrouped arm by arm, the multiplicative form of LML's `sum_comp_pullCount`;
   in particular `prod_range_pullCount_action_add_one`: `∏_{s < t} (N_s(A_s) + 1) = ∏_a N_t(a)!`.
+* `prod_pow_pullCount`: `∏_a f(a) ^ N_t(a) = ∏_{s < t} f(A_s)`, the multiplicative form of LML's
+  `sum_pullCount_mul`.
+* `sum_pullCount_prodMk`: the numbers of rounds that play the pairs `(c, a)` add up over `a` to the
+  number of rounds that play `c`.
 * `exists_pullCount_eq_zero_of_lt_card`: before round `Fintype.card α`, some arm has not been
   pulled yet.
 * `pullCount_card_eq_one_of_forall_pullCount_action_eq_zero`: if each of the first
@@ -74,11 +102,17 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `sum_integral_pullCount`: the expected numbers of pulls of the arms before `n` add up to `n`.
 * `exists_ne_integral_pullCount_le`: for every arm `a₁`, some other arm is pulled at most
   `n / (Fintype.card α - 1)` times in expectation before `n`.
+
+## Implementation notes
+
+`prod_pow_pullCount` is adapted from
+`EValuesResearch/ForLMLExplore/InformationTheory/StepCount.lean` in `RemyDegenne/evalues_research`
+at commit `6db2ef6`.
 -/
 
 public section
 
-open Finset Function Learning MeasureTheory
+open Filter Finset Function Learning MeasureTheory Topology
 open scoped ENNReal Nat
 
 namespace LMLExplore
@@ -96,16 +130,42 @@ lemma pullCount_eq_one_iff :
   simp [pullCount, card_eq_one, eq_singleton_iff_unique_mem, and_assoc]
 
 /-- The rounds `t < n` that play arm `a` see the pull counts `pullCount A a t ω = 0, 1, …,
-pullCount A a n ω - 1`, each exactly once. Hence a sum over those rounds of a function of the
-number of previous pulls of `a` is the sum of that function over `range (pullCount A a n ω)`. -/
-lemma sum_range_ite_action_eq {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a : α) (n : ℕ) (ω : Ω) :
-    ∑ t ∈ range n, (if A t ω = a then f (pullCount A a t ω) else 0) =
-      ∑ j ∈ range (pullCount A a n ω), f j := by
+pullCount A a n ω - 1`, each exactly once. Hence a product over those rounds of a function of the
+number of previous pulls of `a` is the product of that function over
+`range (pullCount A a n ω)`. -/
+@[to_additive /-- The rounds `t < n` that play arm `a` see the pull counts
+`pullCount A a t ω = 0, 1, …, pullCount A a n ω - 1`, each exactly once. Hence a sum over those
+rounds of a function of the number of previous pulls of `a` is the sum of that function over
+`range (pullCount A a n ω)`. -/]
+lemma prod_range_ite_action_eq {M : Type*} [CommMonoid M] (f : ℕ → M) (a : α) (n : ℕ) (ω : Ω) :
+    ∏ t ∈ range n, (if A t ω = a then f (pullCount A a t ω) else 1) =
+      ∏ j ∈ range (pullCount A a n ω), f j := by
   induction n with
   | zero => simp
   | succ n ih =>
-    rw [sum_range_succ, ih, pullCount_add_one]
-    split_ifs <;> simp [sum_range_succ]
+    rw [prod_range_succ, ih, pullCount_add_one]
+    split_ifs <;> simp [prod_range_succ]
+
+/-- For functions `f` and `f'` with values in a canonically ordered semiring and arms `a` and `b`,
+the sum over the rounds `t < n` that play arm `a` of
+`f (pullCount A a t ω) * f' (pullCount A b t ω)` is at most the product of the sums of `f` and `f'`
+over `range n`. -/
+lemma sum_range_ite_action_eq_mul_le {M : Type*} [CommSemiring M] [PartialOrder M]
+    [IsOrderedRing M] [CanonicallyOrderedAdd M] (f f' : ℕ → M) (a b : α) (n : ℕ) (ω : Ω) :
+    ∑ t ∈ range n, (if A t ω = a then f (pullCount A a t ω) * f' (pullCount A b t ω) else 0) ≤
+      (∑ s ∈ range n, f s) * ∑ s ∈ range n, f' s := by
+  calc _ ≤ ∑ t ∈ range n, (if A t ω = a then f (pullCount A a t ω) else 0) *
+          ∑ s ∈ range n, f' s := by
+        refine sum_le_sum fun t ht ↦ ?_
+        split_ifs
+        · gcongr
+          exact single_le_sum (f := f') (fun _ _ ↦ zero_le)
+            (mem_range.2 ((pullCount_le b t ω).trans_lt (mem_range.1 ht)))
+        · exact zero_le
+    _ ≤ _ := by
+        rw [← sum_mul, sum_range_ite_action_eq]
+        exact mul_le_mul_left
+          (sum_le_sum_of_subset (range_subset_range.mpr (pullCount_le a n ω))) _
 
 /-- At most `k` rounds play an arm `a` that was pulled fewer than `k` times before. -/
 lemma card_filter_action_eq_and_pullCount_lt_le (a : α) (k n : ℕ) (ω : Ω) :
@@ -129,6 +189,15 @@ lemma exists_lt_action_eq_and_pullCount_eq {k : ℕ} (hk : k < pullCount A a n �
       split_ifs at hk with ha
       · exact ⟨n, n.lt_succ_self, ha, by omega⟩
       · omega
+
+/-- An arm is pulled at most `m` times during `m` rounds. -/
+lemma pullCount_add_le (a : α) (n m : ℕ) (ω : Ω) :
+    pullCount A a (n + m) ω ≤ pullCount A a n ω + m := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [← add_assoc, pullCount_add_one]
+    split_ifs <;> omega
 
 /-- The number of pulls of arm `a` before round `n` is the number of rounds `i : Fin n` that play
 `a`. -/
@@ -192,6 +261,24 @@ lemma stepsUntil_lt_of_lt_pullCount {i t : ℕ} (hi : i < pullCount A a t ω) :
   exact ((stepsUntil_mono a ω i.succ_ne_zero hi).trans (stepsUntil_pullCount_le ω a t)).trans_lt
     (by exact_mod_cast t.lt_succ_self)
 
+/-- Among the first `N_t(c)` rounds that play `c`, the second sequence `B` is `a` at as many rounds
+as the pair `(c, a)` is played before round `t`. The `(i + 1)`-th round that plays `c` is
+`stepsUntil C c (i + 1)`. -/
+lemma pullCount_comp_stepsUntil {γ : Type*} [DecidableEq γ] (C : ℕ → Ω → γ) (B : ℕ → Ω → α) (c : γ)
+    (a : α) (t : ℕ) (ω : Ω) :
+    pullCount (fun i ω ↦ B (stepsUntil C c (i + 1) ω).toNat ω) a (pullCount C c t ω) ω =
+      pullCount (fun s ω ↦ (C s ω, B s ω)) (c, a) t ω := by
+  induction t with
+  | zero => simp
+  | succ t ih =>
+    rw [pullCount_add_one (A := fun s ω ↦ (C s ω, B s ω)), ← ih]
+    by_cases hc : C t ω = c
+    · subst hc
+      rw [pullCount_action_eq_pullCount_add_one, pullCount_add_one,
+        ← pullCount_action_eq_pullCount_add_one, stepsUntil_pullCount_eq]
+      by_cases ha : B t ω = a <;> simp [ha]
+    · simp [pullCount_eq_pullCount_of_action_ne hc, hc]
+
 /-- `pullCount_add_one`, cast to an additive monoid with one. -/
 lemma cast_pullCount_add_one {R : Type*} [AddMonoidWithOne R] :
     (pullCount A a (n + 1) ω : R) = pullCount A a n ω + if A n ω = a then 1 else 0 := by
@@ -201,6 +288,13 @@ lemma cast_pullCount_add_one {R : Type*} [AddMonoidWithOne R] :
 lemma cast_pullCount_action_add_one {R : Type*} [AddMonoidWithOne R] :
     (pullCount A (A n ω) (n + 1) ω : R) = pullCount A (A n ω) n ω + 1 := by
   rw [pullCount_action_eq_pullCount_add_one, Nat.cast_add_one]
+
+/-- The number of pulls of `a` before round `n`, cast to an additive commutative monoid with one, is
+the sum over the rounds `t < n` of the indicators of the events that round `t` plays `a`. -/
+lemma natCast_pullCount_eq_sum_indicator {R : Type*} [AddCommMonoidWithOne R] (A : ℕ → Ω → α)
+    (a : α) (n : ℕ) (ω : Ω) :
+    (pullCount A a n ω : R) = ∑ t ∈ range n, (A t ⁻¹' {a}).indicator 1 ω := by
+  simp [pullCount_eq_sum, Set.indicator]
 
 /-- The events that the action of round `n` is `p.1` and that `p.1` was pulled `p.2` times before
 round `n` are pairwise disjoint. -/
@@ -245,6 +339,30 @@ lemma sum_pullCount_le (S : Finset α) (n : ℕ) (ω : Ω) : ∑ a ∈ S, pullCo
   rw [sum_ite_eq]
   split_ifs <;> simp
 
+/-- The number of pulls of an arm before round `n` is the number of visits of the sequence of
+actions to this arm at the times `0, …, n - 1`, Tau Ceti's `TauCeti.visitCount`. -/
+lemma pullCount_eq_visitCount (a : α) (n : ℕ) (ω : Ω) :
+    pullCount A a n ω = TauCeti.visitCount (fun s ↦ A s ω) a n := by
+  rw [pullCount_eq_sum, TauCeti.visitCount_eq_sum]
+
+/-- The number of pulls of an arm before round `n` is measurable as soon as the actions of the first
+`n` rounds are. LML's `measurable_pullCount` asks for the measurability of all the actions. -/
+lemma measurable_pullCount_of_forall_lt {m : MeasurableSpace Ω} [MeasurableSpace α]
+    [MeasurableSingletonClass α] (hA : ∀ s < n, Measurable (A s)) (a : α) :
+    Measurable (pullCount A a n) := by
+  simp_rw [funext (pullCount_eq_sum (A := A) a n)]
+  exact Finset.measurable_sum _ fun s hs ↦ Measurable.ite
+    (hA s (mem_range.1 hs) (measurableSet_singleton a)) measurable_const measurable_const
+
+/-- The number of pulls of an arm before a measurable random time is measurable. LML's
+`measurable_uncurry_pullCount_comp`, where the arm is random too, asks for countably many arms. -/
+@[fun_prop]
+lemma measurable_pullCount_comp [MeasurableSpace Ω] [MeasurableSpace α] [MeasurableSingletonClass α]
+    (hA : ∀ t, Measurable (A t)) {τ : Ω → ℕ} (hτ : Measurable τ) (a : α) :
+    Measurable fun ω ↦ pullCount A a (τ ω) ω :=
+  (measurable_from_prod_countable_right (f := fun p : ℕ × Ω ↦ pullCount A a p.1 p.2)
+    (measurable_pullCount hA a)).comp (hτ.prodMk measurable_id)
+
 /-- `∑_a N_a(n) f(a) = ∑_{s < n} f(A_s)` for an `ℝ≥0∞`-valued function `f`: a sum over the rounds
 of a function of the arm played, regrouped arm by arm, for any set of arms. For finitely many arms,
 this is LML's `sum_pullCount_mul`. -/
@@ -254,6 +372,11 @@ lemma tsum_pullCount_mul (ω : Ω) (f : α → ℝ≥0∞) (n : ℕ) :
   rw [Summable.tsum_finsetSum fun _ _ ↦ CompleteLattice.summable]
   simp [ite_mul, eq_comm (a := A _ ω)]
 
+/-- An arm has been pulled at most `n` times in a history of length `n`. This is the history form of
+LML's `pullCount_le`. -/
+lemma pullCount'_le {𝓞 𝓨 : Type*} (n : ℕ) (h : Hist 𝓞 α 𝓨 n) (a : α) : pullCount' n h a ≤ n := by
+  simpa [pullCount'] using card_filter_le univ fun s ↦ (h s).action = a
+
 variable [Fintype α]
 
 /-- `∑_x N_K(x) = K` with the counts cast to `R`: every round before `K` plays exactly one
@@ -261,6 +384,16 @@ arm. -/
 lemma sum_natCast_pullCount {R : Type*} [AddCommMonoidWithOne R] (ω : Ω) (K : ℕ) :
     ∑ a, (pullCount A a K ω : R) = K := by
   rw [← Nat.cast_sum, sum_pullCount]
+
+/-- If the frequencies `N_n(a) / n` of the actions converge to `x a`, then `x` has sum `1`. -/
+lemma sum_eq_one_of_tendsto_pullCount_div {x : α → ℝ} {ω : Ω}
+    (hx : ∀ a, Tendsto (fun n : ℕ ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (x a))) :
+    ∑ a, x a = 1 := by
+  have h := tendsto_finsetSum univ fun a _ ↦ hx a
+  simp_rw [← sum_div, sum_natCast_pullCount] at h
+  refine tendsto_nhds_unique h (tendsto_const_nhds.congr' ?_)
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  exact (div_self (Nat.cast_ne_zero.2 hn)).symm
 
 /-- `∑_a N_a f(a) = ∑_{s < n} f(A_s)` for the pull counts `N_a = pullCount' n h a` and the actions
 `A_s` of a history `h` of length `n`: a sum over the rounds of a function of the arm played,
@@ -271,6 +404,29 @@ lemma sum_pullCount'_mul {𝓞 R' R : Type*} [NonAssocSemiring R] (n : ℕ) (h :
   push_cast
   simp_rw [sum_mul, one_mul]
   exact sum_fiberwise' univ (fun s ↦ (h s).action) f
+
+/-- After `n ≠ 0` rounds with history `h`, the proportions of pulls `N_a(h) / n` are in the
+probability simplex. -/
+lemma pullCount'_div_mem_simplex {𝓞 𝓨 : Type*} {n : ℕ} (h : Hist 𝓞 α 𝓨 n) (hn : n ≠ 0) :
+    (fun a ↦ (pullCount' n h a : ℝ) / n) ∈ simplex α := by
+  refine mem_simplex_iff.2 ⟨fun a ↦ by positivity, ?_⟩
+  rw [← Finset.sum_div, ← Nat.cast_sum, sum_pullCount', div_self (Nat.cast_ne_zero.2 hn)]
+
+/-- `∏_a f(a) ^ N_t(a) = ∏_{s < t} f(A_s)`: the product over the rounds of a function of the arm
+played, regrouped arm by arm. This is the multiplicative form of LML's `sum_pullCount_mul`. -/
+lemma prod_pow_pullCount {M : Type*} [CommMonoid M] (ω : Ω) (f : α → M) (t : ℕ) :
+    ∏ a, f a ^ pullCount A a t ω = ∏ s ∈ range t, f (A s ω) := by
+  simp_rw [pullCount, ← prod_const]
+  exact prod_fiberwise' (range t) (A · ω) f
+
+/-- `∑_a N_n(c, a) = N_n(c)`: the rounds that play `c` are those that play a pair `(c, a)`, for the
+pairs of the actions `C` and of a second sequence `A`, such as the feedback of the rounds. -/
+lemma sum_pullCount_prodMk {γ : Type*} [DecidableEq γ] (C : ℕ → Ω → γ) (A : ℕ → Ω → α) (c : γ)
+    (n : ℕ) (ω : Ω) :
+    ∑ a, pullCount (fun s ω ↦ (C s ω, A s ω)) (c, a) n ω = pullCount C c n ω := by
+  simp_rw [pullCount_eq_sum, Prod.mk.injEq, ite_and]
+  rw [sum_comm]
+  simp
 
 /-- `∏_{s < t} f(N_s(A_s)) = ∏_a ∏_{j < N_t(a)} f(j)`: the product over the rounds of a function of
 the number of previous pulls of the arm played is, arm by arm, its product over `0, …, N_t(a) - 1`.
@@ -332,30 +488,15 @@ variable {α Ω : Type*} [DecidableEq α] [MeasurableSpace α] [MeasurableSingle
 /-- The expected number of pulls of `a` before `n` is `∑_{t < n} P(A t = a)`. -/
 theorem integral_pullCount_eq_sum [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) (a : α)
     (n : ℕ) : ∫ ω, (pullCount A a n ω : ℝ) ∂P = ∑ t ∈ range n, P.real (A t ⁻¹' {a}) := by
-  have hs (t : ℕ) : MeasurableSet (A t ⁻¹' {a}) := hA t (measurableSet_singleton a)
-  have h (ω : Ω) : (pullCount A a n ω : ℝ) =
-      ∑ t ∈ range n, (A t ⁻¹' {a}).indicator (fun _ ↦ (1 : ℝ)) ω := by
-    rw [pullCount_eq_sum]
-    push_cast
-    refine sum_congr rfl fun t _ ↦ ?_
-    by_cases hω : A t ω = a <;> simp [hω]
-  simp_rw [h]
-  rw [integral_finsetSum _ fun t _ ↦ (integrable_const (1 : ℝ)).indicator (hs t)]
-  exact sum_congr rfl fun t _ ↦ by rw [integral_indicator_const _ (hs t), smul_eq_mul, mul_one]
+  simp_rw [natCast_pullCount_eq_sum_indicator]
+  exact integral_finsetSum_indicator_one (fun t _ ↦ hA t (measurableSet_singleton a))
+    fun _ _ ↦ measure_ne_top _ _
 
 /-- The expected number of pulls of `a` before `n` is `∑_{t < n} P(A t = a)`, in `ℝ≥0∞`. -/
 theorem lintegral_pullCount_eq_sum (hA : ∀ t, Measurable (A t)) (a : α) (n : ℕ) :
     ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P = ∑ t ∈ range n, P (A t ⁻¹' {a}) := by
-  have hs (t : ℕ) : MeasurableSet (A t ⁻¹' {a}) := hA t (measurableSet_singleton a)
-  have h (ω : Ω) : (pullCount A a n ω : ℝ≥0∞) =
-      ∑ t ∈ range n, (A t ⁻¹' {a}).indicator 1 ω := by
-    rw [pullCount_eq_sum]
-    push_cast
-    refine sum_congr rfl fun t _ ↦ ?_
-    by_cases hω : A t ω = a <;> simp [hω]
-  simp_rw [h]
-  rw [lintegral_finsetSum _ fun t _ ↦ measurable_one.indicator (hs t)]
-  exact sum_congr rfl fun t _ ↦ lintegral_indicator_one (hs t)
+  simp_rw [natCast_pullCount_eq_sum_indicator]
+  exact lintegral_finsetSum_indicator_one fun t _ ↦ hA t (measurableSet_singleton a)
 
 /-- The expected number of rounds before `n` that do not play `a` is `∑_{t < n} P(A t ≠ a)`. -/
 theorem sum_probReal_preimage_compl_eq_sub_integral_pullCount [IsProbabilityMeasure P]
@@ -410,11 +551,8 @@ theorem integral_pullCount_le_toReal [IsFiniteMeasure P] (hA : ∀ t, Measurable
 /-- The number of pulls of an arm before a measurable random time `τ ≤ n` is integrable. -/
 theorem integrable_pullCount_of_le [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) (a : α)
     {τ : Ω → ℕ} (hτ : Measurable τ) {n : ℕ} (hτn : ∀ ω, τ ω ≤ n) :
-    Integrable (fun ω ↦ (pullCount A a (τ ω) ω : ℝ)) P := by
-  have hm : Measurable fun ω ↦ pullCount A a (τ ω) ω :=
-    (measurable_from_prod_countable_right (f := fun p : ℕ × Ω ↦ pullCount A a p.1 p.2)
-      (measurable_pullCount hA a)).comp (hτ.prodMk measurable_id)
-  exact .of_bound (measurable_from_nat.comp hm).aestronglyMeasurable n
+    Integrable (fun ω ↦ (pullCount A a (τ ω) ω : ℝ)) P :=
+  .of_bound (measurable_from_nat.comp (measurable_pullCount_comp hA hτ a)).aestronglyMeasurable n
     (ae_of_all _ fun ω ↦ by simpa using (pullCount_le a _ ω).trans (hτn ω))
 
 /-- **Markov's inequality for the rounds that do not play an arm.** If the rounds before `n ≠ 0`

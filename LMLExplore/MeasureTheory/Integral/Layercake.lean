@@ -11,9 +11,19 @@ import LMLExplore.Basic.ENNReal.Floor
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import Mathlib.MeasureTheory.Function.Floor
+import TauCeti.Analysis.SpecialFunctions.Pow.Integral
 
 /-!
-# Layer cake bounds: power tails and finitely many levels
+# Layer cake formula: Fatou's lemma from the tails, power tails and finitely many levels
+
+The layer cake formula `∫⁻ f ∂μ = ∫_0^∞ μ {t < f} dt` holds for every almost everywhere measurable
+`f : α → ℝ≥0∞`. It is the case `p = 1` of Tau Ceti's formula for `∫⁻ f ^ p ∂μ`,
+`TauCeti.lintegral_rpow_eq_lintegral_meas_ofReal_lt_mul`. Mathlib has it with `{t ≤ f}`,
+`MeasureTheory.lintegral_eq_lintegral_measure_ofReal_le`, and with `{t < f}` for real functions.
+
+The formula writes the integral of `f` in terms of its tails `μ {t < f}`, so Fatou's lemma holds
+for functions `f i` on different measure spaces, as soon as the tails of the limit `g` are at most
+the inferior limits of the tails of the `f i`.
 
 By the layer cake formula, the expectation of the positive part of a real random variable `f` is
 `E[f⁺] = ∫_0^∞ P(x < f) dx`. If `P(x < f) ≤ c x ^ p` for every level `x > b > 0`, with `p < -1`,
@@ -34,6 +44,12 @@ of the sets `{n < ‖f‖}`.
 
 ## Main statements
 
+* `MeasureTheory.lintegral_eq_lintegral_measure_ofReal_lt`: the layer cake formula with strict
+  superlevel sets, for a function with values in `ℝ≥0∞`.
+* `MeasureTheory.lintegral_le_liminf_lintegral_of_forall_measure_lt_le_liminf_measure`:
+  **Fatou's lemma from the tails**: if `μ' {t < g} ≤ liminf (μ i {t < f i})` along a filter for
+  every level `t`, then `∫⁻ g ∂μ' ≤ liminf (∫⁻ f i ∂μ i)`. The functions `f i` and `g` may be
+  defined on different spaces.
 * `MeasureTheory.lintegral_Ioi_measure_lt_le_of_le_rpow`: if `P(x < f) ≤ c x ^ p` for every
   `x > b > 0`, with `p < -1`, then
   `∫⁻ x in Ioi 0, P {ω | x < f ω} ≤ ofReal (b - c b ^ (p + 1) / (p + 1))`.
@@ -46,6 +62,13 @@ of the sets `{n < ‖f‖}`.
   `k ∫⁻ g ∂μ ≤ ∑ j < k, μ {j < k g} ≤ k ∫⁻ g ∂μ + μ univ`.
 * `MeasureTheory.lintegral_enorm_le_tsum_measure_lt`: `∫⁻ ‖f‖ₑ ∂μ ≤ ∑' n, μ {n < ‖f‖}`.
 
+## Implementation notes
+
+Fatou's lemma from the tails is adapted from `lintegral_ofReal_le_liminf_of_measure_lt` in
+`EValuesResearch/ForLMLExplore/MeasureTheory/Function/ConvergenceInDistributionTail.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, which has it for real functions on one space and
+countably generated filters.
+
 ## References
 
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020,
@@ -54,11 +77,67 @@ of the sets `{n < ‖f‖}`.
 
 public section
 
-open Set Real
+open Filter Set Real
 
-open scoped ENNReal
+open scoped ENNReal Topology
 
 namespace MeasureTheory
+
+/-- **The layer cake formula** for an almost everywhere measurable function with values in `ℝ≥0∞`,
+with the strict superlevel sets `{t < f}`. See
+`MeasureTheory.lintegral_eq_lintegral_measure_ofReal_le` for the sets `{t ≤ f}`. -/
+theorem lintegral_eq_lintegral_measure_ofReal_lt {α : Type*} [MeasurableSpace α] (μ : Measure α)
+    {f : α → ℝ≥0∞} (hf : AEMeasurable f μ) :
+    ∫⁻ x, f x ∂μ = ∫⁻ t in Ioi 0, μ {x | .ofReal t < f x} := by
+  simpa using TauCeti.lintegral_rpow_eq_lintegral_meas_ofReal_lt_mul μ hf one_pos
+
+/-- **Fatou's lemma from the tails.** Let `g` and the `f i` be almost everywhere measurable
+functions with values in `ℝ≥0∞`, on measure spaces that may differ. If
+`μ' {t < g} ≤ liminf (μ i {t < f i})` along a filter for every level `t`, then
+`∫⁻ g ∂μ' ≤ liminf (∫⁻ f i ∂μ i)`. The filter is arbitrary. -/
+theorem lintegral_le_liminf_lintegral_of_forall_measure_lt_le_liminf_measure
+    {ι Ω' : Type*} {Ω : ι → Type*} {m : ∀ i, MeasurableSpace (Ω i)} {μ : ∀ i, Measure (Ω i)}
+    {m' : MeasurableSpace Ω'} {μ' : Measure Ω'} {l : Filter ι} {f : ∀ i, Ω i → ℝ≥0∞}
+    {g : Ω' → ℝ≥0∞} (hf : ∀ i, AEMeasurable (f i) (μ i)) (hg : AEMeasurable g μ')
+    (h : ∀ t, μ' {ω | t < g ω} ≤ liminf (fun i ↦ μ i {ω | t < f i ω}) l) :
+    ∫⁻ ω, g ω ∂μ' ≤ liminf (fun i ↦ ∫⁻ ω, f i ω ∂μ i) l := by
+  -- the bounds hold at the levels of a countable dense set `s` along a countably generated filter
+  -- `l'`, coarser than `l`
+  obtain ⟨s, hs, hsd⟩ := TopologicalSpace.exists_countable_dense ℝ≥0∞
+  have := hs.to_subtype
+  let l' : Filter ι := ⨅ q : s,
+    comap (fun i ↦ min (μ' {ω | q < g ω}) (μ i {ω | q < f i ω})) (𝓝 (μ' {ω | q < g ω}))
+  have hl : l ≤ l' := le_iInf fun q ↦ tendsto_iff_comap.1 <| tendsto_order.2
+    ⟨fun a ha ↦ (eventually_lt_of_lt_liminf (ha.trans_le (h _))).mono fun i hi ↦ lt_min ha hi,
+      fun a ha ↦ .of_forall fun i ↦ (min_le_left _ _).trans_lt ha⟩
+  have hq (q : s) : μ' {ω | q < g ω} ≤ liminf (fun i ↦ μ i {ω | q < f i ω}) l' := by
+    refine le_of_forall_lt_imp_le_of_dense fun a ha ↦ le_liminf_of_le (by isBoundedDefault) ?_
+    have hlim : Tendsto (fun i ↦ min (μ' {ω | q < g ω}) (μ i {ω | q < f i ω})) l'
+        (𝓝 (μ' {ω | q < g ω})) := tendsto_iff_comap.2 (iInf_le _ q)
+    exact (hlim.eventually (lt_mem_nhds ha)).mono fun i hi ↦ (hi.trans_le (min_le_right _ _)).le
+  -- then they hold along `l'` at every level
+  have ht (t : ℝ≥0∞) : μ' {ω | t < g ω} ≤ liminf (fun i ↦ μ i {ω | t < f i ω}) l' := by
+    have hU : {ω | t < g ω} = ⋃ q : {q : s // t < q}, {ω | (q : ℝ≥0∞) < g ω} := by
+      ext ω
+      simp only [mem_ofPred_eq, mem_iUnion, Subtype.exists, exists_prop]
+      refine ⟨fun hω ↦ ?_, fun ⟨q, _, htq, hqω⟩ ↦ htq.trans hqω⟩
+      obtain ⟨q, hqs, htq, hqω⟩ := hsd.exists_between hω
+      exact ⟨q, hqs, htq, hqω⟩
+    have hd : Directed (· ⊆ ·) fun q : {q : s // t < q} ↦ {ω | (q : ℝ≥0∞) < g ω} :=
+      directed_of_isDirected_ge fun q r hqr ω hω ↦ lt_of_le_of_lt (α := ℝ≥0∞) hqr hω
+    rw [hU, hd.measure_iUnion]
+    exact iSup_le fun q ↦ (hq q).trans <| liminf_le_liminf <| .of_forall fun i ↦
+      measure_mono fun ω hω ↦ q.property.trans hω
+  calc ∫⁻ ω, g ω ∂μ'
+  _ = ∫⁻ t in Ioi 0, μ' {ω | .ofReal t < g ω} := lintegral_eq_lintegral_measure_ofReal_lt μ' hg
+  _ ≤ ∫⁻ t in Ioi 0, liminf (fun i ↦ μ i {ω | .ofReal t < f i ω}) l' :=
+    lintegral_mono fun t ↦ ht _
+  _ ≤ liminf (fun i ↦ ∫⁻ t in Ioi 0, μ i {ω | .ofReal t < f i ω}) l' :=
+    lintegral_liminf_le fun i ↦ Antitone.measurable fun s t hst ↦
+      measure_mono fun ω hω ↦ (ENNReal.ofReal_le_ofReal hst).trans_lt hω
+  _ = liminf (fun i ↦ ∫⁻ ω, f i ω ∂μ i) l' := by
+    simp only [← lintegral_eq_lintegral_measure_ofReal_lt _ (hf _)]
+  _ ≤ liminf (fun i ↦ ∫⁻ ω, f i ω ∂μ i) l := liminf_le_liminf_of_le hl
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
   {f : Ω → ℝ} {a : ℝ}
@@ -98,12 +177,9 @@ theorem lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le (hf : AEMeasurable f P
     ∫⁻ ω, ENNReal.ofReal (f ω) ∂P ≤ ENNReal.ofReal (2 * √a) := by
   -- the layer cake formula for the positive part of `f`
   have h_layer : ∫⁻ ω, ENNReal.ofReal (f ω) ∂P = ∫⁻ x in Ioi 0, P {ω | x < f ω} := by
-    have h_pos := lintegral_eq_lintegral_meas_lt P (f := fun ω ↦ max (f ω) 0)
-      (ae_of_all _ fun _ ↦ le_max_right _ _) (hf.max aemeasurable_const)
-    simp only [ENNReal.ofReal_max, ENNReal.ofReal_zero, max_eq_left zero_le] at h_pos
-    rw [h_pos]
-    refine setLIntegral_congr_fun measurableSet_Ioi fun x (hx : 0 < x) ↦ ?_
-    simp [lt_max_iff, hx.not_gt]
+    rw [lintegral_eq_lintegral_measure_ofReal_lt P hf.ennreal_ofReal]
+    refine setLIntegral_congr_fun measurableSet_Ioi fun x hx ↦ ?_
+    simp only [ENNReal.ofReal_lt_ofReal_iff_of_nonneg (mem_Ioi.1 hx).le]
   rw [h_layer]
   rcases ha.eq_or_lt with rfl | ha
   · -- for `a = 0`, every tail probability vanishes

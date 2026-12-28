@@ -10,7 +10,7 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 import TauCeti.Analysis.SpecialFunctions.Pow.Asymptotics
 
 /-!
-# Powers near `0` from above, and powers of the natural numbers
+# Powers near `0` from above, powers of the natural numbers, and bounds by powers
 
 A complement to `Mathlib/Analysis/SpecialFunctions/Pow/Asymptotics.lean`.
 
@@ -23,16 +23,25 @@ and for a sequence `f n = o(n)` and constants `c` and `d`, `c √(d f n) = o(√
 growth rates of the slacks of the sample complexity bounds of sequential algorithms, which must be
 `o(n)` for asymptotic optimality.
 
+A function `f = O(y ^ p)` at infinity that is monotone on `[X, ∞)`, with `X > 0`, is at most a
+multiple of `y ^ p` on all of `[X, ∞)`.
+
 ## Main statements
 
 * `Real.tendsto_rpow_nhdsGT_zero`: for `t > 0`, `x ^ t → 0⁺` as `x → 0⁺`.
 * `Real.eventually_le_mul_ofReal_log_of_rpow_inv`: bounds `f (δ ^ (1 / s)) ≤ c' log (1 / δ)` for
   every `c' > t` and `s > 1` give `f δ ≤ c log (1 / δ)` for every `c > t`.
+* `Real.tendsto_rpow_div_log_atTop`: `x ^ r / log x → ∞` as `x → ∞` for `r > 0`.
+* `Real.eventually_natCeil_mul_le_mul`: `⌈a n⌉₊ ≤ c n` for all large `n`, for `0 ≤ a < c`.
+* `Real.tendsto_natCeil_mul_div_log`, `Real.tendsto_sqrt_natCeil_mul_div_log`:
+  `⌈c n⌉₊ / log n → ∞` and `√⌈c n⌉₊ / log n → ∞` as `n → ∞` for `c > 0`.
 * `Real.isLittleO_const_natCast`: constants are `o(n)`.
 * `Real.isLittleO_const_sqrt_natCast`, `Real.isLittleO_log_natCast_sqrt_natCast`: constants and
   `log n` are `o(√n)`.
 * `Real.isLittleO_sqrt_natCast_natCast`: `√n = o(n)`.
 * `Real.isLittleO_mul_sqrt_mul_sqrt_natCast`: if `f n = o(n)`, then `c √(d f n) = o(√n)`.
+* `Asymptotics.IsBigO.exists_forall_le_mul_rpow`: if `f = O(y ^ p)` at infinity is monotone on
+  `[X, ∞)`, with `X > 0`, then `f y ≤ K * y ^ p` for all `y ≥ X`.
 -/
 
 public section
@@ -50,6 +59,40 @@ theorem tendsto_rpow_nhdsGT_zero {t : ℝ} (ht : 0 < t) :
     rpow_pos_of_pos hx t⟩
   simpa [zero_rpow ht.ne'] using
     ((continuousAt_rpow_const 0 t (Or.inr ht.le)).tendsto).mono_left nhdsWithin_le_nhds
+
+/-- For `r > 0`, `x ^ r / log x → ∞` as `x → ∞`. -/
+theorem tendsto_rpow_div_log_atTop {r : ℝ} (hr : 0 < r) :
+    Tendsto (fun x : ℝ ↦ x ^ r / log x) atTop atTop := by
+  have h := (isLittleO_log_rpow_atTop hr).tendsto_div_nhds_zero
+  have hpos : ∀ᶠ x : ℝ in atTop, log x / x ^ r ∈ Ioi 0 := by
+    filter_upwards [eventually_gt_atTop 1] with x hx
+    exact div_pos (log_pos hx) (rpow_pos_of_pos (by linarith) _)
+  exact (tendsto_nhdsWithin_iff.2 ⟨h, hpos⟩).inv_tendsto_nhdsGT_zero.congr fun x ↦ by
+    rw [Pi.inv_apply, inv_div]
+
+/-- For `0 ≤ a < c`, `⌈a n⌉₊ ≤ c n` for all large `n`. -/
+theorem eventually_natCeil_mul_le_mul {a c : ℝ} (ha : 0 ≤ a) (hac : a < c) :
+    ∀ᶠ n : ℕ in atTop, (⌈a * n⌉₊ : ℝ) ≤ c * n := by
+  filter_upwards [((tendsto_nat_ceil_mul_div_atTop ha).comp
+    tendsto_natCast_atTop_atTop).eventually_le_const hac, eventually_gt_atTop 0] with n hn hn0
+  exact (div_le_iff₀ (Nat.cast_pos.2 hn0)).1 hn
+
+/-- For `c > 0`, the natural numbers `⌈c n⌉₊` grow faster than `log n`. -/
+theorem tendsto_natCeil_mul_div_log {c : ℝ} (hc : 0 < c) :
+    Tendsto (fun n : ℕ ↦ (⌈c * n⌉₊ : ℝ) / log n) atTop atTop := by
+  refine tendsto_atTop_mono (fun n ↦ ?_)
+    (((tendsto_rpow_div_log_atTop one_pos).comp tendsto_natCast_atTop_atTop).const_mul_atTop hc)
+  rw [Function.comp_apply, rpow_one, ← mul_div_assoc]
+  exact div_le_div_of_nonneg_right (Nat.le_ceil _) (log_natCast_nonneg n)
+
+/-- For `c > 0`, `√⌈c n⌉₊` grows faster than `log n`. -/
+theorem tendsto_sqrt_natCeil_mul_div_log {c : ℝ} (hc : 0 < c) :
+    Tendsto (fun n : ℕ ↦ √(⌈c * n⌉₊ : ℝ) / log n) atTop atTop := by
+  refine tendsto_atTop_mono (fun n ↦ ?_)
+    (((tendsto_rpow_div_log_atTop one_half_pos).comp tendsto_natCast_atTop_atTop).const_mul_atTop
+      (sqrt_pos.2 hc))
+  rw [Function.comp_apply, ← sqrt_eq_rpow, ← mul_div_assoc, ← sqrt_mul hc.le]
+  exact div_le_div_of_nonneg_right (sqrt_le_sqrt (Nat.le_ceil _)) (log_natCast_nonneg n)
 
 /-- **Rescaling the confidence level.** If for every `c' > t` and every `s > 1`, a quantity `f` of
 the confidence level satisfies `f (δ ^ (1 / s)) ≤ c' log (1 / δ)` for all small enough `δ > 0`,
@@ -118,3 +161,38 @@ theorem isLittleO_mul_sqrt_mul_sqrt_natCast {f : ℕ → ℝ} (hf : f =o[atTop] 
   ((hf.const_mul_left d).sqrt (.of_forall fun n ↦ n.cast_nonneg)).const_mul_left c
 
 end Real
+
+/-! ### Bounds by a power on a half-line -/
+
+/-- If `f y = O(y ^ p)` as `y → ∞` and `f` is monotone on `[X, ∞)`, with `X > 0`, then
+`f y ≤ K * y ^ p` for all `y ≥ X`, with a constant `K ≥ 0` that depends on `X`. -/
+theorem Asymptotics.IsBigO.exists_forall_le_mul_rpow {f : ℝ → ℝ} {p X : ℝ}
+    (hf : f =O[atTop] fun y ↦ y ^ p) (hX : 0 < X) (hmono : MonotoneOn f (Ici X)) :
+    ∃ K, 0 ≤ K ∧ ∀ y, X ≤ y → f y ≤ K * y ^ p := by
+  obtain ⟨c, hc⟩ := hf.bound
+  obtain ⟨Y, hY⟩ := eventually_atTop.1 (hc.and (eventually_ge_atTop X))
+  have hXY : X ≤ Y := (hY Y le_rfl).2
+  -- the smallest value of `y ^ p` on `[X, Y]`
+  set m := min (X ^ p) (Y ^ p)
+  have hm : 0 < m := lt_min (Real.rpow_pos_of_pos hX p) (Real.rpow_pos_of_pos (hX.trans_le hXY) p)
+  refine ⟨|c| + |f Y| / m, by positivity, fun y hy ↦ ?_⟩
+  have hy0 : 0 < y := hX.trans_le hy
+  have hyp : 0 < y ^ p := Real.rpow_pos_of_pos hy0 p
+  rw [add_mul]
+  rcases le_total Y y with h | h
+  · calc f y ≤ ‖f y‖ := Real.le_norm_self _
+      _ ≤ c * ‖y ^ p‖ := (hY y h).1
+      _ ≤ |c| * y ^ p := by
+          rw [Real.norm_of_nonneg hyp.le]
+          gcongr
+          exact le_abs_self c
+      _ ≤ |c| * y ^ p + |f Y| / m * y ^ p := le_add_of_nonneg_right (by positivity)
+  · have hmy : m ≤ y ^ p := by
+      rcases le_total 0 p with hp | hp
+      · exact (min_le_left _ _).trans (Real.rpow_le_rpow hX.le hy hp)
+      · exact (min_le_right _ _).trans (Real.rpow_le_rpow_of_nonpos hy0 h hp)
+    calc f y ≤ f Y := hmono hy hXY h
+      _ ≤ |f Y| := le_abs_self _
+      _ = |f Y| / m * m := (div_mul_cancel₀ _ hm.ne').symm
+      _ ≤ |f Y| / m * y ^ p := by gcongr
+      _ ≤ |c| * y ^ p + |f Y| / m * y ^ p := le_add_of_nonneg_left (by positivity)

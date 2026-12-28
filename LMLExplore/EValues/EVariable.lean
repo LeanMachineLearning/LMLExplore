@@ -12,6 +12,7 @@ public import LMLExplore.Probability.QuasiSure
 public import Statlib.EValues.EVariable
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Measure.Singletons
 
 /-!
 # Exact e-variables, Markov's inequality and products of independent e-variables
@@ -25,7 +26,8 @@ e-variables that hypothesis testing uses:
 * the e-variable equal to `∞` on a set null for every member of `S`, the measures under which
   every e-variable for `S` is almost surely finite, which are those absolutely continuous with
   respect to `S`, and the finiteness of e-variables at the points charged by a member of `S`;
-* Markov's inequality, which makes `{α⁻¹ ≤ E}` the rejection region of a level-`α` test;
+* Markov's inequality, which makes `{α⁻¹ ≤ E}` the rejection region of a level-`α` test, and the
+  almost sure bound on e-variables that it gives;
 * products of e-variables from a family that is independent under every member of the null.
 
 Following Statlib, the null is an arbitrary set of measures, with no dominating measure, and
@@ -80,8 +82,8 @@ e-variables are `ℝ≥0∞`-valued.
   s-finite measures, a mixture `∫⁻ θ, E θ ω ∂π` of a jointly measurable family of e-variables
   over a measure of mass at most one is an e-variable, and a mixture of exact e-variables over a
   probability measure is an exact e-variable.
-* `ProbabilityTheory.isEVar_piecewise_top`: the function equal to `∞` on a measurable set null
-  for every member of `S`, and to `0` elsewhere, is an e-variable for `S`.
+* `ProbabilityTheory.IsEVar.piecewise_top`: the function equal to `∞` on a measurable set null
+  for every member of `S`, and to an e-variable for `S` elsewhere, is an e-variable for `S`.
 * `ProbabilityTheory.absolutelyContinuousSet_iff_forall_isEVar_ae_ne_top`: a measure `Q` is
   absolutely continuous with respect to `S` (`MeasureTheory.Measure.AbsolutelyContinuousSet`)
   exactly when every e-variable for `S` is `Q`-almost surely finite [LRR25, Theorem 2.6].
@@ -90,6 +92,11 @@ e-variables are `ℝ≥0∞`-valued.
   a member of `S`.
 * `ProbabilityTheory.IsEVar.measure_inv_le_le`: **Markov's inequality** for e-variables,
   `P {ω | α⁻¹ ≤ E ω} ≤ α`.
+* `ProbabilityTheory.isEVar_indicator_const_iff`: `c` times the indicator of a measurable set `N` is
+  an e-variable for `S` exactly when `P N ≤ c⁻¹` for every `P ∈ S`.
+* `ProbabilityTheory.IsEVar.ae_le_of_forall_inv_le_iSup_measure`: if `c⁻¹ ≤ ⨆ P ∈ S, P B` for every
+  measurable set `B` charged by `Q`, then every e-variable for `S` is `Q`-almost everywhere at most
+  `c`.
 * `ProbabilityTheory.isEVar_finsetProd`, `ProbabilityTheory.isExactEVar_finsetProd`: a finite
   product of (exact) e-variables, from a family that is independent under every member of the
   null, is an (exact) e-variable. Statlib's `ProbabilityTheory.IsEVar.prod` treats the two
@@ -106,6 +113,10 @@ adapted from `exists_bounded_lt_integral_of_lt_eintegral_log` of
 `RemyDegenne/evalues_research`, and `ProbabilityTheory.isEVar_iSup_iff` from
 `DeHeide2026Dynamic/ForLMLExplore/EValues/EProcess/Monotone.lean` (commit `137bb0b`) in the paper
 project `RemyDegenne/DeHeide2026Dynamic`.
+
+The bound `ProbabilityTheory.IsEVar.ae_le_of_forall_inv_le_iSup_measure` is adapted from a step of
+`maxEPower_le_coe_log` in `EValuesResearch/ForLMLExplore/EValues/KLInf/Bounds.lean` of
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -153,6 +164,13 @@ member of the null. -/
 theorem isEVar_iff_lintegral_le_one :
     IsEVar E S ↔ Measurable E ∧ ∀ P ∈ S, ∫⁻ ω, E ω ∂P ≤ 1 :=
   ⟨fun hE ↦ ⟨hE.measurable, fun _ hP ↦ hE.lintegral_le_one hP⟩, fun h ↦ ⟨h.1, h.2⟩⟩
+
+/-- A constant `c` on a measurable set `N`, and `0` elsewhere, is an e-variable exactly when `N`
+has mass at most `c⁻¹` under every member of the null. -/
+theorem isEVar_indicator_const_iff {N : Set Ω} (hN : MeasurableSet N) {c : ℝ≥0∞} :
+    IsEVar (N.indicator fun _ ↦ c) S ↔ ∀ P ∈ S, P N ≤ c⁻¹ := by
+  simp only [isEVar_iff_lintegral_le_one, measurable_const.indicator hN, true_and,
+    lintegral_indicator_const hN, ENNReal.le_inv_iff_mul_le, mul_comm c]
 
 /-! ### Exact e-variables -/
 
@@ -279,7 +297,7 @@ theorem isEVar_div_singleton [MeasurableSingletonClass Ω] [Countable Ω] {Q : M
   refine ⟨Measurable.of_discrete, fun _ h ↦ ?_⟩
   rw [Set.mem_singleton_iff.1 h, lintegral_countable',
     tsum_congr fun ω ↦ ENNReal.div_mul_cancel (hP ω) (measure_ne_top _ _)]
-  simpa using (lintegral_countable' (μ := Q) 1).symm.le
+  simp
 
 /-! ### Mixing with a constant -/
 
@@ -329,10 +347,10 @@ theorem IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log (Q : Measure Ω)
 /-! ### E-variables and null sets -/
 
 /-- For a measurable set `s` that is null for every member of `S`, the function equal to `∞` on
-`s` and to `0` elsewhere is an e-variable for `S`. -/
-theorem isEVar_piecewise_top {s : Set Ω} [DecidablePred (· ∈ s)] (hs : MeasurableSet s)
-    (hS : ∀ P ∈ S, P s = 0) : IsEVar (s.piecewise (fun _ ↦ ∞) 0) S :=
-  isEVar_zero.congr (measurable_const.piecewise hs measurable_const) fun P hP ↦ by
+`s` and to an e-variable for `S` elsewhere is an e-variable for `S`. -/
+theorem IsEVar.piecewise_top (hE : IsEVar E S) {s : Set Ω} [DecidablePred (· ∈ s)]
+    (hs : MeasurableSet s) (hS : ∀ P ∈ S, P s = 0) : IsEVar (s.piecewise (fun _ ↦ ∞) E) S :=
+  hE.congr (measurable_const.piecewise hs hE.measurable) fun P hP ↦ by
     filter_upwards [measure_eq_zero_iff_ae_notMem.mp (hS P hP)] with ω hω
     simp [hω]
 
@@ -350,7 +368,7 @@ theorem absolutelyContinuousSet_iff_forall_isEVar_ae_ne_top {Q : Measure Ω} :
   classical
   refine ⟨fun hQS _ hE ↦ hQS.ae_ne_top hE,
     fun h ↦ Measure.absolutelyContinuousSet_iff.mpr fun s hs hS ↦ ?_⟩
-  refine measure_mono_null (fun ω hω ↦ ?_) (ae_iff.mp (h _ (isEVar_piecewise_top hs hS)))
+  refine measure_mono_null (fun ω hω ↦ ?_) (ae_iff.mp (h _ (isEVar_zero.piecewise_top hs hS)))
   simp [hω]
 
 /-- An e-variable for `S` is finite on the effective domain of `S`, that is, at every point charged
@@ -382,6 +400,16 @@ theorem IsEVar.measure_inv_le_le (hE : IsEVar E S) (hP : P ∈ S) (α : ℝ≥0�
     gcongr
     exact hE.lintegral_le_one hP
   _ = α := by simp
+
+/-- If every measurable set charged by `Q` has mass at least `c⁻¹` under the members of the null, in
+supremum, then every e-variable is `Q`-almost everywhere at most `c`. -/
+theorem IsEVar.ae_le_of_forall_inv_le_iSup_measure {Q : Measure Ω} {c : ℝ≥0∞} (hE : IsEVar E S)
+    (h : ∀ B, MeasurableSet B → Q B ≠ 0 → c⁻¹ ≤ ⨆ P ∈ S, P B) : ∀ᵐ ω ∂Q, E ω ≤ c := by
+  refine (ae_le_const_iff_forall_gt_measure_zero _ _).2 fun b hcb ↦ ?_
+  by_contra hb
+  refine hcb.not_ge (ENNReal.inv_le_inv.1 ?_)
+  refine (h _ (measurableSet_le measurable_const hE.measurable) hb).trans (iSup₂_le fun P hP ↦ ?_)
+  simpa using hE.measure_inv_le_le hP b⁻¹
 
 /-! ### Suprema of nondecreasing sequences -/
 
