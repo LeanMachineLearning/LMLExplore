@@ -108,6 +108,8 @@ Corollary 3.26]; such an e-process can then be chosen with `(1/n) 𝔼[log (E n)
 
 ## Main statements
 
+* `ProbabilityTheory.AttainsBipolarRate.tendsto_dirac`: a process that attains the bipolar rate at
+  the point mass at `x` grows at this rate on the constant sequence `x, x, …`.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`: one nondecreasing
   e-process for the i.i.d. null grows at the bipolar rate, almost surely and in expectation, at
   every alternative of a class on which a family of block bets, indexed by any countable type,
@@ -189,6 +191,9 @@ equivalent to attaining the bipolar rate.
 from `theorem_3_23` and `lemma_3_22` of `Ramdas2026Complete/Ram2026/Theorem3_23.lean` and
 `Ramdas2026Complete/Ram2026/Lemma3_22.lean` (commit `9770e47`) in the same project, with the
 bounded bets in the logarithmic form of condition `3`.
+`ProbabilityTheory.AttainsBipolarRate.tendsto_dirac` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Dirac.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
 
 ## References
 
@@ -242,6 +247,19 @@ theorem attainsBipolarRate_iff : AttainsBipolarRate E S₁ 𝒬 ↔
 theorem AttainsBipolarRate.mono (h : AttainsBipolarRate E S₁ 𝒬) (h𝒬 : 𝒬' ⊆ 𝒬) :
     AttainsBipolarRate E S₁ 𝒬' :=
   ⟨fun Q _ hQ ↦ h.ae_tendsto Q (h𝒬 hQ)⟩
+
+/-- A process `E` that attains the bipolar rate at the point mass at `x` grows at this rate on the
+constant sequence `x, x, …`: `(1/n) log (E n (x, x, …))` tends to the bipolar rate at this point
+mass. -/
+theorem AttainsBipolarRate.tendsto_dirac (h : AttainsBipolarRate E S₁ 𝒬) {x : 𝓧}
+    (hx : Measure.dirac x ∈ 𝒬) :
+    Tendsto (fun n : ℕ ↦ ENNReal.log (E n fun _ ↦ x) / (n : EReal)) atTop
+      (𝓝 (bipolarRate (Measure.dirac x) S₁)) := by
+  have hae := h.ae_tendsto (Measure.dirac x) hx
+  rw [Measure.infinitePi_dirac] at hae
+  -- the constant sequence has mass `1`, so it is not in a null set
+  by_contra hne
+  exact one_ne_zero ((Measure.dirac_apply_of_mem hne).symm.trans (ae_iff.1 hae))
 
 end AttainsBipolarRate
 

@@ -7,9 +7,11 @@ module
 
 public import LMLExplore.Probability.HasCondDistrib
 public import LMLExplore.Probability.Process.WordProb
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import TauCeti.Probability.Process.MarkovChain
 public import TauCeti.Probability.Process.PathLaw.Shift
 
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Probability.Kernel.IonescuTulcea.Traj
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.ProductMeasure
@@ -54,6 +56,8 @@ The word of length `k` at time `t` of a sequence `ω`, that is `(ω t, …, ω (
 * `ProbabilityTheory.IsMarkovLaw.wordProb_add`: for an s-finite measure and an s-finite kernel, if
   the singletons of `A` are measurable, the probability of a word of `n + k` letters is that of its
   first `k` letters times the product of `n` transition probabilities.
+* `ProbabilityTheory.IsMarkovLaw.neg_log_wordProb_add`: the logarithm of this formula, for a finite
+  measure and a Markov kernel, with the logarithms of the transition probabilities in `[-∞, 0]`.
 * `ProbabilityTheory.IsMarkovLaw.hasLaw_initSeg_shift_iterate`: for a finite measure and a Markov
   kernel, the words of length `k` of a Markov law of order `k` are a Markov chain.
 
@@ -63,7 +67,10 @@ The definition and the statements are adapted from
 `EValuesResearch/ForLMLExplore/Probability/MarkovChain/MarkovOrder.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`. Existence and uniqueness are proved there with
 an auxiliary sequence whose first term is a word. Here they come from the general statement of
-`LMLExplore/Probability/Kernel/IonescuTulcea/Traj.lean`.
+`LMLExplore/Probability/Kernel/IonescuTulcea/Traj.lean`. The lemma
+`IsMarkovLaw.neg_log_wordProb_add` is adapted from
+`EValuesResearch/ForLMLExplore/InformationTheory/MarkovCrossEntropy.lean` of that project, at the
+same commit.
 -/
 
 public section
@@ -241,6 +248,24 @@ theorem IsMarkovLaw.wordProb_add [SFinite P] [IsSFiniteKernel κ] (h : IsMarkovL
   | succ n ih =>
     rw [Finset.prod_range_succ, ← mul_assoc, ← ih, Nat.add_right_comm n 1 k]
     simpa using (h n).wordProb_succ ω
+
+/-- **The logarithm of the probability of a word under a Markov law of order `k`**, for a finite
+measure and a Markov kernel `κ`: minus the logarithm of the probability of the first `n + k` letters
+of `ω` is that of the probability of the first `k` letters plus the sum of the costs
+`log (1 / κ (ω t, …, ω (t + k - 1)) {ω (t + k)})`, which are in `[0, ∞]`, of the `n` next letters.
+-/
+theorem IsMarkovLaw.neg_log_wordProb_add [IsFiniteMeasure P] [IsMarkovKernel κ]
+    (h : IsMarkovLaw k κ P) (n : ℕ) (ω : ℕ → A) :
+    -ENNReal.log (wordProb P (n + k) ω) = -ENNReal.log (wordProb P k ω) +
+      (∑ t ∈ Finset.range n,
+        (ENNReal.log (κ (initSeg k ((shift A)^[t] ω)) {ω (t + k)})⁻¹).toENNReal : ℝ≥0∞) := by
+  have h1 : ∏ t ∈ Finset.range n, κ (initSeg k ((shift A)^[t] ω)) {ω (t + k)} ≤ 1 :=
+    Finset.prod_le_one fun _ _ ↦ prob_le_one
+  rw [← ENNReal.toENNReal_log_inv_prod fun _ _ ↦ prob_le_one, ENNReal.coe_toENNReal_log_inv h1,
+    h.wordProb_add, ENNReal.log_mul_add]
+  refine EReal.neg_add (.inr ?_) (.inl ?_)
+  · simpa using ne_top_of_le_ne_top ENNReal.one_ne_top h1
+  · simpa using wordProb_ne_top P k ω
 
 end WordProb
 

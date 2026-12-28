@@ -8,20 +8,23 @@ module
 public import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
 public import Mathlib.MeasureTheory.Function.StronglyMeasurable.AEStronglyMeasurable
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Markov
+public import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 
 import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 
 /-!
-# Markov's inequality for counts, negative powers and nonincreasing functions
+# Markov's inequality for counts, negative powers, changing measures and nonincreasing functions
 
 If each event of a finite family has probability at most `η`, then by Markov's inequality for the
-number of events that occur (`MeasureTheory.measure_lt_card_filter_le` of Tau Ceti), at least `m`
-of them occur with probability at most `#S * η / m`. In the same way, a count `U` whose integral,
+number of events that occur (`MeasureTheory.measure_lt_card_filter_le` of Tau Ceti), at least `m` of
+them occur with probability at most `#S * η / m`. In the same way, a count `U` whose integral,
 scaled by `d > 0`, is at most `C` reaches `K` with probability at most `C / (d K)`. A function
 nonincreasing on `[a, b]` is at least `f u` on `[a, u]`, so `(u - a) f u` is at most its integral
-over `[a, b]`. If the mean of `‖f i‖` tends to `0` along a filter, the functions `f i` converge to
-`0` in probability, also when they are defined on different spaces. A function whose negative power
+over `[a, b]`. A function with values in `[0, 1]` and a large integral is seldom small. If the mean
+of `‖f i‖` tends to `0` along a filter, the functions `f i` converge to `0` in probability, also
+when they are defined on different spaces. The same holds on one space when the means only stay
+bounded, but under measures whose densities tend to `∞` in measure. A function whose negative power
 `f ^ p`, `p < 0`, has a finite integral is almost everywhere finite in that power, hence almost
 everywhere nonzero.
 
@@ -32,8 +35,13 @@ everywhere nonzero.
   at most `c η`.
 * `MeasureTheory.measure_natCast_le_le_of_mul_lintegral_le`: if `d ∫⁻ U ≤ C` and `C ≤ d K ε`
   with `0 < d`, then `U` is at least `K` with probability at most `ε`.
+* `MeasureTheory.lintegral_add_meas_le_le_of_le_one`: if `f ≤ 1` almost everywhere, then
+  `∫⁻ f ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P univ`.
 * `MeasureTheory.tendsto_measure_le_norm_of_tendsto_lintegral_enorm`: convergence in mean to `0`
   implies convergence in probability to `0`, for functions on spaces that change along a filter.
+* `MeasureTheory.tendsto_measure_le_of_tendsto_measure_rnDeriv_le`: if the densities of measures
+  `m i` tend to `∞` in `μ`-measure and the integrals `∫⁻ D i ∂m i` stay bounded, then `D i` tends
+  to `0` in `μ`-measure.
 * `MeasureTheory.ae_ne_zero_of_lintegral_rpow_ne_top`: for `p < 0`, a function `f` with
   `∫⁻ f ^ p < ∞` is almost everywhere nonzero.
 * `AntitoneOn.ofReal_sub_mul_le_setLIntegral_Icc`: a function nonincreasing on `[a, b]` satisfies
@@ -93,6 +101,16 @@ lemma measure_natCast_le_le_of_mul_lintegral_le {U : Ω → ℝ≥0∞} (hU : AE
         rw [ENNReal.ofReal_mul (mul_nonneg hd.le (Nat.cast_nonneg _)),
           ENNReal.ofReal_mul hd.le, ENNReal.ofReal_natCast, ENNReal.ofReal_coe_nnreal]
 
+/-- **Markov's inequality for `1 - f`.** If `f ≤ 1` almost everywhere, then
+`∫⁻ f ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P univ` for every level `t`: a function with values in
+`[0, 1]` and a large integral is seldom at most `t`. -/
+lemma lintegral_add_meas_le_le_of_le_one {f : Ω → ℝ≥0∞} (hf : ∀ᵐ ω ∂P, f ω ≤ 1) (t : ℝ≥0∞) :
+    ∫⁻ ω, f ω ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P Set.univ := by
+  have h := lintegral_add_mul_meas_add_le_le_lintegral
+    (hf.mono fun ω hω ↦ hω.trans (le_self_add (b := t))) aemeasurable_const 1
+  simpa only [one_mul, lintegral_const, add_comm 1 t,
+    ENNReal.add_le_add_iff_right ENNReal.one_ne_top] using h
+
 /-- **Convergence in mean implies convergence in probability**, for functions `f i` defined on
 spaces that may depend on `i`, such as a triangular array: if `∫⁻ ‖f i‖ₑ` tends to `0`, the measure
 of `{δ ≤ ‖f i‖}` tends to `0` for every `δ > 0`. On a single space, this is Mathlib's
@@ -110,6 +128,49 @@ lemma tendsto_measure_le_norm_of_tendsto_lintegral_enorm {E : Type*} {l : Filter
     fun i ↦ ?_
   simpa only [← ofReal_norm, ENNReal.ofReal_le_ofReal_iff (norm_nonneg _)] using
     meas_ge_le_lintegral_div (hf i).eNorm hδ' ENNReal.ofReal_ne_top
+
+/-- **Markov's inequality for measures whose densities tend to `∞`.** Let `m i` be measures whose
+densities with respect to `μ` tend to `∞` in `μ`-measure along a filter: the measure of
+`{dm i/dμ ≤ M}` tends to `0` for every finite `M`. If the integrals `∫⁻ D i ∂m i` are eventually at
+most a finite `C`, then `D i` tends to `0` in `μ`-measure: the measure of `{ε ≤ D i}` tends to `0`
+for every `ε ≠ 0`. -/
+lemma tendsto_measure_le_of_tendsto_measure_rnDeriv_le {l : Filter ι} {μ : Measure Ω}
+    {m : ι → Measure Ω}
+    (hm : ∀ M : ℝ≥0, Tendsto (fun i ↦ μ {ω | (m i).rnDeriv μ ω ≤ M}) l (𝓝 0))
+    {D : ι → Ω → ℝ≥0∞} (hD : ∀ i, AEMeasurable (D i) μ) {C : ℝ≥0∞} (hC : C ≠ ∞)
+    (hDC : ∀ᶠ i in l, ∫⁻ ω, D i ω ∂(m i) ≤ C) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
+    Tendsto (fun i ↦ μ {ω | ε ≤ D i ω}) l (𝓝 0) := by
+  -- it is enough to treat a finite `ε`
+  wlog hε_top : ε ≠ ∞ generalizing ε
+  · refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
+      (this one_ne_zero ENNReal.one_ne_top) (fun _ ↦ zero_le) fun i ↦ measure_mono fun ω hω ↦ ?_
+    simp only [not_not.1 hε_top, top_le_iff, Set.mem_ofPred_eq] at hω
+    simp [hω]
+  refine ENNReal.tendsto_nhds_zero.2 fun η hη ↦ ?_
+  have hη2 : η / 2 ≠ 0 := (ENNReal.half_pos hη.ne').ne'
+  -- the level `M` of the density at which Markov's inequality gives at most `η / 2`
+  obtain ⟨M, hM0, hM⟩ : ∃ M : ℝ≥0, (M : ℝ≥0∞) ≠ 0 ∧ C ≤ M * (ε * (η / 2)) := by
+    refine ⟨(C / (ε * (η / 2))).toNNReal + 1, by simp, ?_⟩
+    refine (ENNReal.div_le_iff_le_mul (.inl (mul_ne_zero hε hη2)) (.inr (by simp))).1 ?_
+    rw [ENNReal.coe_add, ENNReal.coe_toNNReal (ENNReal.div_ne_top hC (mul_ne_zero hε hη2))]
+    exact le_self_add
+  filter_upwards [hDC, ENNReal.tendsto_nhds_zero.1 (hm M) (η / 2) (pos_iff_ne_zero.2 hη2)]
+    with i hi hiM
+  have hρ := Measure.measurable_rnDeriv (m i) μ
+  have h_markov : μ {ω | M * ε ≤ (m i).rnDeriv μ ω * D i ω} ≤ η / 2 := by
+    refine (meas_ge_le_lintegral_div (hρ.aemeasurable.mul (hD i)) (mul_ne_zero hM0 hε)
+      (ENNReal.mul_ne_top ENNReal.coe_ne_top hε_top)).trans (ENNReal.div_le_of_le_mul' ?_)
+    calc ∫⁻ ω, (m i).rnDeriv μ ω * D i ω ∂μ
+        = ∫⁻ ω, D i ω ∂(μ.withDensity ((m i).rnDeriv μ)) :=
+          (lintegral_withDensity_eq_lintegral_mul₀ hρ.aemeasurable (hD i)).symm
+      _ ≤ ∫⁻ ω, D i ω ∂(m i) := lintegral_mono' (Measure.withDensity_rnDeriv_le _ _) le_rfl
+      _ ≤ M * ε * (η / 2) := (hi.trans hM).trans_eq (mul_assoc _ _ _).symm
+  calc μ {ω | ε ≤ D i ω}
+      ≤ μ ({ω | (m i).rnDeriv μ ω ≤ M} ∪ {ω | M * ε ≤ (m i).rnDeriv μ ω * D i ω}) :=
+        measure_mono fun ω hω ↦
+          (le_total ((m i).rnDeriv μ ω) M).imp_right fun h ↦ mul_le_mul' h hω
+    _ ≤ η / 2 + η / 2 := (measure_union_le _ _).trans (add_le_add hiM h_markov)
+    _ = η := ENNReal.add_halves η
 
 /-- For `p < 0`, a function `f` whose power `f ^ p` has a finite integral is almost everywhere
 nonzero. -/
