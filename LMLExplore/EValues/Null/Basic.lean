@@ -64,6 +64,8 @@ unless every factor is a probability measure.
   observations.
 * `ProbabilityTheory.IsEVar.prod_sampleNull`: the product of `n` copies of an e-variable for a null
   `S₁` of σ-finite measures is an e-variable for `sampleNull S₁ n`.
+* `ProbabilityTheory.mapNull_arrowProdEquivProdArrow_sampleNull`: for nulls of σ-finite measures,
+  the samples of the product of two nulls are the products of their samples.
 * `ProbabilityTheory.iidNull_subset_indepNull`: an i.i.d. sequence is an independent sequence.
 * `ProbabilityTheory.isEVar_iidNull_iff`: the e-variables for the i.i.d. null need only be checked
   under the i.i.d. laws of the probability measures of the null.
@@ -389,6 +391,21 @@ theorem sampleNull_mapNull {φ : 𝓧 → Ω'}
     sampleNull (mapNull φ S₁) n = mapNull (fun x i ↦ φ (x i)) (sampleNull S₁ n) := by
   rw [sampleNull_def, sampleNull_def, mapNull_image h]
   simp only [mapNull, image_image]
+
+/-- **Samples of pairs.** For two nulls of σ-finite measures, the null of `n` independent pairs with
+one law `P.prod R`, for `P ∈ S₁` and `R ∈ S₂`, is, up to the order of the coordinates, the product
+of the null of `n` observations with one law in `S₁` and of that with one law in `S₂`. -/
+theorem mapNull_arrowProdEquivProdArrow_sampleNull {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    {S₂ : Set (Measure 𝓨)} (hS₁ : ∀ P ∈ S₁, SigmaFinite P) (hS₂ : ∀ R ∈ S₂, SigmaFinite R)
+    (n : ℕ) :
+    mapNull (MeasurableEquiv.arrowProdEquivProdArrow 𝓧 𝓨 (Fin n))
+        (sampleNull (image2 Measure.prod S₁ S₂) n) =
+      image2 Measure.prod (sampleNull S₁ n) (sampleNull S₂ n) := by
+  simp only [mapNull, sampleNull_def, image_image2, image2_image_left, image2_image_right]
+  refine image2_congr fun P hP R hR ↦ ?_
+  have := hS₁ P hP
+  have := hS₂ R hR
+  exact (measurePreserving_arrowProdEquivProdArrow 𝓧 𝓨 (Fin n) (fun _ ↦ P) fun _ ↦ R).map_eq
 
 @[gcongr]
 theorem sampleNull_mono (hST : S₁ ⊆ T₁) (n : ℕ) : sampleNull S₁ n ⊆ sampleNull T₁ n :=
