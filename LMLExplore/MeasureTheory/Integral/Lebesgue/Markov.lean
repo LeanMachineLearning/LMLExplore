@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Function.StronglyMeasurable.AEStronglyMeasur
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Markov
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 
+import Mathlib.MeasureTheory.Integral.Lebesgue.DominatedConvergence
 import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 
 /-!
@@ -26,6 +27,8 @@ over `[a, b]`. If the mean of `‖f i‖` tends to `0` along a filter, the funct
 everywhere nonzero.
 
 Markov's inequality for a negative power of `f` bounds the measure of the set where `f` is small.
+If `f ≥ 1` almost everywhere under a finite measure, the infimum over `s ≥ 0` of the integrals of
+`f ^ (-s)` is the measure of `{f = 1}`.
 
 ## Main statements
 
@@ -40,6 +43,9 @@ Markov's inequality for a negative power of `f` bounds the measure of the set wh
   `∫⁻ f ^ p < ∞` is almost everywhere nonzero.
 * `MeasureTheory.measure_le_le_rpow_mul_lintegral_rpow_neg`: the measure of `{f ≤ b}` is at most
   `b ^ s * ∫⁻ f ^ (-s)` for `s ≥ 0`.
+* `MeasureTheory.iInf_lintegral_rpow_neg_eq_measure_eq_one`: under a finite measure, if `f ≥ 1`
+  almost everywhere, the infimum over `s ≥ 0` of the integrals of `f ^ (-s)` is the measure of
+  `{f = 1}`.
 * `AntitoneOn.ofReal_sub_mul_le_setLIntegral_Icc`: a function nonincreasing on `[a, b]` satisfies
   `(u - a) f u ≤ ∫⁻_{[a, b]} f` for `u ∈ [a, b]`, so that `f u` is at most `∫⁻_{[0, 1]} f / u` on
   `[0, 1]`.
@@ -134,6 +140,33 @@ lemma measure_le_le_rpow_mul_lintegral_rpow_neg {f : Ω → ℝ≥0∞} (hf : AE
   refine (measure_mono fun ω hω ↦ ?_).trans h
   simp only [Set.mem_ofPred_eq, ENNReal.rpow_neg] at hω ⊢
   gcongr
+
+/-- If `f ≥ 1` almost everywhere under a finite measure `P`, the infimum over `s ≥ 0` of the
+integrals of `f ^ (-s)` is `P {f = 1}`. -/
+lemma iInf_lintegral_rpow_neg_eq_measure_eq_one [IsFiniteMeasure P] {f : Ω → ℝ≥0∞}
+    (hf : AEMeasurable f P) (h : ∀ᵐ ω ∂P, 1 ≤ f ω) :
+    ⨅ s : ℝ≥0, ∫⁻ ω, f ω ^ (-(s : ℝ)) ∂P = P {ω | f ω = 1} := by
+  refine le_antisymm ?_ (le_iInf fun s ↦ ?_)
+  · -- the integrals along `s = n` tend to `P {f = 1}`, by dominated convergence
+    have hpow (n : ℕ) (ω : Ω) : f ω ^ (-((n : ℝ≥0) : ℝ)) = (f ω)⁻¹ ^ n := by
+      rw [ENNReal.rpow_neg, NNReal.coe_natCast, ENNReal.rpow_natCast, ENNReal.inv_pow]
+    have hlim : Tendsto (fun n : ℕ ↦ ∫⁻ ω, f ω ^ (-((n : ℝ≥0) : ℝ)) ∂P) atTop
+        (𝓝 (∫⁻ ω, (f ⁻¹' {1}).indicator 1 ω ∂P)) := by
+      simp_rw [hpow]
+      refine tendsto_lintegral_of_dominated_convergence' 1 (fun n ↦ hf.inv.pow_const n)
+        (fun n ↦ ?_) (by simp) ?_
+      · filter_upwards [h] with ω hω using pow_le_one' (ENNReal.inv_le_one.2 hω) n
+      · filter_upwards [h] with ω hω
+        rcases hω.eq_or_lt with h1 | h1
+        · simp [← h1]
+        · rw [Set.indicator_of_notMem (by simpa using h1.ne')]
+          exact ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (ENNReal.inv_lt_one.2 h1)
+    rw [lintegral_indicator_one₀ (hf.nullMeasurable (measurableSet_singleton 1))] at hlim
+    exact ge_of_tendsto' hlim fun n ↦ iInf_le _ (n : ℝ≥0)
+  · calc P {ω | f ω = 1} ≤ P {ω | f ω ≤ 1} := measure_mono fun _ hω ↦ le_of_eq hω
+      _ ≤ ∫⁻ ω, f ω ^ (-(s : ℝ)) ∂P := by
+        simpa using measure_le_le_rpow_mul_lintegral_rpow_neg hf one_ne_zero ENNReal.one_ne_top
+          s.coe_nonneg
 
 end MeasureTheory
 

@@ -200,13 +200,6 @@ section EVariable
 
 variable {S : Set (Measure 𝓧)} {P₀ : Measure 𝓧} {X : ℕ → Ω → 𝓧}
 
-/-- An e-variable for a set of measures `S` is finite almost everywhere under a measure that is
-absolutely continuous with respect to a member of `S`. -/
-private lemma IsEVar.ae_ne_top_of_absolutelyContinuous (hE : IsEVar E S) (hP₀ : P₀ ∈ S)
-    (hQ : Q ≪ P₀) : ∀ᵐ x ∂Q, E x ≠ ∞ :=
-  hQ.ae_le ((ae_lt_top' hE.measurable.aemeasurable
-    (ne_top_of_le_ne_top ENNReal.one_ne_top (hE.lintegral_le_one hP₀))).mono fun _ ↦ ne_of_lt)
-
 /-- **The type II error of an e-variable at a fixed time.** Let `E` be an e-variable for a set of
 measures `S`, and let `Q` be absolutely continuous with respect to a member of `S`. For independent
 observations `X i` of law `Q` and every level `0 < α ≤ 1`,
@@ -218,7 +211,7 @@ theorem IsEVar.tendsto_neg_log_measure_prod_le_inv_div (hE : IsEVar E S) (hP₀ 
       (𝓝 (chernoffSteinExponent E Q)) :=
   (hX.comp (fun _ ↦ E) fun _ ↦ hE.measurable).tendsto_neg_log_measure_prod_le_inv_div
     (fun i ↦ ((hlaw i).identDistrib .id).comp hE.measurable)
-    (hE.ae_ne_top_of_absolutelyContinuous hP₀ hQ) hα0 hα
+    ((hQ.absolutelyContinuousSet hP₀).ae_ne_top hE) hα0 hα
 
 /-- **The type II error of an e-variable for a test that may reject at every time.** Let `E` be an
 e-variable for a set of measures `S`, and let `Q` be absolutely continuous with respect to a member
@@ -231,7 +224,7 @@ theorem IsEVar.tendsto_neg_log_measure_forall_prod_le_inv_div (hE : IsEVar E S) 
       atTop (𝓝 (chernoffSteinExponent E Q)) :=
   (hX.comp (fun _ ↦ E) fun _ ↦ hE.measurable).tendsto_neg_log_measure_forall_prod_le_inv_div
     (fun i ↦ ((hlaw i).identDistrib .id).comp hE.measurable)
-    (hE.ae_ne_top_of_absolutelyContinuous hP₀ hQ) hα0 hα
+    ((hQ.absolutelyContinuousSet hP₀).ae_ne_top hE) hα0 hα
 
 end EVariable
 

@@ -190,34 +190,6 @@ lemma neg_coe_chernoffSteinExponent [IsProbabilityMeasure Q] :
 
 /-! ### Special values -/
 
-/-- If `E ≥ 1` almost everywhere under a finite measure `Q`, the infimum over `s ≥ 0` of the
-integrals of `E ^ (-s)` is `Q {E = 1}`: it is their limit as `s` tends to `∞`. -/
-private lemma iInf_lintegral_rpow_neg_of_ae_one_le [IsFiniteMeasure Q] (hE : AEMeasurable E Q)
-    (h : ∀ᵐ ω ∂Q, 1 ≤ E ω) :
-    ⨅ s : ℝ≥0, ∫⁻ ω, E ω ^ (-(s : ℝ)) ∂Q = Q {ω | E ω = 1} := by
-  refine le_antisymm ?_ (le_iInf fun s ↦ (measure_mono fun ω hω ↦ ?_).trans
-    ((measure_le_le_rpow_mul_lintegral_rpow_neg hE one_ne_zero ENNReal.one_ne_top
-      s.coe_nonneg).trans_eq (by rw [ENNReal.one_rpow, one_mul])))
-  swap
-  · exact (Set.mem_ofPred_eq.mp hω).le
-  have hlim : Tendsto (fun n : ℕ ↦ ∫⁻ ω, E ω ^ (-((n : ℝ≥0) : ℝ)) ∂Q) atTop
-      (𝓝 (∫⁻ ω, (E ⁻¹' {1}).indicator 1 ω ∂Q)) := by
-    refine tendsto_lintegral_of_dominated_convergence' 1 (fun n ↦ hE.pow_const _) (fun n ↦ ?_)
-      (by simp) ?_
-    · filter_upwards [h] with ω hω
-      rw [ENNReal.rpow_neg, Pi.one_apply, ENNReal.inv_le_one]
-      exact ENNReal.one_rpow (n : ℝ≥0) ▸ ENNReal.rpow_le_rpow hω (by positivity)
-    · filter_upwards [h] with ω hω
-      have hrw (n : ℕ) : E ω ^ (-((n : ℝ≥0) : ℝ)) = (E ω)⁻¹ ^ n := by
-        rw [ENNReal.rpow_neg, NNReal.coe_natCast, ENNReal.rpow_natCast, ENNReal.inv_pow]
-      simp_rw [hrw]
-      rcases hω.eq_or_lt with h1 | h1
-      · simp [← h1]
-      · rw [Set.indicator_of_notMem (by simpa using h1.ne')]
-        exact ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (ENNReal.inv_lt_one.2 h1)
-  rw [lintegral_indicator_one₀ (hE.nullMeasurable (measurableSet_singleton 1))] at hlim
-  exact ge_of_tendsto' hlim fun n ↦ iInf_le _ (n : ℝ≥0)
-
 /-- Under a finite measure `Q`, the Chernoff–Stein exponent of `E` is infinite if and only if
 `E > 1` almost everywhere [EVR26, Note 65, Section 4]. -/
 theorem chernoffSteinExponent_eq_top_iff [IsFiniteMeasure Q] (hE : AEMeasurable E Q) :
@@ -230,7 +202,7 @@ theorem chernoffSteinExponent_eq_top_iff [IsFiniteMeasure Q] (hE : AEMeasurable 
       simpa using measure_le_le_rpow_mul_lintegral_rpow_neg hE one_ne_zero ENNReal.one_ne_top
         s.coe_nonneg
     filter_upwards [measure_eq_zero_iff_ae_notMem.1 h0] with ω hω using not_le.1 hω
-  · rw [iInf_lintegral_rpow_neg_of_ae_one_le hE (h.mono fun _ ↦ le_of_lt),
+  · rw [iInf_lintegral_rpow_neg_eq_measure_eq_one hE (h.mono fun _ ↦ le_of_lt),
       measure_eq_zero_iff_ae_notMem]
     exact h.mono fun ω hω ↦ hω.ne'
 
@@ -239,7 +211,8 @@ theorem chernoffSteinExponent_eq_top_iff [IsFiniteMeasure Q] (hE : AEMeasurable 
 theorem chernoffSteinExponent_of_ae_one_le [IsFiniteMeasure Q] (hE : AEMeasurable E Q)
     (h : ∀ᵐ ω ∂Q, 1 ≤ E ω) :
     chernoffSteinExponent E Q = (-ENNReal.log (Q {ω | E ω = 1})).toENNReal := by
-  rw [chernoffSteinExponent_eq_toENNReal_neg_log_iInf, iInf_lintegral_rpow_neg_of_ae_one_le hE h]
+  rw [chernoffSteinExponent_eq_toENNReal_neg_log_iInf,
+    iInf_lintegral_rpow_neg_eq_measure_eq_one hE h]
 
 /-- If the mean of `log E` under a probability measure is nonpositive, the Chernoff–Stein exponent
 of `E` is `0` [EVR26, Note 65, Section 4]. This includes the case where neither the positive nor the
