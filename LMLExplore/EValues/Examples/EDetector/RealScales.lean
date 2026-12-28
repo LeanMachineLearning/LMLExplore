@@ -23,10 +23,10 @@ delays under `Q` are bounded may depend on `Q`.
 This file proves that this fails for the real scales `γ ≥ 1`. The reason is that there are at most
 as many probability measures on a countably generated space as real numbers in `[0, 1)`. The alarm
 of the scale `γ` can then be made for the alternative whose code is the fractional part of `γ`: it
-is raised at the first observation in a set that is null under the laws of `S₁` and that carries
-this alternative, or after `⌈γ⌉` observations. Every alternative that has such a set is thus
-detected with a delay of one observation at arbitrarily large scales. For the null `{P}`, these
-alternatives are all the probability measures singular to `P`.
+is raised at the first observation in a measurable set that is null under the laws of `S₁` and that
+carries this alternative, or after `⌈γ⌉` observations. Every alternative that has such a measurable
+set is thus detected with a delay of one observation at arbitrarily large scales. For the null
+`{P}`, these alternatives are all the probability measures singular to `P`.
 
 If `P` has no atoms, on a standard Borel space, the pair of `{P}` and of this class has no sure
 certificate: for countably many events of finitely many observations that are null under `P`, there
@@ -38,8 +38,8 @@ is a probability measure singular to `P` under which they are all null
 * `ProbabilityTheory.exists_isOptionallyARLValid_frequently_lordenDelay_eq_one`: on a countably
   generated space, for a nonempty null of probability measures, there are alarms, optional-horizon
   ARL-valid at every real scale `γ ≥ 1`, with a robust Lorden delay equal to `1` at arbitrarily
-  large scales under every probability measure carried by a set that is null under the laws of the
-  null.
+  large scales under every probability measure carried by a measurable set that is null under the
+  laws of the null.
 * `ProbabilityTheory.not_hasSureCertificate_singleton_mutuallySingular`: for a nonzero σ-finite
   measure `P` without atoms on a standard Borel space, the null `{P}` and the class of the
   probability measures singular to `P` have no sure certificate.
@@ -67,10 +67,10 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
 
-/-- Let `M` be a set that is null under every law of a nonempty set `S₁` of probability measures.
-For every `γ ≥ 1`, some alarm is optional-horizon ARL-valid at the scale `γ` and has the robust
-Lorden delay `1` under every probability measure carried by `M`: the first time of an observation in
-`M`, or `⌈γ⌉`. -/
+/-- Let `M` be a measurable set that is null under every law of a nonempty set `S₁` of probability
+measures. For every `γ ≥ 1`, some alarm is optional-horizon ARL-valid at the scale `γ` and has the
+robust Lorden delay `1` under every probability measure carried by `M`: the first time of an
+observation in `M`, or `⌈γ⌉`. -/
 private lemma exists_isOptionallyARLValid_lordenDelay_eq_one (hne : S₁.Nonempty)
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {M : Set 𝓧} (hM : MeasurableSet M)
     (hM0 : ∀ P ∈ S₁, P M = 0) {γ : ℝ} (hγ : 1 ≤ γ) :
