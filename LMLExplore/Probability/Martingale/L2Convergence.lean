@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 public import Mathlib.Probability.Martingale.Basic
 import LMLExplore.MeasureTheory.Function.ConditionalExpectation.SetIntegral
 import LMLExplore.MeasureTheory.Function.L2Space.Basic
+import LMLExplore.Probability.Martingale.Basic
 import Mathlib.Probability.Martingale.Convergence
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 import Mathlib.MeasureTheory.Function.L2Space
@@ -34,8 +35,6 @@ bounded `∑ t, α t ^ 2`: this is the noise of a stochastic approximation.
 
 * `MeasureTheory.Submartingale.exists_ae_tendsto_of_bdd_eLpNorm`: a submartingale bounded in `Lᵖ`,
   `1 ≤ p`, converges almost surely.
-* `LMLExplore.martingale_sum_range_of_condExp_eq_zero`: the partial sums of integrable martingale
-  increments with values in a Banach space are a martingale.
 * `LMLExplore.pairwise_integral_inner_eq_zero_of_condExp_eq_zero`: square-integrable martingale
   increments with values in a Hilbert space are pairwise orthogonal in `L²`.
 * `LMLExplore.integral_norm_sq_sum_range_of_condExp_eq_zero`,
@@ -90,21 +89,6 @@ section Orthogonality
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteSpace E]
   {ζ : ℕ → Ω → E}
-
-omit [InnerProductSpace ℝ E] in
-/-- **The partial sums of martingale increments are a martingale.** Let `ζ t`, with values in a
-Banach space, be strongly measurable for `ℱ (t + 1)` and integrable, with `E[ζ t | ℱ t] = 0`, under
-a finite measure. Then the sums `∑ t < m, ζ t` are a martingale. -/
-theorem martingale_sum_range_of_condExp_eq_zero [NormedSpace ℝ E] [IsFiniteMeasure P]
-    (hζ : ∀ t, StronglyMeasurable[ℱ (t + 1)] (ζ t)) (hζ_int : ∀ t, Integrable (ζ t) P)
-    (hζ_mean : ∀ t, P[ζ t | ℱ t] =ᵐ[P] 0) :
-    Martingale (fun m ω ↦ ∑ t ∈ range m, ζ t ω) ℱ P := by
-  refine martingale_of_condExp_sub_eq_zero_nat (fun m ↦ ?_) (fun m ↦ ?_) fun m ↦ ?_
-  · exact Finset.stronglyMeasurable_fun_sum _ fun t ht ↦
-      (hζ t).mono (ℱ.mono (Nat.succ_le_of_lt (mem_range.1 ht)))
-  · exact integrable_finsetSum _ fun t _ ↦ hζ_int t
-  · refine (condExp_congr_ae (.of_forall fun ω ↦ ?_)).trans (hζ_mean m)
-    simp [sum_range_succ]
 
 /-- **Martingale increments are orthogonal.** Let `ζ t`, with values in a real Hilbert space, be
 almost everywhere strongly measurable for `ℱ (t + 1)`, square integrable, with `E[ζ t | ℱ t] = 0`,
@@ -254,8 +238,6 @@ theorem ae_exists_tendsto_sum_mul_of_condExp_eq_zero [IsFiniteMeasure P] {α ξ 
       ((hζ_lint t).trans_lt (by finiteness [hα_lt t]))
   have hξ2 (t : ℕ) : MemLp (ξ t) 2 P :=
     (hξm t).aestronglyMeasurable.memLp_two_iff_lintegral_enorm_sq_lt_top.2 (hξ_lt t)
-  have hSm (T : ℕ) : Measurable[ℱ T] (S T) :=
-    Finset.measurable_sum _ fun t ht ↦ (hζm t).mono (ℱ.mono (mem_range.1 ht)) le_rfl
   have hS2 (T : ℕ) : MemLp (S T) 2 P := memLp_finsetSum _ fun t _ ↦ hζ2 t
   have hζ_mean (T : ℕ) : P[ζ T | ℱ T] =ᵐ[P] 0 := by
     filter_upwards [condExp_mul_of_stronglyMeasurable_left (hα T).stronglyMeasurable
@@ -263,19 +245,10 @@ theorem ae_exists_tendsto_sum_mul_of_condExp_eq_zero [IsFiniteMeasure P] {α ξ 
     simp [ζ, h1, h2]
   -- the second moments of the martingale are bounded
   have hbdd (T : ℕ) : ∫⁻ ω, ‖S T ω‖ₑ ^ 2 ∂P ≤ K * (ENNReal.ofReal C * P Set.univ) := by
-    have hsq : ∫ ω, S T ω ^ 2 ∂P = ∑ t ∈ range T, ∫ ω, ζ t ω ^ 2 ∂P := by
-      simpa only [Real.norm_eq_abs, sq_abs] using integral_norm_sq_sum_range_of_condExp_eq_zero
-        (fun t ↦ (hζm t).aestronglyMeasurable) hζ2 hζ_mean T
-    simp_rw [Real.enorm_sq_eq_ofReal_sq]
-    rw [← ofReal_integral_eq_lintegral_ofReal (hS2 T).integrable_sq
-      (ae_of_all _ fun _ ↦ sq_nonneg _), hsq,
-      ENNReal.ofReal_sum_of_nonneg fun t _ ↦ integral_nonneg fun _ ↦ sq_nonneg _]
-    calc ∑ t ∈ range T, ENNReal.ofReal (∫ ω, ζ t ω ^ 2 ∂P)
-        = ∑ t ∈ range T, ∫⁻ ω, ‖ζ t ω‖ₑ ^ 2 ∂P := by
-          refine sum_congr rfl fun t _ ↦ ?_
-          simp_rw [Real.enorm_sq_eq_ofReal_sq]
-          exact ofReal_integral_eq_lintegral_ofReal (hζ2 t).integrable_sq
-            (ae_of_all _ fun _ ↦ sq_nonneg _)
+    calc ∫⁻ ω, ‖S T ω‖ₑ ^ 2 ∂P
+        = ∑ t ∈ range T, ∫⁻ ω, ‖ζ t ω‖ₑ ^ 2 ∂P :=
+          lintegral_enorm_sq_sum_range_of_condExp_eq_zero
+            (fun t ↦ (hζm t).aestronglyMeasurable) hζ2 hζ_mean T
       _ ≤ ∑ t ∈ range T, K * ∫⁻ ω, ‖α t ω‖ₑ ^ 2 ∂P := sum_le_sum fun t _ ↦ hζ_lint t
       _ = K * ∫⁻ ω, ∑ t ∈ range T, ‖α t ω‖ₑ ^ 2 ∂P := by
           rw [← mul_sum, lintegral_finsetSum _ fun t _ ↦ (hαm t).eNorm.pow_const 2]
@@ -288,13 +261,8 @@ theorem ae_exists_tendsto_sum_mul_of_condExp_eq_zero [IsFiniteMeasure P] {α ξ 
     simp_rw [ENNReal.rpow_two]
     exact ENNReal.rpow_le_rpow (hbdd T) (by norm_num)
   have hmart : Martingale S ℱ P :=
-    martingale_of_condExp_sub_eq_zero_nat (fun T ↦ (hSm T).stronglyMeasurable)
-      (fun T ↦ (hS2 T).integrable one_le_two) fun T ↦ by
-        have h : S (T + 1) - S T = ζ T := by
-          ext ω
-          simp [S, sum_range_succ]
-        rw [h]
-        exact hζ_mean T
+    martingale_sum_range_of_condExp_eq_zero (fun t ↦ (hζm t).stronglyMeasurable)
+      (fun t ↦ (hζ2 t).integrable one_le_two) hζ_mean
   exact hmart.submartingale.exists_ae_tendsto_of_bdd_eLpNorm one_le_two hL2
 
 end LMLExplore

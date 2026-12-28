@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.SequentialLearning.Comap
+public import LMLExplore.SequentialLearning.Environments.KeyDetermined
 public import LeanMachineLearning.SequentialLearning.StationaryEnv
 import LMLExplore.Probability.HasCondDistrib
 import LMLExplore.Probability.Kernel.Composition.KernelLemmas
@@ -49,6 +50,8 @@ This file relates the bandits with seeds and the bandits without.
 ## Main statements
 
 * `Learning.Environment.seededBandit_unit`: with seeds in `Unit` this is `Environment.bandit ν`.
+* `Learning.Environment.isKeyDetermined_seededBandit`: the bandit with seeds is key-determined, the
+  key of a round being its action.
 * `Learning.IsAlgEnvSeq.seededBandit_of_comapObs`: a run of `alg.comapObs g` with seeds of law `π`
   is a run of `alg` with seeds of law `π'`, if `g` maps `π` to `π'`.
 * `Learning.IsAlgEnvSeq.bandit_of_comapObs`: a run of an algorithm that ignores the seeds is a run
@@ -137,6 +140,15 @@ lemma stepKernel_seededBandit (alg : Algorithm 𝓢 𝓐 𝓨) (n : ℕ) :
     stepKernel alg (Environment.seededBandit π ν) n =
       Kernel.const _ π ⊗ₖ (alg.policy n ⊗ₖ ν.prodMkLeft _) := by
   rw [stepKernel_def, obs_seededBandit, feedback_seededBandit]
+
+/-- The bandit with seeds is key-determined: the key of a round is its action, the feedback kernel
+is `ν`, and the seeds have law `π` whatever the key is. -/
+lemma Environment.isKeyDetermined_seededBandit (π : Measure 𝓢) [IsProbabilityMeasure π]
+    (ν : Kernel 𝓐 𝓨) [IsMarkovKernel ν] :
+    (Environment.seededBandit π ν).IsKeyDetermined (fun _ p ↦ p.2) ν (Kernel.const 𝓐 π) where
+  measurable_key _ := measurable_snd
+  feedback_apply n p := by rw [feedback_seededBandit, Kernel.prodMkLeft_apply]
+  obs_add_one_apply n h := by rw [obs_seededBandit, Kernel.const_apply, Kernel.const_apply]
 
 end API
 
@@ -227,12 +239,8 @@ theorem exists_bandit_of_seededBandit [StandardBorelSpace 𝓐] {P : Measure Ω}
   have : Nonempty 𝓐 := by
     obtain ⟨s⟩ := π.nonempty_of_neZero
     exact (alg.policy 0 (default, s)).nonempty_of_neZero
-  refine exists_isAlgEnvSeq_bandit_of_hasCondDistrib h.measurable_action h.measurable_feedback
-    fun n ↦ ?_
-  -- the feedback depends on the past, the seed and the action only through the action
-  exact HasCondDistrib.comp_right (κ := ν.prodMkLeft _) (hf := by fun_prop)
-    (f := fun p : (Hist 𝓢 𝓐 𝓨 n × 𝓢) × 𝓐 ↦ (Hist.mapObs (fun _ ↦ ()) p.1.1, p.2))
-    (h.hasCondDistrib_feedback n)
+  simpa only [keyProcess_snd] using
+    (Environment.isKeyDetermined_seededBandit π ν).exists_isAlgEnvSeq_bandit_feedback h
 
 end IsAlgEnvSeq
 
