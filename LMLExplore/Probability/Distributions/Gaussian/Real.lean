@@ -19,6 +19,8 @@ import TauCeti.Probability.Distributions.Tilted
 
 Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
 
+* `LMLExplore.gaussianPDFReal_comm`: the density of `𝒩(μ, v)` at `x` is the density of `𝒩(x, v)`
+  at `μ`.
 * `LMLExplore.log_gaussianPDFReal`: the logarithm of the Gaussian density is a quadratic
   polynomial.
 * `LMLExplore.tendsto_gaussianPDFReal_atTop`: the Gaussian density tends to `0` at `+∞`.
@@ -97,6 +99,11 @@ open scoped NNReal
 namespace LMLExplore
 
 variable {μ : ℝ} {v : ℝ≥0}
+
+/-- The mean and the point play symmetric roles in the Gaussian density. -/
+lemma gaussianPDFReal_comm (μ : ℝ) (v : ℝ≥0) (x : ℝ) :
+    gaussianPDFReal μ v x = gaussianPDFReal x v μ := by
+  simp only [gaussianPDFReal_def, sub_sq_comm]
 
 /-- The logarithm of the density of `𝒩(μ, v)` is `-log (2πv) / 2 - (x - μ) ^ 2 / (2v)`. -/
 lemma log_gaussianPDFReal (hv : v ≠ 0) (x : ℝ) :

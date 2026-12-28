@@ -54,6 +54,8 @@ For a measure `π` on `ℝ` and `v : ℝ≥0`, such that the marginal density is
 * `ProbabilityTheory.gaussianConvPDFReal_pos`, `ProbabilityTheory.contDiff_gaussianConvPDFReal`:
   this function is positive everywhere for `v ≠ 0` and `π ≠ 0`, and it is of class `C^n` for every
   `n`, `n = ω` included: it is analytic. For `v = 0` it is the zero function.
+* `ProbabilityTheory.measureReal_Icc_mul_gaussianPDFReal_le`: `gaussianConvPDFReal π v x` is at
+  least the mass that `π` gives to `[-K, K]` times the density of `𝒩(0, v)` at `|x| + K`.
 * `ProbabilityTheory.gaussianPosterior_ae_eq_posterior`: for `v ≠ 0`, a finite measure `π` and a
   finite kernel `κ` with `κ θ = gaussianReal θ v` for `π`-almost every `θ`, `gaussianPosterior π v`
   is equal to Mathlib's posterior `κ†π` at almost every observation, for the law `κ ∘ₘ π` of the
@@ -230,6 +232,22 @@ lemma gaussianConvPDFReal_pos [NeZero π] (hv : v ≠ 0) (hx : ∫⁻ θ, gaussi
     (fun θ ↦ gaussianPDFReal_nonneg θ v x) (integrable_gaussianPDFReal_mean_iff.2 hx),
     Function.support_eq_univ fun θ ↦ (gaussianPDFReal_pos θ v x hv).ne']
   exact NeZero.pos _
+
+/-- Where the marginal density of `π` is finite, `gaussianConvPDFReal π v` is at least the mass that
+`π` gives to `[-K, K]` times the density of `𝒩(0, v)` at `|x| + K`. -/
+lemma measureReal_Icc_mul_gaussianPDFReal_le (hx : ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞) (K : ℝ) :
+    π.real (Icc (-K) K) * gaussianPDFReal 0 v (|x| + K) ≤ gaussianConvPDFReal π v x := by
+  by_cases hK : π (Icc (-K) K) = ∞
+  · simp [measureReal_def, hK, gaussianConvPDFReal_nonneg]
+  have hint := integrable_gaussianPDFReal_mean_iff.2 hx
+  rw [gaussianConvPDFReal_def, ← smul_eq_mul]
+  refine le_trans ?_ (setIntegral_le_integral (s := Icc (-K) K) hint
+    (.of_forall fun θ ↦ gaussianPDFReal_nonneg θ v x))
+  refine setIntegral_ge_of_const_le measurableSet_Icc hK (fun θ hθ ↦ ?_) hint.integrableOn
+  have h : |x - θ| ≤ |x| + K := (abs_sub _ _).trans (by gcongr; exact abs_le.2 hθ)
+  simp only [gaussianPDFReal_def, sub_zero]
+  rw [← sq_abs (x - θ)]
+  gcongr
 
 /-- Where the marginal density of `π` is finite, it is equal to `gaussianConvPDFReal π v`. -/
 lemma ofReal_gaussianConvPDFReal (hx : ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞) :
