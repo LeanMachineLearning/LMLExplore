@@ -202,22 +202,15 @@ rate. -/
 private lemma ae_expGrowthSup_wordProb_div_le [IsFiniteMeasure ν] (μ : ι → Measure α)
     (κ : ι → Kernel α α) [∀ i, IsFiniteMeasure (μ i)] [∀ i, IsMarkovKernel (κ i)] :
     ∀ᵐ x ∂markovChainLaw ν η, ∀ u : ℕ → ℝ≥0∞,
-      (∀ i, ∃ w : ℝ≥0∞, w ≠ 0 ∧ w ≠ ∞ ∧
-        ∀ n, w * wordProb (markovChainLaw (μ i) (κ i)) n x ≤ u n) →
+      (∀ i, ∃ w : ℝ≥0∞, w ≠ 0 ∧ ∀ n, w * wordProb (markovChainLaw (μ i) (κ i)) n x ≤ u n) →
       expGrowthSup (fun n ↦ wordProb (markovChainLaw ν η) n x / u n) ≤ η.markovPathRate μ κ x := by
   filter_upwards [ae_tendsto_log_wordProb_div_wordProb_markovChainLaw ν η] with x hx u hu
   simp only [Kernel.markovPathRate_def, EReal.coe_ennreal_iInf]
   refine le_iInf₂ fun i hi ↦ ?_
-  obtain ⟨w, hw0, hwt, hw⟩ := hu i
-  refine le_trans (expGrowthSup_le_of_eventually_le (ENNReal.inv_ne_top.2 hw0)
-    (.of_forall fun n ↦ ?_)) (tendsto_log_div_iff_expGrowth.1
+  obtain ⟨w, hw0, hw⟩ := hu i
+  exact (expGrowthSup_div_le_of_eventually_mul_le hw0 (.of_forall hw) _).trans
+    (tendsto_log_div_iff_expGrowth.1
       (hx (μ i) (κ i) (forall_wordProb_markovChainLaw_ne_zero_iff.2 hi))).2
-  calc wordProb (markovChainLaw ν η) n x / u n
-  _ ≤ wordProb (markovChainLaw ν η) n x / (w * wordProb (markovChainLaw (μ i) (κ i)) n x) := by
-    gcongr
-    exact hw n
-  _ = w⁻¹ * (wordProb (markovChainLaw ν η) n x / wordProb (markovChainLaw (μ i) (κ i)) n x) := by
-    rw [div_eq_mul_inv, ENNReal.mul_inv (.inl hw0) (.inl hwt), mul_left_comm, div_eq_mul_inv]
 
 /-! ### Lower bounds on the likelihood ratio of one path -/
 
@@ -448,8 +441,8 @@ theorem ae_tendsto_log_wordProb_div_maxWordProb_markovChainLaw [IsFiniteMeasure 
       Metric.tendsto_nhds.1 (hfreq p) δ hδ, hrec] with n hn h1 h2
     exact hx n hn h1 (not_not.1 h2) c hcK hc
   filter_upwards [hlow, ae_expGrowthSup_wordProb_div_le ν η μ κ] with x hx hup
-  refine tendsto_log_div_iff_expGrowth.2 ⟨?_, hup _ fun i ↦ ⟨1, one_ne_zero, ENNReal.one_ne_top,
-    fun n ↦ (one_mul _).trans_le (wordProb_le_maxWordProb
+  refine tendsto_log_div_iff_expGrowth.2 ⟨?_, hup _ fun i ↦ ⟨1, one_ne_zero, fun n ↦
+    (one_mul _).trans_le (wordProb_le_maxWordProb
       (Set.mem_range_self (f := fun i ↦ markovChainLaw (μ i) (κ i)) i) n x)⟩⟩
   -- every real `c` below the rate is below it by at least `1 / (k + 1)` for some `k`
   refine EReal.ge_of_forall_gt_iff_ge.1 fun c hc ↦ ?_
@@ -551,7 +544,7 @@ theorem exists_mem_sigmaConvexHull_ae_expGrowthSup_wordProb_div_le [IsFiniteMeas
   filter_upwards [ae_expGrowthSup_wordProb_div_le ν η (fun i : s ↦ μ i) (fun i : s ↦ κ i)] with x hx
   rw [← hsr x]
   refine hx _ fun i ↦ ?_
-  obtain ⟨w, hw0, hwt, hw⟩ := hPs _ ⟨i, .inr i.property, rfl⟩
-  exact ⟨w, hw0, hwt, fun n ↦ by simpa [wordProb_def] using hw {y | ∀ k < n, y k = x k}⟩
+  obtain ⟨w, hw0, -, hw⟩ := hPs _ ⟨i, .inr i.property, rfl⟩
+  exact ⟨w, hw0, fun n ↦ by simpa [wordProb_def] using hw {y | ∀ k < n, y k = x k}⟩
 
 end ProbabilityTheory

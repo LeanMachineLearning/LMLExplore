@@ -100,12 +100,6 @@ lemma limitLaw_def (κ : Kernel α α) [IsMarkovKernel κ] (x : ℕ → α) :
       {y | {k | x k = y}.Infinite}.indicator (fun y ↦ (κ.meanReturnTime y)⁻¹) y •
         Measure.dirac y := (rfl)
 
-/-- On a countable space, `κ.limitLaw x` is s-finite. -/
-instance [Countable α] (κ : Kernel α α) [IsMarkovKernel κ] (x : ℕ → α) :
-    SFinite (κ.limitLaw x) := by
-  rw [limitLaw_def]
-  infer_instance
-
 variable [MeasurableSingletonClass α]
 
 /-- The mass of a state is the inverse of its mean return time if the sequence visits it infinitely
