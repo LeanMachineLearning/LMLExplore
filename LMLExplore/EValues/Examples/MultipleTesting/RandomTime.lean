@@ -78,7 +78,7 @@ private lemma eBH_inv_eq {R : Finset (Fin 4)} (hR : ∀ j ∈ R, p j ≤ #R / 64
 private lemma fdp_eBH_inv_eq_one (hi : i ≠ 3) (hpi : p i = 1 / 64) (hp : ∀ j ≠ i, p j = 1) :
     fdp (univ.erase 3) (eBH (fun j ↦ (p j)⁻¹) (1 / 16)) = 1 := by
   rw [eBH_inv_eq (R := {i}) (by simp [hpi]) (by simpa using hp)]
-  simp [fdp_def, hi]
+  simp [hi]
 
 /-- One p-value `1 / 32` of a true null, the p-value `1 / 64` for the false null, the others being
 `1`: BH rejects this true null and the false null. -/
