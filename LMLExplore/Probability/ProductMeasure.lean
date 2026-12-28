@@ -133,9 +133,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
   from the convex combinations of finitely many probability measures to every probability measure
   in their linear span.
-* `ProbabilityTheory.indep_piLT_comap_eval`: under a product of probability measures, the coordinate
-  `i` is independent of `Filtration.piLT i`, and `ProbabilityTheory.indep_piLE_comap_eval_succ`: the
-  term `n + 1` of a sequence is independent of `Filtration.piLE n`.
+* `ProbabilityTheory.indep_piLE_comap_eval_succ`: under a product of probability measures, the
+  term `n + 1` is independent of `Filtration.piLE n`.
 * `ProbabilityTheory.setLIntegral_comp_eval_infinitePi`: for an event `s` of `Filtration.piLT i`,
   `∫⁻ ω in s, f (ω i) = (Π μ) s * ∫⁻ f ∂μ i` under a product of probability measures `μ`.
 * `ProbabilityTheory.setLIntegral_comp_eval_succ_infinitePi`,
@@ -816,25 +815,7 @@ end FairBits
 
 section StrictPast
 
-variable {ι : Type*} [Preorder ι] {X : ι → Type*} [mX : ∀ i, MeasurableSpace (X i)]
-
-/-- Under a product of probability measures, the coordinate `i` is independent of the coordinates
-`j < i`, that is, of time `i` of `Filtration.piLT`. -/
-lemma indep_piLT_comap_eval (μ : (i : ι) → Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
-    (i : ι) :
-    Indep (Filtration.piLT (X := X) i) ((mX i).comap fun ω : Π i, X i ↦ ω i)
-      (Measure.infinitePi μ) := by
-  have h := (iIndepFun_infinitePi (P := μ) (X := fun _ ↦ id)
-    fun _ ↦ measurable_id).indepFun_set (Set.Iio i) {i} (by simp) fun j ↦ measurable_pi_apply j
-  have h' : (fun (ω : Π i, X i) (j : Set.Iio i) ↦ ω j) ⟂ᵢ[Measure.infinitePi μ] fun ω ↦ ω i := by
-    -- the second family is read off at the only point `i` of `{i}`
-    simpa [Function.comp_def] using
-      h.comp measurable_id (measurable_pi_apply ⟨i, Set.mem_singleton i⟩)
-  refine indep_of_indep_of_le_left ((IndepFun_iff_Indep _ _ _).1 h') ?_
-  rw [Filtration.piLT_apply]
-  refine iSup₂_le fun j hj ↦ ?_
-  rw [← measurable_iff_comap_le]
-  exact (measurable_pi_apply (X := fun j : Set.Iio i ↦ X j) ⟨j, hj⟩).comp (comap_measurable _)
+variable {ι : Type*} [Preorder ι] {X : ι → Type*} [∀ i, MeasurableSpace (X i)]
 
 /-- Under a product of probability measures `μ`, for an event `s` determined by the coordinates
 `j < i`, `∫⁻ ω in s, f (ω i) = (Π μ) s * ∫⁻ f ∂μ i`. -/
@@ -843,7 +824,9 @@ lemma setLIntegral_comp_eval_infinitePi (μ : (i : ι) → Measure (X i))
     {s : Set (Π i, X i)} (hs : MeasurableSet[Filtration.piLT (X := X) i] s) :
     ∫⁻ ω in s, f (ω i) ∂(Measure.infinitePi μ) =
       (Measure.infinitePi μ) s * ∫⁻ x, f x ∂μ i := by
-  rw [(indep_piLT_comap_eval μ i).setLIntegral_eq_mul (Filtration.le _ i)
+  have h := (Filtration.indep_naturalLT_infinitePi μ i).symm
+  rw [← Filtration.piLT_eq_naturalLT] at h
+  rw [h.setLIntegral_eq_mul (Filtration.le _ i)
     (measurable_pi_apply _).aemeasurable hs hf.aemeasurable,
     (measurePreserving_eval_infinitePi μ i).lintegral_comp hf]
 
@@ -857,8 +840,8 @@ lemma indep_piLE_comap_eval_succ (μ : (n : ℕ) → Measure (X n))
     [∀ n, IsProbabilityMeasure (μ n)] (n : ℕ) :
     Indep (Filtration.piLE (X := X) n) ((mX (n + 1)).comap fun ω : Π n, X n ↦ ω (n + 1))
       (Measure.infinitePi μ) := by
-  rw [← Filtration.piLT_add_one]
-  exact indep_piLT_comap_eval μ (n + 1)
+  rw [← Filtration.piLT_add_one, Filtration.piLT_eq_naturalLT]
+  exact (Filtration.indep_naturalLT_infinitePi μ (n + 1)).symm
 
 /-- Under a product of probability measures `μ`, for an event `s` determined by the first `n + 1`
 terms of a sequence, `∫⁻ ω in s, f (ω (n + 1)) = (Π μ) s * ∫⁻ f ∂μ (n + 1)`. -/

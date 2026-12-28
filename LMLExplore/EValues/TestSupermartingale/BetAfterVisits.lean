@@ -10,7 +10,9 @@ public import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.StrongLaw
+import Mathlib.Data.EReal.BigOperators
 import Mathlib.Probability.Independence.InfinitePi
+import TauCeti.Probability.Independence.InfinitePi
 
 /-!
 # Bets that start after finitely many visits
@@ -245,7 +247,7 @@ private lemma ae_forall_tendsto_log_prod_div [IsProbabilityMeasure Q] (hf : Meas
     ∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q), ∀ s : ℕ,
       Tendsto (fun m : ℕ ↦ ENNReal.log (∏ i ∈ Finset.range m, f (ω (s + i))) / (m : EReal)) atTop
         (𝓝 (∫ᵉ x, ENNReal.log (f x) ∂Q)) := by
-  have hmp (i : ℕ) := measurePreserving_eval_infinitePi (fun _ : ℕ ↦ Q) i
+  have hmp := measurePreserving_eval_infinitePi (fun _ : ℕ ↦ Q) 0
   have hlog : Measurable fun x ↦ ENNReal.log (f x) := ENNReal.measurable_log.comp hf
   -- the strong law for the sequence itself
   have h : ∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q),
@@ -254,12 +256,11 @@ private lemma ae_forall_tendsto_log_prod_div [IsProbabilityMeasure Q] (hf : Meas
     have hint : EIntegrable (fun ω : ℕ → 𝓧 ↦ ENNReal.log (f (ω 0)))
         (Measure.infinitePi fun _ : ℕ ↦ Q) :=
       (eintegrable_map (measurable_pi_apply 0).aemeasurable hlog.aemeasurable).1
-        (by rwa [(hmp 0).map_eq])
+        (by rwa [hmp.map_eq])
     have h := ae_tendsto_log_prod_div_eintegral_log
       (fun i j hij ↦ (iIndepFun_infinitePi (P := fun _ : ℕ ↦ Q) fun _ ↦ hf).indepFun hij)
-      (fun i ↦ IdentDistrib.comp ⟨(measurable_pi_apply i).aemeasurable,
-        (measurable_pi_apply 0).aemeasurable, by rw [(hmp i).map_eq, (hmp 0).map_eq]⟩ hf) hint
-    rwa [← eintegral_map hlog (measurable_pi_apply 0), (hmp 0).map_eq] at h
+      (fun i ↦ (Q.identDistrib_eval_infinitePi i 0).comp hf) hint
+    rwa [← eintegral_map hlog (measurable_pi_apply 0), hmp.map_eq] at h
   -- the shifts preserve the law of the sequence
   refine ae_all_iff.2 fun s ↦ ?_
   filter_upwards [(measurePreserving_shift_iterate Q s).quasiMeasurePreserving.ae h] with ω hω
@@ -314,22 +315,15 @@ private lemma eintegral_log_factor [IsProbabilityMeasure Q] (hf : Measurable f) 
     ∫ᵉ ω, ENNReal.log (if ω ∈ A then f (ω i) else 1) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) =
       ((Measure.infinitePi fun _ : ℕ ↦ Q) A : EReal) * ∫ᵉ x, ENNReal.log (f x) ∂Q := by
   have hlog : Measurable fun x ↦ ENNReal.log (f x) := ENNReal.measurable_log.comp hf
-  have h1 : ∫⁻ ω : ℕ → 𝓧, (ENNReal.log (if ω ∈ A then f (ω i) else 1)).toENNReal
-      ∂(Measure.infinitePi fun _ : ℕ ↦ Q) =
-        (Measure.infinitePi fun _ : ℕ ↦ Q) A * ∫⁻ x, (ENNReal.log (f x)).toENNReal ∂Q := by
-    rw [← setLIntegral_comp_eval_infinitePi (fun _ ↦ Q) hlog.ereal_toENNReal hA,
-      ← lintegral_indicator (Filtration.le _ i _ hA)]
-    refine lintegral_congr fun ω ↦ ?_
-    by_cases hω : ω ∈ A <;> simp [hω]
-  have h2 : ∫⁻ ω : ℕ → 𝓧, (-ENNReal.log (if ω ∈ A then f (ω i) else 1)).toENNReal
-      ∂(Measure.infinitePi fun _ : ℕ ↦ Q) =
-        (Measure.infinitePi fun _ : ℕ ↦ Q) A * ∫⁻ x, (-ENNReal.log (f x)).toENNReal ∂Q := by
-    rw [← setLIntegral_comp_eval_infinitePi (fun _ ↦ Q)
-      (f := fun x ↦ (-ENNReal.log (f x)).toENNReal) (measurable_neg.comp hlog).ereal_toENNReal hA,
-      ← lintegral_indicator (Filtration.le _ i _ hA)]
-    refine lintegral_congr fun ω ↦ ?_
-    by_cases hω : ω ∈ A <;> simp [hω]
-  rw [eintegral, h1, h2, eintegral, EReal.coe_ennreal_mul, EReal.coe_ennreal_mul,
+  -- the factor is the function equal to `f (ω i)` on `A` and to `1` outside `A`
+  have h := setEIntegral_log_eq_eintegral_log_piecewise
+    (μ := Measure.infinitePi fun _ : ℕ ↦ Q) (Filtration.le _ i _ hA) fun ω ↦ f (ω i)
+  simp only [Set.piecewise, Pi.one_apply] at h
+  rw [← h, eintegral,
+    setLIntegral_comp_eval_infinitePi (fun _ ↦ Q) hlog.ereal_toENNReal hA,
+    setLIntegral_comp_eval_infinitePi (fun _ ↦ Q)
+      (f := fun x ↦ (-ENNReal.log (f x)).toENNReal) (measurable_neg.comp hlog).ereal_toENNReal hA]
+  rw [eintegral, EReal.coe_ennreal_mul, EReal.coe_ennreal_mul,
     EReal.mul_sub_of_nonneg_of_ne_top (EReal.coe_ennreal_nonneg _) (by simp)]
 
 /-- **The expected logarithm of bets that start after visits**, when the mean of `log f` under the
@@ -362,12 +356,7 @@ lemma eintegral_log_betAfterVisits [Countable κ] [IsProbabilityMeasure Q]
   rw [eintegral_finsetSum _ (fun i _ ↦ (hmeas i).aemeasurable) fun i _ ↦ by
     rw [hfac]; exact hbot i]
   simp only [hfac]
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [Finset.sum_range_succ, ih, Finset.sum_range_succ, EReal.coe_add,
-      EReal.right_distrib_of_nonneg (EReal.coe_nonneg.2 (Finset.sum_nonneg fun i _ ↦ hp i))
-        (EReal.coe_nonneg.2 (hp n))]
+  rw [EReal.coe_finsetSum, EReal.sum_mul_of_nonneg fun i _ ↦ EReal.coe_nonneg.2 (hp i)]
 
 /-- **The mean number of bets.** Under an alternative `Q` that charges all the events, the expected
 number of bets before time `n` is at least `n - ∑ k, 1 / Q (N k)`: on average, the events are all
