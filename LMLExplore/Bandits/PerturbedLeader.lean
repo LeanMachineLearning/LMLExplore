@@ -289,9 +289,8 @@ omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
 `z`: for independent perturbations `θ a ∼ μ a` and every arm `a`,
 `P(argmax θ = b) ≤ G_b(c) + G_b(z) (P(argmax θ = b) + P(∀ a, θ a ≤ c)) + P(θ a ≤ z)`.
 The bound is useful for a small `z`, when `G_b(z)` is at most a constant times `G_b(c)`. -/
-lemma measure_pi_argmax_eq_le_add_mul_add [TopologicalSpace β] [OrderClosedTopology β]
-    [OpensMeasurableSpace β] (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] (a b : α)
-    (z c : β) :
+lemma measure_pi_argmax_eq_le_add_mul_add (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)]
+    (a b : α) (z c : β) :
     Measure.pi μ {θ | argmax θ = b} ≤ μ b (Set.Ioi c) + μ b (Set.Ioi z) *
       (Measure.pi μ {θ | argmax θ = b} + Measure.pi μ {θ | ∀ a, θ a ≤ c}) + μ a (Set.Iic z) := by
   classical
@@ -307,10 +306,10 @@ lemma measure_pi_argmax_eq_le_add_mul_add [TopologicalSpace β] [OrderClosedTopo
   -- the others are at most `c` with probability at most `P(argmax θ = b) + P(∀ a, θ a ≤ c)`
   have hprod : ∏ a ∈ Finset.univ.erase b, μ a (Set.Iic c) ≤
       Measure.pi μ {θ | argmax θ = b} + Measure.pi μ {θ | ∀ a, θ a ≤ c} := by
-    have h1 : μ b (Set.Ioi c) + μ b (Set.Iic c) = 1 := by
-      rw [← Set.compl_Iic, add_comm, prob_add_prob_compl measurableSet_Iic]
-    calc _ = (μ b (Set.Ioi c) + μ b (Set.Iic c)) * ∏ a ∈ Finset.univ.erase b, μ a (Set.Iic c) := by
-          rw [h1, one_mul]
+    have h1 : 1 ≤ μ b (Set.Ioi c) + μ b (Set.Iic c) := by
+      simpa using measure_univ_le_add_compl (μ := μ b) (Set.Ioi c)
+    calc _ ≤ (μ b (Set.Ioi c) + μ b (Set.Iic c)) * ∏ a ∈ Finset.univ.erase b, μ a (Set.Iic c) :=
+          le_mul_of_one_le_left' h1
       _ ≤ _ := by
           rw [add_mul, Measure.pi_setOf_forall_le μ fun _ ↦ c,
             ← Finset.mul_prod_erase _ _ (Finset.mem_univ b)]

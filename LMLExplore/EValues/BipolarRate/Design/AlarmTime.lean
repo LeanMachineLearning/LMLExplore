@@ -98,9 +98,7 @@ private lemma one_le_lintegral_hittingAfter_of_measure_le_div [IsProbabilityMeas
     simpa [hittingAfter_sigmaHistory_eq_zero_iff.2 hS0] using hfix ν hν 0
   have hT (ω : Ω) : 1 ≤ hittingAfter (sigmaHistory O A R) S 0 ω :=
     WithTop.one_le_iff_ne_zero.2 (hittingAfter_sigmaHistory_eq_zero_iff.not.2 hS0)
-  calc (1 : ℝ≥0∞) = ∫⁻ _, ENat.toENNReal (1 : WithTop ℕ) ∂P := by simp
-  _ ≤ ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P :=
-    lintegral_mono fun ω ↦ ENat.toENNReal_mono (hT ω)
+  exact measure_univ.symm.trans_le (measure_univ_le_lintegral_toENNReal (ae_of_all _ hT))
 
 /-- **The information bound for one bet.** For an alarm `T` with the false-alarm bounds
 `P_ν (T ≤ n) ≤ n / γ` for the instances `ν` of a nonempty set `Λ`, and with a finite expectation `E`
