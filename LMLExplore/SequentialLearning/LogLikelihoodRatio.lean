@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.SequentialLearning.FeedbackMartingale
+public import LMLExplore.SequentialLearning.HistoryDensity
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
 public import Mathlib.Probability.Distributions.Gaussian.Real
 import LMLExplore.InformationTheory.KullbackLeibler.Gaussian
@@ -35,6 +36,8 @@ second one is a martingale.
 ## Main statements
 
 * `Learning.sumLLR_eq_sum_history`: it is a function of the history of the first `n` rounds.
+* `Learning.log_toReal_histLikelihoodRatio_history_eq_sumLLR`: it is the logarithm of the likelihood
+  ratio `LMLExplore.histLikelihoodRatio` of this history, if that ratio is not zero.
 * `Learning.measurable_sumLLR`: it is measurable, for countably many arms.
 * `Learning.IsAlgEnvSeq.ae_forall_sumLLR_eq_of_gaussianReal`: the formula for finitely many Gaussian
   arms with the same nonzero variances in the two bandits, along a run against the first one.
@@ -98,6 +101,14 @@ lemma sumLLR_eq_sum_history {𝓞 : Type*} (O : ℕ → Ω → 𝓞) (n : ℕ) (
   simp only [sumLLR_def, history_apply, Round.action_mk, Round.feedback_mk,
     ← Fin.sum_univ_eq_sum_range fun t ↦ llr (ν (A t ω)) (κ (A t ω)) (Y t ω)]
 
+/-- If the likelihood ratio `histLikelihoodRatio` of the history of the first `n` rounds is not
+zero, its logarithm is the log-likelihood ratio of these rounds. -/
+lemma log_toReal_histLikelihoodRatio_history_eq_sumLLR {O : ℕ → Ω → Unit} {n : ℕ} {ω : Ω}
+    (h0 : LMLExplore.histLikelihoodRatio ν κ n (history O A Y n ω) ≠ 0) :
+    Real.log (LMLExplore.histLikelihoodRatio ν κ n (history O A Y n ω)).toReal =
+      sumLLR ν κ A Y n ω := by
+  rw [LMLExplore.log_toReal_histLikelihoodRatio h0, sumLLR_eq_sum_history O]
+
 /-- The log-likelihood ratio of the first `n` rounds is measurable, for countably many arms. -/
 @[fun_prop]
 lemma measurable_sumLLR [Countable α] [MeasurableSingletonClass α] {mΩ : MeasurableSpace Ω}
@@ -128,13 +139,8 @@ theorem IsAlgEnvSeq.ae_forall_sumLLR_eq_of_gaussianReal [Fintype α] [DecidableE
   -- the log-likelihood ratio of one observation, for almost all of them
   have h_llr (a : α) : ∀ᵐ y ∂(ν a), llr (ν a) (κ a) y =
       (μ a - l a) ^ 2 / (2 * v a) + (μ a - l a) / v a * (y - μ a) := by
-    have hva : (v a : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 (hv a)
     rw [hν, hκ]
-    filter_upwards [(gaussianReal_absolutelyContinuous (μ a) (hv a)).ae_le
-      (LMLExplore.llr_gaussianReal_gaussianReal (hv a) (hv a))] with y hy
-    rw [hy, div_self hva, Real.log_one]
-    field_simp
-    ring
+    exact LMLExplore.llr_gaussianReal_gaussianReal_same_var (hv a)
   -- hence that of all the observations of the run, almost surely
   have h_run : ∀ᵐ ω ∂P, ∀ t, llr (ν (A t ω)) (κ (A t ω)) (Y t ω) =
       (μ (A t ω) - l (A t ω)) ^ 2 / (2 * v (A t ω)) +

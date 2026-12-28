@@ -109,6 +109,13 @@ lemma gaussianBaiAlt_rival : gaussianBaiAlt v μ a j j = gaussianBaiAlt v μ a j
 lemma gaussianBaiAlt_of_ne (hca : c ≠ a) (hcj : c ≠ j) : gaussianBaiAlt v μ a j c = μ c := by
   simp [gaussianBaiAlt, hca, hcj]
 
+/-- For `c ≠ 0`, the closest alternatives are the same for the variances `c v` and `v`. -/
+@[simp]
+lemma gaussianBaiAlt_smul {c : ℝ≥0} (hc : c ≠ 0) :
+    gaussianBaiAlt (c • v) μ a j = gaussianBaiAlt v μ a j := by
+  ext b
+  simp only [gaussianBaiAlt, gaussianBaiRoot_smul hc]
+
 /-- A sum over the arms of a function that vanishes at the arms with the same mean in `l_j` and in
 `μ` reduces to the arms `a` and `j`. -/
 private lemma sum_eq_add_of_gaussianBaiAlt (v : α → ℝ≥0) (μ : α → ℝ) (hj : j ≠ a) {f : α → ℝ}
@@ -221,6 +228,15 @@ lemma gaussianBaiDualWeight_one :
     gaussianBaiDualWeight 1 μ a j = rivalDualWeight (gaussianBaiAlloc 1 μ a) a j := by
   simp [gaussianBaiDualWeight_def]
 
+/-- For `c ≠ 0`, the dual weights are the same for the variances `c v` and `v`. -/
+@[simp]
+lemma gaussianBaiDualWeight_smul {c : ℝ≥0} (hc : c ≠ 0) :
+    gaussianBaiDualWeight (c • v) μ a j = gaussianBaiDualWeight v μ a j := by
+  have hc' : (c : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 hc
+  simp only [gaussianBaiDualWeight_def, rivalDualWeight_def, gaussianBaiAlloc_smul hc,
+    Pi.smul_apply, smul_eq_mul, NNReal.coe_mul]
+  field_simp
+
 /-- For variances `v c ≠ 0`, `μ b ≠ μ a` for all `b ≠ a` and `j ≠ a`, the dual weight of `j` is
 `q_j = D* v j e_j / (e_j - r)²`. -/
 lemma gaussianBaiDualWeight_of_ne (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ b ≠ μ a) (hj : j ≠ a) :
@@ -269,20 +285,19 @@ lemma gaussianBaiDualWeight_pos (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ b
 the rivals of `a` have sum one. -/
 theorem sum_gaussianBaiDualWeight (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ b ≠ μ a) :
     ∑ j ∈ Finset.univ.erase a, gaussianBaiDualWeight v μ a j = 1 := by
-  have h := isGaussianBaiRoot_gaussianBaiRoot hv hμ
-  have hr := h.pos
-  -- the dual weight of `j` is the sum of `w j` and of a term of the scalar equation
-  have hq (j : α) (hj : j ∈ Finset.univ.erase a) : gaussianBaiDualWeight v μ a j =
-      gaussianBaiAlloc v μ a j + gaussianBaiValue v μ a * gaussianBaiRoot v μ a *
-        (v j / ((μ a - μ j) ^ 2 / 2 - gaussianBaiRoot v μ a) ^ 2) := by
-    have hja := Finset.ne_of_mem_erase hj
-    obtain ⟨-, -, s, hs, he⟩ := exists_pos_sq_div_two_eq_add hv hμ hja
-    rw [gaussianBaiDualWeight_of_ne hv hμ hja, gaussianBaiAlloc_of_ne hja, he, add_sub_cancel_left]
+  have hva := NNReal.coe_ne_zero.2 (hv a)
+  have hwa := (gaussianBaiAlloc_pos hv hμ a).ne'
+  -- the dual weight of `j` is the sum of `w j` and of a multiple of `w j² / v j`
+  have hq (j : α) : gaussianBaiDualWeight v μ a j = gaussianBaiAlloc v μ a j +
+      gaussianBaiAlloc v μ a j ^ 2 / v j * (v a / gaussianBaiAlloc v μ a a) := by
+    have hvj := NNReal.coe_ne_zero.2 (hv j)
+    rw [gaussianBaiDualWeight_def, rivalDualWeight_def]
     field_simp
-    ring
-  rw [Finset.sum_congr rfl hq, Finset.sum_add_distrib, ← Finset.mul_sum, h.sum_div_sq_eq,
+  -- these multiples have sum `w a`
+  rw [Finset.sum_congr rfl fun j _ ↦ hq j, Finset.sum_add_distrib, ← Finset.sum_mul,
+    sum_gaussianBaiAlloc_sq_div hv hμ,
     ← (mem_simplex_iff.1 (gaussianBaiAlloc_mem_simplex hv hμ)).2,
-    ← Finset.sum_erase_add _ _ (Finset.mem_univ a), gaussianBaiAlloc_self]
+    ← Finset.sum_erase_add _ _ (Finset.mem_univ a)]
   field_simp
 
 /-- **On average, the closest alternatives are equally distant from `μ` at every arm**

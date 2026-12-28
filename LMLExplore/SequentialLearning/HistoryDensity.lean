@@ -62,6 +62,8 @@ bounds the cost of the change of measure.
 ## Main statements
 
 * `LMLExplore.histLikelihoodRatio_succ`: the recursion `L_{n+1}(h) = L_n(h|_n) · ρ(a_n, y_n)`.
+* `LMLExplore.log_toReal_histLikelihoodRatio`: the logarithm of a nonzero likelihood ratio of the
+  history is the sum of the log-likelihood ratios `llr` of its observations.
 * `LMLExplore.measurable_histLikelihoodRatio`: its measurability, for countably many arms.
 * `LMLExplore.measurable_prod_round`, `LMLExplore.measurable_prod_round_param`,
   `LMLExplore.measurable_sigma_sum_round`, `LMLExplore.measurable_sum_mul_llr`: the measurability
@@ -188,6 +190,17 @@ lemma histLikelihoodRatio_succ (ν ν₀ : Kernel α 𝓨) (n : ℕ) (h : Hist U
 lemma histLikelihoodRatio_ne_top (ν ν₀ : Kernel α 𝓨) (n : ℕ) (h : Hist Unit α 𝓨 n) :
     histLikelihoodRatio ν ν₀ n h ≠ ∞ :=
   ENNReal.prod_ne_top fun _ _ ↦ armLikelihoodRatio_ne_top ν ν₀ _
+
+/-- If the likelihood ratio of the history is not zero, its logarithm is the sum of the
+log-likelihood ratios of the observations. -/
+lemma log_toReal_histLikelihoodRatio {ν ν₀ : Kernel α 𝓨} {n : ℕ} {h : Hist Unit α 𝓨 n}
+    (h0 : histLikelihoodRatio ν ν₀ n h ≠ 0) :
+    Real.log (histLikelihoodRatio ν ν₀ n h).toReal =
+      ∑ t, llr (ν (h t).action) (ν₀ (h t).action) (h t).feedback := by
+  have hne := ENNReal.toReal_ne_zero.2 ⟨h0, histLikelihoodRatio_ne_top ν ν₀ n h⟩
+  rw [histLikelihoodRatio_def, ENNReal.toReal_prod] at hne ⊢
+  rw [Real.log_prod (Finset.prod_ne_zero_iff.1 hne)]
+  simp only [toReal_armLikelihoodRatio, llr_def]
 
 /-- The pair of the action and the observation of the round `t` of a history is a measurable
 function of the history. -/
@@ -539,23 +552,13 @@ private lemma one_le_ofReal_exp_mul_sum_inv_histLikelihoodRatio {ι : Type*} {s 
   set ℓ : ι → ℝ := fun k ↦ (histLikelihoodRatio ν (κ k) n h).toReal with hℓ
   have hℓpos (k : ι) (hk : k ∈ s) (hwk : 0 < w k) : 0 < ℓ k :=
     ENNReal.toReal_pos (h0 k hk hwk) (histLikelihoodRatio_ne_top _ _ n h)
-  -- the logarithm of a positive likelihood ratio is the sum of the log-likelihood ratios
-  have hlog (k : ι) (hk : k ∈ s) (hwk : 0 < w k) :
-      Real.log (ℓ k) = ∑ t, llr (ν (h t).action) (κ k (h t).action) (h t).feedback := by
-    have hne : ∏ t, (armLikelihoodRatio ν (κ k) ((h t).action, (h t).feedback)).toReal ≠ 0 := by
-      rw [← ENNReal.toReal_prod, ← histLikelihoodRatio_def]
-      exact (hℓpos k hk hwk).ne'
-    simp only [hℓ]
-    rw [histLikelihoodRatio_def, ENNReal.toReal_prod,
-      Real.log_prod fun t _ ↦ Finset.prod_ne_zero_iff.1 hne t (Finset.mem_univ t)]
-    simp only [toReal_armLikelihoodRatio, llr_def]
   have hwlog : ∑ k ∈ s, w k * Real.log (ℓ k) =
       ∑ t, ∑ k ∈ s, w k * llr (ν (h t).action) (κ k (h t).action) (h t).feedback := by
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl fun k hk ↦ ?_
     rcases (hw0 k hk).eq_or_lt with hwk | hwk
     · simp [← hwk]
-    · rw [hlog k hk hwk, Finset.mul_sum]
+    · rw [log_toReal_histLikelihoodRatio (h0 k hk hwk), Finset.mul_sum]
   -- Jensen's inequality for the exponential
   have hJ : Real.exp (-γ) ≤ ∑ k ∈ s, w k * (ℓ k)⁻¹ := by
     calc Real.exp (-γ) ≤ Real.exp (∑ k ∈ s, w k • (-Real.log (ℓ k))) := by
