@@ -30,6 +30,8 @@ public import Mathlib.Basic.ENNReal.Inv
   `div_le_comm₀`, `div_le_div_iff_of_pos_left` and `le_div_comm₀`.
 * `ENNReal.exists_antitone_eq_iUnion_Ici`: a nonempty upper set of `ℝ≥0∞` is the union of the
   intervals `Ici (u n)` for an antitone sequence `u`.
+* `ENNReal.exists_natCast_div_add_one_btwn`: some number `m / (k + 1)`, with `m k : ℕ`, lies
+  strictly between two given ones.
 -/
 
 public section
@@ -184,5 +186,20 @@ lemma exists_antitone_eq_iUnion_Ici {U : Set ℝ≥0∞} (hU : IsUpperSet U) (hn
   · obtain ⟨y, hy, hya⟩ := sInf_lt_iff.1 (ENNReal.lt_add_right ha (by simp) :
       a < a + ((n : ℝ≥0∞) + 1)⁻¹)
     exact hU (hya.le.trans hn) hy
+
+/-- If `a < b`, some number `m / (k + 1)`, with `m k : ℕ`, lies strictly between `a` and `b`. -/
+lemma exists_natCast_div_add_one_btwn {a b : ℝ≥0∞} (hab : a < b) :
+    ∃ m k : ℕ, a < (m : ℝ≥0∞) / (k + 1) ∧ (m : ℝ≥0∞) / (k + 1) < b := by
+  obtain ⟨q, hq, haq, hqb⟩ := ENNReal.lt_iff_exists_rat_btwn.1 hab
+  lift q to ℚ≥0 using hq
+  obtain ⟨k, hk⟩ := Nat.exists_eq_add_one.2 q.den_pos
+  suffices h : (Real.toNNReal ((q : ℚ) : ℝ) : ℝ≥0∞) = (q.num : ℝ≥0∞) / (k + 1) from
+    ⟨q.num, k, h ▸ haq, h ▸ hqb⟩
+  have hq' : ((q : ℚ) : ℝ) = q.num / (k + 1) := by
+    rw [NNRat.cast_def, hk]
+    push_cast
+    rfl
+  rw [hq', ← ENNReal.ofReal, ENNReal.ofReal_div_of_pos (by positivity)]
+  norm_cast
 
 end ENNReal

@@ -40,6 +40,8 @@ the finite measures, by the uniqueness of the extension from a π-system.
   spaces is countably generated.
 * `MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap`: countably many measurable
   functions on powers of `α` factor through Boolean coordinates of each coordinate.
+* `MeasurableSet.exists_eq_preimage_prodMap_bool`: a measurable set of pairs reads the first
+  coordinate through countably many Boolean functions of it.
 * `MeasurableSpace.exists_seq_isPiSystem_generateFrom`: a countably generated space has a sequence
   of measurable sets whose range is a π-system containing `univ` and generating the σ-algebra.
 * `MeasureTheory.exists_seq_measurableSet_ext`: countably many measurable sets determine the
@@ -47,7 +49,7 @@ the finite measures, by the uniqueness of the extension from a π-system.
 
 ## Implementation notes
 
-The factorization through Boolean coordinates is adapted from
+The factorization of functions on powers through Boolean coordinates is adapted from
 `EValuesResearch/Results/NumeraireTrimAux.lean` (commit `dd4072f`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of Mathlib and Tau Ceti. The countable
 generating π-system and the determining sets are adapted from the proof of `example_5_1` in
@@ -69,6 +71,22 @@ instance CountablyGenerated.pi {ι : Type*} [Countable ι] {α : ι → Type*}
   rw [← iSup_generateFrom]
   refine iSup_congr fun i ↦ ?_
   rw [← comap_generateFrom, generateFrom_countableGeneratingSet]
+
+/-- **A measurable set of pairs reads the first coordinate through Boolean coordinates.** For every
+measurable set `s` of `α × β`, there are a measurable map `q : α → ℕ → Bool` and a measurable set
+`t` of `(ℕ → Bool) × β` such that `(a, b) ∈ s` exactly when `(q a, b) ∈ t`. -/
+theorem _root_.MeasurableSet.exists_eq_preimage_prodMap_bool {α β : Type*} {mα : MeasurableSpace α}
+    {mβ : MeasurableSpace β} {s : Set (α × β)} (hs : MeasurableSet s) :
+    ∃ (q : α → ℕ → Bool) (t : Set ((ℕ → Bool) × β)), Measurable q ∧ MeasurableSet t ∧
+      s = Prod.map q id ⁻¹' t := by
+  classical
+  have hf : Measurable fun p ↦ decide (p ∈ s) :=
+    measurable_to_bool (by simpa [Set.preimage] using hs)
+  obtain ⟨q, r, g, hq, hr, hg, hqr⟩ := hf.exists_eq_measurable_comp_prodMap
+  refine ⟨q, (fun p ↦ g (p.1, r p.2)) ⁻¹' {true}, hq,
+    (hg.comp (measurable_fst.prodMk (hr.comp measurable_snd))) (measurableSet_singleton _), ?_⟩
+  ext p
+  simpa [Prod.map] using congrArg (· = true) (congrFun hqr p)
 
 /-- **Countably many measurable functions on powers factor through Boolean coordinates.** Let
 `f k : (ι k → α) → γ`, for `k` in a countable type, be measurable functions into a nonempty

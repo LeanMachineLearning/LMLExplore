@@ -7,7 +7,10 @@ module
 
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.Probability.ProductMeasure
+public import TauCeti.MeasureTheory.MeasurableSpace.Option
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Map
+import LMLExplore.MeasureTheory.Measure.Option
 import TauCeti.MeasureTheory.Integral.Pi
 
 /-!
@@ -54,6 +57,9 @@ unless every factor is a probability measure.
   measurable embedding `φ`, an e-variable for `S` composed with `φ` is an e-variable for the
   restrictions `P.comap φ`, `P ∈ S`, and an e-variable for these restrictions, extended by `0`
   outside the range of `φ`, is an e-variable for `S`.
+* `ProbabilityTheory.IsTest.extend_zero`: the same extension by `0` for a test of level `α`.
+* `ProbabilityTheory.exists_isProbabilityMeasure_image_comap_some_eq`: a null of measures of mass at
+  most one on `Ω` is the set of the restrictions of a null of probability measures on `Option Ω`.
 * `MeasurableEmbedding.image_comap_mapNull`, `MeasurableEmbedding.sampleNull_image_comap`: the
   restrictions of the members of the image of `S` by `φ` are the members of `S`, and the samples of
   the restrictions of the members of `S` are the restrictions of the samples of `S`.
@@ -64,6 +70,8 @@ unless every factor is a probability measure.
   observations.
 * `ProbabilityTheory.IsEVar.prod_sampleNull`: the product of `n` copies of an e-variable for a null
   `S₁` of σ-finite measures is an e-variable for `sampleNull S₁ n`.
+* `ProbabilityTheory.mapNull_arrowProdEquivProdArrow_sampleNull`: for nulls of σ-finite measures,
+  the samples of the product of two nulls are the products of their samples.
 * `ProbabilityTheory.iidNull_subset_indepNull`: an i.i.d. sequence is an independent sequence.
 * `ProbabilityTheory.isEVar_iidNull_iff`: the e-variables for the i.i.d. null need only be checked
   under the i.i.d. laws of the probability measures of the null.
@@ -226,12 +234,34 @@ theorem IsEVar.extend_zero {S : Set (Measure Ω')} {X : Ω → ℝ≥0∞}
     (hX : IsEVar X (Measure.comap φ '' S)) (hφ : MeasurableEmbedding φ) :
     IsEVar (Function.extend φ X 0) S := by
   refine ⟨hφ.measurable_extend hX.measurable measurable_const, fun P hP ↦ ?_⟩
-  have h_supp : Function.support (Function.extend φ X 0) ⊆ range φ := fun y hy ↦ by
-    by_contra h
-    exact hy (Function.extend_apply' _ _ _ h)
-  rw [← setLIntegral_eq_of_support_subset h_supp, ← hφ.map_comap, hφ.lintegral_map]
-  simp_rw [hφ.injective.extend_apply]
+  rw [hφ.lintegral_extend_zero]
   exact hX.lintegral_le_one (mem_image_of_mem _ hP)
+
+/-- **Extension of a test by zero.** For a measurable embedding `φ`, a test of level `α` for the
+restrictions `P.comap φ` of the members `P` of a null `S`, extended by `0` outside the range of `φ`,
+is a test of level `α` for `S`. -/
+theorem IsTest.extend_zero {S : Set (Measure Ω')} {ψ : Ω → ℝ≥0∞} {α : ℝ≥0∞}
+    (hψ : IsTest ψ (Measure.comap φ '' S) α) (hφ : MeasurableEmbedding φ) :
+    IsTest (Function.extend φ ψ 0) S α where
+  measurable := hφ.measurable_extend hψ.measurable measurable_const
+  le_one y := by
+    rcases em (∃ x, φ x = y) with ⟨x, rfl⟩ | hy
+    · exact (hφ.injective.extend_apply ψ 0 x).trans_le (hψ.le_one x)
+    · rw [Function.extend_apply' _ _ _ hy]
+      exact zero_le_one
+  lintegral_le P hP := by
+    rw [hφ.lintegral_extend_zero]
+    exact hψ.lintegral_le _ (mem_image_of_mem _ hP)
+
+/-- Every null of measures of mass at most one is the set of the restrictions to `Ω` of a null of
+probability measures on `Option Ω`, which has one more point. -/
+theorem exists_isProbabilityMeasure_image_comap_some_eq (hS : ∀ P ∈ S, P univ ≤ 1) :
+    ∃ T : Set (Measure (Option Ω)), (∀ P ∈ T, IsProbabilityMeasure P) ∧
+      Measure.comap some '' T = S := by
+  refine ⟨{P | IsProbabilityMeasure P ∧ P.comap some ∈ S}, fun P hP ↦ hP.1, ?_⟩
+  refine Subset.antisymm (image_subset_iff.2 fun P hP ↦ hP.2) fun P hP ↦ ?_
+  obtain ⟨P', hP', h⟩ := exists_isProbabilityMeasure_comap_some_eq (hS P hP)
+  exact ⟨P', ⟨hP', by rwa [h]⟩, h⟩
 
 end MapNull
 
@@ -389,6 +419,21 @@ theorem sampleNull_mapNull {φ : 𝓧 → Ω'}
     sampleNull (mapNull φ S₁) n = mapNull (fun x i ↦ φ (x i)) (sampleNull S₁ n) := by
   rw [sampleNull_def, sampleNull_def, mapNull_image h]
   simp only [mapNull, image_image]
+
+/-- **Samples of pairs.** For two nulls of σ-finite measures, the null of `n` independent pairs with
+one law `P.prod R`, for `P ∈ S₁` and `R ∈ S₂`, is, up to the order of the coordinates, the product
+of the null of `n` observations with one law in `S₁` and of that with one law in `S₂`. -/
+theorem mapNull_arrowProdEquivProdArrow_sampleNull {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    {S₂ : Set (Measure 𝓨)} (hS₁ : ∀ P ∈ S₁, SigmaFinite P) (hS₂ : ∀ R ∈ S₂, SigmaFinite R)
+    (n : ℕ) :
+    mapNull (MeasurableEquiv.arrowProdEquivProdArrow 𝓧 𝓨 (Fin n))
+        (sampleNull (image2 Measure.prod S₁ S₂) n) =
+      image2 Measure.prod (sampleNull S₁ n) (sampleNull S₂ n) := by
+  simp only [mapNull, sampleNull_def, image_image2, image2_image_left, image2_image_right]
+  refine image2_congr fun P hP R hR ↦ ?_
+  have := hS₁ P hP
+  have := hS₂ R hR
+  exact (measurePreserving_arrowProdEquivProdArrow 𝓧 𝓨 (Fin n) (fun _ ↦ P) fun _ ↦ R).map_eq
 
 @[gcongr]
 theorem sampleNull_mono (hST : S₁ ⊆ T₁) (n : ℕ) : sampleNull S₁ n ⊆ sampleNull T₁ n :=
