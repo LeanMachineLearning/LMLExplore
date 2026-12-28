@@ -8,7 +8,7 @@ module
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.SequentialLearning.HistoryDensity
-public import LMLExplore.SequentialLearning.MixtureLikelihood
+public import LMLExplore.SequentialLearning.MixtureLikelihood.Basic
 public import Statlib.EValues.EVariable
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog

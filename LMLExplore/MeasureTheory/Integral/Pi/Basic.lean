@@ -8,9 +8,12 @@ module
 public import Mathlib.Analysis.InnerProductSpace.Defs
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Algebra.BigOperators.Perm
+import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.DominatedConvergence
+import LMLExplore.Probability.HasLaw
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Measure.Prod
@@ -25,7 +28,9 @@ integral. So is an integral against a product indexed by `Fin (n + 1)`, over the
 and the `n` others. Against a product of finitely many σ-finite measures, the integral of a function
 of one coordinate is its integral against that factor, times the masses of the others, and the
 integral of a function of the images of the coordinates under maps to finite types is a sum over the
-masses of the fibres.
+masses of the fibres. Against a product of probability measures, the extended integral of a sum of
+functions of one coordinate each is the sum of their extended integrals against the factors, when
+none of these is `⊥`.
 
 Under a product of probability measures, the Bochner integral of a function of the coordinates
 selected by an embedding of index types (a permutation, or the first `n` of `n + 1` coordinates) is
@@ -60,6 +65,9 @@ least the upper limit of the powers.
   integral against the factor `μ i`, times the masses of the other factors.
 * `MeasureTheory.lintegral_pi_comp_eq_sum`: the integral of `g fun i ↦ φ i (e i)`, for maps `φ i`
   to finite types, is `∑ k, g k * ∏ i, μ i (φ i ⁻¹' {k i})`.
+* `MeasureTheory.eintegral_pi_finsetSum`: under a product of probability measures, the extended
+  integral of `∑ i, g i (x i)` is the sum of those of `g i` under the factors, when none of them is
+  `⊥`.
 * `MeasureTheory.exists_measurableSet_pi_eq_zero_and_limsup_lintegral_pow_le`: for measurable
   `φ k ≤ 1`, one measurable set of points of `ι → α` is null under the product of copies of every
   σ-finite `μ` with `∑' k, (∫⁻ φ k ∂μ) ^ card ι < ∞`, and has mass at least the upper limit of
@@ -90,7 +98,9 @@ paper project `RemyDegenne/Ramdas2026Complete`.
 commit `6db2ef6`, where it is a step of a proof for two coordinates.
 `lintegral_pi_fin_succ` is adapted from
 `EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/RandomOrthogonal.lean` in the same
-repository, at the same commit.
+repository, at the same commit. `eintegral_pi_finsetSum` is adapted from a step of the proof in
+`EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Numeraire.lean` in the same repository, which
+has it for the logarithms of copies of one function.
 
 ## References
 
@@ -170,6 +180,21 @@ lemma lintegral_pi_comp_eq_sum {ι : Type*} [Fintype ι] [DecidableEq ι] {Ω κ
     ext e
     simp [funext_iff]
   rw [hpre, Measure.pi_pi]
+
+/-- Under a product of probability measures `μ i`, the extended integral of `∑ i, g i (x i)` is the
+sum of the extended integrals of `g i` under `μ i`, for almost everywhere measurable functions `g i`
+with values in `EReal`, when none of these integrals is `⊥`. -/
+theorem eintegral_pi_finsetSum {ι : Type*} [Fintype ι] {Ω : ι → Type*} [∀ i, MeasurableSpace (Ω i)]
+    (μ : ∀ i, Measure (Ω i)) [∀ i, IsProbabilityMeasure (μ i)] {g : ∀ i, Ω i → EReal}
+    (hg : ∀ i, AEMeasurable (g i) (μ i)) (h : ∀ i, ∫ᵉ x, g i x ∂μ i ≠ ⊥) :
+    ∫ᵉ x, ∑ i, g i (x i) ∂Measure.pi μ = ∑ i, ∫ᵉ x, g i x ∂μ i := by
+  have hmp (i : ι) := measurePreserving_eval μ i
+  have h_eval (i : ι) : ∫ᵉ x, g i (x i) ∂Measure.pi μ = ∫ᵉ x, g i x ∂μ i :=
+    (hmp i).hasLaw.eintegral_comp (hg i)
+  rw [eintegral_finsetSum (f := fun i (x : ∀ i, Ω i) ↦ g i (x i)) _
+    (fun i _ ↦ (hg i).comp_quasiMeasurePreserving (hmp i).quasiMeasurePreserving)
+    fun i _ ↦ (h_eval i).trans_ne (h i)]
+  exact Finset.sum_congr rfl fun i _ ↦ h_eval i
 
 open Filter in
 /-- **One event of several independent coordinates from functions with summable powers of the

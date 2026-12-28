@@ -266,11 +266,8 @@ theorem seqLogGrowth_piLT_periodicNull_le (hw : w i ≤ 1) (hn : n ≤ L i) :
       (periodicNull μ x₀ w L) n ≤ ENNReal.log (w i)⁻¹ := by
   have := TauCeti.MeasureTheory.isProbabilityMeasure_smul_add_smul (tsub_add_cancel_of_le hw)
     (Measure.dirac fun _ ↦ x₀) (μ.periodicLaw (L i))
-  rw [seqLogGrowth_piLT]
-  refine (maxEPower_anti (Set.singleton_subset_iff.2
-    (map_mem_mapNull (mixture_mem_periodicNull μ x₀ w L i)))).trans ?_
-  rw [maxEPower_singleton_eq_klDiv]
-  exact coe_klDiv_le_log_inv_of_smul_le (smul_map_initSeg_infinitePi_le μ x₀ w L hn)
+  exact (seqLogGrowth_piLT_le_klDiv_map (mixture_mem_periodicNull μ x₀ w L i) n).trans
+    (coe_klDiv_le_log_inv_of_smul_le (smul_map_initSeg_infinitePi_le μ x₀ w L hn))
 
 /-- **The lower rate of growth.** If the weights are at most `1` and the lengths of the blocks tend
 to infinity, the lower limit of the largest e-power for the first `n` letters under the law of
