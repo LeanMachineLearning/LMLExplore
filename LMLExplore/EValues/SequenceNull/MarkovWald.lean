@@ -186,10 +186,8 @@ theorem toENNReal_log_inv_div_iInf_condKL_add_one_le {ι : Type*} [Nonempty ι] 
   · simp [htop]
   rcases eq_or_ne η.maxMeanHittingTime ∞ with hH | hH
   · simp [hH]
-  have hm1 : 1 ≤ m := by
-    have h1 := hτ.one_le Filtration.piLT_zero (hN i₀) (by simpa using hα)
-    calc (1 : ℝ≥0∞) = ∫⁻ _, 1 ∂markovChainLaw ν η := by simp
-    _ ≤ m := lintegral_mono fun ω ↦ by simpa using ENat.toENNReal_mono (h1 ω)
+  have hm1 : 1 ≤ m := measure_univ.symm.trans_le (measure_univ_le_lintegral_toENNReal
+    (ae_of_all _ (hτ.one_le Filtration.piLT_zero (hN i₀) (by simpa using hα))))
   -- a test with a finite expected number of observations stops almost surely
   have hτ_top : ∀ᵐ ω ∂markovChainLaw ν η, τ ω ≠ ⊤ :=
     ae_ne_top_of_lintegral_toENNReal_ne_top hτ.isStoppingTime.measurable'.aemeasurable htop

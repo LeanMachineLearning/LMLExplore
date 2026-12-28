@@ -12,6 +12,7 @@ public import Mathlib.Probability.UniformOn
 import LMLExplore.EValues.BipolarRate.Saturation
 import LMLExplore.EValues.EDetector.Detectability
 import LMLExplore.EValues.Examples.BipolarRate.PairwiseIndependent
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Process.Stopping
@@ -146,8 +147,7 @@ private lemma lintegral_selectedAlarm_appendSeq_sub_le (Q : Measure 𝓧) [IsPro
   · have h := (natCast_lt_selectedAlarm_iff.1 hlt (k + q) (by omega)).1
     rw [appendSeq_add, appendSeq_of_lt _ _ hk] at h
     exact hq (by simpa [seqBlock_apply] using h)
-  · rw [(measurePreserving_eval (fun _ : Fin 1 ↦ Q) 0).measure_preimage
-      (hF j).compl.nullMeasurableSet, Nat.cast_one, one_div]
+  · rw [Measure.pi_eval_preimage, Nat.cast_one, one_div]
 
 /-- Under the i.i.d. law of `R`, if `{J = j}` and `F j` are independent, the first observation
 selects `j` and the first `n` observations are in `F j` with probability

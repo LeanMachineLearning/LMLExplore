@@ -66,6 +66,8 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
 * `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`,
   `MeasureTheory.measure_univ_sub_lintegral_toENNReal_div_le`: Markov's inequality
   `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`, and `μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`.
+* `MeasureTheory.measure_univ_le_lintegral_toENNReal`: if `1 ≤ f` almost everywhere, then
+  `μ univ ≤ ∫⁻ f ∂μ`.
 * `MeasureTheory.lintegral_toENNReal_min_natCast`: if `f` is almost everywhere infinite, then
   `∫⁻ min f c ∂μ = c * μ univ`.
 * `MeasureTheory.lintegral_toENNReal_eq_top_of_measure_ne_zero`: a function with values in
@@ -279,6 +281,13 @@ lemma measure_univ_sub_lintegral_toENNReal_div_le (hf : AEMeasurable f μ) (k : 
   exact tsub_le_iff_right.2 (h.trans (by
     gcongr
     exact measure_natCast_lt_le_lintegral_toENNReal_div hf k))
+
+/-- The integral of a function with values in `WithTop ℕ` that is almost everywhere at least `1`,
+such as an alarm time, is at least the total mass. -/
+lemma measure_univ_le_lintegral_toENNReal (hf : ∀ᵐ ω ∂μ, 1 ≤ f ω) :
+    μ Set.univ ≤ ∫⁻ ω, ENat.toENNReal (f ω) ∂μ := by
+  rw [← lintegral_one]
+  exact lintegral_mono_ae (hf.mono fun ω hω ↦ by simpa using ENat.toENNReal_le.2 hω)
 
 /-- The integral of the minimum of a natural number `c` and of an almost everywhere infinite
 function with values in `WithTop ℕ`, such as a random time that is almost surely infinite, is `c`

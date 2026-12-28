@@ -6,9 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EDetector.SureCertificate
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Card
 import LMLExplore.MeasureTheory.Measure.MutuallySingular
-import Mathlib.Analysis.Real.Cardinality
 
 /-!
 # Bounded delays along real scales that depend on the alternative
@@ -40,12 +40,12 @@ is a probability measure singular to `P` under which they are all null
   ARL-valid at every real scale `γ ≥ 1`, with a robust Lorden delay equal to `1` at arbitrarily
   large scales under every probability measure carried by a set that is null under the laws of the
   null.
-* `ProbabilityTheory.not_hasSureCertificate_singleton_mutuallySingular`: for a probability measure
-  `P` without atoms on a standard Borel space, the null `{P}` and the class of the probability
-  measures singular to `P` have no sure certificate.
+* `ProbabilityTheory.not_hasSureCertificate_singleton_mutuallySingular`: for a nonzero σ-finite
+  measure `P` without atoms on a standard Borel space, the null `{P}` and the class of the
+  probability measures singular to `P` have no sure certificate.
 * `ProbabilityTheory.exists_frequently_lordenDelay_eq_one_and_not_hasSureCertificate`: both facts
-  for such a measure `P`, for instance the uniform law on `[0, 1]`
-  [EVR26, Note 65, Proposition 1.3 (ii)].
+  for a probability measure `P` without atoms on a standard Borel space, for instance the
+  uniform law on `[0, 1]` [EVR26, Note 65, Proposition 1.3 (ii)].
 
 ## Implementation notes
 
@@ -61,8 +61,7 @@ The statements are adapted from `EValuesResearch/Results/DelayCertificates.lean`
 
 public section
 
-open Cardinal Filter MeasureTheory Set
-open scoped ENNReal
+open Filter MeasureTheory Set
 
 namespace ProbabilityTheory
 
@@ -80,61 +79,20 @@ private lemma exists_isOptionallyARLValid_lordenDelay_eq_one (hne : S₁.Nonempt
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q Mᶜ = 0 → lordenDelay T S₁ Q = 1 := by
   let B (_ : Unit) : Set (Fin 1 → 𝓧) := Function.eval 0 ⁻¹' M
   have hB (i : Unit) : MeasurableSet (B i) := measurable_pi_apply 0 hM
-  have hBR (R : Measure 𝓧) [IsProbabilityMeasure R] (i : Unit) :
-      Measure.pi (fun _ : Fin 1 ↦ R) (B i) = R M :=
-    (measurePreserving_eval (fun _ : Fin 1 ↦ R) 0).measure_preimage hM.nullMeasurableSet
   have hT : IsOptionallyARLValid (fun ω ↦ min (blockAlarm B ω) ⌈γ⌉₊) Filtration.piLT (iidNull S₁)
       (ENNReal.ofReal γ) := by
     refine (isAlarm_blockAlarm hB).isOptionallyARLValid_min_natCast
       (forall_mem_iidNull.2 fun P hP ↦ ?_) (Nat.ceil_pos.2 (by linarith)).ne'
       (ENNReal.ofReal_le_natCast.2 (Nat.le_ceil γ))
     have := hS₁ P hP
-    exact infinitePi_blockAlarm_lt_top_eq_zero fun i ↦ (hBR P i).trans (hM0 P hP)
-  refine ⟨_, hT, fun Q _ hQ ↦ le_antisymm ?_ ?_⟩
-  · -- after a change to `Q`, the first observation raises the alarm
-    refine (lordenDelay_mono fun ω ↦ min_le_left _ _).trans
-      ((lordenDelay_blockAlarm_le (B := B) (i := ()) one_ne_zero (hB ()) S₁ Q).trans_eq ?_)
-    rw [hBR Q (), (prob_compl_eq_zero_iff hM).1 hQ]
-    simp
-  · -- an alarm is raised at the first observation at the earliest
-    obtain ⟨P, hP⟩ := hne
-    refine le_trans ?_ (lintegral_le_lordenDelay hP)
-    calc (1 : ℝ≥0∞)
-    _ = ∫⁻ _, 1 ∂Measure.infinitePi fun _ : ℕ ↦ Q := by simp
-    _ ≤ _ := lintegral_mono fun ω ↦ by simpa using ENat.toENNReal_le.2 (hT.isAlarm.one_le ω)
-
-/-- On a countably generated space, let `p` be a property of sets that the empty set has. Some
-family `M γ`, `γ : ℝ`, of sets with this property is such that every finite measure that is carried
-by a set with this property is carried by `M γ` for arbitrarily large `γ`. -/
-private lemma exists_forall_frequently_measure_compl_eq_zero [MeasurableSpace.CountablyGenerated 𝓧]
-    {p : Set 𝓧 → Prop} (hp : p ∅) :
-    ∃ M : ℝ → Set 𝓧, (∀ γ, p (M γ)) ∧ ∀ (Q : Measure 𝓧) [IsFiniteMeasure Q] (N : Set 𝓧),
-      p N → Q Nᶜ = 0 → ∃ᶠ γ in atTop, Q (M γ)ᶜ = 0 := by
-  -- a set `N Q` with the property, that carries `Q` if some such set does
-  have hN (Q : Measure 𝓧) : ∃ N, p N ∧ ∀ N', p N' → Q N'ᶜ = 0 → Q Nᶜ = 0 := by
-    by_cases! h : ∃ N', p N' ∧ Q N'ᶜ = 0
-    · exact h.imp fun N' hN' ↦ ⟨hN'.1, fun _ _ _ ↦ hN'.2⟩
-    · exact ⟨∅, hp, fun N' hN' hQ ↦ absurd hQ (h N' hN')⟩
-  choose N hNp hNQ using hN
-  -- a code of the finite measures by the numbers of `[0, 1)`
-  obtain ⟨c⟩ : Nonempty ({Q : Measure 𝓧 | IsFiniteMeasure Q} ↪ Ico (0 : ℝ) 1) := by
-    refine lift_mk_le'.1 ?_
-    simpa [mk_Ico_real] using mk_setOf_isFiniteMeasure_le_continuum (α := 𝓧)
-  have hc : Function.Injective fun Q ↦ (c Q : ℝ) := Subtype.val_injective.comp c.injective
-  -- the set `M γ` is the one of the measure whose code is the fractional part of `γ`
-  refine ⟨fun γ ↦ Function.extend (fun Q ↦ (c Q : ℝ)) (fun Q ↦ N Q) (fun _ ↦ ∅) (Int.fract γ),
-    fun γ ↦ ?_, fun Q hQ N' hN' hQN' ↦ frequently_atTop.2 fun a ↦ ?_⟩
-  · classical
-    beta_reduce
-    rw [Function.extend_def]
-    split_ifs
-    exacts [hNp _, hp]
-  · obtain ⟨m, hm⟩ := exists_nat_ge a
-    refine ⟨m + c ⟨Q, hQ⟩, hm.trans (le_add_of_nonneg_right (c ⟨Q, hQ⟩).property.1), ?_⟩
-    beta_reduce
-    rw [Int.fract_natCast_add, Int.fract_eq_self.2 (c ⟨Q, hQ⟩).property,
-      hc.extend_apply (fun Q ↦ N Q) (fun _ ↦ ∅) ⟨Q, hQ⟩]
-    exact hNQ Q N' hN' hQN'
+    exact infinitePi_blockAlarm_lt_top_eq_zero fun _ ↦
+      (Measure.pi_eval_preimage (fun _ : Fin 1 ↦ P) 0 M).trans (hM0 P hP)
+  refine ⟨_, hT, fun Q _ hQ ↦ le_antisymm ?_ (hT.isAlarm.one_le_lordenDelay hne Q)⟩
+  -- after a change to `Q`, the first observation raises the alarm
+  refine (lordenDelay_mono fun ω ↦ min_le_left _ _).trans
+    ((lordenDelay_blockAlarm_le (B := B) (i := ()) one_ne_zero (hB ()) S₁ Q).trans_eq ?_)
+  rw [Measure.pi_eval_preimage, (prob_compl_eq_zero_iff hM).1 hQ]
+  simp
 
 /-- **Delay one at arbitrarily large real scales.** Let `S₁` be a nonempty set of probability
 measures on a countably generated space. There are alarms `T γ`, functions of the observations and
@@ -149,25 +107,33 @@ theorem exists_isOptionallyARLValid_frequently_lordenDelay_eq_one
         IsOptionallyARLValid (T γ) Filtration.piLT (iidNull S₁) (ENNReal.ofReal γ)) ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q] (N : Set 𝓧), MeasurableSet N →
         (∀ P ∈ S₁, P N = 0) → Q Nᶜ = 0 → ∃ᶠ γ in atTop, lordenDelay (T γ) S₁ Q = 1 := by
-  obtain ⟨M, hM, hMQ⟩ := exists_forall_frequently_measure_compl_eq_zero
-    (p := fun N : Set 𝓧 ↦ MeasurableSet N ∧ ∀ P ∈ S₁, P N = 0) ⟨.empty, fun _ _ ↦ measure_empty⟩
+  -- a null set `M Q` that carries `Q` if some null set does
+  have hM (Q : Measure 𝓧) : ∃ M, MeasurableSet M ∧ (∀ P ∈ S₁, P M = 0) ∧
+      ∀ N, MeasurableSet N → (∀ P ∈ S₁, P N = 0) → Q Nᶜ = 0 → Q Mᶜ = 0 := by
+    by_cases! h : ∃ N, MeasurableSet N ∧ (∀ P ∈ S₁, P N = 0) ∧ Q Nᶜ = 0
+    · exact h.imp fun N hN ↦ ⟨hN.1, hN.2.1, fun _ _ _ _ ↦ hN.2.2⟩
+    · exact ⟨∅, .empty, fun _ _ ↦ measure_empty, fun N hN hN0 hQ ↦ absurd hQ (h N hN hN0)⟩
+  choose M hMm hM0 hMQ using hM
+  -- the alarm of the scale `γ` is made for the measure `f γ`
+  obtain ⟨f, -, hf⟩ := exists_forall_isFiniteMeasure_frequently_eq (α := 𝓧)
   choose! T hT hTQ using fun γ (hγ : (1 : ℝ) ≤ γ) ↦
-    exists_isOptionallyARLValid_lordenDelay_eq_one hne hS₁ (hM γ).1 (hM γ).2 hγ
+    exists_isOptionallyARLValid_lordenDelay_eq_one hne hS₁ (hMm (f γ)) (hM0 (f γ)) hγ
   refine ⟨T, hT, fun Q _ N hNm hN0 hQN ↦ ?_⟩
-  exact ((hMQ Q N ⟨hNm, hN0⟩ hQN).and_eventually (eventually_ge_atTop 1)).mono
-    fun γ hγ ↦ hTQ γ hγ.2 Q hγ.1
+  refine ((hf Q).and_eventually (eventually_ge_atTop 1)).mono fun γ hγ ↦ hTQ γ hγ.2 Q ?_
+  rw [hγ.1]
+  exact hMQ Q N hNm hN0 hQN
 
-/-- **No sure certificate for all the singular laws.** Let `P` be a probability measure without
+/-- **No sure certificate for all the singular laws.** Let `P` be a nonzero σ-finite measure without
 atoms on a standard Borel space. Then the null `{P}` and the class of all the probability measures
 singular to `P` have no sure certificate: for countably many events of finitely many observations
 that are null under `P`, some probability measure singular to `P` charges none of them. -/
 theorem not_hasSureCertificate_singleton_mutuallySingular [StandardBorelSpace 𝓧] (P : Measure 𝓧)
-    [IsProbabilityMeasure P] [NullSingletonClass P] :
+    [SigmaFinite P] [NeZero P] [NullSingletonClass P] :
     ¬ HasSureCertificate {P} {Q | IsProbabilityMeasure Q ∧ Q ⟂ₘ P} := by
   intro h
   obtain ⟨B, -, hB0, hBQ⟩ := hasSureCertificate_def.1 h
   obtain ⟨Q, hQ, -, hQP, -, hQB⟩ := exists_mutuallySingular_forall_pi_eq_zero (μ := P)
-    (A := univ) .univ (by simp) fun n ↦ hB0 n P rfl
+    (A := univ) .univ (by simp [NeZero.ne P]) fun n ↦ hB0 n P rfl
   obtain ⟨n, hn⟩ := hBQ Q ⟨hQ, hQP⟩
   exact hn (hQB n)
 
