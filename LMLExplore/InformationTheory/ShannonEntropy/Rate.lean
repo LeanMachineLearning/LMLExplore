@@ -12,6 +12,7 @@ import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.InformationTheory.ShannonEntropy.MarkovCrossEntropy
 import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import LMLExplore.Probability.Kernel.Basic
+import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.PathLaw.Shift
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.Probability.MarkovChain.Stationary
@@ -120,8 +121,7 @@ lemma shannonEntropy_map_initSeg_one (Q : Measure (ℕ → A)) :
     shannonEntropy (Q.map (initSeg 1)) = shannonEntropy (Q.map fun ω ↦ ω 0) := by
   rw [← (MeasurableEquiv.funUnique (Fin 1) A).measurableEmbedding.shannonEntropy_map,
     Measure.map_map (MeasurableEquiv.measurable _) (measurable_initSeg 1)]
-  congr 2 with ω : 1
-  simp
+  exact congrArg (fun f ↦ shannonEntropy (Q.map f)) (funext MeasurableEquiv.funUnique_initSeg)
 
 /-- **The conditional entropy of a letter given the past decreases** for a finite measure on the
 sequences that is stationary, that is, preserved by the shift: `H(X_n | X_0, …, X_{n-1})` is
@@ -397,7 +397,7 @@ theorem entropyRate_markovChainLaw [Nonempty A] {π : Measure A} [IsProbabilityM
     entropyRate (markovChainLaw π η) =
       condEntropy (fun ω ↦ ω 1) (fun ω ↦ ω 0) (markovChainLaw π η) := by
   have h : HasCondDistrib (fun ω : ℕ → A ↦ ω 1) (fun ω ↦ ω 0) η (markovChainLaw π η) :=
-    ⟨by fun_prop, markovChainLaw_map_pair_succ π η 0⟩
+    Measure.hasCondDistrib_eval_succ_eval_markovChainLaw 0
   rw [entropyRate_markovChainLaw_eq_lintegral hπ hH, h.condEntropy_eq]
   conv_lhs => rw [← markovChainLaw_map_eval_zero π η,
     lintegral_map η.measurable_shannonEntropy (measurable_pi_apply 0)]

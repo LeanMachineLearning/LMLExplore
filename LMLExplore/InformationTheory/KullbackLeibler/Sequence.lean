@@ -100,8 +100,7 @@ theorem klDiv_map_initSeg_succ_eq_add_sum (n : ℕ)
     have h0 (R : Measure (ℕ → A)) : R.map (fun ω ↦ ω 0) =
         (R.map (initSeg 1)).map (MeasurableEquiv.funUnique (Fin 1) A) := by
       rw [Measure.map_map (MeasurableEquiv.measurable _) (measurable_initSeg 1)]
-      congr 1 with ω : 1
-      simp
+      exact (congrArg R.map (funext MeasurableEquiv.funUnique_initSeg)).symm
     rw [h0, h0, klDiv_map_measurableEquiv, sum_range_zero, add_zero]
   | succ n ih =>
     have h1 (R : Measure (ℕ → A)) :
