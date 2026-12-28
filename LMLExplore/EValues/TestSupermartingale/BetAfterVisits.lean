@@ -24,9 +24,13 @@ process is almost surely constant. So the laws of the null that give probability
 that the alternative charges do not constrain `f`.
 
 Under an alternative `Q` that charges all the `N k`, all of them are almost surely visited, on
-average before time `∑ k, 1 / Q (N k)`. The process then grows at the rate `L = ∫ᵉ x, log (f x) ∂Q`
-of `f`, almost surely and in expectation. If `0 ≤ L`, the visits lower the expected logarithm by at
-most `(∑ k, 1 / Q (N k)) L`, at every time.
+average before time `∑ k, 1 / Q (N k)`. Let `L = ∫ᵉ x, log (f x) ∂Q` be the rate of `f`. The process
+then grows at the rate `L`, almost surely if `log f` is `EIntegrable` under `Q` (its positive or its
+negative part has a finite mean), and in expectation if `L ≠ -∞`. If `0 ≤ L`, the visits lower the
+expected logarithm by at most `(∑ k, 1 / Q (N k)) L`, at every time.
+
+Throughout, the laws are probability measures, and the events `N k` and the function `f` are
+measurable.
 
 ## Main definitions
 
@@ -38,18 +42,22 @@ most `(∑ k, 1 / Q (N k)) L`, at every time.
 
 ## Main statements
 
+Here `M_n` is the value of `betAfterVisits N f` at time `n`.
+
 * `ProbabilityTheory.isTestSupermartingale_betAfterVisits`,
   `ProbabilityTheory.isTestMartingale_betAfterVisits`: validity.
 * `ProbabilityTheory.sub_sum_inv_le_sum_measureReal_visitedAll`: the expected number of bets before
-  time `n` is at least `n - ∑ k, 1 / Q (N k)`.
-* `ProbabilityTheory.ae_tendsto_log_betAfterVisits_div`,
-  `ProbabilityTheory.tendsto_eintegral_log_betAfterVisits_div`: the rate, almost surely and in
-  expectation.
-* `ProbabilityTheory.ae_tendsto_betAfterVisits_top`: the process tends to infinity when the rate is
-  positive.
-* `ProbabilityTheory.eintegral_log_betAfterVisits`: the expected logarithm is the rate times the
-  expected number of bets, and `ProbabilityTheory.mul_le_eintegral_log_betAfterVisits_add`: it is at
-  least `n` times the rate, up to a constant.
+  time `n` is at least `n - ∑ k, 1 / Q (N k)`, if `Q` charges all the `N k`.
+* `ProbabilityTheory.ae_tendsto_log_betAfterVisits_div`: if `Q` charges all the `N k` and `log f` is
+  `EIntegrable` under `Q`, then `(1/n) log M_n` tends almost surely to `L`, which may be infinite.
+* `ProbabilityTheory.tendsto_eintegral_log_betAfterVisits_div`: if `Q` charges all the `N k` and
+  `L ≠ -∞`, then the expected value of `(1/n) log M_n` tends to `L`.
+* `ProbabilityTheory.ae_tendsto_betAfterVisits_top`: if `Q` charges all the `N k` and `0 < L`, then
+  the process tends almost surely to infinity.
+* `ProbabilityTheory.eintegral_log_betAfterVisits`: if `L ≠ -∞`, the expected logarithm at time `n`
+  is `L` times the expected number of bets before time `n`.
+* `ProbabilityTheory.mul_le_eintegral_log_betAfterVisits_add`: if `Q` charges all the `N k` and
+  `0 ≤ L`, the expected logarithm at time `n` is at least `(n - ∑ k, 1 / Q (N k)) L`.
 
 ## Implementation notes
 
@@ -274,8 +282,8 @@ lemma ae_exists_mem_visitedAll [Finite κ] [IsProbabilityMeasure Q]
 /-! ### The rate under the alternative -/
 
 /-- **The almost sure rate of bets that start after visits.** Under an alternative `Q` that charges
-all the events, `(1/n) log M_n` tends almost surely to the mean of `log f` under `Q`, which may be
-infinite. -/
+all the events, when `log f` is `EIntegrable` under `Q`, `(1/n) log M_n` tends almost surely to the
+mean of `log f` under `Q`, which may be infinite. -/
 theorem ae_tendsto_log_betAfterVisits_div [Finite κ] [IsProbabilityMeasure Q]
     (hN : ∀ k, MeasurableSet (N k)) (hQ : ∀ k, Q (N k) ≠ 0) (hf : Measurable f)
     (hfQ : EIntegrable (fun x ↦ ENNReal.log (f x)) Q) :
@@ -292,8 +300,8 @@ theorem ae_tendsto_log_betAfterVisits_div [Finite κ] [IsProbabilityMeasure Q]
       betAfterVisits_eq_one fun i ↦ Nat.find_min hω, one_mul]
   exact EReal.tendsto_div_natCast_of_tendsto_add s (by simpa only [hs] using hlim s)
 
-/-- **Bets that start after visits tend to infinity** almost surely when the mean of `log f` under
-the alternative is positive. -/
+/-- **Bets that start after visits tend to infinity** almost surely under an alternative that
+charges all the events, when the mean of `log f` under this alternative is positive. -/
 theorem ae_tendsto_betAfterVisits_top [Finite κ] [IsProbabilityMeasure Q]
     (hN : ∀ k, MeasurableSet (N k)) (hQ : ∀ k, Q (N k) ≠ 0) (hf : Measurable f)
     (hfQ : 0 < ∫ᵉ x, ENNReal.log (f x) ∂Q) :
@@ -416,8 +424,8 @@ theorem tendsto_eintegral_log_betAfterVisits_div [Finite κ] [IsProbabilityMeasu
   rw [eintegral_log_betAfterVisits hN hf hfQ, Function.comp_apply, EReal.coe_div,
     EReal.mul_div_right, EReal.coe_natCast]
 
-/-- **The price of the visits.** When the mean `L` of `log f` under the alternative is nonnegative,
-the expected logarithm at time `n` of the bets that start after the visits is at least
+/-- **The price of the visits.** Under an alternative `Q` that charges all the events, when the mean
+`L` of `log f` is nonnegative, the expected logarithm at time `n` of the bets is at least
 `(n - ∑ k, 1 / Q (N k)) L`, here without subtraction since `L` can be infinite. So the visits cost
 at most the constant `(∑ k, 1 / Q (N k)) L`, since `n L` is the expected logarithm at time `n` of
 the process that bets from the first observation [EVR26, e-values atlas]. -/
