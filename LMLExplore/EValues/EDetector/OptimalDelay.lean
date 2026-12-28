@@ -13,7 +13,6 @@ import LMLExplore.Data.EReal.Basic
 import LMLExplore.EValues.BipolarRate.AlarmTime
 import LMLExplore.EValues.BipolarRate.RateRecovery
 import LMLExplore.EValues.BipolarRate.RestartedTest
-import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.BipolarRate.WeakSemicontinuity
 import LMLExplore.EValues.EDetector.Detectability
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
@@ -36,21 +35,32 @@ place of the bipolar rate [Ram26, Corollary 4.9]: they are achievable exactly wh
 in testing (`ProbabilityTheory.IsAttainableProfile`). The bound is attained on every class `𝒬`
 separable in total variation, on every class on which the smallest relative entropy to the null is
 weakly lower semicontinuous, and on every class against a weakly compact null
-[Ram26, Corollary 4.10]. A class with one law is separable, so the bound is attained at one law `Q`
-with no hypothesis on the null. For one law, a rate `c < bipolarRate Q S₁` is even attained at every
-scale up to a constant: the delay is at most `log γ / c + C` [EVR26, Note 61].
+[Ram26, Corollary 4.10]. A class with one law is separable, so for each probability measure `Q` and
+every null of probability measures, the bound is attained at `Q` by alarms that may depend on `Q`.
+
+The threshold rules of one e-detector also have bounds at every scale `γ ≥ 1`, and not only in the
+limit: if `r` is attainable on `𝒬`, then for every probability measure `Q ∈ 𝒬` and `0 < c < r Q`
+their delay is at most `log γ / c + C`, where `C` depends on `Q` and `c` but not on `γ`. For one law
+`Q` and the bipolar rate, this is in [EVR26, Note 61].
 
 The rates are extended reals: `1 / r Q` is `(r Q).toENNReal⁻¹`, which is `∞` if `r Q ≤ 0` and `0`
 if `r Q = ∞`.
 
 ## Main statements
 
+* `ProbabilityTheory.exists_isEDetector_lordenDelay_le_of_lt_iSup`: one e-detector from countably
+  many bets `exp (g i)` with each `g i` bounded above, whose threshold rules have, for every
+  probability measure `Q` and `0 < c < sup_i (∫ g i ∂Q ^ m i / m i)`, a delay at most
+  `log γ / c + C` at every scale `γ ≥ 1` and for every class of pre-change laws.
 * `ProbabilityTheory.exists_isEDetector_limsup_lordenDelay_div_log_le`: one e-detector from
   countably many bets `exp (g i)` with each `g i` bounded above, whose threshold rules have
   `limsup_{γ → ∞} (delay at γ) / log γ ≤ 1 / sup_i (∫ g i ∂Q ^ m i / m i)` at every `Q`.
-* `ProbabilityTheory.exists_isEDetector_lordenDelay_le_of_lt_bipolarRate`: for one law `Q` and
-  `0 < c < bipolarRate Q S₁`, one e-detector whose threshold rules have delay at most
-  `log γ / c + C` at every scale `γ ≥ 1` and after every past.
+* `ProbabilityTheory.exists_isEDetector_lordenDelay_le_of_isAttainableProfile`: for a rate profile
+  `r` attainable on `𝒬`, one e-detector whose threshold rules have, for every probability measure
+  `Q ∈ 𝒬` and `0 < c < r Q`, a delay at most `log γ / c + C` at every scale `γ ≥ 1` and for every
+  class of pre-change laws.
+* `ProbabilityTheory.exists_isEDetector_lordenDelay_le_of_isTVSeparable`: the same for the bipolar
+  rate, on a class separable in total variation.
 * `ProbabilityTheory.inv_toENNReal_bipolarRate_le_liminf_lordenDelay_div_log`: the lower bound
   `1 / bipolarRate Q S₁` on the `liminf` of the delays divided by `log γ` [Ram26, (4.25)].
 * `ProbabilityTheory.exists_limsup_lordenDelay_div_log_le_tfae`: the equivalence of attainable
@@ -61,8 +71,9 @@ if `r Q = ∞`.
   `ProbabilityTheory.exists_isEDetector_tendsto_lordenDelay_div_log_of_lowerSemicontinuousAt`,
   `ProbabilityTheory.exists_isEDetector_tendsto_lordenDelay_div_log_of_isCompact`: three classes on
   which the bound is attained [Ram26, Corollary 4.10].
-* `ProbabilityTheory.exists_isEDetector_tendsto_lordenDelay_div_log`: the bound is attained at every
-  law, for every null.
+* `ProbabilityTheory.exists_isEDetector_tendsto_lordenDelay_div_log`: for each probability measure
+  `Q` and every null of probability measures, one e-detector, which may depend on `Q`, whose
+  threshold rules attain the bound at `Q` [EVR26, Note 61].
 
 ## Implementation notes
 
@@ -81,9 +92,9 @@ their expected values under the i.i.d. laws of the alternatives, at most their d
 The statements and proofs are adapted from `Ramdas2026Complete/Ram2026/Theorem4_8.lean`,
 `Ramdas2026Complete/Ram2026/Corollary4_9.lean` and `Ramdas2026Complete/Ram2026/Corollary4_10.lean`
 in `RemyDegenne/Ramdas2026Complete` at commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`. The delays
-at every scale for one post-change law are adapted from
-`EValuesResearch/Results/DetectionDelay/FixedHorizon.lean` in `RemyDegenne/evalues_research` at
-commit `6db2ef6`.
+at every scale are adapted from `EValuesResearch/Results/DetectionDelay/FixedHorizon.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where they are for one post-change law and one
+rate.
 
 ## References
 
@@ -105,6 +116,41 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ 𝒬 : Set (Measure
 
 /-! ### Delays of the e-detector of countably many bets -/
 
+/-- **One e-detector with the delays of countably many bets, at every scale**
+[Ram26, proof of Theorem 4.8]. Let `exp (g i)` be e-variables for the `m i`-sample nulls of a null
+`S₁`, with `m i ≠ 0` and `g i` measurable and bounded above. For every `η > 0`, there is an
+e-detector `D` for the i.i.d. null, vanishing at time `0`, whose threshold family is calibrated with
+slack `η`, such that, for every probability measure `Q` and every
+`0 < c < sup_i ((∫ g i ∂Q ^ m i) / m i)`, there is a constant `C` with a robust Lorden delay at most
+`log γ / c + C` under `Q` at every scale `γ ≥ 1`, for every class `T₁` of pre-change laws, contained
+in the null or not. -/
+theorem exists_isEDetector_lordenDelay_le_of_lt_iSup {m : ℕ → ℕ} (hm : ∀ i, m i ≠ 0)
+    {g : (i : ℕ) → (Fin (m i) → 𝓧) → ℝ} (hg : ∀ i, Measurable (g i))
+    (hgb : ∀ i, ∃ C, ∀ x, g i x ≤ C)
+    (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (m i)))
+    {η : ℝ} (hη : 0 < η) :
+    ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
+      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+        (iidNull S₁) η ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q] (c : ℝ), 0 < c →
+        (c : EReal) <
+          ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (m i) ↦ Q)) / m i : ℝ) : EReal) →
+        ∃ C : ℝ, ∀ γ : ℝ, 1 ≤ γ → ∀ T₁ : Set (Measure 𝓧),
+          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
+            ENNReal.ofReal (Real.log γ / c + C) := by
+  choose K hK using hgb
+  obtain ⟨D, hD, hD0, hcal, hdelay⟩ :=
+    exists_isEDetector_lordenDelay_le_of_bets hm hg hK hge hη
+  refine ⟨D, hD, hD0, hcal, fun Q _ c hc hcsup ↦ ?_⟩
+  -- a bet with a normalized mean above `c` has this delay
+  obtain ⟨i, hi⟩ := lt_iSup_iff.1 hcsup
+  have hm0 : (0 : ℝ) < m i := by exact_mod_cast Nat.pos_of_ne_zero (hm i)
+  rw [EReal.coe_lt_coe_iff, lt_div_iff₀ hm0] at hi
+  refine ⟨(K i + Real.log (1 + η⁻¹) + (i + 1) * Real.log 2) / c, fun γ hγ T₁ ↦
+    (hdelay i (c * m i) (by positivity) Q hi.le γ hγ T₁).trans_eq (congrArg ENNReal.ofReal ?_)⟩
+  field_simp
+  ring
+
 /-- **One e-detector with the delays of countably many bets** [Ram26, proof of Theorem 4.8]. Let
 `exp (g i)` be e-variables for the `m i`-sample nulls of a null `S₁`, with `m i ≠ 0` and `g i`
 measurable and bounded above. For every `η > 0`, there is an e-detector `D` for the i.i.d. null,
@@ -125,54 +171,37 @@ theorem exists_isEDetector_limsup_lordenDelay_div_log_le {m : ℕ → ℕ} (hm :
             ENNReal.ofReal (Real.log γ)) atTop ≤
           (⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (m i) ↦ Q)) / m i : ℝ) :
             EReal)).toENNReal⁻¹ := by
-  choose C hC using hgb
-  obtain ⟨D, hD, hD0, hcal, hdelay⟩ :=
-    exists_isEDetector_lordenDelay_le_of_bets hm hg hC hge hη
+  obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_lt_iSup hm hg hgb hge hη
   refine ⟨D, hD, hD0, hcal, fun Q _ ↦ EReal.le_inv_toENNReal_iff.2 fun c hc hcsup ↦ ?_⟩
-  -- a bet with a normalized mean above `c` has delay at most `(log γ + K) / c` at the scale `γ`,
-  -- with `K = C i + log (1 + η⁻¹) + (i + 1) * log 2`
-  obtain ⟨i, hi⟩ := lt_iSup_iff.1 hcsup
-  have hm0 : (0 : ℝ) < m i := by exact_mod_cast Nat.pos_of_ne_zero (hm i)
-  rw [EReal.coe_lt_coe_iff, lt_div_iff₀ hm0] at hi
-  refine ENNReal.limsup_div_le_of_eventually_le_add_mul
-    (K := ENNReal.ofReal (c⁻¹ * (C i + Real.log (1 + η⁻¹) + (i + 1) * Real.log 2)))
+  obtain ⟨C, hC⟩ := hdelay Q c hc hcsup
+  refine ENNReal.limsup_div_le_of_eventually_le_add_mul (K := ENNReal.ofReal C)
     (ENNReal.tendsto_ofReal_atTop.comp Real.tendsto_log_atTop) ENNReal.ofReal_ne_top ?_
   filter_upwards [eventually_ge_atTop 1] with γ hγ
-  rw [← ENNReal.ofReal_mul (Real.log_nonneg hγ)]
-  refine (hdelay i (c * m i) (by positivity) Q hi.le γ hγ S₁).trans
-    (le_of_eq_of_le (congrArg ENNReal.ofReal ?_) ENNReal.ofReal_add_le)
-  field_simp
-  ring
+  rw [← ENNReal.ofReal_mul (Real.log_nonneg hγ), ← div_eq_mul_inv, add_comm]
+  exact (hC γ hγ S₁).trans ENNReal.ofReal_add_le
 
-/-- **Delays at every scale, for one post-change law** [EVR26, Note 61]. Let `S₁` be a null of
-probability measures and `0 < c < bipolarRate Q S₁`. For every `η > 0`, there are a constant `C` and
-an e-detector `D` for the i.i.d. null, vanishing at time `0`, whose threshold family is calibrated
-with slack `η` and has a delay of Lorden at most `log γ / c + C` under `Q` at every scale `γ ≥ 1`.
-This bound holds after every past, so for every class `T₁` of pre-change laws, contained in the null
-or not. -/
-theorem exists_isEDetector_lordenDelay_le_of_lt_bipolarRate
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {Q : Measure 𝓧} [IsProbabilityMeasure Q] {c : ℝ}
-    (hc : 0 < c) (hcQ : (c : EReal) < bipolarRate Q S₁) {η : ℝ} (hη : 0 < η) :
-    ∃ (D : ℕ → (ℕ → 𝓧) → ℝ≥0∞) (C : ℝ), IsEDetector D Filtration.piLT (iidNull S₁) ∧
-      (∀ ω, D 0 ω = 0) ∧
+/-- **Delays at every scale for an attainable rate profile.** Let `S₁` be a null of probability
+measures and `r` a rate profile attainable on a class `𝒬`. For every `η > 0`, there is an e-detector
+`D` for the i.i.d. null, vanishing at time `0`, whose threshold family is calibrated with slack `η`,
+such that, for every probability measure `Q ∈ 𝒬` and every `0 < c < r Q`, there is a constant `C`
+with a robust Lorden delay at most `log γ / c + C` under `Q` at every scale `γ ≥ 1`, for every class
+`T₁` of pre-change laws, contained in the null or not. -/
+theorem exists_isEDetector_lordenDelay_le_of_isAttainableProfile
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {r : Measure 𝓧 → EReal}
+    (hr : IsAttainableProfile r S₁ 𝒬) {η : ℝ} (hη : 0 < η) :
+    ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
       IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
-      ∀ γ : ℝ, 1 ≤ γ → ∀ T₁ : Set (Measure 𝓧),
-        lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
-          ENNReal.ofReal (Real.log γ / c + C) := by
-  obtain ⟨m, hm, v, hv, ⟨K, hK⟩, hvS, hvQ⟩ := exists_bounded_bet Q hcQ
-  have hm₀ : (0 : ℝ) < m := by exact_mod_cast Nat.pos_of_ne_zero hm
-  -- the e-detector of the constant family of bets `exp v`, of which only the first one is used
-  obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_bets
-    (m := fun _ ↦ m) (g := fun _ ↦ v) (fun _ ↦ hm) (fun _ ↦ hv)
-    (fun _ x ↦ (le_abs_self _).trans (hK x)) (fun _ ↦ ⟨by fun_prop, by
-      rw [forall_mem_sampleNull]
-      exact fun P hP ↦ hvS P hP (hS₁ P hP)⟩) hη
-  refine ⟨D, (K + Real.log (1 + η⁻¹) + Real.log 2) / c, hD, hD0, hcal, fun γ hγ T₁ ↦
-    (hdelay 0 (m * c) (by positivity) Q hvQ.le γ hγ T₁).trans_eq (congrArg ENNReal.ofReal ?_)⟩
-  push_cast
-  field_simp
-  ring
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → ∀ c : ℝ, 0 < c → (c : EReal) < r Q →
+        ∃ C : ℝ, ∀ γ : ℝ, 1 ≤ γ → ∀ T₁ : Set (Measure 𝓧),
+          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
+            ENNReal.ofReal (Real.log γ / c + C) := by
+  obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
+    (isAttainableProfile_iff_exists_le_iSup_integral_div hS₁).1 hr
+  obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_lt_iSup
+    (fun i ↦ Nat.one_le_iff_ne_zero.1 (hlen i)) hgm
+    (fun i ↦ (hgb i).imp fun C hC x ↦ (le_abs_self _).trans (hC x)) hge hη
+  exact ⟨D, hD, hD0, hcal, fun Q _ hQ c hc hcQ ↦ hdelay Q c hc (hcQ.trans_le (hle Q hQ))⟩
 
 /-! ### The information lower bound -/
 
@@ -322,6 +351,28 @@ theorem exists_isEDetector_tendsto_lordenDelay_div_log_of_isTVSeparable
           ENNReal.ofReal (Real.log γ)) atTop (𝓝 (bipolarRate Q S₁).toENNReal⁻¹) := by
   have h := (exists_tendsto_lordenDelay_div_log_tfae (𝒬 := 𝒬) hS₁).out 1 3
   exact h.1 (exists_isEProcess_attainsBipolarRate_of_isTVSeparable hS₁ h𝒬) η hη
+
+/-- **Delays at every scale on a class separable in total variation** [EVR26, Note 61, for one law
+`Q`]. Let `S₁` be a null of probability measures on any measurable space and `𝒬` a class separable
+in total variation, for example a countable set of probability measures. For every `η > 0`, there is
+an e-detector `D` for the i.i.d. null, vanishing at time `0`, whose threshold family is calibrated
+with slack `η`, such that, for every probability measure `Q ∈ 𝒬` and every
+`0 < c < bipolarRate Q S₁`, there is a constant `C` with a robust Lorden delay at most
+`log γ / c + C` under `Q` at every scale `γ ≥ 1`, for every class `T₁` of pre-change laws, contained
+in the null or not. -/
+theorem exists_isEDetector_lordenDelay_le_of_isTVSeparable
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (h𝒬 : IsTVSeparable 𝒬) {η : ℝ} (hη : 0 < η) :
+    ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
+      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+        (iidNull S₁) η ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+        ∀ c : ℝ, 0 < c → (c : EReal) < bipolarRate Q S₁ →
+          ∃ C : ℝ, ∀ γ : ℝ, 1 ≤ γ → ∀ T₁ : Set (Measure 𝓧),
+            lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
+              ENNReal.ofReal (Real.log γ / c + C) := by
+  obtain ⟨E, hE, hatt⟩ := exists_isEProcess_attainsBipolarRate_of_isTVSeparable hS₁ h𝒬
+  exact exists_isEDetector_lordenDelay_le_of_isAttainableProfile hS₁
+    (hatt.isAttainableProfile hS₁ hE) hη
 
 /-- **Optimal detection of a change to one law** [EVR26, Note 61]. For a null `S₁` of probability
 measures on any measurable space, a probability measure `Q` and every `η > 0`, the threshold rules

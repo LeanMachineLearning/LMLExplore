@@ -41,7 +41,7 @@ the bounds at `n ≥ 1` of alarm times, which are at least `1`, and so satisfy t
 * `ProbabilityTheory.log_le_mul_add_log_add_one_of_measure_le_div`:
   `log γ ≤ d μ + log μ + 1` [Ram26, Proposition 4.7, (4.24)].
 * `ProbabilityTheory.ofReal_div_exp_one_le_lintegral_of_bipolarRate_eq_zero`: `μ ≥ γ / e` if
-  `d = 0`.
+  `d = 0`, in place of the bound `√γ - 1` of [EVR26, Note 61, Theorem 1].
 * `ProbabilityTheory.inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log_of_measure_le_div`:
   `liminf_{γ → ∞} 𝔼_{Q₁^ℕ} (T γ) / log γ ≥ 1 / d`, the bound (4.25) of
   [Ram26, Proposition 4.7] with the expected alarm time after a change at the first observation in
@@ -67,10 +67,16 @@ This file is adapted from
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`, and its comparison with the alarm-time
 form of [Ram26, Proposition 4.7] (the bounds at `n ≥ 1` of alarm times, which give the bound at
 `n = 0`, and the expected alarm time in place of the robust Lorden delay) from
-`Ramdas2026Complete/Ram2026/Proposition4_7.lean` in the same repository at the same commit.
+`Ramdas2026Complete/Ram2026/Proposition4_7.lean` in the same repository at the same commit. The
+statement at rate zero is adapted from `EValuesResearch/Results/DetectionDelay/FixedHorizon.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the bound is `√γ - 1` and the alarms may
+use an auxiliary variable.
 
 ## References
 
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 61.
 * [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
   detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
@@ -188,7 +194,8 @@ theorem log_le_mul_add_log_add_one_of_measure_le_div (Q₁ : Measure 𝓧) [IsPr
 /-- **Alarms against a null at rate zero.** Let `T` be a stopping time of `Filtration.piLT` with
 `P^ℕ (T ≤ n) ≤ n / γ` for every `P` in a set `S₁` of probability measures and every `n`. If the
 bipolar rate of `Q₁` against `S₁` is `0`, the expected value of `T` under the i.i.d. law of `Q₁` is
-at least `γ / e`: it is linear in `γ`, and not logarithmic. -/
+at least `γ / e`: it is linear in `γ`, and not logarithmic. The bound of
+[EVR26, Note 61, Theorem 1], for alarms that may use an auxiliary variable, is `√γ - 1`. -/
 theorem ofReal_div_exp_one_le_lintegral_of_bipolarRate_eq_zero {Q₁ : Measure 𝓧}
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hd : bipolarRate Q₁ S₁ = 0) {γ : ℝ} {T : (ℕ → 𝓧) → WithTop ℕ}
