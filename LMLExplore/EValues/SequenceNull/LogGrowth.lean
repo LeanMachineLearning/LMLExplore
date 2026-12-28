@@ -8,8 +8,8 @@ module
 public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Process.Filtration
+import LMLExplore.EValues.BipolarRate.Basic
 import LMLExplore.EValues.KLInf.Map
-import LMLExplore.EValues.TestBet
 import LMLExplore.InformationTheory.KullbackLeibler.DataProcessing
 import LMLExplore.MeasureTheory.Integral.EReal
 import Statlib.ForMathlib.MeasureTheory.Measure.Trim
@@ -142,22 +142,16 @@ theorem measureReal_mul_sub_log_two_le_seqLogGrowth [IsProbabilityMeasure Q]
     (hN : ∀ P ∈ N, P univ ≤ 1) {B : Set Ω} (hB : MeasurableSet[ℱ i] B) {y : ℝ}
     (hNB : ∀ P ∈ N, P B ≤ ENNReal.ofReal (Real.exp (-y))) :
     ((Q.real B * y - Real.log 2 : ℝ) : EReal) ≤ seqLogGrowth ℱ Q N i := by
-  rcases le_or_gt y 0 with hy | hy
-  · refine le_trans ?_ (seqLogGrowth_nonneg ℱ Q hN i)
-    have := mul_nonpos_of_nonneg_of_nonpos (measureReal_nonneg (μ := Q) (s := B)) hy
-    exact_mod_cast (by linarith [Real.log_pos one_lt_two] : Q.real B * y - Real.log 2 ≤ 0)
-  -- the bound by the binary relative entropy of the event
-  have hp : Real.exp (-y) ∈ Set.Ioo 0 1 := ⟨Real.exp_pos _, Real.exp_lt_one_iff.2 (by simpa)⟩
-  have hq : max (Q.real B) (Real.exp (-y)) ∈ Set.Icc 0 1 :=
-    ⟨le_max_of_le_right hp.1.le, max_le measureReal_le_one hp.2.le⟩
-  refine le_trans ?_ (klBer_max_le_of_forall_isEVar_eintegral_log_le (ℱ.le i) hN hB hNB Q
-    fun Y hY hYm ↦ hY.eintegral_log_le_seqLogGrowth hYm Q)
-  rw [LMLExplore.coe_klBer_eq_klBerReal hq (Set.Ioo_subset_Icc_self hp)
-    (LMLExplore.klBer_ne_top hp), EReal.coe_le_coe_iff, sub_le_iff_le_add]
-  refine le_trans ?_ (LMLExplore.mul_neg_log_le_klBerReal_add_log_two hq hp)
-  rw [Real.log_exp, neg_neg]
-  gcongr
-  exact le_max_left _ _
+  have hB' := ℱ.le i _ hB
+  -- the e-variable `1/2 + (1/2) e ^ y 𝟙_B`
+  have hE := isEVar_inv_two_add_inv_two_mul_indicator (t := y) hN hB' fun P hP ↦ by
+    calc ENNReal.ofReal (Real.exp y) * P B
+    _ ≤ ENNReal.ofReal (Real.exp y) * ENNReal.ofReal (Real.exp (-y)) := by gcongr; exact hNB P hP
+    _ = 1 := by rw [← ENNReal.ofReal_mul (by positivity), ← Real.exp_add]; simp
+  rw [mul_comm]
+  exact (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator Q hB' y).trans
+    (hE.eintegral_log_le_seqLogGrowth
+      (measurable_const.add ((measurable_const.indicator hB).const_mul _)) Q)
 
 /-- The largest expected logarithm against the empty null, under a nonzero measure, is `⊤`. -/
 @[simp]
