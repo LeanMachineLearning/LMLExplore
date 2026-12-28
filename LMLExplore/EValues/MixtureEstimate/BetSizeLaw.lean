@@ -11,6 +11,7 @@ import LMLExplore.MeasureTheory.Measure.WithDensity
 import Mathlib.Analysis.Normed.Module.Basic
 import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Measure.Haar.Unique
+import TauCeti.MeasureTheory.Group.Measure
 
 /-!
 # Symmetric mixing laws with a prescribed set of bet sizes
