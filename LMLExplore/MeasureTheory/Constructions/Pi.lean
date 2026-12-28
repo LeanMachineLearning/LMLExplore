@@ -1145,18 +1145,9 @@ lemma measurePreserving_piFinProdFin {X : Type*} [MeasurableSpace X] (μ : Measu
     [SigmaFinite μ] (n k : ℕ) :
     MeasurePreserving (MeasurableEquiv.piFinProdFin X n k)
       (Measure.pi fun _ : Fin n ↦ Measure.pi fun _ : Fin k ↦ μ) (Measure.pi fun _ ↦ μ) := by
-  refine ⟨(MeasurableEquiv.piFinProdFin X n k).measurable, (Measure.pi_eq fun s hs ↦ ?_).symm⟩
-  have hpre : MeasurableEquiv.piFinProdFin X n k ⁻¹' Set.univ.pi s =
-      Set.univ.pi fun i ↦ Set.univ.pi fun j ↦ s (finProdFinEquiv (i, j)) := by
-    ext x
-    simp only [Set.mem_preimage, Set.mem_pi, Set.mem_univ, true_implies,
-      MeasurableEquiv.piFinProdFin_apply]
-    refine ⟨fun h i j ↦ by simpa using h (finProdFinEquiv (i, j)), fun h q ↦ ?_⟩
-    have := h (finProdFinEquiv.symm q).1 (finProdFinEquiv.symm q).2
-    rwa [Prod.mk.eta, Equiv.apply_symm_apply] at this
-  rw [MeasurableEquiv.map_apply, hpre, Measure.pi_pi]
-  simp_rw [Measure.pi_pi]
-  rw [← Fintype.prod_prod_type', ← finProdFinEquiv.prod_comp]
+  rw [MeasurableEquiv.piFinProdFin]
+  exact (TauCeti.measurePreserving_curry fun (_ : Fin n) (_ : Fin k) ↦ μ).symm.trans
+    (measurePreserving_piCongrLeft (fun _ ↦ μ) finProdFinEquiv)
 
 /-- A tuple of `m` terms followed by a tuple of `n` terms, as one tuple of `m + n` terms:
 `Fin.appendEquiv` as a measurable equivalence. -/
