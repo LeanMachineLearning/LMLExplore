@@ -14,11 +14,12 @@ import Mathlib.Topology.TietzeExtension
 # The mass and the integrals of finite measures
 
 The total mass `MeasureTheory.FiniteMeasure.mass` is the real measure of the whole space. It is
-additive and commutes with scalar multiplication. For the topology of weak convergence, the
-integral of a function that is continuous and bounded on a closed set `s` of a normal space is
-continuous on the set of the finite measures carried by `s`, although the function need not be
-continuous outside of `s`. On a compact pseudo-metrizable space, the finite Borel measures inject
-continuously into `ℕ → ℝ≥0`, so that their compact sets are metrizable.
+additive and commutes with scalar multiplication. For the topology of weak convergence, the integral
+of a continuous function with values in `ℝ≥0∞` and a finite upper bound is a continuous function of
+the finite measure, and the integral of a function that is continuous and bounded on a closed set
+`s` of a normal space is continuous on the set of the finite measures carried by `s`, although the
+function need not be continuous outside of `s`. On a compact pseudo-metrizable space, the finite
+Borel measures inject continuously into `ℕ → ℝ≥0`, so that their compact sets are metrizable.
 
 ## Main statements
 
@@ -26,6 +27,8 @@ continuously into `ℕ → ℝ≥0`, so that their compact sets are metrizable.
   the mass.
 * `MeasureTheory.FiniteMeasure.mass_add`: the mass of a sum is the sum of the masses.
 * `MeasureTheory.FiniteMeasure.mass_smul`: the mass of `c • μ` is `c • μ.mass`.
+* `MeasureTheory.FiniteMeasure.continuous_lintegral_of_le`: for a continuous `f : Ω → ℝ≥0∞` with a
+  finite upper bound, `μ ↦ ∫⁻ x, f x ∂μ` is continuous.
 * `MeasureTheory.FiniteMeasure.continuousOn_integral_of_continuousOn`: for `f` continuous and
   bounded on a closed set `s`, `μ ↦ ∫ x, f x ∂μ` is continuous on the set of the finite measures
   carried by `s`.
@@ -93,6 +96,21 @@ theorem continuousOn_integral_of_continuousOn [TopologicalSpace Ω] [NormalSpace
     fun μ hμ ↦ integral_congr_ae ?_
   filter_upwards [hμ] with x hx
   simpa using (DFunLike.congr_fun hg ⟨x, hx⟩).symm
+
+/-- **Continuity of the integral of a bounded continuous function with values in `ℝ≥0∞`.** For a
+continuous `f : Ω → ℝ≥0∞` with values at most a finite `C`, the map `μ ↦ ∫⁻ x, f x ∂μ` is continuous
+on the finite measures, for the topology of weak convergence. -/
+theorem continuous_lintegral_of_le [TopologicalSpace Ω] [OpensMeasurableSpace Ω] {f : Ω → ℝ≥0∞}
+    (hf : Continuous f) {C : ℝ≥0∞} (hC : C ≠ ∞) (hfC : ∀ x, f x ≤ C) :
+    Continuous fun μ : FiniteMeasure Ω ↦ ∫⁻ x, f x ∂(μ : Measure Ω) := by
+  have hft (x : Ω) : f x ≠ ∞ := ne_top_of_le_ne_top hC (hfC x)
+  let g : Ω →ᵇ ℝ≥0 := .mkOfBound
+    ⟨fun x ↦ (f x).toNNReal, ENNReal.continuousOn_toNNReal.comp_continuous hf hft⟩ C.toNNReal
+    fun x y ↦ by
+      have h (z : Ω) : (f z).toNNReal ≤ C.toNNReal := ENNReal.toNNReal_mono hC (hfC z)
+      exact abs_sub_le_of_nonneg_of_le NNReal.zero_le_coe (h x) NNReal.zero_le_coe (h y)
+  have hg (x : Ω) : (g x : ℝ≥0∞) = f x := ENNReal.coe_toNNReal (hft x)
+  simpa only [hg] using continuous_lintegral_boundedContinuousFunction g
 
 /-- On a compact pseudo-metrizable space with its Borel σ-algebra, there is a continuous injective
 map from the finite measures, with the topology of weak convergence, to `ℕ → ℝ≥0`. In particular,

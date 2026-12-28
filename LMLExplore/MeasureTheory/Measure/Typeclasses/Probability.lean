@@ -10,11 +10,16 @@ public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Convex
 
 /-!
-# Finite convex combinations of probability measures
+# Finite convex combinations, singletons, updated families and complements
+
+This file adds basic facts to Mathlib's file on probability measures.
 
 A combination `∑ i, w i • P i` of finitely many probability measures with weights `w i : ℝ≥0` of
 sum `1` is a probability measure. This is the finite form of Tau Ceti's
-`TauCeti.MeasureTheory.isProbabilityMeasure_smul_add_smul`, for two measures.
+`TauCeti.MeasureTheory.isProbabilityMeasure_smul_add_smul`, for two measures. A family of
+probability measures in which one member is replaced by a probability measure is again a family of
+probability measures. If the complement of a set has probability at most `c`, then the set has
+probability at least `1 - c`, and the set need not be measurable.
 
 ## Main statements
 
@@ -22,6 +27,10 @@ sum `1` is a probability measure. This is the finite form of Tau Ceti's
   measures is a probability measure.
 * `MeasureTheory.convex_setOfPred_isProbabilityMeasure`: the probability measures form a convex
   set of measures over `ℝ≥0∞`.
+* `MeasureTheory.forall_isProbabilityMeasure_mem_singleton`: a property of the probability measures
+  in a singleton `{Q}` is a property of the probability measure `Q`.
+* `MeasureTheory.isProbabilityMeasure_update`: the instance for a family `Function.update μ j ν`.
+* `MeasureTheory.one_sub_le_prob_of_prob_compl_le`: if `P sᶜ ≤ c`, then `1 - c ≤ P s`.
 -/
 
 public section
@@ -44,5 +53,29 @@ lemma convex_setOfPred_isProbabilityMeasure {α : Type*} {mα : MeasurableSpace 
     Convex ℝ≥0∞ {P : Measure α | IsProbabilityMeasure P} := by
   intro P (_ : IsProbabilityMeasure P) Q (_ : IsProbabilityMeasure Q) a b _ _ hab
   exact TauCeti.MeasureTheory.isProbabilityMeasure_smul_add_smul hab P Q
+
+/-- A property of the probability measures in the singleton of a probability measure `Q` is a
+property of `Q`. -/
+lemma forall_isProbabilityMeasure_mem_singleton {α : Type*} {mα : MeasurableSpace α}
+    {Q : Measure α} [IsProbabilityMeasure Q] {p : Measure α → Prop} :
+    (∀ (Q' : Measure α) [IsProbabilityMeasure Q'], Q' ∈ ({Q} : Set (Measure α)) → p Q') ↔ p Q :=
+  ⟨fun hp ↦ hp Q (Set.mem_singleton Q), fun hp Q' _ hQ' ↦ by rwa [Set.mem_singleton_iff.1 hQ']⟩
+
+/-- If one member of a family of probability measures is replaced by a probability measure, the
+members of the new family are probability measures. -/
+instance isProbabilityMeasure_update {ι : Type*} [DecidableEq ι] {X : ι → Type*}
+    [∀ i, MeasurableSpace (X i)] (μ : (i : ι) → Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
+    (j : ι) (ν : Measure (X j)) [IsProbabilityMeasure ν] (i : ι) :
+    IsProbabilityMeasure (Function.update μ j ν i) :=
+  (Function.forall_update_iff μ fun _ ρ ↦ IsProbabilityMeasure ρ).2
+    ⟨inferInstance, fun _ _ ↦ inferInstance⟩ i
+
+/-- If the complement of a set `s` has probability at most `c`, then `s` has probability at least
+`1 - c`. The set need not be measurable, unlike in Mathlib's
+`prob_compl_le_one_sub_of_le_prob`. -/
+lemma one_sub_le_prob_of_prob_compl_le {α : Type*} {mα : MeasurableSpace α} {P : Measure α}
+    [IsProbabilityMeasure P] {s : Set α} {c : ℝ≥0∞} (h : P sᶜ ≤ c) : 1 - c ≤ P s := by
+  rw [tsub_le_iff_right, ← measure_univ (μ := P)]
+  exact (measure_univ_le_add_compl s).trans (by gcongr)
 
 end MeasureTheory

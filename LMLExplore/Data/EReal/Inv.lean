@@ -6,12 +6,15 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Data.EReal.Inv
+import Statlib.ForMathlib.EReal
 
 /-!
-# Dividing an extended real by a real
+# Division of extended reals
 
 ## Main statements
 
+* `EReal.sub_div_of_nonneg_right`: `(a - b) / c = a / c - b / c` for `0 ≤ c`, as Mathlib's
+  `EReal.add_div_of_nonneg_right` for a sum.
 * `EReal.coe_inv_mul`: multiplying an extended real `a` by the inverse `x⁻¹` of a real, taken in
   `ℝ` and cast to `EReal`, is dividing `a` by `x`. This holds also for `x = 0`, where both sides
   vanish. It converts between the forms `ε * log μ` and `log μ / r` of the bounds of a large
@@ -31,6 +34,10 @@ public section
 open scoped NNReal
 
 namespace EReal
+
+/-- Dividing by a nonnegative extended real distributes over a difference. -/
+lemma sub_div_of_nonneg_right {a b c : EReal} (h : 0 ≤ c) : (a - b) / c = a / c - b / c := by
+  rw [sub_eq_add_neg, add_div_of_nonneg_right h, EReal.neg_div, ← sub_eq_add_neg]
 
 /-- Multiplying an extended real `a` by `x⁻¹`, for `x : ℝ`, is dividing `a` by `x`, also for
 `x = 0`, where both sides vanish. -/

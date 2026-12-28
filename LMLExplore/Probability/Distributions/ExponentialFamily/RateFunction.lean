@@ -60,6 +60,10 @@ monotone on each side of `μ`, it makes `dbar` continuous on (closure of the mea
 * `MeasureTheory.Measure.monotoneOn_expFamilyRate_right`,
   `MeasureTheory.Measure.antitoneOn_expFamilyRate_right`: `dbar(x, ·)` is monotone on the means
   above `x` and antitone on the means below `x`.
+* `MeasureTheory.Measure.expFamilyRate_le_add_of_mem_Icc`: `dbar(x, q) ≤ dbar(x, l) + dbar(x, u)`
+  for a mean `q` in a segment `[l, u]` of means.
+* `MeasureTheory.Measure.exists_forall_expFamilyRate_le_mul_add`: for means `μ` and `q`, there is a
+  constant `C` with `dbar(x, q) ≤ C dbar(x, μ) + C` at every level `x`.
 * `MeasureTheory.Measure.monotoneOn_expFamilyRate_left`,
   `MeasureTheory.Measure.antitoneOn_expFamilyRate_left`,
   `MeasureTheory.Measure.lowerSemicontinuous_expFamilyRate_left`: `dbar(·, μ)` is monotone above
@@ -101,7 +105,7 @@ public section
 
 open MeasureTheory Measure ProbabilityTheory InformationTheory Set
 
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 namespace LMLExplore
 
@@ -368,6 +372,59 @@ theorem antitoneOn_expFamilyRate_right (x : ℝ) :
   rw [expFamilyRate_eq_add_of_mul_nonneg hq.1 hμ.1 (mul_nonneg_of_nonpos_of_nonpos
     (sub_nonpos.2 hq.2) (sub_nonpos.2 (monotoneOn_natParam hμ.1 hq.1 hμq)))]
   exact le_self_add
+
+/-- For a mean `q` in a segment `[l, u]` of means, `dbar(x, q)` is at most the sum of its values at
+the endpoints of the segment. -/
+lemma expFamilyRate_le_add_of_mem_Icc {l u : ℝ} (hl : l ∈ ρ.expFamilyMeans T)
+    (hu : u ∈ ρ.expFamilyMeans T) (hq : q ∈ Icc l u) (x : ℝ) :
+    ρ.expFamilyRate T x q ≤ ρ.expFamilyRate T x l + ρ.expFamilyRate T x u := by
+  have hq' := Icc_subset_expFamilyMeans hl hu hq
+  rcases le_total x q with hxq | hqx
+  · exact (monotoneOn_expFamilyRate_right x ⟨hq', hxq⟩ ⟨hu, hxq.trans hq.2⟩ hq.2).trans le_add_self
+  · exact (antitoneOn_expFamilyRate_right x ⟨hl, hq.1.trans hqx⟩ ⟨hq', hqx⟩ hq.1).trans le_self_add
+
+/-- **Comparison of the extended divergences to two means.** For means `μ` and `q` of the family
+there is a constant `C` with `dbar(x, q) ≤ C dbar(x, μ) + C` at every level `x`. -/
+theorem exists_forall_expFamilyRate_le_mul_add (hμ : μ ∈ ρ.expFamilyMeans T)
+    (hq : q ∈ ρ.expFamilyMeans T) :
+    ∃ C : ℝ≥0, ∀ x, ρ.expFamilyRate T x q ≤ C * ρ.expFamilyRate T x μ + C := by
+  -- a natural parameter `θ` a little beyond `η(μ)`, on the other side of `η(q)`
+  set D := ρ.natParam T q - ρ.natParam T μ
+  obtain ⟨s, hs_mem, hs⟩ : ∃ s : ℝ, ρ.natParam T μ - s * D ∈ integrableExpSet T ρ ∧ 0 < s := by
+    have h_tendsto : Tendsto (fun s : ℝ ↦ ρ.natParam T μ - s * D) (𝓝 0) (𝓝 (ρ.natParam T μ)) :=
+      Continuous.tendsto' (by fun_prop) _ _ (by simp)
+    exact (((h_tendsto.eventually (mem_interior_iff_mem_nhds.1
+      (natParam_mem_interior_integrableExpSet hμ))).filter_mono nhdsWithin_le_nhds).and
+        (self_mem_nhdsWithin (s := Ioi 0))).exists
+  set θ := ρ.natParam T μ - s * D
+  set c := cgf T ρ θ - cgf T ρ (ρ.natParam T μ)
+  set b := ρ.expFamilyDiv T μ q + μ * D + c / s
+  refine ⟨(max (1 + 1 / s) b).toNNReal, fun x ↦ ?_⟩
+  rw [ENNReal.ofNNReal_toNNReal]
+  by_cases hx : ρ.expFamilyRate T x μ = ∞
+  · have hC : ENNReal.ofReal (max (1 + 1 / s) b) ≠ 0 :=
+      (ENNReal.ofReal_pos.2 (lt_max_of_lt_left (by positivity))).ne'
+    simp only [hx, ENNReal.mul_top hC, _root_.top_add, le_top]
+  set r := (ρ.expFamilyRate T x μ).toReal with hr
+  have hr0 : 0 ≤ r := ENNReal.toReal_nonneg
+  -- the term at `θ` of the supremum defining `dbar(x, μ)` bounds `-x (η(q) - η(μ))`
+  have hθ : -(s * D * x) - c ≤ r := by
+    refine (ENNReal.ofReal_le_iff_le_toReal hx).1 ?_
+    rw [expFamilyRate_eq_iSup hμ]
+    refine le_trans (le_of_eq ?_) (le_iSup₂ (f := fun θ (_ : θ ∈ integrableExpSet T ρ) ↦
+      ENNReal.ofReal ((θ - ρ.natParam T μ) * x - cgf T ρ θ + cgf T ρ (ρ.natParam T μ))) θ hs_mem)
+    congr 1
+    simp only [θ, c]
+    ring
+  have h_le : r + (ρ.expFamilyDiv T μ q + (μ - x) * D) ≤ (1 + 1 / s) * r + b := by
+    have : -(D * x) ≤ (r + c) / s := by rw [le_div_iff₀ hs]; linarith
+    simp only [b]
+    linarith [add_div r c s, one_div_mul_eq_div s r]
+  rw [expFamilyRate_eq_ofReal_toReal_add hμ hq hx, ← hr, ← ENNReal.ofReal_toReal hx, ← hr]
+  refine (ENNReal.ofReal_le_ofReal h_le).trans (ENNReal.ofReal_add_le.trans ?_)
+  rw [ENNReal.ofReal_mul (by positivity)]
+  gcongr
+  exacts [le_max_left _ _, le_max_right _ _]
 
 /-- For a mean `μ`, the extended divergence `dbar(·, μ)` is monotone on the levels above `μ`. -/
 theorem monotoneOn_expFamilyRate_left (hμ : μ ∈ ρ.expFamilyMeans T) :

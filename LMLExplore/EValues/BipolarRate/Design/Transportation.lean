@@ -37,7 +37,7 @@ infinite one the bound by `designGrowth μ Λ` can be strictly smaller [EVR26, N
 ## Main statements
 
 * `Bandits.ArrayModel.eintegral_log_le_iInf_sum_mul_klDiv`: the bound in the array model, for a
-  stopping time that may use the seeds (`Bandits.ArrayModel.IsStoppedVar`).
+  stopping time that may use the seeds, a stopping time of `Bandits.ArrayModel.runFiltration`.
 * `Learning.IsAlgEnvSeq.eintegral_log_le_iInf_sum_mul_klDiv`: the bound for any
   algorithm–environment sequence of a bandit, at the hitting time of a stopping rule, for an
   e-variable that is a function of the stopped history.
@@ -79,9 +79,9 @@ variable {α 𝓧 : Type*} [DecidableEq α] [Nonempty α] {mα : MeasurableSpace
 
 /-- **The transportation lemma for e-variables** [DS26, Corollary 6.6], in the array model.
 Let `alg` be an algorithm on finitely many sources, `κ` an instance and `Λ` a set of instances.
-Let `τ` be a stopping time of the run and `Y` a variable known at that time
-(`IsStoppedVar alg τ Y`) which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every
-`ν ∈ Λ`. If `τ` has a finite mean under `κ`, then
+Let `τ` be a stopping time of the filtration of the run and `Y` a variable known at that time
+which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1` for every `ν ∈ Λ`. If `τ` has a finite
+mean under `κ`, then
 `𝔼_κ[log Y] ≤ ⨅ ν ∈ Λ, ∑ a, 𝔼_κ[N_a τ] * klDiv (κ a) (ν a)`, where `N_a τ` is the number of
 observations of the source `a` by the time `τ`, with `0 * ⊤ = 0`.
 
@@ -89,13 +89,13 @@ The expected logarithm is Statlib's extended integral. The bound
 `Bandits.ArrayModel.eintegral_log_le_designGrowth` by the growth of the designs is sharper. -/
 theorem eintegral_log_le_iInf_sum_mul_klDiv [Fintype α] (κ : Kernel α 𝓧) [IsMarkovKernel κ]
     {Λ : Set (Kernel α 𝓧)} (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν)
-    (hτ : Measurable τ) (hY : Measurable Y) (hτY : IsStoppedVar alg τ Y)
+    (hτ : IsStoppingTime (runFiltration alg) τ) (hY : Measurable[hτ.measurableSpace] Y)
     (hYΛ : ∀ ν ∈ Λ, ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂arrayMeasure ν ≤ 1)
     (hτκ : ∫⁻ ω, ENat.toENNReal (τ ω) ∂arrayMeasure κ ≠ ⊤) :
     ∫ᵉ ω, ENNReal.log (Y ω) ∂arrayMeasure κ ≤
       ((⨅ ν ∈ Λ, ∑ a, (∫⁻ ω, (pullCount (action alg) a (τ ω).untopA ω : ℝ≥0∞)
         ∂arrayMeasure κ) * klDiv (κ a) (ν a) : ℝ≥0∞) : EReal) :=
-  (eintegral_log_le_designGrowth κ hΛ hτ hY hτY hYΛ hτκ).trans
+  (eintegral_log_le_designGrowth κ hΛ hτ hY hYΛ hτκ).trans
     ((designGrowth_toNNReal_le_iInf_sum_mul_klDiv
       (Kernel.isProbabilityMeasure_of_mem_image hΛ) _).trans_eq (by rw [iInf_image]))
 

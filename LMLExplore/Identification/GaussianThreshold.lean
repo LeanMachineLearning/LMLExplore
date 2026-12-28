@@ -16,7 +16,7 @@ public import LMLExplore.Identification.TrackAndStop
 Let the arms of the models of an identification task be Gaussian with a common known variance
 `σ2 ≠ 0`, the arm `a` of the vector of means `μ` having law `𝒩(μ a, σ2)`. After `n` rounds with
 pull counts `N_a` and empirical means `μ̂_a`, the plug-in statistic of the empirical means, the
-statistic of the GLR stopping rule of `Identification/TrackAndStop.lean`, against a model `λ` is
+statistic of the plug-in GLRT of `Identification/GLR.lean`, against a model `λ` is
 `∑ a, N_a KL(𝒩(μ̂_a, σ2), 𝒩(λ_a, σ2)) = ∑ a, N_a (μ̂_a - λ_a)² / (2 σ2)`. Gaussian arms are the
 members of the exponential family of `𝒩(0, σ2)` with the identity statistic, whose means are all
 the reals, so this statistic is the generalized likelihood ratio evidence of that family, and the
@@ -114,9 +114,8 @@ private lemma mgfDominatedOn_gaussianBandit {α ℐ : Type*} {mα : MeasurableSp
     [MeasurableSingletonClass α] {task : IdentTask α (α → ℝ) ℐ ℝ} {σ2 : ℝ≥0}
     (hνt : task.ν = (Bandits.gaussianBandit · σ2)) (hσ2 : σ2 ≠ 0) (θ : α → ℝ) (a : α) :
     MGFDominatedOn id (task.ν θ a) id
-      ((gaussianReal 0 σ2).expFamily id ((gaussianReal 0 σ2).natParam id (θ a))) Set.univ := by
-  rw [hνt, expFamily_natParam_gaussianReal 0 hσ2, Bandits.gaussianBandit_apply]
-  exact (IdentDistrib.refl aemeasurable_id).mgfDominatedOn
+      ((gaussianReal 0 σ2).expFamily id ((gaussianReal 0 σ2).natParam id (θ a))) Set.univ :=
+  hνt ▸ Bandits.mgfDominatedOn_gaussianBandit hσ2 θ a
 
 /-- For Gaussian arms with a common variance `σ2 ≠ 0`, the relative entropy between the arms `a`
 of two models is at most (in fact equal to) the extended divergence of the exponential family of

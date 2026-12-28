@@ -18,11 +18,13 @@ public import LMLExplore.SequentialLearning.SumRewards
 Let the rewards of arm `a` of a stochastic environment `Environment.bandit ν` be dominated on
 `Set.univ` by the member of mean `μ` of the exponential family of a measure `ρ` and a statistic `T`,
 with divergence `d` in the mean parametrization. This file bounds the deviations of the empirical
-mean of `a`: first for the first `s` rewards in the reward stream model `streamMeasure ν`, by the
-Cramér–Chernoff bounds of `ExponentialFamily/Chernoff.lean`, then in a run of any algorithm, at all
-rounds simultaneously, through the transfer of `SequentialLearning/SumRewards.lean`. Nothing here
-depends on how the algorithm chooses its actions, so the bounds apply to the sampling rules of
-identification algorithms as well as to the policies of regret minimization.
+mean of `a`, or more generally of the empirical mean of a statistic `g` of the observations of `a`,
+when it is dominated in this way: first for the first `s` observations in the reward stream model
+`streamMeasure ν`, by the Cramér–Chernoff bounds of `ExponentialFamily/Chernoff.lean`, then in a run
+of any algorithm, at all rounds simultaneously, through the transfer of
+`SequentialLearning/SumRewards.lean`. Nothing here depends on how the algorithm chooses its actions,
+so the bounds apply to the sampling rules of identification algorithms as well as to the policies of
+regret minimization.
 
 For several arms at once, if the rewards of each arm `a` are dominated by the member of mean `μ_a`
 of an exponential family `(ρ_a, T_a)`, the rate function of the arm is at least the extended
@@ -44,10 +46,11 @@ The peeled bound is adapted from the formalization in the Garivier2016Optimal pr
 ## Main statements
 
 * `streamMeasure_sum_ge_le_exp_expFamilyDiv`, `streamMeasure_sum_le_le_exp_expFamilyDiv`: the
-  Cramér–Chernoff bounds for the first `s` rewards of an arm in the reward stream model.
+  Cramér–Chernoff bounds for the sum of a statistic `g` over the first `s` observations of an arm
+  in the reward stream model.
 * `measure_exists_le_pullCount_and_empMean_notMem_Ioo_le`: in a run of any algorithm, the
-  probability that, at some round, arm `a` has at least `m` pulls and an empirical mean outside
-  `(l, u)` is at most
+  probability that, at some round, arm `a` has at least `m` pulls and an empirical mean of `g`
+  outside `(l, u)` is at most
   `exp (-m d(u, μ)) / (1 - exp (-d(u, μ))) + exp (-m d(l, μ)) / (1 - exp (-d(l, μ)))`.
 * `LMLExplore.measure_exists_card_mul_log_add_le_sum_pullCount_mul_expFamilyRate_le`: in a run of
   any algorithm, `P(∃ t, #S log (2 t (t + 1)) + x ≤ ∑ a ∈ S, N_a(t) dbar_a(μ̂_a(t), μ_a))` is at
@@ -93,37 +96,41 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
 
 section ExpFamilyStream
 
-variable {α 𝓧 : Type*} [MeasurableSpace α] {m𝓧 : MeasurableSpace 𝓧} {ν : Kernel α ℝ}
-  [IsMarkovKernel ν] {ρ : Measure 𝓧} {T : 𝓧 → ℝ} {a : α} {μ x : ℝ}
+variable {α 𝓧 𝓨 : Type*} [MeasurableSpace α] {m𝓧 : MeasurableSpace 𝓧} {m𝓨 : MeasurableSpace 𝓨}
+  {ν : Kernel α 𝓨} [IsMarkovKernel ν] {g : 𝓨 → ℝ} {ρ : Measure 𝓧} {T : 𝓧 → ℝ} {a : α} {μ x : ℝ}
 
-/-- **Cramér–Chernoff bound in the reward stream, upper tail.** If the rewards of arm `a` are
-dominated on `Set.Ici 0` by the member of mean `μ` of the exponential family of `ρ` and `T`, then
-for a mean `x ≥ μ` of the family, the sum of the first `s` rewards of `a` in the reward stream
-model is at least `s x` with probability at most `exp (-(s d(x, μ)))`. -/
-theorem streamMeasure_sum_ge_le_exp_expFamilyDiv
-    (hν : MGFDominatedOn id (ν a) T (ρ.expFamily T (ρ.natParam T μ)) (Set.Ici 0))
+/-- **Cramér–Chernoff bound in the reward stream, upper tail.** If the statistic `g` of an
+observation of arm `a` is dominated on `Set.Ici 0` by the member of mean `μ` of the exponential
+family of `ρ` and `T`, then for a mean `x ≥ μ` of the family, the sum of `g` over the first `s`
+observations of `a` in the reward stream model is at least `s x` with probability at most
+`exp (-(s d(x, μ)))`. For real rewards, the case `g = id` is a bound on the sum of the rewards. -/
+theorem streamMeasure_sum_ge_le_exp_expFamilyDiv (hg : Measurable g)
+    (hν : MGFDominatedOn g (ν a) T (ρ.expFamily T (ρ.natParam T μ)) (Set.Ici 0))
     (hμ : μ ∈ ρ.expFamilyMeans T) (hx : x ∈ ρ.expFamilyMeans T) (hμx : μ ≤ x) (s : ℕ) :
-    streamMeasure ν {ω | s * x ≤ ∑ i ∈ range s, ω i a} ≤
+    streamMeasure ν {ω | s * x ≤ ∑ i ∈ range s, g (ω i a)} ≤
       ENNReal.ofReal (exp (-(s * ρ.expFamilyDiv T x μ))) := by
-  have h := (iIndepFun_eval_streamMeasure'' ν a).measureReal_sum_ge_le_exp_expFamilyDiv
-    (s := range s)
-    (fun i _ ↦ (identDistrib_eval_eval_id_streamMeasure ν i a).mgfDominatedOn.trans hν) hμ hx hμx
+  have h := ((iIndepFun_eval_streamMeasure'' ν a).comp (fun _ ↦ g)
+    fun _ ↦ hg).measureReal_sum_ge_le_exp_expFamilyDiv (s := range s)
+    (fun i _ ↦
+      ((identDistrib_eval_eval_id_streamMeasure ν i a).comp hg).mgfDominatedOn.trans hν) hμ hx hμx
   rw [card_range] at h
   rw [← ofReal_measureReal]
   exact ENNReal.ofReal_le_ofReal h
 
-/-- **Cramér–Chernoff bound in the reward stream, lower tail.** If the rewards of arm `a` are
-dominated on `Set.Iic 0` by the member of mean `μ` of the exponential family of `ρ` and `T`, then
-for a mean `x ≤ μ` of the family, the sum of the first `s` rewards of `a` in the reward stream
-model is at most `s x` with probability at most `exp (-(s d(x, μ)))`. -/
-theorem streamMeasure_sum_le_le_exp_expFamilyDiv
-    (hν : MGFDominatedOn id (ν a) T (ρ.expFamily T (ρ.natParam T μ)) (Set.Iic 0))
+/-- **Cramér–Chernoff bound in the reward stream, lower tail.** If the statistic `g` of an
+observation of arm `a` is dominated on `Set.Iic 0` by the member of mean `μ` of the exponential
+family of `ρ` and `T`, then for a mean `x ≤ μ` of the family, the sum of `g` over the first `s`
+observations of `a` in the reward stream model is at most `s x` with probability at most
+`exp (-(s d(x, μ)))`. -/
+theorem streamMeasure_sum_le_le_exp_expFamilyDiv (hg : Measurable g)
+    (hν : MGFDominatedOn g (ν a) T (ρ.expFamily T (ρ.natParam T μ)) (Set.Iic 0))
     (hμ : μ ∈ ρ.expFamilyMeans T) (hx : x ∈ ρ.expFamilyMeans T) (hxμ : x ≤ μ) (s : ℕ) :
-    streamMeasure ν {ω | ∑ i ∈ range s, ω i a ≤ s * x} ≤
+    streamMeasure ν {ω | ∑ i ∈ range s, g (ω i a) ≤ s * x} ≤
       ENNReal.ofReal (exp (-(s * ρ.expFamilyDiv T x μ))) := by
-  have h := (iIndepFun_eval_streamMeasure'' ν a).measureReal_sum_le_le_exp_expFamilyDiv
-    (s := range s)
-    (fun i _ ↦ (identDistrib_eval_eval_id_streamMeasure ν i a).mgfDominatedOn.trans hν) hμ hx hxμ
+  have h := ((iIndepFun_eval_streamMeasure'' ν a).comp (fun _ ↦ g)
+    fun _ ↦ hg).measureReal_sum_le_le_exp_expFamilyDiv (s := range s)
+    (fun i _ ↦
+      ((identDistrib_eval_eval_id_streamMeasure ν i a).comp hg).mgfDominatedOn.trans hν) hμ hx hxμ
   rw [card_range] at h
   rw [← ofReal_measureReal]
   exact ENNReal.ofReal_le_ofReal h
@@ -132,38 +139,49 @@ end ExpFamilyStream
 
 section ExpFamilyRuns
 
-variable {α 𝓧 : Type*} [DecidableEq α] [MeasurableSpace α] [Countable α]
-  [MeasurableSingletonClass α] {m𝓧 : MeasurableSpace 𝓧} {ν : Kernel α ℝ} [IsMarkovKernel ν]
-  {alg : Algorithm Unit α ℝ} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α}
-  {R : ℕ → Ω → ℝ} {ρ : Measure 𝓧} {T : 𝓧 → ℝ} {a : α} {μ l u : ℝ}
+variable {α 𝓧 𝓨 : Type*} [DecidableEq α] [MeasurableSpace α] [Countable α]
+  [MeasurableSingletonClass α] {m𝓧 : MeasurableSpace 𝓧} [MeasurableSpace 𝓨]
+  [StandardBorelSpace 𝓨] {ν : Kernel α 𝓨} [IsMarkovKernel ν] {alg : Algorithm Unit α 𝓨}
+  [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {R : ℕ → Ω → 𝓨} {g : 𝓨 → ℝ}
+  {ρ : Measure 𝓧} {T : 𝓧 → ℝ} {a : α} {μ l u : ℝ}
 
 /-- **Deviations of the empirical mean of an arm with at least `m` pulls.** In a run of any
-algorithm against the stochastic bandit `Environment.bandit ν`, let the rewards of arm `a` be
-dominated on `Set.univ` by the member of mean `μ` of the exponential family of `ρ` and `T`, with
-divergence `d`, and let `l < μ < u` be means of the family. The probability that, at some round, `a`
-has at least `m` pulls and an empirical mean outside `(l, u)` is at most
-`exp (-m d(u, μ)) / (1 - exp (-d(u, μ))) + exp (-m d(l, μ)) / (1 - exp (-d(l, μ)))`. -/
+algorithm against the stochastic bandit `Environment.bandit ν`, let the statistic `g` of an
+observation of arm `a` be dominated on `Set.univ` by the member of mean `μ` of the exponential
+family of `ρ` and `T`, with divergence `d`, and let `l < μ < u` be means of the family. The
+probability that, at some round, `a` has at least `m` pulls and an empirical mean of `g` outside
+`(l, u)` is at most
+`exp (-m d(u, μ)) / (1 - exp (-d(u, μ))) + exp (-m d(l, μ)) / (1 - exp (-d(l, μ)))`. For real
+rewards, the case `g = id` is a bound on the deviations of the empirical mean of the rewards. -/
 theorem measure_exists_le_pullCount_and_empMean_notMem_Ioo_le
-    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P)
-    (hν : MGFDominatedOn id (ν a) T (ρ.expFamily T (ρ.natParam T μ)) Set.univ)
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (hg : Measurable g)
+    (hν : MGFDominatedOn g (ν a) T (ρ.expFamily T (ρ.natParam T μ)) Set.univ)
     (hμ : μ ∈ ρ.expFamilyMeans T) (hl : l ∈ ρ.expFamilyMeans T) (hu : u ∈ ρ.expFamilyMeans T)
     (hlμ : l < μ) (hμu : μ < u) (m : ℕ) :
-    P {ω | ∃ t, m ≤ pullCount A a t ω ∧ empMean A R a t ω ∉ Set.Ioo l u} ≤
+    P {ω | ∃ t, m ≤ pullCount A a t ω ∧
+        empMean A (fun n ω ↦ g (R n ω)) a t ω ∉ Set.Ioo l u} ≤
       ENNReal.ofReal (exp (-(m * ρ.expFamilyDiv T u μ)) / (1 - exp (-ρ.expFamilyDiv T u μ)) +
         exp (-(m * ρ.expFamilyDiv T l μ)) / (1 - exp (-ρ.expFamilyDiv T l μ))) := by
   have hdu : 0 < ρ.expFamilyDiv T u μ := Measure.expFamilyDiv_pos hu hμ hμu.ne'
   have hdl : 0 < ρ.expFamilyDiv T l μ := Measure.expFamilyDiv_pos hl hμ hlμ.ne
-  calc P {ω | ∃ t, m ≤ pullCount A a t ω ∧ empMean A R a t ω ∉ Set.Ioo l u}
-  _ ≤ P {ω | ∃ t, m ≤ pullCount A a t ω ∧ (sumRewards A R a t ω ≤ pullCount A a t ω * l ∨
-      pullCount A a t ω * u ≤ sumRewards A R a t ω)} :=
-    measure_mono fun ω ⟨t, hm, ht⟩ ↦
+  -- the sum of `g` over the observations of `a` is the sum of its rewards `g (R n)`
+  have h_sum (t : ℕ) (ω : Ω) :
+      ∑ i, g (armObs A R a t ω i) = sumRewards A (fun n ω ↦ g (R n ω)) a t ω := by
+    simp only [← sum_armObs, armObs_def]
+  calc P {ω | ∃ t, m ≤ pullCount A a t ω ∧ empMean A (fun n ω ↦ g (R n ω)) a t ω ∉ Set.Ioo l u}
+  _ ≤ P {ω | ∃ t, m ≤ pullCount A a t ω ∧ (∑ i, g (armObs A R a t ω i) ≤ pullCount A a t ω * l ∨
+      pullCount A a t ω * u ≤ ∑ i, g (armObs A R a t ω i))} := by
+    simp only [h_sum]
+    exact measure_mono fun ω ⟨t, hm, ht⟩ ↦
       ⟨t, hm, sumRewards_le_mul_or_mul_le_sumRewards_of_empMean_notMem_Ioo ht⟩
   _ ≤ streamMeasure ν {ω | ∃ s : ℕ, m ≤ s ∧
-      (∑ i ∈ range s, ω i a ≤ s * l ∨ s * u ≤ ∑ i ∈ range s, ω i a)} :=
-    measure_exists_pullCount_sumRewards_le h a fun s y ↦ m ≤ s ∧ (y ≤ s * l ∨ s * u ≤ y)
+      (∑ i ∈ range s, g (ω i a) ≤ s * l ∨ s * u ≤ ∑ i ∈ range s, g (ω i a))} := by
+    simp only [Finset.sum_range]
+    exact measure_exists_pullCount_armObs_le h a fun s y ↦
+      m ≤ s ∧ (∑ i, g (y i) ≤ s * l ∨ s * u ≤ ∑ i, g (y i))
   -- A union bound over the numbers of pulls `s = k + m`, and the Cramér–Chernoff bounds.
-  _ ≤ ∑' k : ℕ, streamMeasure ν ({ω | ∑ i ∈ range (k + m), ω i a ≤ (k + m : ℕ) * l} ∪
-      {ω | (k + m : ℕ) * u ≤ ∑ i ∈ range (k + m), ω i a}) := by
+  _ ≤ ∑' k : ℕ, streamMeasure ν ({ω | ∑ i ∈ range (k + m), g (ω i a) ≤ (k + m : ℕ) * l} ∪
+      {ω | (k + m : ℕ) * u ≤ ∑ i ∈ range (k + m), g (ω i a)}) := by
     refine le_trans (measure_mono fun ω hω ↦ ?_) (measure_iUnion_le _)
     obtain ⟨s, hms, hs⟩ := hω
     refine Set.mem_iUnion.2 ⟨s - m, ?_⟩
@@ -171,9 +189,9 @@ theorem measure_exists_le_pullCount_and_empMean_notMem_Ioo_le
   _ ≤ ∑' k : ℕ, (ENNReal.ofReal (exp (-((k + m : ℕ) * ρ.expFamilyDiv T u μ))) +
       ENNReal.ofReal (exp (-((k + m : ℕ) * ρ.expFamilyDiv T l μ)))) := by
     refine tsum_le_tsum fun k ↦ (measure_union_le _ _).trans ?_
-    have h_lower := streamMeasure_sum_le_le_exp_expFamilyDiv (hν.mono (Set.subset_univ _)) hμ hl
+    have h_lower := streamMeasure_sum_le_le_exp_expFamilyDiv hg (hν.mono (Set.subset_univ _)) hμ hl
       hlμ.le (k + m)
-    have h_upper := streamMeasure_sum_ge_le_exp_expFamilyDiv (hν.mono (Set.subset_univ _)) hμ hu
+    have h_upper := streamMeasure_sum_ge_le_exp_expFamilyDiv hg (hν.mono (Set.subset_univ _)) hμ hu
       hμu.le (k + m)
     exact (add_le_add h_lower h_upper).trans_eq (add_comm _ _)
   _ = _ := by

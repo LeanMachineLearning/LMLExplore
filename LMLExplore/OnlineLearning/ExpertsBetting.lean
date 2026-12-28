@@ -122,13 +122,8 @@ instance isProbabilityMeasure_bettingMixture [IsProbabilityMeasure μ] (x : Θ �
   · rw [bettingMixture_of_integral_eq_zero h]
     infer_instance
   rw [bettingMixture_of_integral_ne_zero h]
-  have hZ : 0 < ∫ θ, max (x θ) 0 ∂μ :=
-    (integral_nonneg fun θ ↦ le_max_right (x θ) 0).lt_of_ne' h
-  constructor
-  rw [withDensity_apply_univ,
-    ← ofReal_integral_eq_lintegral_ofReal ((Integrable.of_integral_ne_zero h).div_const _)
-      (Filter.Eventually.of_forall fun θ ↦ div_nonneg (le_max_right (x θ) 0) hZ.le),
-    integral_div, div_self h, ENNReal.ofReal_one]
+  exact isProbabilityMeasure_withDensity_ofReal_div_integral
+    (ae_of_all _ fun θ ↦ le_max_right (x θ) 0) h
 
 /-- **The loss of the prediction**: `(∫ max x 0 dμ) * ∫ g d(bettingMixture μ x)` is the integral
 `∫ max x 0 * g dμ` of the losses weighted by the positive parts of the bets, for bets with
@@ -136,21 +131,12 @@ integrable positive parts and every function `g`. -/
 lemma integral_mul_integral_bettingMixture {x : Θ → ℝ}
     (hx : Integrable (fun θ ↦ max (x θ) 0) μ) (g : Θ → ℝ) :
     (∫ θ, max (x θ) 0 ∂μ) * ∫ θ, g θ ∂bettingMixture μ x = ∫ θ, max (x θ) 0 * g θ ∂μ := by
+  have key := integral_smul_integral_withDensity_ofReal_div_integral
+    (ae_of_all _ fun θ ↦ le_max_right (x θ) 0) hx g
+  simp only [smul_eq_mul] at key
   by_cases h : ∫ θ, max (x θ) 0 ∂μ = 0
-  · rw [h, zero_mul]
-    have h0 : (fun θ ↦ max (x θ) 0) =ᵐ[μ] 0 :=
-      (integral_eq_zero_iff_of_nonneg (fun θ ↦ le_max_right (x θ) 0) hx).1 h
-    rw [integral_congr_ae (g := fun _ ↦ (0 : ℝ)) (h0.mono fun θ hθ ↦ by simp [hθ]),
-      integral_zero]
-  have hZ : 0 < ∫ θ, max (x θ) 0 ∂μ :=
-    (integral_nonneg fun θ ↦ le_max_right (x θ) 0).lt_of_ne' h
-  rw [bettingMixture_of_integral_ne_zero h, integral_withDensity_eq_integral_toReal_smul₀
-    (hx.aemeasurable.div_const _).ennreal_ofReal
-    (Filter.Eventually.of_forall fun θ ↦ ENNReal.ofReal_lt_top), ← integral_const_mul]
-  refine integral_congr_ae (Filter.Eventually.of_forall fun θ ↦ ?_)
-  simp only [smul_eq_mul]
-  rw [ENNReal.toReal_ofReal (div_nonneg (le_max_right (x θ) 0) hZ.le)]
-  field_simp
+  · rw [← key, h, zero_mul, zero_mul]
+  · rw [bettingMixture_of_integral_ne_zero h, key]
 
 end Mixture
 

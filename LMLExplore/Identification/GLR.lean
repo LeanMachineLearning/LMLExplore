@@ -8,10 +8,13 @@ module
 public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import LMLExplore.Analysis.SpecialFunctions.Log.SqrtMulLog
 public import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
+public import LMLExplore.Basic.ENNReal.Inv
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.SequentialLearning.CalibrationExp
+public import LMLExplore.SequentialLearning.FiniteActions
+public import LMLExplore.Topology.Semicontinuity.Compact
 public import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
 /-!
@@ -52,12 +55,26 @@ probability is a union bound over the `K - 1` pairs of the best arm with another
 The sample complexity of the GLRT reduces to the growth of the GLR statistic along the run. If on
 an event `E T` the statistic after `T` rounds exceeds the threshold, then `τ ≤ T` on `E T`, and
 `𝔼[τ] ≤ T₀ + ∑_{T ≥ T₀} P((E T)ᶜ)`. If the statistic grows linearly, at least `κ T` on `E T`, and
-the thresholds are at most `log (1 / δ) + o(T)` whatever the history, then the threshold is
-crossed on `E T` as soon as `T ≥ log (1 / δ) / η` for any `η < κ`, hence `𝔼[τ_δ] ≤ c log (1 / δ)`
+the thresholds are *asymptotically tight* on the histories of `E T`, that is, at most
+`(1 + ε) log (1 / δ) + ε T` for every `ε > 0`, small `δ` and `T ≥ ε log (1 / δ)`, then the threshold
+is crossed on `E T` as soon as `T ≥ log (1 / δ) / η` for any `η < κ`, hence `𝔼[τ_δ] ≤ c log (1 / δ)`
 for small `δ` and every `c > 1 / κ` when `∑ T, P((E T)ᶜ) < ∞`. Each sampling rule then only has
 to prove the linear growth of the statistic, typically from the convergence of its empirical
 proportions of pulls to an optimal allocation, with `κ` close to the inverse of the characteristic
 time.
+
+For an estimator `est` of the model, with `θ̂ = est n h` and the pull counts `N_a`, the *plug-in
+statistic* is `Z n h λ = ∑ a, N_a KL(ν_a(θ̂), ν_a(λ))`. Its GLR statistic is the transportation cost
+of the estimated model with the pull counts as allocation,
+`GLR_n(h, ¬i) = D(θ̂, N, ¬i) = n D(θ̂, N / n, ¬i)`. If `(θ', w) ↦ D(θ', w, ¬i)` is lower
+semicontinuous at `(θ, w)` for every `w` in a compact set `W` of allocations, it is at least `κ T`
+after `T` rounds, for any `κ < inf_{w ∈ W} D(θ, w, ¬i)`, as soon as `θ̂_T` is close to `θ` and
+`N(T) / T` is close to `W`. If, for all neighbourhoods of `θ` and of `W`, the estimates and the
+proportions of pulls are in them on events whose complements have probabilities with a finite sum
+over `T`, then `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every
+`c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹` [GK16, proof of Theorem 14]. This holds for every task, every
+estimator and every sampling rule, which enters only through the convergence of its allocations on
+these events.
 
 ## Main definitions
 
@@ -66,9 +83,15 @@ time.
 * `IdentTask.glrt task Z alg β rec hrec hstop`: the identification algorithm with sampling rule
   `alg` that stops after `n` rounds with history `h` if `β n h < task.glr Z n h (rec n h)` and then
   answers `rec n h`.
+* `IdentTask.plugInCost task est n h λ`: the plug-in statistic `∑ a, N_a KL(ν_a(θ̂), ν_a(λ))` of
+  the estimator `est` for the history `h` of the first `n` rounds against the model `λ`, the
+  transportation cost from the estimated model `θ̂ = est n h` with the pull counts `N` as
+  allocation.
 * `coverGlrt alg A Z β rec hrec hstop`: the GLRT with pieces `A i j`, statistics `Z i j` and
   thresholds `β i j`, which stops after `n` rounds with history `h` if for every piece `j` of the
   recommended answer `i = rec n h`, `β i j n h < inf_{λ ∈ A i j} Z i j n h λ`, and then answers `i`.
+* `IsAsymptoticallyTightOn β H`: the family of thresholds `β δ n h` is asymptotically tight on the
+  sets `H n` of histories of `n` rounds.
 * `unionBoundThreshold K x n`: the threshold `K log (2 n (n + 1)) + x` after `n` rounds, for `K`
   arms and the level `x` [LS, Lemma 33.7], which does not read the history; the GLRT uses it as
   `fun n _ ↦ unionBoundThreshold K x n`.
@@ -112,12 +135,24 @@ time.
   [DKM19, Lemmas 1–2]: the non-asymptotic sample complexity when these rounds satisfy the stopping
   inequality `T - C √(T log T) ≤ x`, with `B = x + C √(x log x) / (1 - κ)` for
   `κ = C (1 + log x) / (2 √(x log x)) < 1`.
-* `IdentTask.eventually_expectedStoppingTime_glrt_le`: if the GLR statistic of the recommended
-  answer is at least `κ T` after `T` rounds on events `E T` with `∑ T, P((E T)ᶜ) < ∞`, and the
-  thresholds are at most `log (1 / δ) + f T` on every history, with `f T = o(T)` from above,
-  then `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every `c > 1 / κ`.
-* `IdentTask.eventually_expectedStoppingTime_glrt_le_of_isBigO`: the same conclusion for
-  thresholds at most `log (r T / δ)` on every history, with `r T = O(T ^ p)`.
+* `isAsymptoticallyTightOn_of_le_add`: the asymptotically tight families of
+  [JDK23, Definition 8] are asymptotically tight on all histories.
+  `isAsymptoticallyTightOn_univ_of_le_log_add` and `isAsymptoticallyTightOn_univ_of_le_log_div`:
+  so are thresholds at most `log (1 / δ) + f n` with `f n = o(n)` from above, and at most
+  `log (r n / δ)` with `r n = O(n ^ p)`.
+* `IdentTask.eventually_expectedStoppingTime_glrt_le`: if, on events `E T` with
+  `∑ T, P((E T)ᶜ) < ∞`, the GLR statistic of the recommended answer is at least `κ T` after `T`
+  rounds and the history is in a set on which the thresholds are asymptotically tight, then
+  `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every `c > 1 / κ`.
+* `IdentTask.glr_plugInCost`, `IdentTask.glr_plugInCost_eq_mul`: the GLR statistic of the plug-in
+  statistic is `D(θ̂, N, ¬i) = n D(θ̂, N / n, ¬i)`.
+* `IdentTask.exists_mem_nhds_mul_le_glr_plugInCost`: the GLR statistic of the plug-in statistic
+  after `n` rounds is at least `κ n` when the estimate is close to `θ` and the proportions of pulls
+  are close to `W`, for every `κ` below `D(θ, w, ¬i)` at all `w ∈ W`.
+* `IdentTask.eventually_expectedStoppingTime_glrt_plugInCost_le`: **asymptotic sample complexity
+  of the plug-in GLRT** [GK16, proof of Theorem 14], for every task, estimator and sampling rule
+  whose allocations converge to `W` on good events: `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough
+  `δ`, for every `c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`, for asymptotically tight thresholds.
 * `div_pow_mul_exp_sub_unionBoundLevel_le`: `f(x_δ) ≤ δ` for the tail bound
   `f(x) = (x / K) ^ K exp (K - x)` of the time-uniform deviation inequality of
   `SequentialLearning/SubGaussianDeviation.lean`, which makes the thresholds `β_{x_δ}` `δ`-correct
@@ -130,7 +165,7 @@ time.
 * `antitoneOn_unionBoundLevel`: the level `x_δ` decreases with `δ ∈ (0, 1]`.
 * `eventually_unionBoundThreshold_rpow_inv_le`: for `s > 1` and small `δ`, the thresholds
   `β_{x_{δ ^ (1 / s)}}` are at most `log ((2 n (n + 1)) ^ K / δ)`, a polynomial-rate threshold of
-  the form required by `IdentTask.eventually_expectedStoppingTime_glrt_le_of_isBigO`, whose rate
+  the form required by `isAsymptoticallyTightOn_univ_of_le_log_div`, whose rate
   `(2 n (n + 1)) ^ K` is `O(n ^ (2 K))` (`isBigO_two_mul_mul_add_one_pow`).
 * `eventually_unionBoundThreshold_unionBoundLevel_le_mul_sqrt`: the thresholds
   `β_{x_{(n + 1) ^ (-p)}}(n)` of the confidence levels `(n + 1) ^ (-p)` are `o(√n)`.
@@ -146,6 +181,8 @@ time.
   NeurIPS 2019, Theorem 10.
 * [DKM19] R. Degenne, W. M. Koolen and P. Ménard, *Non-asymptotic pure exploration by solving
   games*, NeurIPS 2019, Theorem 1 and Lemmas 1–2.
+* [JDK23] M. Jourdan, R. Degenne and E. Kaufmann, *Dealing with unknown variances in best-arm
+  identification*, ALT 2023, Definition 8 (numbering of arXiv:2210.00974).
 * [KK21] E. Kaufmann and W. M. Koolen, *Mixture martingales revisited with applications to
   sequential tests and confidence intervals*, JMLR 22 (2021), Proposition 15, whose thresholds
   depend on the pull counts.
@@ -517,6 +554,80 @@ open Filter Topology Real
 
 open scoped NNReal
 
+section AsymptoticallyTight
+
+variable {α 𝓨 : Type*} {β : ℝ → (n : ℕ) → Hist Unit α 𝓨 n → ℝ≥0∞}
+  {H H' : (n : ℕ) → Set (Hist Unit α 𝓨 n)}
+
+/-- A family of thresholds `β δ n h` is *asymptotically tight* on the sets `H n` of histories of `n`
+rounds if, for every `ε > 0` and all small enough `δ > 0`,
+`β δ n h ≤ (1 + ε) log (1 / δ) + ε n` for every `n ≥ ε log (1 / δ)` and every `h ∈ H n`.
+This contains the asymptotically tight families of [JDK23, Definition 8]
+(`isAsymptoticallyTightOn_of_le_add`). The thresholds are not constrained during the first
+`o(log (1 / δ))` rounds, nor on the histories that are not in `H n`, on which they may be
+infinite. -/
+def IsAsymptoticallyTightOn (β : ℝ → (n : ℕ) → Hist Unit α 𝓨 n → ℝ≥0∞)
+    (H : (n : ℕ) → Set (Hist Unit α 𝓨 n)) : Prop :=
+  ∀ ε > 0, ∀ᶠ δ in 𝓝[>] 0, ∀ n : ℕ, ε * log (1 / δ) ≤ n → ∀ h ∈ H n,
+    β δ n h ≤ ENNReal.ofReal ((1 + ε) * log (1 / δ) + ε * n)
+
+lemma isAsymptoticallyTightOn_iff :
+    IsAsymptoticallyTightOn β H ↔
+      ∀ ε > 0, ∀ᶠ δ in 𝓝[>] 0, ∀ n : ℕ, ε * log (1 / δ) ≤ n → ∀ h ∈ H n,
+        β δ n h ≤ ENNReal.ofReal ((1 + ε) * log (1 / δ) + ε * n) := Iff.rfl
+
+/-- Asymptotic tightness on sets of histories implies asymptotic tightness on smaller sets. -/
+lemma IsAsymptoticallyTightOn.mono (hβ : IsAsymptoticallyTightOn β H) (hH : ∀ n, H' n ⊆ H n) :
+    IsAsymptoticallyTightOn β H' :=
+  fun ε hε ↦ (hβ ε hε).mono fun _ h n hn _ hh ↦ h n hn _ (hH n hh)
+
+/-- **The asymptotically tight families of thresholds of [JDK23, Definition 8]**. If, for all small
+enough `δ`, the thresholds satisfy `β δ n h ≤ f δ + g n` for every `n ≥ N δ` and `h ∈ H n`, where
+`limsup_{δ → 0} f δ / log (1 / δ) ≤ 1`, `limsup_{δ → 0} N δ / log (1 / δ) ≤ 0` and
+`limsup_{n → ∞} g n / n ≤ 0`, then they are asymptotically tight on `H`. In [JDK23, Definition 8],
+`g n = C n ^ p` with `p < 1`, and `H n` is the set of all histories. -/
+lemma isAsymptoticallyTightOn_of_le_add {f N : ℝ → ℝ} {g : ℕ → ℝ}
+    (hf : ∀ ε > 0, ∀ᶠ δ in 𝓝[>] 0, f δ ≤ (1 + ε) * log (1 / δ))
+    (hN : ∀ ε > 0, ∀ᶠ δ in 𝓝[>] 0, N δ ≤ ε * log (1 / δ))
+    (hg : ∀ ε > 0, ∀ᶠ n : ℕ in atTop, g n ≤ ε * n)
+    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ n : ℕ, N δ ≤ n → ∀ h ∈ H n,
+      β δ n h ≤ ENNReal.ofReal (f δ + g n)) :
+    IsAsymptoticallyTightOn β H := by
+  intro ε hε
+  obtain ⟨n₀, hn₀⟩ := eventually_atTop.1 (hg ε hε)
+  filter_upwards [hf ε hε, hN ε hε, hβ,
+    (tendsto_log_one_div_nhdsGT_zero.const_mul_atTop hε).eventually_ge_atTop (n₀ : ℝ)]
+    with δ hfδ hNδ hβδ hδ n hn h hh
+  exact (hβδ n (hNδ.trans hn) h hh).trans
+    (ENNReal.ofReal_le_ofReal (add_le_add hfδ (hn₀ n (Nat.cast_le.1 (hδ.trans hn)))))
+
+/-- Thresholds with `β δ n h ≤ log (1 / δ) + f n` from a round `n₀` on, where `f n ≤ ε n` eventually
+for every `ε > 0`, are asymptotically tight on all histories. -/
+lemma isAsymptoticallyTightOn_univ_of_le_log_add {f : ℕ → ℝ}
+    (hf : ∀ ε > 0, ∀ᶠ n in atTop, f n ≤ ε * n) {n₀ : ℕ}
+    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, ∀ h, β δ n h ≤ ENNReal.ofReal (log (1 / δ) + f n)) :
+    IsAsymptoticallyTightOn β fun _ ↦ Set.univ := by
+  have hL := tendsto_log_one_div_nhdsGT_zero
+  refine isAsymptoticallyTightOn_of_le_add (f := fun δ ↦ log (1 / δ)) (N := fun _ ↦ n₀)
+    (fun ε hε ↦ ?_) (fun ε hε ↦ (hL.const_mul_atTop hε).eventually_ge_atTop _) hf ?_
+  · filter_upwards [hL.eventually_ge_atTop 0] with δ hδ
+    nlinarith
+  · exact hβ.mono fun δ hβδ n hn h _ ↦ hβδ n (Nat.cast_le.1 hn) h
+
+/-- The thresholds `log (r n / δ)` of [GK16, Theorem 14], with `r n = O(n ^ p)`, are asymptotically
+tight on all histories, as are thresholds that are at most `log (r n / δ)` from a round `n₀` on. -/
+lemma isAsymptoticallyTightOn_univ_of_le_log_div {r : ℕ → ℝ} {p : ℝ}
+    (hr : r =O[atTop] fun n ↦ (n : ℝ) ^ p) {n₀ : ℕ}
+    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, ∀ h, β δ n h ≤ ENNReal.ofReal (log (r n / δ))) :
+    IsAsymptoticallyTightOn β fun _ ↦ Set.univ := by
+  refine isAsymptoticallyTightOn_univ_of_le_log_add (f := fun n ↦ log (r n)) (n₀ := n₀)
+    (fun ε hε ↦ eventually_log_le_mul_of_isBigO hr hε) ?_
+  filter_upwards [hβ, Ioo_mem_nhdsGT one_pos] with δ hβδ hδ n hn h
+  exact (hβδ n hn h).trans
+    (ENNReal.ofReal_le_ofReal (log_div_le_log_one_div_add_log _ hδ.1 hδ.2.le))
+
+end AsymptoticallyTight
+
 namespace IdentTask
 
 variable {α Θ ℐ 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : MeasurableSpace 𝓨}
@@ -530,31 +641,33 @@ variable {α Θ ℐ 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : Measurable
   {E : ℕ → Set Ω} {κ c : ℝ≥0} {T₀ : ℕ}
 
 /-- **Asymptotic sample complexity of the GLRT** (the reduction in the proof of
-[GK16, Theorem 14]), for every sampling rule. Consider the GLRTs with thresholds
-`β δ T h ≤ log (1 / δ) + f T` for every history `h`, where `f T ≤ ε T` eventually for every
-`ε > 0`. Suppose that, along an algorithm-environment sequence of the sampling rule in `env`, the
-GLR statistic of the recommended answer after `T` rounds is at least `κ T` on an event `E T`, for
-every `T ≥ T₀`, and that `∑ T, P((E T)ᶜ) < ∞`. Then `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough
-`δ`, for every `c > 1 / κ`, that is, `limsup_{δ → 0} 𝔼[τ_δ] / log (1 / δ) ≤ 1 / κ`.
+[GK16, Theorem 14]), for every sampling rule. Consider the GLRTs with thresholds `β δ` that are
+asymptotically tight on sets `H n` of histories: for every `ε > 0` and all small enough `δ`,
+`β δ n h ≤ (1 + ε) log (1 / δ) + ε n` for `n ≥ ε log (1 / δ)` and `h ∈ H n`. Suppose that, along an
+algorithm-environment sequence of the sampling rule in `env`, on an event `E T`, the history of
+the first `T` rounds is in `H T` and the GLR statistic of the recommended answer after `T` rounds
+is at least `κ T`, for every `T ≥ T₀`, and that `∑ T, P((E T)ᶜ) < ∞`. Then
+`𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every `c > 1 / κ`, that is,
+`limsup_{δ → 0} 𝔼[τ_δ] / log (1 / δ) ≤ 1 / κ`.
 
 For an asymptotically optimal sampling rule, `κ` is any rate below the inverse `T*(θ)⁻¹` of the
 characteristic time. -/
 theorem eventually_expectedStoppingTime_glrt_le (hseq : IsAlgEnvSeq O X Y alg env P)
-    (hE_sum : ∑' T, P (E T)ᶜ ≠ ∞) (hκc : 1 < κ * c)
-    (hE : ∀ T ≥ T₀, ∀ ω ∈ E T,
+    (hE_sum : ∑' T, P (E T)ᶜ ≠ ∞) (hκc : 1 < κ * c) {H : (n : ℕ) → Set (Hist Unit α 𝓨 n)}
+    (hE : ∀ T ≥ T₀, ∀ ω ∈ E T, history O X Y T ω ∈ H T ∧
       κ * T ≤ task.glr Z T (history O X Y T ω) (rec T (history O X Y T ω)))
-    {f : ℕ → ℝ} (hf : ∀ ε > 0, ∀ᶠ T in atTop, f T ≤ ε * T)
-    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ T ≥ T₀, ∀ h, β δ T h ≤ ENNReal.ofReal (log (1 / δ) + f T)) :
+    (hβ : IsAsymptoticallyTightOn β H) :
     ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.glrt Z alg (β δ) rec hrec (hstop δ)) env ≤
       c * ENNReal.ofReal (log (1 / δ)) := by
-  filter_upwards [hβ,
-    Real.eventually_exists_add_le_mul_and_forall_ofReal_add_lt_mul hκc hf T₀ hE_sum]
-    with δ hβδ ⟨N, hN₀, hNc, hN⟩
+  obtain ⟨ε, hε, h_cross⟩ :=
+    Real.exists_eventually_exists_add_le_mul_and_forall_ofReal_lt_mul hκc
+  filter_upwards [hβ ε hε, h_cross T₀ hE_sum] with δ hβδ ⟨N, hN₀, hNc, hN⟩
   -- From `N` rounds on, the stopping condition holds on `E T`, so `𝔼[τ_δ] ≤ N + ∑ T, P((E T)ᶜ)`.
   have h_stop : ∀ T ≥ N, ∀ ω ∈ E T,
       β δ T (history O X Y T ω) <
         task.glr Z T (history O X Y T ω) (rec T (history O X Y T ω)) := fun T hT ω hω ↦
-    ((hβδ T (hN₀.trans hT) _).trans_lt (hN T hT)).trans_le (hE T (hN₀.trans hT) ω hω)
+    have hET := hE T (hN₀.trans hT) ω hω
+    ((hβδ T (hN T hT).1 _ hET.1).trans_lt (hN T hT).2).trans_le hET.2
   calc expectedStoppingTime (task.glrt Z alg (β δ) rec hrec (hstop δ)) env
   _ ≤ N + ∑' T, P (E (T + N))ᶜ :=
     task.expectedStoppingTime_glrt_le_add_tsum Z alg (β δ) rec hrec (hstop δ) hseq h_stop
@@ -562,30 +675,136 @@ theorem eventually_expectedStoppingTime_glrt_le (hseq : IsAlgEnvSeq O X Y alg en
     (tsum_comp_le_tsum_of_injective (add_left_injective N) fun T ↦ P (E T)ᶜ) _
   _ ≤ c * ENNReal.ofReal (log (1 / δ)) := hNc
 
-/-- **Asymptotic sample complexity of the GLRT with thresholds `log (r T / δ)`**, for every
-sampling rule and the thresholds of [GK16, Theorem 14], `r T = O(T ^ p)`. Suppose that, along an
-algorithm-environment sequence of the sampling rule in `env`, the GLR statistic of the recommended
-answer after `T` rounds is at least `κ T` on an event `E T`, for every `T ≥ T₀`, and that
-`∑ T, P((E T)ᶜ) < ∞`. Then for thresholds `β δ T h ≤ log (r T / δ)` for every history `h`, with
-`r T = O(T ^ p)`,
-`𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every `c > 1 / κ`. -/
-theorem eventually_expectedStoppingTime_glrt_le_of_isBigO (hseq : IsAlgEnvSeq O X Y alg env P)
-    (hE_sum : ∑' T, P (E T)ᶜ ≠ ∞) (hκc : 1 < κ * c)
-    (hE : ∀ T ≥ T₀, ∀ ω ∈ E T,
-      κ * T ≤ task.glr Z T (history O X Y T ω) (rec T (history O X Y T ω)))
-    {r : ℕ → ℝ} {p : ℝ} (hr : r =O[atTop] fun T ↦ (T : ℝ) ^ p)
-    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ T ≥ T₀, ∀ h, β δ T h ≤ ENNReal.ofReal (log (r T / δ))) :
-    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.glrt Z alg (β δ) rec hrec (hstop δ)) env ≤
-      c * ENNReal.ofReal (log (1 / δ)) := by
-  refine task.eventually_expectedStoppingTime_glrt_le Z alg rec hrec hstop hseq hE_sum hκc hE
-    (f := fun T ↦ log (r T)) (fun ε hε ↦ eventually_log_le_mul_of_isBigO hr hε) ?_
-  filter_upwards [hβ, Ioo_mem_nhdsGT one_pos] with δ hβδ hδ T hT h
-  exact (hβδ T hT h).trans
-    (ENNReal.ofReal_le_ofReal (log_div_le_log_one_div_add_log _ hδ.1 hδ.2.le))
-
 end IdentTask
 
 end LMLExplore.Identification
+
+/-! ### The plug-in GLR statistic -/
+
+namespace LMLExplore.Identification.IdentTask
+
+open Filter Topology Real
+
+open scoped NNReal
+
+variable {α Θ ℐ 𝓨 : Type*} [Fintype α] [DecidableEq α] {mα : MeasurableSpace α}
+  {m𝓨 : MeasurableSpace 𝓨} (task : IdentTask α Θ ℐ 𝓨) (est : (n : ℕ) → Hist Unit α 𝓨 n → Θ)
+  {n : ℕ} {h : Hist Unit α 𝓨 n} {i : ℐ}
+
+/-- The *plug-in statistic* of the estimator `est`: the statistic `∑ a, N_a KL(ν_a(θ̂), ν_a(λ))` of
+the history `h` of the first `n` rounds against the model `λ`, with `N_a` the number of pulls of
+the arm `a` in `h` and `θ̂ = est n h` the estimate of the model from `h`. It is the transportation
+cost from the estimated model `θ̂` to `λ` with the pull counts as allocation. When the arm laws of
+the models are the members of exponential families with divergence `d`, indexed by their means,
+the estimate is the vector `μ̂` of empirical means, and `μ̂` and `λ` are vectors of means of the
+families, it is `∑ a, N_a d(μ̂_a, λ_a)`, the log-likelihood ratio of the maximum-likelihood model
+against `λ`. -/
+noncomputable def plugInCost (n : ℕ) (h : Hist Unit α 𝓨 n) (θ' : Θ) : ℝ≥0∞ :=
+  task.cost (fun a ↦ (pullCount' n h a : ℝ)) (est n h) θ'
+
+lemma plugInCost_def (n : ℕ) (h : Hist Unit α 𝓨 n) (θ' : Θ) :
+    task.plugInCost est n h θ' = task.cost (fun a ↦ (pullCount' n h a : ℝ)) (est n h) θ' :=
+  (rfl)
+
+/-- The GLR statistic of the plug-in statistic is the cost `D(θ̂, N, ¬i)` of the alternatives to
+`i` from the estimated model `θ̂ = est n h` with the pull counts `N` as allocation. -/
+lemma glr_plugInCost :
+    task.glr (task.plugInCost est) n h i =
+      task.altCost (est n h) (fun a ↦ (pullCount' n h a : ℝ)) i :=
+  task.glr_eq_altCost fun _ _ ↦ task.plugInCost_def est n h _
+
+/-- After `n ≠ 0` rounds, the GLR statistic of the plug-in statistic is `n D(θ̂, N / n, ¬i)`, with
+the estimated model `θ̂ = est n h` and the proportions of pulls `N / n` as allocation. -/
+lemma glr_plugInCost_eq_mul (hn : n ≠ 0) :
+    task.glr (task.plugInCost est) n h i =
+      n * task.altCost (est n h) (fun a ↦ (pullCount' n h a : ℝ) / n) i := by
+  have hn' : (n : ℝ≥0) ≠ 0 := Nat.cast_ne_zero.2 hn
+  have h_smul :
+      (fun a ↦ (pullCount' n h a : ℝ)) = (n : ℝ≥0) • fun a ↦ (pullCount' n h a : ℝ) / n := by
+    ext a
+    simp [NNReal.smul_def, field]
+  rw [glr_plugInCost, h_smul, task.altCost_smul hn', ENNReal.smul_def, smul_eq_mul,
+    ENNReal.coe_natCast]
+
+/-! ### Sample complexity of the plug-in GLRT -/
+
+section SampleComplexity
+
+open Metric
+
+variable [TopologicalSpace Θ] {θ : Θ} {W : Set (α → ℝ)} {κ : ℝ≥0} {rec : Θ → ℐ}
+
+/-- **Linear growth of the plug-in statistic near a model** [GK16, proof of Theorem 14]. Let `W`
+be a compact set of allocations such that `(θ', w) ↦ D(θ', w, ¬i)` is lower semicontinuous at
+`(θ, w)` on the allocations of the simplex for every `w ∈ W`, let `κ < D(θ, w, ¬i)` for every
+`w ∈ W`, and let the recommendation be `i` near `θ`. Then there are a neighbourhood `U` of `θ` and
+a neighbourhood `V` of `W` such that, after `n ≠ 0` rounds with history `h`, if the estimate
+`θ̂ = est n h` is in `U` and the proportions of pulls `N / n` are in `V`, then the GLR statistic of
+the recommendation `rec(θ̂)` is at least `κ n`. -/
+lemma exists_mem_nhds_mul_le_glr_plugInCost (hW : IsCompact W)
+    (h_lsc : ∀ w ∈ W, LowerSemicontinuousWithinAt
+      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, w))
+    (hκ : ∀ w ∈ W, (κ : ℝ≥0∞) < task.altCost θ w i) (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i) :
+    ∃ U ∈ 𝓝 θ, ∃ V ∈ 𝓝ˢ W, ∀ n ≠ 0, ∀ h : Hist Unit α 𝓨 n, est n h ∈ U →
+      (fun a ↦ (pullCount' n h a : ℝ) / n) ∈ V →
+        κ * n ≤ task.glr (task.plugInCost est) n h (rec (est n h)) := by
+  -- Near `θ`, on the allocations of a thickening of `W`, the cost of the alternatives exceeds `κ`.
+  obtain ⟨U, hU, η, hη, hUη⟩ := hW.exists_forall_mem_thickening_lt_of_lowerSemicontinuousWithinAt
+    h_lsc hκ
+  refine ⟨U ∩ {θ' | rec θ' = i}, inter_mem hU hrec_eq, thickening η W,
+    thickening_mem_nhdsSet W hη, fun n hn h hθ hV ↦ ?_⟩
+  rw [hθ.2, glr_plugInCost_eq_mul task est hn, mul_comm]
+  exact mul_le_mul_right (hUη _ hθ.1 _ (pullCount'_div_mem_simplex _ hn) hV).le _
+
+variable {mℐ : MeasurableSpace ℐ} (alg : Algorithm Unit α 𝓨)
+  {hrec : ∀ n, Measurable fun h : Hist Unit α 𝓨 n ↦ rec (est n h)}
+  {β : ℝ → (n : ℕ) → Hist Unit α 𝓨 n → ℝ≥0∞}
+  {hstop : ∀ δ n, MeasurableSet
+    {h | β δ n h < task.glr (task.plugInCost est) n h (rec (est n h))}}
+  {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+  {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨} {env : Environment Unit α 𝓨}
+
+/-- **Asymptotic sample complexity of the plug-in GLRT** [GK16, proof of Theorem 14], for every
+task, every topological space of models, every estimator and every sampling rule. Let `W` be a
+compact set of allocations such that `(θ', w) ↦ D(θ', w, ¬i)` is lower semicontinuous at `(θ, w)`
+on the allocations of the simplex for every `w ∈ W`, and let the GLRT use the plug-in statistic of
+the estimator `θ̂` and recommend `i` near `θ`, with thresholds that are asymptotically tight on sets
+`H n` of histories. Suppose that the allocations converge on good events: along an
+algorithm-environment sequence of the sampling rule in `env`, for all neighbourhoods `U` of `θ` and
+`V` of `W`, there are events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which, for all large `T`, the
+estimate `θ̂_T` is in `U`, the proportions of pulls `N(T) / T` are in `V` and the history of the
+first `T` rounds is in `H T`. Then `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every
+`c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`:
+`limsup_{δ → 0} 𝔼[τ_δ] / log (1 / δ) ≤ (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`. -/
+theorem eventually_expectedStoppingTime_glrt_plugInCost_le (hseq : IsAlgEnvSeq O X Y alg env P)
+    (hW : IsCompact W)
+    (h_lsc : ∀ w ∈ W, LowerSemicontinuousWithinAt
+      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, w))
+    (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i) {H : (n : ℕ) → Set (Hist Unit α 𝓨 n)}
+    (h_conv : ∀ U ∈ 𝓝 θ, ∀ V ∈ 𝓝ˢ W, ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ᶠ T in atTop, ∀ ω ∈ E T, est T (history O X Y T ω) ∈ U ∧
+        (fun a ↦ (pullCount X a T ω : ℝ) / T) ∈ V ∧ history O X Y T ω ∈ H T)
+    {c : ℝ≥0} (hc : (⨅ w ∈ W, task.altCost θ w i)⁻¹ < c)
+    (hβ : IsAsymptoticallyTightOn β H) :
+    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.glrt (task.plugInCost est) alg (β δ)
+      (fun n h ↦ rec (est n h)) hrec (hstop δ)) env ≤ c * ENNReal.ofReal (log (1 / δ)) := by
+  -- A rate `κ` with `c⁻¹ < κ < D(θ, w, ¬i)` for all `w ∈ W`, at which the GLR statistic grows on
+  -- the good events of the neighbourhoods of `exists_mem_nhds_mul_le_glr_plugInCost`.
+  obtain ⟨κ, hκ, hκc⟩ := ENNReal.exists_nnreal_lt_one_lt_mul_of_inv_lt hc
+  obtain ⟨U, hU, V, hV, hUV⟩ := task.exists_mem_nhds_mul_le_glr_plugInCost est hW h_lsc
+    (fun w hw ↦ hκ.trans_le (iInf₂_le w hw)) hrec_eq
+  obtain ⟨E, hE_sum, hE⟩ := h_conv U hU V hV
+  obtain ⟨T₁, hT₁⟩ := eventually_atTop.1 (hE.and (eventually_ne_atTop 0))
+  refine task.eventually_expectedStoppingTime_glrt_le (task.plugInCost est) alg _ hrec hstop hseq
+    hE_sum hκc (T₀ := T₁) (fun T hT ω hω ↦ ?_) hβ
+  obtain ⟨hTE, hT0⟩ := hT₁ T hT
+  obtain ⟨hθ, hN, hH⟩ := hTE ω hω
+  refine ⟨hH, hUV T hT0 _ hθ ?_⟩
+  simpa only [pullCount_eq_pullCount' (O := O) (R' := Y)] using hN
+
+end SampleComplexity
+
+end LMLExplore.Identification.IdentTask
 
 /-! ### Union-bound thresholds and levels -/
 
@@ -716,7 +935,7 @@ lemma antitoneOn_unionBoundLevel (K : ℕ) : AntitoneOn (unionBoundLevel K) (Set
 
 /-- The rate `r n = (2 n (n + 1)) ^ K` of the union-bound thresholds is polynomial:
 `r n = O(n ^ (2 K))`, the growth required of `r` by
-`IdentTask.eventually_expectedStoppingTime_glrt_le_of_isBigO`. -/
+`isAsymptoticallyTightOn_univ_of_le_log_div`. -/
 lemma isBigO_two_mul_mul_add_one_pow (K : ℕ) :
     (fun n : ℕ ↦ (2 * n * (n + 1) : ℝ) ^ K) =O[atTop] fun n ↦ (n : ℝ) ^ ((2 * K : ℕ) : ℝ) := by
   have h : (fun n : ℕ ↦ (2 * n * (n + 1) : ℝ)) =O[atTop] fun n ↦ (n : ℝ) ^ 2 := by

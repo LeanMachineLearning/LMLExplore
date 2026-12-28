@@ -41,6 +41,8 @@ the regret bound, `η * ∑ a, u a * ℓ a ^ 2 / c a` per round, with no depende
   expert, with the remaining mass on `i`, an expert of smallest scale.
 * `LMLExplore.OnlineLearning.OnlineLearner.multiScaleExperts c η w`: the multi-scale experts
   learner, with initial weights `w`.
+* `LMLExplore.OnlineLearning.OnlineLearner.tunedMultiScaleExperts c i n`: this learner with the
+  weights `multiScalePrior c i` and a learning rate tuned to the horizon `n`.
 
 ## Main statements
 
@@ -48,8 +50,8 @@ the regret bound, `η * ∑ a, u a * ℓ a ^ 2 / c a` per round, with no depende
 * `bregDiv_weightedNegEntropy_multiScalePrior_le`: the divergence of any point `u` of the simplex
   from the prior is at most `(∑ a, u a * c a) * (1 + log ((∑ b, c b) / c i))`.
 * `OnlineLearner.hasRegretBound_multiScaleExperts`: the regret bound of the learner.
-* `OnlineLearner.regret_run_multiScaleExperts_le_sqrt`: with the prior and a learning rate tuned
-  to the horizon `n`, the regret is at most `2 * (∑ a, u a * c a) * (√(n * M) + M)`, with
+* `OnlineLearner.regret_run_tunedMultiScaleExperts_le_sqrt`: the regret of the tuned learner after
+  `n` rounds is at most `2 * (∑ a, u a * c a) * (√(n * M) + M)`, with
   `M = 1 + log ((∑ b, c b) / c i)`.
 
 ## Implementation notes
@@ -382,20 +384,45 @@ private lemma div_add_mul_le_two_mul_sqrt_add {M x : ℝ} (hM : 0 < M) (hx : 0 �
   rw [hsM, div_div_eq_mul_div, div_one]
   linarith
 
+section Tuned
+
+variable [DecidableEq α] {i : α}
+
+/-- The **multi-scale experts learner tuned to the horizon `n`** [Ora, Section 6.9]: the learner
+`multiScaleExperts` with scales `c`, initial weights `multiScalePrior c i` and learning rate
+`1 / (2 + √(n / M))`, where `M = 1 + log ((∑ b, c b) / c i)`. The expert `i` is intended to be one
+of smallest scale. -/
+noncomputable def tunedMultiScaleExperts (c : α → ℝ) (i : α) (n : ℕ) :
+    OnlineLearner C (α → ℝ) (α → ℝ) :=
+  multiScaleExperts c (1 / (2 + √(n / (1 + log ((∑ b, c b) / c i))))) (multiScalePrior c i)
+
+lemma tunedMultiScaleExperts_def (c : α → ℝ) (i : α) (n : ℕ) :
+    tunedMultiScaleExperts (C := C) c i n =
+      multiScaleExperts c (1 / (2 + √(n / (1 + log ((∑ b, c b) / c i))))) (multiScalePrior c i) :=
+  (rfl)
+
+/-- If the scales are positive and `i` has the smallest one, the plays of the tuned multi-scale
+experts learner lie in the simplex. -/
+lemma run_tunedMultiScaleExperts_mem (hc : ∀ a, 0 < c a) (hi : ∀ a, c i ≤ c a) (n : ℕ)
+    (ctx : ℕ → C) (ℓ : ℕ → α → ℝ) (t : ℕ) :
+    (tunedMultiScaleExperts c i n).run ctx ℓ t ∈ simplex α := by
+  rw [tunedMultiScaleExperts_def]
+  exact run_multiScaleExperts_mem (multiScalePrior_mem_simplex hc hi) ctx ℓ t
+
 /-- **Regret of the multi-scale experts learner for a known horizon** [Ora, Section 6.9]. Let
-`c a > 0`, let `i` have the smallest scale, and let `M = 1 + log ((∑ b, c b) / c i)`. With the
-initial weights `multiScalePrior c i` and the learning rate `1 / (2 + √(n / M))`, for every sequence
-of losses with `|ℓ t a| ≤ c a` for `t < n` and every `u` in the simplex, the regret after `n` rounds
-is at most `2 * (∑ a, u a * c a) * (√(n * M) + M)`. Against the expert `a`, this is
+`c a > 0`, let `i` have the smallest scale, and let `M = 1 + log ((∑ b, c b) / c i)`. For every
+sequence of losses with `|ℓ t a| ≤ c a` for `t < n` and every `u` in the simplex, the regret of the
+learner tuned to the horizon `n` after `n` rounds is at most
+`2 * (∑ a, u a * c a) * (√(n * M) + M)`. Against the expert `a`, this is
 `2 * c a * (√(n * M) + M)`: the largest scale only enters through the logarithm in `M`. -/
-theorem regret_run_multiScaleExperts_le_sqrt [DecidableEq α] {i : α} (hc : ∀ a, 0 < c a)
-    (hi : ∀ a, c i ≤ c a) {n : ℕ} (ctx : ℕ → C) {ℓ : ℕ → α → ℝ}
+theorem regret_run_tunedMultiScaleExperts_le_sqrt (hc : ∀ a, 0 < c a) (hi : ∀ a, c i ≤ c a)
+    {n : ℕ} (ctx : ℕ → C) {ℓ : ℕ → α → ℝ}
     (hℓ : ∀ t < n, ∀ a, |ℓ t a| ≤ c a) {u : α → ℝ} (hu : u ∈ simplex α) :
     regret (fun t x ↦ ∑ a, x a * ℓ t a)
-      ((multiScaleExperts c (1 / (2 + √(n / (1 + log ((∑ b, c b) / c i)))))
-        (multiScalePrior c i)).run ctx ℓ) u n ≤
+      ((tunedMultiScaleExperts c i n).run ctx ℓ) u n ≤
       2 * (∑ a, u a * c a) *
         (√(n * (1 + log ((∑ b, c b) / c i))) + (1 + log ((∑ b, c b) / c i))) := by
+  rw [tunedMultiScaleExperts_def]
   set M := 1 + log ((∑ b, c b) / c i)
   have hM : 0 < M := by
     have : 0 ≤ log ((∑ b, c b) / c i) := log_nonneg <| (one_le_div (hc i)).2 <|
@@ -433,6 +460,8 @@ theorem regret_run_multiScaleExperts_le_sqrt [DecidableEq α] {i : α} (hc : ∀
       gcongr
       exact div_add_mul_le_two_mul_sqrt_add hM n.cast_nonneg
     _ = 2 * U * (√(n * M) + M) := by ring
+
+end Tuned
 
 end OnlineLearner
 

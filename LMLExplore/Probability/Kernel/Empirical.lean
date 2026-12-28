@@ -14,6 +14,7 @@ public import LMLExplore.Probability.Moments.SubGaussian.Bounded
 public import LMLExplore.Probability.Moments.SubGaussian.EmpiricalLaw
 public import TauCeti.Probability.Process.EmpiricalMeasure
 import LMLExplore.Probability.Moments.Bernstein
+import LMLExplore.Probability.Moments.Variance
 import TauCeti.MeasureTheory.Measure.TotalVariation.Countable
 
 /-!
@@ -53,7 +54,8 @@ holds for a random function `W ω` with values in `[l, u]` that is independent o
 `(ω i a)_i` of the key `a`, as for a function computed from the samples of the other keys: for
 countably many values, `N ≠ 0` and every `x`, `|∫ W ω d(ν a) - ∫ W ω d(empiricalKernel N ω a)|` is
 at least `√(2 Var[W ω; ν a] x / N) + (u - l) x / (3 N)` with probability at most `2 exp (-x)`.
-This is the decoupling device of [AKY20, Lemma 6].
+This is the decoupling device of [AKY20, Lemma 6]. For the indicators of the points of a finite
+type, Bernstein's inequality and a union bound control the frequencies of all the values of a key.
 
 ## Main definitions
 
@@ -70,9 +72,11 @@ This is the decoupling device of [AKY20, Lemma 6].
   the first `N` samples.
 * `LMLExplore.measurable_empiricalKernel_apply`: the empirical law of a key is a measurable
   function of the array.
-* `LMLExplore.le_streamMeasure_forall_tvDist_empiricalKernel_lt`: the uniform deviation in total
-  variation of the empirical kernel under the stream model.
+* `LMLExplore.measureReal_sqrt_le_tvDist_empiricalKernel_le`,
+  `LMLExplore.le_streamMeasure_forall_tvDist_empiricalKernel_lt`: the deviation in total variation
+  of the empirical kernel under the stream model, for one key and uniformly over finitely many keys.
 * `LMLExplore.measureReal_le_abs_integral_sub_integral_empiricalKernel_le`,
+  `LMLExplore.measureReal_sqrt_lt_abs_integral_sub_integral_empiricalKernel_le`,
   `LMLExplore.le_streamMeasure_forall_abs_integral_sub_integral_empiricalKernel_le`: Hoeffding's
   inequality for the empirical means of a bounded function, for one key and uniformly over finitely
   many keys.
@@ -87,6 +91,8 @@ This is the decoupling device of [AKY20, Lemma 6].
 * `LMLExplore.measureReal_sqrt_variance_add_le_abs_integral_sub_integral_empiricalKernel_le`:
   Bernstein's inequality for the empirical means of a bounded function, with its variance under
   `ν a`.
+* `LMLExplore.measureReal_exists_sqrt_add_le_abs_measureReal_singleton_sub_empiricalKernel_le`:
+  Bernstein's inequality for the probabilities of all the values of a key.
 * `measureReal_sqrt_variance_add_le_abs_integral_sub_integral_empiricalKernel_le_of_indepFun`:
   Bernstein's inequality for the empirical means of a random function independent of the samples
   of the key.
@@ -212,6 +218,26 @@ theorem measureReal_le_abs_integral_sub_integral_empiricalKernel_le (ν : Kernel
     exact mul_le_mul_of_nonneg_left hω hN'.le
   · rw [show 2 * (N * t) ^ 2 = N * (2 * N * t ^ 2) by ring, mul_div_mul_left _ _ hN'.ne']
 
+/-- **Hoeffding's inequality for the empirical kernel**, at a confidence level. Under the stream
+model `streamMeasure ν` of a Markov kernel `ν`, let `f` be a measurable function with values in
+`[l, u]` `ν a`-almost everywhere. For `N ≠ 0` and `δ > 0`, the mean of `f` over the first `N`
+samples of the key `a` deviates from its mean under `ν a` by more than
+`(u - l) √(log (2 / δ) / (2 N))` with probability at most `δ`. -/
+theorem measureReal_sqrt_lt_abs_integral_sub_integral_empiricalKernel_le (ν : Kernel α β)
+    [IsMarkovKernel ν] {f : β → ℝ} (hf : Measurable f) {l u : ℝ} {a : α}
+    (hfb : ∀ᵐ y ∂(ν a), f y ∈ Set.Icc l u) (N : ℕ) [NeZero N] {δ : ℝ} (hδ : 0 < δ) :
+    (streamMeasure ν).real {ω | (u - l) * √(log (2 / δ) / (2 * N)) <
+      |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)|} ≤ δ := by
+  have h := (iIndepFun_eval_streamMeasure'' ν a).measureReal_lt_abs_sum_div_sub_integral_le
+    (s := range N) (fun i _ ↦ hasLaw_eval_eval_streamMeasure ν i a) hf hfb
+    (nonempty_range_iff.2 (NeZero.ne N)) hδ
+  rw [card_range] at h
+  refine (measureReal_mono fun ω hω ↦ ?_).trans h
+  -- the empirical mean of the samples is the mean of `f` under the empirical kernel
+  rw [Set.mem_ofPred_eq, abs_sub_comm, integral_empiricalKernel N ω a hf.stronglyMeasurable,
+    smul_eq_mul, inv_mul_eq_div] at hω
+  exact hω
+
 /-- The variance of a measurable function `f` under the empirical kernel is the biased sample
 variance `N⁻¹ ∑_{i < N} (f (ω i a) - f̂) ^ 2` of its values at the first `N` samples of the key
 `a`, with `f̂ = N⁻¹ ∑_{j < N} f (ω j a)` their mean. -/
@@ -329,6 +355,44 @@ theorem measureReal_sqrt_variance_add_le_abs_integral_sub_integral_empiricalKern
   rwa [Set.mem_ofPred_eq, integral_empiricalKernel N ω a hf.stronglyMeasurable, smul_eq_mul]
     at hω
 
+/-- **Bernstein's inequality for the probabilities of the values.** Under the stream model
+`streamMeasure ν` of a Markov kernel `ν` with values in a finite type `β`, for `N ≠ 0` and every
+`x`, the probability that some value `b` has an empirical frequency among the first `N` samples of
+the key `a` that deviates from its probability `p b = ν a {b}` by at least
+`√(2 (p b) x / N) + x / (3 N)` is at most `2 card β exp (-x)`. -/
+theorem measureReal_exists_sqrt_add_le_abs_measureReal_singleton_sub_empiricalKernel_le [Fintype β]
+    [MeasurableSingletonClass β] (ν : Kernel α β) [IsMarkovKernel ν] (a : α) (N : ℕ) [NeZero N]
+    (x : ℝ) :
+    (streamMeasure ν).real {ω | ∃ b, √(2 * (ν a).real {b} * x / N) + x / (3 * N) ≤
+      |(ν a).real {b} - (empiricalKernel N ω a).real {b}|} ≤ 2 * Fintype.card β * exp (-x) := by
+  -- the frequency of `b` is the empirical mean of the indicator of `{b}`
+  have h_b (b : β) : (streamMeasure ν).real {ω | √(2 * (ν a).real {b} * x / N) + x / (3 * N) ≤
+      |(ν a).real {b} - (empiricalKernel N ω a).real {b}|} ≤ 2 * exp (-x) := by
+    have hf : Measurable (({b} : Set β).indicator (1 : β → ℝ)) :=
+      measurable_one.indicator (measurableSet_singleton b)
+    have hfb (y : β) : ({b} : Set β).indicator (1 : β → ℝ) y ∈ Set.Icc 0 1 :=
+      ⟨Set.indicator_nonneg (fun _ _ ↦ zero_le_one) y,
+        Set.indicator_le_self' (fun _ _ ↦ zero_le_one) y⟩
+    have h_var : Var[({b} : Set β).indicator 1; ν a] ≤ (ν a).real {b} := by
+      simpa [integral_indicator_one] using
+        variance_le_mul_integral_sub hf.aemeasurable (.of_forall hfb)
+    refine le_trans (measureReal_mono (fun ω hω ↦ ?_) (measure_ne_top _ _))
+      (measureReal_sqrt_variance_add_le_abs_integral_sub_integral_empiricalKernel_le ν hf
+        zero_lt_one (a := a) (.of_forall hfb) N x)
+    simp only [Set.mem_ofPred_eq, integral_indicator_one (measurableSet_singleton b), sub_zero,
+      one_mul] at hω ⊢
+    refine le_trans (add_le_add_left ?_ _) hω
+    rcases le_total 0 x with hx | hx
+    · gcongr
+    · rw [Real.sqrt_eq_zero_of_nonpos (div_nonpos_of_nonpos_of_nonneg
+        (mul_nonpos_of_nonneg_of_nonpos (mul_nonneg zero_le_two (variance_nonneg _ _)) hx)
+        N.cast_nonneg)]
+      exact Real.sqrt_nonneg _
+  rw [Set.ofPred_exists]
+  refine (measureReal_iUnion_fintype_le _).trans ((sum_le_sum fun b _ ↦ h_b b).trans_eq ?_)
+  rw [sum_const, card_univ, nsmul_eq_mul]
+  ring
+
 /-- **Bernstein's inequality for the empirical means of a random function independent of the
 samples.** Under the stream model `streamMeasure ν` with countably many values, let `W ω` be a
 random function with values in `[l, u]`, `l < u`, that is independent of the samples
@@ -416,6 +480,39 @@ theorem measureReal_sqrt_variance_add_le_abs_integral_sub_integral_empiricalKern
   exact (measureReal_mono h_sub (measure_ne_top _ _)).trans
     (ENNReal.toReal_le_of_le_ofReal (by positivity) h_prod)
 
+/-- **Deviation of the empirical kernel in total variation.** Under the stream model
+`streamMeasure ν` of a Markov kernel `ν` with values in a finite type, for `N ≠ 0`, `δ > 0` and a
+key `a`, the total variation distance between `ν a` and the empirical law of the first `N` samples
+of `a` is at least `√(2 (log (1 / δ) + card β log 2) / N)` with probability at most `δ`. It is the
+`ℓ¹` deviation of empirical laws [WOSVW03, Theorem 2.1]. -/
+theorem measureReal_sqrt_le_tvDist_empiricalKernel_le [Fintype β] [MeasurableSingletonClass β]
+    (ν : Kernel α β) [IsMarkovKernel ν] (a : α) (N : ℕ) [NeZero N] {δ : ℝ} (hδ : 0 < δ) :
+    (streamMeasure ν).real {ω | √(2 * (log (1 / δ) + Fintype.card β * log 2) / N) ≤
+      tvDist (ν a) (empiricalKernel N ω a)} ≤ δ := by
+  classical
+  set r := √(2 * (log (1 / δ) + Fintype.card β * log 2) / N)
+  -- the total variation distance is the `ℓ¹` distance of the mass functions
+  have h_tv (ω : ℕ → α → β) : tvDist (ν a) (empiricalKernel N ω a) =
+      ∑ b, |(empiricalKernel N ω a).real {b} - (ν a).real {b}| := by
+    rw [tvDist_eq_tsum_abs_singleton, tsum_fintype]
+    exact sum_congr rfl fun b _ ↦ abs_sub_comm _ _
+  have h_meas : MeasurableSet {ω | r ≤ tvDist (ν a) (empiricalKernel N ω a)} := by
+    simp_rw [h_tv, measureReal_def]
+    refine measurableSet_le measurable_const (Finset.measurable_sum _ fun b _ ↦ ?_)
+    have h := (Measure.measurable_coe (measurableSet_singleton b)).comp
+      (measurable_empiricalKernel_apply (β := β) N a)
+    exact continuous_abs.measurable.comp (h.ennreal_toReal.sub_const _)
+  have h := le_measureReal_sum_abs_empirical_sub_lt (iIndepFun_eval_streamMeasure'' ν a)
+    (s := range N) (by simp [NeZero.ne N]) (fun i _ ↦ hasLaw_eval_eval_streamMeasure ν i a) hδ
+  have h_set : {ω : ℕ → α → β | ∑ b, |(#{i ∈ range N | ω i a = b} : ℝ) / #(range N) -
+      (ν a).real {b}| < √(2 * (log (1 / δ) + Fintype.card β * log 2) / #(range N))} =
+        {ω | r ≤ tvDist (ν a) (empiricalKernel N ω a)}ᶜ := by
+    ext ω
+    simp only [h_tv, r, card_range, measureReal_empiricalKernel_apply_singleton,
+      Set.mem_ofPred_eq, Set.mem_compl_iff, not_le]
+  rw [h_set, probReal_compl_eq_one_sub h_meas] at h
+  linarith
+
 end Countable
 
 /-- **Uniform deviation of the empirical kernel in total variation.** Under the stream model
@@ -429,33 +526,12 @@ theorem le_streamMeasure_forall_tvDist_empiricalKernel_lt [Fintype α] [Fintype 
     (hδ : 0 < δ) :
     1 - δ ≤ (streamMeasure ν).real {ω | ∀ a, tvDist (ν a) (empiricalKernel N ω a) <
       √(2 * (log (Fintype.card α / δ) + Fintype.card β * log 2) / N)} := by
-  classical
   set r := √(2 * (log (Fintype.card α / δ) + Fintype.card β * log 2) / N)
-  -- the total variation distance is the `ℓ¹` distance of the mass functions
-  have h_tv (ω : ℕ → α → β) (a : α) : tvDist (ν a) (empiricalKernel N ω a) =
-      ∑ b, |(empiricalKernel N ω a).real {b} - (ν a).real {b}| := by
-    rw [tvDist_eq_tsum_abs_singleton, tsum_fintype]
-    exact sum_congr rfl fun b _ ↦ abs_sub_comm _ _
-  -- the bad event of a key is measurable and has probability at most `δ / card α`
+  -- the bad event of a key has probability at most `δ / card α`
   set bad : α → Set (ℕ → α → β) := fun a ↦ {ω | r ≤ tvDist (ν a) (empiricalKernel N ω a)}
-  have h_meas (a : α) : MeasurableSet (bad a) := by
-    simp_rw [bad, h_tv, measureReal_def]
-    refine measurableSet_le measurable_const (Finset.measurable_sum _ fun b _ ↦ ?_)
-    have h := (Measure.measurable_coe (measurableSet_singleton b)).comp
-      (measurable_empiricalKernel_apply (β := β) N a)
-    exact continuous_abs.measurable.comp (h.ennreal_toReal.sub_const _)
   have h_bad (a : α) : (streamMeasure ν).real (bad a) ≤ δ / Fintype.card α := by
     have hα : (0 : ℝ) < Fintype.card α := by exact_mod_cast Fintype.card_pos_iff.2 ⟨a⟩
-    have h := le_measureReal_sum_abs_empirical_sub_lt (iIndepFun_eval_streamMeasure'' ν a)
-      (s := range N) (by simp [NeZero.ne N]) (fun i _ ↦ hasLaw_eval_eval_streamMeasure ν i a)
-      (div_pos hδ hα)
-    have h_set : {ω : ℕ → α → β | ∑ b, |(#{i ∈ range N | ω i a = b} : ℝ) / #(range N) -
-        (ν a).real {b}| < √(2 * (log (1 / (δ / Fintype.card α)) + Fintype.card β * log 2) /
-          #(range N))} = (bad a)ᶜ := by
-      ext ω
-      simp [bad, h_tv, r]
-    rw [h_set, probReal_compl_eq_one_sub (h_meas a)] at h
-    linarith
+    simpa [bad, r] using measureReal_sqrt_le_tvDist_empiricalKernel_le ν a N (div_pos hδ hα)
   -- a union bound over the keys
   have h_eq : {ω | ∀ a, tvDist (ν a) (empiricalKernel N ω a) < r} = (⋃ a, bad a)ᶜ := by
     ext ω
@@ -480,16 +556,9 @@ theorem le_streamMeasure_forall_abs_integral_sub_integral_empiricalKernel_le [Fi
     fun a ↦ {ω | r < |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)|}
   have h_bad (a : α) : (streamMeasure ν).real (bad a) ≤ δ / Fintype.card α := by
     have hα : (0 : ℝ) < Fintype.card α := by exact_mod_cast Fintype.card_pos_iff.2 ⟨a⟩
-    -- Hoeffding's inequality for the samples `f (ω i a)`, `i < N`, at the level `δ / card α`
-    have h := (iIndepFun_eval_streamMeasure'' ν a).measureReal_lt_abs_sum_div_sub_integral_le
-      (s := range N) (fun i _ ↦ hasLaw_eval_eval_streamMeasure ν i a) hf (hfb a)
-      (nonempty_range_iff.2 (NeZero.ne N)) (div_pos hδ hα)
-    rw [div_div_eq_mul_div, card_range] at h
-    refine (measureReal_mono fun ω hω ↦ ?_).trans h
-    -- the empirical mean of the samples is the mean of `f` under the empirical kernel
-    rw [Set.mem_ofPred_eq, abs_sub_comm, integral_empiricalKernel N ω a hf.stronglyMeasurable,
-      smul_eq_mul, inv_mul_eq_div] at hω
-    exact hω
+    simpa only [bad, r, div_div_eq_mul_div] using
+      measureReal_sqrt_lt_abs_integral_sub_integral_empiricalKernel_le ν hf (hfb a) N
+        (div_pos hδ hα)
   -- a union bound over the keys
   have h_eq : {ω | ∀ a, |∫ y, f y ∂(ν a) - ∫ y, f y ∂(empiricalKernel N ω a)| ≤ r} =
       (⋃ a, bad a)ᶜ := by

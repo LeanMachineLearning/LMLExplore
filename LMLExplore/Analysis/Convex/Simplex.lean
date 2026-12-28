@@ -18,8 +18,10 @@ public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Finsupp.Order
 public import Mathlib.Data.Matrix.Mul
 public import Mathlib.Topology.Instances.Real.Lemmas
+import LMLExplore.Basic.ENNReal.BigOperators
 import Mathlib.Analysis.Convex.Combination
 import Mathlib.Data.Finset.CastCard
+import Mathlib.Topology.Instances.ENNReal.Lemmas
 
 /-!
 # The probability simplex
@@ -54,6 +56,8 @@ supported distributions, not a subset of `α → ℝ`.
 * `LMLExplore.simplex_nonempty`: the simplex of a nonempty type is nonempty.
 * `LMLExplore.eq_one_of_mem_simplex`: on a type with at most one element, the simplex is the
   single point `fun _ ↦ 1`.
+* `LMLExplore.exists_lt_of_mem_simplex_of_ne`: two distinct vectors `v` and `w` of the simplex have
+  an entry with `v a < w a`.
 * `LMLExplore.convex_simplex`: the simplex is convex.
 * `LMLExplore.convex_truncatedSimplex`, `LMLExplore.isCompact_truncatedSimplex`: the truncated
   simplex is convex and compact.
@@ -62,6 +66,10 @@ supported distributions, not a subset of `α → ℝ`.
 * `LMLExplore.one_sub_smul_add_smul_uniform_mem_truncatedSimplex`: for `γ ∈ [0, 1]`, mixing a
   vector of the simplex with the uniform distribution with weight `γ` gives a vector of the
   truncated simplex of level `γ / card α`.
+* `LMLExplore.infDist_truncatedSimplex_le`: for `c ∈ [0, 1 / k]`, with `k` the cardinality of `α`,
+  the sup distance of a vector of the simplex to the truncated simplex of level `c` is at most
+  `(k - 1) c`, and `LMLExplore.abs_sub_le_of_infDist_truncatedSimplex_eq_dist`: so is the distance
+  between the entries of the vector and those of any of its projections.
 * `LMLExplore.sum_ofReal_mul_le_iSup`: an average `∑ a, w a * x a` of extended nonnegative reals
   with weights `w` of the simplex is at most their supremum.
 * `LMLExplore.sum_mul_toReal_sub_one_nonpos_of_sum_ofReal_mul_le_one`: the real form of a mean
@@ -93,6 +101,8 @@ supported distributions, not a subset of `α → ℝ`.
   simplex is a bound on the entries of `v`.
 * `LMLExplore.one_le_card_mul_of_mem_simplex`: a largest entry of a vector of the simplex is at
   least `1 / k`, with `k` the cardinality of `α`.
+* `LMLExplore.abs_one_sub_card_mul_le_of_mem_simplex`: `|1 - k w a| ≤ k - 1` for every entry of a
+  vector `w` of the simplex, with `k` the cardinality of `α`.
 * `LMLExplore.one_le_card_sub_one_mul_of_mem_simplex`: for a vector of the simplex vanishing at
   `b`, a largest entry among those off `b` is at least `1 / (k - 1)`.
 * `LMLExplore.le_sum_ceil_mul_of_mem_simplex`, `LMLExplore.sum_ceil_mul_le_of_mem_simplex`: for
@@ -128,6 +138,9 @@ supported distributions, not a subset of `α → ℝ`.
   nonzero multiple of a vector of the simplex.
 * `LMLExplore.iSup_simplex_ofReal_dotProduct`: the supremum of `w ↦ w ⬝ᵥ y` over the simplex is
   the supremum of the entries of `y`, in `ℝ≥0∞`.
+* `LMLExplore.iSup_simplex_iInf_sum_ofReal_mul_sep_ne_top`: for costs `k i a` in `ℝ≥0∞`, removing
+  from a set `T` the elements `i` with an infinite cost `k i a` does not change
+  `sup_{w ∈ Δ} inf_{i ∈ T} ∑ a, w a * k i a`.
 * `LMLExplore.convex_setOf_nonneg_support_subset_sum_eq_one`: the finitely supported probability
   weights with support in a set form a convex set.
 * `LMLExplore.convex_setOf_mem_simplex_apply_eq`, `LMLExplore.isCompact_setOf_mem_simplex_apply_eq`:
@@ -382,6 +395,14 @@ lemma le_sum_mul_of_mem_simplex (hw : w ∈ simplex α) (hc : ∀ a, w a ≠ 0 �
         · simp [ha]
         · exact mul_le_mul_of_nonneg_left (hc a ha b) (hw.1 a)
 
+/-- For two distinct vectors `v` and `w` of the simplex, there is an entry `a` with
+`v a < w a`. -/
+lemma exists_lt_of_mem_simplex_of_ne {v : α → ℝ} (hv : v ∈ simplex α) (hw : w ∈ simplex α)
+    (h : v ≠ w) : ∃ a, v a < w a := by
+  by_contra! hle
+  exact h (funext fun a ↦ ((Finset.sum_eq_sum_iff_of_le fun a _ ↦ hle a).1
+    (hw.2.trans hv.2.symm) a (Finset.mem_univ a)).symm)
+
 /-- On a type with at most one element, the only point of the simplex is the constant `1`. -/
 lemma eq_one_of_mem_simplex [Subsingleton α] (hw : w ∈ simplex α) : w = fun _ ↦ 1 := by
   funext a
@@ -442,12 +463,54 @@ lemma iSup_simplex_ofReal_dotProduct (y : α → ℝ) :
   · refine le_iSup₂_of_le (Pi.single a 1) (single_mem_simplex a) ?_
     rw [single_dotProduct, one_mul]
 
+/-- For costs `k i a` in `ℝ≥0∞`, the elements `i` of a set `T` with an infinite cost `k i a` can be
+removed from `T` without changing the supremum over the vectors `w` of the simplex of the smallest
+average cost `∑ a, w a * k i a`, `i ∈ T`. For a single `w` with a zero entry, removing them can
+change the smallest average cost, as `0 * ∞ = 0`. -/
+lemma iSup_simplex_iInf_sum_ofReal_mul_sep_ne_top {ι : Type*} (T : Set ι) (k : ι → α → ENNReal) :
+    ⨆ w ∈ simplex α, ⨅ i ∈ {i ∈ T | ∀ a, k i a ≠ ⊤}, ∑ a, ENNReal.ofReal (w a) * k i a =
+      ⨆ w ∈ simplex α, ⨅ i ∈ T, ∑ a, ENNReal.ofReal (w a) * k i a := by
+  refine le_antisymm (iSup₂_le fun w hw ↦ ?_)
+    (iSup₂_mono fun w _ ↦ biInf_mono (Set.sep_subset _ _))
+  -- Compare `w` with a vector `v` of the simplex with `c w a < v a` for all `a`, where `c < 1`.
+  refine ENNReal.le_of_forall_lt_one_mul_le fun c hc ↦ ?_
+  lift c to NNReal using hc.ne_top
+  have hc1 : (c : ℝ) < 1 := by exact_mod_cast hc
+  have := nonempty_of_mem_simplex hw
+  have hcw (a : α) : 0 ≤ (c : ℝ) * w a := mul_nonneg c.coe_nonneg (hw.1 a)
+  obtain ⟨v, hv, hwv⟩ := exists_mem_simplex_lt hcw (by rwa [← Finset.mul_sum, hw.2, mul_one])
+  refine (ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul (r := fun a ↦ ENNReal.ofReal (v a))
+    fun a ↦ ?_).trans (le_iSup₂_of_le v hv (le_iInf₂ fun i hi ↦ ?_))
+  · rw [← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul c.coe_nonneg]
+    exact ENNReal.ofReal_le_ofReal (hwv a).le
+  by_cases hfin : ∀ a, k i a ≠ ⊤
+  · exact iInf₂_le i ⟨hi, hfin⟩
+  -- The entries of `v` are positive, so an infinite cost gives an infinite average.
+  obtain ⟨a, ha⟩ := not_forall_not.1 hfin
+  have hva : ENNReal.ofReal (v a) ≠ 0 := (ENNReal.ofReal_pos.2 ((hcw a).trans_lt (hwv a))).ne'
+  rw [ENNReal.sum_eq_top.2 ⟨a, Finset.mem_univ a, by rw [ha, ENNReal.mul_top hva]⟩]
+  exact le_top
+
 /-- A largest entry `w a` of a vector `w` of the simplex is at least `1 / k`: `1 ≤ k w a`, with `k`
 the cardinality of `α`. -/
 lemma one_le_card_mul_of_mem_simplex (hw : w ∈ simplex α) {a : α} (ha : ∀ b, w b ≤ w a) :
     1 ≤ Fintype.card α * w a := by
   have h := Finset.sum_le_card_nsmul Finset.univ w (w a) fun b _ ↦ ha b
   rwa [hw.2, Finset.card_univ, nsmul_eq_mul] at h
+
+/-- The entries of a vector `w` of the simplex satisfy `|1 - k w a| ≤ k - 1`, with `k` the
+cardinality of `α`: they are at distance at most `(k - 1) / k` from the entries `1 / k` of the
+uniform distribution. -/
+lemma abs_one_sub_card_mul_le_of_mem_simplex (hw : w ∈ simplex α) (a : α) :
+    |1 - Fintype.card α * w a| ≤ Fintype.card α - 1 := by
+  rcases subsingleton_or_nontrivial α with _ | _
+  · have : Fintype.card α = 1 := Fintype.card_eq_one_iff.2 ⟨a, fun _ ↦ Subsingleton.elim _ _⟩
+    simp [eq_one_of_mem_simplex hw, this]
+  · have hk : (2 : ℝ) ≤ Fintype.card α := by exact_mod_cast Fintype.one_lt_card (α := α)
+    have hwa := (simplex_subset_Icc hw).2 a
+    rw [Pi.one_apply] at hwa
+    rw [abs_le]
+    constructor <;> nlinarith [hw.1 a]
 
 /-- If a vector `w` of the simplex vanishes at `b`, then a largest entry `w a` among the other
 entries is at least `1 / (k - 1)`: `1 ≤ (k - 1) w a`, with `k` the cardinality of `α`. -/
@@ -592,9 +655,9 @@ lemma eq_inv_div_sum_inv_of_le_mul (hw : w ∈ simplex α) (hc : ∀ a, 0 < c a)
   have hle (a : α) : (c a)⁻¹ / ∑ b, (c b)⁻¹ ≤ w a := by
     rw [div_eq_inv_mul, ← le_div_iff₀ (inv_pos.2 (hc a)), div_inv_eq_mul]
     exact h a
-  have h_eq := (Finset.sum_eq_sum_iff_of_le fun a _ ↦ hle a).1
-    (by rw [(inv_div_sum_inv_mem_simplex hc).2, hw.2])
-  exact funext fun a ↦ (h_eq a (Finset.mem_univ a)).symm
+  by_contra hne
+  obtain ⟨a, ha⟩ := exists_lt_of_mem_simplex_of_ne hw (inv_div_sum_inv_mem_simplex hc) hne
+  exact (hle a).not_gt ha
 
 /-- For positive weights `c`, at the vector proportional to `c⁻¹` all the weighted entries
 `w a c a` equal `(∑ b, (c b)⁻¹)⁻¹`, and so does their infimum, in `ℝ≥0∞`. -/
@@ -831,6 +894,40 @@ lemma one_sub_smul_add_smul_uniform_mem_truncatedSimplex (hw : w ∈ simplex α)
   have := mul_nonneg (sub_nonneg.mpr hγ1) (hw.1 a)
   simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, div_eq_mul_inv]
   linarith
+
+/-- For `c ∈ [0, 1 / k]`, with `k` the cardinality of `α`, the distance for the sup norm of a vector
+of the simplex to the truncated simplex of level `c` is at most `(k - 1) c`. -/
+lemma infDist_truncatedSimplex_le (hw : w ∈ simplex α) {c : ℝ} (hc0 : 0 ≤ c)
+    (hc : Fintype.card α * c ≤ 1) :
+    Metric.infDist w (truncatedSimplex α c) ≤ (Fintype.card α - 1) * c := by
+  have := nonempty_of_mem_simplex hw
+  have hk1 : (1 : ℝ) ≤ Fintype.card α := Nat.one_le_cast.2 Fintype.card_pos
+  have hk : (0 : ℝ) < Fintype.card α := zero_lt_one.trans_le hk1
+  -- The mixture of `w` with the uniform distribution with weight `k c` is close to `w`.
+  have hmix := one_sub_smul_add_smul_uniform_mem_truncatedSimplex hw (by positivity) hc
+  rw [mul_div_cancel_left₀ c hk.ne'] at hmix
+  refine (Metric.infDist_le_dist_of_mem hmix).trans ?_
+  refine (dist_pi_le_iff (mul_nonneg (sub_nonneg.2 hk1) hc0)).2 fun a ↦ ?_
+  calc dist (w a) _ = |(1 - Fintype.card α * w a) * c| := by
+        rw [dist_comm, Real.dist_eq]
+        congr 1
+        simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+        field_simp
+        ring
+    _ = |1 - Fintype.card α * w a| * c := by rw [abs_mul, abs_of_nonneg hc0]
+    _ ≤ (Fintype.card α - 1) * c := by
+        gcongr
+        exact abs_one_sub_card_mul_le_of_mem_simplex hw a
+
+/-- For `c ∈ [0, 1 / k]`, with `k` the cardinality of `α`, a projection `p` for the sup norm of a
+vector `w` of the simplex on the truncated simplex of level `c` satisfies
+`|p a - w a| ≤ (k - 1) c` for every entry `a`. -/
+lemma abs_sub_le_of_infDist_truncatedSimplex_eq_dist (hw : w ∈ simplex α) {p : α → ℝ} {c : ℝ}
+    (hc0 : 0 ≤ c) (hc : Fintype.card α * c ≤ 1)
+    (hp : Metric.infDist w (truncatedSimplex α c) = dist w p) (a : α) :
+    |p a - w a| ≤ (Fintype.card α - 1) * c := by
+  rw [abs_sub_comm, ← Real.dist_eq]
+  exact (dist_le_pi_dist w p a).trans (hp ▸ infDist_truncatedSimplex_le hw hc0 hc)
 
 end Truncated
 

@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.EVariable
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
+import LMLExplore.MeasureTheory.Integral.Layercake
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import TauCeti.Analysis.SpecialFunctions.Pow.Integral
 
@@ -75,7 +76,10 @@ p-variable is stochastically larger than the uniform law on `[0, 1]`.
 * `ProbabilityTheory.IsPVar.lintegral_min_one_div_le`: for `a ≤ 1`, the expectation of
   `min 1 (a / p)` is at most `a * (1 - log a)`, its value for a uniform p-variable
   (`ProbabilityTheory.setLIntegral_Icc_min_one_div`), which is the calibration behind the
-  FDR-linking theorem of [Su18].
+  FDR-linking theorem of [Su18], and `ProbabilityTheory.IsPVar.lintegral_min_inv_le`: for `a ≥ 1`,
+  the expectation of `min p⁻¹ a` is at most `1 + log a`.
+* `ProbabilityTheory.IsPVar.lintegral_inv_rpow_le`: for `0 ≤ r < 1`, the expectation of `p⁻¹ ^ r`
+  is at most `1 / (1 - r)`.
 
 ## References
 
@@ -453,11 +457,10 @@ theorem min_one_inv_le_of_isPVar_comp
   have hA : MeasurableSet A := measurableSet_le ENNReal.measurable_ofReal measurable_const
   have hA_eq : volume.restrict (Icc (0 : ℝ) 1) A = min 1 t⁻¹ := by
     rw [volume_restrict_Icc_ofReal_le, min_comm]
-  have hE : IsEVar (A.indicator fun _ ↦ t) {volume.restrict (Icc 0 1)} := by
-    refine ⟨measurable_const.indicator hA, fun P hP ↦ ?_⟩
-    rw [mem_singleton_iff.1 hP, lintegral_indicator_const hA, hA_eq]
-    calc t * min 1 t⁻¹ ≤ t * t⁻¹ := by gcongr; exact min_le_right _ _
-      _ ≤ 1 := ENNReal.mul_inv_le_one t
+  have hE : IsEVar (A.indicator fun _ ↦ t) {volume.restrict (Icc 0 1)} :=
+    (isEVar_indicator_const_iff hA).2 fun P hP ↦ by
+      rw [mem_singleton_iff.1 hP, hA_eq]
+      exact min_le_right _ _
   calc min 1 t⁻¹ = volume.restrict (Icc (0 : ℝ) 1) A := hA_eq.symm
     _ ≤ volume.restrict (Icc (0 : ℝ) 1) {x | (f ∘ A.indicator fun _ ↦ t) x ≤ f t} :=
         measure_mono fun x hx ↦ by simp [indicator_of_mem hx]
@@ -498,14 +501,10 @@ theorem IsPVar.lintegral_comp_le (hp : IsPVar p S) (hP : P ∈ S) (hP1 : P univ 
     ∫⁻ ω, f (p ω) ∂P ≤ ∫⁻ x in Icc (0 : ℝ) 1, f (ENNReal.ofReal x) := by
   -- the layer cake formula on both sides reduces the claim to the superlevel sets of `f`, which
   -- are lower sets since `f` is antitone
-  have h_cake_P := TauCeti.lintegral_rpow_eq_lintegral_meas_ofReal_lt_mul P
-    (hf.measurable.comp hp.measurable).aemeasurable one_pos
-  have h_cake_U := TauCeti.lintegral_rpow_eq_lintegral_meas_ofReal_lt_mul
-    (volume.restrict (Icc (0 : ℝ) 1))
-    (hf.measurable.comp ENNReal.measurable_ofReal).aemeasurable one_pos
-  simp only [ENNReal.rpow_one, ENNReal.ofReal_one, one_mul, sub_self, Real.rpow_zero,
-    mul_one, Function.comp_apply] at h_cake_P h_cake_U
-  rw [h_cake_P, h_cake_U]
+  have hfp : Measurable fun ω ↦ f (p ω) := hf.measurable.comp hp.measurable
+  have hfU : Measurable fun x ↦ f (ENNReal.ofReal x) := hf.measurable.comp ENNReal.measurable_ofReal
+  rw [lintegral_eq_lintegral_measure_ofReal_lt P hfp.aemeasurable,
+    lintegral_eq_lintegral_measure_ofReal_lt _ hfU.aemeasurable]
   exact lintegral_mono fun t ↦ hp.measure_preimage_le hP hP1
     (L := {y | ENNReal.ofReal t < f y}) fun _ _ hxy hy ↦ hy.trans_le (hf hxy)
 
@@ -554,5 +553,42 @@ theorem IsPVar.lintegral_min_one_div_le (hp : IsPVar p S) (hP : P ∈ S) (hP1 : 
   conv_lhs => rw [← ENNReal.ofReal_toReal ha']
   exact setLIntegral_Icc_min_one_div ENNReal.toReal_nonneg
     (ENNReal.toReal_le_of_le_ofReal zero_le_one (ha.trans_eq ENNReal.ofReal_one.symm))
+
+/-- Under a measure of total mass at most `1`, for a real `a ≥ 1`, the expectation of the inverse of
+a p-variable truncated at `a` is at most `1 + log a`. The inverse of a p-variable need not be
+integrable. -/
+theorem IsPVar.lintegral_min_inv_le (hp : IsPVar p S) (hP : P ∈ S) (hP1 : P univ ≤ 1) {a : ℝ}
+    (ha : 1 ≤ a) :
+    ∫⁻ ω, min (p ω)⁻¹ (ENNReal.ofReal a) ∂P ≤ ENNReal.ofReal (1 + Real.log a) := by
+  have ha0 : 0 < a := one_pos.trans_le ha
+  have ha' : ENNReal.ofReal a ≠ 0 := (ENNReal.ofReal_pos.2 ha0).ne'
+  have h := hp.lintegral_min_one_div_le hP hP1 (ENNReal.inv_le_one.2 (ENNReal.one_le_ofReal.2 ha))
+  -- multiply the bound at the level `a⁻¹` by `a`
+  calc ∫⁻ ω, min (p ω)⁻¹ (ENNReal.ofReal a) ∂P
+      = ENNReal.ofReal a * ∫⁻ ω, min 1 ((ENNReal.ofReal a)⁻¹ / p ω) ∂P := by
+        rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+        refine lintegral_congr fun ω ↦ ?_
+        rw [mul_min, mul_one, div_eq_mul_inv, ← mul_assoc,
+          ENNReal.mul_inv_cancel ha' ENNReal.ofReal_ne_top, one_mul, min_comm]
+    _ ≤ ENNReal.ofReal a * ENNReal.ofReal (a⁻¹ * (1 + Real.log a)) := by
+        gcongr
+        simpa [ENNReal.toReal_ofReal ha0.le] using h
+    _ = ENNReal.ofReal (1 + Real.log a) := by
+        rw [← ENNReal.ofReal_mul ha0.le, mul_inv_cancel_left₀ ha0.ne']
+
+/-- **Moments of the inverse of a p-variable.** For a p-variable `p`, a measure of the null of mass
+at most one and `0 ≤ r < 1`, the expectation of `p⁻¹ ^ r` is at most `1 / (1 - r)`, its value for a
+uniform variable on `[0, 1]`. -/
+theorem IsPVar.lintegral_inv_rpow_le (hp : IsPVar p S) (hP : P ∈ S) (hP1 : P univ ≤ 1) {r : ℝ}
+    (hr0 : 0 ≤ r) (hr1 : r < 1) :
+    ∫⁻ ω, (p ω)⁻¹ ^ r ∂P ≤ ENNReal.ofReal (1 - r)⁻¹ := by
+  refine (hp.lintegral_comp_le hP hP1 (f := fun x ↦ x⁻¹ ^ r) fun x y hxy ↦ by
+    dsimp only
+    gcongr).trans_eq ?_
+  rw [← setLIntegral_congr Ioo_ae_eq_Icc, setLIntegral_congr_fun measurableSet_Ioo
+    (g := fun x ↦ ENNReal.ofReal (x ^ (-r))) fun x hx ↦ by
+      rw [ENNReal.inv_rpow, ← ENNReal.rpow_neg, ENNReal.ofReal_rpow_of_pos hx.1],
+    TauCeti.lintegral_ofReal_rpow_Ioo (by linarith) zero_le_one]
+  rw [Real.one_rpow, one_div, neg_add_eq_sub]
 
 end ProbabilityTheory

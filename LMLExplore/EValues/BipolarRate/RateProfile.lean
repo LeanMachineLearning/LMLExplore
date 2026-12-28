@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.EValues.BipolarRate.AttainsRate
 public import LMLExplore.EValues.BipolarRate.LowerRate
+import LMLExplore.EValues.BipolarRate.EProcess
+import LMLExplore.EValues.BipolarRate.OffsetBlockBet
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 
@@ -61,6 +63,9 @@ rate `0`, as in [Ram26].
 * `ProbabilityTheory.exists_isCashHedged_forall_lowerRate_le`: countable mixtures [Ram26, (3.22)].
 * `ProbabilityTheory.IsAttainableProfile.iSup`: closure under countable suprema
   [Ram26, Proposition 3.27 (i), last claim].
+* `ProbabilityTheory.isAttainableProfile_iff_exists_le_iSup_integral_div`: the attainable profiles
+  are those dominated by the normalized expected logarithms of countably many bounded block bets
+  [Ram26, Proposition 3.27 (i)].
 * `ProbabilityTheory.AttainsBipolarRate.isAttainableProfile`: the bipolar rate is attainable on a
   class on which an e-process attains it almost surely.
 * `ProbabilityTheory.not_countable_setOf_lowerRate_lt_bipolarRate`,
@@ -92,11 +97,10 @@ The paper closes attainable profiles under countable suprema through the bounded
 part (i). Here the closure comes directly from the mixture with a cash reserve
 `1/2 + (1/2) ∑ i, w i E i`, with positive weights `w i` of sum at most `1`: its logarithm is at
 least `log (w i / 2) + log (E i)`, and a constant factor does not change a lower rate
-(`ProbabilityTheory.lowerRate_le_of_const_mul_le`). The bipolar rate is attained in
-expectation, on a class on which an e-process attains it almost surely, by the e-process built
-from the family of block bets of `ProbabilityTheory.exists_attainsBipolarRate_tfae`
-(`ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`). The statements and proofs
-are adapted from `Ramdas2026Complete/Ram2026/Proposition3_27.lean` and the definition
+(`ProbabilityTheory.lowerRate_le_of_const_mul_le`). On a class on which an e-process attains the
+bipolar rate almost surely, the bipolar rate is attainable because it is the profile of the family
+of block bets of `ProbabilityTheory.exists_attainsBipolarRate_tfae`. The statements and proofs are
+adapted from `Ramdas2026Complete/Ram2026/Proposition3_27.lean` and the definition
 `IsAttainableProfile` of `Ramdas2026Complete/Ram2026/Defs.lean` (commit `de071d9`) in the paper
 project `RemyDegenne/Ramdas2026Complete`, rewritten on the API of LMLExplore.
 
@@ -175,21 +179,41 @@ theorem IsAttainableProfile.iSup {ι : Type*} [Countable ι] {r : ι → Measure
   obtain ⟨F, hF, hle⟩ := exists_isCashHedged_forall_lowerRate_le fun i ↦ (hE i).isEProcess
   exact ⟨F, hF, fun Q _ hQ ↦ iSup_le fun i ↦ (hrE i Q hQ).trans (hle i Q)⟩
 
+/-- **Attainable profiles are the profiles of bounded block bets** [Ram26, Proposition 3.27 (i)].
+For a null `S₁` of probability measures, a profile `r` is attainable on `𝒬` if and only if there
+are bounded measurable functions `g i` of blocks of `len i ≥ 1` observations, with `exp (g i)` an
+e-variable for the `len i`-sample null, such that `r Q ≤ sup_i (1 / len i) ∫ g i ∂Q ^ len i` for
+every probability measure `Q ∈ 𝒬`. -/
+theorem isAttainableProfile_iff_exists_le_iSup_integral_div
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) : IsAttainableProfile r S₁ 𝒬 ↔
+      ∃ (len : ℕ → ℕ) (g : (i : ℕ) → (Fin (len i) → 𝓧) → ℝ), (∀ i, 1 ≤ len i) ∧
+        (∀ i, Measurable (g i)) ∧ (∀ i, ∃ C, ∀ x, |g i x| ≤ C) ∧
+        (∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (len i))) ∧
+        ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
+          r Q ≤
+            ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) / len i : ℝ) : EReal) := by
+  refine ⟨fun ⟨E, hE, hrE⟩ ↦ ?_, fun ⟨len, g, hlen, hgm, hgb, hge, hle⟩ ↦ ?_⟩
+  · obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
+      hE.isEProcess.exists_lowerRate_le_iSup_integral_div hS₁
+    exact ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦ (hrE Q hQ).trans (hle Q)⟩
+  · -- the cash-hedged mixture of the offset block bets
+    have hlen0 (i : ℕ) : len i ≠ 0 := Nat.one_le_iff_ne_zero.1 (hlen i)
+    refine ⟨expBlockMixture len g 0, isCashHedged_expBlockMixture hlen0 hge fun _ ↦ le_rfl,
+      fun Q _ hQ ↦ ((hle Q hQ).trans (le_max_right _ _)).trans
+        (le_lowerRate_expBlockMixture_of_forall Q hlen0 fun i ↦
+          LMLExplore.integrable_of_abs_le (hgm i) (hgb i).choose_spec _)⟩
+
 /-- **The bipolar rate is attainable where it is attained.** If an e-process for the i.i.d. null
 attains the bipolar rate almost surely on a class `𝒬`, the bipolar rate is attainable on `𝒬`. -/
 theorem AttainsBipolarRate.isAttainableProfile (h : AttainsBipolarRate E S₁ 𝒬)
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hE : IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)) :
     IsAttainableProfile (fun Q ↦ bipolarRate Q S₁) S₁ 𝒬 := by
-  -- the family of block bets of the class gives an e-process at the rate in expectation
+  -- the bipolar rate is the profile of the family of block bets of the class
   have h13 := (exists_attainsBipolarRate_tfae hS₁ 𝒬).out 1 3
-  obtain ⟨len, g, -, hgm, hgb, hge, hsup⟩ := h13.1 ⟨E, hE, h⟩
-  choose C hC using hgb
-  obtain ⟨F, hF, -, -, -, hexp⟩ := exists_isEProcess_attainsBipolarRate_of_le_iSup hS₁ hge
-    (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hC i) _) fun Q _ hQ ↦ (hsup Q hQ).ge
-  exact isAttainableProfile_iff_exists_isEProcess.2
-    ⟨F, hF, fun Q _ hQ ↦ by
-      rw [lowerRate_eq_liminf, (hexp Q hQ).liminf_eq]⟩
+  obtain ⟨len, g, hlen, hgm, hgb, hge, hsup⟩ := h13.1 ⟨E, hE, h⟩
+  exact (isAttainableProfile_iff_exists_le_iSup_integral_div hS₁).2
+    ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦ (hsup Q hQ).ge⟩
 
 /-- **Patching countably many alternatives** [Ram26, proof of Proposition 3.27 (ii), (iii)]. For
 an e-process `E` for the i.i.d. null and a countable set `D`, some cash-hedged e-process has a

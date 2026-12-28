@@ -6,7 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Analysis.Convex.Simplex
+public import Mathlib.Probability.Distributions.Beta
 public import TauCeti.Probability.Distributions.Dirichlet.MixedMoments
+import TauCeti.Analysis.SpecialFunctions.Gamma.Basic
+import TauCeti.Probability.Distributions.Dirichlet.Beta
 
 /-!
 # Dirichlet laws on the simplex of `ι → ℝ`
@@ -30,12 +33,19 @@ Priors on the probability vectors, such as those of Cover's universal portfolio,
 * `LMLExplore.isProbabilityMeasure_dirichletMeasurePi`: it is a probability measure for a nonempty
   index type and positive concentration parameters.
 * `LMLExplore.ae_mem_simplex_dirichletMeasurePi`: it is concentrated on the simplex.
-* `LMLExplore.integral_prod_pow_dirichletMeasurePi`: its mixed moments.
+* `LMLExplore.integral_prod_pow_dirichletMeasurePi`: its mixed moments, in terms of the Gamma
+  function.
+* `LMLExplore.integral_prod_pow_dirichletMeasurePi_eq_prod`: its mixed moments as a ratio of rising
+  products, and `LMLExplore.integral_prod_pow_dirichletMeasurePi_one`: those of the uniform law on
+  the simplex, as a ratio of factorials.
+* `LMLExplore.dirichletMeasurePi_fin_two`: on two coordinates, it is the image of a beta law by
+  `v ↦ (v, 1 - v)`.
 -/
 
 public section
 
 open MeasureTheory TauCeti.Probability
+open scoped Nat
 
 namespace LMLExplore
 
@@ -84,5 +94,38 @@ lemma integral_prod_pow_dirichletMeasurePi {a : ι → ℝ} (ha : ∀ i, 0 < a i
         ∏ i, Real.Gamma (a i + k i) / Real.Gamma (a i) := by
   rw [integral_dirichletMeasurePi]
   exact integral_prod_pow_dirichletMeasure ha k
+
+/-- **The mixed moments of the Dirichlet law as rising products**: for a nonempty index type,
+positive concentration parameters `a i` and natural exponents `k i`, the integral of
+`∏ i, x i ^ k i` is the ratio of `∏ i, a i (a i + 1) ⋯ (a i + k i - 1)` to
+`A (A + 1) ⋯ (A + ∑ i, k i - 1)`, where `A = ∑ i, a i`. -/
+lemma integral_prod_pow_dirichletMeasurePi_eq_prod [Nonempty ι] {a : ι → ℝ} (ha : ∀ i, 0 < a i)
+    (k : ι → ℕ) :
+    ∫ x, ∏ i, x i ^ k i ∂dirichletMeasurePi a =
+      (∏ i, ∏ j ∈ Finset.range (k i), (a i + j)) /
+        ∏ j ∈ Finset.range (∑ i, k i), (∑ i, a i + j) := by
+  have hA : 0 < ∑ i, a i := Finset.sum_pos (fun i _ ↦ ha i) Finset.univ_nonempty
+  have hG {s : ℝ} (hs : 0 < s) : Real.Gamma s ≠ 0 := (Real.Gamma_pos_of_pos hs).ne'
+  rw [integral_prod_pow_dirichletMeasurePi ha, ← Nat.cast_sum, ← Real.prod_range_add_mul_Gamma hA]
+  simp_rw [← Real.prod_range_add_mul_Gamma (ha _), mul_div_cancel_right₀ _ (hG (ha _))]
+  have := hG hA
+  field_simp
+
+/-- **The mixed moments of the uniform law on the simplex** with `m ≥ 1` vertices, the Dirichlet law
+of parameters `1`: for natural exponents `k i` of sum `n`, the integral of `∏ i, x i ^ k i` is
+`(∏ i, (k i)!) / (m (m + 1) ⋯ (m + n - 1))`. -/
+lemma integral_prod_pow_dirichletMeasurePi_one [Nonempty ι] (k : ι → ℕ) :
+    ∫ x, ∏ i, x i ^ k i ∂dirichletMeasurePi (fun _ : ι ↦ (1 : ℝ)) =
+      (∏ i, ((k i)! : ℝ)) / (Fintype.card ι).ascFactorial (∑ i, k i) := by
+  rw [integral_prod_pow_dirichletMeasurePi_eq_prod fun _ ↦ one_pos]
+  simp [Nat.ascFactorial_eq_prod_range, ← Finset.prod_range_add_one_eq_factorial, add_comm]
+
+/-- **The Dirichlet law on two coordinates**: for positive concentration parameters, it is the image
+of the law `Beta(a 0, a 1)` by `v ↦ (v, 1 - v)`. -/
+lemma dirichletMeasurePi_fin_two {a : Fin 2 → ℝ} (ha : ∀ i, 0 < a i) :
+    dirichletMeasurePi a = (ProbabilityTheory.betaMeasure (a 0) (a 1)).map fun v ↦ ![v, 1 - v] := by
+  rw [dirichletMeasurePi_def, dirichletMeasure_fin_two_eq_map_betaMeasure ha,
+    Measure.map_map (WithLp.measurable_ofLp 2 _) (by fun_prop)]
+  simp [Function.comp_def]
 
 end LMLExplore

@@ -17,7 +17,8 @@ type is the sum over the values of the value times the mass of its fibre.
 
 On a countable space, the integral against `μ` is the sum `∑' x, f x * μ {x}`, so Fatou's lemma
 holds along every filter for measures whose masses converge pointwise: if `R i {x} → μ {x}` for
-every `x`, then `∫⁻ f ∂μ ≤ liminf ∫⁻ f ∂R i`. Mass can escape, to infinity, but it cannot appear.
+every `x`, then `∫⁻ f ∂μ ≤ liminf ∫⁻ f ∂R i`, and in particular `μ s ≤ liminf (R i s)` for every set
+`s`. Mass can escape, to infinity, but it cannot appear.
 
 ## Main statements
 
@@ -25,7 +26,8 @@ every `x`, then `∫⁻ f ∂μ ≤ liminf ∫⁻ f ∂R i`. Mass can escape, to
   carried by a finite set is a finite sum over its atoms.
 * `MeasureTheory.mul_measure_singleton_le_lintegral`: `f x * μ {x} ≤ ∫⁻ y, f y ∂μ`.
 * `MeasureTheory.lintegral_le_liminf_of_tendsto_measure_singleton`: Fatou's lemma for measures on
-  a countable space whose masses converge pointwise.
+  a countable space whose masses converge pointwise, and
+  `MeasureTheory.measure_le_liminf_of_tendsto_measure_singleton`, its case of the mass of a set.
 * `MeasureTheory.lintegral_comp_eq_sum_measure_preimage_singleton`: the integral of `g ∘ φ`, for a
   map `φ` to a finite type, is `∑ i, g i * μ (φ ⁻¹' {i})`.
 
@@ -80,6 +82,14 @@ theorem lintegral_le_liminf_of_tendsto_measure_singleton [Countable α] {ι : Ty
   refine liminf_le_liminf (.of_forall fun i ↦ ?_)
   rw [lintegral_countable']
   exact sum_le_tsum _
+
+/-- On a countable space with measurable singletons, if the masses `R i {x}` tend to `μ {x}` along a
+filter for every point `x`, then `μ s ≤ liminf (R i s)` for every set `s`. -/
+theorem measure_le_liminf_of_tendsto_measure_singleton [Countable α] {ι : Type*}
+    {l : Filter ι} {R : ι → Measure α} (hR : ∀ x, Tendsto (fun i ↦ R i {x}) l (𝓝 (μ {x})))
+    (s : Set α) : μ s ≤ liminf (fun i ↦ R i s) l := by
+  simpa [lintegral_indicator_one s.to_countable.measurableSet] using
+    lintegral_le_liminf_of_tendsto_measure_singleton hR (s.indicator 1)
 
 end MeasurableSingletonClass
 

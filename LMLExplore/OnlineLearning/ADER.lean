@@ -10,6 +10,8 @@ public import LMLExplore.OnlineLearning.Reduction.Combination
 public import LMLExplore.OnlineLearning.SubgradientDescent
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import LMLExplore.Analysis.Normed.Group.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.Base
 
 /-!
 # ADER: dynamic regret without knowledge of the path length
@@ -119,8 +121,7 @@ theorem ader_dynRegret_le_add (hV : Convex ℝ V) (hVD : ∀ x ∈ V, ∀ y ∈ 
     (hxs i) hu
   simp only [dynRegret_def, innerSL_apply_apply, ← inner_sub_right] at h_base
   have h_sq : ∑ t ∈ range n, ‖g t‖ ^ 2 ≤ n * L ^ 2 := by
-    refine (sum_le_card_nsmul _ _ (L ^ 2) fun t ht ↦ ?_).trans_eq (by simp)
-    exact pow_le_pow_left₀ (norm_nonneg _) (hgL t (mem_range.1 ht)) 2
+    simpa using sum_norm_sq_le_card_mul (range n) fun t ht ↦ hgL t (mem_range.1 ht)
   have h_base' : ηb i / 2 * ∑ t ∈ range n, ‖g t‖ ^ 2 ≤ ηb i / 2 * n * L ^ 2 := by
     rw [mul_assoc]
     exact mul_le_mul_of_nonneg_left h_sq (by linarith [hηb i])
@@ -193,16 +194,13 @@ theorem ader_dynRegret_le (hV : Convex ℝ V) (hVD : ∀ x ∈ V, ∀ y ∈ V, �
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · rw [dynRegret_zero]
     positivity
-  -- Step 1: the grid size, with `2 ^ y = √(4 + 8 n)`
+  -- Step 1: the grid size, with `√(4 + 8 n) ≤ 2 ^ ⌈y⌉₊`
   set y := logb 2 √(4 + 8 * n)
   have hy0 : 0 < y := logb_pos one_lt_two (lt_sqrt zero_le_one |>.2 (by
     have : (1 : ℝ) ≤ n := by exact_mod_cast hn
     linarith))
   have h4N : 2 * n ≤ 4 ^ N := by
-    have hy : (2 : ℝ) ^ y = √(4 + 8 * n) := rpow_logb two_pos (by norm_num) (by positivity)
-    have h2 : √(4 + 8 * n) ≤ (2 : ℝ) ^ ⌈y⌉₊ := by
-      rw [← hy, ← rpow_natCast]
-      exact rpow_le_rpow_of_exponent_le one_le_two (Nat.le_ceil y)
+    have h2 : √(4 + 8 * n) ≤ (2 : ℝ) ^ ⌈y⌉₊ := le_pow_natCeil_logb one_lt_two _
     have h4 : (4 + 8 * n : ℝ) ≤ 4 ^ N :=
       calc (4 + 8 * n : ℝ) = √(4 + 8 * n) ^ 2 := (sq_sqrt (by positivity)).symm
         _ ≤ (2 ^ ⌈y⌉₊) ^ 2 := by gcongr

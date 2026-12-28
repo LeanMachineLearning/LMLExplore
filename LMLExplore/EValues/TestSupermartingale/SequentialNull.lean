@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.EVariable
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
+public import LMLExplore.Probability.Process.ConditionalLaws
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
 public import Statlib.EValues.NumeraireExistence
@@ -75,6 +76,10 @@ and the sequential constraint null is that of the constraint null, with integrab
 * `ProbabilityTheory.exists_hasCondLaw_of_mem_sequentialNull`,
   `ProbabilityTheory.mem_sequentialNull_of_hasCondLaw`: membership through conditional laws in
   the set-integral form.
+* `ProbabilityTheory.mem_sequentialNull_iff_exists_hasCondLaws`: for an adapted sequence of
+  observations, the measures under which it has conditional laws (`ProbabilityTheory.HasCondLaws`)
+  in the one-step nulls almost surely; `ProbabilityTheory.mem_sequentialNull_singleton_iff`: for
+  the one-step nulls `{G k ω}`, the measures under which it has the conditional laws `G k`.
 * `ProbabilityTheory.ae_mem_of_mem_sequentialNull`: under a member of the sequential null, the
   observations lie almost surely in every measurable set that carries the one-step nulls.
 * `ProbabilityTheory.mem_sequentialNull_of_indep`: a probability measure under which every
@@ -171,6 +176,33 @@ theorem exists_hasCondLaw_of_mem_sequentialNull (hP : P ∈ sequentialNull S₁ 
   have := isProbabilityMeasure_of_mem_sequentialNull hP
   obtain ⟨κ, hκ, hκS⟩ := exists_hasCondDistrib_of_mem_sequentialNull hP k
   exact ⟨κ, hκ.hasCondLaw, hκS⟩
+
+/-- **The sequential null through the conditional laws.** For an adapted sequence of observations,
+`X k` being `ℱ (k + 1)`-measurable for every `k`, the sequential null is the set of the measures
+under which `X` has conditional laws `G k` (`ProbabilityTheory.HasCondLaws`) that lie in the
+one-step nulls almost surely. -/
+theorem mem_sequentialNull_iff_exists_hasCondLaws (hX : ∀ k, Measurable[ℱ (k + 1)] (X k)) :
+    P ∈ sequentialNull S₁ X ℱ ↔
+      ∃ G, HasCondLaws X G ℱ P ∧ ∀ k, ∀ᵐ ω ∂P, G k ω ∈ S₁ k ω := by
+  refine ⟨fun hP ↦ ?_, fun ⟨G, hG, hGS⟩ ↦ mem_sequentialNull_iff.2
+    ⟨hG.isProbabilityMeasure, fun k ↦ ?_⟩⟩
+  · choose κ hκ hκS using exists_hasCondDistrib_of_mem_sequentialNull hP
+    exact ⟨fun k ↦ κ k, ⟨isProbabilityMeasure_of_mem_sequentialNull hP, hX,
+      fun k ↦ ⟨κ k, hκ k, .rfl⟩⟩, hκS⟩
+  · obtain ⟨κ, hκ, hκG⟩ := hG.exists_hasCondDistrib k
+    refine ⟨κ, hκ, ?_⟩
+    filter_upwards [hκG, hGS k] with ω h₁ h₂
+    rwa [h₁]
+
+/-- For an adapted sequence of observations, `X k` being `ℱ (k + 1)`-measurable for every `k`, the
+sequential null of the one-step nulls `{G k ω}` is the set of the measures under which `X` has the
+conditional laws `G k`. -/
+theorem mem_sequentialNull_singleton_iff {G : ℕ → Ω → Measure 𝓧}
+    (hX : ∀ k, Measurable[ℱ (k + 1)] (X k)) :
+    P ∈ sequentialNull (fun k ω ↦ {G k ω}) X ℱ ↔ HasCondLaws X G ℱ P := by
+  rw [mem_sequentialNull_iff_exists_hasCondLaws hX]
+  exact ⟨fun ⟨_, hH, h⟩ ↦ hH.congr fun k ↦ (h k).mono fun _ ↦ mem_singleton_iff.1,
+    fun h ↦ ⟨G, h, fun _ ↦ by simp⟩⟩
 
 /-- Under a member of the sequential null, the observation of round `k` lies almost surely in every
 measurable set that carries all the members of the one-step null `S₁ k ω`, for almost every `ω`. -/

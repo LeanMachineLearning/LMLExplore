@@ -9,7 +9,7 @@ public import LMLExplore.Probability.Process.Filtration
 public import LMLExplore.Probability.StochasticApproximation.RobbinsMonro
 public import LMLExplore.ReinforcementLearning.TemporalDifference.TDUpdate
 public import Mathlib.Probability.HasLaw
-import LMLExplore.MeasureTheory.Function.L2Space
+import LMLExplore.MeasureTheory.Function.L2Space.Basic
 import TauCeti.Probability.Independence.CondExp
 
 /-!

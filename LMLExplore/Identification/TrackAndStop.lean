@@ -6,13 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.CTracking
-public import LMLExplore.Identification.DTracking
+public import LMLExplore.Identification.DTracking.Basic
 public import LMLExplore.Identification.GLR
 public import LMLExplore.Identification.Task.Continuity
 public import LMLExplore.Analysis.Convex.Normed
-public import LMLExplore.Basic.ENNReal.Inv
-public import LMLExplore.Topology.Order.Basic
-public import LMLExplore.Topology.Semicontinuity.Compact
+import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 
 /-!
 # Track-and-Stop
@@ -22,40 +20,39 @@ that their proportions of pulls follow an optimal allocation at the current esti
 and stops with the generalized likelihood ratio test. For an identification task with models `Θ`
 and observations in `𝓨`, and an estimator `est` of the model, after `n` rounds with history `h`,
 with pull counts `N_a` and estimated model `θ̂ = est n h`, it
-* samples with the D-tracking rule of `Identification/DTracking.lean` or the C-tracking rule of
-  `Identification/CTracking.lean`, whose target is `w(θ̂)` for a target map `w`, typically a
+* samples with the D-tracking rule of `Identification/DTracking/Basic.lean` or the C-tracking rule
+  of `Identification/CTracking.lean`, whose target is `w(θ̂)` for a target map `w`, typically a
   selection of the optimal allocations `w*(θ̂, ¬i)`;
 * recommends the answer `rec(θ̂)`, typically the correct answer of `θ̂`;
 * stops when the GLR statistic of the plug-in statistic
   `GLR_n(h, ¬rec(θ̂)) = inf_{λ ∈ ¬rec(θ̂)} ∑ a, N_a KL(ν_a(θ̂), ν_a(λ))` exceeds a threshold
   `β n h`, which may depend on the history.
 
-The GLR statistic is the transportation cost of the estimated model with the pull counts as
-allocation, `GLR_n(h, ¬i) = D(θ̂, N, ¬i) = n D(θ̂, N / n, ¬i)`.
-
-The sample complexity bounds below are stated for tasks whose models are vectors of means
-`μ : α → ℝ` of arms with real observations, with the vector `μ̂` of empirical means as estimator.
-
-**Sample complexity of the plug-in GLRT** [GK16, proof of Theorem 14]. The GLR statistic after
-`T` rounds is `T D(θ̂_T, N(T) / T, ¬i)`. If `(θ', w) ↦ D(θ', w, ¬i)` is lower semicontinuous at
-`(θ, w)` for every `w` in a compact set `W` of allocations, it is at least `κ T` for any
-`κ < inf_{w ∈ W} D(θ, w, ¬i)` as soon as `θ̂_T` is close to `θ` and `N(T) / T` is close to `W`.
-If, for all neighbourhoods of `θ` and of `W`, the estimates and the proportions of pulls are in
-them on events whose complements have probabilities with a finite sum over `T`, the reduction
-`IdentTask.eventually_expectedStoppingTime_glrt_le` of `Identification/GLR.lean` gives
-`𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every
-`c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`. This holds for every task, every estimator and every sampling
-rule, which enters only through the convergence of its allocations on these events.
+The sample complexity bounds below are first proved for any topological space of models and any
+estimator that is close to the true model `μ` from every linear round `ε T` on, except on events
+whose probabilities have a finite sum over `T`, and then applied to tasks whose models are vectors
+of means `μ : α → ℝ` of arms with real observations, with the vector `μ̂` of empirical means as
+estimator. Gaussian arms with unknown variances, whose estimator is the vector of empirical means
+and variances, are in `Identification/Task/GaussianUnknownVariance/TrackAndStop.lean`. The bounds
+follow from the sample complexity of the plug-in GLRT,
+`IdentTask.eventually_expectedStoppingTime_glrt_plugInCost_le` of `Identification/GLR.lean`: if the
+estimates converge to `μ` and the proportions of pulls `N(T) / T` converge to a compact set `W` of
+allocations, on events whose complements have probabilities with a finite sum over `T`, if the
+recommendation is `i` near `μ`, and if `(μ', w') ↦ D(μ', w', ¬i)` is lower semicontinuous at
+`(μ, w)` for every `w ∈ W`, then `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every
+`c > (inf_{w ∈ W} D(μ, w, ¬i))⁻¹`. The thresholds need to be asymptotically tight
+(`IsAsymptoticallyTightOn`) only on the histories in which every arm has at least `√n / 2` pulls
+(`exploredHist`), which contain the histories of both tracking rules from a fixed round on.
 
 **Sample complexity with D-tracking** [GK16, Theorem 14]. Let the true model `μ` have rewards
 dominated by exponential families with means `μ a`, let the target map be continuous at `μ` and the
-recommendation be `i` near `μ`. By the forced exploration of D-tracking, the empirical means stay
-close to `μ` from round `t₀(T)` on, except on events whose probabilities have a finite sum over `T`
-[GK16, Lemma 19]. On these events, the targets `w(μ̂)` stay close to `w(μ)` from round `t₀(T)` on,
-so that the proportions of pulls `N(T) / T` are close to `w(μ)`. The reduction above with
-`W = {w(μ)}` then gives, for thresholds `β δ n h ≤ log (r n / δ)` with `r n = O(n ^ p)`, the bound
-`𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every `c > D(μ, w(μ), ¬i)⁻¹`, provided
-`(μ', w') ↦ D(μ', w', ¬i)` is lower semicontinuous at `(μ, w(μ))`. When `w(μ)` is an
+recommendation be `i` near `μ`. By the forced exploration of D-tracking, for every `ε > 0` the
+empirical means stay close to `μ` from round `ε T` on, except on events whose probabilities have a
+finite sum over `T` [GK16, Lemma 19]. Outside these events, the targets `w(μ̂)` stay close to `w(μ)`
+from round `ε T` on, so that the proportions of pulls `N(T) / T` are close to `w(μ)`. The reduction
+above with `W = {w(μ)}` then gives, for thresholds `β δ n h ≤ log (r n / δ)` with `r n = O(n ^ p)`,
+the bound `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every `c > D(μ, w(μ), ¬i)⁻¹`,
+provided `(μ', w') ↦ D(μ', w', ¬i)` is lower semicontinuous at `(μ, w(μ))`. When `w(μ)` is an
 optimal allocation for the single correct answer `i` of `μ`, `D(μ, w(μ), ¬i) = T*(μ)⁻¹` and the
 sample complexity of Track-and-Stop is at most the characteristic time:
 `limsup_{δ → 0} 𝔼[τ_δ] / log (1 / δ) ≤ T*(μ)`. This upper bound holds for all such thresholds,
@@ -88,10 +85,6 @@ above `T*(μ)`. A finite expected stopping time at small `δ` gives almost sure 
 
 ## Main definitions
 
-* `IdentTask.plugInCost task est n h λ`: the plug-in statistic `∑ a, N_a KL(ν_a(θ̂), ν_a(λ))` of
-  the estimator `est` for the history `h` of the first `n` rounds against the model `λ`, the
-  transportation cost from the estimated model `θ̂ = est n h` with the pull counts `N` as
-  allocation.
 * `IdentTask.trackAndStop task est w hw β rec hrec hstop`: Track-and-Stop with D-tracking of the
   targets `w(θ̂)`, recommendation `rec(θ̂)` and GLR stopping with the plug-in statistic of `est` and
   thresholds `β`.
@@ -101,18 +94,15 @@ above `T*(μ)`. A finite expected stopping time at small `δ` gives almost sure 
 
 ## Main statements
 
-* `IdentTask.glr_plugInCost`, `IdentTask.glr_plugInCost_eq_mul`: the GLR statistic of the plug-in
-  statistic is `D(θ̂, N, ¬i) = n D(θ̂, N / n, ¬i)`.
-* `IdentTask.exists_mem_nhds_mul_le_glr_plugInCost`: the GLR statistic of the plug-in statistic
-  after `n` rounds is at least `κ n` when the estimate is close to `θ` and the proportions of pulls
-  are close to `W`, for every `κ` below `D(θ, w, ¬i)` at all `w ∈ W`.
-* `IdentTask.eventually_expectedStoppingTime_glrt_plugInCost_le`: **asymptotic sample complexity
-  of the plug-in GLRT** [GK16, proof of Theorem 14], for every task, estimator and sampling rule
-  whose allocations converge to `W` on good events: `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough
-  `δ`, for every `c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`, for thresholds at most `log (1 / δ) + f T`
-  with `f T = o(T)`.
-* `IdentTask.eventually_expectedStoppingTime_glrt_plugInCost_le_of_isBigO`: the same bound for
-  thresholds at most `log (r T / δ)`, with `r T = O(T ^ p)`.
+* `IdentTask.eventually_expectedStoppingTime_trackAndStop_le_of_isAsymptoticallyTightOn`: the
+  sample complexity with D-tracking for any space of models, any estimator that converges on good
+  events and asymptotically tight thresholds: `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`,
+  for every `c > D(θ, w(θ), ¬i)⁻¹`, if the target map is continuous at `θ`.
+* `IdentTask.eventually_expectedStoppingTime_cTrackAndStop_le_of_isAsymptoticallyTightOn`:
+  the same with C-tracking, for targets that converge to a convex compact set `C` and every
+  `c > (inf_{v ∈ C} D(θ, v, ¬i))⁻¹`. In the same namespace `IdentTask`,
+  `eventually_expectedStoppingTime_cTrackAndStop_le_of_charTime_lt_of_isAsymptoticallyTightOn`
+  is the case of targets that are optimal allocations near `θ`, for every `c > T*(θ)`.
 * `IdentTask.eventually_expectedStoppingTime_trackAndStop_le`: [GK16, Theorem 14] for any target
   map continuous at `μ`: `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every
   `c > D(μ, w(μ), ¬i)⁻¹`.
@@ -157,150 +147,6 @@ namespace LMLExplore.Identification.IdentTask
 
 variable {α Θ ℐ 𝓨 : Type*} [Fintype α] [DecidableEq α] {mα : MeasurableSpace α}
   {m𝓨 : MeasurableSpace 𝓨} (task : IdentTask α Θ ℐ 𝓨) (est : (n : ℕ) → Hist Unit α 𝓨 n → Θ)
-  {n : ℕ} {h : Hist Unit α 𝓨 n} {i : ℐ}
-
-/-! ### The plug-in GLR statistic -/
-
-/-- The *plug-in statistic* of the estimator `est`: the statistic `∑ a, N_a KL(ν_a(θ̂), ν_a(λ))` of
-the history `h` of the first `n` rounds against the model `λ`, with `N_a` the number of pulls of
-the arm `a` in `h` and `θ̂ = est n h` the estimate of the model from `h`. It is the transportation
-cost from the estimated model `θ̂` to `λ` with the pull counts as allocation. When the arm laws of
-the models are the members of exponential families with divergence `d`, indexed by their means,
-the estimate is the vector `μ̂` of empirical means, and `μ̂` and `λ` are vectors of means of the
-families, it is `∑ a, N_a d(μ̂_a, λ_a)`, the log-likelihood ratio of the maximum-likelihood model
-against `λ`. -/
-noncomputable def plugInCost (n : ℕ) (h : Hist Unit α 𝓨 n) (θ' : Θ) : ℝ≥0∞ :=
-  task.cost (fun a ↦ (pullCount' n h a : ℝ)) (est n h) θ'
-
-lemma plugInCost_def (n : ℕ) (h : Hist Unit α 𝓨 n) (θ' : Θ) :
-    task.plugInCost est n h θ' = task.cost (fun a ↦ (pullCount' n h a : ℝ)) (est n h) θ' :=
-  (rfl)
-
-/-- The GLR statistic of the plug-in statistic is the cost `D(θ̂, N, ¬i)` of the alternatives to
-`i` from the estimated model `θ̂ = est n h` with the pull counts `N` as allocation. -/
-lemma glr_plugInCost :
-    task.glr (task.plugInCost est) n h i =
-      task.altCost (est n h) (fun a ↦ (pullCount' n h a : ℝ)) i :=
-  task.glr_eq_altCost fun _ _ ↦ task.plugInCost_def est n h _
-
-/-- After `n ≠ 0` rounds, the GLR statistic of the plug-in statistic is `n D(θ̂, N / n, ¬i)`, with
-the estimated model `θ̂ = est n h` and the proportions of pulls `N / n` as allocation. -/
-lemma glr_plugInCost_eq_mul (hn : n ≠ 0) :
-    task.glr (task.plugInCost est) n h i =
-      n * task.altCost (est n h) (fun a ↦ (pullCount' n h a : ℝ) / n) i := by
-  have hn' : (n : ℝ≥0) ≠ 0 := Nat.cast_ne_zero.2 hn
-  have h_smul :
-      (fun a ↦ (pullCount' n h a : ℝ)) = (n : ℝ≥0) • fun a ↦ (pullCount' n h a : ℝ) / n := by
-    ext a
-    simp [NNReal.smul_def, field]
-  rw [glr_plugInCost, h_smul, task.altCost_smul hn', ENNReal.smul_def, smul_eq_mul,
-    ENNReal.coe_natCast]
-
-/-! ### Sample complexity of the plug-in GLRT -/
-
-section SampleComplexity
-
-open Metric
-
-variable [TopologicalSpace Θ] {θ : Θ} {W : Set (α → ℝ)} {κ : ℝ≥0} {rec : Θ → ℐ}
-
-/-- **Linear growth of the plug-in statistic near a model** [GK16, proof of Theorem 14]. Let `W`
-be a compact set of allocations such that `(θ', w) ↦ D(θ', w, ¬i)` is lower semicontinuous at
-`(θ, w)` on the allocations of the simplex for every `w ∈ W`, let `κ < D(θ, w, ¬i)` for every
-`w ∈ W`, and let the recommendation be `i` near `θ`. Then there are a neighbourhood `U` of `θ` and
-a neighbourhood `V` of `W` such that, after `n ≠ 0` rounds with history `h`, if the estimate
-`θ̂ = est n h` is in `U` and the proportions of pulls `N / n` are in `V`, then the GLR statistic of
-the recommendation `rec(θ̂)` is at least `κ n`. -/
-lemma exists_mem_nhds_mul_le_glr_plugInCost (hW : IsCompact W)
-    (h_lsc : ∀ w ∈ W, LowerSemicontinuousWithinAt
-      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, w))
-    (hκ : ∀ w ∈ W, (κ : ℝ≥0∞) < task.altCost θ w i) (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i) :
-    ∃ U ∈ 𝓝 θ, ∃ V ∈ 𝓝ˢ W, ∀ n ≠ 0, ∀ h : Hist Unit α 𝓨 n, est n h ∈ U →
-      (fun a ↦ (pullCount' n h a : ℝ) / n) ∈ V →
-        κ * n ≤ task.glr (task.plugInCost est) n h (rec (est n h)) := by
-  -- Near `θ`, on the allocations of a thickening of `W`, the cost of the alternatives exceeds `κ`.
-  obtain ⟨U, hU, η, hη, hUη⟩ := hW.exists_forall_mem_thickening_lt_of_lowerSemicontinuousWithinAt
-    h_lsc hκ
-  refine ⟨U ∩ {θ' | rec θ' = i}, inter_mem hU hrec_eq, thickening η W,
-    thickening_mem_nhdsSet W hη, fun n hn h hθ hV ↦ ?_⟩
-  rw [hθ.2, glr_plugInCost_eq_mul task est hn, mul_comm]
-  exact mul_le_mul_right (hUη _ hθ.1 _ (pullCount'_div_mem_simplex _ hn) hV).le _
-
-variable {mℐ : MeasurableSpace ℐ} (alg : Algorithm Unit α 𝓨)
-  {hrec : ∀ n, Measurable fun h : Hist Unit α 𝓨 n ↦ rec (est n h)}
-  {β : ℝ → (n : ℕ) → Hist Unit α 𝓨 n → ℝ≥0∞}
-  {hstop : ∀ δ n, MeasurableSet
-    {h | β δ n h < task.glr (task.plugInCost est) n h (rec (est n h))}}
-  {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
-  {O : ℕ → Ω → Unit} {X : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨} {env : Environment Unit α 𝓨} {T₀ : ℕ}
-
-/-- **Asymptotic sample complexity of the plug-in GLRT** [GK16, proof of Theorem 14], for every
-task, every topological space of models, every estimator and every sampling rule. Let `W` be a
-compact set of allocations such that `(θ', w) ↦ D(θ', w, ¬i)` is lower semicontinuous at `(θ, w)`
-on the allocations of the simplex for every `w ∈ W`, and let the GLRT use the plug-in statistic of
-the estimator `θ̂` and recommend `i` near `θ`, with thresholds `β δ T h ≤ log (1 / δ) + f T` for
-every history `h`, `T ≥ T₀` and small `δ`, where `f T ≤ ε T` eventually for every `ε > 0`.
-Suppose that the allocations converge on good events: along an algorithm-environment sequence of
-the sampling rule in `env`, for all neighbourhoods `U` of `θ` and `V` of `W`, there are events
-`E T` with `∑ T, P((E T)ᶜ) < ∞` on which, for all large `T`, the estimate `θ̂_T` is in `U` and the
-proportions of pulls `N(T) / T` are in `V`. Then `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough
-`δ`, for every `c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`:
-`limsup_{δ → 0} 𝔼[τ_δ] / log (1 / δ) ≤ (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`. -/
-theorem eventually_expectedStoppingTime_glrt_plugInCost_le (hseq : IsAlgEnvSeq O X Y alg env P)
-    (hW : IsCompact W)
-    (h_lsc : ∀ w ∈ W, LowerSemicontinuousWithinAt
-      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, w))
-    (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i)
-    (h_conv : ∀ U ∈ 𝓝 θ, ∀ V ∈ 𝓝ˢ W, ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
-      ∀ᶠ T in atTop, ∀ ω ∈ E T, est T (history O X Y T ω) ∈ U ∧
-        (fun a ↦ (pullCount X a T ω : ℝ) / T) ∈ V)
-    {c : ℝ≥0} (hc : (⨅ w ∈ W, task.altCost θ w i)⁻¹ < c)
-    {f : ℕ → ℝ} (hf : ∀ ε > 0, ∀ᶠ T in atTop, f T ≤ ε * T)
-    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ T ≥ T₀, ∀ h, β δ T h ≤ ENNReal.ofReal (log (1 / δ) + f T)) :
-    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.glrt (task.plugInCost est) alg (β δ)
-      (fun n h ↦ rec (est n h)) hrec (hstop δ)) env ≤ c * ENNReal.ofReal (log (1 / δ)) := by
-  -- A rate `κ` with `c⁻¹ < κ < D(θ, w, ¬i)` for all `w ∈ W`, at which the GLR statistic grows on
-  -- the good events of the neighbourhoods of `exists_mem_nhds_mul_le_glr_plugInCost`.
-  obtain ⟨κ, hκ, hκc⟩ := ENNReal.exists_nnreal_lt_one_lt_mul_of_inv_lt hc
-  obtain ⟨U, hU, V, hV, hUV⟩ := task.exists_mem_nhds_mul_le_glr_plugInCost est hW h_lsc
-    (fun w hw ↦ hκ.trans_le (iInf₂_le w hw)) hrec_eq
-  obtain ⟨E, hE_sum, hE⟩ := h_conv U hU V hV
-  obtain ⟨T₁, hT₁⟩ := eventually_atTop.1 (hE.and (eventually_ne_atTop 0))
-  refine task.eventually_expectedStoppingTime_glrt_le (task.plugInCost est) alg _ hrec hstop hseq
-    hE_sum hκc (T₀ := max T₀ T₁) (fun T hT ω hω ↦ ?_) hf
-    (by filter_upwards [hβ] with δ hδ T hT h using hδ T (le_of_max_le_left hT) h)
-  obtain ⟨hTE, hT0⟩ := hT₁ T (le_of_max_le_right hT)
-  obtain ⟨hθ, hN⟩ := hTE ω hω
-  refine hUV T hT0 _ hθ ?_
-  simpa only [pullCount_eq_pullCount' (O := O) (R' := Y)] using hN
-
-/-- **Asymptotic sample complexity of the plug-in GLRT with thresholds `log (r T / δ)`**, for the
-thresholds of [GK16, Theorem 14], `r T = O(T ^ p)`. Under the assumptions of
-`IdentTask.eventually_expectedStoppingTime_glrt_plugInCost_le` on the task, the estimator and the
-convergence of the allocations on good events, with thresholds `β δ T h ≤ log (r T / δ)` for every
-history `h`, `T ≥ T₀` and small `δ`, `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`, for every
-`c > (inf_{w ∈ W} D(θ, w, ¬i))⁻¹`. -/
-theorem eventually_expectedStoppingTime_glrt_plugInCost_le_of_isBigO
-    (hseq : IsAlgEnvSeq O X Y alg env P) (hW : IsCompact W)
-    (h_lsc : ∀ w ∈ W, LowerSemicontinuousWithinAt
-      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, w))
-    (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i)
-    (h_conv : ∀ U ∈ 𝓝 θ, ∀ V ∈ 𝓝ˢ W, ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
-      ∀ᶠ T in atTop, ∀ ω ∈ E T, est T (history O X Y T ω) ∈ U ∧
-        (fun a ↦ (pullCount X a T ω : ℝ) / T) ∈ V)
-    {c : ℝ≥0} (hc : (⨅ w ∈ W, task.altCost θ w i)⁻¹ < c)
-    {r : ℕ → ℝ} {p : ℝ} (hr : r =O[atTop] fun T ↦ (T : ℝ) ^ p)
-    (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ T ≥ T₀, ∀ h, β δ T h ≤ ENNReal.ofReal (log (r T / δ))) :
-    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.glrt (task.plugInCost est) alg (β δ)
-      (fun n h ↦ rec (est n h)) hrec (hstop δ)) env ≤ c * ENNReal.ofReal (log (1 / δ)) := by
-  refine task.eventually_expectedStoppingTime_glrt_plugInCost_le est alg hseq hW h_lsc hrec_eq
-    h_conv hc (T₀ := T₀) (f := fun T ↦ log (r T))
-    (fun ε hε ↦ eventually_log_le_mul_of_isBigO hr hε) ?_
-  filter_upwards [hβ, Ioo_mem_nhdsGT one_pos] with δ hβδ hδ T hT h
-  exact (hβδ T hT h).trans
-    (ENNReal.ofReal_le_ofReal (log_div_le_log_one_div_add_log _ hδ.1 hδ.2.le))
-
-end SampleComplexity
 
 /-! ### Track-and-Stop -/
 
@@ -397,88 +243,20 @@ lemma output_cTrackAndStop (h : Σ n, Hist Unit α 𝓨 n) :
 
 end LMLExplore.Identification.IdentTask
 
-/-! ### Sample complexity -/
+/-! ### Sample complexity for a general estimator -/
 
 namespace LMLExplore.Identification.IdentTask
 
-variable {α ℐ : Type*} [Fintype α] [DecidableEq α] [Nonempty α] {mα : MeasurableSpace α}
-  [MeasurableSingletonClass α] {mℐ : MeasurableSpace ℐ} (task : IdentTask α (α → ℝ) ℐ ℝ)
-  {i : ℐ} {w : (α → ℝ) → α → ℝ} {hw : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ w (empMean' n h)}
-  {rec : (α → ℝ) → ℐ} {hrec : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ rec (empMean' n h)}
-/-- The forced exploration rounds `t₀(T) = ⌈log⁴ T⌉` after which the empirical means are required
-to be close to the model in the analysis of Track-and-Stop. -/
-private noncomputable def roundsAfter (T : ℕ) : ℕ := ⌈log T ^ 4⌉₊
-
-/-- `√t₀(T) ≥ log² T` grows faster than `log T`, as the concentration of the empirical means
-under D-tracking requires. -/
-private lemma tendsto_sqrt_roundsAfter_div_log :
-    Tendsto (fun T : ℕ ↦ √(roundsAfter T : ℝ) / log T) atTop atTop := by
-  have hlog : Tendsto (fun T : ℕ ↦ log T) atTop atTop :=
-    tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
-  refine tendsto_atTop_mono' _ ?_ hlog
-  filter_upwards [hlog.eventually_gt_atTop 0] with T hT
-  rw [le_div_iff₀ hT, ← sq, ← sqrt_sq (sq_nonneg (log T)), ← pow_mul]
-  exact sqrt_le_sqrt (Nat.le_ceil _)
-
-/-- `t₀(T) ≤ c T` for all large `T`, for every `c > 0`. -/
-private lemma eventually_roundsAfter_le {c : ℝ} (hc : 0 < c) :
-    ∀ᶠ T : ℕ in atTop, (roundsAfter T : ℝ) ≤ c * T := by
-  have h_lim : Tendsto (fun T : ℕ ↦ log T ^ 4 / T + 1 / T) atTop (𝓝 0) := by
-    have h := (tendsto_pow_log_div_mul_add_atTop 1 0 4 one_ne_zero).comp
-      tendsto_natCast_atTop_atTop
-    simpa using h.add (tendsto_const_div_atTop_nhds_zero_nat 1)
-  filter_upwards [h_lim.eventually_le_const hc, eventually_gt_atTop 0] with T hT hT0
-  have hT' : (0 : ℝ) < T := Nat.cast_pos.2 hT0
-  rw [← add_div, div_le_iff₀ hT'] at hT
-  exact (Nat.ceil_lt_add_one (by positivity)).le.trans hT
-
-/-- `t₀(T) → ∞`. -/
-private lemma tendsto_roundsAfter : Tendsto (fun T : ℕ ↦ (roundsAfter T : ℝ)) atTop atTop :=
-  tendsto_atTop_mono (fun _ ↦ Nat.le_ceil _)
-    ((tendsto_pow_atTop (by norm_num)).comp (tendsto_log_atTop.comp tendsto_natCast_atTop_atTop))
-
-variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ : α → Measure 𝓧} {T : α → 𝓧 → ℝ} {μ : α → ℝ}
-  {β : ℝ → (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞}
+variable {α Θ ℐ 𝓨 : Type*} [Fintype α] [DecidableEq α] [Nonempty α] {mα : MeasurableSpace α}
+  [MeasurableSingletonClass α] {m𝓨 : MeasurableSpace 𝓨} {mℐ : MeasurableSpace ℐ}
+  [TopologicalSpace Θ] (task : IdentTask α Θ ℐ 𝓨) {est : (n : ℕ) → Hist Unit α 𝓨 n → Θ} {θ : Θ}
+  {i : ℐ} {w : Θ → α → ℝ} {hw : ∀ n, Measurable fun h : Hist Unit α 𝓨 n ↦ w (est n h)}
+  {rec : Θ → ℐ} {hrec : ∀ n, Measurable fun h : Hist Unit α 𝓨 n ↦ rec (est n h)}
+  {β : ℝ → (n : ℕ) → Hist Unit α 𝓨 n → ℝ≥0∞}
   {hstop : ∀ δ n, MeasurableSet
-    {h | β δ n h < task.glr (task.plugInCost empMean') n h (rec (empMean' n h))}}
-  {r : ℕ → ℝ} {p : ℝ} {n₀ : ℕ}
-
-omit [Fintype α] [Nonempty α] [MeasurableSingletonClass α] in
-/-- The argument over the rounds shared by the analyses of Track-and-Stop with D-tracking and with
-C-tracking [GK16, proof of Theorem 14], and of Sticky Track-and-Stop [DK19, proof of
-Theorem 11]. Let `μ` be a vector of means of the nondegenerate exponential families `(ρ a, T a)`,
-and let the sampling rule explore enough: for all vectors of means `l < μ < u` of the families, the
-probabilities that the empirical mean of some arm `a` is outside `(l a, u a)` at some round
-`t ≥ t₀ T` have a finite sum over `T` (forced exploration, [GK16, Lemma 19]). Then for every
-neighbourhood `W` of `μ` and every property `G` of the runs that holds almost surely, there are
-events `E T` with `∑ T, P((E T)ᶜ) < ∞` on which `G` holds and the empirical means are in `W` at
-every round `k ≥ t₀ T`. -/
-lemma exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem [Finite α] {Ω : Type*}
-    {mΩ : MeasurableSpace Ω} {P : Measure Ω} {O : ℕ → Ω → Unit} {A : ℕ → Ω → α}
-    {Y : ℕ → Ω → ℝ} {t₀ : ℕ → ℕ} (hT : ∀ a c, ¬ T a =ᵐ[ρ a] fun _ ↦ c)
-    (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a))
-    (h_forced : ∀ l u : α → ℝ, (∀ a, l a ∈ (ρ a).expFamilyMeans (T a)) →
-      (∀ a, u a ∈ (ρ a).expFamilyMeans (T a)) → (∀ a, l a < μ a) → (∀ a, μ a < u a) →
-        ∑' T, P {ω | ∃ t ≥ t₀ T, ∃ a, empMean A Y a t ω ∉ Set.Ioo (l a) (u a)} ≠ ∞)
-    {G : Ω → Prop} (hG : ∀ᵐ ω ∂P, G ω) {W : Set (α → ℝ)} (hW : W ∈ 𝓝 μ) :
-    ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
-      ∀ T, ∀ ω ∈ E T, G ω ∧ ∀ k ≥ t₀ T, empMean' k (history O A Y k ω) ∈ W := by
-  -- A box `∏ [l a, u a]` around `μ` of vectors of means of the families, inside `W`.
-  have hW' : W ∩ {μ' | ∀ a, μ' a ∈ (ρ a).expFamilyMeans (T a)} ∈ 𝓝 μ :=
-    inter_mem hW (Measure.setOf_forall_mem_expFamilyMeans_mem_nhds hT hμ)
-  obtain ⟨l, u, hlμ, hμu, h_box⟩ := exists_pi_Icc_subset_of_mem_nhds hW'
-  have hlu : l ≤ u := fun a ↦ ((hlμ a).trans (hμu a)).le
-  -- The good events: `G` holds and the empirical means stay in the box from round `t₀ T` on.
-  refine ⟨fun T ↦ {ω | G ω ∧ ∀ t ≥ t₀ T, ∀ a, empMean A Y a t ω ∈ Set.Ioo (l a) (u a)}, ?_, ?_⟩
-  · refine ne_top_of_le_ne_top (h_forced l u (h_box (Set.left_mem_Icc.2 hlu)).2
-      (h_box (Set.right_mem_Icc.2 hlu)).2 hlμ hμu) (tsum_le_tsum fun T ↦ measure_mono_ae ?_)
-    filter_upwards [hG] with ω hGω hωE
-    by_contra h_mem
-    push Not at h_mem
-    exact hωE ⟨hGω, h_mem⟩
-  · rintro T ω ⟨hGω, hω⟩
-    refine ⟨hGω, fun k hk ↦ (h_box ⟨fun b ↦ ?_, fun b ↦ ?_⟩).1⟩ <;> rw [← empMean_eq_empMean']
-    exacts [(hω k hk b).1.le, (hω k hk b).2.le]
+    {h | β δ n h < task.glr (task.plugInCost est) n h (rec (est n h))}}
+  {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+  {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨} {env : Environment Unit α 𝓨} {c : ℝ≥0}
 
 omit [MeasurableSingletonClass α] in
 /-- The deterministic step of the analysis of Track-and-Stop [GK16, proof of Theorem 14]. Along a
@@ -501,10 +279,8 @@ private lemma dist_pullCount_div_lt {Ω : Type*} {A : ℕ → Ω → α} {ω : �
   have hg (k : ℕ) (hk : t₀ ≤ k) : √(k : ℝ) - Fintype.card α / 2 ≤ 2 * ε * k := by
     have hk' : 1 / (4 * ε ^ 2) ≤ (k : ℝ) := ht₀.trans (Nat.cast_le.2 hk)
     rw [div_le_iff₀ (by positivity)] at hk'
-    have hsq : √(k : ℝ) ≤ 2 * ε * k := by
-      rw [sqrt_le_left (by positivity)]
-      nlinarith [Nat.cast_nonneg (α := ℝ) k]
-    linarith [show (0 : ℝ) ≤ Fintype.card α / 2 by positivity]
+    exact (sub_le_self _ (by positivity)).trans
+      (sqrt_le_mul_of_one_le_sq_mul (by positivity) (by linarith))
   refine (dist_pi_lt_iff (hε.trans_le (le_mul_of_one_le_left hε.le ?_) |>.trans_le hεη)).2
     fun a ↦ ?_
   · have : (1 : ℝ) ≤ Fintype.card α := Nat.one_le_cast.2 Fintype.card_pos
@@ -513,6 +289,77 @@ private lemma dist_pullCount_div_lt {Ω : Type*} {A : ℕ → Ω → α} {ω : �
     (fun k _ ↦ hforced k) (fun k _ ↦ htrack k) hv_close hg hT ht₀T hεT a
   rw [Real.dist_eq]
   linarith
+
+/-- **Sample complexity of Track-and-Stop for a general estimator** [GK16, proof of Theorem 14].
+Consider a run of the D-tracking rule with targets `w(θ̂)` in `env`, for any estimator `θ̂` with
+values in a topological space of models. Let the target map `w` be continuous at `θ` with `w(θ)` a
+probability vector, let the recommendation be `i` near `θ`, and let `(θ', w') ↦ D(θ', w', ¬i)` be
+lower semicontinuous at `(θ, w(θ))` on the allocations of the simplex. Suppose that the estimates
+converge on good events: for every neighbourhood `U` of `θ` and every `ε > 0`, there are events
+`E T` with `∑ T, P((E T)ᶜ) < ∞` on which, for all large `T`, the estimates are in `U` at every round
+`t ≥ ε T`. Then for thresholds that are asymptotically tight on the histories in which every arm
+has at least `√n / 2` pulls, Track-and-Stop satisfies `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough
+`δ`, for every `c > D(θ, w(θ), ¬i)⁻¹`. -/
+theorem eventually_expectedStoppingTime_trackAndStop_le_of_isAsymptoticallyTightOn
+    (hseq : IsAlgEnvSeq O A Y (dTracking (fun n h ↦ w (est n h)) hw) env P)
+    (hw_mem : w θ ∈ simplex α) (hw_cont : ContinuousAt w θ) (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i)
+    (h_lsc : LowerSemicontinuousWithinAt (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i)
+      (Set.univ ×ˢ simplex α) (θ, w θ))
+    (h_est : ∀ U ∈ 𝓝 θ, ∀ ε > (0 : ℝ), ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ᶠ T : ℕ in atTop, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t → est t (history O A Y t ω) ∈ U)
+    (hc : (task.altCost θ (w θ) i)⁻¹ < c)
+    (hβ : IsAsymptoticallyTightOn β (exploredHist α 𝓨)) :
+    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.trackAndStop est w hw (β δ) rec hrec (hstop δ)) env ≤
+      c * ENNReal.ofReal (log (1 / δ)) := by
+  set K : ℝ := (Fintype.card α : ℝ)
+  -- The reduction with `W = {w(θ)}`: it remains to show that the allocations converge on good
+  -- events.
+  simp only [trackAndStop_def]
+  refine task.eventually_expectedStoppingTime_glrt_plugInCost_le est _ hseq
+    (isCompact_singleton (x := w θ)) (fun v hv ↦ (Set.mem_singleton_iff.1 hv) ▸ h_lsc) hrec_eq
+    (fun U hU V hV ↦ ?_) (by rwa [iInf_singleton]) hβ
+  obtain ⟨η, hη, hηV⟩ := Metric.mem_nhds_iff.1 (nhdsSet_singleton (x := w θ) ▸ hV)
+  set ε := η / (3 * K)
+  have hε : 0 < ε := by positivity
+  -- The good events: from round `t₀ = ⌈a T⌉` on, the estimates are in `U` with targets `ε`-close to
+  -- `w(θ)`, and the run follows the D-tracking rule and explores.
+  obtain ⟨a, ha, ha_lt⟩ : ∃ a > 0, a < min (3 * ε) 1 := exists_between (by positivity)
+  obtain ⟨haε, ha1⟩ := lt_min_iff.1 ha_lt
+  obtain ⟨E, hE_sum, hE⟩ := h_est _ (inter_mem hU (hw_cont (Metric.ball_mem_nhds _ hε))) a ha
+  have hG := (DTracking.pullCount_action_le_of_lt hseq).and
+    ((DTracking.mul_sub_pullCount_le_of_forall_le hseq).and
+      (DTracking.ae_history_mem_exploredHist hseq))
+  refine ⟨fun T ↦ E T ∩ {ω | _}, tsum_measure_compl_inter_ne_top_of_mem_ae hE_sum hG, ?_⟩
+  -- For all large `T`, on the good event of round `T`, the estimate after `T` rounds is in `U` and
+  -- the proportions of pulls are `η`-close to `w(θ)`.
+  have haT := (tendsto_natCast_atTop_atTop (R := ℝ)).const_mul_atTop ha
+  filter_upwards [hE, eventually_natCeil_mul_le_mul ha.le haε,
+    eventually_natCeil_mul_le_mul ha.le ha1, haT.eventually_ge_atTop (1 / (4 * ε ^ 2)),
+    tendsto_natCast_atTop_atTop.eventually_ge_atTop (1 / ε),
+    eventually_ge_atTop ((Fintype.card α + 2) ^ 2)]
+    with T hET h3ε hT_le ht₀ hεT hKT ω ⟨hωE, hω_forced, hω_track, hω_expl⟩
+  have hT_le' : ⌈a * T⌉₊ ≤ T := by exact_mod_cast hT_le.trans_eq (one_mul _)
+  have hω_est (k : ℕ) (hk : ⌈a * T⌉₊ ≤ k) := hET ω hωE k (Nat.ceil_le.1 hk)
+  refine ⟨(hω_est T hT_le').1, hηV (Metric.mem_ball.2 ?_), hω_expl T hKT⟩
+  exact dist_pullCount_div_lt hw_mem hε (le_of_eq (by simp only [ε, K]; field_simp))
+    (fun k hk ↦ (hω_est k hk).2) hω_forced hω_track (ht₀.trans (Nat.le_ceil _)) hT_le' h3ε
+    (by rwa [div_le_iff₀' hε] at hεT)
+
+end LMLExplore.Identification.IdentTask
+
+/-! ### Sample complexity -/
+
+namespace LMLExplore.Identification.IdentTask
+
+variable {α ℐ : Type*} [Fintype α] [DecidableEq α] [Nonempty α] {mα : MeasurableSpace α}
+  [MeasurableSingletonClass α] {mℐ : MeasurableSpace ℐ} (task : IdentTask α (α → ℝ) ℐ ℝ)
+  {i : ℐ} {w : (α → ℝ) → α → ℝ} {hw : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ w (empMean' n h)}
+  {rec : (α → ℝ) → ℐ} {hrec : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ rec (empMean' n h)}
+  {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ : α → Measure 𝓧} {T : α → 𝓧 → ℝ} {μ : α → ℝ}
+  {β : ℝ → (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞}
+  {hstop : ∀ δ n, MeasurableSet
+    {h | β δ n h < task.glr (task.plugInCost empMean') n h (rec (empMean' n h))}}
+  {r : ℕ → ℝ} {p : ℝ} {n₀ : ℕ}
 
 /-- **Sample complexity of Track-and-Stop** [GK16, Theorem 14]. Let the rewards of each arm `a` of
 the model `μ` be dominated on `Set.univ` by the member of mean `μ a` of a nondegenerate
@@ -535,44 +382,13 @@ theorem eventually_expectedStoppingTime_trackAndStop_le (hT : ∀ a c, ¬ T a =�
     (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, ∀ h, β δ n h ≤ ENNReal.ofReal (log (r n / δ))) :
     ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.trackAndStop empMean' w hw (β δ) rec hrec (hstop δ))
       (Environment.bandit (task.ν μ)) ≤ c * ENNReal.ofReal (log (1 / δ)) := by
-  set alg := dTracking (fun n h ↦ w (empMean' n h)) hw
-  set P := trajMeasure alg (Environment.bandit (task.ν μ))
-  have hseq : IsAlgEnvSeq IT.obs IT.action IT.feedback alg (Environment.bandit (task.ν μ)) P :=
-    IT.isAlgEnvSeq_trajMeasure alg _
-  set K : ℝ := (Fintype.card α : ℝ)
-  -- The reduction with `W = {w(μ)}`: it remains to show that the allocations converge on good
-  -- events.
-  have h := task.eventually_expectedStoppingTime_glrt_plugInCost_le_of_isBigO empMean' alg hseq
-    (isCompact_singleton (x := w μ)) (fun v hv ↦ (Set.mem_singleton_iff.1 hv) ▸ h_lsc) hrec_eq
-    ?_ (by rwa [iInf_singleton]) hr hβ (hrec := hrec) (hstop := hstop)
-  · simpa only [trackAndStop_def] using h
-  intro U hU V hV
-  obtain ⟨η, hη, hηV⟩ := Metric.mem_nhds_iff.1 (nhdsSet_singleton (x := w μ) ▸ hV)
-  set ε := η / (3 * K)
-  have hε : 0 < ε := by positivity
-  -- The good events: from round `t₀(T)` on, the empirical means are in `U` with targets `ε`-close
-  -- to `w(μ)`, and the run follows the D-tracking rule.
-  obtain ⟨E, hE_sum, hE⟩ := exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem
-    (O := IT.obs) hT hμ (fun l u hl hu hlμ hμu ↦
-      DTracking.tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top hseq hν hμ hl hu hlμ hμu
-        tendsto_sqrt_roundsAfter_div_log)
-    ((DTracking.pullCount_action_le_of_lt hseq).and
-      (DTracking.mul_sub_pullCount_le_of_forall_le hseq))
-    (inter_mem hU (hw_cont (Metric.ball_mem_nhds _ hε)))
-  refine ⟨E, hE_sum, ?_⟩
-  -- For all large `T`, on the good event of round `T`, the empirical means after `T` rounds are
-  -- in `U` and the proportions of pulls are `η`-close to `w(μ)`.
-  filter_upwards [eventually_roundsAfter_le (by positivity : 0 < 3 * ε),
-    eventually_roundsAfter_le one_pos,
-    tendsto_roundsAfter.eventually_ge_atTop (1 / (4 * ε ^ 2)),
-    tendsto_natCast_atTop_atTop.eventually_ge_atTop (1 / ε)]
-    with T h3ε hT_le ht₀ hεT ω hω
-  obtain ⟨⟨hω_forced, hω_track⟩, hω_W⟩ := hE T ω hω
-  have hT_le' : roundsAfter T ≤ T := by exact_mod_cast hT_le.trans_eq (one_mul _)
-  refine ⟨(hω_W T hT_le').1, hηV (Metric.mem_ball.2 ?_)⟩
-  exact dist_pullCount_div_lt hw_mem hε (le_of_eq (by simp only [ε, K]; field_simp))
-    (fun k hk ↦ (hω_W k hk).2) hω_forced hω_track ht₀ hT_le' h3ε
-    (by rwa [div_le_iff₀' hε] at hεT)
+  have hseq := IT.isAlgEnvSeq_trajMeasure (dTracking (fun n h ↦ w (empMean' n h)) hw)
+    (Environment.bandit (task.ν μ))
+  have h_est := exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist
+    hseq measurable_id hT hμ hν (DTracking.ae_history_mem_exploredHist hseq)
+  exact task.eventually_expectedStoppingTime_trackAndStop_le_of_isAsymptoticallyTightOn hseq hw_mem
+    hw_cont hrec_eq h_lsc h_est hc
+    ((isAsymptoticallyTightOn_univ_of_le_log_div hr hβ).mono fun _ ↦ Set.subset_univ _)
 
 /-- **Sample complexity of Track-and-Stop at the characteristic time** [GK16, Theorem 14], the
 upper bound `𝔼[τ_δ] ≤ c log (1 / δ)` with `c > T*(μ)`. Let the rewards of each arm `a`
@@ -685,12 +501,18 @@ namespace LMLExplore.Identification.IdentTask
 
 open Filter Topology Metric Finset
 
-variable {α ℐ : Type*} [Fintype α] [DecidableEq α] [Nonempty α] {mα : MeasurableSpace α}
-  [MeasurableSingletonClass α] {mℐ : MeasurableSpace ℐ} (task : IdentTask α (α → ℝ) ℐ ℝ)
-  {i : ℐ}
+section GeneralEstimator
 
-variable {w : (α → ℝ) → α → ℝ} {hw : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ w (empMean' n h)}
-  {rec : (α → ℝ) → ℐ} {hrec : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ rec (empMean' n h)}
+variable {α Θ ℐ 𝓨 : Type*} [Fintype α] [DecidableEq α] [Nonempty α] {mα : MeasurableSpace α}
+  [MeasurableSingletonClass α] {m𝓨 : MeasurableSpace 𝓨} {mℐ : MeasurableSpace ℐ}
+  [TopologicalSpace Θ] (task : IdentTask α Θ ℐ 𝓨) {est : (n : ℕ) → Hist Unit α 𝓨 n → Θ} {θ : Θ}
+  {i : ℐ} {w : Θ → α → ℝ} {hw : ∀ n, Measurable fun h : Hist Unit α 𝓨 n ↦ w (est n h)}
+  {rec : Θ → ℐ} {hrec : ∀ n, Measurable fun h : Hist Unit α 𝓨 n ↦ rec (est n h)}
+  {β : ℝ → (n : ℕ) → Hist Unit α 𝓨 n → ℝ≥0∞}
+  {hstop : ∀ δ n, MeasurableSet
+    {h | β δ n h < task.glr (task.plugInCost est) n h (rec (est n h))}}
+  {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
+  {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨} {env : Environment Unit α 𝓨} {c : ℝ≥0}
 
 omit [MeasurableSingletonClass α] in
 /-- The deterministic step of the analyses of Track-and-Stop with C-tracking [DK19, Lemma 6 and
@@ -775,11 +597,141 @@ lemma pullCount_div_mem_thickening_of_le {Ω : Type*} {A : ℕ → Ω → α} {�
   have h3 : 0 < η * T := mul_pos hη hT'
   linarith
 
+/-- **Sample complexity of Track-and-Stop with C-tracking for a general estimator** [DK19, Lemma 6
+and Theorem 7]. Consider a run of the C-tracking rule with targets `w(θ̂)` in `env`, for any
+estimator `θ̂` with values in a topological space of models. Let the targets `w` be allocations that
+converge at `θ` to a convex compact set `C` (they eventually lie in every neighbourhood of `C`),
+let the recommendation be `i` near `θ`, and let `(θ', w') ↦ D(θ', w', ¬i)` be lower semicontinuous
+at every point of `{θ} × C` on the allocations of the simplex. Suppose that the estimates converge
+on good events, as in
+`IdentTask.eventually_expectedStoppingTime_trackAndStop_le_of_isAsymptoticallyTightOn`. Then for
+thresholds that are asymptotically tight on the histories in which every arm has at least `√n / 2`
+pulls, Track-and-Stop with C-tracking satisfies `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`,
+for every `c > (inf_{v ∈ C} D(θ, v, ¬i))⁻¹`. -/
+theorem eventually_expectedStoppingTime_cTrackAndStop_le_of_isAsymptoticallyTightOn
+    (hseq : IsAlgEnvSeq O A Y (cTracking (fun n h ↦ w (est n h)) hw) env P)
+    (hw_mem : ∀ θ', w θ' ∈ simplex α) {C : Set (α → ℝ)} (hC_conv : Convex ℝ C)
+    (hC_compact : IsCompact C) (hw_tendsto : Tendsto w (𝓝 θ) (𝓝ˢ C))
+    (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i)
+    (h_lsc : ∀ v ∈ C, LowerSemicontinuousWithinAt
+      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, v))
+    (h_est : ∀ U ∈ 𝓝 θ, ∀ ε > (0 : ℝ), ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ᶠ T : ℕ in atTop, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t → est t (history O A Y t ω) ∈ U)
+    (hc : (⨅ v ∈ C, task.altCost θ v i)⁻¹ < c)
+    (hβ : IsAsymptoticallyTightOn β (exploredHist α 𝓨)) :
+    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.cTrackAndStop est w hw (β δ) rec hrec (hstop δ))
+      env ≤ c * ENNReal.ofReal (log (1 / δ)) := by
+  set K : ℝ := (Fintype.card α : ℝ)
+  have hK : 0 < K := Nat.cast_pos.2 Fintype.card_pos
+  have hw0 (n : ℕ) (h : Hist Unit α 𝓨 n) (a : α) : 0 ≤ w (est n h) a :=
+    (mem_simplex_iff.1 (hw_mem _)).1 a
+  have hw1 (n : ℕ) (h : Hist Unit α 𝓨 n) : ∑ a, w (est n h) a = 1 :=
+    (mem_simplex_iff.1 (hw_mem _)).2
+  -- The reduction with `W = C`: it remains to show that the allocations converge to `C` on good
+  -- events.
+  simp only [cTrackAndStop_def]
+  refine task.eventually_expectedStoppingTime_glrt_plugInCost_le est _ hseq hC_compact h_lsc hrec_eq
+    (fun U hU V hV ↦ ?_) hc hβ
+  obtain ⟨η, hη, hηV⟩ := (hasBasis_nhdsSet_thickening hC_compact).mem_iff.1 hV
+  obtain ⟨B, hB, hCB⟩ := hC_compact.isBounded.exists_pos_norm_le
+  -- The good events: from round `t₀ = ⌈a T⌉` on, the estimates are in `U` with targets
+  -- `η / 4`-close to `C`, the pull counts follow the cumulated targets and the run explores.
+  obtain ⟨a, ha, ha_lt⟩ : ∃ a > 0, a < min (η / (4 * (1 + B))) 1 := exists_between (by positivity)
+  obtain ⟨haη, ha1⟩ := lt_min_iff.1 ha_lt
+  obtain ⟨E, hE_sum, hE⟩ := h_est _ (inter_mem hU (hw_tendsto
+    (thickening_mem_nhdsSet C (by positivity : 0 < η / 4)))) a ha
+  have hG := (CTracking.abs_pullCount_sub_sum_le_mul_one_add_sqrt hw0 hw1 hseq).and
+    (CTracking.ae_history_mem_exploredHist hw0 hw1 hseq)
+  refine ⟨fun T ↦ E T ∩ {ω | _}, tsum_measure_compl_inter_ne_top_of_mem_ae hE_sum hG, ?_⟩
+  -- For all large `T`, on the good event of round `T`, the estimate after `T` rounds is in `U` and
+  -- the proportions of pulls are `η`-close to `C`, as the tracking error is `o(T)`.
+  filter_upwards [hE, eventually_natCeil_mul_le_mul ha.le haη,
+    eventually_natCeil_mul_le_mul ha.le ha1,
+    (tendsto_one_add_sqrt_div_atTop.comp tendsto_natCast_atTop_atTop).eventually_le_const
+      (by positivity : 0 < η / (4 * K)),
+    eventually_gt_atTop 0, eventually_ge_atTop (16 * Fintype.card α ^ 2)]
+    with T hET h_t₀ hT_le h_sqrt_le hT0 hKT ω ⟨hωE, hω_track, hω_expl⟩
+  have hT_le' : ⌈a * T⌉₊ ≤ T := by exact_mod_cast hT_le.trans_eq (one_mul _)
+  have hω_est (k : ℕ) (hk : ⌈a * T⌉₊ ≤ k) := hET ω hωE k (Nat.ceil_le.1 hk)
+  exact ⟨(hω_est T hT_le').1, hηV (pullCount_div_mem_thickening_of_le (fun _ ↦ hw_mem _) hC_conv
+    hB hCB (fun k hk ↦ (hω_est k hk).2) (hω_track T) hT_le' hη hT0 h_sqrt_le h_t₀),
+    hω_expl T hKT⟩
+
+/-- **Sample complexity of Track-and-Stop with C-tracking at the characteristic time, for a general
+estimator** [DK19, Theorem 7]. Consider a run of the C-tracking rule with targets `w(θ̂)` in `env`,
+for any estimator `θ̂` with values in a topological space of models. Let `i` be the single correct
+answer of `θ`, let `(θ', w') ↦ D(θ', w', ¬i)` be continuous at every point `(θ, v)` with `v` in the
+simplex, on the allocations of the simplex, let the targets `w` be allocations, and optimal
+allocations `w(θ') ∈ w*(θ', ¬i)` near `θ`, and let the recommendation be `i` near `θ`. Suppose that
+the estimates converge on good events, as in
+`IdentTask.eventually_expectedStoppingTime_trackAndStop_le_of_isAsymptoticallyTightOn`. Then for
+thresholds that are asymptotically tight on the histories in which every arm has at least `√n / 2`
+pulls, Track-and-Stop with C-tracking satisfies `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ`,
+for every `c > T*(θ)`. -/
+theorem eventually_expectedStoppingTime_cTrackAndStop_le_of_charTime_lt_of_isAsymptoticallyTightOn
+    (hseq : IsAlgEnvSeq O A Y (cTracking (fun n h ↦ w (est n h)) hw) env P)
+    (hcorrect : task.correct θ = {i}) (hw_mem : ∀ θ', w θ' ∈ simplex α)
+    (hw_opt : ∀ᶠ θ' in 𝓝 θ, w θ' ∈ task.optAlloc θ' i) (hrec_eq : ∀ᶠ θ' in 𝓝 θ, rec θ' = i)
+    (h_cont : ∀ v ∈ simplex α, ContinuousWithinAt
+      (fun q : Θ × (α → ℝ) ↦ task.altCost q.1 q.2 i) (Set.univ ×ˢ simplex α) (θ, v))
+    (h_est : ∀ U ∈ 𝓝 θ, ∀ ε > (0 : ℝ), ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ᶠ T : ℕ in atTop, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t → est t (history O A Y t ω) ∈ U)
+    (hc : task.charTime θ < c) (hβ : IsAsymptoticallyTightOn β (exploredHist α 𝓨)) :
+    ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.cTrackAndStop est w hw (β δ) rec hrec (hstop δ))
+      env ≤ c * ENNReal.ofReal (log (1 / δ)) := by
+  -- On the optimal allocations, `D(θ, v, ¬i) = D(θ, ¬i) = T*(θ)⁻¹`.
+  rw [task.charTime_eq_inv_answerValue hcorrect] at hc
+  have hc' : (⨅ v ∈ task.optAlloc θ i, task.altCost θ v i)⁻¹ < c :=
+    (ENNReal.inv_le_inv.2 (le_iInf₂ fun v hv ↦ (task.mem_optAlloc_iff.1 hv).2.ge)).trans_lt hc
+  -- The optimal allocations form a compact set, to which the targets converge.
+  have h_usc : UpperSemicontinuousOn (task.altCost θ · i) (simplex α) := fun v hv ↦
+    ((h_cont v hv).comp (Continuous.prodMk_right θ).continuousWithinAt
+      fun _ hv' ↦ ⟨Set.mem_univ _, hv'⟩).upperSemicontinuousWithinAt
+  have h_uhc := task.upperHemicontinuousWithinAt_optAlloc (s := Set.univ) h_cont
+  rw [upperHemicontinuousWithinAt_iff, nhdsWithin_univ] at h_uhc
+  have hw_tendsto : Tendsto w (𝓝 θ) (𝓝ˢ (task.optAlloc θ i)) := fun t ht ↦ by
+    rw [Filter.mem_map]
+    filter_upwards [h_uhc t ht, hw_opt] with θ' h1 h2 using subset_of_mem_nhdsSet h1 h2
+  exact task.eventually_expectedStoppingTime_cTrackAndStop_le_of_isAsymptoticallyTightOn hseq hw_mem
+    (task.convex_optAlloc θ i) (task.isCompact_optAlloc h_usc) hw_tendsto hrec_eq
+    (fun v hv ↦ (h_cont v (task.mem_optAlloc_iff.1 hv).1).lowerSemicontinuousWithinAt)
+    h_est hc' hβ
+
+end GeneralEstimator
+
+variable {α ℐ : Type*} [Fintype α] [DecidableEq α] [Nonempty α] {mα : MeasurableSpace α}
+  [MeasurableSingletonClass α] {mℐ : MeasurableSpace ℐ} (task : IdentTask α (α → ℝ) ℐ ℝ)
+  {i : ℐ}
+
+variable {w : (α → ℝ) → α → ℝ} {hw : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ w (empMean' n h)}
+  {rec : (α → ℝ) → ℐ} {hrec : ∀ n, Measurable fun h : Hist Unit α ℝ n ↦ rec (empMean' n h)}
+
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {ρ : α → Measure 𝓧} {T : α → 𝓧 → ℝ} {μ : α → ℝ}
   {β : ℝ → (n : ℕ) → Hist Unit α ℝ n → ℝ≥0∞}
   {hstop : ∀ δ n, MeasurableSet
     {h | β δ n h < task.glr (task.plugInCost empMean') n h (rec (empMean' n h))}}
   {r : ℕ → ℝ} {p : ℝ} {n₀ : ℕ}
+
+/-- **Convergence of the empirical means on good events under C-tracking.** In a run of C-tracking
+with targets that are allocations against the arms of the model `μ`, whose rewards are dominated on
+`Set.univ` by the members of means `μ a` of nondegenerate exponential families, for every
+neighbourhood `U` of `μ` and every `ε > 0` there are events `E T` with `∑ T, P((E T)ᶜ) < ∞` on
+which, for all large `T`, the empirical means are in `U` at every round `t ≥ ε T`. -/
+private lemma exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_cTracking
+    (hT : ∀ a c, ¬ T a =ᵐ[ρ a] fun _ ↦ c) (hμ : ∀ a, μ a ∈ (ρ a).expFamilyMeans (T a))
+    (hν : ∀ a, MGFDominatedOn id (task.ν μ a) (T a)
+      ((ρ a).expFamily (T a) ((ρ a).natParam (T a) (μ a))) Set.univ)
+    (hw_mem : ∀ μ', w μ' ∈ simplex α) {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+    [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → ℝ}
+    (hseq : IsAlgEnvSeq O A Y (cTracking (fun n h ↦ w (empMean' n h)) hw)
+      (Environment.bandit (task.ν μ)) P) :
+    ∀ U ∈ 𝓝 μ, ∀ ε > (0 : ℝ), ∃ E : ℕ → Set Ω, ∑' T, P (E T)ᶜ ≠ ∞ ∧
+      ∀ᶠ T : ℕ in atTop, ∀ ω ∈ E T, ∀ t : ℕ, ε * T ≤ t →
+        empMean' t (history O A Y t ω) ∈ U :=
+  exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_of_ae_mem_exploredHist (g := id)
+    hseq measurable_id hT hμ hν
+    (CTracking.ae_history_mem_exploredHist (fun _ _ ↦ (mem_simplex_iff.1 (hw_mem _)).1)
+      (fun _ _ ↦ (mem_simplex_iff.1 (hw_mem _)).2) hseq)
 
 /-- **Sample complexity of Track-and-Stop with C-tracking** [DK19, Lemma 6 and Theorem 7]. Let the
 rewards of each arm `a` of the model `μ` be dominated on `Set.univ` by the member of mean `μ a`
@@ -804,48 +756,13 @@ theorem eventually_expectedStoppingTime_cTrackAndStop_le (hT : ∀ a c, ¬ T a =
     (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, ∀ h, β δ n h ≤ ENNReal.ofReal (log (r n / δ))) :
     ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.cTrackAndStop empMean' w hw (β δ) rec hrec (hstop δ))
       (Environment.bandit (task.ν μ)) ≤ c * ENNReal.ofReal (log (1 / δ)) := by
-  set alg := cTracking (fun n h ↦ w (empMean' n h)) hw
-  set P := trajMeasure alg (Environment.bandit (task.ν μ))
-  have hseq : IsAlgEnvSeq IT.obs IT.action IT.feedback alg (Environment.bandit (task.ν μ)) P :=
-    IT.isAlgEnvSeq_trajMeasure alg _
-  set K : ℝ := (Fintype.card α : ℝ)
-  have hK : 0 < K := Nat.cast_pos.2 Fintype.card_pos
-  have hw0 (n : ℕ) (h : Hist Unit α ℝ n) (a : α) : 0 ≤ w (empMean' n h) a :=
-    (mem_simplex_iff.1 (hw_mem _)).1 a
-  have hw1 (n : ℕ) (h : Hist Unit α ℝ n) : ∑ a, w (empMean' n h) a = 1 :=
-    (mem_simplex_iff.1 (hw_mem _)).2
-  -- The reduction with `W = C`: it remains to show that the allocations converge to `C` on good
-  -- events.
-  have h := task.eventually_expectedStoppingTime_glrt_plugInCost_le_of_isBigO empMean' alg hseq
-    hC_compact h_lsc hrec_eq ?_ hc hr hβ (hrec := hrec) (hstop := hstop)
-  · simpa only [cTrackAndStop_def] using h
-  intro U hU V hV
-  obtain ⟨η, hη, hηV⟩ := (hasBasis_nhdsSet_thickening hC_compact).mem_iff.1 hV
-  obtain ⟨B, hB, hCB⟩ := hC_compact.isBounded.exists_pos_norm_le
-  set ε := η / 4
-  have hε : 0 < ε := by positivity
-  -- The good events: from round `t₀(T)` on, the empirical means are in `U` with targets
-  -- `ε`-close to `C`, and the pull counts follow the cumulated targets.
-  obtain ⟨E, hE_sum, hE⟩ := exists_tsum_measure_compl_ne_top_forall_ge_empMean'_mem
-    (O := IT.obs) hT hμ (fun l u hl hu hlμ hμu ↦
-      CTracking.tsum_measure_exists_ge_empMean_notMem_Ioo_ne_top hw0 hw1 hseq hν hμ hl hu hlμ hμu
-        tendsto_sqrt_roundsAfter_div_log)
-    (CTracking.abs_pullCount_sub_sum_le_mul_one_add_sqrt hw0 hw1 hseq)
-    (inter_mem hU (hw_tendsto (thickening_mem_nhdsSet C hε)))
-  refine ⟨E, hE_sum, ?_⟩
-  -- The tracking error `(K - 1) (1 + √T)` is `o(T)`.
-  have h_sqrt : Tendsto (fun T : ℕ ↦ (1 + √(T : ℝ)) / T) atTop (𝓝 0) :=
-    tendsto_one_add_sqrt_div_atTop.comp tendsto_natCast_atTop_atTop
-  -- For all large `T`, on the good event of round `T`, the empirical means after `T` rounds are
-  -- in `U` and the proportions of pulls are `η`-close to `C`.
-  filter_upwards [eventually_roundsAfter_le (by positivity : 0 < η / (4 * (1 + B))),
-    eventually_roundsAfter_le one_pos,
-    h_sqrt.eventually_le_const (by positivity : 0 < η / (4 * K)), eventually_gt_atTop 0]
-    with T h_t₀ hT_le h_sqrt_le hT0 ω hω
-  obtain ⟨hω_track, hω_W⟩ := hE T ω hω
-  have hT_le' : roundsAfter T ≤ T := by exact_mod_cast hT_le.trans_eq (one_mul _)
-  exact ⟨(hω_W T hT_le').1, hηV (pullCount_div_mem_thickening_of_le (fun _ ↦ hw_mem _) hC_conv
-    hB hCB (fun k hk ↦ (hω_W k hk).2) (hω_track T) hT_le' hη hT0 h_sqrt_le h_t₀)⟩
+  have hseq := IT.isAlgEnvSeq_trajMeasure (cTracking (fun n h ↦ w (empMean' n h)) hw)
+    (Environment.bandit (task.ν μ))
+  exact task.eventually_expectedStoppingTime_cTrackAndStop_le_of_isAsymptoticallyTightOn
+    hseq hw_mem hC_conv hC_compact hw_tendsto hrec_eq h_lsc
+    (task.exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_cTracking hT hμ hν hw_mem
+      hseq) hc
+    ((isAsymptoticallyTightOn_univ_of_le_log_div hr hβ).mono fun _ ↦ Set.subset_univ _)
 
 /-- **Sample complexity of Track-and-Stop with C-tracking at the characteristic time**
 [DK19, Theorem 7], the upper bound `𝔼[τ_δ] ≤ c log (1 / δ)` with `c > T*(μ)`, even when the
@@ -871,23 +788,14 @@ theorem eventually_expectedStoppingTime_cTrackAndStop_le_of_charTime_lt
     (hβ : ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, ∀ h, β δ n h ≤ ENNReal.ofReal (log (r n / δ))) :
     ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.cTrackAndStop empMean' w hw (β δ) rec hrec (hstop δ))
       (Environment.bandit (task.ν μ)) ≤ c * ENNReal.ofReal (log (1 / δ)) := by
-  -- On the optimal allocations, `D(μ, v, ¬i) = D(μ, ¬i) = T*(μ)⁻¹`.
-  rw [task.charTime_eq_inv_answerValue hcorrect] at hc
-  have hc' : (⨅ v ∈ task.optAlloc μ i, task.altCost μ v i)⁻¹ < c :=
-    (ENNReal.inv_le_inv.2 (le_iInf₂ fun v hv ↦ (task.mem_optAlloc_iff.1 hv).2.ge)).trans_lt hc
-  -- The optimal allocations form a compact set, to which the targets converge.
-  have h_usc : UpperSemicontinuousOn (task.altCost μ · i) (simplex α) := fun v hv ↦
-    ((h_cont v hv).comp (Continuous.prodMk_right μ).continuousWithinAt
-      fun _ hv' ↦ ⟨Set.mem_univ _, hv'⟩).upperSemicontinuousWithinAt
-  have h_uhc := task.upperHemicontinuousWithinAt_optAlloc (s := Set.univ) h_cont
-  rw [upperHemicontinuousWithinAt_iff, nhdsWithin_univ] at h_uhc
-  have hw_tendsto : Tendsto w (𝓝 μ) (𝓝ˢ (task.optAlloc μ i)) := fun t ht ↦ by
-    rw [Filter.mem_map]
-    filter_upwards [h_uhc t ht, hw_opt] with μ' h1 h2 using subset_of_mem_nhdsSet h1 h2
-  exact task.eventually_expectedStoppingTime_cTrackAndStop_le hT hμ hν hw_mem
-    (task.convex_optAlloc μ i) (task.isCompact_optAlloc h_usc) hw_tendsto hrec_eq
-    (fun v hv ↦ (h_cont v (task.mem_optAlloc_iff.1 hv).1).lowerSemicontinuousWithinAt)
-    hc' hr hβ
+  have hseq := IT.isAlgEnvSeq_trajMeasure (cTracking (fun n h ↦ w (empMean' n h)) hw)
+    (Environment.bandit (task.ν μ))
+  refine
+    task.eventually_expectedStoppingTime_cTrackAndStop_le_of_charTime_lt_of_isAsymptoticallyTightOn
+    hseq hcorrect hw_mem hw_opt hrec_eq h_cont
+    (task.exists_tsum_measure_compl_ne_top_forall_mul_le_empMean'_mem_cTracking hT hμ hν hw_mem
+      hseq) hc
+    ((isAsymptoticallyTightOn_univ_of_le_log_div hr hβ).mono fun _ ↦ Set.subset_univ _)
 
 end LMLExplore.Identification.IdentTask
 

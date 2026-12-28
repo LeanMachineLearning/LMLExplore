@@ -23,8 +23,8 @@ points under a finite measure that charges every point are positive, that finite
 of masses are the `ofReal` of the products of the ratios of the real masses, that the real masses of
 the points of a finite space sum to `1` under a probability measure, as do the products of the real
 masses of the coordinates of the samples `x : ι → α`, that the real mass is monotone under
-almost-everywhere inclusion, and that `μ ≤ c • ν` bounds the real mass of `μ` by `c` times that of
-`ν`.
+almost-everywhere inclusion, that the real mass of the interval `(a, x]` is monotone in `x` if these
+masses are finite, and that `μ ≤ c • ν` bounds the real mass of `μ` by `c` times that of `ν`.
 
 ## Main statements
 
@@ -47,6 +47,8 @@ almost-everywhere inclusion, and that `μ ≤ c • ν` bounds the real mass of 
   a probability measure `μ` on a finite space.
 * `MeasureTheory.measureReal_mono_ae`: the real mass is monotone under almost-everywhere
   inclusion.
+* `MeasureTheory.monotone_measureReal_Ioc`: `x ↦ μ.real (Ioc a x)` is monotone, if `μ (Ioc a x)` is
+  finite for every `x`.
 * `MeasureTheory.measureReal_le_mul_measureReal_of_le_smul`: if `μ ≤ c • ν`, then
   `μ.real s ≤ c * ν.real s` for every set `s` of finite `ν`-mass.
 -/
@@ -147,6 +149,11 @@ lemma sum_prod_measureReal_singleton_eq_one [MeasurableSingletonClass α] [Finty
 lemma measureReal_mono_ae (h : s ≤ᵐ[μ] t) (h₂ : μ t ≠ ∞ := by finiteness) :
     μ.real s ≤ μ.real t :=
   ENNReal.toReal_mono h₂ (measure_mono_ae h)
+
+/-- If the masses `μ (a, x]` are finite, then the real mass `x ↦ μ.real (Ioc a x)` is monotone. -/
+theorem monotone_measureReal_Ioc [Preorder α] {a : α} (hμ : ∀ x, μ (Ioc a x) ≠ ∞) :
+    Monotone fun x ↦ μ.real (Ioc a x) :=
+  fun _ y hxy ↦ measureReal_mono (Ioc_subset_Ioc_right hxy) (hμ y)
 
 /-- If `μ ≤ c • ν`, then `μ.real s ≤ c * ν.real s` for every set `s` of finite `ν`-mass. -/
 lemma measureReal_le_mul_measureReal_of_le_smul {ν : Measure α} {c : ℝ≥0} (h : μ ≤ c • ν)

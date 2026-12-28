@@ -61,6 +61,9 @@ which the convergence of Q-learning rests [Tsi94].
 * `Learning.MDP.abs_lookahead_iSup_sub_le`: the contraction of the optimality operator, stated
   pointwise for bounded measurable action values; `Learning.MDP.lipschitzWith_lookahead_iSup`: on
   finite state and action spaces, it is `γ`-Lipschitz for the sup norm of `𝓢 × 𝓐 → ℝ`.
+* `Learning.MDP.lookahead_iSup_sub_lookahead_iSup_le`: a one-sided bound: the image of `Q` by the
+  optimality operator exceeds that of `Q'` by at most `γ` times the mean of `Q - Q'` at the next
+  state and the action of a policy greedy for `Q`.
 * `Learning.MDP.isFixedPt_qBellman_iff`: `Q*` is the unique fixed point of the optimality
   operator.
 * `Learning.MDP.isFixedPt_qBellmanEval_iff`, `Learning.MDP.ringInverse_apply_meanRewardBM`: `Q^π`
@@ -218,6 +221,30 @@ theorem abs_lookahead_iSup_sub_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) {
       γ * D :=
   boundedMeasurable.abs_sub_apply_le_of_isBlackwell_of_coeFn_eq (isBlackwell_qBellman hR)
     (t := fun Q ↦ M.lookahead γ fun s ↦ ⨆ a, Q (s, a)) (coeFn_qBellman hR) hQ hQB hQ' hQ'B hD p
+
+omit [Nonempty 𝓐] in
+/-- With countably many actions, for bounded measurable action values `Q` and `Q'` and a measurable
+deterministic policy `d` greedy for `Q`, the image of `Q` by the optimality operator
+`Q ↦ r + γ P (s' ↦ ⨆ a', Q (s', a'))` exceeds that of `Q'` by at most `γ` times the mean of
+`Q - Q'` at the next state `s'` and the action `d s'`. -/
+theorem lookahead_iSup_sub_lookahead_iSup_le {Q Q' : 𝓢 × 𝓐 → ℝ} (hQ : Measurable Q)
+    (hQB : ∀ p, |Q p| ≤ B) (hQ' : Measurable Q') (hQ'B : ∀ p, |Q' p| ≤ B') {d : 𝓢 → 𝓐}
+    (hd : Measurable d) (hdQ : ∀ s a, Q (s, a) ≤ Q (s, d s)) (p : 𝓢 × 𝓐) :
+    M.lookahead γ (fun s ↦ ⨆ a, Q (s, a)) p - M.lookahead γ (fun s ↦ ⨆ a, Q' (s, a)) p ≤
+      γ * ∫ s, (Q (s, d s) - Q' (s, d s)) ∂(M.P p) := by
+  have : Nonempty 𝓐 := ⟨p.2⟩
+  have hint {q : 𝓢 × 𝓐 → ℝ} {b : ℝ} (hq : Measurable q) (hqb : ∀ p, |q p| ≤ b) :
+      Integrable (fun s ↦ ⨆ a, q (s, a)) (M.P p) :=
+    integrable_of_abs_le (.iSup fun _ ↦ hq.comp measurable_prodMk_right)
+      (fun s ↦ abs_ciSup_le fun a ↦ hqb (s, a)) _
+  rw [lookahead_def, lookahead_def, add_sub_add_left_eq_sub, ← mul_sub,
+    ← integral_sub (hint hQ hQB) (hint hQ' hQ'B)]
+  have hsub : Measurable fun s ↦ Q (s, d s) - Q' (s, d s) := by fun_prop
+  refine mul_le_mul_of_nonneg_left (integral_mono ((hint hQ hQB).sub (hint hQ' hQ'B))
+    (integrable_of_abs_le (B := B + B') hsub
+      (fun s ↦ (abs_sub _ _).trans (add_le_add (hQB _) (hQ'B _))) _) fun s ↦ ?_) γ.coe_nonneg
+  exact sub_le_sub (ciSup_le (hdQ s)) (le_ciSup (f := fun a ↦ Q' (s, a))
+    ⟨B', forall_mem_range.2 fun a ↦ (abs_le.1 (hQ'B (s, a))).2⟩ _)
 
 /-- With bounded rewards and finite state and action spaces, the optimality operator on action
 values, `Q ↦ r + γ P (s' ↦ ⨆ a', Q (s', a'))`, is `γ`-Lipschitz for the sup norm of

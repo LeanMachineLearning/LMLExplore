@@ -45,6 +45,9 @@ first `k` observations, at a large time `k`.
 
 ## Main statements
 
+* `ProbabilityTheory.exists_bet_of_add_le_integral`: such a test gives one function `v ≤ 1` of `n`
+  observations, with `exp v` an e-variable for the `n`-sample null, whose mean under `Q ^ n` is at
+  least `min δ 1 ^ 2 / 4` for every probability measure `Q` with `q + δ ≤ ∫ φ ∂Q ^ n`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_lintegral_le_of_add_le_integral`: a test `φ` of
   `n ≠ 0` observations with `∫ φ ∂P ^ n ≤ q` on the null and `δ > 0` gives sequential tests `τ α`
   of every level `α` with `𝔼 τ α ≤ 4 n / min δ 1 ^ 2 * (1 + log (1/α))`, for `α ∈ (0, 1)`, under
@@ -90,27 +93,27 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ 𝒬 : Set (Measure 𝓧)}
 
-/-- **Sequential tests from a uniformly separating test** [Ram26, proof of Proposition 3.10,
-(i) ⇒ (iii)]. Let `φ` be a measurable test of `n ≠ 0` observations, with values in `[0, 1]` and
-`∫ φ ∂P ^ n ≤ q` for every member `P` of a null of probability measures, and let `δ > 0`. There
-are sequential tests `τ α` of every level `α` for the i.i.d. laws of the members of the null such
-that, for `α ∈ (0, 1)`, `𝔼 τ α ≤ 4 n / min δ 1 ^ 2 * (1 + log (1/α))` under the i.i.d. law of
-every probability measure `Q` with `q + δ ≤ ∫ φ ∂Q ^ n`. -/
-theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ℕ} (hn : n ≠ 0) {φ : (Fin n → 𝓧) → ℝ}
-    (hφm : Measurable φ) (hφ : ∀ x, φ x ∈ Icc (0 : ℝ) 1) {q δ : ℝ} (hδ : 0 < δ)
-    (hφP : ∀ P ∈ S₁, ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ q) :
-    ∃ τ : ℝ≥0∞ → (ℕ → 𝓧) → WithTop ℕ,
-      (∀ α, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α) ∧
-      ∀ α, 0 < α → α < 1 → ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
-        q + δ ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q) →
-        ∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
-          ENNReal.ofReal (4 * n / min δ 1 ^ 2) * (1 + (ENNReal.log α⁻¹).toENNReal) := by
+/-- **The bet of a uniformly separating test** [Ram26, proofs of Proposition 3.10 and
+Corollary 4.15]. Let `φ` be a measurable test of `n` observations, with values in `[0, 1]` and
+`∫ φ ∂P ^ n ≤ q` for every member `P` of a null of probability measures, and let `δ > 0`. There is
+a measurable function `v ≤ 1` of `n` observations such that `exp v` is an e-variable for the
+`n`-sample null and `v` has mean at least `min δ 1 ^ 2 / 4` under `Q ^ n` for every probability
+measure `Q` with `q + δ ≤ ∫ φ ∂Q ^ n`. -/
+theorem exists_bet_of_add_le_integral (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ℕ}
+    {φ : (Fin n → 𝓧) → ℝ} (hφm : Measurable φ) (hφ : ∀ x, φ x ∈ Icc (0 : ℝ) 1) {q δ : ℝ}
+    (hδ : 0 < δ) (hφP : ∀ P ∈ S₁, ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ q) :
+    ∃ v : (Fin n → 𝓧) → ℝ, Measurable v ∧ (∀ x, v x ≤ 1) ∧
+      IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (v x))) (sampleNull S₁ n) ∧
+      ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], q + δ ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q) →
+        min δ 1 ^ 2 / 4 ≤ ∫ x, v x ∂Measure.pi (fun _ : Fin n ↦ Q) := by
+  have hε1 : min δ 1 ≤ 1 := min_le_right δ 1
+  have hε0 : 0 < min δ 1 := lt_min hδ one_pos
   rcases S₁.eq_empty_or_nonempty with rfl | ⟨P₀, hP₀⟩
-  · -- against the empty null, stopping at once is a test of every level
-    refine ⟨fun _ _ ↦ (0 : WithTop ℕ), fun α ↦ ⟨isStoppingTime_natCast 0,
-      forall_mem_iidNull.2 fun P hP ↦ absurd hP (notMem_empty P)⟩, fun α _ _ Q _ _ ↦ ?_⟩
-    exact le_of_eq_of_le (by simp) zero_le
+  · -- against the empty null, the constant `1` is such a function
+    refine ⟨fun _ ↦ 1, measurable_const, fun _ ↦ le_rfl, ⟨measurable_const, by simp⟩,
+      fun Q _ _ ↦ ?_⟩
+    rw [integral_const, probReal_univ, one_smul]
+    nlinarith
   have := hS₁ P₀ hP₀
   have hint (R : Measure 𝓧) [IsProbabilityMeasure R] :
       Integrable φ (Measure.pi fun _ : Fin n ↦ R) :=
@@ -139,9 +142,7 @@ theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
     exact le_min (hφP P hP) (hφ1 P)
   -- the bet `1 + h / c`, with `c = 2 / ε ≥ 2` and `ε = min δ 1`
   set ε := min δ 1
-  have hε0 : 0 < ε := lt_min hδ one_pos
   have hεδ : ε ≤ δ := min_le_left δ 1
-  have hε1 : ε ≤ 1 := min_le_right δ 1
   set c := 2 / ε
   have hc : 0 < c := by positivity
   have hCc : 2 * 1 ≤ c := by
@@ -149,26 +150,45 @@ theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
     linarith
   set v : (Fin n → 𝓧) → ℝ := fun x ↦ Real.log (1 + h x / c)
   have hv : Measurable v := Real.measurable_log.comp (measurable_const.add (hh.div_const c))
-  have hv1 (x : Fin n → 𝓧) : v x ≤ 1 :=
-    ((le_abs_self _).trans (Real.abs_log_one_add_le_log_two
+  refine ⟨v, hv, fun x ↦ ?_, isEVar_exp_log_one_add_div hS₁ hh hc hCc hh1 hnull, fun Q _ hQ ↦ ?_⟩
+  · exact ((le_abs_self _).trans (Real.abs_log_one_add_le_log_two
       (LMLExplore.abs_div_le_half_of_two_mul_abs_le (by linarith [hh1 x])))).trans
       ((Real.log_le_sub_one_of_pos two_pos).trans (by norm_num))
-  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le hS₁ hn hv hv1
-    fun P hP ↦ (isEVar_exp_log_one_add_div hS₁ hh hc hCc hh1 hnull).lintegral_le_one
-      (pi_mem_sampleNull hP)
-  refine ⟨τ, hτ, fun α hα0 hα1 Q _ hQ ↦ ?_⟩
-  -- under `Q ^ n`, the score has mean at least `ε`, and the logarithm of the bet has mean
-  -- `a ≥ (∫ h) / (2 c) = ε (∫ h) / 4 ≥ ε ^ 2 / 4`
+  -- under `Q ^ n`, the score has mean at least `ε`, and the logarithm of the bet has mean at least
+  -- `(∫ h) / (2 c) = ε (∫ h) / 4 ≥ ε ^ 2 / 4`
   have hεh : ε ≤ ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q) := by rw [hhint Q]; linarith
+  refine le_trans ?_ (integral_div_two_mul_le_integral_log_one_add_div hh.aemeasurable hCc
+    (ae_of_all _ hh1) ?_)
+  -- with `c = 2 / ε`, both goals follow from `ε ≤ ∫ h`
+  all_goals
+    simp only [c]
+    field_simp
+    nlinarith
+
+/-- **Sequential tests from a uniformly separating test** [Ram26, proof of Proposition 3.10,
+(i) ⇒ (iii)]. Let `φ` be a measurable test of `n ≠ 0` observations, with values in `[0, 1]` and
+`∫ φ ∂P ^ n ≤ q` for every member `P` of a null of probability measures, and let `δ > 0`. There
+are sequential tests `τ α` of every level `α` for the i.i.d. laws of the members of the null such
+that, for `α ∈ (0, 1)`, `𝔼 τ α ≤ 4 n / min δ 1 ^ 2 * (1 + log (1/α))` under the i.i.d. law of
+every probability measure `Q` with `q + δ ≤ ∫ φ ∂Q ^ n`. -/
+theorem exists_isLevelStoppingTime_lintegral_le_of_add_le_integral
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ℕ} (hn : n ≠ 0) {φ : (Fin n → 𝓧) → ℝ}
+    (hφm : Measurable φ) (hφ : ∀ x, φ x ∈ Icc (0 : ℝ) 1) {q δ : ℝ} (hδ : 0 < δ)
+    (hφP : ∀ P ∈ S₁, ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ q) :
+    ∃ τ : ℝ≥0∞ → (ℕ → 𝓧) → WithTop ℕ,
+      (∀ α, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α) ∧
+      ∀ α, 0 < α → α < 1 → ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
+        q + δ ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q) →
+        ∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+          ENNReal.ofReal (4 * n / min δ 1 ^ 2) * (1 + (ENNReal.log α⁻¹).toENNReal) := by
+  obtain ⟨v, hv, hv1, hve, hvQ⟩ := exists_bet_of_add_le_integral hS₁ hφm hφ hδ hφP
+  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le hS₁ hn hv hv1
+    fun P hP ↦ hve.lintegral_le_one (pi_mem_sampleNull hP)
+  refine ⟨τ, hτ, fun α hα0 hα1 Q _ hQ ↦ ?_⟩
+  set ε := min δ 1
+  have hε0 : 0 < ε := lt_min hδ one_pos
   set a := ∫ x, v x ∂Measure.pi (fun _ : Fin n ↦ Q)
-  have ha : ε ^ 2 / 4 ≤ a := by
-    refine le_trans ?_ (integral_div_two_mul_le_integral_log_one_add_div hh.aemeasurable hCc
-      (ae_of_all _ hh1) ?_)
-    -- with `c = 2 / ε`, both goals follow from `ε ≤ ∫ h`
-    all_goals
-      simp only [c]
-      field_simp
-      nlinarith
+  have ha : ε ^ 2 / 4 ≤ a := hvQ Q hQ
   have ha0 : 0 < a := (by positivity : 0 < ε ^ 2 / 4).trans_le ha
   have hna : (n : ℝ) / a ≤ 4 * n / ε ^ 2 := by
     rw [div_le_div_iff₀ ha0 (by positivity)]

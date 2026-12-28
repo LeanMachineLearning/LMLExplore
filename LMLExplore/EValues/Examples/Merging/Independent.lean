@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.Merging.Independent
 import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.MeasureTheory.Constructions.Pi
-import LMLExplore.MeasureTheory.Integral.Pi
+import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import Mathlib.Algebra.BigOperators.Fin
 
