@@ -21,8 +21,8 @@ import TauCeti.Analysis.Asymptotics.Lemmas
   then `f ≤ c g` eventually for every `c > L`.
 * `Asymptotics.eventually_forall_le_le_mul`: if `g n ≤ c n` for all large natural numbers `n`, with
   `c > 0`, then for all large `N`, `g n ≤ c N` for every `n ≤ N`.
-* `Asymptotics.IsEquivalent.isLittleO_sub_mul`: if `f / g → L` and `g` is equivalent to `g'`, then
-  `f - L g' = o(g')`.
+* `Asymptotics.IsEquivalent.isLittleO_sub_mul`: if `f / g → L`, with `g` eventually different from
+  `0` and equivalent to `g'`, then `f - L g' = o(g')`.
 
 Tau Ceti's `Asymptotics.isLittleO_sub_mul_iff_tendsto_div` turns the limit `f / g → L` into the
 estimate `f - L g = o(g)`.

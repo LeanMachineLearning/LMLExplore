@@ -16,6 +16,7 @@ import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.MeasureTheory.OptimalTransport.Wasserstein.KantorovichRubinstein
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import TauCeti.MeasureTheory.Measure.Portmanteau
+import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Map
 import TauCeti.MeasureTheory.OptimalTransport.Wasserstein.Moment
 
 /-!
@@ -40,6 +41,11 @@ Uniform integrability is stated in two ways. For variables on one probability sp
 For variables on different spaces it is the condition on the tails: for every `ε > 0` there is a
 level `R` such that eventually `E[‖X i‖; R ≤ ‖X i‖] ≤ ε`, and for the negative parts, eventually
 `E[-X i; X i ≤ -R] ≤ ε`.
+
+The file also replaces a deterministic scale by an equivalent one, again for variables on different
+probability spaces: if `T i / s i` converges in distribution and the scales `s` and `s'` are
+equivalent, then `T i / s' i` has the same limit. Hence a limit that is proved for one scale can be
+stated with a simpler equivalent of it. The same holds for one-sided bounds of the tails.
 
 ## Main statements
 
@@ -66,8 +72,9 @@ level `R` such that eventually `E[‖X i‖; R ≤ ‖X i‖] ≤ ε`, and for t
   `MeasureTheory.TendstoInDistribution.div_of_isEquivalent`: if `T i / s i` converges in
   distribution and the scales `s` and `s'` are equivalent, then `T i / s' i` has the same limit, for
   variables with values in a separable normed space and for real variables.
-* `MeasureTheory.limsup_measure_le_add_mul_of_isEquivalent`: the same change of scale in the
-  one-sided bounds `limsup P(T i ≤ c i + y * s i) ≤ P(V ≤ y)` for every `y`.
+* `MeasureTheory.limsup_measure_le_add_mul_of_isEquivalent`: the one-sided bounds
+  `limsup P(T i ≤ c i + y * s i) ≤ P(V ≤ y)` for every `y` remain true for a scale `s'` equivalent
+  to `s` and eventually positive.
 
 ## Implementation notes
 
@@ -406,38 +413,32 @@ open Asymptotics
 
 /-- If `(s i)⁻¹ • T i` converges in distribution and the scales `s` and `s'` are equivalent, then
 `(s' i)⁻¹ • T i` converges in distribution to the same limit. -/
-theorem TendstoInDistribution.inv_smul_of_isEquivalent {ι E Ω Ω' : Type*} {mΩ : MeasurableSpace Ω}
-    {mΩ' : MeasurableSpace Ω'} [NormedAddCommGroup E] [NormedSpace ℝ E] [MeasurableSpace E]
-    [BorelSpace E] [SecondCountableTopology E] {P : Measure Ω} [IsProbabilityMeasure P]
-    {μ' : Measure Ω'} [IsProbabilityMeasure μ'] {l : Filter ι} [l.IsCountablyGenerated]
-    {T : ι → Ω → E} {V : Ω' → E} {s s' : ι → ℝ} (hs : s ~[l] s')
-    (h : TendstoInDistribution (fun i ω ↦ (s i)⁻¹ • T i ω) l V (fun _ ↦ P) μ')
-    (hT : ∀ i, AEMeasurable (T i) P) :
-    TendstoInDistribution (fun i ω ↦ (s' i)⁻¹ • T i ω) l V (fun _ ↦ P) μ' := by
+theorem TendstoInDistribution.inv_smul_of_isEquivalent [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [MeasurableSpace E] [BorelSpace E] [SecondCountableTopology E] {T : ∀ i, Ω i → E} {V : Ω' → E}
+    {s s' : ι → ℝ} (hs : s ~[l] s')
+    (h : TendstoInDistribution (fun i ω ↦ (s i)⁻¹ • T i ω) l V μ μ')
+    (hT : ∀ i, AEMeasurable (T i) (μ i)) :
+    TendstoInDistribution (fun i ω ↦ (s' i)⁻¹ • T i ω) l V μ μ' := by
   obtain ⟨φ, hφ, hsφ⟩ := hs.exists_eq_mul
-  have h1 : TendstoInMeasure P (fun i (_ : Ω) ↦ φ i) l fun _ ↦ (1 : ℝ) := by
-    refine tendstoInMeasure_iff_norm.2 fun ε hε ↦ tendsto_const_nhds.congr' ?_
-    filter_upwards [Metric.tendsto_nhds.1 hφ ε hε] with i hi
-    rw [Real.dist_eq] at hi
-    simp [hi.not_ge]
-  have h2 := h.continuous_comp_prodMk_of_tendstoInMeasure_const (g := fun p : E × ℝ ↦ p.2 • p.1)
-    (by fun_prop) h1 fun _ ↦ aemeasurable_const
-  simp only [one_smul] at h2
-  refine ⟨fun i ↦ (hT i).const_smul _, h2.aemeasurable_limit, h2.tendsto.congr' ?_⟩
+  -- The law of `c • X` depends continuously on `c` and on the law of `X`.
+  have h1 : Continuous fun p : ℝ × ProbabilityMeasure E ↦ p.2.map (p.1 • ·) :=
+    ProbabilityMeasure.continuous_map_of_continuous_uncurry continuous_smul
+  have h2 (ρ : ProbabilityMeasure E) : ρ.map ((1 : ℝ) • ·) = ρ := Subtype.ext (by simp)
+  refine ⟨fun i ↦ (hT i).const_smul _, h.aemeasurable_limit,
+    (((h1.tendsto _).comp (hφ.prodMk_nhds h.tendsto)).congr' ?_).trans (congrArg 𝓝 (h2 _)).le⟩
   filter_upwards [hsφ, hφ.eventually_ne one_ne_zero] with i hi hφi
-  congr 2
+  refine Subtype.ext ((ProbabilityMeasure.toMeasure_map _).trans
+    ((AEMeasurable.map_map_of_aemeasurable (by fun_prop) (h.forall_aemeasurable i)).trans ?_))
+  congr 1
   ext ω
-  rw [hi, Pi.mul_apply, mul_inv, mul_smul, smul_inv_smul₀ hφi]
+  rw [Function.comp_apply, hi, Pi.mul_apply, mul_inv, mul_smul, smul_inv_smul₀ hφi]
 
 /-- If the real variables `T i / s i` converge in distribution and the scales `s` and `s'` are
 equivalent, then `T i / s' i` converges in distribution to the same limit. -/
-theorem TendstoInDistribution.div_of_isEquivalent {ι Ω Ω' : Type*} {mΩ : MeasurableSpace Ω}
-    {mΩ' : MeasurableSpace Ω'} {P : Measure Ω} [IsProbabilityMeasure P] {μ' : Measure Ω'}
-    [IsProbabilityMeasure μ'] {l : Filter ι} [l.IsCountablyGenerated] {T : ι → Ω → ℝ} {V : Ω' → ℝ}
-    {s s' : ι → ℝ} (hs : s ~[l] s')
-    (h : TendstoInDistribution (fun i ω ↦ T i ω / s i) l V (fun _ ↦ P) μ')
-    (hT : ∀ i, AEMeasurable (T i) P) :
-    TendstoInDistribution (fun i ω ↦ T i ω / s' i) l V (fun _ ↦ P) μ' := by
+theorem TendstoInDistribution.div_of_isEquivalent {T : ∀ i, Ω i → ℝ} {V : Ω' → ℝ} {s s' : ι → ℝ}
+    (hs : s ~[l] s') (h : TendstoInDistribution (fun i ω ↦ T i ω / s i) l V μ μ')
+    (hT : ∀ i, AEMeasurable (T i) (μ i)) :
+    TendstoInDistribution (fun i ω ↦ T i ω / s' i) l V μ μ' := by
   simp only [div_eq_inv_mul, ← smul_eq_mul] at h ⊢
   exact h.inv_smul_of_isEquivalent hs hT
 

@@ -39,8 +39,9 @@ random walk whose increments have the mean `d` and a finite variance.
 * `Asymptotics.IsNormalizingSequence.tendsto_natFloor_sub_div_passageScale` and
   `Asymptotics.IsNormalizingSequence.tendsto_natCeil_sub_div_passageScale`: the integers next to
   `b / d + y * passageScale r d b` are at the distance `(y + o(1)) * passageScale r d b` of `b / d`.
-* `Asymptotics.IsNormalizingSequence.tendsto_mul_sub_div`: for such integers `n b`,
-  `(n b * d - b) / r (n b)` tends to `y`.
+* `Asymptotics.IsNormalizingSequence.tendsto_mul_sub_add_div`: for such integers `n b`,
+  `(n b * d - b + t b) / r (n b)` tends to `y`, if `t b` is negligible in front of
+  `passageScale r d b`.
 * `Asymptotics.isEquivalent_passageScale_rpow`, `Asymptotics.isEquivalent_passageScale_sqrt`: for
   `r n = n ^ β` the scale is equivalent to `b ^ β / d ^ (β + 1)`, and for `r n = √n` to
   `√b / d ^ (3 / 2)`.
@@ -213,7 +214,8 @@ lemma tendsto_natCeil_sub_div_passageScale (hr : IsNormalizingSequence r) (hd : 
 
 variable {n : ℝ → ℕ}
 
-/-- Integers at a distance `O(passageScale r d b)` of `b / d` are equivalent to `b / d`. -/
+/-- Integers `n b` at the distance `(y + o(1)) * passageScale r d b` of `b / d` are equivalent to
+`b / d`. -/
 lemma tendsto_natCast_div_of_tendsto (hr : IsNormalizingSequence r) (hd : 0 < d)
     (hn : Tendsto (fun b ↦ ((n b : ℝ) - b / d) / passageScale r d b) atTop (𝓝 y)) :
     Tendsto (fun b ↦ (n b : ℝ) / (b / d)) atTop (𝓝 1) := by
@@ -225,19 +227,15 @@ lemma tendsto_natCast_div_of_tendsto (hr : IsNormalizingSequence r) (hd : 0 < d)
   field_simp
   ring
 
-/-- Integers at a distance `O(passageScale r d b)` of `b / d` tend to infinity. -/
+/-- Integers `n b` at the distance `(y + o(1)) * passageScale r d b` of `b / d` tend to infinity. -/
 lemma tendsto_atTop_of_tendsto (hr : IsNormalizingSequence r) (hd : 0 < d)
     (hn : Tendsto (fun b ↦ ((n b : ℝ) - b / d) / passageScale r d b) atTop (𝓝 y)) :
     Tendsto n atTop atTop := by
   rw [← tendsto_natCast_atTop_iff (R := ℝ)]
-  refine ((tendsto_id.atTop_div_const hd).atTop_mul_pos one_pos
-    (hr.tendsto_natCast_div_of_tendsto hd hn)).congr' ?_
-  filter_upwards [eventually_gt_atTop 0] with b hb
-  simp only [id_eq]
-  field_simp
+  exact (tendsto_id.atTop_div_const hd).num one_pos (hr.tendsto_natCast_div_of_tendsto hd hn)
 
-/-- A normalizing sequence has asymptotically the value `r ⌈b / d⌉` at the integers at a distance
-`O(passageScale r d b)` of `b / d`. -/
+/-- A normalizing sequence has asymptotically the value `r ⌈b / d⌉` at the integers `n b` at the
+distance `(y + o(1)) * passageScale r d b` of `b / d`. -/
 lemma tendsto_comp_div_natCeil (hr : IsNormalizingSequence r) (hd : 0 < d)
     (hn : Tendsto (fun b ↦ ((n b : ℝ) - b / d) / passageScale r d b) atTop (𝓝 y)) :
     Tendsto (fun b ↦ r (n b) / r ⌈b / d⌉₊) atTop (𝓝 1) := by
@@ -252,7 +250,7 @@ lemma tendsto_comp_div_natCeil (hr : IsNormalizingSequence r) (hd : 0 < d)
 /-- At the integers `n b` at the distance `(y + o(1)) * passageScale r d b` of `b / d`, the drift
 `n b * d` is above the level `b` by `(y + o(1)) * r (n b)`. This holds up to a term `t b` that is
 negligible in front of the scale. -/
-lemma tendsto_mul_sub_div (hr : IsNormalizingSequence r) (hd : 0 < d)
+lemma tendsto_mul_sub_add_div (hr : IsNormalizingSequence r) (hd : 0 < d)
     (hn : Tendsto (fun b ↦ ((n b : ℝ) - b / d) / passageScale r d b) atTop (𝓝 y)) {t : ℝ → ℝ}
     (ht : Tendsto (fun b ↦ t b / passageScale r d b) atTop (𝓝 0)) :
     Tendsto (fun b ↦ (n b * d - b + t b) / r (n b)) atTop (𝓝 y) := by
