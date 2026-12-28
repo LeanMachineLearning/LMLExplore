@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.Probability.Kernel.Composition.Pi
 public import Statlib.Divergence.KullbackLeibler.CondKL
-import LMLExplore.InformationTheory.KullbackLeibler.ChainRule
 import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Probability.Kernel.Composition.KernelLemmas
 import Statlib.ForMathlib.InformationTheory.KullbackLeibler.ChainRule
