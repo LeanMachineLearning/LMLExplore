@@ -7,10 +7,12 @@ module
 
 public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
 public import LMLExplore.Probability.Process.Filtration
+public import Mathlib.MeasureTheory.Measure.Prod
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Process.Adapted
 import LMLExplore.Probability.Process.ChangeOfMeasure
+import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Integral.Pi
 import TauCeti.Probability.Process.StoppedValue
@@ -30,7 +32,8 @@ inverses of `likelihoodRatio (Q k) (P k)`, without any absolute continuity betwe
 
 The same holds at a stopping time `τ` of the filtration `Filtration.piLT`, whose time `n` has seen
 `n` observations: the integrals are then on the event that `τ` is finite, of functions measurable
-with respect to the σ-algebra of the events before `τ`.
+with respect to the σ-algebra of the events before `τ`. The stopping time can read auxiliary
+variables that are independent of the observations, with the same law under the two hypotheses.
 
 ## Main statements
 
@@ -47,6 +50,8 @@ with respect to the σ-algebra of the events before `τ`.
   `ProbabilityTheory.setLIntegral_mul_inv_stoppedValue_prod_likelihoodRatio_le`: the same at a
   stopping time. `ProbabilityTheory.setLIntegral_inv_stoppedValue_prod_likelihoodRatio_le` is the
   case of the constant function `1`.
+* `ProbabilityTheory.setLIntegral_prod_mul_inv_stoppedValue_prod_likelihoodRatio_le`: the division
+  by the product of the likelihood ratios at a stopping time that reads auxiliary variables.
 * `ProbabilityTheory.mul_measure_ne_top_le_of_le_stoppedValue_prod_likelihoodRatio`: if the product
   of the likelihood ratios of `Q k` against `P k` is at least `c` when `τ` stops, then
   `c P(τ < ∞) ≤ Q(τ < ∞)`.
@@ -59,7 +64,9 @@ say nothing on the part of a law that is singular with respect to the other.
 
 Adapted from `EValuesResearch/ForLMLExplore/Probability/ProductMeasure/LikelihoodRatio.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, stated there for i.i.d. observations and, at a
-stopping time, for constant functions.
+stopping time, for constant functions. The statement with auxiliary variables is adapted from
+`EValuesResearch/ForLMLExplore/EValues/EDetector/SeededTest.lean` in the same project at the same
+commit, with the same restrictions.
 -/
 
 public section
@@ -274,6 +281,33 @@ theorem setLIntegral_inv_stoppedValue_prod_likelihoodRatio_le
       Measure.infinitePi P {ω | τ ω ≠ ⊤} := by
   simpa using setLIntegral_mul_inv_stoppedValue_prod_likelihoodRatio_le (Q := Q) (P := P) hτ
     (measurable_const (a := (1 : ℝ≥0∞)))
+
+/-- **Change of measure at a randomized stopping time**, without absolute continuity. Let `τ` be a
+stopping time that reads auxiliary variables of law `π`, independent of the observations and
+revealed along a filtration `𝓖`. For every function `f` measurable at `τ`, the integral on
+`{τ < ∞}`, when the observations have the laws `Q k`, of `f` divided by the product at `τ` of the
+likelihood ratios of `Q k` against `P k` is at most the integral of `f` on `{τ < ∞}` when they have
+the laws `P k`. For `f = 1`, the latter is the probability of `{τ < ∞}`. -/
+theorem setLIntegral_prod_mul_inv_stoppedValue_prod_likelihoodRatio_le {𝓢 : Type*}
+    {m𝓢 : MeasurableSpace 𝓢} {𝓖 : Filtration ℕ m𝓢} (π : Measure 𝓢)
+    {τ : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} (hτ : IsStoppingTime (𝓖.prod Filtration.piLT) τ)
+    {f : 𝓢 × (ℕ → 𝓧) → ℝ≥0∞} (hf : Measurable[hτ.measurableSpace] f) :
+    ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω *
+        (stoppedValue (fun n ω ↦ ∏ k ∈ range n, likelihoodRatio (Q k) (P k) (ω.2 k)) τ ω)⁻¹
+        ∂π.prod (Measure.infinitePi Q) ≤
+      ∫⁻ ω in {ω | τ ω ≠ ⊤}, f ω ∂π.prod (Measure.infinitePi P) := by
+  have hs : MeasurableSet {ω | τ ω ≠ ⊤} := hτ.measurableSet_eq_top.compl
+  have hfm : Measurable f := hf.mono hτ.measurableSpace_le le_rfl
+  rw [← lintegral_indicator hs, ← lintegral_indicator hs,
+    lintegral_prod _ (hfm.indicator hs).aemeasurable]
+  refine (lintegral_prod_le _).trans (lintegral_mono fun u ↦ ?_)
+  -- for a fixed value `u` of the auxiliary variables, `τ` is a stopping time of the observations
+  have hu (n : ℕ) := Filtration.measurable_prod_prodMk_left 𝓖
+    (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) n u
+  have h := setLIntegral_mul_inv_stoppedValue_prod_likelihoodRatio_le (Q := Q) (P := P)
+    (hτ.comp hu) (hf.comp (hτ.measurable_comp hu))
+  have hsu := (hτ.comp hu).measurableSet_eq_top.compl
+  exact (lintegral_indicator hsu _).trans_le (h.trans_eq (lintegral_indicator hsu _).symm)
 
 /-- **Ville's inequality at a stopping time**: if almost surely under the laws `P k` the product of
 the likelihood ratios of `Q k` against `P k` is at least `c` when `τ` stops, then `c` times the
