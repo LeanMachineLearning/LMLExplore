@@ -58,22 +58,14 @@ section BH
 
 variable {p : Fin 4 → ℝ≥0∞} {i : Fin 4}
 
-/-- BH at level `1 / 16` on four p-values does not reject a p-value equal to `1`. -/
-private lemma notMem_eBH_inv_of_eq_one (hp : p i = 1) : i ∉ eBH (fun j ↦ (p j)⁻¹) (1 / 16) := by
-  intro hi
-  have hle := isSelfConsistent_eBH.card_mul_le hi
-  have hcard : (#(eBH (fun j ↦ (p j)⁻¹) (1 / 16)) : ℝ≥0∞) ≤ 4 :=
-    mod_cast card_le_univ (eBH (fun j ↦ (p j)⁻¹) (1 / 16))
-  have h : (4 : ℝ≥0∞) ≤ 4 / 16 := by
-    simpa [hp, ENNReal.div_eq_inv_mul] using hle.trans (mul_le_mul_right hcard (1 / 16))
-  norm_num [ENNReal.le_div_iff_mul_le] at h
-
 /-- BH at level `1 / 16` on four p-values rejects exactly `R` when the p-values of `R` are at most
 `#R / 64` and the p-values outside `R` are `1`. -/
 private lemma eBH_inv_eq {R : Finset (Fin 4)} (hR : ∀ j ∈ R, p j ≤ #R / 64)
     (hp : ∀ j ∉ R, p j = 1) : eBH (fun j ↦ (p j)⁻¹) (1 / 16) = R := by
-  refine Subset.antisymm (fun j hj ↦ by_contra fun h ↦ notMem_eBH_inv_of_eq_one (hp j h) hj)
+  refine Subset.antisymm (fun j hj ↦ by_contra fun h ↦ ?_)
     ((isSelfConsistent_inv_iff (by simp) (by simp)).2 fun j hj ↦ ?_).subset_eBH
+  · -- a rejected p-value is at most `1 / 16`
+    simpa [hp j h, ENNReal.one_le_inv] using isSelfConsistent_eBH.one_le_mul hj
   have h : (4 : ℝ≥0∞) * 64⁻¹ = 16⁻¹ :=
     (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).1 (by norm_num)
   calc (Fintype.card (Fin 4) : ℝ≥0∞) * p j ≤ 4 * (#R / 64) := by
