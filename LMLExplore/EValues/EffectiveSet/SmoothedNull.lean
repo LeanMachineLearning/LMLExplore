@@ -6,12 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EffectiveSet.ContinuousFamily
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.Data.Set.Lattice.Order
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.IncreasingNull
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Constructions.Polish.Capacitability
 import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Convex
 
 /-!
 # The null smoothed with a multiple of the alternative
@@ -24,9 +25,9 @@ the measures `(1 - t) • P + t • Q` for `P ∈ S`, and of `t • Q`. Its e-va
 For the laws `p y` of a family that is continuous for the topology of weak convergence, with
 parameters `y` in a compact metrizable space, the laws `(1 - t) • p y + t • Q` are all at least
 `t • Q`. So the largest e-power of the smoothed null defines a Choquet capacity on the parameters,
-and for an analytic set of parameters it is the infimum of the relative entropies from `Q` to the
-measures `(1 - t) • R + t • Q`, for the mixtures `R` of the laws with a mixing law carried by a
-compact subset. There is no assumption of domination on the laws `p y`.
+and for a nonempty analytic set of parameters it is the infimum of the relative entropies from `Q`
+to the measures `(1 - t) • R + t • Q`, for the mixtures `R` of the laws with a mixing law carried by
+a compact subset. There is no assumption of domination on the laws `p y`.
 
 ## Main definitions
 
@@ -36,14 +37,21 @@ compact subset. There is no assumption of domination on the laws `p y`.
 
 * `ProbabilityTheory.maxEPower_smoothedNull_le`, `ProbabilityTheory.maxEPower_smoothedNull_le_add`:
   the two upper bounds on the largest e-power.
-* `ProbabilityTheory.isChoquetCapacity_toENNReal_sub_maxEPower_smoothedNull`: the capacity.
-* `ProbabilityTheory.maxEPower_smoothedNull_image_eq_iInf_klIntegral`: analytic sets of parameters.
+* `ProbabilityTheory.maxEPower_smoothedNull_image_iInter_eq_iSup`: decreasing sequences of compact
+  sets of parameters.
+* `ProbabilityTheory.isChoquetCapacity_toENNReal_sub_maxEPower_smoothedNull`: the capacity
+  `K ↦ (L - maxEPower Q (smoothedNull t Q (p '' K)))⁺`.
+* `ProbabilityTheory.maxEPower_smoothedNull_image_eq_iInf_klIntegral`: nonempty analytic sets of
+  parameters.
 
 ## Implementation notes
 
 The code is adapted from `EValuesResearch/ForLMLExplore/EValues/EffectiveSet/SmoothedNull.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`. The capacity is here a case of the one of
-`LMLExplore.EValues.EffectiveSet.ContinuousFamily`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The capacity is proved from the continuity
+results of `LMLExplore.EValues.EffectiveSet.ContinuousFamily` and
+`LMLExplore.EValues.EffectiveSet.IncreasingNull`. It is not a case of the capacity of
+`ContinuousFamily`: they differ at the empty set of parameters, where the smoothed null still
+contains `t • Q`.
 
 The measure `t • Q` only matters for an empty null `S`: otherwise it is smaller than another measure
 of the smoothed null (`ProbabilityTheory.maxEPower_smoothedNull_of_nonempty`).
@@ -58,7 +66,8 @@ of the smoothed null (`ProbabilityTheory.maxEPower_smoothedNull_of_nonempty`).
 public section
 
 open MeasureTheory InformationTheory Set Filter Function TopologicalSpace
-open MeasureTheory.ProbabilityMeasure (mixture toMeasure_mixture)
+open MeasureTheory.ProbabilityMeasure (mixture mixture_const mixture_convexComb convexComb
+  toMeasure_convexComb)
 open scoped ENNReal NNReal Topology
 
 namespace ProbabilityTheory
@@ -75,6 +84,11 @@ noncomputable def smoothedNull (t : ℝ≥0∞) (Q : Measure Ω) (S : Set (Measu
 /-- The definition of `smoothedNull`. -/
 lemma smoothedNull_def (t : ℝ≥0∞) (Q : Measure Ω) (S : Set (Measure Ω)) :
     smoothedNull t Q S = insert (t • Q) ((fun P ↦ (1 - t) • P + t • Q) '' S) := (rfl)
+
+/-- The measures of the smoothed null are `t • Q` and the `(1 - t) • P + t • Q` for `P ∈ S`. -/
+lemma mem_smoothedNull_iff {R : Measure Ω} :
+    R ∈ smoothedNull t Q S ↔ R = t • Q ∨ ∃ P ∈ S, (1 - t) • P + t • Q = R := by
+  simp only [smoothedNull_def, mem_insert_iff, mem_image]
 
 /-- The smoothed null of the empty null is `{t • Q}`. -/
 @[simp]
@@ -98,14 +112,14 @@ lemma smoothedNull_iUnion {ι : Type*} [Nonempty ι] (T : ι → Set (Measure Ω
 
 /-- All the measures of the smoothed null are at least `t • Q`. -/
 lemma smul_le_of_mem_smoothedNull {R : Measure Ω} (hR : R ∈ smoothedNull t Q S) : t • Q ≤ R := by
-  rcases hR with rfl | ⟨P, -, rfl⟩
+  rcases mem_smoothedNull_iff.1 hR with rfl | ⟨P, -, rfl⟩
   · exact le_rfl
   · exact Measure.le_add_left le_rfl
 
 /-- The smoothed null of measures of mass at most one has this property too. -/
 lemma measure_univ_le_one_of_mem_smoothedNull [IsProbabilityMeasure Q] (ht : t ≤ 1)
     (hS : ∀ P ∈ S, P univ ≤ 1) {R : Measure Ω} (hR : R ∈ smoothedNull t Q S) : R univ ≤ 1 := by
-  rcases hR with rfl | ⟨P, hP, rfl⟩
+  rcases mem_smoothedNull_iff.1 hR with rfl | ⟨P, hP, rfl⟩
   · simpa using ht
   · calc ((1 - t) • P + t • Q) univ = (1 - t) * P univ + t := by simp
       _ ≤ (1 - t) * 1 + t := by gcongr; exact hS P hP
@@ -121,14 +135,6 @@ lemma maxEPower_smoothedNull_of_nonempty (hS : S.Nonempty) :
   obtain ⟨P, hP⟩ := hS
   exact mem_effectiveSet_of_le (subset_effectiveSet (mem_image_of_mem _ hP))
     (Measure.le_add_left le_rfl)
-
-/-- For a nonempty family of measures `P i`, the largest e-power of the smoothed null is that of the
-measures `(1 - t) • P i + t • Q`. -/
-lemma maxEPower_smoothedNull_image {ι : Type*} {P R : ι → Measure Ω}
-    (hR : ∀ i, R i = (1 - t) • P i + t • Q) {K : Set ι} (hK : K.Nonempty) :
-    maxEPower Q (smoothedNull t Q (P '' K)) = maxEPower Q (R '' K) := by
-  rw [maxEPower_smoothedNull_of_nonempty (hK.image _), image_image]
-  simp only [hR]
 
 /-- **The largest e-power of a smoothed null is at most `log (1 / t)`.** -/
 theorem maxEPower_smoothedNull_le [IsProbabilityMeasure Q] (ht : t ≤ 1) :
@@ -161,79 +167,70 @@ end Basic
 
 /-! ### The capacity of a continuous family of laws -/
 
-/-- The laws `(1 - t) • p y + t • Q` form a weakly continuous family of probability measures. -/
-private lemma exists_continuous_smul_add_smul {X Y : Type*} [TopologicalSpace X] [MeasurableSpace X]
-    [OpensMeasurableSpace X] [TopologicalSpace Y] {p : Y → ProbabilityMeasure X} (hp : Continuous p)
-    {t : ℝ≥0∞} (ht : t ≤ 1) (Q : Measure X) [IsProbabilityMeasure Q] :
-    ∃ q : Y → ProbabilityMeasure X, Continuous q ∧
-      ∀ y, (q y : Measure X) = (1 - t) • (p y : Measure X) + t • Q := by
-  refine ⟨fun y ↦ ⟨(1 - t) • (p y : Measure X) + t • Q, ⟨by simp [tsub_add_cancel_of_le ht]⟩⟩,
-    ProbabilityMeasure.continuous_iff_forall_continuous_lintegral.2 fun f ↦ ?_, fun y ↦ rfl⟩
-  have h := ProbabilityMeasure.continuous_iff_forall_continuous_lintegral.1 hp f
-  simp only [ProbabilityMeasure.coe_mk, lintegral_add_measure, lintegral_smul_measure, smul_eq_mul]
-  exact ((ENNReal.continuous_const_mul (by finiteness)).comp h).add continuous_const
-
 section Capacity
 
 variable {X Y : Type*} [TopologicalSpace X] [MeasurableSpace X] [PseudoMetrizableSpace X]
-  [BorelSpace X] [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y] [CompactSpace Y]
-  [MetrizableSpace Y] {p : Y → ProbabilityMeasure X} {t : ℝ≥0∞} {Q : Measure X}
-  [IsProbabilityMeasure Q]
+  [BorelSpace X] [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y]
+  {p : Y → ProbabilityMeasure X} {t : ℝ≥0∞} {Q : Measure X} [IsProbabilityMeasure Q]
+
+/-- **The largest e-power of the smoothed null is continuous along decreasing sequences of compact
+sets of laws** [EVR26, Note 72, proof of Theorem 3, Step 1], for `t ≤ 1` and a weakly continuous
+family of laws `p y`. If one of the sets is empty, both sides are the largest e-power of
+`{t • Q}`. -/
+theorem maxEPower_smoothedNull_image_iInter_eq_iSup [T2Space Y] [HasOuterApproxClosed Y]
+    (hp : Continuous p) (ht : t ≤ 1) {K : ℕ → Set Y} (hK : ∀ n, IsCompact (K n))
+    (hKanti : Antitone K) :
+    maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' ⋂ n, K n)) =
+      ⨆ n, maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' K n)) := by
+  by_cases hne : ∃ n, K n = ∅
+  · obtain ⟨n, hn⟩ := hne
+    exact Antitone.map_iInter_eq_iSup_of_eq_empty (v := fun K ↦
+      maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' K)))
+      (fun _ _ h ↦ maxEPower_anti (smoothedNull_mono (image_mono h))) hn
+  push Not at hne
+  have hI : (⋂ n, K n).Nonempty := IsCompact.nonempty_iInter_of_sequence_nonempty_isCompact_isClosed
+    K (fun n ↦ hKanti n.le_succ) hne (hK 0) fun n ↦ (hK n).isClosed
+  simp_rw [maxEPower_smoothedNull_of_nonempty (hI.image _),
+    maxEPower_smoothedNull_of_nonempty ((hne _).image _), image_image]
+  have h1 : 1 - t + t = 1 := tsub_add_cancel_of_le ht
+  have hq := hp.probabilityMeasure_convexComb h1 (continuous_const (y := Q.toProbabilityMeasure))
+  simpa only [toMeasure_convexComb, Measure.coe_toProbabilityMeasure] using
+    maxEPower_image_iInter_eq_iSup (Q := Q) hq hK hKanti
+
+variable [CompactSpace Y] [MetrizableSpace Y]
 
 /-- **The largest e-power of a smoothed null as a Choquet capacity** [EVR26, Note 72, proof of
-Theorem 3, Step 3]: for a weakly continuous family of laws `p y` with parameters in a compact
-metrizable space, the opposite of the largest e-power of the smoothed null of the laws `p y`,
-`y ∈ K`, shifted by a real `L`, is a Choquet capacity as a function of `K`. For `L ≥ log (1 / t)`,
-the positive part changes nothing, by `maxEPower_smoothedNull_le`. -/
+Theorem 3, Step 3]: for `0 < t ≤ 1`, every real `L` and a weakly continuous family of laws `p y`
+with parameters in a compact metrizable space, `K ↦ (L - maxEPower Q (smoothedNull t Q (p '' K)))⁺`
+is a Choquet capacity on the parameters. For `L ≥ log (1 / t)`, the positive part changes nothing,
+by `maxEPower_smoothedNull_le`. -/
 theorem isChoquetCapacity_toENNReal_sub_maxEPower_smoothedNull (hp : Continuous p) (ht : t ≤ 1)
     (ht0 : t ≠ 0) (L : ℝ) : TauCeti.IsChoquetCapacity fun K : Set Y ↦ ((L : EReal) -
       maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' K))).toENNReal := by
-  have hanti : Antitone fun K : Set Y ↦
-      maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' K)) :=
-    fun _ _ h ↦ maxEPower_anti (smoothedNull_mono (image_mono h))
-  refine TauCeti.isChoquetCapacity_toENNReal_sub hanti (fun A hA ↦ ?_) (fun K hK hKanti ↦ ?_) L
-  · rw [image_iUnion, smoothedNull_iUnion]
-    exact maxEPower_iUnion_eq_iInf_of_forall_smul_le
-      (fun _ _ h ↦ smoothedNull_mono (image_mono (hA h))) ht0
-      fun _ _ hP ↦ smul_le_of_mem_smoothedNull hP
-  refine le_antisymm ?_ (iSup_le fun n ↦ hanti (iInter_subset K n))
-  by_cases hne : ∃ n, K n = ∅
-  · obtain ⟨n, hn⟩ := hne
-    have h : ⋂ n, K n = K n :=
-      (subset_empty_iff.1 ((iInter_subset K n).trans hn.subset)).trans hn.symm
-    rw [h]
-    exact le_iSup (fun n ↦ maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' K n))) n
-  push Not at hne
-  obtain ⟨q, hqc, hq⟩ := exists_continuous_smul_add_smul hp ht Q
-  have hI : (⋂ n, K n).Nonempty := IsCompact.nonempty_iInter_of_sequence_nonempty_isCompact_isClosed
-    K (fun n ↦ hKanti n.le_succ) hne (hK 0) fun n ↦ (hK n).isClosed
-  simp_rw [maxEPower_smoothedNull_image hq hI, maxEPower_smoothedNull_image hq (hne _)]
-  exact (maxEPower_image_iInter_eq_iSup hqc hK hKanti).le
+  refine TauCeti.isChoquetCapacity_toENNReal_sub
+    (fun _ _ h ↦ maxEPower_anti (smoothedNull_mono (image_mono h))) (fun A hA ↦ ?_)
+    (fun K hK hKanti ↦ maxEPower_smoothedNull_image_iInter_eq_iSup hp ht hK hKanti) L
+  rw [image_iUnion, smoothedNull_iUnion]
+  exact maxEPower_iUnion_eq_iInf_of_forall_smul_le
+    (fun _ _ h ↦ smoothedNull_mono (image_mono (hA h))) ht0
+    fun _ _ hP ↦ smul_le_of_mem_smoothedNull hP
 
 /-- **The largest e-power of the smoothed null of an analytic set of laws** [EVR26, Note 72, proof
 of Theorem 3, Steps 1 to 3] is the infimum of the relative entropies from `Q` to the probability
 measures `(1 - t) • R + t • Q`, where `R` is a mixture of the laws `p y` with a mixing law carried
-by a compact subset of the nonempty analytic set `N` of parameters. -/
+by a compact subset of the nonempty analytic set `N` of parameters, for `0 < t ≤ 1`. -/
 theorem maxEPower_smoothedNull_image_eq_iInf_klIntegral (hp : Continuous p) (ht : t ≤ 1)
     (ht0 : t ≠ 0) {N : Set Y} (hN : AnalyticSet N) (hNne : N.Nonempty) :
     maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' N)) =
       ⨅ π ∈ {π : ProbabilityMeasure Y | ∃ K ⊆ N, IsCompact K ∧ (π : Measure Y) Kᶜ = 0},
         klIntegral Q ((1 - t) • (mixture p hp π : Measure X) + t • Q) := by
-  obtain ⟨q, hqc, hq⟩ := exists_continuous_smul_add_smul hp ht Q
-  rw [maxEPower_smoothedNull_image hq hNne, maxEPower_image_eq_iInf_klIntegral_mixture hqc ht0
-    (fun y ↦ hq y ▸ Measure.le_add_left le_rfl) hN]
-  refine iInf_congr fun π ↦ iInf_congr fun _ ↦ ?_
-  congr 1
-  refine Measure.ext_of_lintegral _ fun f hf ↦ ?_
-  have hpm := hp.measurable_probabilityMeasure_toMeasure
-  have hfm : Measurable fun y ↦ ∫⁻ x, f x ∂(p y : Measure X) :=
-    (Measure.measurable_lintegral hf).comp hpm
-  rw [toMeasure_mixture, toMeasure_mixture, lintegral_add_measure, lintegral_smul_measure,
-    lintegral_smul_measure, Measure.lintegral_bind hpm.aemeasurable hf.aemeasurable,
-    Measure.lintegral_bind hqc.measurable_probabilityMeasure_toMeasure.aemeasurable hf.aemeasurable]
-  simp_rw [hq, lintegral_add_measure, lintegral_smul_measure, smul_eq_mul]
-  rw [lintegral_add_right _ measurable_const, lintegral_const_mul _ hfm]
-  simp
+  rw [maxEPower_smoothedNull_of_nonempty (hNne.image _), image_image]
+  have h1 : 1 - t + t = 1 := tsub_add_cancel_of_le ht
+  have hq := hp.probabilityMeasure_convexComb h1 (continuous_const (y := Q.toProbabilityMeasure))
+  simpa only [mixture_convexComb _ hp continuous_const, mixture_const, toMeasure_convexComb,
+    Measure.coe_toProbabilityMeasure] using
+    maxEPower_image_eq_iInf_klIntegral_mixture (Q := Q) hq ht0
+      (fun y ↦ by simpa using Measure.le_add_left le_rfl) hN
 
 end Capacity
 

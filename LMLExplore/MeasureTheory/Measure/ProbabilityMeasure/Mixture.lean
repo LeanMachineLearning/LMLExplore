@@ -5,17 +5,18 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
-import Mathlib.MeasureTheory.Measure.Portmanteau
-import TauCeti.MeasureTheory.Measure.LowerSemicontinuousLintegral
-import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Borel
+public import Mathlib.MeasureTheory.Measure.DiracProba
+public import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Convex
+import LMLExplore.MeasureTheory.Measure.FiniteMeasure
+import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Basic
 
 /-!
 # Mixtures of a weakly continuous family of probability measures
 
 Let `p : Y → ProbabilityMeasure X` be a family of laws that is continuous for the topology of weak
 convergence. Its mixture `∫ p y ∂π(y)`, that is, `π.bind p`, is a weakly continuous function of the
-mixing law `π`.
+mixing law `π`. The mixture is `p y` for the mixing law `δ_y`, and it commutes with convex
+combinations of families.
 
 ## Main definitions
 
@@ -24,9 +25,12 @@ mixing law `π`.
 
 ## Main statements
 
-* `MeasureTheory.ProbabilityMeasure.continuous_mixture`: it is a continuous function of `π`.
-* `MeasureTheory.ProbabilityMeasure.isClosed_setOf_measure_compl_eq_zero`: the probability measures
-  carried by a closed set form a closed set.
+* `MeasureTheory.ProbabilityMeasure.lintegral_mixture`: the integral of a measurable function
+  against the mixture is the integral over `π` of its integrals against the `p y`.
+* `MeasureTheory.ProbabilityMeasure.mixture_convexComb`: the mixture of the convex combinations of
+  two families is the convex combination of their mixtures.
+* `MeasureTheory.ProbabilityMeasure.continuous_mixture`: the mixture is a continuous function of
+  `π`.
 
 ## Implementation notes
 
@@ -37,32 +41,13 @@ The code is adapted from
 
 public section
 
-open Filter
-open scoped ENNReal NNReal Topology BoundedContinuousFunction
+open scoped ENNReal
 
 namespace MeasureTheory.ProbabilityMeasure
 
-variable {X Y : Type*} [TopologicalSpace X] [MeasurableSpace X] [TopologicalSpace Y]
-  [MeasurableSpace Y] [OpensMeasurableSpace Y] {p : Y → ProbabilityMeasure X}
-
-/-- The probability measures carried by a closed set form a closed set for the topology of weak
-convergence. -/
-theorem isClosed_setOf_measure_compl_eq_zero [HasOuterApproxClosed Y] {F : Set Y}
-    (hF : IsClosed F) : IsClosed {π : ProbabilityMeasure Y | (π : Measure Y) Fᶜ = 0} := by
-  -- by the portmanteau theorem, `π ↦ π F` is upper semicontinuous
-  have h : UpperSemicontinuous fun π : ProbabilityMeasure Y ↦ (π : Measure Y) F :=
-    upperSemicontinuous_iff_limsup_le.2 fun π ↦
-      limsup_measure_closed_le_of_tendsto (tendsto_id (x := 𝓝 π)) hF
-  simpa [prob_compl_eq_zero_iff hF.measurableSet, Set.preimage, Set.mem_Ici, one_le_prob_iff]
-    using h.isClosed_preimage 1
-
-variable [HasOuterApproxClosed X] [BorelSpace X]
-
-/-- A weakly continuous family of probability measures is measurable, as a function with values
-measures. -/
-theorem _root_.Continuous.measurable_probabilityMeasure_toMeasure (hp : Continuous p) :
-    Measurable fun y ↦ (p y : Measure X) :=
-  measurable_subtypeVal.comp hp.measurable_probabilityMeasure
+variable {X Y : Type*} [TopologicalSpace X] [MeasurableSpace X] [HasOuterApproxClosed X]
+  [BorelSpace X] [TopologicalSpace Y] [MeasurableSpace Y] [OpensMeasurableSpace Y]
+  {p q : Y → ProbabilityMeasure X}
 
 /-- The mixture `∫ p y ∂π(y)` of a weakly continuous family `p` of probability measures, with the
 mixing law `π`. -/
@@ -77,33 +62,50 @@ noncomputable def mixture (p : Y → ProbabilityMeasure X) (hp : Continuous p)
 lemma toMeasure_mixture (hp : Continuous p) (π : ProbabilityMeasure Y) :
     (mixture p hp π : Measure X) = (π : Measure Y).bind fun y ↦ (p y : Measure X) := (rfl)
 
+/-- The integral of a measurable function against the mixture of the `p y` is the integral over the
+mixing law of its integrals against the `p y`. -/
+lemma lintegral_mixture (hp : Continuous p) (π : ProbabilityMeasure Y) {f : X → ℝ≥0∞}
+    (hf : Measurable f) : ∫⁻ x, f x ∂(mixture p hp π : Measure X) =
+      ∫⁻ y, ∫⁻ x, f x ∂(p y : Measure X) ∂(π : Measure Y) := by
+  rw [toMeasure_mixture, Measure.lintegral_bind
+    hp.measurable_probabilityMeasure_toMeasure.aemeasurable hf.aemeasurable]
+
+/-- The mixture with a Dirac mass at `y` as the mixing law is `p y`. -/
+@[simp]
+lemma mixture_diracProba (hp : Continuous p) (y : Y) : mixture p hp (diracProba y) = p y :=
+  toMeasure_injective <| by
+    rw [toMeasure_mixture, diracProba, coe_mk,
+      Measure.dirac_bind hp.measurable_probabilityMeasure_toMeasure]
+
+/-- The mixture of a constant family is its value. -/
+@[simp]
+lemma mixture_const (P : ProbabilityMeasure X) (π : ProbabilityMeasure Y) :
+    mixture (fun _ ↦ P) continuous_const π = P := toMeasure_injective <| by simp
+
+/-- The mixture of the convex combinations of two families is the convex combination of their
+mixtures. -/
+lemma mixture_convexComb {a b : ℝ≥0∞} (hab : a + b = 1) (hp : Continuous p) (hq : Continuous q)
+    (h : Continuous fun y ↦ convexComb hab (p y) (q y)) (π : ProbabilityMeasure Y) :
+    mixture (fun y ↦ convexComb hab (p y) (q y)) h π =
+      convexComb hab (mixture p hp π) (mixture q hq π) := by
+  refine toMeasure_injective (Measure.ext_of_lintegral _ fun f hf ↦ ?_)
+  have hpm := (Measure.measurable_lintegral hf).comp hp.measurable_probabilityMeasure_toMeasure
+  have hqm := (Measure.measurable_lintegral hf).comp hq.measurable_probabilityMeasure_toMeasure
+  simp only [Function.comp_def] at hpm hqm
+  simp only [lintegral_mixture _ _ hf, toMeasure_convexComb, lintegral_add_measure,
+    lintegral_smul_measure, smul_eq_mul]
+  rw [lintegral_add_left (hpm.const_mul a), lintegral_const_mul a hpm, lintegral_const_mul b hqm]
+
 /-- **The mixture of a weakly continuous family of probability measures is a weakly continuous
 function of the mixing law.** -/
 theorem continuous_mixture (hp : Continuous p) : Continuous (mixture p hp) := by
   refine continuous_iff_forall_continuous_lintegral.2 fun f ↦ ?_
-  -- the integrals against the `p y` are a bounded continuous function of `y`
-  have hg : Continuous fun y ↦ (p y).toFiniteMeasure.testAgainstNN f :=
-    (continuous_testAgainstNN_eval f).comp hp
-  have hcoe (y : Y) : (((p y).toFiniteMeasure.testAgainstNN f : ℝ≥0) : ℝ≥0∞) =
-      ∫⁻ x, f x ∂(p y : Measure X) := by
-    rw [FiniteMeasure.testAgainstNN_coe_eq]
-    rfl
-  have hle (y : Y) : (p y).toFiniteMeasure.testAgainstNN f ≤ nndist f 0 := by
-    rw [← ENNReal.coe_le_coe, hcoe]
+  have hle (y : Y) : ∫⁻ x, f x ∂(p y : Measure X) ≤ nndist f 0 := by
     refine (lintegral_mono (g := fun _ ↦ (nndist f 0 : ℝ≥0∞)) fun x ↦ ?_).trans (by simp)
     exact ENNReal.coe_le_coe.2 (BoundedContinuousFunction.NNReal.upper_bound f x)
-  let g : Y →ᵇ ℝ≥0 := .mkOfBound ⟨_, hg⟩ (nndist f 0) fun y z ↦ by
-    have h1 : ((p y).toFiniteMeasure.testAgainstNN f : ℝ) ≤ nndist f 0 := hle y
-    have h2 : ((p z).toFiniteMeasure.testAgainstNN f : ℝ) ≤ nndist f 0 := hle z
-    rw [ContinuousMap.coe_mk, NNReal.dist_eq, abs_le]
-    constructor <;> linarith [((p y).toFiniteMeasure.testAgainstNN f).coe_nonneg,
-      ((p z).toFiniteMeasure.testAgainstNN f).coe_nonneg]
-  have h (π : ProbabilityMeasure Y) :
-      ∫⁻ x, f x ∂(mixture p hp π : Measure X) = ∫⁻ y, g y ∂(π : Measure Y) := by
-    rw [toMeasure_mixture,
-      Measure.lintegral_bind hp.measurable_probabilityMeasure_toMeasure.aemeasurable (by fun_prop)]
-    exact lintegral_congr fun y ↦ (hcoe y).symm
-  simp_rw [h]
-  exact continuous_lintegral_boundedContinuousFunction g
+  simp_rw [lintegral_mixture hp _ (f := fun x ↦ (f x : ℝ≥0∞)) (by fun_prop)]
+  simpa only [Function.comp_def, toMeasure_comp_toFiniteMeasure_eq_toMeasure] using
+    (FiniteMeasure.continuous_lintegral_of_le (continuous_iff_forall_continuous_lintegral.1 hp f)
+      ENNReal.coe_ne_top hle).comp toFiniteMeasure_continuous
 
 end MeasureTheory.ProbabilityMeasure

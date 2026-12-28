@@ -23,6 +23,8 @@ of a capacity along increasing sets, for the opposite of the largest e-power.
 * `ProbabilityTheory.maxEPower_iUnion_eq_iInf`: continuity along increasing nulls, and
   `ProbabilityTheory.maxEPower_iUnion_eq_iInf_of_forall_smul_le`: the case of nulls whose measures
   are all at least `c • Q`.
+* `ProbabilityTheory.maxEPower_image_iUnion_eq_iInf`: continuity along increasing sets of
+  parameters, for a family of measures that are all at least `c • Q`.
 
 ## Implementation notes
 
@@ -107,5 +109,14 @@ theorem maxEPower_iUnion_eq_iInf_of_forall_smul_le {S : ℕ → Set (Measure Ω)
     exact mem_effectiveSet_of_le (subset_effectiveSet (by simpa using hP)) (hcQ n₀ P hP)
   · push Not at h
     simp [h]
+
+/-- **The largest e-power is continuous along increasing sets of parameters**, for a family of
+measures `P y` that are all at least `c • Q` for some `c > 0`. The sets can be empty. -/
+theorem maxEPower_image_iUnion_eq_iInf {Y : Type*} {P : Y → Measure Ω} {Q : Measure Ω}
+    [IsFiniteMeasure Q] {c : ℝ≥0∞} (hc : c ≠ 0) (hcQ : ∀ y, c • Q ≤ P y) {A : ℕ → Set Y}
+    (hA : Monotone A) : maxEPower Q (P '' ⋃ n, A n) = ⨅ n, maxEPower Q (P '' A n) := by
+  rw [image_iUnion]
+  exact maxEPower_iUnion_eq_iInf_of_forall_smul_le (fun _ _ h ↦ image_mono (hA h)) hc
+    fun _ ↦ forall_mem_image.2 fun y _ ↦ hcQ y
 
 end ProbabilityTheory

@@ -12,17 +12,32 @@ import LMLExplore.Topology.Instances.EReal.Lemmas
 /-!
 # Choquet capacities from antitone set functions
 
-Tau Ceti's Choquet capacities `TauCeti.IsChoquetCapacity` are monotone and have values in `ℝ≥0∞`. A
-set function `v` with values in `EReal` that decreases when the set grows gives such a capacity
-`K ↦ (L - v K)⁺` for every real `L`, as soon as it is continuous along increasing sequences of sets
-and along decreasing sequences of compact sets. By Choquet's capacitability theorem, the value of
-`v` at an analytic set is then the infimum of its values at the compact subsets.
+Tau Ceti's Choquet capacities `TauCeti.IsChoquetCapacity` are monotone and have values in `ℝ≥0∞`.
+Let `v` be a set function on a compact space, with values in `EReal`, that decreases when the set
+grows. If `v` is continuous along increasing sequences of sets and along decreasing sequences of
+compact sets, it gives such a capacity `K ↦ (L - v K)⁺` for every real `L`. If the space is also
+Hausdorff, then by Choquet's capacitability theorem the value of `v` at an analytic set is the
+infimum of its values at the compact subsets.
 
 ## Main statements
 
 * `TauCeti.isChoquetCapacity_toENNReal_sub`: the capacity `K ↦ (L - v K)⁺`.
 * `TauCeti.exists_isCompact_subset_lt_of_antitone`: the approximation of an analytic set by a
   compact subset, for `v`.
+
+## Implementation notes
+
+Generalised from the capacity argument of
+`EValuesResearch/ForLMLExplore/EValues/EffectiveSet/SmoothedNull.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, written there for the largest e-power of a
+smoothed null.
+
+## References
+
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 72, *The dual formula for KL_inf with infinitely many constraints*, proof of
+  Theorem 3, Step 3.
 -/
 
 public section

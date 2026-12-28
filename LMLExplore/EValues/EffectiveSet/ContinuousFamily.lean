@@ -8,32 +8,33 @@ module
 public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Mixture
 public import TauCeti.MeasureTheory.Constructions.Polish.Capacitability
+import LMLExplore.Data.Set.Lattice.Order
 import LMLExplore.EValues.EffectiveSet.IncreasingNull
 import LMLExplore.EValues.KLInf.ConvexHull
 import LMLExplore.MeasureTheory.Constructions.Polish.Capacitability
-import LMLExplore.MeasureTheory.Measure.SigmaConvex
-import Mathlib.MeasureTheory.Measure.LevyProkhorovMetric
-import Mathlib.MeasureTheory.Measure.Prokhorov
+import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Basic
+import LMLExplore.MeasureTheory.Measure.Prokhorov
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!
 # The largest e-power of a continuous family of laws
 
 Let `p : Y → ProbabilityMeasure X` be a family of laws on a pseudo-metrizable space `X`, continuous
-for the topology of weak convergence, with parameters in a compact metrizable space `Y`, and let `Q`
-be a probability measure on `X`. This file studies the largest e-power `maxEPower Q (p '' K)` as a
+for the topology of weak convergence, with parameters in a metrizable space `Y`, and let `Q` be a
+probability measure on `X`. This file studies the largest e-power `maxEPower Q (p '' K)` as a
 function of the set `K ⊆ Y` of the parameters.
 
 * For a nonempty compact `K`, it is the smallest relative entropy from `Q` to the mixtures of the
   `p y` with a mixing law carried by `K`, and it is attained.
 * So it is continuous along decreasing sequences of compact sets.
 * If all the laws `p y` are at least `c • Q` for some `c > 0`, it is continuous along increasing
-  sequences of sets, compact or not.
+  sequences of sets, compact or not (`ProbabilityTheory.maxEPower_image_iUnion_eq_iInf`).
 
-In the last case, its opposite is a Choquet capacity, and by Choquet's theorem the largest e-power
-of an analytic set `N` of parameters is the infimum of those of the compact subsets of `N`. So it is
-the infimum of the relative entropies from `Q` to the mixtures with a mixing law carried by a
-compact subset of `N`. The laws `p y` need not be dominated by a common measure.
+In the last case, if `Y` is compact, the opposite of the largest e-power is a Choquet capacity, and
+by Choquet's theorem the largest e-power of an analytic set `N` of parameters is the infimum of
+those of the compact subsets of `N`. So it is the infimum of the relative entropies from `Q` to the
+mixtures with a mixing law carried by a compact subset of `N`. The laws `p y` need not be dominated
+by a common measure.
 
 ## Main statements
 
@@ -62,7 +63,8 @@ bound `c • Q ≤ p y`.
 public section
 
 open MeasureTheory InformationTheory Set Filter Function TopologicalSpace
-open MeasureTheory.ProbabilityMeasure (mixture toMeasure_mixture continuous_mixture)
+open MeasureTheory.ProbabilityMeasure (mixture toMeasure_mixture lintegral_mixture
+  mixture_diracProba continuous_mixture convexComb toMeasure_convexComb)
 open scoped ENNReal NNReal Topology
 
 namespace ProbabilityTheory
@@ -101,83 +103,70 @@ lemma lowerSemicontinuous_klIntegral_mixture (hp : Continuous p) :
       ((continuous_const (y := Q')).prodMk (continuous_mixture hp)))
     fun _ _ ↦ EReal.coe_ennreal_le_coe_ennreal_iff.2
 
-variable [CompactSpace Y] [MetrizableSpace Y]
-
 /-- **The largest e-power of a compact set of laws** [EVR26, Note 72, proof of Theorem 3, Step 1].
 For a nonempty compact set `K` of parameters, the largest e-power of the laws `p y`, `y ∈ K`, is the
 relative entropy from `Q` to a mixture of them, which is then the smallest one by
 `maxEPower_image_le_klIntegral_mixture`. -/
-theorem exists_klIntegral_mixture_eq_maxEPower (hp : Continuous p) {K : Set Y} (hK : IsCompact K)
-    (hKne : K.Nonempty) : ∃ π : ProbabilityMeasure Y, (π : Measure Y) Kᶜ = 0 ∧
+theorem exists_klIntegral_mixture_eq_maxEPower [T2Space Y] (hp : Continuous p) {K : Set Y}
+    (hK : IsCompact K) (hKne : K.Nonempty) : ∃ π : ProbabilityMeasure Y, (π : Measure Y) Kᶜ = 0 ∧
       klIntegral Q (mixture p hp π : Measure X) =
         maxEPower Q ((fun y ↦ (p y : Measure X)) '' K) := by
-  let κ : Kernel Y X := ⟨fun y ↦ p y, hp.measurable_probabilityMeasure_toMeasure⟩
-  have hκ (π : ProbabilityMeasure Y) : (mixture p hp π : Measure X) = κ ∘ₘ (π : Measure Y) :=
-    toMeasure_mixture hp π
-  have hAcomp : IsCompact {π : ProbabilityMeasure Y | (π : Measure Y) Kᶜ = 0} :=
-    (ProbabilityMeasure.isClosed_setOf_measure_compl_eq_zero hK.isClosed).isCompact
-  have hdirac {y : Y} (hy : y ∈ K) : Measure.dirac y Kᶜ = 0 := by
-    simp [hK.isClosed.measurableSet.compl, hy]
+  have hAcomp : IsCompact {π : ProbabilityMeasure Y | (π : Measure Y) Kᶜ = 0} := by
+    simpa only [ae_iff, ← compl_def] using ProbabilityMeasure.isCompact_setOfPred_ae_mem hK
+  have hdirac {y : Y} (hy : y ∈ K) : (diracProba y : Measure Y) Kᶜ = 0 := by
+    simp [diracProba_toMeasure_apply' y hK.isClosed.measurableSet.compl, hy]
   -- the mixtures form a convex and compact set `T`
-  set T : Set (Measure X) := (fun W ↦ κ ∘ₘ W) '' {W | IsProbabilityMeasure W ∧ W Kᶜ = 0} with hT
-  have hTprob : ∀ R ∈ T, IsProbabilityMeasure R := by
-    rintro _ ⟨W, ⟨hW, hWK⟩, rfl⟩
-    exact isProbabilityMeasure_bind κ.measurable.aemeasurable (ae_of_all _ fun y ↦ (p y).prop)
-  have hTconv : Convex ℝ≥0∞ T :=
-    ((isSigmaConvex_setOf_isProbabilityMeasure_measure_eq_zero Kᶜ).image_comp κ).convex
+  set T : Set (Measure X) :=
+    (fun π ↦ (mixture p hp π : Measure X)) '' {π | (π : Measure Y) Kᶜ = 0} with hT
+  have hTprob : ∀ R ∈ T, IsProbabilityMeasure R := forall_mem_image.2 fun _ _ ↦ inferInstance
+  have hTconv : Convex ℝ≥0∞ T := by
+    rintro _ ⟨π₁, hπ₁, rfl⟩ _ ⟨π₂, hπ₂, rfl⟩ a b - - hab
+    refine ⟨convexComb hab π₁ π₂, by simp_all, Measure.ext_of_lintegral _ fun f hf ↦ ?_⟩
+    simp only [lintegral_mixture hp _ hf, toMeasure_convexComb, lintegral_add_measure,
+      lintegral_smul_measure]
   have hTcomp : IsCompact {P : ProbabilityMeasure X | (P : Measure X) ∈ T} := by
     convert hAcomp.image (continuous_mixture hp) using 1
     ext P
-    constructor
-    · rintro ⟨W, ⟨hW, hWK⟩, h⟩
-      exact ⟨⟨W, hW⟩, hWK, Subtype.ext ((hκ _).trans h)⟩
-    · rintro ⟨π, hπ, rfl⟩
-      exact ⟨π, ⟨inferInstance, hπ⟩, (hκ π).symm⟩
+    simp only [hT, mem_image, mem_ofPred_eq, ProbabilityMeasure.toMeasure_injective.eq_iff]
   -- a mixture of minimal relative entropy
   obtain ⟨y₀, hy₀⟩ := hKne
   obtain ⟨π, hπ, hmin⟩ := ((lowerSemicontinuous_klIntegral_mixture (Q := Q)
-    hp).lowerSemicontinuousOn _).exists_isMinOn ⟨⟨Measure.dirac y₀, inferInstance⟩, hdirac hy₀⟩
-      hAcomp
+    hp).lowerSemicontinuousOn _).exists_isMinOn ⟨diracProba y₀, hdirac hy₀⟩ hAcomp
   refine ⟨π, hπ, le_antisymm ?_ (maxEPower_image_le_klIntegral_mixture hp hπ)⟩
-  calc klIntegral Q (mixture p hp π : Measure X) ≤ klInf Q T := by
-        refine le_klInf_iff.2 ?_
-        rintro _ ⟨W, ⟨hW, hWK⟩, rfl⟩
-        have h : klIntegral Q (mixture p hp π : Measure X) ≤
-            klIntegral Q (mixture p hp (⟨W, hW⟩ : ProbabilityMeasure Y) : Measure X) := hmin hWK
-        rwa [hκ ⟨W, hW⟩] at h
+  calc klIntegral Q (mixture p hp π : Measure X) ≤ klInf Q T :=
+        le_klInf_iff.2 (forall_mem_image.2 fun _ hW ↦ hmin hW)
     _ = maxEPower Q T := (maxEPower_eq_klInf_of_isCompact hTprob hTconv hTcomp).symm
-    _ ≤ maxEPower Q ((fun y ↦ (p y : Measure X)) '' K) := maxEPower_anti <| by
-        rintro _ ⟨y, hy, rfl⟩
-        exact ⟨_, ⟨inferInstance, hdirac hy⟩, Measure.dirac_bind κ.measurable y⟩
+    _ ≤ maxEPower Q ((fun y ↦ (p y : Measure X)) '' K) := maxEPower_anti <|
+        image_subset_iff.2 fun y hy ↦ ⟨diracProba y, hdirac hy,
+          congrArg ProbabilityMeasure.toMeasure (mixture_diracProba hp y)⟩
 
 /-- **The largest e-power is continuous along decreasing sequences of compact sets of laws**
 [EVR26, Note 72, proof of Theorem 3, Step 1]. If one of them is empty, both sides are infinite. -/
-theorem maxEPower_image_iInter_eq_iSup (hp : Continuous p) {K : ℕ → Set Y}
-    (hK : ∀ n, IsCompact (K n)) (hKanti : Antitone K) :
+theorem maxEPower_image_iInter_eq_iSup [T2Space Y] [HasOuterApproxClosed Y] (hp : Continuous p)
+    {K : ℕ → Set Y} (hK : ∀ n, IsCompact (K n)) (hKanti : Antitone K) :
     maxEPower Q ((fun y ↦ (p y : Measure X)) '' ⋂ n, K n) =
       ⨆ n, maxEPower Q ((fun y ↦ (p y : Measure X)) '' K n) := by
-  refine le_antisymm ?_ (iSup_le fun n ↦ maxEPower_anti (image_mono (iInter_subset K n)))
-  set s := ⨆ n, maxEPower Q ((fun y ↦ (p y : Measure X)) '' K n) with hs
+  have hanti : Antitone fun K : Set Y ↦ maxEPower Q ((fun y ↦ (p y : Measure X)) '' K) :=
+    fun _ _ h ↦ maxEPower_anti (image_mono h)
   by_cases hne : ∃ n, K n = ∅
   · obtain ⟨n, hn⟩ := hne
-    have h : ⋂ n, K n = K n :=
-      (subset_empty_iff.1 ((iInter_subset K n).trans hn.subset)).trans hn.symm
-    rw [h]
-    exact le_iSup (fun n ↦ maxEPower Q ((fun y ↦ (p y : Measure X)) '' K n)) n
+    exact hanti.map_iInter_eq_iSup_of_eq_empty hn
   push Not at hne
+  refine le_antisymm ?_ (iSup_le fun n ↦ hanti (iInter_subset K n))
+  set s := ⨆ n, maxEPower Q ((fun y ↦ (p y : Measure X)) '' K n) with hs
   -- the mixing laws on `K n` with relative entropy at most `s`: a decreasing sequence of compacts
   let C : ℕ → Set (ProbabilityMeasure Y) := fun n ↦
     {π | (π : Measure Y) (K n)ᶜ = 0} ∩ {π | klIntegral Q (mixture p hp π : Measure X) ≤ s}
-  have hCclosed (n : ℕ) : IsClosed (C n) :=
-    (ProbabilityMeasure.isClosed_setOf_measure_compl_eq_zero (hK n).isClosed).inter
-      ((lowerSemicontinuous_klIntegral_mixture hp).isClosed_preimage _)
+  have hCcomp (n : ℕ) : IsCompact (C n) := by
+    refine .inter_right ?_ ((lowerSemicontinuous_klIntegral_mixture hp).isClosed_preimage _)
+    simpa only [ae_iff, ← compl_def] using ProbabilityMeasure.isCompact_setOfPred_ae_mem (hK n)
   have hCne (n : ℕ) : (C n).Nonempty := by
     obtain ⟨π, hπ, hπs⟩ := exists_klIntegral_mixture_eq_maxEPower (Q := Q) hp (hK n) (hne n)
     exact ⟨π, hπ, hπs.trans_le
       (le_iSup (fun n ↦ maxEPower Q ((fun y ↦ (p y : Measure X)) '' K n)) n)⟩
   obtain ⟨π, hπ⟩ := IsCompact.nonempty_iInter_of_sequence_nonempty_isCompact_isClosed C
     (fun n π hπ ↦ ⟨measure_mono_null (compl_subset_compl.2 (hKanti n.le_succ)) hπ.1, hπ.2⟩) hCne
-    (hCclosed 0).isCompact hCclosed
+    (hCcomp 0) fun n ↦ (hCcomp n).isClosed
   rw [mem_iInter] at hπ
   refine (maxEPower_image_le_klIntegral_mixture (π := π) hp ?_).trans (hπ 0).2
   rw [compl_iInter]
@@ -185,7 +174,7 @@ theorem maxEPower_image_iInter_eq_iSup (hp : Continuous p) {K : ℕ → Set Y}
 
 section Capacity
 
-variable {c : ℝ≥0∞}
+variable [CompactSpace Y] [MetrizableSpace Y] {c : ℝ≥0∞}
 
 /-- **The largest e-power of a continuous family of laws as a Choquet capacity**
 [EVR26, Note 72, proof of Theorem 3, Step 3]. If all the laws `p y` are at least `c • Q` for some
@@ -195,10 +184,7 @@ theorem isChoquetCapacity_toENNReal_sub_maxEPower_image (hp : Continuous p) (hc 
     (hcQ : ∀ y, c • Q ≤ p y) (L : ℝ) : TauCeti.IsChoquetCapacity fun K : Set Y ↦
       ((L : EReal) - maxEPower Q ((fun y ↦ (p y : Measure X)) '' K)).toENNReal :=
   TauCeti.isChoquetCapacity_toENNReal_sub (fun _ _ h ↦ maxEPower_anti (image_mono h))
-    (fun A hA ↦ by
-      rw [image_iUnion]
-      exact maxEPower_iUnion_eq_iInf_of_forall_smul_le (fun _ _ h ↦ image_mono (hA h)) hc
-        fun n ↦ forall_mem_image.2 fun y _ ↦ hcQ y)
+    (fun _ hA ↦ maxEPower_image_iUnion_eq_iInf hc hcQ hA)
     (fun _ hK hKanti ↦ maxEPower_image_iInter_eq_iSup hp hK hKanti) L
 
 /-- **Analytic sets of laws are approximated by compact sets** [EVR26, Note 72, proof of Theorem 3,
@@ -212,16 +198,12 @@ theorem exists_isCompact_subset_maxEPower_image_lt (hp : Continuous p) (hc : c �
   TauCeti.exists_isCompact_subset_lt_of_antitone
     (v := fun K ↦ maxEPower Q ((fun y ↦ (p y : Measure X)) '' K))
     (fun _ _ h ↦ maxEPower_anti (image_mono h))
-    (fun A hA ↦ by
-      rw [image_iUnion]
-      exact maxEPower_iUnion_eq_iInf_of_forall_smul_le (fun _ _ h ↦ image_mono (hA h)) hc
-        fun n ↦ forall_mem_image.2 fun y _ ↦ hcQ y)
+    (fun _ hA ↦ maxEPower_image_iUnion_eq_iInf hc hcQ hA)
     (fun _ hK hKanti ↦ maxEPower_image_iInter_eq_iSup hp hK hKanti) hN hr
 
-/-- **The largest e-power of an analytic set of laws is the smallest relative entropy to their
-mixtures**, for laws that are all at least `c • Q` for some `c > 0`: it is the infimum of the
-relative entropies from `Q` to the mixtures with a mixing law carried by a compact subset of the
-analytic set. -/
+/-- **The largest e-power of an analytic set of laws is the infimum of the relative entropies to
+their mixtures**, for laws that are all at least `c • Q` for some `c > 0`. The mixtures are those
+with a mixing law carried by a compact subset of the analytic set. -/
 theorem maxEPower_image_eq_iInf_klIntegral_mixture (hp : Continuous p) (hc : c ≠ 0)
     (hcQ : ∀ y, c • Q ≤ p y) {N : Set Y} (hN : AnalyticSet N) :
     maxEPower Q ((fun y ↦ (p y : Measure X)) '' N) =
