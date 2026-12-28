@@ -17,6 +17,7 @@ import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import Mathlib.MeasureTheory.Integral.Indicator
 import LMLExplore.Probability.Independence.Integration
+import LeanMachineLearning.ForMathlib.Probability.Independence.Basic
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 import Statlib.ForMathlib.Probability.ProductMeasure
@@ -72,6 +73,11 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   `MeasureTheory.tendsto_measure_pi_zero_of_ae_eventually_notMem` have limits `1` and `0`.
 * `ProbabilityTheory.indepSet_eval_preimage_infinitePi`: under a product of probability measures,
   events of two different coordinates are independent.
+* `ProbabilityTheory.indepFun_fst_apply_of_dependsOn`,
+  `ProbabilityTheory.indepFun_snd_apply_of_dependsOn`: under the product of a product of
+  probability measures and of a probability measure, in this order or in the other one, a
+  coordinate of the first (second) component is independent of the measurable functions of the pair
+  that do not depend on this coordinate.
 * `ProbabilityTheory.infinitePi_uniformOn_setOf_eq_true`,
   `ProbabilityTheory.prod_infinitePi_uniformOn_setOf_snd_eq_true`: each of a family of independent
   fair bits is `1` with probability `1 / 2`, alone or next to a coordinate of law `ν`.
@@ -862,6 +868,44 @@ theorem indepSet_eval_preimage_infinitePi {ι : Type*} {X : ι → Type*}
   (indepSet_iff_measure_inter_eq_mul (measurable_pi_apply i hs) (measurable_pi_apply j ht) _).2
     (((iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).indepFun
       hij).measure_inter_preimage_eq_mul s t hs ht)
+
+/-- Under the product of a product of probability measures and of a probability measure `ξ`, the
+coordinate `i` of the first component is independent of every measurable function `f` of the pair
+that depends on the first component through the coordinates in a set `s` only, for `i ∉ s`. -/
+theorem indepFun_fst_apply_of_dependsOn {ι 𝓣 β : Type*} {X : ι → Type*}
+    [∀ i, MeasurableSpace (X i)] [MeasurableSpace 𝓣] [MeasurableSpace β] (μ : ∀ i, Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] (ξ : Measure 𝓣) [IsProbabilityMeasure ξ] {s : Set ι} {i : ι}
+    (hi : i ∉ s) {f : (∀ i, X i) × 𝓣 → β} (hf : Measurable f)
+    (hfs : ∀ t, DependsOn (fun x ↦ f (x, t)) s) :
+    IndepFun (fun p ↦ p.1 i) f ((Measure.infinitePi μ).prod ξ) := by
+  classical
+  -- a product of probability measures charges some point
+  obtain ⟨x₀⟩ : Nonempty (∀ i, X i) := (Measure.infinitePi μ).nonempty_of_neZero
+  have hind : IndepFun (fun x ↦ x i) s.domRestrict (Measure.infinitePi μ) := by
+    refine ((indepFun_iff_map_prod_eq_prod_map_map (by fun_prop)
+      (measurable_pi_apply i).aemeasurable).2 ?_).symm
+    rw [Measure.infinitePi_map_domRestrict_prodMk_eval μ hi, Measure.infinitePi_map_eval,
+      Measure.infinitePi_map_restrict']
+  -- `f` is a function of the coordinates in `s` and of the second component
+  let e : (∀ j : s, X j) × 𝓣 → (∀ i, X i) × 𝓣 :=
+    fun p ↦ (fun j ↦ if hj : j ∈ s then p.1 ⟨j, hj⟩ else x₀ j, p.2)
+  have he : Measurable e := by fun_prop
+  have hfe : f = (f ∘ e) ∘ fun p ↦ (s.domRestrict p.1, p.2) :=
+    funext fun p ↦ hfs p.2 fun j hj ↦ by simp [hj]
+  rw [hfe]
+  exact (hind.fst_prod (by fun_prop) (by fun_prop)).comp measurable_id (hf.comp he)
+
+/-- Under the product of a probability measure `ξ` and of a product of probability measures, the
+coordinate `i` of the second component is independent of every measurable function `f` of the pair
+that depends on the second component through the coordinates in a set `s` only, for `i ∉ s`. -/
+theorem indepFun_snd_apply_of_dependsOn {ι 𝓣 β : Type*} {X : ι → Type*}
+    [∀ i, MeasurableSpace (X i)] [MeasurableSpace 𝓣] [MeasurableSpace β] (μ : ∀ i, Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] (ξ : Measure 𝓣) [IsProbabilityMeasure ξ] {s : Set ι} {i : ι}
+    (hi : i ∉ s) {f : 𝓣 × (∀ i, X i) → β} (hf : Measurable f)
+    (hfs : ∀ t, DependsOn (fun x ↦ f (t, x)) s) :
+    IndepFun (fun p ↦ p.2 i) f (ξ.prod (Measure.infinitePi μ)) := by
+  rw [← Measure.prod_swap, indepFun_map_iff (by fun_prop) (by fun_prop) hf.aemeasurable]
+  exact indepFun_fst_apply_of_dependsOn μ ξ hi (hf.comp measurable_swap) hfs
 
 /-! ### Independent fair bits -/
 
