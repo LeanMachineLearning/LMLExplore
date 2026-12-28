@@ -48,6 +48,13 @@ calibration theorem [VW21, Proposition 2.1].
   a uniform variable on `[0, 1]` is super-uniform.
 * `ProbabilityTheory.lintegral_le_of_mem_superUniformNull`: a super-uniform law dominates the
   uniform law on `[0, 1]` stochastically.
+* `ProbabilityTheory.inv_card_smul_sum_map_mem_superUniformNull_of_sum_measure_le`: for measurable
+  statistics `p i` indexed by a nonempty finite type and a probability measure `P`, the average of
+  the laws of the `p i` is super-uniform when the average of the probabilities `P {ω | p i ω ≤ t}`
+  is at most `t` for every `t < 1`, and
+  `ProbabilityTheory.IsEVar.sum_lintegral_comp_le_card_of_sum_measure_le`: the sum over `i` of the
+  expectations of `f (p i)` is then at most the number of statistics, for an e-variable `f` for the
+  super-uniform null.
 * `ProbabilityTheory.isEVar_superUniformNull_iff`: a measurable `f` is an e-variable for the
   super-uniform null exactly when its antitone envelope has integral at most one on `[0, 1]`, and
   `ProbabilityTheory.isEVar_superUniformNull_iff_of_antitone`: the case of an antitone `f`.
@@ -150,6 +157,41 @@ theorem IsEVar.comp_isPVar (hf : IsEVar f superUniformNull) (hS : ∀ P ∈ S, P
   calc ∫⁻ ω, (f ∘ p) ω ∂P = ∫⁻ x, f x ∂P.map p := (lintegral_map hf.measurable hp.measurable).symm
     _ ≤ ∫⁻ x, f x ∂ν := lintegral_mono' (Measure.le_add_right le_rfl) le_rfl
     _ ≤ 1 := hf.lintegral_le_one hν
+
+/-- **The average of the laws of statistics that are super-uniform on average**: for a nonempty
+finite index type, measurable statistics `p i` and a probability measure `P`, if for every `t < 1`
+the sum over `i` of `P {ω | p i ω ≤ t}` is at most `t` times the number of statistics, then the
+average of the laws of the `p i` under `P` is super-uniform. -/
+theorem inv_card_smul_sum_map_mem_superUniformNull_of_sum_measure_le {ι : Type*} [Fintype ι]
+    [Nonempty ι] [IsProbabilityMeasure P] {p : ι → Ω → ℝ≥0∞} (hp : ∀ i, Measurable (p i))
+    (h : ∀ t < 1, ∑ i, P {ω | p i ω ≤ t} ≤ Fintype.card ι * t) :
+    (Fintype.card ι : ℝ≥0∞)⁻¹ • ∑ i, P.map (p i) ∈ superUniformNull := by
+  have hK : (Fintype.card ι : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 Fintype.card_ne_zero
+  have : IsProbabilityMeasure ((Fintype.card ι : ℝ≥0∞)⁻¹ • ∑ i, P.map (p i)) :=
+    ⟨by simp [ENNReal.inv_mul_cancel hK]⟩
+  refine mem_superUniformNull.2 ⟨this, fun t ↦ ?_⟩
+  rcases lt_or_ge t 1 with ht | ht
+  · simpa [Measure.map_apply (hp _) measurableSet_Iic, preimage,
+      ENNReal.inv_mul_le_iff hK (ENNReal.natCast_ne_top _)] using h t ht
+  · exact prob_le_one.trans ht
+
+/-- **E-variables for the super-uniform null and statistics that are super-uniform on average**:
+for a finite index type, an e-variable `f` for the super-uniform null, measurable statistics `p i`
+and a probability measure `P`, if for every `t < 1` the sum over `i` of `P {ω | p i ω ≤ t}` is at
+most `t` times the number of statistics, then the sum over `i` of the expectations of `f (p i)` is
+at most the number of statistics. -/
+theorem IsEVar.sum_lintegral_comp_le_card_of_sum_measure_le {ι : Type*} [Fintype ι]
+    [IsProbabilityMeasure P] (hf : IsEVar f superUniformNull) {p : ι → Ω → ℝ≥0∞}
+    (hp : ∀ i, Measurable (p i)) (h : ∀ t < 1, ∑ i, P {ω | p i ω ≤ t} ≤ Fintype.card ι * t) :
+    ∑ i, ∫⁻ ω, f (p i ω) ∂P ≤ Fintype.card ι := by
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · simp
+  have hK : (Fintype.card ι : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 Fintype.card_ne_zero
+  have hle := hf.lintegral_le_one
+    (inv_card_smul_sum_map_mem_superUniformNull_of_sum_measure_le hp h)
+  rw [lintegral_smul_measure, lintegral_finsetSum_measure, smul_eq_mul,
+    ENNReal.inv_mul_le_iff hK (ENNReal.natCast_ne_top _), mul_one] at hle
+  simpa only [lintegral_map hf.measurable (hp _)] using hle
 
 /-- The law of a measurable function `q` above a uniform variable on `[0, 1]`, that is, with
 `ENNReal.ofReal x ≤ q x` for `x ∈ [0, 1]`, is super-uniform. -/
