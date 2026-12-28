@@ -5,7 +5,8 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
+public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Mean
+import LMLExplore.Analysis.Calculus.ContDiff.RCLike
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!
@@ -29,6 +30,10 @@ but `KL(ρ_η₀, ρ_η)`, a convex function of `η`, grows at least linearly in
 directions `u` in which `⟪u, T⟫` is not almost everywhere constant. In the other directions, the
 last term vanishes.
 
+Between two members with natural parameters in this interior, the sum of the relative entropies in
+the two orders is `⟪m(η') - m(η), η' - η⟫`, with `m` the mean map. So the relative entropy is at
+most quadratic in `‖η' - η‖` on the compact subsets of the interior.
+
 ## Main statements
 
 In the namespace `MeasureTheory.Measure`:
@@ -39,6 +44,10 @@ In the namespace `MeasureTheory.Measure`:
   among the laws with its mean of the statistic.
 * `klDiv_vecExpFamily_eq_zero_iff`: `KL(ρ_η, ρ_η') = 0` if and only if `⟪η' - η, T⟫` is almost
   everywhere constant.
+* `toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily`: the symmetrized relative entropy
+  between two members, through the mean map.
+* `exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq`: the quadratic bound on the relative entropy
+  between two members, on a compact set of natural parameters.
 * `exists_forall_norm_sub_le_mul_one_add_klDiv`: the linear growth of `KL(ρ_η₀, ρ_η)`.
 * `exists_forall_mul_klDiv_vecExpFamily_le`: the semicontinuity, uniform in the member.
 
@@ -59,7 +68,7 @@ public section
 
 open ProbabilityTheory InformationTheory Real Set
 
-open scoped ENNReal RealInnerProductSpace
+open scoped ENNReal NNReal RealInnerProductSpace
 
 namespace MeasureTheory.Measure
 
@@ -130,6 +139,42 @@ theorem ofReal_inner_sub_vecLogPartition_le_klDiv [CompleteSpace E] [IsProbabili
 section FiniteDimensional
 
 variable [FiniteDimensional ℝ E]
+
+/-! ### The symmetrized relative entropy and a quadratic bound -/
+
+/-- The sum of the relative entropies, in the two orders, between the two members of the family with
+natural parameters `η` and `η'` in the interior of `ρ.vecIntegrableExpSet T`, is
+`⟪m(η') - m(η), η' - η⟫`, with `m` the mean map. -/
+lemma toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily
+    (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) (hη' : η' ∈ interior (ρ.vecIntegrableExpSet T)) :
+    (klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η')).toReal +
+        (klDiv (ρ.vecExpFamily T η') (ρ.vecExpFamily T η)).toReal =
+      ⟪ρ.vecMeanMap T η' - ρ.vecMeanMap T η, η' - η⟫ := by
+  rw [toReal_klDiv_vecExpFamily hη (interior_subset hη'),
+    toReal_klDiv_vecExpFamily hη' (interior_subset hη), ← vecMeanMap_def, ← vecMeanMap_def]
+  rw [← neg_sub η' η, inner_neg_right, inner_sub_left]
+  ring
+
+/-- **A quadratic bound on the relative entropy.** On a compact subset of the interior of
+`ρ.vecIntegrableExpSet T`, the relative entropy between two members of the family is at most a
+constant times the square of the distance between their natural parameters. -/
+lemma exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq {K : Set E} (hK : IsCompact K)
+    (hKρ : K ⊆ interior (ρ.vecIntegrableExpSet T)) :
+    ∃ L : ℝ≥0, ∀ η ∈ K, ∀ η' ∈ K,
+      (klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η')).toReal ≤ L * ‖η' - η‖ ^ 2 := by
+  -- the mean map is Lipschitz on `K`
+  obtain ⟨L, hL⟩ := hK.exists_lipschitzOnWith_of_contDiffAt (𝕂 := ℝ) fun η hη ↦
+    (analyticAt_vecMeanMap (hKρ hη)).contDiffAt
+  refine ⟨L, fun η hη η' hη' ↦ ?_⟩
+  calc (klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η')).toReal
+  _ ≤ ⟪ρ.vecMeanMap T η' - ρ.vecMeanMap T η, η' - η⟫ := by
+    rw [← toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily (hKρ hη) (hKρ hη')]
+    exact le_add_of_nonneg_right ENNReal.toReal_nonneg
+  _ ≤ ‖ρ.vecMeanMap T η' - ρ.vecMeanMap T η‖ * ‖η' - η‖ := real_inner_le_norm _ _
+  _ ≤ L * ‖η' - η‖ * ‖η' - η‖ := by
+    gcongr
+    exact hL.norm_sub_le hη' hη
+  _ = L * ‖η' - η‖ ^ 2 := by ring
 
 /-! ### The minimality at a fixed mean -/
 

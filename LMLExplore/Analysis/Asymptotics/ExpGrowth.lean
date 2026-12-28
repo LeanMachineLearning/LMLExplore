@@ -29,6 +29,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
   `exp (n r) ≤ u n` for every real `r < a`, and `u n ≤ exp (n r)` for every real `r > a`.
 * `ExpGrowth.expGrowthSup_nonpos_of_eventually_le`: a sequence eventually at most a finite constant
   has a nonpositive upper exponential growth.
+* `ExpGrowth.expGrowthSup_div_le_of_eventually_mul_le`: if `u n` is eventually at least a positive
+  constant times `v n`, the upper exponential growth of `f n / u n` is at most that of `f n / v n`.
 * `ExpGrowth.tendsto_log_div_iff`: `log (u n) / n` tends to `a` if and only if both families of
   exponential bounds hold.
 * `ExpGrowth.tendsto_log_pow_div`: the powers `x ^ n` have rate `log x`, and
@@ -101,6 +103,22 @@ lemma expGrowthSup_nonpos_of_eventually_le {C : ℝ≥0∞} (hC : C ≠ ∞) (h 
     expGrowthSup u ≤ 0 :=
   (expGrowthSup_le_of_eventually_le (v := 1) hC (by simpa using h)).trans_eq
     (expGrowthSup_const one_ne_zero one_ne_top)
+
+/-- If the denominators `u n` are eventually at least a positive multiple of `v n`, the upper
+exponential growth of `f n / u n` is at most that of `f n / v n`. -/
+lemma expGrowthSup_div_le_of_eventually_mul_le {w : ℝ≥0∞} (hw : w ≠ 0)
+    (h : ∀ᶠ n in atTop, w * v n ≤ u n) (f : ℕ → ℝ≥0∞) :
+    expGrowthSup (fun n ↦ f n / u n) ≤ expGrowthSup (fun n ↦ f n / v n) := by
+  -- the constant `min w 1` is positive and finite
+  have h0 : min w 1 ≠ 0 := by simp [hw]
+  have htop : min w 1 ≠ ∞ := by simp
+  refine expGrowthSup_le_of_eventually_le (inv_ne_top.2 h0) (h.mono fun n hn ↦ ?_)
+  calc f n / u n
+  _ ≤ f n / (min w 1 * v n) := by
+    gcongr
+    exact le_trans (by gcongr; exact min_le_left _ _) hn
+  _ = (min w 1)⁻¹ * (f n / v n) := by
+    rw [div_eq_mul_inv, ENNReal.mul_inv (.inl h0) (.inl htop), mul_left_comm, div_eq_mul_inv]
 
 /-- **The limit of an exponential rate and exponential bounds.** For every `a`, finite or infinite,
 `log (u n) / n` tends to `a` if and only if `exp (n r) ≤ u n` eventually for every real `r < a`, and

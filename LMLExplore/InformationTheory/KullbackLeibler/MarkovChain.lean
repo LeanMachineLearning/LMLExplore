@@ -5,9 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import LMLExplore.Probability.MarkovChain.HittingTime
 public import Statlib.Divergence.KullbackLeibler.CondKL
 
+import LMLExplore.InformationTheory.KullbackLeibler.DataProcessing
 import LMLExplore.InformationTheory.KullbackLeibler.Sequence
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import TauCeti.InformationTheory.KullbackLeibler.ChainRule
@@ -22,17 +24,21 @@ space of states. The relative entropy of `Q` from `P` for the states observed un
 `KL(ν ‖ μ) + E_Q[∑ n < σ, KL(η (X n) ‖ κ (X n))]`. The second term is the integral of
 `x ↦ KL(η x ‖ κ x)` for the occupation measure of `X` before `σ` under `Q`.
 
-If `η` is irreducible on a countable space, with invariant probability measure `π`, then for every
-initial law and every stopping time the relative entropy is at most `KL(ν ‖ μ) + D (E_Q[σ] + H)`,
-with `D = condKL η κ π = ∫ KL(η x ‖ κ x) dπ` and `H` the largest mean hitting time of a state from a
-state for the chain `Q`.
+Let `π` be an invariant law of `η`, and `D = condKL η κ π = ∫ KL(η x ‖ κ x) dπ`. If the initial law
+`ν` is `π`, the relative entropy of the first `n + 1` states is `KL(π ‖ μ) + n D`. If `η` is
+irreducible on a countable space, then for every initial law and every stopping time the relative
+entropy is at most `KL(ν ‖ μ) + D (E_Q[σ] + H)`, with `H` the largest mean hitting time of a state
+from a state for the chain `Q`.
 
 ## Main statements
 
 * `InformationTheory.klDiv_trim_stoppingTime_markovChainLaw`: the relative entropy of two Markov
   chains observed until a stopping time.
-* `InformationTheory.klDiv_trim_stoppingTime_markovChainLaw_le`: the upper bound for an irreducible
-  first chain.
+* `InformationTheory.klDiv_map_initSeg_succ_markovChainLaw_of_invariant`: the relative entropy of
+  the first `n + 1` states, for an invariant initial law of the first chain.
+* `InformationTheory.klDiv_trim_stoppingTime_markovChainLaw_le`,
+  `InformationTheory.klDiv_map_initSeg_succ_markovChainLaw_le`: the upper bounds for an irreducible
+  first chain, until a stopping time and for the first `n + 1` states.
 
 ## Implementation notes
 
@@ -86,6 +92,26 @@ theorem klDiv_trim_stoppingTime_markovChainLaw (ν μ : Measure α) [IsFiniteMea
   rw [lintegral_map (Kernel.measurable_klDiv η κ) (measurable_pi_apply k)]
   simp
 
+/-- **The relative entropy of the first states of two Markov chains, for an invariant initial
+law.** On a countably generated space, let `π` be a finite invariant measure of the Markov kernel
+`η`, `μ` a finite measure and `κ` a Markov kernel. The relative entropy between the laws of the
+first `n + 1` states of the chains `(π, η)` and `(μ, κ)` is `klDiv π μ + n * condKL η κ π`. -/
+theorem klDiv_map_initSeg_succ_markovChainLaw_of_invariant [IsFiniteMeasure π] [IsFiniteMeasure μ]
+    (hπ : η.Invariant π) (n : ℕ) :
+    klDiv ((markovChainLaw π η).map (initSeg (n + 1)))
+        ((markovChainLaw μ κ).map (initSeg (n + 1))) =
+      klDiv π μ + n * condKL η κ π := by
+  -- every state of the first chain has law `π`
+  have h (k : ℕ) : ∫⁻ ω, klDiv (η (ω k)) (κ (ω k)) ∂markovChainLaw π η = condKL η κ π := by
+    rw [condKL_eq_lintegral]
+    nth_rw 2 [← hπ.markovChainLaw_map_eval k]
+    rw [lintegral_map (Kernel.measurable_klDiv η κ) (measurable_pi_apply k)]
+  rw [klDiv_map_initSeg_succ_eq_add_sum n
+      (fun _ _ ↦ Measure.hasCondDistrib_eval_succ_markovChainLaw _)
+      (fun _ _ ↦ Measure.hasCondDistrib_eval_succ_markovChainLaw _),
+    markovChainLaw_map_eval_zero, markovChainLaw_map_eval_zero]
+  simp [h]
+
 omit [MeasurableSpace.CountablyGenerated α] in
 /-- **An upper bound on the relative entropy of two Markov chains until a stopping time.** On a
 countable space with measurable singletons, let `η` be an irreducible Markov kernel with invariant
@@ -106,5 +132,25 @@ theorem klDiv_trim_stoppingTime_markovChainLaw_le [Countable α] [MeasurableSing
     ← smul_eq_mul, ← lintegral_smul_measure]
   gcongr
   exact (isMarkovChain_markovChainLaw ν η).occupation_le_smul hσ hπ
+
+omit [MeasurableSpace.CountablyGenerated α] in
+/-- **An upper bound on the relative entropy of the first states of two Markov chains.** On a
+countable space with measurable singletons, let `η` be an irreducible Markov kernel with invariant
+probability measure `π` and largest mean hitting time `H`, `κ` a Markov kernel, `ν` a probability
+measure and `μ` a finite measure. The relative entropy between the laws of the first `n + 1` states
+of the chains `(ν, η)` and `(μ, κ)` is at most `klDiv ν μ + condKL η κ π * (n + H)`. -/
+theorem klDiv_map_initSeg_succ_markovChainLaw_le [Countable α] [MeasurableSingletonClass α]
+    [IsProbabilityMeasure ν] [IsFiniteMeasure μ] [IsProbabilityMeasure π]
+    [η.IsIrreducible Measure.count] (hπ : η.Invariant π) (n : ℕ) :
+    klDiv ((markovChainLaw ν η).map (initSeg (n + 1)))
+        ((markovChainLaw μ κ).map (initSeg (n + 1))) ≤
+      klDiv ν μ + condKL η κ π * (n + η.maxMeanHittingTime) := by
+  -- the first `n + 1` states are those observed until the constant time `n`
+  have hσ := isStoppingTime_const (Filtration.piLE (X := fun _ : ℕ ↦ α)) n
+  have h := klDiv_trim_stoppingTime_markovChainLaw_le (ν := ν) (μ := μ) (κ := κ) hπ hσ
+  rw [klDiv_trim_eq_klDiv_map _ _ (measurable_initSeg (n + 1)) (by
+    rw [IsStoppingTime.measurableSpace_const, ← Filtration.piLT_add_one,
+      Filtration.piLT_eq_comap_initSeg])] at h
+  simpa [← Nat.cast_withTop] using h
 
 end InformationTheory

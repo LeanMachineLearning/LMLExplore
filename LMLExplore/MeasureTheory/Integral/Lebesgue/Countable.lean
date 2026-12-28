@@ -8,17 +8,19 @@ module
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 
 /-!
-# Lebesgue integrals as finite sums
+# Lebesgue integrals as sums over atoms
 
 In a space with measurable singletons, the lower Lebesgue integral of any function, measurable or
 not, against a measure carried by a finite set `s` is the finite sum `∑ x ∈ s, f x * μ {x}`, and
 each atom contributes at most the whole integral. The integral of a function of a map to a finite
 type is the sum over the values of the value times the mass of its fibre.
 
-On a countable space, the integral against `μ` is the sum `∑' x, f x * μ {x}`, so Fatou's lemma
-holds along every filter for measures whose masses converge pointwise: if `R i {x} → μ {x}` for
-every `x`, then `∫⁻ f ∂μ ≤ liminf ∫⁻ f ∂R i`, and in particular `μ s ≤ liminf (R i s)` for every set
-`s`. Mass can escape, to infinity, but it cannot appear.
+On a countable space, the integral against `μ` is the sum `∑' x, f x * μ {x}`. On the product of a
+countable space and a finite type, it is an iterated sum, and if the points have finite mass, the
+integral of the inverse `x ↦ (μ {x})⁻¹` of these masses is the number of points of nonzero mass.
+Moreover, Fatou's lemma holds along every filter for measures whose masses converge pointwise: if
+`R i {x} → μ {x}` for every `x`, then `∫⁻ f ∂μ ≤ liminf ∫⁻ f ∂R i`, and in particular
+`μ s ≤ liminf (R i s)` for every set `s`. Mass can escape, to infinity, but it cannot appear.
 
 ## Main statements
 
@@ -30,6 +32,11 @@ every `x`, then `∫⁻ f ∂μ ≤ liminf ∫⁻ f ∂R i`, and in particular `
   `MeasureTheory.measure_le_liminf_of_tendsto_measure_singleton`, its case of the mass of a set.
 * `MeasureTheory.lintegral_comp_eq_sum_measure_preimage_singleton`: the integral of `g ∘ φ`, for a
   map `φ` to a finite type, is `∑ i, g i * μ (φ ⁻¹' {i})`.
+
+* `MeasureTheory.lintegral_prod_eq_tsum_sum`: on the product of a countable space and a finite type,
+  the integral is `∑' a, ∑ b, f (a, b) * μ {(a, b)}`.
+* `MeasureTheory.lintegral_inv_measure_singleton`: on a countable space whose points have finite
+  mass, the integral of `x ↦ (μ {x})⁻¹` is the number of points of nonzero mass.
 
 ## Implementation notes
 
@@ -90,6 +97,24 @@ theorem measure_le_liminf_of_tendsto_measure_singleton [Countable α] {ι : Type
     (s : Set α) : μ s ≤ liminf (fun i ↦ R i s) l := by
   simpa [lintegral_indicator_one s.to_countable.measurableSet] using
     lintegral_le_liminf_of_tendsto_measure_singleton hR (s.indicator 1)
+
+/-- On a countable space with measurable singletons, if every point has finite mass, the integral
+of the inverse of the masses of the points is the number of points of nonzero mass. -/
+theorem lintegral_inv_measure_singleton [Countable α] (hμ : ∀ x, μ {x} ≠ ∞) :
+    ∫⁻ x, (μ {x})⁻¹ ∂μ = {x | μ {x} ≠ 0}.encard := by
+  classical
+  rw [lintegral_countable', ← ENNReal.tsum_set_one, tsum_subtype {x | μ {x} ≠ 0} fun _ ↦ 1]
+  refine tsum_congr fun x ↦ ?_
+  by_cases hx : μ {x} = 0
+  · simp [hx]
+  · simp [hx, ENNReal.inv_mul_cancel hx (hμ x)]
+
+/-- On the product of a countable space and a finite type, both with measurable singletons, the
+integral of any function is the iterated sum over the points. -/
+theorem lintegral_prod_eq_tsum_sum [Countable α] {β : Type*} [Fintype β] [MeasurableSpace β]
+    [MeasurableSingletonClass β] (μ : Measure (α × β)) (f : α × β → ℝ≥0∞) :
+    ∫⁻ x, f x ∂μ = ∑' a, ∑ b, f (a, b) * μ {(a, b)} := by
+  simp_rw [lintegral_countable', tsum_prod', tsum_fintype]
 
 end MeasurableSingletonClass
 

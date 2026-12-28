@@ -387,7 +387,7 @@ theorem exists_isLevelTest_limsup_expectedStoppingTime_div_log_le [StandardBorel
     have := hΛ ν hν
     infer_instance
   -- a shape `r` of blocks whose bipolar rate per observation exceeds `d'`
-  rw [designRate_eq_iSup_bipolarRate _ hΛ'] at hd'D
+  rw [designRate_eq_iSup_bipolarRate _ fun ν hν a ↦ have := hΛ' ν hν a; inferInstance] at hd'D
   obtain ⟨r, hr⟩ := lt_iSup_iff.1 hd'D
   have hR : 0 < ∑ a, r a := by
     refine Nat.pos_of_ne_zero fun hR0 ↦ ?_

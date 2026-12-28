@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.MultipleTesting.EBH
+public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 

@@ -11,6 +11,7 @@ public import LMLExplore.EValues.BipolarRate.Design.Table.Basic
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.Data.EReal.Inv
+import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.KLInf.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import TauCeti.Data.EReal.Operations
@@ -46,6 +47,9 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 ## Main statements
 
 * `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
+* `ProbabilityTheory.designValue_eq_zero_iff_designLaw_mem_effectiveSet`: the value of a design is
+  zero exactly when the law of its table is in the effective null of its laws under the instances,
+  for `μ` of probability measures and instances of measures of mass at most `1`.
 * `ProbabilityTheory.designRate_empty`: against no instance, the rate of the designs of a nonempty
   family of sources with probability measures `μ a` is `⊤`, and
   `ProbabilityTheory.nonempty_of_designRate_ne_top`: a set of instances against which it is finite
@@ -69,9 +73,10 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
   is its supremum over the allocations with rational coordinates.
 * `ProbabilityTheory.designRate_le_iSup_weightedKLInf`: the entropy bound on the rate,
   `designRate μ Λ ≤ ⨆ w, Ψ_w(μ)` over the probability vectors `w`.
-* `ProbabilityTheory.maxLogGrowth_designLaw`: `m` independent tables of the design `r` are the
-  table of the design `m • r`, so the value of `m • r` is the largest expected logarithm of an
-  `m`-sample e-variable for the i.i.d. null of the laws `designLaw ν r`, `ν ∈ Λ`.
+* `ProbabilityTheory.maxLogGrowth_designLaw`: for σ-finite measures, `m` independent
+  tables of the design `r` are the table of the design `m • r`, so the value of `m • r` is the
+  largest expected logarithm of an `m`-sample e-variable for the i.i.d. null of the laws
+  `designLaw ν r`, `ν ∈ Λ`.
 * `ProbabilityTheory.designRate_eq_iSup_bipolarRate`: the rate of the designs is the supremum,
   over the designs `r`, of the bipolar rate of the tables of `r` per observation.
 * `ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq`: if the bipolar rates
@@ -181,6 +186,16 @@ lemma designValue_zero (μ : α → Measure 𝓧) (hΛ : Λ.Nonempty) : designVa
   rw [designLaw_zero, lintegral_dirac' _ hX.measurable] at hX1
   rw [designLaw_zero, eintegral_dirac' _ hX.measurable.ennreal_log]
   exact ENNReal.log_le_zero_iff.2 hX1
+
+/-- For an instance `μ` of probability measures and instances of measures of mass at most `1`, the
+value of the design `n` is zero exactly when the law of its table under `μ` is in the effective null
+of its laws under the instances of `Λ`. -/
+theorem designValue_eq_zero_iff_designLaw_mem_effectiveSet [∀ a, IsProbabilityMeasure (μ a)]
+    (hΛ : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1) :
+    designValue μ Λ n = 0 ↔ designLaw μ n ∈ effectiveSet ((fun ν ↦ designLaw ν n) '' Λ) := by
+  rw [designValue_def]
+  exact maxEPower_eq_zero_iff_mem_effectiveSet
+    (Set.forall_mem_image.2 fun ν hν ↦ designLaw_univ_le_one (hΛ ν hν) n)
 
 /-- The rate of the designs is nonnegative. -/
 lemma designRate_nonneg (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓧)) :
@@ -454,19 +469,21 @@ theorem designRate_le_iSup_weightedKLInf [∀ a, IsProbabilityMeasure (μ a)]
 
 /-- **Blocks.** The table of the design `m • r` is made of `m` independent tables of the design
 `r`, so its value is the largest expected logarithm of an `m`-sample e-variable for the i.i.d.
-null of the laws `designLaw ν r` of the tables of `r`, `ν ∈ Λ` [DS26, Proposition 6.2]. -/
-theorem maxLogGrowth_designLaw (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (r : α → ℕ) (m : ℕ) :
+null of the laws `designLaw ν r` of the tables of `r`, `ν ∈ Λ` [DS26, Proposition 6.2]. The
+measures of the sources are σ-finite, under `μ` and under the instances of `Λ`. -/
+theorem maxLogGrowth_designLaw (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
+    (hΛ : ∀ ν ∈ Λ, ∀ a, SigmaFinite (ν a)) (r : α → ℕ) (m : ℕ) :
     maxLogGrowth (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) m = designValue μ Λ (m • r) := by
   rw [maxLogGrowth_def, designValue_def, ← (measurePreserving_designBlockEquiv μ r m).map_eq,
     ← (designBlockEquiv (m𝓧 := m𝓧) r m).maxEPower_map_eq,
     mapNull_sampleNull_image fun ν hν ↦ have := hΛ ν hν
       (measurePreserving_designBlockEquiv ν r m).map_eq]
 
-/-- The bipolar rate of the tables of a design `r` that is not empty is at most the number of
-observations of `r` times the rate of the designs [EVR26, Note 41, Section 1]. -/
-theorem bipolarRate_designLaw_le (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) {r : α → ℕ} (hr : r ≠ 0) :
+/-- For instances of σ-finite measures, the bipolar rate of the tables of a design `r` that is not
+empty is at most the number of observations of `r` times the rate of the designs
+[EVR26, Note 41, Section 1]. -/
+theorem bipolarRate_designLaw_le (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
+    (hΛ : ∀ ν ∈ Λ, ∀ a, SigmaFinite (ν a)) {r : α → ℕ} (hr : r ≠ 0) :
     bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) ≤
       ((∑ a, r a : ℕ) : EReal) * designRate μ Λ := by
   refine bipolarRate_le_iff.2 fun m hm ↦ ?_
@@ -476,10 +493,10 @@ theorem bipolarRate_designLaw_le (μ : α → Measure 𝓧) [∀ a, IsProbabilit
 
 /-- **The rate of the designs and the bipolar rates of blocks.** The rate of the designs is the
 supremum over the designs `r` of the bipolar rate of the tables of `r` against the tables of the
-instances of `Λ`, per observation of `r` [DS26, Proposition 6.2]. As in `designRate`, the
-empty design contributes `0`. -/
-theorem designRate_eq_iSup_bipolarRate (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
+instances of `Λ`, per observation of `r` [DS26, Proposition 6.2], for instances of σ-finite
+measures. As in `designRate`, the empty design contributes `0`. -/
+theorem designRate_eq_iSup_bipolarRate (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
+    (hΛ : ∀ ν ∈ Λ, ∀ a, SigmaFinite (ν a)) :
     designRate μ Λ = ⨆ r : α → ℕ,
       bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) / ((∑ a, r a : ℕ) : EReal) := by
   refine le_antisymm (iSup_mono fun n ↦ EReal.div_le_div_right_of_nonneg (by positivity) ?_)
@@ -492,12 +509,13 @@ theorem designRate_eq_iSup_bipolarRate (μ : α → Measure 𝓧) [∀ a, IsProb
     exact (EReal.div_natCast_le_iff (Fintype.sum_pos (pos_iff_ne_zero.2 hr))).2
       (bipolarRate_designLaw_le μ hΛ hr)
 
-/-- **The rate of the designs from the bipolar rates of the tables.** If the bipolar rate of the
+/-- **The rate of the designs from the bipolar rates of the tables.** Let the measures of the
+sources be σ-finite, under `μ` and under the instances of `Λ`. If the bipolar rate of the
 tables of every design `r ≠ 0` is `⨅ s ∈ S, ∑ a, r a * k s a` for a family of costs
 `k s : α → ℝ≥0∞`, then the rate of the designs is `⨆ w ∈ Δ, ⨅ s ∈ S, ∑ a, w a * k s a` over the
 probability vectors `w`, with `0 * ∞ = 0` [EVR26, Note 41, Section 5]. -/
 theorem designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq {ι : Type*} (μ : α → Measure 𝓧)
-    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
+    [∀ a, SigmaFinite (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, SigmaFinite (ν a))
     {S : Set ι} {k : ι → α → ℝ≥0∞}
     (h : ∀ r : α → ℕ, r ≠ 0 → bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) =
       ((⨅ s ∈ S, ∑ a, (r a : ℝ≥0∞) * k s a : ℝ≥0∞) : EReal)) :
