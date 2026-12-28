@@ -102,7 +102,8 @@ lemma blockRate_nonneg (θ : Θ) (r : α → ℕ) (Λ : Set Θ) : 0 ≤ task.blo
 lemma blockRate_le_mul_designRate (θ : Θ) (hr : r ≠ 0) (Λ : Set Θ) :
     task.blockRate θ r Λ ≤ ((∑ a, r a : ℕ) : EReal) *
       designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' Λ) :=
-  bipolarRate_designLaw_le _ (task.isProbabilityMeasure_of_mem_image Λ) hr
+  bipolarRate_designLaw_le _
+    (fun ν hν a ↦ have := task.isProbabilityMeasure_of_mem_image Λ ν hν a; inferInstance) hr
 
 /-- If `s ≥ 0` is smaller than the rate of the designs against the laws of the arms at the models of
 `Λ`, the blocks of some shape `r ≠ 0` reject `Λ` faster than at the speed `s` per observation. -/
@@ -114,7 +115,8 @@ lemma exists_mul_lt_blockRate (hs : 0 ≤ s)
     simp only [designRate_def, Finset.univ_eq_empty, Finset.sum_empty, Nat.cast_zero,
       EReal.div_zero, iSup_const] at h
     exact absurd (EReal.coe_nonneg.2 hs) h.not_ge
-  · rw [designRate_eq_iSup_bipolarRate _ (task.isProbabilityMeasure_of_mem_image _)] at h
+  · rw [designRate_eq_iSup_bipolarRate _ fun ν hν a ↦
+      have := task.isProbabilityMeasure_of_mem_image Λ ν hν a; inferInstance] at h
     simpa only [blockRate_def, mul_comm s] using
       exists_ne_zero_mul_lt_of_lt_iSup_div (task.blockRate_nonneg θ 1 Λ) h
 
