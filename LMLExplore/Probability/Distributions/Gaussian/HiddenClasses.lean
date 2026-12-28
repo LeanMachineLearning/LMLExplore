@@ -40,6 +40,9 @@ hypotheses. The alternative is the law of a sequence of independent standard Gau
 
 ## Main statements
 
+* `ProbabilityTheory.ae_hiddenClassLaw_iff`: a property holds almost surely under this law exactly
+  when it holds for all the `b i` and for almost every standard Gaussian vector of the orthogonal
+  complement of their span.
 * `ProbabilityTheory.hiddenClassLaw_inner_ne_zero_le`: for `y` in the span of the `b i` or
   orthogonal to all of them, the probability of the vectors that are not orthogonal to `y` is at
   most `1/2`.
@@ -104,21 +107,23 @@ instance (b : ι → V) : IsProbabilityMeasure (hiddenClassLaw b) := by
   rw [hiddenClassLaw_def]
   exact TauCeti.MeasureTheory.isProbabilityMeasure_smul_add_smul ENNReal.inv_two_add_inv_two _ _
 
-/-- A standard Gaussian vector of a subspace is almost surely in this subspace. -/
-private lemma ae_mem_map_coe_stdGaussian (W : Submodule ℝ V) :
-    ∀ᵐ x ∂(stdGaussian W).map ((↑) : W → V), x ∈ W := by
-  have hW := W.isClosed_of_finiteDimensional.measurableSet
-  simpa using ae_map_mem_range (f := ((↑) : W → V)) (by simpa using hW) (μ := stdGaussian W)
-    (by fun_prop)
+/-- A property holds almost surely under the law with two hidden classes given by the `b i` exactly
+when it holds for all the `b i` and for almost every standard Gaussian vector of the orthogonal
+complement of their span. -/
+lemma ae_hiddenClassLaw_iff {b : ι → V} {p : V → Prop} :
+    (∀ᵐ x ∂hiddenClassLaw b, p x) ↔
+      (∀ i, p (b i)) ∧ ∀ᵐ w : (Submodule.span ℝ (range b))ᗮ ∂stdGaussian _, p w := by
+  have h2 : (2⁻¹ : ℝ≥0∞) ≠ 0 := by simp
+  rw [hiddenClassLaw_def, ae_add_measure_iff, Measure.ae_ennreal_smul_measure_iff h2,
+    Measure.ae_ennreal_smul_measure_iff h2, ae_empiricalMeasureOfFintype_iff]
+  exact and_congr_right' (MeasurableEmbedding.subtypeVal
+    (Submodule.isClosed_of_finiteDimensional _).measurableSet).ae_map_iff
 
 /-- Under the law with two hidden classes given by the `b i`, a vector is almost surely one of the
 `b i` or orthogonal to all of them. -/
 lemma ae_mem_range_or_mem_orthogonal_hiddenClassLaw (b : ι → V) :
-    ∀ᵐ x ∂hiddenClassLaw b, x ∈ range b ∨ x ∈ (Submodule.span ℝ (range b))ᗮ := by
-  rw [hiddenClassLaw_def, ae_add_measure_iff]
-  exact ⟨Measure.ae_smul_measure
-      (ae_empiricalMeasureOfFintype_iff.2 fun i ↦ .inl (mem_range_self i)) _,
-    Measure.ae_smul_measure ((ae_mem_map_coe_stdGaussian _).mono fun _ ↦ .inr) _⟩
+    ∀ᵐ x ∂hiddenClassLaw b, x ∈ range b ∨ x ∈ (Submodule.span ℝ (range b))ᗮ :=
+  ae_hiddenClassLaw_iff.2 ⟨fun i ↦ .inl (mem_range_self i), ae_of_all _ fun w ↦ .inr w.property⟩
 
 /-- **The two classes are orthogonal.** If `y` is in the span of the `b i` or orthogonal to all of
 them, then under the law with two hidden classes given by the `b i`, a vector is not orthogonal to
@@ -129,8 +134,8 @@ theorem hiddenClassLaw_inner_ne_zero_le (b : ι → V) {y : V}
   rw [hiddenClassLaw_def, add_apply, smul_apply, smul_apply, smul_eq_mul, smul_eq_mul]
   rcases hy with hy | hy
   · have h : (stdGaussian (Submodule.span ℝ (range b))ᗮ).map (↑) {x : V | ⟪x, y⟫ ≠ 0} = 0 :=
-      ae_iff.1 ((ae_mem_map_coe_stdGaussian _).mono fun x hx ↦
-        Submodule.inner_left_of_mem_orthogonal hy hx)
+      ae_iff.1 ((ae_map_iff (by fun_prop) (measurableSet_eq_fun (by fun_prop) (by fun_prop))).2
+        (ae_of_all _ fun w ↦ Submodule.inner_left_of_mem_orthogonal hy w.property))
     rw [h, mul_zero, add_zero]
     exact mul_le_of_le_one_right' prob_le_one
   · have h : (empiricalMeasureOfFintype b : Measure V) {x | ⟪x, y⟫ ≠ 0} = 0 :=
