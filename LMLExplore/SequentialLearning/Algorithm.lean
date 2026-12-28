@@ -50,8 +50,8 @@ the whole trajectory.
   those of `env` on the histories in `s n` and those of `env'` elsewhere.
 * `Learning.Hist.snocEquiv n`: the measurable equivalence between `((Hist 𝓞 𝓐 𝓨 n × 𝓞) × 𝓐) × 𝓨`
   and the histories of `n + 1` rounds, appending a round to a history of `n` rounds.
-* `Learning.Hist.feedbackSeq h`: the feedbacks of a history `h` of `n` rounds as a sequence,
-  completed after time `n` by an arbitrary feedback.
+* `Learning.Hist.actionSeq h`, `Learning.Hist.feedbackSeq h`: the actions and the feedbacks of a
+  history `h` of `n` rounds as sequences, completed after time `n` by an arbitrary value.
 
 ## Main statements
 
@@ -69,10 +69,14 @@ the whole trajectory.
 * `Learning.IsAlgEnvSeq.exists_comp_action_bandit`: a run against `Environment.bandit ν` in which
   the law of the arm `a` is `ν' (f a)` is, for the actions `f(A)`, a run of some algorithm against
   `Environment.bandit ν'`.
+* `Learning.Algorithm.policy_apply_congr`: the law of the action of round `n` given a history of `n`
+  rounds depends on `n` only through its value: it is the same for a history of `n' = n` rounds
+  with the same rounds.
 * `Learning.init_history`: the history of the first `n` rounds is the initial segment `Fin.init`
   of the history of the first `n + 1` rounds.
-* `Learning.feedbackSeq_history_of_lt`: before time `n`, the sequence `Hist.feedbackSeq` of the
-  feedbacks of the history of the first `n` rounds is the sequence of the feedbacks of the run.
+* `Learning.actionSeq_history_of_lt`, `Learning.feedbackSeq_history_of_lt`: before time `n`, the
+  sequences `Hist.actionSeq` and `Hist.feedbackSeq` of the history of the first `n` rounds are the
+  sequences of the actions and of the feedbacks of the run.
 * `Learning.IsAlgEnvSeq.adapted_sigmaHistory_filtrationAction`: the histories of variable length
   are adapted to `IsAlgEnvSeq.filtrationAction`.
 * `Learning.IsAlgEnvSeq.condExp_comp_action`: the conditional expectation of a function
@@ -80,6 +84,8 @@ the whole trajectory.
   is the integral of `f (past, ·)` against the policy of round `n`.
 * `Learning.IsAlgEnvSeq.measurable_action_filtrationObs_of_lt`: the action of a round `m < n` is
   measurable with respect to the past `h.filtrationObs n` of round `n`.
+* `Learning.IsAlgEnvSeq.measurable_action_feedback_filtrationAction_of_lt`: the action and the
+  feedback of a round `m < n` are measurable with respect to `h.filtrationAction n`.
 * `Learning.IsAlgEnvSeq.measurable_comp_feedback_filtrationAction`: a measurable function of the
   feedbacks that depends on the feedbacks before round `n` only is measurable with respect to
   `h.filtrationAction n`.
@@ -110,6 +116,9 @@ the whole trajectory.
   `(alg', env')` elsewhere.
 
 The transport lemma is adapted from the LMLPapers project (same author).
+`Learning.Algorithm.policy_apply_congr` is adapted from
+`EValuesResearch/ForLMLExplore/SequentialLearning/Algorithms/Restart.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -125,6 +134,15 @@ variable {𝓞 𝓐 𝓨 Ω Ω' : Type*} {m𝓞 : MeasurableSpace 𝓞} {m𝓐 :
   {alg : Algorithm 𝓞 𝓐 𝓨} {env : Environment 𝓞 𝓐 𝓨}
   {P : Measure Ω} {P' : Measure Ω'} {g : Ω → Ω'}
   {O : ℕ → Ω' → 𝓞} {X : ℕ → Ω' → 𝓐} {Y : ℕ → Ω' → 𝓨}
+
+/-- The laws of the action of an algorithm at two rounds with equal numbers `n = n'` agree, given
+two histories with the same rounds and the same observation. -/
+lemma Algorithm.policy_apply_congr (alg : Algorithm 𝓞 𝓐 𝓨) {n n' : ℕ} (hn : n = n')
+    {h : Hist 𝓞 𝓐 𝓨 n} {h' : Hist 𝓞 𝓐 𝓨 n'} (hh : ∀ i, h i = h' (Fin.cast hn i)) (o : 𝓞) :
+    alg.policy n (h, o) = alg.policy n' (h', o) := by
+  subst hn
+  rw [funext hh]
+  simp only [Fin.cast_refl, id_eq]
 
 /-- An algorithm-environment sequence is transported along a measurable map `g` carrying `P`
 to `P'`. -/
@@ -296,6 +314,35 @@ lemma feedbackSeq_history_of_lt [Nonempty 𝓨] (O : ℕ → Ω' → 𝓞) (A : 
     (history O A Y n ω).feedbackSeq i = Y i ω := by
   simp [Hist.feedbackSeq_of_lt _ hi, history_apply]
 
+/-- The actions of a history of `n` rounds, as a sequence completed after time `n` by an arbitrary
+action. -/
+noncomputable def Hist.actionSeq [Nonempty 𝓐] {n : ℕ} (h : Hist 𝓞 𝓐 𝓨 n) : ℕ → 𝓐 :=
+  fun i ↦ if hi : i < n then (h ⟨i, hi⟩).action else Classical.arbitrary 𝓐
+
+/-- Before time `n`, the sequence of the actions of a history of `n` rounds is its sequence of
+actions. -/
+lemma Hist.actionSeq_of_lt [Nonempty 𝓐] {n i : ℕ} (h : Hist 𝓞 𝓐 𝓨 n) (hi : i < n) :
+    h.actionSeq i = (h ⟨i, hi⟩).action := by
+  rw [Hist.actionSeq, dite_eq_left hi]
+
+/-- The sequence of the actions of a history is a measurable function of the history. -/
+@[fun_prop]
+lemma measurable_actionSeq [Nonempty 𝓐] (n : ℕ) :
+    Measurable (Hist.actionSeq (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨) (n := n)) := by
+  refine measurable_pi_iff.2 fun i ↦ ?_
+  by_cases hi : i < n
+  · simp_rw [Hist.actionSeq_of_lt _ hi]
+    exact Round.measurable_action.comp (measurable_pi_apply _)
+  · simp only [Hist.actionSeq, hi, dite_false]
+    exact measurable_const
+
+/-- Before time `n`, the sequence of the actions of the history of the first `n` rounds of a run is
+the sequence of the actions of the run. -/
+lemma actionSeq_history_of_lt [Nonempty 𝓐] (O : ℕ → Ω' → 𝓞) (A : ℕ → Ω' → 𝓐)
+    (Y : ℕ → Ω' → 𝓨) {n i : ℕ} (hi : i < n) (ω : Ω') :
+    (history O A Y n ω).actionSeq i = A i ω := by
+  simp [Hist.actionSeq_of_lt _ hi, history_apply]
+
 /-- The history of the first `n` rounds, as a history of variable length, is measurable with
 respect to the σ-algebra `h.filtrationAction n` generated by that history and the observation and
 action of round `n`. -/
@@ -337,6 +384,15 @@ lemma IsAlgEnvSeq.measurable_action_filtrationObs_of_lt (h : IsAlgEnvSeq O X Y a
     Measurable[h.filtrationObs n] (X m) :=
   (h.adapted_action m).mono
     ((h.filtration_le_filtrationObs_succ m).trans (h.filtrationObs.mono hmn)) le_rfl
+
+/-- Along a run of an algorithm, the pair of the action and the feedback of a round `m < n` is
+measurable with respect to the information `h.filtrationAction n` available when the action of round
+`n` is chosen. -/
+lemma IsAlgEnvSeq.measurable_action_feedback_filtrationAction_of_lt
+    (h : IsAlgEnvSeq O X Y alg env P') {m n : ℕ} (hmn : m < n) :
+    Measurable[h.filtrationAction n] fun ω ↦ (X m ω, Y m ω) :=
+  ((h.adapted_action m).prodMk (h.adapted_feedback m)).mono
+    ((h.filtration_le_filtrationAction_succ m).trans (h.filtrationAction.mono hmn)) le_rfl
 
 /-- Along a run of an algorithm, a measurable function of the feedbacks before round `n`, that is a
 function of their sequence measurable at time `n` of `Filtration.piLT`, is measurable with respect

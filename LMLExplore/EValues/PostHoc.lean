@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.PVariable
+public import LMLExplore.EValues.RiskSafety
 public import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
 /-!
@@ -16,9 +16,10 @@ for a null `S` when `∫⁻ ω, ⨆ α ∈ Ioo 0 1, φ α ω / α ∂P ≤ 1` fo
 level `α` controls `∫⁻ φ α / α ≤ 1` at one level fixed in advance; post-hoc validity controls it
 for a level chosen after seeing the data: `∫⁻ ω, φ (ℓ ω) ω / ℓ ω ∂P ≤ 1` for every random level
 `ℓ`, so that the statistician may report the smallest level at which the data reject without
-inflating the type I error in this ratio sense. This file proves that for families of measurable
-tests nondecreasing in the level the two forms are equivalent, and that post-hoc validity is testing
-with an e-variable:
+inflating the type I error in this ratio sense. For measurable tests with values at most `1`, it is
+the case of the losses `α⁻¹` of type-I risk safety (`ProbabilityTheory.IsRiskSafe`). This file
+proves that for families of measurable tests nondecreasing in the level the two forms are
+equivalent, and that post-hoc validity is testing with an e-variable:
 
 * the tests `min (α * E) 1` and `𝟙{α⁻¹ ≤ E}` of an e-variable `E` are post-hoc valid;
 * conversely, a post-hoc valid family of `[0, 1]`-valued tests nondecreasing in the level is
@@ -39,6 +40,8 @@ measurable as soon as each test is, and no measurable selection theorem is neede
 * `ProbabilityTheory.IsPostHocValid.lintegral_le`: each test `φ α` of a post-hoc valid family has
   level `α`, and `ProbabilityTheory.IsPostHocValid.isTest`: a measurable `[0, 1]`-valued one is a
   test of level `α`.
+* `ProbabilityTheory.isRiskSafe_inv_iff_isPostHocValid`: for measurable tests with values at most
+  `1`, risk safety for the scenarios `α ∈ (0, 1)` and the losses `α⁻¹` is post-hoc validity.
 * `ProbabilityTheory.isPostHocValid_iff_forall_lintegral_div_le_one`: for a family of measurable
   tests nondecreasing in the level, post-hoc validity is validity at every measurable random
   level.
@@ -119,6 +122,20 @@ theorem IsPostHocValid.isTest (h : IsPostHocValid φ S) {α : ℝ≥0∞} (hα :
     (hφ : Measurable (φ α)) (hφ1 : ∀ ω, φ α ω ≤ 1) :
     IsTest (φ α) S α :=
   ⟨hφ, hφ1, fun _ hP ↦ h.lintegral_le hP hα⟩
+
+/-! ### Post-hoc validity and risk safety -/
+
+/-- **Post-hoc validity is risk safety for the losses `α⁻¹`.** For tests `φ α`, `α ∈ (0, 1)`, that
+are measurable with values at most `1`, the family is risk safe for the losses `α⁻¹` if and only if
+it is post-hoc valid. -/
+theorem isRiskSafe_inv_iff_isPostHocValid (hφ : ∀ α ∈ Ioo (0 : ℝ≥0∞) 1, Measurable (φ α))
+    (hφ1 : ∀ α ∈ Ioo (0 : ℝ≥0∞) 1, ∀ ω, φ α ω ≤ 1) :
+    IsRiskSafe (fun α : Ioo (0 : ℝ≥0∞) 1 ↦ φ α) S (fun α ↦ (α : ℝ≥0∞)⁻¹) ↔
+      IsPostHocValid φ S := by
+  refine ⟨fun h ↦ ⟨fun P hP ↦ ?_⟩, fun h ↦ ⟨fun α ↦ hφ α α.property, fun α ↦ hφ1 α α.property,
+    fun P hP ↦ ?_⟩⟩
+  · simpa only [postHocStatistic_inv] using h.lintegral_postHocStatistic_le_one P hP
+  · simpa only [postHocStatistic_inv] using h.lintegral_iSup_div_le_one P hP
 
 /-! ### Reduction to countably many levels -/
 
@@ -204,15 +221,11 @@ theorem isPostHocValid_iff_forall_lintegral_div_le_one
 
 /-- The tests `min (α * E) 1` of an e-variable `E` are post-hoc valid. -/
 theorem IsEVar.isPostHocValid_min_mul (hE : IsEVar E S) :
-    IsPostHocValid (fun α ω ↦ min (α * E ω) 1) S where
-  lintegral_iSup_div_le_one P hP := by
-    refine le_trans (lintegral_mono fun ω ↦ iSup₂_le fun α hα ↦ ?_) (hE.lintegral_le_one hP)
-    calc min (α * E ω) 1 / α
-    _ ≤ E ω * α / α := by
-      rw [mul_comm]
-      gcongr
-      exact min_le_left _ _
-    _ = E ω := ENNReal.mul_div_cancel_right hα.1.ne' (ne_top_of_lt hα.2)
+    IsPostHocValid (fun α ω ↦ min (α * E ω) 1) S := by
+  refine (isRiskSafe_inv_iff_isPostHocValid
+    (fun α _ ↦ (hE.measurable.const_mul α).min measurable_const) fun _ _ _ ↦ min_le_right _ _).1 ?_
+  simpa only [← postHocTest_inv] using
+    hE.isRiskSafe_postHocTest fun α : Ioo (0 : ℝ≥0∞) 1 ↦ (α : ℝ≥0∞)⁻¹
 
 /-- The tests `𝟙{α⁻¹ ≤ E}` that reject when an e-variable `E` reaches `α⁻¹` are post-hoc
 valid. -/
@@ -225,15 +238,6 @@ theorem IsEVar.isPostHocValid_indicator (hE : IsEVar E S) :
     calc 1 = α * α⁻¹ := (ENNReal.mul_inv_cancel hα.1.ne' (ne_top_of_lt hα.2)).symm
     _ ≤ α * E ω := by gcongr
   · simp [hαE]
-
-/-- A `[0, 1]`-valued test `φ α` is at most `min (α * E) 1` for `E = ⨆ β ∈ Ioo 0 1, φ β / β`. -/
-theorem le_min_mul_iSup_div {α : ℝ≥0∞} (hα : α ∈ Ioo 0 1) {ω : Ω} (hφ1 : φ α ω ≤ 1) :
-    φ α ω ≤ min (α * ⨆ β ∈ Ioo (0 : ℝ≥0∞) 1, φ β ω / β) 1 := by
-  refine le_min ?_ hφ1
-  calc φ α ω = α * (φ α ω / α) := (ENNReal.mul_div_cancel hα.1.ne' (ne_top_of_lt hα.2)).symm
-  _ ≤ α * ⨆ β ∈ Ioo (0 : ℝ≥0∞) 1, φ β ω / β := by
-    gcongr
-    exact le_iSup₂ (f := fun β _ ↦ φ β ω / β) α hα
 
 /-- For a family of measurable tests nondecreasing in the level, post-hoc validity says that
 `⨆ α ∈ Ioo 0 1, φ α / α` is an e-variable. -/
@@ -250,9 +254,13 @@ theorem isPostHocValid_iff_exists_isEVar (hφ : ∀ α ∈ Ioo (0 : ℝ≥0∞) 
     (hmono : ∀ ω, MonotoneOn (φ · ω) (Ioo 0 1)) (hφ1 : ∀ α ∈ Ioo (0 : ℝ≥0∞) 1, ∀ ω, φ α ω ≤ 1) :
     IsPostHocValid φ S ↔
       ∃ E, IsEVar E S ∧ ∀ α ∈ Ioo (0 : ℝ≥0∞) 1, ∀ ω, φ α ω ≤ min (α * E ω) 1 := by
-  refine ⟨fun h ↦ ⟨_, (isPostHocValid_iff_isEVar_iSup hφ hmono).1 h,
-    fun α hα ω ↦ le_min_mul_iSup_div hα (hφ1 α hα ω)⟩, fun ⟨E, hE, hφE⟩ ↦ ?_⟩
-  exact hE.isPostHocValid_min_mul.mono fun P _ ↦ ae_of_all _ fun ω α hα ↦ hφE α hα ω
+  have hm := measurable_iSup_div hφ hmono
+  simp_rw [← postHocStatistic_inv] at hm
+  rw [← isRiskSafe_inv_iff_isPostHocValid hφ hφ1, isRiskSafe_iff_exists_isEVar
+    (fun α : Ioo (0 : ℝ≥0∞) 1 ↦ ENNReal.inv_ne_zero.2 (ne_top_of_lt α.property.2))
+    (fun α ↦ ENNReal.inv_ne_top.2 α.property.1.ne') (fun α ↦ hφ α α.property)
+    (fun α ↦ hφ1 α α.property) hm]
+  simp only [Pi.le_def, postHocTest_inv, Subtype.forall]
 
 /-! ### Post-hoc p-variables -/
 

@@ -11,13 +11,14 @@ public import Mathlib.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.Nat.Sqrt
 
 /-!
-# Ratios to `n` of near-linear sequences, and the geometric weights `2⁻¹ ^ (n + 1)`
+# Limits of ratios, and the geometric weights `2⁻¹ ^ (n + 1)`
 
 A real sequence `u` that stays within a fixed distance `c` of the linear sequence `n ↦ n w`
 satisfies `u n / n → w`. Numbers of pulls of bandit algorithms that track static proportions `w`
 up to a bounded error have this form, and so does the number `n / m` of complete blocks of `m`
 terms among the first `n`. The largest perfect square `Nat.sqrt k ^ 2` below `k` satisfies
-`Nat.sqrt k ^ 2 / k → 1` too, though its distance to `k` is unbounded.
+`Nat.sqrt k ^ 2 / k → 1` too, though its distance to `k` is unbounded. In a linearly ordered field,
+the inverses of `x - a` and of `x` are equivalent as `x → ∞`.
 
 ## Main statements
 
@@ -26,6 +27,8 @@ terms among the first `n`. The largest perfect square `Nat.sqrt k ^ 2` below `k`
 * `LMLExplore.tendsto_nat_div_div_atTop`: the number `n / m` of complete blocks of `m` among the
   first `n` natural numbers satisfies `(n / m) / n → 1 / m` (both sides are `0` when `m = 0`).
 * `LMLExplore.tendsto_sqrt_sq_div_atTop`: `Nat.sqrt k ^ 2 / k → 1`.
+* `LMLExplore.tendsto_inv_sub_div_inv_atTop`: `(x - a)⁻¹ / x⁻¹ → 1` as `x → ∞`, in a linearly
+  ordered field with the order topology.
 * `ENNReal.tsum_geometric_two_add_one`: the weights `2⁻¹ ^ (n + 1)` sum to `1` in `ℝ≥0∞`, so
   they weight a countable mixture, for instance of e-variables.
 * `ENNReal.tsum_indicator_Ici_one_sub_mul_pow`: the tail `∑_{t ≥ s} (1 - r) r ^ t` of the
@@ -35,7 +38,9 @@ terms among the first `n`. The largest perfect square `Nat.sqrt k ^ 2` below `k`
 
 `ENNReal.tsum_indicator_Ici_one_sub_mul_pow` is adapted from
 `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
-`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
+`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`, and `tendsto_inv_sub_div_inv_atTop` from
+`EValuesResearch/ForLMLExplore/Analysis/Asymptotics/RegularVariation/Abelian.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -93,6 +98,20 @@ theorem tendsto_sqrt_sq_div_atTop :
   · filter_upwards [eventually_gt_atTop 0] with k hk
     rw [div_le_one (by exact_mod_cast hk)]
     exact_mod_cast Nat.sqrt_le' k
+
+/-- In a linearly ordered field with the order topology, `(x - a)⁻¹ / x⁻¹ → 1` as `x → ∞`. -/
+theorem tendsto_inv_sub_div_inv_atTop {𝕜 : Type*} [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜]
+    [TopologicalSpace 𝕜] [OrderTopology 𝕜] (a : 𝕜) :
+    Tendsto (fun x ↦ (x - a)⁻¹ / x⁻¹) atTop (𝓝 1) := by
+  have h := ((tendsto_inv_atTop_zero.comp
+    (tendsto_atTop_add_const_right atTop (-a) tendsto_id)).const_mul a).const_add 1
+  rw [mul_zero, add_zero] at h
+  refine h.congr' ?_
+  filter_upwards [eventually_gt_atTop a] with x hx
+  have : x - a ≠ 0 := (sub_pos.2 hx).ne'
+  simp only [Function.comp_apply, id_eq, ← sub_eq_add_neg]
+  field_simp
+  ring
 
 end LMLExplore
 

@@ -26,6 +26,8 @@ element, which are then combined over the `m` elements. This file proves:
   `∑_{k < K} (N_k(x_k) + 1)⁻¹ ≤ m (1 + log (1 + K / m))`, by Jensen's inequality for the logarithm.
 * `LMLExplore.sum_inv_sqrt_max_one_pullCount_le`:
   `∑_{k < K} max(1, N_k(x_k))^{-1/2} ≤ 2 √(m K) + m`.
+* `LMLExplore.sum_inv_sqrt_max_one_pullCount_le_sqrt`:
+  `∑_{k < K} max(1, N_k(x_k))^{-1/2} ≤ 2 √(2 m K)`, without the additive term.
 * `LMLExplore.sum_inv_max_one_pullCount_le`: `∑_{k < K} max(1, N_k(x_k))⁻¹ ≤ m (2 + log K)`.
 
 The sequence is `k ↦ A k ω` for `A : ℕ → Ω → α`, the form in which LML states `pullCount`; a fixed
@@ -101,6 +103,30 @@ theorem sum_inv_sqrt_max_one_pullCount_le (ω : Ω) (K : ℕ) :
     _ ≤ 2 * √(Fintype.card α * K) + Fintype.card α := by
         gcongr
         exact sum_sqrt_pullCount_le ω K
+
+/-- **Pigeonhole sum of clipped inverse square roots**, without additive term:
+`∑_{k < K} max(1, N_k(x_k))^{-1/2} ≤ 2 √(2 m K)`, where `N_k(x)` counts the visits of `x` before
+step `k` and `m = Fintype.card α`. For `K < m`, it improves on
+`LMLExplore.sum_inv_sqrt_max_one_pullCount_le`. -/
+theorem sum_inv_sqrt_max_one_pullCount_le_sqrt (ω : Ω) (K : ℕ) :
+    ∑ k ∈ range K, (√(max 1 (pullCount A (A k ω) k ω : ℝ)))⁻¹ ≤
+      2 * √(2 * Fintype.card α * K) := by
+  -- a clipped count is at least half of the count plus one
+  have h (n : ℕ) : (√(max 1 (n : ℝ)))⁻¹ ≤ √2 * (√((n : ℝ) + 1))⁻¹ := by
+    rw [← div_eq_mul_inv, ← sqrt_div zero_le_two, ← sqrt_inv]
+    refine sqrt_le_sqrt ?_
+    rw [inv_le_comm₀ (by positivity) (by positivity), inv_div]
+    linarith [le_max_left 1 (n : ℝ), le_max_right 1 (n : ℝ)]
+  calc ∑ k ∈ range K, (√(max 1 (pullCount A (A k ω) k ω : ℝ)))⁻¹
+      ≤ √2 * ∑ k ∈ range K, (√((pullCount A (A k ω) k ω : ℝ) + 1))⁻¹ := by
+        rw [mul_sum]
+        exact sum_le_sum fun k _ ↦ h _
+    _ ≤ √2 * (2 * √(Fintype.card α * K)) := by
+        gcongr
+        exact sum_inv_sqrt_pullCount_add_one_le ω K
+    _ = 2 * √(2 * Fintype.card α * K) := by
+        rw [mul_assoc 2 (Fintype.card α : ℝ), sqrt_mul zero_le_two]
+        ring
 
 /-- **Pigeonhole sum of clipped inverse counts**: `∑_{k < K} max(1, N_k(x_k))⁻¹ ≤ m (2 + log K)`,
 where `N_k(x)` counts the visits of `x` before step `k` and `m = Fintype.card α`. -/

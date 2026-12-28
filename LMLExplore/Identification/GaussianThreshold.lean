@@ -114,9 +114,8 @@ private lemma mgfDominatedOn_gaussianBandit {α ℐ : Type*} {mα : MeasurableSp
     [MeasurableSingletonClass α] {task : IdentTask α (α → ℝ) ℐ ℝ} {σ2 : ℝ≥0}
     (hνt : task.ν = (Bandits.gaussianBandit · σ2)) (hσ2 : σ2 ≠ 0) (θ : α → ℝ) (a : α) :
     MGFDominatedOn id (task.ν θ a) id
-      ((gaussianReal 0 σ2).expFamily id ((gaussianReal 0 σ2).natParam id (θ a))) Set.univ := by
-  rw [hνt, expFamily_natParam_gaussianReal 0 hσ2, Bandits.gaussianBandit_apply]
-  exact (IdentDistrib.refl aemeasurable_id).mgfDominatedOn
+      ((gaussianReal 0 σ2).expFamily id ((gaussianReal 0 σ2).natParam id (θ a))) Set.univ :=
+  hνt ▸ Bandits.mgfDominatedOn_gaussianBandit hσ2 θ a
 
 /-- For Gaussian arms with a common variance `σ2 ≠ 0`, the relative entropy between the arms `a`
 of two models is at most (in fact equal to) the extended divergence of the exponential family of

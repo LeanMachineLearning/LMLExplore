@@ -33,7 +33,8 @@ the Bernoulli reward tables `x ∼ streamMeasure (bernoulliBandit p)`. We also c
 entropy between the arms of two Gaussian bandits with the same variance [LS, Theorem 14.1], the
 quantity that enters the lower bounds, and identify it with the divergence of the exponential family
 of `𝒩(0, σ2)` (`LMLExplore.Bandits.klDiv_gaussianBandit_eq_ofReal_expFamilyDiv`, its extended
-divergence in `LMLExplore.Bandits.klDiv_gaussianBandit_eq_expFamilyRate`, and
+divergence in `LMLExplore.Bandits.klDiv_gaussianBandit_eq_expFamilyRate`, the membership of its
+arms in this family in `LMLExplore.Bandits.mgfDominatedOn_gaussianBandit`, and
 `LMLExplore.Bandits.klDiv_eq_ofReal_expFamilyDiv_gaussianReal` for Gaussian arms `𝒩(μ c, v c)` with
 arm-dependent variances), and the relative entropy between the arms of two Bernoulli bandits with
 means in `(0, 1)` with the divergence of the exponential family of a Bernoulli law
@@ -115,6 +116,15 @@ lemma klDiv_gaussianBandit_eq_expFamilyRate (hσ2 : σ2 ≠ 0) (μ μ' : α → 
       (gaussianReal 0 σ2).expFamilyRate id (μ a) (μ' a) := by
   rw [klDiv_gaussianBandit_eq_ofReal_expFamilyDiv hσ2, Measure.expFamilyRate_eq_ofReal_expFamilyDiv
     (mem_expFamilyMeans_gaussianReal 0 hσ2 _) (mem_expFamilyMeans_gaussianReal 0 hσ2 _)]
+
+/-- The arm `a` of a Gaussian bandit with variance `σ2 ≠ 0` is dominated, in moment generating
+function and on every parameter, by the member of mean `μ a` of the exponential family of
+`𝒩(0, σ2)` with the identity statistic: both have the law `𝒩(μ a, σ2)`. -/
+lemma mgfDominatedOn_gaussianBandit (hσ2 : σ2 ≠ 0) (μ : α → ℝ) (a : α) :
+    MGFDominatedOn id (gaussianBandit μ σ2 a) id
+      ((gaussianReal 0 σ2).expFamily id ((gaussianReal 0 σ2).natParam id (μ a))) Set.univ := by
+  rw [expFamily_natParam_gaussianReal 0 hσ2, gaussianBandit_apply]
+  exact (IdentDistrib.refl aemeasurable_id).mgfDominatedOn
 
 /-- For Gaussian arms with variances `v c ≠ 0`, the arm `c` has the divergence of the exponential
 family of `𝒩(0, v c)`: `KL(ν_c(μ), ν_c(μ')) = d_c(μ c, μ' c)` with

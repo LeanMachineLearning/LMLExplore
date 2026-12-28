@@ -45,6 +45,10 @@ the designs from below by the bipolar rates of the tables.
 * `ProbabilityTheory.mul_le_proportionalDesign`,
   `ProbabilityTheory.tendsto_proportionalDesign_atTop`: the design proportional to `x` observes `a`
   at least `m x a` times, and infinitely often in the limit when `x a ≠ 0`.
+* `ProbabilityTheory.ceil_mul_add_ne_zero`,
+  `ProbabilityTheory.abs_sum_ceil_mul_add_sub_le`: for a real vector `x ≥ 0`, the design
+  `⌈m (x + ε)⌉`, with the margin `ε` for every source, is not zero if `m ≠ 0` and `ε > 0`, and its
+  number of observations is `m ∑ a, x a` up to `(m ε + 1) |α|`.
 * `ProbabilityTheory.designGrowth_le_designRate_mul`: `G x ≤ D* * ∑ a, x a`.
 * `ProbabilityTheory.designGrowth_le_designRate_of_sum_eq_one`: `G x ≤ D*` when `∑ a, x a = 1`,
   also when `Λ` is empty.
@@ -168,6 +172,30 @@ lemma nsmul_proportionalDesign_le {q k : ℕ} (hqε : 1 ≤ (q : ℝ≥0) * ε)
   _ = k * q * x a + k := by ring
   _ ≤ m * x a + m * ε := by gcongr
   _ = m * (x a + ε) := (mul_add _ _ _).symm
+
+/-- The design `⌈m (x + ε)⌉`, with the margin `ε > 0` also outside the support of `x`, is not zero
+if `m ≠ 0` and `x` is nonnegative at some source. -/
+lemma ceil_mul_add_ne_zero {x : α → ℝ} {a : α} (hx : 0 ≤ x a) (hm : m ≠ 0) {ε : ℝ}
+    (hε : 0 < ε) : (fun a ↦ ⌈(m : ℝ) * (x a + ε)⌉₊) ≠ 0 := by
+  have hpos : 0 < (m : ℝ) * (x a + ε) := by positivity
+  exact fun h ↦ (Nat.ceil_pos.2 hpos).ne' (congr_fun h a)
+
+/-- For `x ≥ 0` and `ε ≥ 0`, the number of observations of the design `⌈m (x + ε)⌉` differs from
+`m ∑ a, x a` by at most `(m ε + 1) |α|`. -/
+lemma abs_sum_ceil_mul_add_sub_le [Fintype α] {x : α → ℝ} (hx : ∀ a, 0 ≤ x a) (m : ℕ) {ε : ℝ}
+    (hε : 0 ≤ ε) :
+    |((∑ a, ⌈(m : ℝ) * (x a + ε)⌉₊ : ℕ) : ℝ) - m * ∑ a, x a| ≤
+      (m * ε + 1) * Fintype.card α := by
+  have hmε : 0 ≤ m * ε := by positivity
+  push_cast
+  rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
+  refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_card_nsmul _ _ (m * ε + 1)
+    fun a _ ↦ abs_le.2 ⟨?_, ?_⟩).trans_eq ?_)
+  · linarith [Nat.le_ceil ((m : ℝ) * (x a + ε)), mul_add (m : ℝ) (x a) ε]
+  · have hpos : 0 ≤ (m : ℝ) * (x a + ε) := mul_nonneg m.cast_nonneg (add_nonneg (hx a) hε)
+    linarith [Nat.ceil_lt_add_one hpos, mul_add (m : ℝ) (x a) ε]
+  · rw [Finset.card_univ, nsmul_eq_mul]
+    ring
 
 /-! ### The growth of the designs proportional to a vector -/
 

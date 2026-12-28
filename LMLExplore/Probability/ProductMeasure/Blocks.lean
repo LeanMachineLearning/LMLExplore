@@ -15,6 +15,7 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Independence.LastExit
 import LMLExplore.Probability.Martingale.SubGaussian
@@ -36,17 +37,17 @@ The `j`-th block of `m` terms of a sequence `ω : ℕ → 𝓧` is `seqBlock m j
 `k * m` terms.
 
 Under a product `Measure.infinitePi μ` of probability measures, the blocks of `m` terms are
-independent, the block `j` with the law `Measure.pi fun i : Fin m ↦ μ (j * m + i)`: the sequence of
-the blocks is the currying of the reindexing `(j, i) ↦ j * m + i` of the terms, which is
-injective. Under the i.i.d. law `Measure.infinitePi fun _ ↦ P` of a probability measure `P`, the
-blocks are therefore i.i.d. with law the `m`-fold product `Measure.pi fun _ ↦ P`, the expectation
-of a product over `k` blocks is the `k`-th power of the expectation of one factor, the strong law
-of large numbers holds along the blocks, and so do Hoeffding's inequality, Wald's bound on first
-passage times and the summability of the lower deviations of the sums over the blocks of a bounded
-function. Since the shifts preserve the i.i.d. law, the same holds for the blocks after the first
-`s` terms, for every offset `s`. A random time that is at most `k m` once the sum of a function
-over the first `k` blocks reaches a level then satisfies Wald's bound, and a process that is at
-least such a sum up to `o(n)` grows in expectation at least at the mean of the function per term.
+independent, the block `j` with the law `Measure.pi fun i : Fin m ↦ μ (j * m + i)`: the blocks read
+the terms at the indices `j * m + i`, which are distinct. Under the i.i.d. law
+`Measure.infinitePi fun _ ↦ P` of a probability measure `P`, the blocks are therefore i.i.d. with
+law the `m`-fold product `Measure.pi fun _ ↦ P`, the expectation of a product over `k` blocks is
+the `k`-th power of the expectation of one factor, the strong law of large numbers holds along the
+blocks, and so do Hoeffding's inequality, Wald's bound on first passage times and the summability
+of the lower deviations of the sums over the blocks of a bounded function. Since the shifts
+preserve the i.i.d. law, the same holds for the blocks after the first `s` terms, for every offset
+`s`. A random time that is at most `k m` once the sum of a function over the first `k` blocks
+reaches a level then satisfies Wald's bound, and a process that is at least such a sum up to `o(n)`
+grows in expectation at least at the mean of the function per term.
 
 ## Main definitions
 
@@ -88,6 +89,11 @@ least such a sum up to `o(n)` grows in expectation at least at the mean of the f
   level;
   `ProbabilityTheory.lintegral_hittingAfter_seqBlockProd_le`: under an i.i.d. law, the same bound
   for the number of blocks over which the product of the bets `exp v` reaches a level `c`.
+* `ProbabilityTheory.lintegral_hittingAfter_eval_add_one`: under the i.i.d. law of `P`, the expected
+  number of terms until the first one in `s`, this term included, is `(P s)⁻¹`;
+  `ProbabilityTheory.lintegral_toENNReal_le_div_of_seqBlock_mem`: for `m ≠ 0`, a random time that is
+  at most `(j + 1) * m` whenever the block `j` of `m` terms is in `B` has expectation at most
+  `m / P ^ m (B)`.
 * `ProbabilityTheory.tsum_measure_sum_seqBlock_lt_mul_ne_top`: the probabilities that the sum of
   a bounded `v` over the complete blocks of `m` terms among the first `n` falls below `n θ`, when
   `m θ` is below the expectation of `v` on one block, have a finite sum over `n`.
@@ -96,8 +102,8 @@ least such a sum up to `o(n)` grows in expectation at least at the mean of the f
 
 The definitions and their first lemmas are adapted from
 `EValuesResearch/Results/NumeraireAux.lean` (commit `dd4072f`) in the paper project
-`RemyDegenne/evalues_research`; the laws of the blocks are proved here through Mathlib's
-`Measure.map_infinitePi_infinitePi_of_inj` and `Measure.infinitePi_map_curry`.
+`RemyDegenne/evalues_research`; the laws of the blocks are proved here through
+`MeasureTheory.Measure.infinitePi_map_rows_of_inj`.
 -/
 
 public section
@@ -234,22 +240,16 @@ theorem measurePreserving_seqBlock_infinitePi (μ : ℕ → Measure 𝓧)
     MeasurePreserving (fun ω j ↦ seqBlock m j ω) (Measure.infinitePi μ)
       (Measure.infinitePi fun j ↦ Measure.pi fun i : Fin m ↦ μ (j * m + i)) := by
   refine ⟨Measurable.of_eval (measurable_seqBlock m), ?_⟩
-  -- the blocks curry the reindexing `(j, i) ↦ j * m + i`, which is injective
+  -- the blocks read the terms at the distinct indices `j * m + i`
   have hinj : Function.Injective fun p : ℕ × Fin m ↦ p.1 * m + (p.2 : ℕ) := by
     rcases Nat.eq_zero_or_pos m with rfl | hm
     · exact fun p ↦ p.2.elim0
     · have : NeZero m := ⟨hm.ne'⟩
       exact (Nat.divModEquiv m).symm.injective
-  have h : (fun (ω : ℕ → 𝓧) j ↦ seqBlock m j ω) =
-      MeasurableEquiv.curry ℕ (Fin m) 𝓧 ∘ fun ω p ↦ ω (p.1 * m + p.2) := by
-    rw [MeasurableEquiv.coe_curry]
-    funext ω j i
-    rw [Function.comp_apply, Function.curry_apply, seqBlock_apply]
-  have hm : Measurable fun (ω : ℕ → 𝓧) (p : ℕ × Fin m) ↦ ω (p.1 * m + p.2) :=
-    Measurable.of_eval fun _ ↦ measurable_pi_apply _
-  rw [h, ← Measure.map_map (MeasurableEquiv.measurable _) hm,
-    Measure.map_infinitePi_infinitePi_of_inj hinj,
-    Measure.infinitePi_map_curry (fun (j : ℕ) (i : Fin m) ↦ μ (j * m + i))]
+  have h : (fun (ω : ℕ → 𝓧) j ↦ seqBlock m j ω) = fun ω j i ↦ ω (j * m + i) := by
+    ext ω j i
+    rw [seqBlock_apply]
+  rw [h, Measure.infinitePi_map_rows_of_inj μ (g := fun j (i : Fin m) ↦ j * m + i) hinj]
   simp only [Measure.infinitePi_eq_pi]
 
 /-- Under the product `Measure.infinitePi μ` of probability measures, the `j`-th block of `m`
@@ -343,7 +343,7 @@ theorem lintegral_toENNReal_le_of_le_sum_seqBlock (μ : ℕ → Measure 𝓧)
   _ ≤ ∫⁻ ω, m * ENat.toENNReal (hittingAfter
         (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0 ω)
         ∂Measure.infinitePi μ :=
-    lintegral_mono fun ω ↦ toENNReal_le_mul_toENNReal_hittingAfter hm fun k hk ↦ hτ k ω hk
+    lintegral_mono fun ω ↦ toENNReal_le_mul_toENNReal_hittingAfter hm fun k _ hk ↦ hτ k ω hk
   _ = m * ∫⁻ ω, ENat.toENNReal (hittingAfter
         (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0 ω)
         ∂Measure.infinitePi μ :=
@@ -376,6 +376,67 @@ theorem lintegral_hittingAfter_seqBlockProd_le (Q₁ : Measure 𝓧) [IsProbabil
   -- Wald's bound for the number of blocks over which the sum of `v` reaches `b`
   simp_rw [hN]
   exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q₁) hv hvC ha (fun _ ↦ le_rfl) b
+
+/-- **Expected waiting time of an event in an i.i.d. sequence.** Under the i.i.d. law of `P`, the
+number of terms until the first one in a measurable set `s`, this term included, has expectation
+`(P s)⁻¹`, which is infinite when `P s = 0`. -/
+theorem lintegral_hittingAfter_eval_add_one (P : Measure 𝓧) [IsProbabilityMeasure P] {s : Set 𝓧}
+    (hs : MeasurableSet s) :
+    ∫⁻ ω, (ENat.toENNReal (hittingAfter (fun n (ω : ℕ → 𝓧) ↦ ω n) s 0 ω) + 1)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ P) = (P s)⁻¹ := by
+  -- the first index of a term in `s` exceeds `n` when none of the first `n + 1` terms is in `s`
+  have hset (n : ℕ) : {ω : ℕ → 𝓧 | (n : WithTop ℕ) < hittingAfter (fun n ω ↦ ω n) s 0 ω} =
+      (Finset.range (n + 1) : Set ℕ).pi fun _ ↦ sᶜ := by
+    ext ω
+    rw [Set.mem_ofPred_eq, ← not_le, Nat.cast_withTop, hittingAfter_le_iff]
+    simp [Set.mem_pi]
+  rw [lintegral_add_right _ measurable_const,
+    lintegral_toENNReal_eq_tsum_measure_lt
+      (measurable_hittingAfter measurable_pi_apply hs).aemeasurable,
+    lintegral_const, measure_univ, one_mul]
+  simp_rw [hset, Measure.infinitePi_pi _ fun _ _ ↦ hs.compl, Finset.prod_const, Finset.card_range]
+  -- with the term `1` in front, the sum is the geometric series of ratio `P sᶜ`
+  have h := tsum_eq_zero_add' (f := fun n ↦ P sᶜ ^ n) CompleteLattice.summable
+  rw [pow_zero, add_comm] at h
+  rw [← h, ENNReal.tsum_geometric, ← prob_compl_eq_one_sub hs.compl, compl_compl]
+
+/-- **Expected waiting time of an event of one block.** Let `B` be a measurable set of `m ≠ 0`
+terms, and let `τ` be a random time that is at most `(j + 1) * m` whenever the block `j` of `m`
+terms is in `B`. Under the i.i.d. law of `P`, the expectation of `τ` is at most `m / P ^ m (B)`. -/
+theorem lintegral_toENNReal_le_div_of_seqBlock_mem (P : Measure 𝓧) [IsProbabilityMeasure P]
+    {m : ℕ} (hm : m ≠ 0) {B : Set (Fin m → 𝓧)} (hB : MeasurableSet B) {τ : (ℕ → 𝓧) → WithTop ℕ}
+    (hτ : ∀ j ω, seqBlock m j ω ∈ B → τ ω ≤ ((j + 1) * m : ℕ)) :
+    ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤
+      m / Measure.pi (fun _ : Fin m ↦ P) B := by
+  set σ : (ℕ → Fin m → 𝓧) → WithTop ℕ := hittingAfter (fun n ω ↦ ω n) B 0
+  have hσ : Measurable fun z ↦ ENat.toENNReal (σ z) + 1 :=
+    ((Measurable.of_discrete (f := fun t : WithTop ℕ ↦ ENat.toENNReal t)).comp
+      (measurable_hittingAfter measurable_pi_apply hB)).add_const 1
+  -- pathwise, `τ` is at most `m` times the number of blocks until the first one in `B`
+  have hle (ω : ℕ → 𝓧) :
+      ENat.toENNReal (τ ω) ≤ m * (ENat.toENNReal (σ fun j ↦ seqBlock m j ω) + 1) := by
+    rcases eq_or_ne (σ fun j ↦ seqBlock m j ω) ⊤ with htop | htop
+    · rw [ENat.toENNReal_eq_top.2 htop, top_add, ENNReal.mul_top (mod_cast hm)]
+      exact le_top
+    · obtain ⟨j, hj⟩ := WithTop.exists_eq_natCast_of_ne_top htop
+      have hjB : seqBlock m (σ fun j ↦ seqBlock m j ω).untopA ω ∈ B :=
+        hittingAfter_mem_set_of_ne_top htop
+      rw [hj, WithTop.untopA_natCast] at hjB
+      calc ENat.toENNReal (τ ω)
+      _ ≤ ENat.toENNReal (((j + 1) * m : ℕ) : WithTop ℕ) := ENat.toENNReal_le.2 (hτ j ω hjB)
+      _ = m * (ENat.toENNReal (σ fun j ↦ seqBlock m j ω) + 1) := by
+        rw [hj, ENat.toENNReal_withTop_natCast, ENat.toENNReal_withTop_natCast]
+        push_cast
+        ring
+  calc ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P)
+  _ ≤ ∫⁻ ω, m * (ENat.toENNReal (σ fun j ↦ seqBlock m j ω) + 1)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ P) := lintegral_mono hle
+  _ = m * ∫⁻ z, (ENat.toENNReal (σ z) + 1)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ Measure.pi fun _ : Fin m ↦ P) := by
+    have h := (measurePreserving_seqBlock_infinitePi (fun _ ↦ P) m).lintegral_comp hσ
+    rw [lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m), h]
+  _ = m / Measure.pi (fun _ : Fin m ↦ P) B := by
+    rw [lintegral_hittingAfter_eval_add_one _ hB, div_eq_mul_inv]
 
 /-- **Lower deviations along blocks are summable.** Let `v` be a measurable bounded function of
 `m ≠ 0` terms whose mean under the `m`-fold product of `Q` exceeds `m θ`. Under the i.i.d. law of

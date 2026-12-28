@@ -9,6 +9,8 @@ public import LMLExplore.InformationTheory.KrichevskyTrofimov
 public import LMLExplore.SequentialLearning.LikelihoodRatio
 public import LMLExplore.Bandits.Instances
 public import LMLExplore.SequentialLearning.SumRewards
+import LMLExplore.Analysis.SpecialFunctions.Exp
+import TauCeti.MeasureTheory.Integral.Bochner.Basic
 
 /-!
 # Pairwise deviations of Bernoulli arms through the Krichevsky–Trofimov mixture
@@ -248,15 +250,22 @@ theorem measure_exists_log_two_mul_mul_lt_klBer_le
   have := isProbabilityMeasureBeta (α := 1 / 2) (β := 1 / 2) (by norm_num) (by norm_num)
   -- Ville's inequality for the mixture over the prior `Beta(1/2, 1/2) ⊗ Beta(1/2, 1/2)` of the
   -- likelihood ratios of the bandits with means `u` and `v` on the arms `a` and `b`
-  refine le_trans (measure_mono_ae ?_) (measure_exists_le_integral_exp_sum_le
-    (ρ := (betaMeasure (1 / 2) (1 / 2)).prod (betaMeasure (1 / 2) (1 / 2))) h
-    (measurable_pairLLR a b (p a) (p b)) (lintegral_ofReal_exp_pairLLR_le hab hpa hpb) hx)
+  have hville := h.measure_inter_exists_le_lintegral_prod_le_bandit (u := 0) (F := .univ)
+    (ρ := (betaMeasure (1 / 2) (1 / 2)).prod (betaMeasure (1 / 2) (1 / 2)))
+    (q := fun l y ↦ ENNReal.ofReal (exp (pairLLR a b (p a) (p b) l y.1 y.2)))
+    (measurable_pairLLR a b (p a) (p b)).exp.ennreal_ofReal
+    (fun c ↦ ae_of_all _ fun l ↦ lintegral_ofReal_exp_pairLLR_le hab hpa hpb l c) .univ
+    (ENNReal.ofReal_pos.2 hx).ne' ENNReal.ofReal_ne_top
+  simp only [Set.univ_inter, zero_add, measure_univ, mul_one, ← ENNReal.ofReal_exp_sum] at hville
+  rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_div_of_pos hx] at hville
+  refine (measure_mono_ae ?_).trans hville
   have hgood : ∀ᵐ ω ∂P, ∀ k, Y k ω ∈ ({0, 1} : Set ℝ) := by
     exact h.ae_forall_feedback_mem_bandit (by measurability)
       (Bandits.ae_mem_zero_one_bernoulliBandit p)
   filter_upwards [hgood] with ω hω hmem
   obtain ⟨n, hn⟩ := hmem
-  refine ⟨n, ?_⟩
+  refine ⟨n, (ENNReal.ofReal_le_ofReal ?_).trans
+    TauCeti.MeasureTheory.ofReal_integral_le_lintegral_ofReal⟩
   -- the numbers of ones
   obtain ⟨ja, hja, hSa⟩ := exists_sumRewards_eq_natCast (A := A) a n fun k _ ↦ hω k
   obtain ⟨jb, hjb, hSb⟩ := exists_sumRewards_eq_natCast (A := A) b n fun k _ ↦ hω k

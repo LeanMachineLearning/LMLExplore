@@ -9,6 +9,7 @@ public import LMLExplore.Analysis.Normed.Lp.DualityMap
 public import LMLExplore.OnlineLearning.FTRL.Learner
 public import LMLExplore.OnlineLearning.MirrorDescent.Learner
 import LMLExplore.Analysis.Convex.PNorm
+import LMLExplore.Analysis.Normed.Group.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import TauCeti.Analysis.Convex.StrictConvexSpace
 
@@ -379,12 +380,8 @@ theorem regret_run_pNorm_le_sqrt_log_card [DecidableEq α] (hK : IsClosed K) (hK
   have hS_sq : S ^ 2 = 2 * exp 1 * n * l := Real.sq_sqrt (by positivity)
   have hu_norm : ‖u‖ ≤ ∑ a, |u a| := PiLp.norm_le_sum_norm u
   have h_sum : ∑ t ∈ range n, ‖y t‖ ^ 2 ≤ n * (exp 1 * L ^ 2) := by
-    calc ∑ t ∈ range n, ‖y t‖ ^ 2
-    _ ≤ ∑ t ∈ range n, (√(exp 1) * L) ^ 2 := by
-      gcongr with t ht
-      exact opNorm_le_sqrt_exp_one_mul hk hq hL.le (hy t (mem_range.1 ht))
-    _ = n * (exp 1 * L ^ 2) := by
-      rw [sum_const, card_range, nsmul_eq_mul, mul_pow, Real.sq_sqrt (exp_pos 1).le]
+    simpa [mul_pow, Real.sq_sqrt (exp_pos 1).le] using sum_norm_sq_le_card_mul (range n)
+      fun t ht ↦ opNorm_le_sqrt_exp_one_mul hk hq hL.le (hy t (mem_range.1 ht))
   have h_inv : (p.toReal - 1)⁻¹ ≤ 2 * l := inv_le_of_inv_le₀ (by positivity) hpq
   calc regret (fun t x ↦ y t x) ((pNorm p q K fun _ ↦ c / (L * S)).run ctx y) u n
     _ ≤ ‖u‖ ^ 2 / (2 * (c / (L * S))) +

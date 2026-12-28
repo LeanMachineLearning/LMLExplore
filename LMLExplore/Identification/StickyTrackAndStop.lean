@@ -9,6 +9,7 @@ public import LMLExplore.Identification.ExpFamilyThreshold
 public import LMLExplore.Identification.MultipleAnswerLowerBound
 public import LMLExplore.Identification.Task.Oracle
 public import LMLExplore.Identification.TrackAndStop
+import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 
 /-!
@@ -523,14 +524,8 @@ open scoped NNReal
 C-tracking from round `⌈√T⌉` on requires. -/
 private lemma tendsto_sqrt_natCeil_sqrt_div_log :
     Tendsto (fun T : ℕ ↦ √(⌈√(T : ℝ)⌉₊ : ℝ) / log T) atTop atTop := by
-  have h_rpow : Tendsto (fun x : ℝ ↦ x ^ (1 / 4 : ℝ) / log x) atTop atTop := by
-    have h := (isLittleO_log_rpow_atTop (r := 1 / 4) (by norm_num)).tendsto_div_nhds_zero
-    have hpos : ∀ᶠ x : ℝ in atTop, log x / x ^ (1 / 4 : ℝ) ∈ Set.Ioi 0 := by
-      filter_upwards [eventually_gt_atTop 1] with x hx
-      exact div_pos (log_pos hx) (rpow_pos_of_pos (by linarith) _)
-    exact (tendsto_nhdsWithin_iff.2 ⟨h, hpos⟩).inv_tendsto_nhdsGT_zero.congr fun x ↦ by
-      rw [Pi.inv_apply, inv_div]
-  refine tendsto_atTop_mono' _ ?_ (h_rpow.comp tendsto_natCast_atTop_atTop)
+  refine tendsto_atTop_mono' _ ?_ ((tendsto_rpow_div_log_atTop (r := 1 / 4) (by norm_num)).comp
+    tendsto_natCast_atTop_atTop)
   filter_upwards [eventually_gt_atTop 1] with T hT
   have hT' : (1 : ℝ) < T := by exact_mod_cast hT
   simp only [Function.comp_apply]
@@ -679,7 +674,7 @@ theorem eventually_expectedStoppingTime_stickyTrackAndStop_le_of_klDiv_le [Finit
     ∀ᶠ δ in 𝓝[>] 0, expectedStoppingTime (task.stickyTrackAndStop empMean'
       (task.confidenceRegion empMean' r) w hw (β δ) rec hrec (hstop δ))
       (Environment.bandit (task.ν μ)) ≤ c * ENNReal.ofReal (log (1 / δ)) := by
-  -- The reduction `IdentTask.eventually_expectedStoppingTime_glrt_le_of_isBigO`: on good events
+  -- The reduction `IdentTask.eventually_expectedStoppingTime_glrt_le`: on good events
   -- `E T` with `∑ T, P((E T)ᶜ) < ∞`, the GLR statistic of the recommendation after `T` rounds is
   -- at least `κ T`, for a rate `κ > c⁻¹`. On these events, from round `max ⌈√T⌉ k₁` on, the
   -- confidence regions contain `μ` and are small, so that the sticky answer is the least oracle
@@ -755,12 +750,12 @@ theorem eventually_expectedStoppingTime_stickyTrackAndStop_le_of_klDiv_le [Finit
         (((tendsto_one_add_sqrt_div_atTop.comp tendsto_natCast_atTop_atTop).eventually_le_const
           (by positivity : 0 < η / (4 * K))).and (eventually_gt_atTop 0))))
   simp only [stickyTrackAndStop_def]
-  refine task.eventually_expectedStoppingTime_glrt_le_of_isBigO (task.plugInCost empMean') alg
-    rec hrec hstop hseq (E := fun T ↦ E T ∩ (G T)ᶜ) ?_ hκc (T₀ := max n₀ T₁) ?_ hg
-    (by filter_upwards [hβ] with δ hδ T hT h using hδ T (le_of_max_le_left hT) h)
+  refine task.eventually_expectedStoppingTime_glrt_le (task.plugInCost empMean') alg
+    rec hrec hstop hseq (E := fun T ↦ E T ∩ (G T)ᶜ) ?_ hκc (T₀ := T₁)
+    (fun T hT ω hω ↦ ⟨Set.mem_univ _, ?_⟩) (isAsymptoticallyTightOn_univ_of_le_log_div hg hβ)
   · exact tsum_measure_compl_inter_ne_top hE_sum (by simpa only [compl_compl] using hG_sum)
-  intro T hT ω ⟨hωE, hωG⟩
-  obtain ⟨h_t₀, hT_le, h_sqrt_le, hT0⟩ := hT₁ T (le_of_max_le_right hT)
+  obtain ⟨hωE, hωG⟩ := hω
+  obtain ⟨h_t₀, hT_le, h_sqrt_le, hT0⟩ := hT₁ T hT
   obtain ⟨⟨hω_track, hω_pull⟩, hω_mean⟩ := hE T ω hωE
   set s := max ⌈√(T : ℝ)⌉₊ k₁
   have hsT : s ≤ T := by exact_mod_cast hT_le.trans_eq (one_mul _)

@@ -5,12 +5,9 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Probability.Martingale.Mixture
-public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.SequentialLearning.Algorithm
-import LMLExplore.Analysis.SpecialFunctions.Exp
-import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
-import LMLExplore.SequentialLearning.Means
+import LMLExplore.Probability.Martingale.LikelihoodRatio.Mixture.Basic
+import LMLExplore.SequentialLearning.Bandit.Feedback
 
 /-!
 # Likelihood ratio supermartingales along a bandit run
@@ -19,34 +16,50 @@ Along a run of any algorithm against a stochastic bandit `ν`, let `z a y` be a 
 arm and the observation whose exponential has `ν a`-expectation at most `1` for every arm: for
 instance the log-likelihood ratio `log (dν' a / dν a)` of another bandit `ν'`. Then
 `exp (∑ k < n, z (A k) (Y k))`, the likelihood ratio of the observations so far, is a
-supermartingale for the filtration of the history and the next action. So are its mixtures
-`∫ exp (∑ k < n, z l (A k) (Y k)) dπ(l)` over a parameter `l` drawn from a probability measure
-`π`, the likelihood ratios of the Bayesian models with prior `π`, and Ville's inequality bounds the
-probability that a mixture ever reaches `c` by `1 / c`. This replaces the change of measure of the
-universal coding argument of [GK16, Appendix C.1] by a statement about the true measure only; with
-the Krichevsky–Trofimov prior on Bernoulli means, it gives the deviation inequality of
-`SequentialLearning/BernoulliDeviation.lean`.
+supermartingale for the filtration of the history and the next action: given the history and the
+action of round `k`, the feedback `Y k` has the conditional law `ν (A k)`, under which
+`exp (z (A k) ·)` has mean at most `1`, so that `exp (z (A k) (Y k))` is a conditional e-variable
+(`Learning.IsAlgEnvSeq.isCondEVar_comp_action_feedback_bandit`).
 
-The supermartingale is the real form of a product of conditional e-variables: given the history
-and the action of round `k`, the feedback `Y k` has the conditional law `ν (A k)`
-(`Learning.IsAlgEnvSeq.hasCondLaw_feedback`), under which `exp (z (A k) ·)` has mean at most `1`,
-so that the likelihood ratio of the sequential predictor with densities `exp (z (A k) ·)` is a test
-supermartingale (`ProbabilityTheory.isTestSupermartingale_prod_of_hasCondLaw`) for `P` normalized
-to a probability measure.
+**Mixtures.** Let now the density `q l (a, y) ≥ 0` depend also on a parameter `l`, with
+`∫⁻ y, q l (a, y) ∂(ν a) ≤ 1`. The mixture `∫⁻ l, ∏ k < n, q l (A k, Y k) ∂ρ` of the likelihood
+ratios over an s-finite measure `ρ` on the parameters is, for a probability measure `ρ`, the
+likelihood ratio of the Bayesian model with prior `ρ`. It is a supermartingale with values in
+`ℝ≥0∞` and initial value `ρ univ`, and Ville's inequality bounds the probability that it ever
+reaches `c` by `ρ univ / c`. The same bound holds for the likelihood ratios of the rounds that
+follow a round `u`, on an event `F` known when the action of round `u` is chosen, with the factor
+`P(F)`: as `F` is arbitrary, it is a bound on the conditional probability given the past. The
+densities can vanish or be infinite, and so can the mixture.
+
+This replaces the change of measure of the universal coding argument of [GK16, Appendix C.1] by a
+statement about the true measure only; with the Krichevsky–Trofimov prior on Bernoulli means, it
+gives the deviation inequality of `SequentialLearning/BernoulliDeviation.lean`.
 
 ## Main statements
 
 * `LMLExplore.supermartingale_exp_sum_of_lintegral_exp_le_one`: the likelihood ratio
-  `exp (∑ k < n, z (A k) (Y k))` is a supermartingale.
-* `LMLExplore.measure_exists_le_integral_exp_sum_le`: Ville's inequality for its mixtures,
-  `P(∃ n, c ≤ ∫ exp (∑ k < n, z l (A k) (Y k)) dπ(l)) ≤ 1 / c`.
+  `exp (∑ k < n, z (A k) (Y k))` is a supermartingale, under a finite measure `P`.
+* `Learning.IsAlgEnvSeq.measure_inter_exists_le_lintegral_prod_le_bandit`: under a finite measure
+  `P`, for an s-finite `ρ`, an event `F` known when the action of round `u` is chosen and a level
+  `0 < c < ∞`,
+  `P(F ∩ {∃ n, c ≤ ∫⁻ l, ∏ k < n, q l (A (u + k), Y (u + k)) ∂ρ}) ≤ ρ univ / c * P(F)`.
+
+## Implementation notes
+
+* The supermartingale of one likelihood ratio is adapted from
+  `SequentialLearning/LikelihoodRatio.lean` of the formalization in
+  RemyDegenne/Garivier2016Optimal (commit 53ac67e4, directory `ForLMLExplore/`).
+* The inequality for mixtures is adapted from
+  `EValuesResearch/ForLMLExplore/SequentialLearning/BanditMaximal.lean` in
+  `RemyDegenne/evalues_research` at commit `6db2ef6`, where `ρ` is a probability measure and the
+  rounds start at `0`. It is a special case of an inequality for any filtration,
+  `ProbabilityTheory.measure_inter_exists_le_lintegral_prod_le_of_hasCondLaw`, whose densities can
+  depend on the past.
 
 ## References
 
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, arXiv:1602.04589v2.
-* This file is adapted from `SequentialLearning/LikelihoodRatio.lean` of the formalization in
-  RemyDegenne/Garivier2016Optimal (commit 53ac67e4, directory `ForLMLExplore/`).
 -/
 
 public section
@@ -65,71 +78,37 @@ variable {𝓐 𝓨 Ω : Type*} {m𝓐 : MeasurableSpace 𝓐} {m𝓨 : Measurab
 bandit `ν`, if `∫ exp (z a y) dν a(y) ≤ 1` for every arm `a`, then
 `n ↦ exp (∑ k < n, z (A k) (Y k))` is a supermartingale for the filtration of the history and the
 next action. This is the real form of the likelihood ratio of the sequential predictor with the
-densities `exp (z (A k) ·)` with respect to the conditional laws `ν (A k)` of the feedbacks
-(`ProbabilityTheory.isTestSupermartingale_prod_of_hasCondLaw`). -/
+densities `exp (z (A k) ·)` with respect to the conditional laws `ν (A k)` of the feedbacks. -/
 lemma supermartingale_exp_sum_of_lintegral_exp_le_one [IsFiniteMeasure P]
     (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {z : 𝓐 → 𝓨 → ℝ}
     (hz : Measurable (Function.uncurry z))
     (hle : ∀ a, ∫⁻ y, ENNReal.ofReal (exp (z a y)) ∂ν a ≤ 1) :
-    Supermartingale (fun n ω ↦ exp (∑ k ∈ range n, z (A k ω) (Y k ω))) h.filtrationAction P := by
-  have hY (k : ℕ) : Measurable[h.filtrationAction (k + 1)] (Y k) :=
-    h.measurable_feedback_filtrationAction_of_lt k.lt_succ_self
-  have hr (k : ℕ) : Measurable[(h.filtrationAction k).prod m𝓨]
-      (Function.uncurry fun ω y ↦ ENNReal.ofReal (exp (z (A k ω) y))) :=
-    (hz.comp (((h.adapted_action_filtrationAction k).comp measurable_fst).prodMk
-      measurable_snd)).exp.ennreal_ofReal
-  have hκ (k : ℕ) : HasCondLaw (Y k) (fun ω ↦ ν (A k ω)) (h.filtrationAction k) P := by
-    simpa only [Environment.feedbackKernel_bandit] using h.hasCondLaw_feedback k
-  -- the likelihood ratio is a supermartingale in `ℝ≥0∞` under `P`: a test supermartingale for `P`
-  -- normalized to a probability measure
-  have hM : IsENNSupermartingale
-      (fun n ω ↦ ∏ k ∈ range n, ENNReal.ofReal (exp (z (A k ω) (Y k ω)))) h.filtrationAction
-      {P} := by
-    rcases eq_zero_or_neZero P with rfl | hP
-    · refine ⟨fun n ↦ Finset.measurable_prod _ fun k hk ↦ ?_, by simp⟩
-      exact ((hr k).comp_prodMk_of_le (h.filtrationAction.mono k.le_succ) (hY k)).mono
-        (h.filtrationAction.mono (mem_range.1 hk)) le_rfl
-    exact (isTestSupermartingale_prod_of_hasCondLaw (P := (P Set.univ)⁻¹ • P) hY
-      (fun k ↦ ⟨fun g hg ↦ by simp only [lintegral_smul_measure, (hκ k).lintegral_comp g hg]⟩)
-      hr fun k ↦ ae_of_all _ fun ω ↦ hle (A k ω)).toIsENNSupermartingale.of_smul_measure
-      (ENNReal.inv_ne_zero.2 (measure_ne_top P Set.univ))
-      (ENNReal.inv_ne_top.2 (Measure.measure_univ_ne_zero.2 hP.out))
-  convert hM.supermartingale_toReal (Set.mem_singleton P) (by simp) using 1
-  ext n ω
-  rw [← ENNReal.ofReal_exp_sum, ENNReal.toReal_ofReal (exp_pos _).le]
+    Supermartingale (fun n ω ↦ exp (∑ k ∈ range n, z (A k ω) (Y k ω))) h.filtrationAction P :=
+  supermartingale_exp_sum_of_isCondEVar
+    (fun n ↦ hz.comp (h.measurable_action_feedback_filtrationAction_of_lt n.lt_succ_self))
+    fun n ↦ h.isCondEVar_comp_action_feedback_bandit n hz.exp.ennreal_ofReal hle
 
-/-- **Ville's inequality for mixtures of likelihood ratios along a bandit run.** Along a run
-against the stochastic bandit `ν`, let `z l a y` depend measurably on a parameter `l`, with
-`∫ exp (z l a y) dν a(y) ≤ 1` for every `l` and every arm `a`, and let `ρ` be a probability measure
-on the parameters. For every `c > 0`, the probability that the mixture
-`∫ exp (∑ k < n, z l (A k) (Y k)) dρ(l)` ever reaches `c` is at most `1 / c`. -/
-theorem measure_exists_le_integral_exp_sum_le [IsProbabilityMeasure P] {L : Type*}
-    {mL : MeasurableSpace L} {ρ : Measure L} [IsProbabilityMeasure ρ]
-    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {z : L → 𝓐 → 𝓨 → ℝ}
-    (hz : Measurable fun p : L × 𝓐 × 𝓨 ↦ z p.1 p.2.1 p.2.2)
-    (hle : ∀ l a, ∫⁻ y, ENNReal.ofReal (exp (z l a y)) ∂ν a ≤ 1) {c : ℝ} (hc : 0 < c) :
-    P {ω | ∃ n, c ≤ ∫ l, exp (∑ k ∈ range n, z l (A k ω) (Y k ω)) ∂ρ} ≤
-      ENNReal.ofReal (1 / c) := by
-  have hzl : ∀ l, Measurable (Function.uncurry (z l)) := fun l ↦
-    hz.comp (measurable_const.prodMk measurable_id)
-  have hmeas : ∀ n, Measurable[mL.prod (h.filtrationAction n)]
-      (fun p : L × Ω ↦ exp (∑ k ∈ range n, z p.1 (A k p.2) (Y k p.2))) := by
-    intro n
-    refine Measurable.exp (Finset.measurable_sum _ fun k hk ↦ ?_)
-    have hA : Measurable[h.filtrationAction n] (A k) :=
-      (h.adapted_action_filtrationAction k).mono
-        (h.filtrationAction.mono (mem_range.1 hk).le) le_rfl
-    have hY : Measurable[h.filtrationAction n] (Y k) :=
-      h.measurable_feedback_filtrationAction_of_lt (mem_range.1 hk)
-    exact hz.comp (measurable_fst.prodMk ((hA.comp measurable_snd).prodMk
-      (hY.comp measurable_snd)))
-  have hsup : Supermartingale (fun n ω ↦ ∫ l, exp (∑ k ∈ range n, z l (A k ω) (Y k ω)) ∂ρ)
-      h.filtrationAction P :=
-    supermartingale_integral
-      (fun l ↦ supermartingale_exp_sum_of_lintegral_exp_le_one h (hzl l) (hle l))
-      (fun _ _ _ ↦ (exp_pos _).le) hmeas ⟨1, fun l ↦ by simp⟩
-  have := hsup.measure_exists_le_le
-    (fun n ↦ ae_of_all _ fun ω ↦ integral_nonneg fun l ↦ (exp_pos _).le) hc
-  simpa using this
+/-- **Maximal inequality for mixtures of likelihood ratios along a bandit run, given the past.**
+Along a run of any algorithm against the stochastic bandit `Environment.bandit ν`, under a finite
+measure `P`, let `q l (a, y) ≥ 0` depend measurably on a parameter `l`, on the arm and on the
+feedback, and let `ρ` be an s-finite measure on the parameters such that, for every arm `a`,
+`∫⁻ y, q l (a, y) ∂(ν a) ≤ 1` for `ρ`-almost every `l`. Then for every event `F` known when the
+action of round `u` is chosen and every level `0 < c < ∞`,
+`P(F ∩ {∃ n, c ≤ ∫⁻ l, ∏ k < n, q l (A (u + k), Y (u + k)) ∂ρ}) ≤ ρ univ / c * P(F)`. -/
+theorem _root_.Learning.IsAlgEnvSeq.measure_inter_exists_le_lintegral_prod_le_bandit
+    [IsFiniteMeasure P] {L : Type*} {mL : MeasurableSpace L} {ρ : Measure L} [SFinite ρ]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {q : L → 𝓐 × 𝓨 → ℝ≥0∞}
+    (hq : Measurable (Function.uncurry q)) (hq1 : ∀ a, ∀ᵐ l ∂ρ, ∫⁻ y, q l (a, y) ∂(ν a) ≤ 1)
+    {u : ℕ} {F : Set Ω} (hF : MeasurableSet[h.filtrationAction u] F) {c : ℝ≥0∞} (hc0 : c ≠ 0)
+    (hc : c ≠ ∞) :
+    P (F ∩ {ω | ∃ n, c ≤ ∫⁻ l, ∏ k ∈ range n, q l (A (u + k) ω, Y (u + k) ω) ∂ρ}) ≤
+      ρ Set.univ / c * P F := by
+  refine measure_inter_exists_le_lintegral_prod_le_of_hasCondLaw (X := Y)
+    (κ := fun k ω ↦ ν (A k ω)) (q := fun l k ω y ↦ q l (A k ω, y))
+    (fun k _ ↦ h.measurable_feedback_filtrationAction_of_lt k.lt_succ_self) (fun k _ ↦ ?_)
+    (fun k _ ↦ h.hasCondLaw_feedback_bandit k)
+    (fun k _ ↦ ae_of_all _ fun ω ↦ hq1 (A k ω)) hF hc0 hc
+  exact hq.comp (measurable_fst.prodMk (((h.adapted_action_filtrationAction k).comp
+    (measurable_fst.comp measurable_snd)).prodMk (measurable_snd.comp measurable_snd)))
 
 end LMLExplore

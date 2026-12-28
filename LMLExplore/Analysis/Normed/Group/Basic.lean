@@ -13,12 +13,14 @@ import Mathlib.Analysis.Normed.Group.Real
 # Norm bounds in seminormed groups
 
 Bounds on the norm of a finite sum in a seminormed group whose terms have norm at most `L` (with
-its special case for real numbers in `[-1, 1]`), and
+its special case for real numbers in `[-1, 1]`), on the sum of the squared norms of such terms, and
 the affine bound satisfied by a point that is a `β`-contraction of another towards a center.
 
 ## Main statements
 
 * `norm_sum_le_card_mul`: a sum over `s` of terms of norm at most `L` has norm at most `#s * L`.
+* `sum_norm_sq_le_card_mul`: the squared norms of terms of norm at most `L` indexed by `s` sum to at
+  most `#s * L ^ 2`.
 * `abs_sum_le_of_abs_le_one`: real numbers in `[-1, 1]` indexed by `s < t` sum to at most `t` in
   absolute value.
 * `norm_sum_Icc_sub_le`: the sum `∑ t - τ ≤ s ≤ t, f s` of the last `τ + 1` terms of a sequence
@@ -34,6 +36,12 @@ open Finset
 namespace LMLExplore
 
 variable {ι E : Type*} [SeminormedAddCommGroup E]
+
+/-- The squared norms of terms of norm at most `L` indexed by `s` sum to at most `#s * L ^ 2`. -/
+theorem sum_norm_sq_le_card_mul (s : Finset ι) {f : ι → E} {L : ℝ} (h : ∀ i ∈ s, ‖f i‖ ≤ L) :
+    ∑ i ∈ s, ‖f i‖ ^ 2 ≤ #s * L ^ 2 := by
+  simpa using sum_le_card_nsmul s _ (L ^ 2) fun i hi ↦
+    pow_le_pow_left₀ (norm_nonneg _) (h i hi) 2
 
 /-- A sum over `s` of terms of norm at most `L` has norm at most `#s * L`. -/
 theorem norm_sum_le_card_mul (s : Finset ι) {f : ι → E} {L : ℝ} (h : ∀ i ∈ s, ‖f i‖ ≤ L) :

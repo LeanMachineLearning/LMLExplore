@@ -46,6 +46,11 @@ The unstructured case, `H(μ) ≤ T*(μ) ≤ 2 H(μ)` for Gaussian arms with a c
 `LMLExplore.Identification.le_charTime_baiTask_gaussianBandit` and
 `LMLExplore.Identification.charTime_baiTask_gaussianBandit_le`.
 
+## Main definitions
+
+* `LMLExplore.Identification.transductiveComplexity φ z θ i`: the complexity
+  `H_LB(θ) = inf_w max_{j ≠ i} ‖y_j‖²_{V_w⁻¹} / Δ_j²` for the best answer `i` of `θ`.
+
 ## Main statements
 
 In the namespace `LMLExplore.Identification`, for finitely many distinct answers and the best
@@ -58,6 +63,9 @@ answer `i` of `θ`:
   `T*(θ) = inf_{w ∈ Δ_K} max_{j ≠ i} ‖y_j‖²_{V_w⁻¹} / (Δ_j² / 2)`, and
   `charTime_transductiveTask_gaussianReal_const`: `T*(θ) = 2 σ² H_LB(θ)` for a common variance
   `σ²` [SLM14, (6)].
+* `transductiveComplexity_eq_iInf_stdSimplex`: `H_LB(θ)` as an infimum over the designs on the arms.
+* `transductiveComplexity_ne_top_iff`: `H_LB(θ)` is finite iff the directions `y_j` lie in the span
+  of the features.
 * `charTime_transductiveTask_gaussianReal_le_iSup_div`,
   `charTime_transductiveTask_gaussianReal_le_iInf_iSup_div`: the upper bounds by any allocation and
   by the value of the XY-allocation.
@@ -78,7 +86,7 @@ answer `i` of `θ`:
 
 public section
 
-open MeasureTheory ProbabilityTheory Module InnerProductSpace
+open MeasureTheory ProbabilityTheory Module InnerProductSpace Convexity
 
 open scoped InnerProductSpace ENNReal NNReal
 
@@ -89,6 +97,62 @@ variable {α ι E : Type*} [Fintype α] {mα : MeasurableSpace α} [NormedAddCom
   {φ : α → E} {v : α → ℝ≥0} {w : α → ℝ} {θ : E} {i : ι}
 
 /-! ### The characteristic time -/
+
+/-- The **complexity of transductive identification** [FJJR19, Theorem 1; SLM14, (6)],
+`H_LB(θ) = inf_{w ∈ Δ_K} max_{j ≠ i} ‖z i - z j‖²_{V_w⁻¹} / ⟪z i - z j, θ⟫²` for the design operator
+`V_w = ∑ a, w a • φ a ⊗ φ a`, where `i` is the best answer of `θ`. For Gaussian observations with
+a common variance `σ²`, the characteristic time is `2 σ² H_LB(θ)`
+(`charTime_transductiveTask_gaussianReal_const`). -/
+noncomputable def transductiveComplexity (φ : α → E) (z : ι → E) (θ : E) (i : ι) : ℝ≥0∞ :=
+  ⨅ w ∈ simplex α, ⨆ j : {j // j ≠ i},
+    invNormSq (∑ a, w a • rankOne ℝ (φ a) (φ a) : E →L[ℝ] E) (z i - z j) /
+      ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2)
+
+omit mα in
+lemma transductiveComplexity_def (φ : α → E) (z : ι → E) (θ : E) (i : ι) :
+    transductiveComplexity φ z θ i = ⨅ w ∈ simplex α, ⨆ j : {j // j ≠ i},
+      invNormSq (∑ a, w a • rankOne ℝ (φ a) (φ a) : E →L[ℝ] E) (z i - z j) /
+        ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2) := (rfl)
+
+omit mα in
+/-- The complexity of transductive identification as an infimum over the designs `w` on the arms:
+`H_LB(θ) = inf_w max_{j ≠ i} ‖z i - z j‖²_{V(w)⁻¹} / ⟪z i - z j, θ⟫²` for the design operator `V(w)`
+of the image design `w.map φ`. -/
+lemma transductiveComplexity_eq_iInf_stdSimplex (φ : α → E) (z : ι → E) (θ : E) (i : ι) :
+    transductiveComplexity φ z θ i = ⨅ w : StdSimplex ℝ α, ⨆ j : {j // j ≠ i},
+      invNormSq (designOperator (w.map φ) : E →ₗ[ℝ] E) (z i - z j) /
+        ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2) := by
+  simp only [transductiveComplexity_def, simplex_eq_range_weights, iInf_range, designOperator_map]
+
+omit mα in
+/-- For finitely many answers and a unique best answer `i` of `θ`, the complexity of transductive
+identification is finite iff the directions `z i - z j` lie in the span of the features. -/
+lemma transductiveComplexity_ne_top_iff [Finite ι] [Nonempty α] [FiniteDimensional ℝ E]
+    (hi : ∀ j ≠ i, ⟪z j, θ⟫_ℝ < ⟪z i, θ⟫_ℝ) :
+    transductiveComplexity φ z θ i ≠ ∞ ↔
+      ∀ j, z i - z j ∈ Submodule.span ℝ (Set.range φ) := by
+  have hpos (j : {j // j ≠ i}) : ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2) ≠ 0 := by
+    have : 0 < ⟪z i - z j, θ⟫_ℝ := by rw [inner_sub_left, sub_pos]; exact hi j j.property
+    simp [this.ne']
+  simp only [transductiveComplexity_eq_iInf_stdSimplex, ne_eq, iInf_eq_top, not_forall]
+  refine ⟨fun ⟨w, hw⟩ j ↦ ?_, fun h ↦ ?_⟩
+  · rcases eq_or_ne j i with rfl | hj
+    · simp
+    have hj' := ne_top_of_le_ne_top hw (le_iSup (fun j : {j // j ≠ i} ↦
+      invNormSq (designOperator (w.map φ) : E →ₗ[ℝ] E) (z i - z j) /
+        ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2)) ⟨j, hj⟩)
+    have hrange : z i - z j ∈ LinearMap.range (designOperator (w.map φ) : E →ₗ[ℝ] E) := by
+      by_contra hn
+      rw [(invNormSq_eq_top_iff (isPositive_designOperator _).toLinearMap).2 hn] at hj'
+      exact hj' (ENNReal.top_div_of_ne_top ENNReal.ofReal_ne_top)
+    rw [range_designOperator] at hrange
+    exact Submodule.span_mono (w.support_weights_map_subset_range φ) hrange
+  · obtain ⟨w, hw⟩ := exists_gValue_map_ne_top φ (Set.finite_range fun j ↦ z i - z j)
+      (Set.range_subset_iff.2 h)
+    rw [gValue_eq_iSup_invNormSq] at hw
+    refine ⟨w, iSup_ne_top fun j ↦ ENNReal.div_ne_top ?_ (hpos j)⟩
+    exact ne_top_of_le_ne_top hw (le_iSup₂ (f := fun a _ ↦
+      invNormSq (designOperator (w.map φ) : E →ₗ[ℝ] E) a) (z i - z j) ⟨j, rfl⟩)
 
 /-- **The cost of the alternatives in transductive identification with Gaussian observations**
 [FJJR19, Theorem 1]. For finitely many distinct answers, Gaussian observations `𝒩(⟪φ a, θ⟫, v a)`
@@ -150,16 +214,14 @@ theorem charTime_transductiveTask_gaussianReal [Finite ι] (hz : Function.Inject
 /-- **The characteristic time of transductive identification with a common variance**
 [FJJR19, Theorem 1; SLM14, (6)]. For finitely many distinct answers, Gaussian observations
 `𝒩(⟪φ a, θ⟫, σ²)` with `σ² ≠ 0` and a model `θ` with unique best answer `i`,
-`T*(θ) = 2 σ² H_LB(θ)` with
-`H_LB(θ) = inf_{w ∈ Δ_K} max_{j ≠ i} ‖z i - z j‖²_{V_w⁻¹} / ⟪z i - z j, θ⟫²`, for the design
-operator `V_w = ∑ a, w a • φ a ⊗ φ a`. -/
+`T*(θ) = 2 σ² H_LB(θ)`, with `H_LB(θ)` the complexity `transductiveComplexity φ z θ i`. -/
 theorem charTime_transductiveTask_gaussianReal_const [Finite ι] (hz : Function.Injective z)
     {σ2 : ℝ≥0} (hσ2 : σ2 ≠ 0) (hν : ∀ θ a, ν θ a = gaussianReal ⟪φ a, θ⟫_ℝ σ2)
     (hi : ∀ j ≠ i, ⟪z j, θ⟫_ℝ < ⟪z i, θ⟫_ℝ) :
-    (transductiveTask ν z).charTime θ = ENNReal.ofReal (2 * σ2) * ⨅ w ∈ simplex α,
-      ⨆ j : {j // j ≠ i}, invNormSq (∑ a, w a • rankOne ℝ (φ a) (φ a) : E →L[ℝ] E) (z i - z j) /
-        ENNReal.ofReal (⟪z i - z j, θ⟫_ℝ ^ 2) := by
+    (transductiveTask ν z).charTime θ =
+      ENNReal.ofReal (2 * σ2) * transductiveComplexity φ z θ i := by
   rw [charTime_transductiveTask_gaussianReal (v := fun _ ↦ σ2) hz (fun _ ↦ hσ2) hν hi,
+    transductiveComplexity_def,
     ENNReal.mul_iInf_of_ne (by simp [hσ2]) ENNReal.ofReal_ne_top]
   refine iInf_congr fun w ↦ ?_
   rw [ENNReal.mul_iInf_of_ne (by simp [hσ2]) ENNReal.ofReal_ne_top]

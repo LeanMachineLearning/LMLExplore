@@ -6,8 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EffectiveSet.Dominated
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.MeasureTheory.Measure.SigmaConvex
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Mathlib.MeasureTheory.Integral.Indicator
 import Mathlib.Topology.Instances.EReal.Lemmas
@@ -328,8 +330,8 @@ private lemma le_of_forall_le_add_mixtureCost {x v : EReal} (hv : 0 ≤ v) (hvx 
   have hη2 : (0 : ℝ≥0∞) < η / 2 := ENNReal.half_pos (by exact_mod_cast hη.ne')
   -- choose `ε` with `log ((1 - ε) ^ 2)⁻¹ < η / 2`
   have h_cont : Continuous fun ε : ℝ≥0∞ ↦ (ENNReal.log ((1 - ε) ^ 2)⁻¹).toENNReal :=
-    EReal.continuous_toENNReal.comp (ENNReal.continuous_log.comp (continuous_inv.comp
-      ((ENNReal.continuous_pow 2).comp (ENNReal.continuous_sub_left ENNReal.one_ne_top))))
+    ENNReal.continuous_toENNReal_log_inv.comp
+      ((ENNReal.continuous_pow 2).comp (ENNReal.continuous_sub_left ENNReal.one_ne_top))
   have h_tendsto : Tendsto (fun ε : ℝ≥0∞ ↦ (ENNReal.log ((1 - ε) ^ 2)⁻¹).toENNReal) (𝓝[>] 0)
       (𝓝 0) := by
     simpa using (h_cont.tendsto 0).mono_left nhdsWithin_le_nhds

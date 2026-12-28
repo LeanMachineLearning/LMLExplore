@@ -10,7 +10,7 @@ public import TauCeti.Probability.Distributions.Hypoexponential.Basic
 public import LMLExplore.Probability.Kernel.SegmentUniform
 public import TauCeti.Probability.Distributions.Uniform.Basic
 import LMLExplore.Probability.Distributions.Gamma
-import LMLExplore.Probability.Distributions.Uniform
+import LMLExplore.Probability.Distributions.Uniform.Basic
 import TauCeti.MeasureTheory.Measure.Mixture.Basic
 import TauCeti.Probability.Distributions.Beta.Uniform
 import TauCeti.Probability.Distributions.Gamma.Beta

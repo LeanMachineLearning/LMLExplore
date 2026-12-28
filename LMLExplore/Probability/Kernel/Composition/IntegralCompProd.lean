@@ -15,7 +15,8 @@ import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 Complements to Mathlib's `Mathlib.Probability.Kernel.Composition.IntegralCompProd`. If `g` is
 integrable for the composition-product `μ ⊗ₘ κ`, then `a ↦ ∫ g (a, b) dκ_a(b)` is integrable for
 `μ`. For a Markov kernel `κ`, the integral against `μ` of `f a - ∫ g (a, b) dκ_a(b)` is the
-integral of `f p.1 - g p` against `μ ⊗ₘ κ`.
+integral of `f p.1 - g p` against `μ ⊗ₘ κ`. The mass of a set under `μ ⊗ₘ κ` is the iterated
+integral of its indicator.
 
 ## Main statements
 
@@ -23,6 +24,8 @@ integral of `f p.1 - g p` against `μ ⊗ₘ κ`.
   `a ↦ ∫ g (a, b) dκ_a(b)` is integrable for `μ`.
 * `MeasureTheory.Measure.integral_sub_integral_eq_integral_compProd`:
   `∫ (f a - ∫ g (a, b) dκ_a(b)) dμ(a) = ∫ (f p.1 - g p) d(μ ⊗ₘ κ)(p)`.
+* `MeasureTheory.Measure.integral_integral_indicator_one`: the mass of a measurable set under
+  `μ ⊗ₘ κ` as an iterated integral, for a finite measure `μ` and a finite kernel `κ`.
 -/
 
 public section
@@ -55,6 +58,14 @@ lemma integral_sub_integral_eq_integral_compProd [CompleteSpace E] [SFinite μ] 
   refine integral_congr_ae ?_
   filter_upwards [((integrable_compProd_iff hg.1).1 hg).1] with a ha
   rw [integral_const_sub _ ha]
+
+/-- The mass of a measurable set under the composition-product of a finite measure and a finite
+kernel is the iterated integral of its indicator. -/
+lemma integral_integral_indicator_one [IsFiniteMeasure μ] [IsFiniteKernel κ] {s : Set (α × β)}
+    (hs : MeasurableSet s) :
+    ∫ a, ∫ b, s.indicator (1 : α × β → ℝ) (a, b) ∂κ a ∂μ = (μ ⊗ₘ κ).real s := by
+  rw [← integral_indicator_one hs,
+    integral_compProd (f := s.indicator 1) ((integrable_const 1).indicator hs)]
 
 end Measure
 

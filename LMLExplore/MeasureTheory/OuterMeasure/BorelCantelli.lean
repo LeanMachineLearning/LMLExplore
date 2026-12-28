@@ -21,6 +21,8 @@ hold together on good events.
   is `∑' i, μ (s i ∪ t i)`.
 * `MeasureTheory.tsum_measure_compl_inter_ne_top`: if `∑' i, μ (s i)ᶜ` and `∑' i, μ (t i)ᶜ` are
   finite, so is `∑' i, μ (s i ∩ t i)ᶜ`.
+  `MeasureTheory.tsum_measure_compl_inter_ne_top_of_mem_ae` is the case of a constant set `t` that
+  contains almost every point.
 -/
 
 public section
@@ -44,5 +46,11 @@ so do the complements of the intersections `s i ∩ t i`. -/
 theorem tsum_measure_compl_inter_ne_top (hs : ∑' i, μ (s i)ᶜ ≠ ∞) (ht : ∑' i, μ (t i)ᶜ ≠ ∞) :
     ∑' i, μ (s i ∩ t i)ᶜ ≠ ∞ := by
   simpa only [Set.compl_inter] using tsum_measure_union_ne_top hs ht
+
+/-- If `∑' i, μ (s i)ᶜ` is finite and `t` contains almost every point, then `∑' i, μ (s i ∩ t)ᶜ` is
+finite. -/
+theorem tsum_measure_compl_inter_ne_top_of_mem_ae {t : Set α} (hs : ∑' i, μ (s i)ᶜ ≠ ∞)
+    (ht : t ∈ ae μ) : ∑' i, μ (s i ∩ t)ᶜ ≠ ∞ :=
+  tsum_measure_compl_inter_ne_top hs (by simp [mem_ae_iff.1 ht])
 
 end MeasureTheory

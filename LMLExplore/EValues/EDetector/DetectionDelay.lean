@@ -92,7 +92,7 @@ theorem lordenDelay_hittingAfter_calibrateDetector_le_mul_lintegral {β : Type*}
   calc ENat.toENNReal T - k
   _ = ENat.toENNReal (T - k) := by rw [ENat.toENNReal_sub, ENat.toENNReal_coe]
   _ ≤ m i * ENat.toENNReal (hittingAfter U s 0 y) := by
-    refine toENNReal_le_mul_toENNReal_hittingAfter hm fun q hq ↦ ?_
+    refine toENNReal_le_mul_toENNReal_hittingAfter hm fun q _ hq ↦ ?_
     obtain ⟨hq0, hcq⟩ := hU q y hq
     have hT : T - (k : ℕ∞) ≤ (q * m i : ℕ) := tsub_le_iff_left.2 (by
       exact_mod_cast hittingAfter_calibrateDetector_appendSeq_le hm hq0 x hcq)

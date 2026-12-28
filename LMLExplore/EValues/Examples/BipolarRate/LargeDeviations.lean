@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.LargeDeviations
 public import LMLExplore.EValues.Examples.BipolarRate.Circle
 import LMLExplore.EValues.Examples.BipolarRate.Envelope
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 
 /-!
 # The coset null: the upper probability of every basic neighbourhood tends to one
@@ -75,8 +76,9 @@ tendsto_nbhdUpperProb_coset_mixtures_atTop_nhds_one (hε : ε ≤ 1) {k : ℕ}
       volume g δ) atTop (𝓝 1) := by
   obtain ⟨P, hP, hPg⟩ := exists_coset_mixture_forall_abs_integral_sub_le hε hg hgb (half_pos hδ)
   have := isProbabilityMeasure_of_mem_coset_mixtures hε hP
+  choose C hC using hgb
   exact tendsto_nbhdUpperProb_atTop_nhds_one
-    (fun _ hP' ↦ (isProbabilityMeasure_of_mem_coset_mixtures hε hP').measure_univ.le) hP hg hgb
-    (half_lt_self hδ) hPg
+    (fun _ hP' ↦ (isProbabilityMeasure_of_mem_coset_mixtures hε hP').measure_univ.le) hP hg
+    (fun i ↦ LMLExplore.integrable_of_abs_le (hg i) (hC i) P) (half_lt_self hδ) hPg
 
 end ProbabilityTheory

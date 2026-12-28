@@ -399,9 +399,8 @@ theorem isIEMerging_of_lintegral_pi_le_one (hF : Measurable F)
     a • μ i + (1 - a) • Measure.dirac ((1 - a * ∫⁻ x, x ∂μ i) / (1 - a))
   have hle (i : ι) : a • μ i ≤ ν i := Measure.le_add_right le_rfl
   have (i : ι) : IsProbabilityMeasure (ν i) := ⟨by simp [ν, add_tsub_cancel_of_le ha.le]⟩
-  have (i : ι) : IsFiniteMeasure (a • μ i) := isFiniteMeasure_of_le (ν i) (hle i)
   calc a ^ Fintype.card ι * ∫⁻ e, F e ∂Measure.pi μ = ∫⁻ e, F e ∂Measure.pi fun i ↦ a • μ i := by
-        rw [Measure.pi_smul (fun _ ↦ a) μ, lintegral_smul_measure, Finset.prod_const,
+        rw [Measure.pi_smul (fun _ ↦ ha.ne_top) μ, lintegral_smul_measure, Finset.prod_const,
           Finset.card_univ, smul_eq_mul]
     _ ≤ ∫⁻ e, F e ∂Measure.pi ν := lintegral_mono' (Measure.pi_mono hle) le_rfl
     _ ≤ 1 := h ν fun i ↦ by

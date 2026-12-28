@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
+public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import Mathlib.Order.Filter.AtTopBot.Defs
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import Mathlib.Analysis.Asymptotics.LinearGrowth
@@ -14,6 +15,7 @@ import Mathlib.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.EReal.Inv
+import LMLExplore.Order.Filter.ENNReal
 import Statlib.ForMathlib.EReal
 
 /-!
@@ -27,6 +29,9 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.log_prod`: the logarithm of a finite product is the sum of the logarithms, with no
   hypothesis on the factors.
 * `ENNReal.log_le_log_add_of_div_le`: if `x / y ≤ exp c`, then `log x ≤ log y + c`.
+* `ENNReal.log_eq_toENNReal_log_div_add`: `log x = (log (x / y))⁺ + log y` for `x ≥ y` with
+  `y ≠ 0`, and `ENNReal.toENNReal_log_div_le_add`: the triangle inequality
+  `(log (x / z))⁺ ≤ (log (y / z))⁺ + (log (x / y))⁺`.
 * `ENNReal.le_neg_log_div_of_le_ofReal_exp`: for `0 < n`, if `x ≤ exp (-(n r))`, then
   `r ≤ -(log x) / n`.
 * `ENNReal.neg_log_div_le_of_ofReal_exp_le`: for `0 < n`, if `exp (-(n r)) ≤ x`, then
@@ -39,6 +44,7 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.toENNReal_log_pow`: the positive part of `log (x ^ n)` is `n` times that of `log x`.
 * `ENNReal.mul_log_add_mul_log_le_log`: the concavity of the logarithm on `ℝ≥0∞`,
   `s log x + t log y ≤ log (s x + t y)` for weights `s, t : ℝ≥0` of sum `1`.
+* `ENNReal.log_mul_le_two_mul_log`: `log (x y) ≤ 2 log ((x + y) / 2)`.
 * `ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log`: the inequality [LRR25, (4.5)] for
   positive finite `a` and `b`, with `m = (a + b) / 2`,
   `min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`.
@@ -48,10 +54,18 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.ofReal_add_sum_add_one_le_sum_add_div_prod`: the pathwise form
   `c + ∑ i, (log (x i))⁻ + 1 ≤ ∑ i, (log (x i))⁺ + exp c / ∏ i, x i` of `t + 1 ≤ exp t`, for
   `c ≥ 0`.
+* `ENNReal.continuous_toENNReal_log_inv`, `ENNReal.antitone_toENNReal_log_inv`: the positive part
+  `(log (1/x))⁺`, in `ℝ≥0∞`, is a continuous and antitone function of `x : ℝ≥0∞`;
+  `ENNReal.toENNReal_log_inv_mul`: `log (1/(x y)) = log (1/x) + log (1/y)` for `x, y ≤ 1`.
+* `ENNReal.mul_toENNReal_log_inv`: `x (log (1/x))⁺` is the positive part of `negMulLog x`, and
+  `ENNReal.continuous_mul_toENNReal_log_inv`: it is a continuous function of `x : ℝ≥0∞`.
 * `ENNReal.tendsto_toReal_log_inv_nhdsGT_zero`: the level `log (1/α)` tends to `∞` as `α → 0`.
+* `ENNReal.tendsto_toENNReal_log_inv_nhdsGT_zero`: the same for the level in `ℝ≥0∞`.
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
   finite, has `limsup_{α → 0} f α / log (1/α) ≤ r`. This is the form of the bounds on the expected
   number of observations of a sequential test of level `α`.
+* `ENNReal.le_liminf_div_toENNReal_log_inv`: a function that is at least `log (1/α) * r` for small
+  `α` has `r ≤ liminf_{α → 0} f α / log (1/α)`.
 * `ENNReal.tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log`: a function that is eventually
   at most `A + B log x` is `o(x)` as `x → ∞`.
 * `ENNReal.tendsto_nhds_top_of_liminf_log_div_pos`: a sequence with
@@ -72,6 +86,10 @@ import Statlib.ForMathlib.EReal
 `tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log` is adapted from
 `tendsto_div_of_le_add_mul_log` in `Ramdas2026Complete/Ram2026/Theorem4_6.lean` of the paper project
 `RemyDegenne/Ramdas2026Complete` (commit `8021b21f454e6fbeca5799b3fe91e6641be177b9`).
+`antitone_toENNReal_log_inv` and `toENNReal_log_inv_mul` are adapted from
+`toENNReal_log_inv_anti` and `toENNReal_log_inv_mul` in
+`EValuesResearch/ForLMLExplore/InformationTheory/ShannonEntropy.lean` (commit `6db2ef6`) of the
+paper project `RemyDegenne/evalues_research`.
 
 ## References
 
@@ -120,6 +138,30 @@ lemma log_le_log_add_of_div_le {x y : ℝ≥0∞} {c : ℝ}
   calc log x ≤ log (ENNReal.ofReal (Real.exp c) * y) := log_le_log hle
   _ = log y + c := by
     rw [log_mul_add, log_ofReal_exp, add_comm]
+
+/-- For `x ≥ y` with `y ≠ 0`, `log x` is the sum of the positive part of `log (x / y)` and of
+`log y`. For `y = ∞`, both sides are `⊤`. -/
+lemma log_eq_toENNReal_log_div_add {x y : ℝ≥0∞} (h0 : y ≠ 0) (h : y ≤ x) :
+    log x = ((log (x / y)).toENNReal : EReal) + log y := by
+  rcases eq_or_ne y ∞ with rfl | htop
+  · simp [top_le_iff.1 h]
+  rw [EReal.coe_toENNReal (zero_le_log_iff.2 ((ENNReal.le_div_iff_mul_le (.inl h0) (.inl htop)).2
+    (by rwa [one_mul]))), ← log_mul_add, ENNReal.div_mul_cancel h0 htop]
+
+/-- The triangle inequality for the positive parts of the logarithms of ratios. -/
+lemma toENNReal_log_div_le_add (x y z : ℝ≥0∞) :
+    (log (x / z)).toENNReal ≤ (log (y / z)).toENNReal + (log (x / y)).toENNReal := by
+  rcases eq_or_ne y 0 with rfl | hy0
+  · rcases eq_or_ne x 0 with rfl | hx0
+    · simp
+    · simp [ENNReal.div_zero hx0]
+  rcases eq_or_ne y ∞ with rfl | hy
+  · rcases eq_or_ne z ∞ with rfl | hz
+    · simp
+    · simp [ENNReal.top_div_of_ne_top hz]
+  calc (log (x / z)).toENNReal = (log (y / z) + log (x / y)).toENNReal := by
+        rw [← log_mul_add, mul_comm, ENNReal.div_mul_div_cancel hy0 hy]
+  _ ≤ _ := EReal.toENNReal_add_le
 
 /-- For `0 < n`, an `x` at most `exp (-(n r))` has `r ≤ -(log x) / n`. -/
 lemma le_neg_log_div_of_le_ofReal_exp {x : ℝ≥0∞} {n : ℕ} {r : ℝ} (hn : 0 < n)
@@ -191,6 +233,18 @@ lemma mul_log_add_mul_log_le_log {s t : ℝ≥0} (hst : s + t = 1) (x y : ℝ≥
     ((s : ℝ) : EReal) * log x + ((t : ℝ) : EReal) * log y ≤ log (s * x + t * y) := by
   rw [← log_rpow, ← log_rpow, ← log_mul_add]
   exact log_monotone (geom_mean_le_arith_mean2_weighted s t x y hst)
+
+/-- The logarithm of a product is at most twice the logarithm of the mean of the factors:
+`log (x y) ≤ 2 log ((x + y) / 2)`. -/
+lemma log_mul_le_two_mul_log (x y : ℝ≥0∞) :
+    log (x * y) ≤ ((2 : ℝ) : EReal) * log (2⁻¹ * x + 2⁻¹ * y) := by
+  have h : (x * y) ^ (2⁻¹ : ℝ) ≤ 2⁻¹ * x + 2⁻¹ * y := by
+    rw [mul_rpow_of_nonneg _ _ (by norm_num)]
+    simpa using geom_mean_le_arith_mean2_weighted 2⁻¹ 2⁻¹ x y (by norm_num)
+  calc log (x * y) = ((2 : ℝ) : EReal) * log ((x * y) ^ (2⁻¹ : ℝ)) := by
+        rw [← log_rpow, ← rpow_mul]
+        norm_num
+    _ ≤ _ := mul_le_mul_of_nonneg_left (log_monotone h) (by exact_mod_cast zero_le_two)
 
 /-- **The inequality [LRR25, (4.5)]** for positive finite `a` and `b` in `ℝ≥0∞`: with
 `m = (a + b) / 2`, `min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`, the
@@ -271,6 +325,53 @@ lemma ofReal_add_sum_add_one_le_sum_add_div_prod {ι : Type*} {s : Finset ι} {x
   rw [hL] at this ⊢
   linarith
 
+/-- The positive part `(log (1/x))⁺` is a continuous function of `x : ℝ≥0∞`. -/
+lemma continuous_toENNReal_log_inv : Continuous fun x : ℝ≥0∞ ↦ (log x⁻¹).toENNReal :=
+  EReal.continuous_toENNReal.comp (continuous_log.comp continuous_inv)
+
+/-- The positive part `(log (1/x))⁺` is an antitone function of `x : ℝ≥0∞`. -/
+lemma antitone_toENNReal_log_inv : Antitone fun x : ℝ≥0∞ ↦ (log x⁻¹).toENNReal :=
+  fun _ _ h ↦ EReal.toENNReal_le_toENNReal (log_le_log (ENNReal.inv_le_inv.2 h))
+
+/-- For `x ≠ 0`, `(log (1/x))⁺` is the positive part of the real number `-log x`. -/
+lemma toENNReal_log_inv_of_ne_zero {x : ℝ≥0∞} (hx : x ≠ 0) :
+    (log x⁻¹).toENNReal = ENNReal.ofReal (-Real.log x.toReal) := by
+  rcases eq_or_ne x ∞ with rfl | hx'
+  · simp
+  · rw [log_inv, log_pos_real hx hx', ← EReal.coe_neg, EReal.real_coe_toENNReal]
+
+/-- For `x, y ≤ 1`, `log (1/(x y)) = log (1/x) + log (1/y)` in `ℝ≥0∞`, with both sides `∞` when
+`x` or `y` is `0`. -/
+lemma toENNReal_log_inv_mul {x y : ℝ≥0∞} (hx : x ≤ 1) (hy : y ≤ 1) :
+    (log (x * y)⁻¹).toENNReal = (log x⁻¹).toENNReal + (log y⁻¹).toENNReal := by
+  rw [ENNReal.mul_inv (.inr (ne_top_of_le_ne_top one_ne_top hy))
+    (.inl (ne_top_of_le_ne_top one_ne_top hx)), log_mul_add, EReal.toENNReal_add] <;>
+  simpa
+
+/-- `x (log (1/x))⁺` is the positive part of `negMulLog x`, for every `x : ℝ≥0∞`: both vanish at
+`0` and at `∞`. -/
+lemma mul_toENNReal_log_inv (x : ℝ≥0∞) :
+    x * (log x⁻¹).toENNReal = ENNReal.ofReal (Real.negMulLog x.toReal) := by
+  rcases eq_or_ne x 0 with rfl | hx
+  · simp
+  rcases eq_or_ne x ∞ with rfl | hx'
+  · simp
+  rw [toENNReal_log_inv_of_ne_zero hx, Real.negMulLog, neg_mul_comm,
+    ofReal_mul toReal_nonneg, ofReal_toReal hx']
+
+/-- `x (log (1/x))⁺` is a continuous function of `x : ℝ≥0∞`. -/
+lemma continuous_mul_toENNReal_log_inv :
+    Continuous fun x : ℝ≥0∞ ↦ x * (log x⁻¹).toENNReal := by
+  refine continuous_iff_continuousAt.2 fun x ↦ ?_
+  rcases eq_or_ne x ∞ with rfl | hx
+  · -- the function vanishes on `[1, ∞]`
+    refine continuousAt_const.congr (f := fun _ ↦ 0) ?_
+    filter_upwards [lt_mem_nhds one_lt_top] with y hy
+    simp [EReal.toENNReal_of_nonpos, hy.le]
+  · simp_rw [mul_toENNReal_log_inv]
+    exact (continuous_ofReal.comp Real.continuous_negMulLog).continuousAt.comp
+      (tendsto_toReal hx)
+
 /-- The level `log (1/α)`, in `ℝ`, tends to `∞` as `α` tends to `0` from above. -/
 lemma tendsto_toReal_log_inv_nhdsGT_zero :
     Tendsto (fun α : ℝ≥0∞ ↦ (log α⁻¹).toReal) (𝓝[>] 0) atTop := by
@@ -286,32 +387,31 @@ lemma tendsto_toReal_log_inv_nhdsGT_zero :
     (ne_bot_of_le_ne_bot (EReal.coe_ne_bot M) hle)]
   exact hle
 
+/-- The level `log (1/α)`, in `ℝ≥0∞`, tends to `∞` as `α` tends to `0` from above. -/
+lemma tendsto_toENNReal_log_inv_nhdsGT_zero :
+    Tendsto (fun α : ℝ≥0∞ ↦ (log α⁻¹).toENNReal) (𝓝[>] 0) (𝓝 ∞) := by
+  simpa using (continuous_toENNReal_log_inv.tendsto 0).mono_left nhdsWithin_le_nhds
+
 /-- A function bounded by `K + log (1/α) * r` on `(0, 1)`, with `K` finite, has
 `limsup_{α → 0} f α / log (1/α) ≤ r`: the constant `K` is negligible against the level
 `log (1/α)`, which tends to `∞`. -/
 lemma limsup_div_toENNReal_log_inv_le {f : ℝ≥0∞ → ℝ≥0∞} {K r : ℝ≥0∞} (hK : K ≠ ∞)
     (hf : ∀ α, 0 < α → α < 1 → f α ≤ K + (log α⁻¹).toENNReal * r) :
-    limsup (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) ≤ r := by
-  set B : ℝ≥0∞ → ℝ≥0∞ := fun α ↦ (log α⁻¹).toENNReal
-  have hB : Tendsto B (𝓝[>] 0) (𝓝 ⊤) := by
-    have h : Continuous B :=
-      EReal.continuous_toENNReal.comp (continuous_log.comp continuous_inv)
-    simpa [B] using (h.tendsto 0).mono_left nhdsWithin_le_nhds
-  have hlim : Tendsto (fun α ↦ K / B α + r) (𝓝[>] 0) (𝓝 r) := by
-    have h := (ENNReal.Tendsto.const_mul (tendsto_inv_iff.2 hB) (.inr hK)).add_const r
-    simpa [div_eq_mul_inv] using h
-  have hbound : ∀ᶠ α in 𝓝[>] (0 : ℝ≥0∞), f α / B α ≤ K / B α + r := by
-    filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with α ⟨hα0, hα1⟩
-    have hB0 : B α ≠ 0 :=
-      EReal.toENNReal_ne_zero_iff.2 (zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))
-    have hBtop : B α ≠ ⊤ := by simpa [B] using hα0.ne'
-    calc f α / B α
-    _ ≤ (K + B α * r) / B α := by gcongr; exact hf α hα0 hα1
-    _ = K / B α + r := by
-      rw [ENNReal.add_div, mul_comm, ENNReal.mul_div_cancel_right hB0 hBtop]
-  calc limsup (fun α ↦ f α / B α) (𝓝[>] 0)
-  _ ≤ limsup (fun α ↦ K / B α + r) (𝓝[>] 0) := limsup_le_limsup hbound
-  _ = r := hlim.limsup_eq
+    limsup (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) ≤ r :=
+  limsup_div_le_of_eventually_le_add_mul tendsto_toENNReal_log_inv_nhdsGT_zero hK (by
+    filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with α ⟨hα0, hα1⟩ using hf α hα0 hα1)
+
+/-- A function that is at least `log (1/α) * r` for all small `α > 0` has
+`r ≤ liminf_{α → 0} f α / log (1/α)`. -/
+lemma le_liminf_div_toENNReal_log_inv {f : ℝ≥0∞ → ℝ≥0∞} {r : ℝ≥0∞}
+    (hf : ∀ᶠ α in 𝓝[>] 0, (log α⁻¹).toENNReal * r ≤ f α) :
+    r ≤ liminf (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) := by
+  refine le_liminf_of_le (by isBoundedDefault) ?_
+  filter_upwards [hf, Ioo_mem_nhdsGT zero_lt_one] with α hα ⟨hα0, hα1⟩
+  have h0 : (log α⁻¹).toENNReal ≠ 0 :=
+    EReal.toENNReal_ne_zero_iff.2 (zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))
+  have htop : (log α⁻¹).toENNReal ≠ ∞ := by simpa using hα0.ne'
+  rwa [ENNReal.le_div_iff_mul_le (.inl h0) (.inl htop), mul_comm]
 
 /-- A function that is eventually at most `A + B log x` is negligible with respect to `x`: its
 quotient by `x` tends to `0` as `x → ∞`. -/

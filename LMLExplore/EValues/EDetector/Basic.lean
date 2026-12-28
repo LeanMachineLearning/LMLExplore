@@ -9,6 +9,7 @@ public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.Probability.Martingale.OptionalStopping
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 public import Mathlib.Algebra.Order.Ring.Finset
+import LMLExplore.Probability.Process.HittingTime
 
 /-!
 # E-detectors and sequential change detection
@@ -79,7 +80,8 @@ stopping horizon `σ`: `c * P {T ≤ σ, T < ∞} ≤ 𝔼_P σ`.
   in particular so are the products of conditional e-variables from time `j` on.
 * `ProbabilityTheory.isEDetector_shiryaevRoberts`, `ProbabilityTheory.isEDetector_cusum`: the
   Shiryaev–Roberts and CUSUM processes of e-processes from each time are e-detectors
-  [SRR24, Definition 2.6].
+  [SRR24, Definition 2.6]; `ProbabilityTheory.isEDetector_shiryaevRoberts_prod_Ico`: in particular
+  the Shiryaev–Roberts process of the products of conditional e-variables.
 * `ProbabilityTheory.shiryaevRoberts_prod_Ico_succ`, `ProbabilityTheory.cusum_prod_Ico_succ`: the
   recursions of the Shiryaev–Roberts and CUSUM processes of products.
 * `ProbabilityTheory.isEDetector_natCast`, `ProbabilityTheory.IsEDetector.calibrateDetector`: the
@@ -201,24 +203,10 @@ first time from time `n` on at which an e-detector reaches a level `c`. At every
 theorem mul_measure_hittingAfter_le_lintegral (hM : IsEDetector M ℱ S) (hP : P ∈ S) (c : ℝ≥0∞)
     (n : ℕ) {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime ℱ σ) :
     c * P {ω | hittingAfter M (Ici c) n ω ≤ σ ω ∧ hittingAfter M (Ici c) n ω < ⊤} ≤
-      ∫⁻ ω, ENat.toENNReal (σ ω) ∂P := by
-  set T := hittingAfter M (Ici c) n
-  have hT : IsStoppingTime ℱ T := hM.adapted.isStoppingTime_hittingAfter measurableSet_Ici
-  set A := {ω | T ω ≤ σ ω ∧ T ω < ⊤}
-  calc c * P A = ∫⁻ ω, A.indicator (fun _ ↦ c) ω ∂P :=
-        (lintegral_indicator_const (hT.measurableSet_le_and_lt_top hσ) c).symm
-    _ ≤ ∫⁻ ω, stoppedValueLimsup M (fun ω ↦ min (T ω) (σ ω)) ω ∂P := by
-      refine lintegral_mono fun ω ↦ ?_
-      by_cases hω : ω ∈ A
-      · -- on `A`, the time `min T σ` is the finite time `T`, at which `M` is at least `c`
-        rw [indicator_of_mem hω, stoppedValueLimsup_congr (τ' := T) (min_eq_left hω.1),
-          stoppedValueLimsup_eq_stoppedValue hω.2.ne]
-        exact hittingAfter_mem_set_of_ne_top hω.2.ne
-      · simp [indicator_of_notMem hω]
-    _ ≤ ∫⁻ ω, ENat.toENNReal (min (T ω) (σ ω) : WithTop ℕ) ∂P :=
-      hM.lintegral_stoppedValueLimsup_le (hT.min hσ) hP
-    _ ≤ ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
-      lintegral_mono fun ω ↦ ENat.toENNReal_le.2 (min_le_right _ _)
+      ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
+  mul_measure_hittingAfter_le_of_forall_isStoppingTime hM.adapted hσ (fun τ hτ ⟨_, hτN⟩ hτσ ↦
+    (hM.lintegral_le τ hτ (fun ω ↦ WithTop.ne_top_of_le_natCast (hτN ω)) P hP).trans
+      (lintegral_mono fun ω ↦ ENat.toENNReal_le.2 (hτσ ω))) c n
 
 /-- **Average run length** [SRR24, Theorem 2.4]. The first time `hittingAfter M (Ici α⁻¹) 0` at
 which an e-detector reaches `α⁻¹` has expectation at least `α⁻¹ * P univ` under every member `P`
@@ -343,8 +331,8 @@ theorem extend {t : ℕ → ℕ} (ht : StrictMono t) (hE : IsEProcessFrom E 0 (�
   refine ⟨hadapted, fun τ hτ hτ_top _ ↦ ?_⟩
   -- the index `κ ≤ τ` of the first block end after `τ`
   obtain ⟨κ, hκ, hκτ, hle⟩ := hτ.exists_isStoppingTime_comp_stoppedValue_extend_le ht hτ_top
-  have h := hE.isCondEVar_stoppedValue κ hκ (fun ω ↦ ne_top_of_le_ne_top (hτ_top ω) (hκτ ω))
-    fun ω ↦ by simp
+  have h := hE.isCondEVar_stoppedValue κ hκ
+    (fun ω ↦ ne_top_of_le_ne_top (hτ_top ω) ((hκτ ω).trans tsub_le_self)) fun ω ↦ by simp
   rw [Filtration.comp_apply] at h
   exact h.mono_ae (measurable_stoppedValue_of_countable (fun _ ↦ hadapted.measurable)
     hτ.measurable') (.of_forall (hle E))
@@ -464,6 +452,16 @@ theorem isEDetector_shiryaevRoberts (hΛ : ∀ j, IsEProcessFrom (Λ j) j ℱ S)
         -- the tail-sum formula for the expectation of `τ`
         simpa using (lintegral_toENNReal_eq_tsum_measure_lt (μ := P)
           (f := fun ω ↦ (τ ω : WithTop ℕ)) hτ'.measurable'.aemeasurable).symm
+
+/-- **The Shiryaev–Roberts e-detector of products.** For factors `F k` that are
+`ℱ (k + 1)`-measurable conditional e-variables given `ℱ k`, for instance likelihood ratios of the
+observations, the Shiryaev–Roberts process `n ↦ ∑ j < n, ∏ k ∈ [j, n), F k` of their products is an
+e-detector. It satisfies the recursion `ProbabilityTheory.shiryaevRoberts_prod_Ico_succ`. -/
+theorem isEDetector_shiryaevRoberts_prod_Ico (hF_meas : ∀ k, Measurable[ℱ (k + 1)] (F k))
+    (hF : ∀ k, IsCondEVar (F k) (ℱ k) S) :
+    IsEDetector (shiryaevRoberts fun j n ω ↦ ∏ k ∈ Finset.Ico j n, F k ω) ℱ S :=
+  isEDetector_shiryaevRoberts fun j ↦
+    isEProcessFrom_prod_Ico j (fun k _ ↦ hF_meas k) fun k _ ↦ hF k
 
 /-- **The CUSUM e-detector** [SRR24, Definition 2.6]. For e-processes `Λ j` from each time `j`, the
 CUSUM process `n ↦ max_{j < n} Λ j n` is an e-detector. -/

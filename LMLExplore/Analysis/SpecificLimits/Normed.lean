@@ -16,8 +16,9 @@ Mathlib computes the sum of the series `∑ n, n * r ^ n` for `‖r‖ < 1`
 (`hasSum_coe_mul_geometric_of_norm_lt_one`). We record the resulting bound on its partial sums
 for a nonnegative real ratio. We also sum the series `∑ n, r ^ (n / m)`, in which each power of
 `r` is repeated `m` times: it bounds sums of quantities that decay geometrically along blocks of
-length `m`, such as the Dobrushin coefficients `δ(κ ^ n) ≤ δ(κ ^ m) ^ (n / m)`. For `r > 1` and
-`m ≥ 2`, a polynomial times `r ^ (n / m)` is negligible compared to `r ^ n`.
+length `m`, such as the Dobrushin coefficients `δ(κ ^ n) ≤ δ(κ ^ m) ^ (n / m)`, or a nonincreasing
+sequence in `ℝ≥0∞` that is multiplied by at most `r` from each multiple of `m` to the next. For
+`r > 1` and `m ≥ 2`, a polynomial times `r ^ (n / m)` is negligible compared to `r ^ n`.
 
 ## Main statements
 
@@ -33,12 +34,17 @@ length `m`, such as the Dobrushin coefficients `δ(κ ^ n) ≤ δ(κ ^ m) ^ (n /
   algebra with summable geometric series, `∑ n, (-u) ^ n • a ^ (n + 1) = a * (1 + u • a)⁻¹` for
   `‖u‖ * ‖a‖ < 1`.
 * `ENNReal.tsum_coe_mul_geometric`: `∑ n, n * r ^ n = r / (1 - r) ^ 2` in `ℝ≥0∞`, for every `r`.
+* `Antitone.tsum_le_mul_div_one_sub`: for `p` nonincreasing with values in `ℝ≥0∞` and `m ≠ 0`, if
+  `p ((k + 1) * m) ≤ q * p (k * m)` for every `k`, then `∑ i, p i ≤ m * p 0 / (1 - q)`.
 
 ## Implementation notes
 
 `ENNReal.tsum_coe_mul_geometric` is adapted, for `r < 1`, from
 `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
+`Antitone.tsum_le_mul_div_one_sub` is adapted from
+`EValuesResearch/ForLMLExplore/Topology/Algebra/InfiniteSum/ENNReal.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
 public section
@@ -152,3 +158,24 @@ theorem tsum_coe_mul_geometric (r : ℝ≥0∞) : ∑' n : ℕ, (n : ℝ≥0∞)
       tsum_comp_le_tsum_of_injective (add_left_injective 1) (fun n : ℕ ↦ (n : ℝ≥0∞) * r ^ n)
 
 end ENNReal
+
+open scoped ENNReal in
+/-- **The sum of a sequence that decreases geometrically along blocks.** Let `p` be a nonincreasing
+sequence with values in `ℝ≥0∞` and `m ≠ 0`. If `p ((k + 1) * m) ≤ q * p (k * m)` for every `k`, then
+the sum of `p` is at most `m * p 0 / (1 - q)`. -/
+theorem Antitone.tsum_le_mul_div_one_sub {p : ℕ → ℝ≥0∞} (hp : Antitone p) {m : ℕ} (hm : m ≠ 0)
+    {q : ℝ≥0∞} (hq : ∀ k, p ((k + 1) * m) ≤ q * p (k * m)) :
+    ∑' i, p i ≤ m * p 0 / (1 - q) := by
+  have hpow (k : ℕ) : p (k * m) ≤ q ^ k * p 0 := by
+    induction k with
+    | zero => simp
+    | succ k ih => exact (hq k).trans ((mul_le_mul_right ih q).trans_eq (by ring))
+  -- each multiple of `m` bounds the `m` terms of its block
+  have hsum : ∑' i, q ^ (i / m) * p 0 = m • ∑' k, q ^ k * p 0 :=
+    (CompleteLattice.summable (f := fun k ↦ q ^ k * p 0)).hasSum.comp_nat_div hm |>.tsum_eq
+  calc ∑' i, p i
+  _ ≤ ∑' i, q ^ (i / m) * p 0 :=
+    tsum_le_tsum fun i ↦ (hp (Nat.div_mul_le_self i m)).trans (hpow _)
+  _ = m * p 0 / (1 - q) := by
+    rw [hsum, ENNReal.tsum_mul_right, ENNReal.tsum_geometric, nsmul_eq_mul, div_eq_mul_inv]
+    ring

@@ -6,9 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Data.Finset.Max
+public import Mathlib.Order.Fin.Basic
+import Mathlib.Order.Interval.Finset.Fin
 
 /-!
-# Subsets of the largest values
+# Subsets of the largest values and ranks
 
 For a function `f` with values in a linear order and a finite set `s`, every size `j ≤ #s` is the
 size of a subset `t ⊆ s` of largest values: `f` is at least as large on `t` as on the rest of `s`.
@@ -27,6 +29,12 @@ sets of a given size, a set of smallest values then minimizes `g`
 
 The number of elements of `s` whose value is at least `v` is the number of those with a larger
 value plus the number of those with the value `v` (`card_filter_lt_add_card_filter_eq`).
+
+The rank of `i` in `s` is the number of elements of `s` whose value is at most `f i`. For `j ∈ s`,
+the rank of `i` is less than that of `j` if and only if `f i < f j`
+(`card_filter_le_lt_card_filter_le_iff`), and an enumeration of `s` is in strictly increasing order
+of the values if and only if the ranks of its terms are `1, 2, …`
+(`strictMono_comp_iff_forall_card_filter_le_eq`).
 -/
 
 public section
@@ -43,6 +51,40 @@ theorem card_filter_lt_add_card_filter_eq [LinearOrder β] (f : ι → β) (s : 
   classical
   rw [← card_union_of_disjoint (disjoint_filter.2 fun _ _ h h' ↦ h.ne' h'), ← filter_or]
   simp only [le_iff_lt_or_eq, eq_comm]
+
+omit [DecidableEq ι] in
+/-- **Ranks compare as values**: for `j ∈ s`, fewer elements of `s` have a value at most `f i` than
+at most `f j` if and only if `f i < f j`. -/
+theorem card_filter_le_lt_card_filter_le_iff [LinearOrder β] (f : ι → β) {s : Finset ι} (i : ι)
+    {j : ι} (hj : j ∈ s) : #{k ∈ s | f k ≤ f i} < #{k ∈ s | f k ≤ f j} ↔ f i < f j := by
+  refine ⟨fun h ↦ ?_, fun hij ↦ card_lt_card <| (ssubset_iff_of_subset
+    (monotone_filter_right _ fun k _ hk ↦ hk.trans hij.le)).2 ⟨j, by simpa using hj, by simp [hij]⟩⟩
+  by_contra! hji
+  exact h.not_ge (card_le_card (monotone_filter_right _ fun k _ hk ↦ hk.trans hji))
+
+omit [DecidableEq ι] in
+/-- **Orders and ranks**: an enumeration `k 0, …, k (n - 1)` of `s` is in strictly increasing order
+of the values of `f` if and only if, for every `i`, exactly `i + 1` elements of `s` have a value at
+most `f (k i)`. -/
+theorem strictMono_comp_iff_forall_card_filter_le_eq [LinearOrder β] (f : ι → β) {s : Finset ι}
+    {n : ℕ} {k : Fin n → ι} (hk : Set.BijOn k Set.univ s) :
+    StrictMono (f ∘ k) ↔ ∀ i, #{j ∈ s | f j ≤ f (k i)} = i + 1 := by
+  classical
+  have hks (i : Fin n) : k i ∈ s := mem_coe.1 (hk.mapsTo (Set.mem_univ i))
+  refine ⟨fun h i ↦ ?_, fun h i j hij ↦ ?_⟩
+  · have hs : ({j ∈ s | f j ≤ f (k i)} : Finset ι) = (Iic i).image k := by
+      ext j
+      simp only [mem_filter, mem_image, mem_Iic]
+      constructor
+      · rintro ⟨hj, hji⟩
+        obtain ⟨l, -, rfl⟩ := hk.surjOn (mem_coe.2 hj)
+        exact ⟨l, h.le_iff_le.1 hji, rfl⟩
+      · rintro ⟨l, hl, rfl⟩
+        exact ⟨hks l, h.monotone hl⟩
+    rw [hs, card_image_of_injective _ (Set.injOn_univ.1 hk.injOn), Fin.card_Iic]
+  · rw [Function.comp_apply, Function.comp_apply,
+      ← card_filter_le_lt_card_filter_le_iff f _ (hks j), h, h]
+    simpa using hij
 
 /-- For every `j ≤ #s`, the finite set `s` has a subset `t` of size `j` on which `f` is at least
 its values on `s \ t`. -/

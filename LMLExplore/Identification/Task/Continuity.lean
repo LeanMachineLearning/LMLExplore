@@ -33,6 +33,10 @@ set of models `s`, under that continuity hypothesis:
 * for finitely many answers, the value `D(θ)` of the game and the characteristic time `T*(θ)` are
   continuous on the admissible models [DK19, Lemma 29].
 
+If the cost is only upper semicontinuous, then the value `D(θ, ¬i)` is upper semicontinuous. The
+measurability of this value and a measurable choice of the optimal allocations, which follow, are in
+`Identification/Task/OptAllocSelection.lean`.
+
 The file also proves the joint continuity that these consequences assume, for the cost
 `(θ, w) ↦ inf_{θ' ∈ A} cost_θ(w, θ')` of any set `A` of alternatives, `D(θ, w, ¬i)` being the case
 `A = ¬i`. It is an infimum of functions continuous in `(θ, w)`, hence upper semicontinuous as soon
@@ -61,7 +65,8 @@ the optimal allocations at nearby models converge to it.
 
 * `IdentTask.isCompact_optAlloc`, `IdentTask.optAlloc_nonempty`: if `w ↦ D(θ, w, ¬i)` is upper
   semicontinuous on the simplex, the optimal allocations form a nonempty compact set.
-* `IdentTask.continuousWithinAt_answerValue`: continuity of `θ ↦ D(θ, ¬i)`.
+* `IdentTask.upperSemicontinuousWithinAt_answerValue`, `IdentTask.continuousWithinAt_answerValue`:
+  upper semicontinuity, and continuity, of `θ ↦ D(θ, ¬i)`.
 * `IdentTask.upperHemicontinuousWithinAt_optAlloc`: upper hemicontinuity of `θ ↦ w*(θ, ¬i)`.
 * `IdentTask.continuousWithinAt_gameValue`, `IdentTask.continuousWithinAt_charTime`: continuity
   of `θ ↦ D(θ)` and of `θ ↦ T*(θ)` for finitely many answers.
@@ -130,13 +135,10 @@ allocations. -/
 private lemma image_val_isMaxOn_altCostSimplex (θ : Θ) :
     Subtype.val '' {v : simplex α | v ∈ univ ∧ IsMaxOn (altCostSimplex task i θ) univ v} =
       task.optAlloc θ i := by
+  have h (v : simplex α) : IsMaxOn (altCostSimplex task i θ) univ v ↔ ↑v ∈ task.optAlloc θ i := by
+    simp only [task.coe_mem_optAlloc_iff_isMaxOn_univ, isMaxOn_iff, altCostSimplex]
   ext w
-  rw [task.mem_optAlloc_iff_isMaxOn]
-  constructor
-  · rintro ⟨v, ⟨-, hv⟩, rfl⟩
-    exact ⟨v.property, fun w' hw' ↦ hv (mem_univ ⟨w', hw'⟩)⟩
-  · rintro ⟨hw, hmax⟩
-    exact ⟨⟨w, hw⟩, ⟨mem_univ _, fun v _ ↦ hmax v.property⟩, rfl⟩
+  simpa [h, -mem_optAlloc_iff] using fun hw ↦ (task.mem_optAlloc_iff.1 hw).1
 
 variable [TopologicalSpace Θ] {s : Set Θ}
 
@@ -295,21 +297,45 @@ theorem continuousOn_altCost_of_isCompact {k : α → Θ → Θ → ℝ} {K : Se
 
 /-! ### Continuity in the model, through Berge's maximum theorem -/
 
+omit [TopologicalSpace Θ] in
+/-- The cost of the alternatives on the models times the subtype `simplex α` is the cost of the
+alternatives composed with `(θ, v) ↦ (θ, ↑v)`. -/
+private lemma uncurry_altCostSimplex : ↿(altCostSimplex task i) =
+    (fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i) ∘ fun p : Θ × simplex α ↦ (p.1, ↑p.2) := by
+  ext p
+  simp [altCostSimplex, Function.HasUncurry.uncurry]
+
 /-- Continuity within `s ×ˢ simplex α` of `(θ, w) ↦ D(θ, w, ¬i)` is continuity within
 `s ×ˢ univ` of its restriction to the subtype `simplex α`. -/
 private lemma continuousWithinAt_altCostSimplex {w : simplex α}
     (h : ContinuousWithinAt (fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i) (s ×ˢ simplex α)
       (θ, w)) :
     ContinuousWithinAt ↿(altCostSimplex task i) (s ×ˢ univ) (θ, w) := by
-  -- `↿(altCostSimplex task i)` is the cost of the alternatives composed with `(θ, v) ↦ (θ, ↑v)`.
-  have h_eq : ↿(altCostSimplex task i) =
-      (fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i) ∘ fun p : Θ × simplex α ↦ (p.1, ↑p.2) := by
-    ext p
-    simp [altCostSimplex, Function.HasUncurry.uncurry]
-  rw [h_eq]
-  exact h.comp (x := (θ, w)) (t := s ×ˢ simplex α)
-    (continuous_fst.prodMk (continuous_subtypeVal.comp continuous_snd)).continuousWithinAt
+  rw [uncurry_altCostSimplex]
+  exact h.comp (x := (θ, w)) (t := s ×ˢ simplex α) (by fun_prop) fun p hp ↦ ⟨hp.1, p.2.property⟩
+
+/-- Upper semicontinuity within `s ×ˢ simplex α` of `(θ, w) ↦ D(θ, w, ¬i)` is upper semicontinuity
+within `s ×ˢ univ` of its restriction to the subtype `simplex α`. -/
+private lemma upperSemicontinuousWithinAt_altCostSimplex {w : simplex α}
+    (h : UpperSemicontinuousWithinAt (fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i)
+      (s ×ˢ simplex α) (θ, w)) :
+    UpperSemicontinuousWithinAt ↿(altCostSimplex task i) (s ×ˢ univ) (θ, w) := by
+  rw [uncurry_altCostSimplex]
+  exact UpperSemicontinuousWithinAt.comp (s := s ×ˢ simplex α) (c := (θ, w)) h (by fun_prop)
     fun p hp ↦ ⟨hp.1, p.2.property⟩
+
+/-- **Upper semicontinuity of the value of an answer.** If `(θ, w) ↦ D(θ, w, ¬i)` is upper
+semicontinuous within `s ×ˢ simplex α` at every point `(θ, w)` with `w` in the simplex, then the
+value `θ ↦ D(θ, ¬i)` of the game of the answer `i` is upper semicontinuous within `s` at `θ`. -/
+theorem upperSemicontinuousWithinAt_answerValue
+    (h : ∀ w ∈ simplex α, UpperSemicontinuousWithinAt
+      (fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i) (s ×ˢ simplex α) (θ, w)) :
+    UpperSemicontinuousWithinAt (task.answerValue · i) s θ := by
+  have : CompactSpace (simplex α) := isCompact_iff_compactSpace.1 (isCompact_simplex α)
+  simp_rw [← iSup_altCostSimplex task]
+  exact (UpperHemicontinuousWithinAt.const (z := (univ : Set (simplex α))))
+    |>.upperSemicontinuousWithinAt_biSup isCompact_univ
+    fun v _ ↦ upperSemicontinuousWithinAt_altCostSimplex task (h v v.property)
 
 /-- **Continuity of the value of an answer** [DK19, Lemma 28]. If `(θ, w) ↦ D(θ, w, ¬i)` is
 continuous within `s ×ˢ simplex α` at every point `(θ, w)` with `w` in the simplex, then the value

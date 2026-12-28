@@ -546,14 +546,10 @@ theorem measure_inter_exists_le_mul_sub_mul_le (h : IsSubPsiProcess S V ψ Λ l�
         filter_upwards [ae_all_iff.2 hdom] with ω hω hmem
         obtain ⟨hωs, n, hn⟩ := hmem
         exact ⟨hωs, n, Nat.zero_le n, (ENNReal.ofReal_le_ofReal (exp_le_exp.2 hn)).trans (hω n)⟩
-    _ ≤ (∫⁻ ω in s, min (L 0 ω) (ENNReal.ofReal (exp c)) ∂P) / ENNReal.ofReal (exp c) :=
-        hL.measure_inter_exists_le_le (mem_singleton P) hC0 ENNReal.ofReal_ne_top hs
-    _ ≤ (∫⁻ _ in s, l₀ ∂P) / ENNReal.ofReal (exp c) := by
-        gcongr ?_ / _
-        exact lintegral_mono_ae ((ae_restrict_of_ae hL0).mono fun ω hω ↦ (min_le_left _ _).trans hω)
+    _ ≤ l₀ / ENNReal.ofReal (exp c) * P s :=
+        hL.measure_inter_exists_le_le_div_mul (mem_singleton P) hC0 ENNReal.ofReal_ne_top hs hL0
     _ = l₀ * ENNReal.ofReal (exp (-c)) * P s := by
-        rw [setLIntegral_const, div_eq_mul_inv, ← ENNReal.ofReal_inv_of_pos (exp_pos c), ← exp_neg,
-          mul_right_comm]
+        rw [div_eq_mul_inv, ← ENNReal.ofReal_inv_of_pos (exp_pos c), ← exp_neg]
 
 /-- **The union bound over countably many parameters.** For a probability measure `P` of the null,
 an `l₀`-sub-ψ process, parameters `t i ∈ Λ` and real levels `r i`, the probability that

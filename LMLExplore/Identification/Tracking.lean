@@ -49,6 +49,11 @@ cumulative tracking compare with the pull counts, are defined here as well.
   `w k` that stays `ε`-close to a probability vector `l` from round `n₀` on, with forced
   exploration below a threshold `g k ≤ 2 ε k`: `|N_a(n) - n l_a| ≤ (K - 1) max(n₀, 2 ε n + 1)` for
   `n ≥ n₀`.
+* `LMLExplore.Identification.pullCount_action_sub_mul_le_of_forall_le`,
+  `LMLExplore.Identification.abs_pullCount_sub_mul_le_of_forall_le`: two steps of this bound. An arm
+  that maximizes `k v_a - N_a(k)` at round `k`, for a target `v` that is `ε`-close to `l`, has
+  excess `N_a(k) - k l_a ≤ 2 ε k`; and if the excesses of all the arms after `n` rounds are at most
+  `B`, then `|N_a(n) - n l_a| ≤ (K - 1) B`.
 * `LMLExplore.Identification.abs_pullCount_div_sub_le`: under the same assumptions, the
   proportions of pulls after `n ≥ n₀` rounds with `n₀ ≤ 3 ε n` and `1 ≤ ε n` are
   `3 (K - 1) ε`-close to `l`.
@@ -70,18 +75,6 @@ cumulative tracking compare with the pull counts, are defined here as well.
   proportions of pulls `N_a(n) / n` and the averages of the targets `n⁻¹ ∑_{s < n} w s a` tends
   to `0`; in particular the proportions converge to the limit of the targets whenever the targets
   converge.
-* `LMLExplore.Identification.abs_pullCount_sub_sum_le_mul_one_add_sqrt_of_cTracking`,
-  `LMLExplore.Identification.sqrt_add_sub_le_pullCount_of_cTracking`: C-tracking
-  [GK16, Lemma 7]. If the arm
-  played at round `k` maximizes `∑_{s ≤ k} w^{ε_s}_s a - N_a(k)`, with `w^ε` the mixture
-  `cTrackingTarget ε w` of the target `w` with the uniform allocation and
-  `ε_s = 1 / (2 √(K² + s))`, then `|N_a(n) - ∑_{s < n} w s a| ≤ (K - 1) (1 + √n)` and
-  `√(n + K²) - 2 K + 1 ≤ N_a(n)`.
-* `LMLExplore.Identification.tendsto_pullCount_div_sub_inv_mul_sum_of_cTracking`,
-  `LMLExplore.Identification.tendsto_pullCount_div_of_cTracking`: under C-tracking, the
-  difference between the proportions of pulls `N_a(n) / n` and the averages of the targets
-  `n⁻¹ ∑_{s < n} w s a` tends to `0`; in particular the proportions converge to the limit of
-  the targets whenever the targets converge.
 * `LMLExplore.Identification.pullCount_le_sum_add_one_of_cumulativeTracking`,
   `LMLExplore.Identification.sum_sub_le_pullCount_of_cumulativeTracking`,
   `LMLExplore.Identification.abs_pullCount_sub_sum_le_of_cumulativeTracking`: cumulative tracking
@@ -337,6 +330,33 @@ private lemma sum_pullCount_sub_mul_eq_zero {l : α → ℝ} (hl1 : ∑ a, l a =
     ∑ b, ((pullCount A b k ω : ℝ) - k * l b) = 0 := by
   simp only [sum_sub_distrib, ← Nat.cast_sum, sum_pullCount, ← mul_sum, hl1, mul_one, sub_self]
 
+/-- If the excesses `N_b(n) - n l_b` of all the arms over a probability vector `l` are at most `B`,
+then `|N_a(n) - n l_a| ≤ (K - 1) B` for every arm `a`. -/
+lemma abs_pullCount_sub_mul_le_of_forall_le {l : α → ℝ} (hl1 : ∑ a, l a = 1) {n : ℕ} {B : ℝ}
+    (hB : ∀ b, (pullCount A b n ω : ℝ) - n * l b ≤ B) (a : α) :
+    |(pullCount A a n ω : ℝ) - n * l a| ≤ (Fintype.card α - 1) * B := by
+  have h := abs_le_card_sub_one_nsmul_of_sum_eq_zero
+    (sum_pullCount_sub_mul_eq_zero (A := A) (ω := ω) hl1 n) (fun b _ ↦ hB b) (mem_univ a)
+  rwa [← card_erase_of_mem (mem_univ a), nsmul_eq_mul, card_univ_erase_real] at h
+
+/-- One round that tracks a target: if the arm played at round `k` maximizes `k v_a - N_a(k)`, for a
+target `v` that is `ε`-close to the probability vector `l`, then its excess `N_a(k) - k l_a` is at
+most `2 ε k`. For `v = l` and `ε = 0`, the arm played at round `k` has at most `k l_a` pulls. -/
+lemma pullCount_action_sub_mul_le_of_forall_le {v l : α → ℝ} {ε : ℝ} {k : ℕ}
+    (hl1 : ∑ a, l a = 1)
+    (htrack : ∀ a, k * v a - pullCount A a k ω ≤ k * v (A k ω) - pullCount A (A k ω) k ω)
+    (hv : ∀ a, |v a - l a| ≤ ε) :
+    (pullCount A (A k ω) k ω : ℝ) - k * l (A k ω) ≤ 2 * ε * k := by
+  -- Since the excesses sum to zero, some arm `j` has nonpositive excess.
+  have : Nonempty α := ⟨A k ω⟩
+  obtain ⟨j, -, hj⟩ := exists_le_of_sum_le univ_nonempty
+    (show ∑ b, ((pullCount A b k ω : ℝ) - k * l b) ≤ ∑ _b : α, (0 : ℝ) by
+      simp [sum_pullCount_sub_mul_eq_zero hl1])
+  have hk0 := Nat.cast_nonneg (α := ℝ) k
+  have h1 := mul_le_mul_of_nonneg_left (abs_le.1 (hv j)).1 hk0
+  have h2 := mul_le_mul_of_nonneg_left (abs_le.1 (hv (A k ω))).2 hk0
+  nlinarith [htrack j]
+
 /-- One round of the rule of `abs_pullCount_sub_mul_le`: if the targets `w k` are `ε`-close to the
 probability vector `l` and `g k ≤ 2 ε k`, the arm played at round `k` has excess `N_a(k) - k l_a`
 at most `2 ε k`, either because it is forced or because it tracks `w k`. -/
@@ -347,22 +367,13 @@ private lemma pullCount_action_sub_mul_le {g : ℕ → ℝ} {w : ℕ → α → 
       k * w k a - pullCount A a k ω ≤ k * w k (A k ω) - pullCount A (A k ω) k ω)
     (hw : ∀ a, |w k a - l a| ≤ ε) (hg : g k ≤ 2 * ε * k) :
     (pullCount A (A k ω) k ω : ℝ) - k * l (A k ω) ≤ 2 * ε * k := by
-  have hkl := mul_nonneg (Nat.cast_nonneg (α := ℝ) k) (hl0 (A k ω))
   by_cases hU : ∃ b, (pullCount A b k ω : ℝ) < g k
   · obtain ⟨b, hb⟩ := hU
+    have hkl := mul_nonneg (Nat.cast_nonneg (α := ℝ) k) (hl0 (A k ω))
     have : (pullCount A (A k ω) k ω : ℝ) ≤ pullCount A b k ω := by exact_mod_cast hforced b hb
     linarith
   · simp only [not_exists, not_lt] at hU
-    -- Since the excesses sum to zero, some arm `j` has nonpositive excess.
-    have : Nonempty α := ⟨A k ω⟩
-    obtain ⟨j, -, hj⟩ := exists_le_of_sum_le univ_nonempty
-      (show ∑ b, ((pullCount A b k ω : ℝ) - k * l b) ≤ ∑ _b : α, (0 : ℝ) by
-        simp [sum_pullCount_sub_mul_eq_zero hl1])
-    have htj := htrack hU j
-    have hk0 := Nat.cast_nonneg (α := ℝ) k
-    have h1 := mul_le_mul_of_nonneg_left (abs_le.1 (hw j)).1 hk0
-    have h2 := mul_le_mul_of_nonneg_left (abs_le.1 (hw (A k ω))).2 hk0
-    nlinarith
+    exact pullCount_action_sub_mul_le_of_forall_le hl1 (htrack hU) hw
 
 omit [Fintype α] in
 /-- The induction of `abs_pullCount_sub_mul_le`: if from round `n₀` on the arm played at round `k`
@@ -406,12 +417,9 @@ theorem abs_pullCount_sub_mul_le {g : ℕ → ℝ} {w : ℕ → α → ℝ} {l :
     {n : ℕ} (hn : n₀ ≤ n) (a : α) :
     |(pullCount A a n ω : ℝ) - n * l a| ≤ (Fintype.card α - 1) * max (n₀ : ℝ) (2 * ε * n + 1) := by
   have hε : 0 ≤ ε := (abs_nonneg _).trans (hw n₀ le_rfl a)
-  -- Every excess is at most `M`, and the excesses sum to zero.
-  have hup b := pullCount_sub_mul_le_max hl0 hε (fun k hk ↦ pullCount_action_sub_mul_le hl0 hl1
-    (hforced k hk) (htrack k hk) (hw k hk) (hg k hk)) b hn
-  have h := abs_le_card_sub_one_nsmul_of_sum_eq_zero
-    (sum_pullCount_sub_mul_eq_zero (A := A) (ω := ω) hl1 n) (fun b _ ↦ hup b) (mem_univ a)
-  rwa [← card_erase_of_mem (mem_univ a), nsmul_eq_mul, card_univ_erase_real] at h
+  exact abs_pullCount_sub_mul_le_of_forall_le hl1
+    (fun b ↦ pullCount_sub_mul_le_max hl0 hε (fun k hk ↦ pullCount_action_sub_mul_le hl0 hl1
+      (hforced k hk) (htrack k hk) (hw k hk) (hg k hk)) b hn) a
 
 /-- **Tracking a changing sequence of targets**, the bound on the proportions of pulls after a
 fixed round in the proof of the second part of [GK16, Lemma 17]. Under the assumptions of
@@ -504,16 +512,11 @@ theorem tendsto_pullCount_div_of_sqrt_sub {w : ℕ → α → ℝ} {l : α → �
     Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (l a)) := by
   refine tendsto_pullCount_div (g := fun k ↦ √(k : ℝ) - Fintype.card α / 2) hl0 hl1 hforced
     htrack (fun c hc ↦ ?_) hw a
-  -- `√k ≤ c k` as soon as `1 / c ^ 2 ≤ k`.
   filter_upwards [tendsto_natCast_atTop_atTop.eventually_ge_atTop (1 / c ^ 2)] with k hk
-  have hk0 : (0 : ℝ) ≤ k := Nat.cast_nonneg k
-  have hsq : √(k : ℝ) ≤ c * k := by
-    rw [Real.sqrt_le_left (by positivity)]
-    rw [div_le_iff₀ (by positivity)] at hk
-    nlinarith
-  linarith [show (0 : ℝ) ≤ Fintype.card α / 2 by positivity]
+  exact (sub_le_self _ (by positivity)).trans
+    (Real.sqrt_le_mul_of_one_le_sq_mul hc.le ((div_le_iff₀' (by positivity)).1 hk))
 
-/-! ### C-tracking -/
+/-! ### Tracking the cumulated sums of perturbed targets -/
 
 /-- **Tracking perturbed cumulated targets.** Let `p k` be a probability vector for every round
 `k`, and let the arm played at round `k` maximize `∑_{s ≤ k} p s a - N_a(k)`. If `p k` is
@@ -549,165 +552,6 @@ theorem sum_sub_le_pullCount (p : ℕ → α → ℝ) {ε : ℕ → ℝ} (hp0 : 
   have : ∑ s ∈ range n, ε s ≤ ∑ s ∈ range n, p s a := sum_le_sum fun s _ ↦ hε s a
   linarith
 
-omit [DecidableEq α] in
-/-- The target of C-tracking for the allocation `w` and the exploration rate `ε`: the mixture
-`(1 - K ε) w + ε` of `w` with the uniform allocation, which gives at least `ε` to every arm. It
-replaces the `ℓ^∞` projection of `w` on the allocations with entries at least `ε` of [GK16]: both
-are allocations with entries at least `ε` and at distance at most `(K - 1) ε` from `w`, the two
-properties that the guarantees of C-tracking use. -/
-noncomputable def cTrackingTarget (ε : ℝ) (w : α → ℝ) (a : α) : ℝ :=
-  (1 - Fintype.card α * ε) * w a + ε
-
-omit [DecidableEq α] in
-/-- The target of C-tracking is `(1 - K ε) w a + ε` on the arm `a`. -/
-lemma cTrackingTarget_apply (ε : ℝ) (w : α → ℝ) (a : α) :
-    cTrackingTarget ε w a = (1 - Fintype.card α * ε) * w a + ε :=
-  (rfl)
-
-omit [DecidableEq α] in
-/-- The target of C-tracking gives at least `ε` to every arm. -/
-lemma le_cTrackingTarget {ε : ℝ} {w : α → ℝ} (hw0 : ∀ a, 0 ≤ w a)
-    (hε : Fintype.card α * ε ≤ 1) (a : α) : ε ≤ cTrackingTarget ε w a := by
-  rw [cTrackingTarget_apply]
-  nlinarith [hw0 a]
-
-omit [DecidableEq α] in
-/-- The target of C-tracking with a nonnegative exploration rate is nonnegative. -/
-lemma cTrackingTarget_nonneg {ε : ℝ} {w : α → ℝ} (hw0 : ∀ a, 0 ≤ w a) (hε0 : 0 ≤ ε)
-    (hε : Fintype.card α * ε ≤ 1) (a : α) : 0 ≤ cTrackingTarget ε w a :=
-  hε0.trans (le_cTrackingTarget hw0 hε a)
-
-omit [DecidableEq α] in
-/-- The target of C-tracking of an allocation is an allocation. -/
-lemma sum_cTrackingTarget {ε : ℝ} {w : α → ℝ} (hw1 : ∑ a, w a = 1) :
-    ∑ a, cTrackingTarget ε w a = 1 := by
-  simp only [cTrackingTarget_apply, sum_add_distrib, ← mul_sum, hw1, sum_const, card_univ,
-    nsmul_eq_mul]
-  ring
-
-omit [DecidableEq α] in
-/-- The target of C-tracking of an allocation `w` is `(K - 1) ε`-close to `w` on every arm. -/
-lemma abs_cTrackingTarget_sub_le {ε : ℝ} {w : α → ℝ} (hw0 : ∀ a, 0 ≤ w a) (hw1 : ∑ a, w a = 1)
-    (hε : 0 ≤ ε) (a : α) : |cTrackingTarget ε w a - w a| ≤ (Fintype.card α - 1) * ε := by
-  classical
-  have : Nonempty α := ⟨a⟩
-  have hK := one_le_card_real (α := α)
-  have hw : w ∈ simplex α := mem_simplex_iff.2 ⟨hw0, hw1⟩
-  have hwa : w a ≤ 1 := (simplex_subset_Icc hw).2 a
-  -- The other arms have total weight `1 - w a ≤ K - 1`.
-  have hrest : 1 - w a ≤ Fintype.card α - 1 := by
-    have hsplit := add_sum_erase univ w (mem_univ a)
-    have : ∑ b ∈ univ.erase a, w b ≤ ∑ _b ∈ univ.erase a, (1 : ℝ) :=
-      sum_le_sum fun b _ ↦ (simplex_subset_Icc hw).2 b
-    rw [sum_const, nsmul_eq_mul, mul_one, card_univ_erase_real a] at this
-    linarith
-  rw [cTrackingTarget_apply, show (1 - Fintype.card α * ε) * w a + ε - w a =
-    (1 - Fintype.card α * w a) * ε by ring, abs_mul, abs_of_nonneg hε]
-  refine mul_le_mul_of_nonneg_right (abs_le.2 ⟨?_, ?_⟩) hε <;> nlinarith [hw0 a]
-
-/-- The exploration rate `ε_s = 1 / (2 √(K² + s))` of C-tracking after `s` rounds with `K` arms
-[GK16]. -/
-noncomputable def cTrackingRate (K s : ℕ) : ℝ := 1 / (2 * √((K : ℝ) ^ 2 + s))
-
-/-- The exploration rate of C-tracking is `ε_s = 1 / (2 √(K² + s))`. -/
-lemma cTrackingRate_def (K s : ℕ) : cTrackingRate K s = 1 / (2 * √((K : ℝ) ^ 2 + s)) :=
-  (rfl)
-
-/-- The exploration rate of C-tracking is nonnegative. -/
-lemma cTrackingRate_nonneg (K s : ℕ) : 0 ≤ cTrackingRate K s := by
-  rw [cTrackingRate_def]
-  positivity
-
-/-- `K ε_s ≤ 1`, so the target of C-tracking is a mixture of the target and the uniform
-allocation. -/
-lemma mul_cTrackingRate_le_one (K s : ℕ) : K * cTrackingRate K s ≤ 1 := by
-  rcases Nat.eq_zero_or_pos K with rfl | hK
-  · simp
-  have hK' : (1 : ℝ) ≤ K := by exact_mod_cast hK
-  have hsq : (K : ℝ) ≤ √((K : ℝ) ^ 2 + s) :=
-    Real.le_sqrt_of_sq_le (by linarith [Nat.cast_nonneg (α := ℝ) s])
-  rw [cTrackingRate_def, mul_one_div, div_le_one (by positivity)]
-  linarith
-
-/-- The sum of the exploration rates of C-tracking over the first `n` rounds is at most `√n`. -/
-lemma sum_cTrackingRate_le {K : ℕ} (hK : 1 ≤ K) (n : ℕ) :
-    ∑ s ∈ range n, cTrackingRate K s ≤ √(n : ℝ) := by
-  have hK' : (1 : ℝ) ≤ K := by exact_mod_cast hK
-  calc ∑ s ∈ range n, cTrackingRate K s
-      ≤ ∑ s ∈ range n, (√((s : ℝ) + 1) - √(s : ℝ)) := by
-        refine sum_le_sum fun s _ ↦ ?_
-        have hs := Nat.cast_nonneg (α := ℝ) s
-        refine le_trans ?_ (Real.one_div_two_mul_sqrt_add_one_le_sqrt_add_one_sub_sqrt hs)
-        rw [cTrackingRate_def]
-        exact one_div_le_one_div_of_le (by positivity)
-          (mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt (by nlinarith)) zero_le_two)
-    _ = √(n : ℝ) := by
-        have h := sum_range_sub (fun s : ℕ ↦ √(s : ℝ)) n
-        push_cast at h
-        simpa using h
-
-/-- The sum of the exploration rates of C-tracking over the first `n` rounds is at least
-`√(n + K²) - K`. -/
-lemma sqrt_add_sub_le_sum_cTrackingRate {K : ℕ} (hK : 1 ≤ K) (n : ℕ) :
-    √((n : ℝ) + K ^ 2) - K ≤ ∑ s ∈ range n, cTrackingRate K s := by
-  have hK' : (1 : ℝ) ≤ K := by exact_mod_cast hK
-  calc √((n : ℝ) + K ^ 2) - K
-      = ∑ s ∈ range n, (√((K : ℝ) ^ 2 + s + 1) - √((K : ℝ) ^ 2 + s)) := by
-        have h := sum_range_sub (fun s : ℕ ↦ √((K : ℝ) ^ 2 + s)) n
-        push_cast at h
-        simp only [← add_assoc] at h
-        rw [h, add_zero, Real.sqrt_sq (by linarith), add_comm]
-    _ ≤ ∑ s ∈ range n, cTrackingRate K s := by
-        refine sum_le_sum fun s _ ↦ ?_
-        rw [cTrackingRate_def]
-        exact Real.sqrt_add_one_sub_sqrt_le_one_div_two_mul_sqrt (by positivity)
-
-/-- **Tracking of C-tracking** [GK16, Lemma 7]. Let `w k` be an allocation for every round `k`,
-and let the arm played at round `k` maximize `∑_{s ≤ k} w^{ε_s}_s a - N_a(k)`, where `w^{ε_s}_s` is
-the target `cTrackingTarget ε_s (w s)` and `ε_s = cTrackingRate K s`. Then after every number `n`
-of rounds, `|N_a(n) - ∑_{s < n} w s a| ≤ (K - 1) (1 + √n)` for every arm `a`. ([GK16] states
-the bound `K (1 + √n)`.) -/
-theorem abs_pullCount_sub_sum_le_mul_one_add_sqrt_of_cTracking {w : ℕ → α → ℝ}
-    (hw0 : ∀ k a, 0 ≤ w k a) (hw1 : ∀ k, ∑ a, w k a = 1)
-    (hA : ∀ k a,
-      ∑ s ∈ range (k + 1), cTrackingTarget (cTrackingRate (Fintype.card α) s) (w s) a -
-          pullCount A a k ω ≤
-        ∑ s ∈ range (k + 1), cTrackingTarget (cTrackingRate (Fintype.card α) s) (w s) (A k ω) -
-          pullCount A (A k ω) k ω) (n : ℕ) (a : α) :
-    |(pullCount A a n ω : ℝ) - ∑ s ∈ range n, w s a| ≤ (Fintype.card α - 1) * (1 + √(n : ℝ)) := by
-  have : Nonempty α := ⟨a⟩
-  have hK : 1 ≤ Fintype.card α := Fintype.card_pos
-  have h := abs_pullCount_sub_sum_le_add_sum _ w
-    (fun k ↦ cTrackingTarget_nonneg (hw0 k) (cTrackingRate_nonneg _ k)
-      (mul_cTrackingRate_le_one _ k))
-    (fun k ↦ sum_cTrackingTarget (hw1 k)) hA
-    (fun k b ↦ abs_cTrackingTarget_sub_le (hw0 k) (hw1 k) (cTrackingRate_nonneg _ k) b) n a
-  rw [← mul_sum] at h
-  have hK1 : (0 : ℝ) ≤ Fintype.card α - 1 := by linarith [one_le_card_real (α := α)]
-  nlinarith [sum_cTrackingRate_le hK n]
-
-/-- **Forced exploration of C-tracking** [GK16, Lemma 7]. Let `w k` be an allocation for every
-round `k`, and let the arm played at round `k` maximize `∑_{s ≤ k} w^{ε_s}_s a - N_a(k)`, where
-`w^{ε_s}_s` is the target `cTrackingTarget ε_s (w s)` and `ε_s = cTrackingRate K s`. Then after
-every number `n` of rounds, `√(n + K²) - 2 K + 1 ≤ N_a(n)` for every arm `a`. ([GK16] states the
-bound `√(n + K²) - 2 K`.) -/
-theorem sqrt_add_sub_le_pullCount_of_cTracking {w : ℕ → α → ℝ} (hw0 : ∀ k a, 0 ≤ w k a)
-    (hw1 : ∀ k, ∑ a, w k a = 1)
-    (hA : ∀ k a,
-      ∑ s ∈ range (k + 1), cTrackingTarget (cTrackingRate (Fintype.card α) s) (w s) a -
-          pullCount A a k ω ≤
-        ∑ s ∈ range (k + 1), cTrackingTarget (cTrackingRate (Fintype.card α) s) (w s) (A k ω) -
-          pullCount A (A k ω) k ω) (n : ℕ) (a : α) :
-    √((n : ℝ) + Fintype.card α ^ 2) - 2 * Fintype.card α + 1 ≤ pullCount A a n ω := by
-  have : Nonempty α := ⟨a⟩
-  have hK : 1 ≤ Fintype.card α := Fintype.card_pos
-  have h := sum_sub_le_pullCount _
-    (fun k ↦ cTrackingTarget_nonneg (hw0 k) (cTrackingRate_nonneg _ k)
-      (mul_cTrackingRate_le_one _ k))
-    (fun k ↦ sum_cTrackingTarget (hw1 k)) hA
-    (fun k b ↦ le_cTrackingTarget (hw0 k) (mul_cTrackingRate_le_one _ k) b) n a
-  linarith [sqrt_add_sub_le_sum_cTrackingRate hK n]
-
 omit [Fintype α] in
 /-- **Proportions of pulls of a sublinear tracking.** If
 `|N_a(n) - ∑_{s < n} w s a| ≤ g n` for every `n`, with `g n / n → 0`, then the difference between
@@ -725,45 +569,13 @@ theorem tendsto_pullCount_div_sub_inv_mul_sum_of_abs_le {w : ℕ → α → ℝ}
 omit [Fintype α] in
 /-- **Convergence of the proportions of pulls of a sublinear tracking.** If
 `|N_a(n) - ∑_{s < n} w s a| ≤ g n` for every `n`, with `g n / n → 0`, and if the targets `w k a`
-converge to `l a`, then the proportions of pulls `N_a(n) / n` converge to `l a`. -/
-theorem tendsto_pullCount_div_of_abs_sub_sum_le {w : ℕ → α → ℝ} {l : α → ℝ} {g : ℕ → ℝ} {a : α}
+converge to `l`, then the proportions of pulls `N_a(n) / n` converge to `l`. -/
+theorem tendsto_pullCount_div_of_abs_sub_sum_le {w : ℕ → α → ℝ} {g : ℕ → ℝ} {a : α} {l : ℝ}
     (h : ∀ n, |(pullCount A a n ω : ℝ) - ∑ s ∈ range n, w s a| ≤ g n)
     (hg : Tendsto (fun n : ℕ ↦ g n / n) atTop (𝓝 0))
-    (hw : Tendsto (fun k ↦ w k a) atTop (𝓝 (l a))) :
-    Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (l a)) := by
+    (hw : Tendsto (fun k ↦ w k a) atTop (𝓝 l)) :
+    Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 l) := by
   simpa using (tendsto_pullCount_div_sub_inv_mul_sum_of_abs_le h hg).add hw.cesaro
-
-/-- **Proportions of pulls of C-tracking.** Under the assumptions of
-`abs_pullCount_sub_sum_le_mul_one_add_sqrt_of_cTracking`, the difference between the proportion
-of pulls `N_a(n) / n` and the average `n⁻¹ ∑_{s < n} w s a` of the targets tends to `0`. -/
-theorem tendsto_pullCount_div_sub_inv_mul_sum_of_cTracking {w : ℕ → α → ℝ}
-    (hw0 : ∀ k a, 0 ≤ w k a) (hw1 : ∀ k, ∑ a, w k a = 1)
-    (hA : ∀ k a,
-      ∑ s ∈ range (k + 1), cTrackingTarget (cTrackingRate (Fintype.card α) s) (w s) a -
-          pullCount A a k ω ≤
-        ∑ s ∈ range (k + 1), cTrackingTarget (cTrackingRate (Fintype.card α) s) (w s) (A k ω) -
-          pullCount A (A k ω) k ω) (a : α) :
-    Tendsto (fun n : ℕ ↦ (pullCount A a n ω : ℝ) / n - (n : ℝ)⁻¹ * ∑ s ∈ range n, w s a) atTop
-      (𝓝 0) := by
-  refine tendsto_pullCount_div_sub_inv_mul_sum_of_abs_le
-    (abs_pullCount_sub_sum_le_mul_one_add_sqrt_of_cTracking hw0 hw1 hA · a) ?_
-  -- `(K - 1) (1 + √n) / n` tends to `0`.
-  simpa only [mul_div_assoc, mul_zero, Function.comp_def] using
-    (Real.tendsto_one_add_sqrt_div_atTop.comp tendsto_natCast_atTop_atTop).const_mul
-      ((Fintype.card α : ℝ) - 1)
-
-/-- **Convergence of the proportions of pulls of C-tracking.** Under the assumptions of
-`abs_pullCount_sub_sum_le_mul_one_add_sqrt_of_cTracking`, if the targets `w k a` converge to
-`l a`, then the proportions of pulls `N_a(n) / n` converge to `l a`. -/
-theorem tendsto_pullCount_div_of_cTracking {w : ℕ → α → ℝ} {l : α → ℝ} (hw0 : ∀ k a, 0 ≤ w k a)
-    (hw1 : ∀ k, ∑ a, w k a = 1)
-    (hA : ∀ k a,
-      ∑ s ∈ range (k + 1), cTrackingTarget (cTrackingRate (Fintype.card α) s) (w s) a -
-          pullCount A a k ω ≤
-        ∑ s ∈ range (k + 1), cTrackingTarget (cTrackingRate (Fintype.card α) s) (w s) (A k ω) -
-          pullCount A (A k ω) k ω) {a : α} (hw : Tendsto (fun k ↦ w k a) atTop (𝓝 (l a))) :
-    Tendsto (fun n ↦ (pullCount A a n ω : ℝ) / n) atTop (𝓝 (l a)) := by
-  simpa using (tendsto_pullCount_div_sub_inv_mul_sum_of_cTracking hw0 hw1 hA a).add hw.cesaro
 
 /-! ### Cumulative tracking -/
 

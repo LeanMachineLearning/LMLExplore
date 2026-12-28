@@ -47,8 +47,13 @@ e-variables (part of [EVR26, Note 56, Corollary 6]).
   class is below a member such that every finitary bet above it is equal to it (part of
   [EVR26, Note 56, Corollary 6]).
 * `ProbabilityTheory.measurable_generatorMixture`: the members of the class are measurable.
+* `ProbabilityTheory.integral_generatorMixture`: the integral of a member of the class under a
+  finite measure that integrates `ℓ` and, with `ν`, the generators.
 * `ProbabilityTheory.isEVar_ofReal_generatorMixture`: **the class consists of e-variables**
   [EVR26, Note 56, Proposition 5 (a)].
+* `ProbabilityTheory.IsAdmissibleEVar.measure_eq_zero_of_forall_neg`: the measure `ν` of an
+  admissible member of the class does not charge a measurable set of generators that are
+  negative everywhere (part of [EVR26, Note 56, Corollary 6]).
 * `ProbabilityTheory.isEVar_constraintNull_iff_measurable_and_mem_finitaryBets`,
   `ProbabilityTheory.isEVar_constraintNull_iff_measurable_and_exists_le_ofReal_generatorMixture`:
   **the e-variables are the measurable finitary bets**, that is the measurable functions below a
@@ -84,7 +89,9 @@ set of functions for the topology of pointwise convergence, the image of the com
 `generatorParams L s` by the continuous map `(ℓ, ν) ↦ 1 + ℓ + ∫ s t ∂ν`, and every member of a
 compact set of functions is below a maximal one, by Zorn's lemma
 (`IsCompact.exists_le_maximal`). The Note's remark that a member whose measure charges the
-parameters of the negative constant generators is not admissible is not formalized.
+parameters of the negative constant generators is not admissible is
+`IsAdmissibleEVar.measure_eq_zero_of_forall_neg`, stated for a measurable set of generators that are
+negative at every point.
 
 ## References
 
@@ -197,6 +204,29 @@ theorem measurable_generatorMixture (hsm : Measurable (uncurry s)) {ℓ : X → 
   exact (measurable_const.add hℓ).add
     (hsm.stronglyMeasurable.integral_prod_left (μ := (ν : Measure T))).measurable
 
+/-- If a finite measure `μ` integrates `ℓ`, and `(t, x) ↦ s t x` is integrable under `ν.prod μ`,
+then `μ` integrates `1 + ℓ + ∫ s t ∂ν`. -/
+theorem integrable_generatorMixture {μ : Measure X} [IsFiniteMeasure μ] {ℓ : X → ℝ}
+    (hℓ : Integrable ℓ μ) {ν : FiniteMeasure T}
+    (hint : Integrable (uncurry s) ((ν : Measure T).prod μ)) :
+    Integrable (generatorMixture s ℓ ν) μ :=
+  (((integrable_const 1).add hℓ).add hint.integral_prod_right).congr
+    (ae_of_all _ fun x ↦ (generatorMixture_apply _ _ x).symm)
+
+/-- **The mean of a member of the class**: if a finite measure `μ` integrates `ℓ`, and
+`(t, x) ↦ s t x` is integrable under `ν.prod μ`, the integral of `1 + ℓ + ∫ s t ∂ν` under `μ` is the
+mass of `μ`, plus the integral of `ℓ`, plus the integral under `ν` of the integrals of the `s t`. -/
+theorem integral_generatorMixture {μ : Measure X} [IsFiniteMeasure μ] {ℓ : X → ℝ}
+    (hℓ : Integrable ℓ μ) {ν : FiniteMeasure T}
+    (hint : Integrable (uncurry s) ((ν : Measure T).prod μ)) :
+    ∫ x, generatorMixture s ℓ ν x ∂μ =
+      μ.real univ + ∫ x, ℓ x ∂μ + ∫ t, ∫ x, s t x ∂μ ∂(ν : Measure T) := by
+  have h1ℓ : Integrable (fun x ↦ 1 + ℓ x) μ := (integrable_const 1).add hℓ
+  have hF : Integrable (fun x ↦ ∫ t, s t x ∂(ν : Measure T)) μ := hint.integral_prod_right
+  simp only [generatorMixture_apply]
+  rw [integral_add h1ℓ hF, integral_add (integrable_const 1) hℓ, ← integral_integral_swap hint]
+  simp
+
 /-- **The class consists of e-variables** [EVR26, Note 56, Proposition 5 (a)]. Let
 `(t, x) ↦ s t x` be measurable and bounded below by `m`, and let the members of `L` be measurable.
 Assume that under every member of the null `constraintNull G`, the members of `L` are integrable
@@ -221,24 +251,56 @@ theorem isEVar_ofReal_generatorMixture (hsm : Measurable (uncurry s)) (hm : ∀ 
       (ae_of_all _ fun t ↦ integrable_of_mem_constraintNull hsμ (mem_range_self t))
       (ae_of_all _ fun t ↦ integral_nonpos_of_mem_constraintNull hsμ (mem_range_self t))
   have hℓ : Integrable (θ.1 : X → ℝ) μ := integrable_of_mem_constraintNull hLμ θ.1.property
-  have h1ℓ : Integrable (fun x ↦ 1 + (θ.1 : X → ℝ) x) μ := (integrable_const 1).add hℓ
-  have hF : Integrable (fun x ↦ ∫ t, s t x ∂(θ.2 : Measure T)) μ := hint.integral_prod_right
-  have hh : Integrable (generatorMixture s θ.1 θ.2) μ :=
-    (h1ℓ.add hF).congr (ae_of_all _ fun x ↦ (generatorMixture_apply _ _ x).symm)
   -- the mean of `ℓ` and that of `∫ s t ∂ν`, the integral of the means of the `s t`, are nonpositive
   have hle : ∫ x, generatorMixture s θ.1 θ.2 x ∂μ ≤ 1 := by
-    calc ∫ x, generatorMixture s θ.1 θ.2 x ∂μ
-        = 1 + ∫ x, (θ.1 : X → ℝ) x ∂μ + ∫ t, ∫ x, s t x ∂μ ∂(θ.2 : Measure T) := by
-          simp only [generatorMixture_apply]
-          rw [integral_add h1ℓ hF, integral_add (integrable_const 1) hℓ,
-            ← integral_integral_swap hint]
-          simp
-      _ ≤ 1 := by
-          linarith [integral_nonpos_of_mem_constraintNull hLμ θ.1.property,
-            integral_nonpos (μ := (θ.2 : Measure T)) fun t ↦
-              integral_nonpos_of_mem_constraintNull hsμ (mem_range_self t)]
-  rw [← ofReal_integral_eq_lintegral_ofReal hh (ae_of_all _ (mem_generatorParams_iff.1 hθ))]
+    rw [integral_generatorMixture hℓ hint, probReal_univ]
+    linarith [integral_nonpos_of_mem_constraintNull hLμ θ.1.property,
+      integral_nonpos (μ := (θ.2 : Measure T)) fun t ↦
+        integral_nonpos_of_mem_constraintNull hsμ (mem_range_self t)]
+  rw [← ofReal_integral_eq_lintegral_ofReal (integrable_generatorMixture hℓ hint)
+    (ae_of_all _ (mem_generatorParams_iff.1 hθ))]
   exact ENNReal.ofReal_le_one.2 hle
+
+/-- **The admissible members of the class do not charge the generators that are negative
+everywhere** (part of [EVR26, Note 56, Corollary 6], for the generators equal to `-1`). Let the
+null `constraintNull G` be nonempty, and let the generators and `L` satisfy the hypotheses of
+`isEVar_ofReal_generatorMixture`. If `ν` integrates `t ↦ s t x` for every `x` and
+`1 + ℓ + ∫ s t ∂ν` is nonnegative and an admissible e-variable, then `ν Z = 0` for every measurable
+set `Z` of parameters `t` with `s t x < 0` for every `x`. -/
+theorem IsAdmissibleEVar.measure_eq_zero_of_forall_neg (hsm : Measurable (uncurry s))
+    (hm : ∀ t x, m ≤ s t x) (hLm : ∀ ℓ ∈ L, Measurable ℓ)
+    (hL : constraintNull G ⊆ constraintNull (L : Set (X → ℝ)))
+    (hsG : constraintNull G ⊆ constraintNull (range s)) (hne : (constraintNull G).Nonempty)
+    {θ : L × FiniteMeasure T} (hint : ∀ x, Integrable (fun t ↦ s t x) (θ.2 : Measure T))
+    (hθ : θ ∈ generatorParams L s)
+    (hadm : IsAdmissibleEVar (fun x ↦ ENNReal.ofReal (generatorMixture s θ.1 θ.2 x))
+      (constraintNull G)) {Z : Set T} (hZ : MeasurableSet Z) (hsZ : ∀ t ∈ Z, ∀ x, s t x < 0) :
+    (θ.2 : Measure T) Z = 0 := by
+  -- without the mass on `Z`, the member of the class is larger
+  have heq (x : X) : generatorMixture s θ.1 (θ.2.restrict Zᶜ) x =
+      generatorMixture s θ.1 θ.2 x - ∫ t in Z, s t x ∂(θ.2 : Measure T) := by
+    rw [generatorMixture_apply, generatorMixture_apply, FiniteMeasure.restrict_measure_eq,
+      ← integral_add_compl hZ (hint x)]
+    ring
+  have hnonpos (x : X) : ∫ t in Z, s t x ∂(θ.2 : Measure T) ≤ 0 :=
+    setIntegral_nonpos hZ fun t ht ↦ (hsZ t ht x).le
+  have hle (x : X) : generatorMixture s θ.1 θ.2 x ≤ generatorMixture s θ.1 (θ.2.restrict Zᶜ) x := by
+    linarith [heq x, hnonpos x]
+  have hθ' : (θ.1, θ.2.restrict Zᶜ) ∈ generatorParams L s :=
+    mem_generatorParams_iff.2 fun x ↦ (mem_generatorParams_iff.1 hθ x).trans (hle x)
+  have hq := (isAdmissibleEVar_iff_forall_le.1 hadm).2 _
+    (isEVar_ofReal_generatorMixture hsm hm hLm hL hsG hθ') fun x ↦ ENNReal.ofReal_le_ofReal (hle x)
+  -- so the two are equal at some point, where the integral over `Z` vanishes
+  obtain ⟨μ, hμ⟩ := hne
+  have := isProbabilityMeasure_of_mem_constraintNull hμ
+  obtain ⟨x, hx⟩ := (eventuallyEq_quasiSure_iff.1 hq μ hμ).exists
+  rw [ENNReal.ofReal_eq_ofReal_iff (mem_generatorParams_iff.1 hθ' x)
+    (mem_generatorParams_iff.1 hθ x), heq, sub_eq_self] at hx
+  by_contra h0
+  refine (setIntegral_pos_iff_support_of_nonneg_ae (f := fun t ↦ -s t x)
+    ((ae_restrict_iff' hZ).2 (ae_of_all _ fun t ht ↦ neg_nonneg.2 (hsZ t ht x).le))
+    (hint x).neg.integrableOn).2 ?_ |>.ne' (by rw [integral_neg, hx, neg_zero])
+  rwa [inter_eq_right.2 fun t ht ↦ by simpa using (hsZ t ht x).ne, pos_iff_ne_zero]
 
 /-- The constraints `ℓ + c • s t` are measurable when `(t, x) ↦ s t x` and the members of `L`
 are. -/

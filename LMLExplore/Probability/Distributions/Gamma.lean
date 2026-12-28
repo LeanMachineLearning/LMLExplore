@@ -14,14 +14,16 @@ import LMLExplore.Probability.Moments.MGF.Dominated
 import TauCeti.Probability.Distributions.Gamma.Cdf
 
 /-!
-# Gamma laws: density of shape two, fractional moments and tails
+# Gamma laws: density of shape two, fractional moments, tails and comparisons
 
 Facts about Mathlib's gamma laws `gammaMeasure a r` of shape `a` and rate `r`: the density of
 `gammaMeasure 2 r` at `x ≥ 0` is `r ^ 2 * x * exp (- r x)`; the moment of order `q ≥ 0` is at most
 `((a + q) / r) ^ q`; the rate and the level play symmetric roles in the lower tail; the mass of
 `(0, x]` is at least of order `x ^ a` for small `x`; the sums of `n` independent variables with a
-common gamma law are unlikely to be much smaller than `n`; and Chernoff's bound holds for the upper
-tail.
+common gamma law are unlikely to be much smaller than `n`; Chernoff's bound holds for the upper
+tail; and two gamma laws of the same shape are compared, through a bound on the ratio of their
+densities and through the probability that independent variables with these laws are not in the
+order of their means.
 
 ## Main statements
 
@@ -39,11 +41,19 @@ tail.
   `e (r β) ^ a ≤ 1 / 2`.
 * `ProbabilityTheory.measureReal_Ici_gammaMeasure_le`: Chernoff's bound
   `P(X ≥ x) ≤ exp (-(r x - a - a log (r x / a)))` for `X ∼ Gamma(a, r)` and `x ≥ a / r`.
+* `ProbabilityTheory.integral_id_gammaMeasure_pos`: the mean of a gamma law is positive.
+* `ProbabilityTheory.gammaMeasure_le_smul_gammaMeasure`:
+  `Gamma(a, r) ≤ (r / s) ^ a • Gamma(a, s)` for `0 < s ≤ r`.
+* `ProbabilityTheory.lintegral_gammaMeasure_Iic_gammaMeasure_le`,
+  `ProbabilityTheory.lintegral_gammaMeasure_Ioi_gammaMeasure_le`: for independent
+  `X ∼ Gamma(a, r)` and `Y ∼ Gamma(a, s)`, `P(X ≤ Y) ≤ (4 r s / (r + s) ^ 2) ^ a` if `0 < r ≤ s`,
+  and `P(X > Y) ≤ (4 r s / (r + s) ^ 2) ^ a` if `0 < s ≤ r`.
 -/
 
 public section
 
 open MeasureTheory Set Real
+open scoped ENNReal
 
 namespace ProbabilityTheory
 
@@ -160,5 +170,87 @@ theorem measureReal_Ici_gammaMeasure_le {x : ℝ} (ha : 0 < a) (hr : 0 < r)
   congr 1
   field_simp
   ring
+
+/-- The mean of a gamma law of positive shape and rate is positive. -/
+lemma integral_id_gammaMeasure_pos (ha : 0 < a) (hr : 0 < r) : 0 < (gammaMeasure a r)[id] := by
+  simpa only [id_eq, TauCeti.Probability.integral_id_gammaMeasure ha hr] using div_pos ha hr
+
+/-- **A gamma law is dominated by the gamma law of the same shape and a smaller rate**: for
+`0 < s ≤ r`, the gamma law of shape `a > 0` and rate `r` is at most `(r / s) ^ a` times the gamma
+law of shape `a` and rate `s`. -/
+theorem gammaMeasure_le_smul_gammaMeasure (ha : 0 < a) {s : ℝ} (hs : 0 < s) (hsr : s ≤ r) :
+    gammaMeasure a r ≤ ENNReal.ofReal ((r / s) ^ a) • gammaMeasure a s := by
+  have hr : 0 < r := hs.trans_le hsr
+  have hm : Measurable (gammaPDF a s) := (measurable_gammaPDFReal a s).ennreal_ofReal
+  rw [TauCeti.Probability.gammaMeasure_eq_withDensity_restrict_Ioi a r,
+    TauCeti.Probability.gammaMeasure_eq_withDensity_restrict_Ioi a s,
+    ← withDensity_smul _ hm]
+  refine withDensity_mono ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with x (hx : 0 < x)
+  have hG := Gamma_pos_of_pos ha
+  rw [Pi.smul_apply, smul_eq_mul, gammaPDF_of_nonneg hx.le, gammaPDF_of_nonneg hx.le,
+    ← ENNReal.ofReal_mul (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  rw [div_rpow hr.le hs.le]
+  have hexp : exp (-(r * x)) ≤ exp (-(s * x)) := by gcongr
+  calc r ^ a / Gamma a * x ^ (a - 1) * exp (-(r * x))
+      ≤ r ^ a / Gamma a * x ^ (a - 1) * exp (-(s * x)) := by gcongr
+    _ = _ := by field_simp
+
+/-- **Comparison of two independent gamma variables of the same shape**: for `X ∼ Gamma(a, r)` and
+`Y ∼ Gamma(a, s)` independent, with `0 < r ≤ s`, so that `X` has the larger mean,
+`P(X ≤ Y) = E[P(X ≤ y)|_{y = Y}] ≤ (4 r s / (r + s) ^ 2) ^ a`. -/
+theorem lintegral_gammaMeasure_Iic_gammaMeasure_le (ha : 0 < a) {s : ℝ} (hr : 0 < r)
+    (hrs : r ≤ s) :
+    ∫⁻ y, gammaMeasure a r (Iic y) ∂gammaMeasure a s ≤
+      ENNReal.ofReal ((4 * r * s / (r + s) ^ 2) ^ a) := by
+  have hs : 0 < s := hr.trans_le hrs
+  have := isProbabilityMeasure_gammaMeasure ha hr
+  set t := (s - r) / 2 with ht
+  have ht0 : 0 ≤ t := by linarith
+  have hts : t < s := by linarith
+  have hint := TauCeti.Probability.integrable_exp_mul_id_gammaMeasure ha hs hts
+  have hintr := TauCeti.Probability.integrable_exp_mul_id_gammaMeasure ha hr
+    (show -t < r by linarith)
+  calc ∫⁻ y, gammaMeasure a r (Iic y) ∂gammaMeasure a s
+      ≤ ∫⁻ y, ENNReal.ofReal (exp (t * y) * mgf id (gammaMeasure a r) (-t)) ∂gammaMeasure a s := by
+        refine lintegral_mono fun y ↦ ?_
+        rw [← ofReal_measureReal]
+        refine ENNReal.ofReal_le_ofReal ?_
+        simpa [Iic_def] using measure_le_le_exp_mul_mgf (X := id) y (neg_nonpos.2 ht0) hintr
+    _ = ENNReal.ofReal (mgf id (gammaMeasure a s) t * mgf id (gammaMeasure a r) (-t)) := by
+        rw [← ofReal_integral_eq_lintegral_ofReal (hint.mul_const _)
+          (.of_forall fun y ↦ mul_nonneg (exp_pos _).le mgf_nonneg), integral_mul_const]
+        simp only [mgf, id_eq]
+    _ = _ := by
+        rw [TauCeti.Probability.mgf_id_gammaMeasure ha hs hts,
+          TauCeti.Probability.mgf_id_gammaMeasure ha hr (by linarith), ← mul_rpow
+          (by rw [sub_nonneg, div_le_one hs]; exact hts.le)
+          (by rw [neg_div, sub_neg_eq_add]; positivity), rpow_neg_eq_inv_rpow]
+        congr 2
+        rw [ht]
+        have h1 : 1 - (s - r) / 2 / s = (r + s) / (2 * s) := by field_simp; ring
+        have h2 : 1 - -((s - r) / 2) / r = (r + s) / (2 * r) := by field_simp; ring
+        rw [h1, h2]
+        field_simp
+        ring
+
+/-- **Comparison of two independent gamma variables of the same shape**: for `X ∼ Gamma(a, r)` and
+`Y ∼ Gamma(a, s)` independent, with `0 < s ≤ r`, so that `Y` has the larger mean,
+`P(X > Y) = E[P(X > y)|_{y = Y}] ≤ (4 r s / (r + s) ^ 2) ^ a`. -/
+theorem lintegral_gammaMeasure_Ioi_gammaMeasure_le (ha : 0 < a) {s : ℝ} (hs : 0 < s)
+    (hsr : s ≤ r) :
+    ∫⁻ y, gammaMeasure a r (Ioi y) ∂gammaMeasure a s ≤
+      ENNReal.ofReal ((4 * r * s / (r + s) ^ 2) ^ a) := by
+  have := isProbabilityMeasure_gammaMeasure ha hs
+  have := isProbabilityMeasure_gammaMeasure ha (hs.trans_le hsr)
+  have hm : MeasurableSet {p : ℝ × ℝ | p.1 < p.2} := measurableSet_lt measurable_fst measurable_snd
+  calc ∫⁻ y, gammaMeasure a r (Ioi y) ∂gammaMeasure a s
+      = ∫⁻ x, gammaMeasure a s (Iio x) ∂gammaMeasure a r :=
+        (Measure.prod_apply hm).symm.trans (Measure.prod_apply_symm hm)
+    _ ≤ ∫⁻ x, gammaMeasure a s (Iic x) ∂gammaMeasure a r := by
+        gcongr
+        exact Iio_subset_Iic_self
+    _ ≤ _ := (lintegral_gammaMeasure_Iic_gammaMeasure_le ha hs hsr).trans_eq (by ring_nf)
 
 end ProbabilityTheory

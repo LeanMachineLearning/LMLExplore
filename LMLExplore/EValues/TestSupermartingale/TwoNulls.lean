@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.EffectiveSet.Basic
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
-public import LMLExplore.EValues.KLInf
+public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import Mathlib.Probability.Process.HittingTime
@@ -240,10 +240,8 @@ theorem measure_min_hittingAfter_lt_top_le_of_tendsto [Countable 𝓧]
     Measure.infinitePi (fun _ : ℕ ↦ Q)
       {ω | min (hittingAfter M (Ici α⁻¹) 0 ω) (hittingAfter M' (Ici β⁻¹) 0 ω) < ⊤} ≤ α + β := by
   -- `Q` is in the effective null of `H₁`, by Fatou's lemma for sums
-  refine measure_min_hittingAfter_lt_top_le_of_mem_effectiveSet hH₁ hpos hM hM' α β hQ
+  exact measure_min_hittingAfter_lt_top_le_of_mem_effectiveSet hH₁ hpos hM hM' α β hQ
     (mem_effectiveSet_of_measure_le_liminf (hR.mono fun i hi ↦ convexHull_subset_effectiveSet hi)
-      fun s hs ↦ ?_)
-  simpa [lintegral_indicator_one hs] using
-    lintegral_le_liminf_of_tendsto_measure_singleton hQR (s.indicator 1)
+      fun s _ ↦ measure_le_liminf_of_tendsto_measure_singleton hQR s)
 
 end ProbabilityTheory

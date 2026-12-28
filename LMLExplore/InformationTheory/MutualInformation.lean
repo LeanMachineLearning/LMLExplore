@@ -7,20 +7,22 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import Statlib.Divergence.MutualInformation.Basic
-import LMLExplore.InformationTheory.KullbackLeibler.Finite
+public import LMLExplore.InformationTheory.ShannonEntropy.Basic
 import LMLExplore.MeasureTheory.Measure.Prod
 
 /-!
-# The mutual information: zeros and finite types
+# The mutual information: zeros, entropies and finite types
 
 The mutual information of a joint law `ρ` on `α × β` is Statlib's `ProbabilityTheory.mutualInfo ρ`,
-the Kullback–Leibler divergence of `ρ` from the product of its marginals. On finite types with
-measurable singletons it is finite, and for a probability measure it is the sum of the entropies of
-the marginals minus the entropy of `ρ`. The mutual information of `μ ⊗ₘ κ` vanishes
-exactly when the kernel `κ` is `μ`-almost everywhere constant.
+the Kullback–Leibler divergence of `ρ` from the product of its marginals. The mutual information of
+`μ ⊗ₘ κ` vanishes exactly when the kernel `κ` is `μ`-almost everywhere constant. On countable types
+with measurable singletons, the mutual information of a probability measure `ρ` plus the entropy of
+`ρ` is the sum of the entropies of the marginals; on finite types all these quantities are finite.
 
 ## Main statements
 
+* `ProbabilityTheory.mutualInfo_add_shannonEntropy`: on countable types with measurable singletons,
+  the mutual information of a probability measure `ρ` plus `H(ρ)` is `H(ρ.fst) + H(ρ.snd)`.
 * `ProbabilityTheory.mutualInfo_ne_top`: on finite types with measurable singletons, the mutual
   information of a finite measure is finite.
 * `ProbabilityTheory.toReal_mutualInfo_eq_sum_negMulLog`: on finite types with measurable
@@ -50,9 +52,25 @@ theorem mutualInfo_compProd_eq_zero_iff [MeasurableSpace.CountableOrCountablyGen
     Filter.EventuallyEq]
   simp_rw [Kernel.const_apply]
 
-/-! ### Finite types -/
+/-! ### Mutual information and entropy -/
 
 variable [MeasurableSingletonClass α] [MeasurableSingletonClass β]
+
+/-- **The mutual information and the entropies**: on countable spaces with measurable singletons,
+the mutual information of a probability measure `ρ` on `α × β` plus the entropy of `ρ` is the sum of
+the entropies of the marginals of `ρ`, in `[0, ∞]`. -/
+theorem mutualInfo_add_shannonEntropy [Countable α] [Countable β] (ρ : Measure (α × β))
+    [IsProbabilityMeasure ρ] :
+    mutualInfo ρ + shannonEntropy ρ = shannonEntropy ρ.fst + shannonEntropy ρ.snd := by
+  have hprod (p : α × β) : ρ.fst.prod ρ.snd {p} = ρ.fst {p.1} * ρ.snd {p.2} := by
+    rw [← Measure.prod_prod, Set.singleton_prod_singleton]
+  rw [mutualInfo, klDiv_add_shannonEntropy, crossEntropy_def]
+  simp_rw [hprod, ENNReal.toENNReal_log_inv_mul prob_le_one prob_le_one]
+  rw [lintegral_add_left (measurable_of_countable _), Measure.fst, Measure.snd]
+  rw [shannonEntropy_map_eq_lintegral measurable_fst.aemeasurable,
+    shannonEntropy_map_eq_lintegral measurable_snd.aemeasurable]
+
+/-! ### Finite types -/
 
 /-- On finite types with measurable singletons, the mutual information of a finite measure is
 finite. -/
@@ -65,27 +83,10 @@ singletons, the mutual information of a probability measure `ρ` on `α × β` i
 theorem toReal_mutualInfo_eq_sum_negMulLog [Fintype α] [Fintype β] [IsProbabilityMeasure ρ] :
     (mutualInfo ρ).toReal = ∑ a, negMulLog (ρ.fst.real {a}) + ∑ b, negMulLog (ρ.snd.real {b}) -
       ∑ p, negMulLog (ρ.real {p}) := by
-  have hac := Measure.absolutelyContinuous_fst_prod_snd (ρ := ρ)
-  have hfst (a : α) := Measure.fst_real_singleton (ρ := ρ) a
-  have hsnd (b : β) := Measure.snd_real_singleton (ρ := ρ) b
-  have hterm (p : α × β) : ρ.real {p} * log (ρ.real {p} / (ρ.fst.prod ρ.snd).real {p}) =
-      -(ρ.real {p} * log (ρ.fst.real {p.1})) - ρ.real {p} * log (ρ.snd.real {p.2}) -
-        negMulLog (ρ.real {p}) := by
-    have hprod : (ρ.fst.prod ρ.snd).real {p} = ρ.fst.real {p.1} * ρ.snd.real {p.2} := by
-      rw [← measureReal_prod_prod, Set.singleton_prod_singleton]
-    by_cases hp : ρ.real {p} = 0
-    · simp [hp]
-    have hne : ρ.fst.real {p.1} * ρ.snd.real {p.2} ≠ 0 := fun h ↦ hp <| by
-      rw [← hprod, measureReal_eq_zero_iff] at h
-      exact (measureReal_eq_zero_iff).2 (hac h)
-    rw [hprod, log_div hp hne, log_mul (left_ne_zero_of_mul hne) (right_ne_zero_of_mul hne),
-      negMulLog]
-    ring
-  rw [mutualInfo, LMLExplore.toReal_klDiv_eq_sum_mul_log_div hac, probReal_univ, probReal_univ,
-    add_sub_cancel_right]
-  simp_rw [hterm, Finset.sum_sub_distrib, Finset.sum_neg_distrib]
-  rw [Fintype.sum_prod_type, Fintype.sum_prod_type_right]
-  simp_rw [← Finset.sum_mul, ← hfst, ← hsnd, negMulLog, neg_mul, Finset.sum_neg_distrib]
-  ring
+  have h := congrArg ENNReal.toReal (mutualInfo_add_shannonEntropy ρ)
+  rw [ENNReal.toReal_add mutualInfo_ne_top (shannonEntropy_ne_top _),
+    ENNReal.toReal_add (shannonEntropy_ne_top _) (shannonEntropy_ne_top _)] at h
+  simp only [toReal_shannonEntropy_eq_sum_negMulLog] at h
+  linarith
 
 end ProbabilityTheory

@@ -164,6 +164,12 @@ point `a` for each of them gives a design with the same design operator, hence t
   `LMLExplore.exists_mem_simplex_invNormSq_sub_le_finrank`: **the G-allocation** [SLM14, (12)]:
   for variances `0 < v i ≤ σ²`, some weights `w` in the simplex have
   `‖φ i - φ j‖²_{V⁻¹} ≤ 4 σ² dim (span (range φ))` for `V = ∑ k, (w k / v k) • φ k ⊗ φ k`.
+* `LMLExplore.gValue_eq_iSup_invNormSq`: the G-value is `sup_{a ∈ 𝒜} ‖a‖²_{V(w)⁻¹}` for the squared
+  norm `LMLExplore.invNormSq`; `LMLExplore.lowerSemicontinuous_gValue_map`: for features `φ` of
+  finitely many arms, the G-value on `𝒜` of `w.map φ` is lower semicontinuous in the design `w` on
+  the arms, so that `LMLExplore.exists_forall_gValue_map_le`: some design on the arms minimizes it,
+  for every set `𝒜`; `LMLExplore.exists_gValue_map_ne_top`: this minimum is finite when `𝒜` is
+  finite and lies in the span of the features.
 * `LMLExplore.finrank_le_gValue`: if `𝒜` spans `E`, every design on `𝒜` has `d ≤ g(w)`;
   `LMLExplore.exists_gValue_eq_finrank`: on a nonempty compact spanning set, `g(w) = d` is
   attained.
@@ -1088,6 +1094,51 @@ theorem gValue_ne_top_iff {𝒜 : Set E} (h𝒜 : 𝒜.Finite) {w : StdSimplex �
   exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top ((gValue_le_ofReal_iff
     (Finset.sum_nonneg fun _ _ ↦ abs_nonneg _)).2 fun a ha ↦ ⟨h ha, (le_abs_self _).trans
       (Finset.single_le_sum (f := q) (fun _ _ ↦ abs_nonneg _) (h𝒜.mem_toFinset.2 ha))⟩)
+
+/-- The G-value is the largest squared norm `‖a‖²_{V(w)⁻¹}` of the points of `𝒜`, for
+`LMLExplore.invNormSq`. -/
+theorem gValue_eq_iSup_invNormSq (𝒜 : Set E) (w : StdSimplex ℝ E) :
+    gValue 𝒜 w = ⨆ a ∈ 𝒜, invNormSq (designOperator w : E →ₗ[ℝ] E) a := by
+  have hV := (isPositive_designOperator w).toLinearMap
+  rw [gValue_def]
+  refine iSup_congr fun a ↦ iSup_congr fun _ ↦ ?_
+  split_ifs with ha
+  · exact (invNormSq_eq_ofReal_inner_moorePenroseInverse hV ha).symm
+  · exact ((invNormSq_eq_top_iff hV).2 ha).symm
+
+/-- For features `φ` of finitely many arms, the G-value on `𝒜` of the image design `w.map φ` is a
+lower semicontinuous function of the design `w` on the arms. -/
+theorem lowerSemicontinuous_gValue_map {ι : Type*} [Finite ι] (φ : ι → E) (𝒜 : Set E) :
+    LowerSemicontinuous fun w : StdSimplex ℝ ι ↦ gValue 𝒜 (w.map φ) := by
+  have := Fintype.ofFinite ι
+  simp only [gValue_eq_iSup_invNormSq, invNormSq_def, ContinuousLinearMap.coe_coe,
+    designOperator_map, inner_sum_smul_rankOne_apply_self]
+  -- a supremum of continuous functions of the weights
+  refine lowerSemicontinuous_biSup fun a _ ↦ lowerSemicontinuous_iSup fun x ↦
+    Continuous.lowerSemicontinuous (ENNReal.continuous_ofReal.comp (continuous_const.sub
+      (continuous_finsetSum _ fun i _ ↦ ?_)))
+  exact (StdSimplex.continuous_weights_apply ℝ i).mul_const _
+
+/-- **G-optimal designs on finitely many arms.** For features `φ` of the elements of a nonempty
+finite type and any set `𝒜`, not necessarily the set of the features, some design on the arms has an
+image design with the smallest G-value on `𝒜`. -/
+theorem exists_forall_gValue_map_le {ι : Type*} [Finite ι] [Nonempty ι] (φ : ι → E) (𝒜 : Set E) :
+    ∃ w : StdSimplex ℝ ι, ∀ w' : StdSimplex ℝ ι, gValue 𝒜 (w.map φ) ≤ gValue 𝒜 (w'.map φ) := by
+  obtain ⟨w, -, hw⟩ := ((lowerSemicontinuous_gValue_map φ 𝒜).lowerSemicontinuousOn
+    Set.univ).exists_isMinOn Set.univ_nonempty isCompact_univ
+  exact ⟨w, fun w' ↦ hw (Set.mem_univ w')⟩
+
+/-- If the points of a finite set `𝒜` lie in the span of the features `φ` of the elements of a
+nonempty finite type, some design on the arms has an image design of finite G-value on `𝒜`. -/
+theorem exists_gValue_map_ne_top {ι : Type*} [Finite ι] [Nonempty ι] (φ : ι → E) {𝒜 : Set E}
+    (h𝒜 : 𝒜.Finite) (hspan : 𝒜 ⊆ Submodule.span ℝ (Set.range φ)) :
+    ∃ w : StdSimplex ℝ ι, gValue 𝒜 (w.map φ) ≠ ∞ := by
+  have := Fintype.ofFinite ι
+  obtain ⟨w, -, hw, -⟩ :=
+    exists_design_map_inner_moorePenroseInverse_le_finrank φ Finset.univ_nonempty
+  refine ⟨w, (gValue_ne_top_iff h𝒜).2 (hspan.trans (Submodule.span_le.2 ?_))⟩
+  rintro _ ⟨i, rfl⟩
+  exact hw i (Finset.mem_univ i)
 
 /-- If `𝒜` spans `E`, a design of finite G-value on `𝒜` has an invertible design operator. -/
 theorem isUnit_designOperator_of_gValue_ne_top {𝒜 : Set E} (hspan : Submodule.span ℝ 𝒜 = ⊤)

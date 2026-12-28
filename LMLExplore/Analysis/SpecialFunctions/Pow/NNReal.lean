@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
+import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
 # Powers of extended nonnegative reals
@@ -16,16 +17,38 @@ A complement to `Mathlib/Analysis/SpecialFunctions/Pow/NNReal.lean`.
 
 * `ENNReal.rpow_add_one`: `x ^ (y + 1) = x ^ y * x` for `x ≠ 0, ∞`, the `ℝ≥0∞` counterpart of
   Mathlib's `NNReal.rpow_add_one`.
+* `ENNReal.exists_seq_tsum_rpow_ne_top_of_frequently`: a property that holds for arbitrarily small
+  positive numbers holds along a sequence `x` with `∑ k, x k ^ ε < ∞` for every `ε > 0`.
 -/
 
 public section
 
-open scoped ENNReal
+open Filter
+open scoped ENNReal Topology
 
 namespace ENNReal
 
 /-- `x ^ (y + 1) = x ^ y * x` for `x ≠ 0, ∞`. -/
 theorem rpow_add_one {x : ℝ≥0∞} (hx : x ≠ 0) (hx' : x ≠ ∞) (y : ℝ) : x ^ (y + 1) = x ^ y * x := by
   rw [rpow_add _ _ hx hx', rpow_one]
+
+/-- If a property holds for arbitrarily small `x > 0`, it holds along a sequence of positive numbers
+that tends to `0` so fast that `∑ k, x k ^ ε < ∞` for every `ε > 0`. -/
+lemma exists_seq_tsum_rpow_ne_top_of_frequently {p : ℝ≥0∞ → Prop}
+    (h : ∃ᶠ x in 𝓝[>] 0, p x) :
+    ∃ x : ℕ → ℝ≥0∞, (∀ k, x k ≠ 0) ∧ (∀ ε : ℝ, 0 < ε → ∑' k, x k ^ ε ≠ ∞) ∧ ∀ k, p (x k) := by
+  have h' (k : ℕ) : ∃ x : ℝ≥0∞, p x ∧ x ∈ Set.Ioo 0 (2⁻¹ ^ k) :=
+    (h.and_eventually (Ioo_mem_nhdsGT (ENNReal.pow_pos (by simp) k))).exists
+  choose x hpx hx using h'
+  refine ⟨x, fun k ↦ (hx k).1.ne', fun ε hε ↦ ?_, hpx⟩
+  have h2 : (2⁻¹ : ℝ≥0∞) ^ ε < 1 := ENNReal.rpow_lt_one (by simp) hε
+  refine ne_top_of_le_ne_top (b := ∑' k : ℕ, ((2⁻¹ : ℝ≥0∞) ^ ε) ^ k) ?_
+    (tsum_le_tsum fun k ↦ ?_)
+  · rw [ENNReal.tsum_geometric]
+    exact ENNReal.inv_ne_top.2 (tsub_pos_of_lt h2).ne'
+  · calc x k ^ ε ≤ (2⁻¹ ^ k) ^ ε := ENNReal.rpow_le_rpow (hx k).2.le hε.le
+    _ = (2⁻¹ ^ ε) ^ k := by
+      rw [← ENNReal.rpow_natCast, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul, ← ENNReal.rpow_mul,
+        mul_comm]
 
 end ENNReal

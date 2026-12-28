@@ -80,9 +80,7 @@ variable [DecidableEq α]
 /-- Among the first `n` transitions, those from `b` are the visits to `b` before time `n`. -/
 lemma sum_pullCount_transition_left [Fintype α] (b : α) (n : ℕ) (ω : Ω) :
     ∑ a, pullCount (transition ξ) (b, a) n ω = pullCount ξ b n ω := by
-  simp_rw [pullCount_eq_sum, transition_apply, Prod.mk.injEq, ite_and]
-  rw [sum_comm]
-  simp
+  simp_rw [← sum_pullCount_prodMk ξ (fun t ↦ ξ (t + 1)) b, ← transition_apply]
 
 /-- Among the first `n` transitions, those to `a` are the visits to `a` at the times `1, …, n`. -/
 lemma sum_pullCount_transition_right_add [Fintype α] (a : α) (n : ℕ) (ω : Ω) :
