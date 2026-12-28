@@ -37,10 +37,11 @@ On a countably generated space, for every `η`, the last term is the mean under 
 `KL(η (X n) ‖ κ (X n))` over the `n < τ - 1`, that is, over the transitions observed before `τ`.
 
 Let the null contain the Markov laws of the kernels `κ i` with the initial law of `Q`, and let
-`d = ⨅ i, D(η ‖ κ i)`. Then every sequential test of level `α < 1` satisfies
-`log (1/α) / d + 1 ≤ E_Q[τ] + H`. The largest expected logarithm `a n` of an e-variable of the first
-`n` letters (`ProbabilityTheory.seqLogGrowth`) satisfies `a (n + 1) ≤ d (n + H)`, and
-`a (n + 1) ≤ d n` if the initial law is the invariant one.
+`d = ⨅ i, D(η ‖ κ i)`. If `η` is irreducible on a countable space, then every sequential test of
+level `α < 1` satisfies `log (1/α) / d + 1 ≤ E_Q[τ] + H`. Let `a n` be the largest expected
+logarithm of an e-variable of the first `n` letters (`ProbabilityTheory.seqLogGrowth`). If `η` is
+irreducible on a countable space and `H < ∞`, then `a (n + 1) ≤ d (n + H)`. If the initial law is
+the invariant one, then `a (n + 1) ≤ d n`, for every `η` on a countably generated space.
 
 ## Main statements
 
@@ -54,7 +55,8 @@ Let the null contain the Markov laws of the kernels `κ i` with the initial law 
   number of observations of a sequential test.
 * `ProbabilityTheory.seqLogGrowth_succ_markovChainLaw_le`,
   `ProbabilityTheory.seqLogGrowth_succ_markovChainLaw_le_of_invariant`: the upper bounds on the
-  largest expected logarithm for the first `n + 1` letters.
+  largest expected logarithm for the first `n + 1` letters, for an irreducible alternative on a
+  countable space with `H < ∞`, and for an invariant initial law.
 
 ## Implementation notes
 

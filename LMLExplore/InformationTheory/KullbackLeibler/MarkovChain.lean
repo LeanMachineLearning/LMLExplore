@@ -104,9 +104,8 @@ theorem klDiv_map_initSeg_succ_markovChainLaw_of_invariant [IsFiniteMeasure π] 
   -- every state of the first chain has law `π`
   have h (k : ℕ) : ∫⁻ ω, klDiv (η (ω k)) (κ (ω k)) ∂markovChainLaw π η = condKL η κ π := by
     rw [condKL_eq_lintegral]
-    nth_rw 2 [← hπ.pow_comp k]
-    rw [← Measure.markovChainLaw_map_eval,
-      lintegral_map (Kernel.measurable_klDiv η κ) (measurable_pi_apply k)]
+    nth_rw 2 [← hπ.markovChainLaw_map_eval k]
+    rw [lintegral_map (Kernel.measurable_klDiv η κ) (measurable_pi_apply k)]
   rw [klDiv_map_initSeg_succ_eq_add_sum n
       (fun _ _ ↦ Measure.hasCondDistrib_eval_succ_markovChainLaw _)
       (fun _ _ ↦ Measure.hasCondDistrib_eval_succ_markovChainLaw _),
