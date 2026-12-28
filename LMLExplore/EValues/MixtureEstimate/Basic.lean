@@ -26,7 +26,10 @@ of `M n` over `[0, 1]`: a mean against which the mixture earns the least [WR26, 
 This file defines these objects, for a finite measure `π` carried by `[-1, 1]` and observations in
 `[0, 1]`, and gives their properties for a fixed sequence of observations. That the wealth is a test
 martingale for the laws of mean `θ` is in `LMLExplore.EValues.MixtureEstimate.TestMartingale`, and
-the consistency of the mixture estimates in `LMLExplore.EValues.MixtureEstimate.Consistency`.
+the consistency of the mixture estimates in `LMLExplore.EValues.MixtureEstimate.Consistency`. The
+expansion of the wealth of a small bet and the pairs of opposite bets are in
+`LMLExplore.EValues.MixtureEstimate.Expansion`, and a family of symmetric mixing measures in
+`LMLExplore.EValues.MixtureEstimate.BetSizeLaw`.
 
 ## Main definitions
 
@@ -421,5 +424,13 @@ lemma chargesBothSidesOfZero_neg_iff :
     ChargesBothSidesOfZero π.neg ↔ ChargesBothSidesOfZero π := by
   simp only [chargesBothSidesOfZero_iff, Measure.neg_apply, neg_Ioo, neg_zero, neg_neg]
   exact forall₂_congr fun _ _ ↦ and_comm
+
+/-- A measure that is invariant under `l ↦ -l` charges both sides of `0` exactly when it charges the
+positive side: it gives a positive mass to `(0, ε)` for every `ε > 0`. -/
+lemma chargesBothSidesOfZero_iff_of_isNegInvariant [π.IsNegInvariant] :
+    ChargesBothSidesOfZero π ↔ ∀ ε > 0, 0 < π (Ioo 0 ε) := by
+  have h (ε : ℝ) : π (Ioo (-ε) 0) = π (Ioo 0 ε) := by
+    simpa using Measure.measure_neg π (Ioo 0 ε)
+  simp only [chargesBothSidesOfZero_iff, h, and_self]
 
 end ProbabilityTheory
