@@ -9,6 +9,7 @@ public import LMLExplore.Identification.Task.ExpFamily
 public import LMLExplore.Identification.Task.Classical
 public import LMLExplore.Bandits.Instances
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian
+import LMLExplore.Algebra.Order.Field.Basic
 
 /-!
 # The pure exploration game of thresholding and minimum-threshold tasks
@@ -64,9 +65,12 @@ which also uses only the hypotheses `IsDivergenceOn`, and the game of a weighted
   `T*(μ) = ∑ a, d_a(μ a, γ)⁻¹`, and the only optimal allocation is proportional to
   `d_a(μ a, γ)⁻¹`.
 * `LMLExplore.Identification.altCost_thresholdingTask_gaussianReal`,
-  `LMLExplore.Identification.charTime_thresholdingTask_gaussianReal`: for Gaussian arms with
-  variances `v a`, `D(μ, w, ¬S*) = min_a w a (μ a - γ)² / (2 v a)` and
-  `T*(μ) = ∑ a, 2 v a / (μ a - γ)²`.
+  `LMLExplore.Identification.charTime_thresholdingTask_gaussianReal`,
+  `LMLExplore.Identification.gameValue_thresholdingTask_gaussianReal`,
+  `LMLExplore.Identification.optAlloc_thresholdingTask_gaussianReal`: for Gaussian arms with
+  variances `v a`, `D(μ, w, ¬S*) = min_a w a (μ a - γ)² / (2 v a)`,
+  `T*(μ) = ∑ a, 2 v a / (μ a - γ)²`, `D(μ) = 1 / (2 ∑ a, v a / (μ a - γ)²)`, and the only optimal
+  allocation is proportional to `v a / (μ a - γ)²`.
 * `LMLExplore.Identification.altCost_thresholdingTask_gaussianBandit`,
   `LMLExplore.Identification.charTime_thresholdingTask_gaussianBandit`: their cases of a common
   variance `σ2`.
@@ -89,10 +93,21 @@ which also uses only the hypotheses `IsDivergenceOn`, and the game of a weighted
   `LMLExplore.Identification.charTime_minThresholdTask_gaussianBandit_true`: their cases of a
   common variance `σ2`, where `a₀` is an arm of smallest mean.
 
+## Implementation notes
+
+`gameValue_thresholdingTask_gaussianReal` and `optAlloc_thresholdingTask_gaussianReal` are adapted
+from `EValuesResearch/Results/SecondOrderIdentification/ExpFamily.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the variances are `1` and the threshold is
+`0`.
+
 ## References
 
 * [DK19] R. Degenne and W. M. Koolen, *Pure exploration with multiple correct answers*,
   NeurIPS 2019, supplementary material, Appendix H.2, Lemmas 37 and 38.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 72 and
+  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
+  refereed by AI agents: Note 67, *The second order of best-arm identification: adaptive proportions
+  beat the optimal proportions*, Section 8.
 * [KKG18] E. Kaufmann, W. M. Koolen and A. Garivier, *Sequential test for the lowest mean: from
   Thompson to Murphy sampling*, NeurIPS 2018, Lemma 1.
 -/
@@ -451,7 +466,7 @@ theorem altCost_thresholdingTask_gaussianReal (hv : ∀ a, v a ≠ 0)
     (hν : ∀ μ a, ν μ a = gaussianReal (μ a) (v a)) (hμγ : ∀ a, μ a ≠ γ) {s : Finset α}
     (hs : ∀ a, a ∈ s ↔ γ < μ a) (hw : 0 ≤ w) :
     (thresholdingTask ν id γ).altCost μ w s =
-      ⨅ a, ENNReal.ofReal (w a * (μ a - γ) ^ 2 / (2 * v a)) := by
+      ⨅ a, ENNReal.ofReal (w a * ((μ a - γ) ^ 2 / (2 * v a))) := by
   rw [← (thresholdingTask ν id γ).restrict_univ,
     ← setOf_forall_mem_expFamilyMeans_gaussianReal 0 hv,
     altCost_thresholdingTask_restrict (S := fun a ↦ (gaussianReal 0 (v a)).expFamilyMeans id) _
@@ -459,7 +474,7 @@ theorem altCost_thresholdingTask_gaussianReal (hv : ∀ a, v a ≠ 0)
       (fun a ↦ mem_expFamilyMeans_gaussianReal 0 (hv a) _)
       (fun a ↦ mem_expFamilyMeans_gaussianReal 0 (hv a) _)
       (fun μ' _ ↦ Bandits.klDiv_eq_ofReal_expFamilyDiv_gaussianReal hv hν μ μ') hμγ hs hw]
-  exact iInf_congr fun a ↦ by rw [expFamilyDiv_gaussianReal 0 (hv a), mul_div_assoc]
+  exact iInf_congr fun a ↦ by rw [expFamilyDiv_gaussianReal 0 (hv a)]
 
 /-- **The characteristic time of Gaussian thresholding.** For Gaussian arms with variances
 `v a ≠ 0` and a vector of means `μ` with no mean equal to `γ`, `T*(μ) = ∑ a, 2 v a / (μ a - γ)²`. -/
@@ -475,6 +490,36 @@ theorem charTime_thresholdingTask_gaussianReal [Nonempty α] (hv : ∀ a, v a �
       (fun μ' _ ↦ Bandits.klDiv_eq_ofReal_expFamilyDiv_gaussianReal hv hν μ μ') hμγ]
   exact congrArg ENNReal.ofReal (Finset.sum_congr rfl fun a _ ↦ by
     rw [expFamilyDiv_gaussianReal 0 (hv a), inv_div])
+
+/-- **The game value of Gaussian thresholding** [EVR26, Note 67, Section 8]. For Gaussian arms with
+variances `v a ≠ 0` and a vector of means `μ` with no mean equal to `γ`,
+`D(μ) = 1 / (2 ∑ a, v a / (μ a - γ)²)`. -/
+theorem gameValue_thresholdingTask_gaussianReal (hv : ∀ a, v a ≠ 0)
+    (hν : ∀ μ a, ν μ a = gaussianReal (μ a) (v a)) (hμγ : ∀ a, μ a ≠ γ) :
+    (thresholdingTask ν id γ).gameValue μ =
+      ENNReal.ofReal (1 / (2 * ∑ a, v a / (μ a - γ) ^ 2)) := by
+  classical
+  rw [IdentTask.gameValue_eq_answerValue _ (correct_thresholdingTask_eq_singleton ν id),
+    IdentTask.answerValue_eq_of_altCost_eq_iInf _
+      (fun a ↦ sub_sq_div_two_mul_pos (hμγ a) (NNReal.coe_pos.2 (pos_iff_ne_zero.2 (hv a))))
+      fun w hw ↦ altCost_thresholdingTask_gaussianReal hv hν hμγ (by simp) (mem_simplex_iff.1 hw).1]
+  simp only [inv_div, mul_div_assoc, ← Finset.mul_sum, one_div]
+
+/-- **The optimal allocation of Gaussian thresholding** [EVR26, Note 67, Section 8]. For Gaussian
+arms with variances `v a ≠ 0` and a vector of means `μ` with no mean equal to `γ`, whose correct
+answer is the set `s` of the arms with mean above `γ`, the only optimal allocation is proportional
+to `v a / (μ a - γ)²`. -/
+theorem optAlloc_thresholdingTask_gaussianReal [Nonempty α] (hv : ∀ a, v a ≠ 0)
+    (hν : ∀ μ a, ν μ a = gaussianReal (μ a) (v a)) (hμγ : ∀ a, μ a ≠ γ) {s : Finset α}
+    (hs : ∀ a, a ∈ s ↔ γ < μ a) :
+    (thresholdingTask ν id γ).optAlloc μ s =
+      {fun a ↦ v a / (μ a - γ) ^ 2 / ∑ b, v b / (μ b - γ) ^ 2} := by
+  have h_inv (a : α) : ((μ a - γ) ^ 2 / (2 * v a))⁻¹ = 2 * (v a / (μ a - γ) ^ 2) := by
+    rw [inv_div, mul_div_assoc]
+  rw [IdentTask.optAlloc_eq_of_altCost_eq_iInf _
+    (fun a ↦ sub_sq_div_two_mul_pos (hμγ a) (NNReal.coe_pos.2 (pos_iff_ne_zero.2 (hv a))))
+    fun w hw ↦ altCost_thresholdingTask_gaussianReal hv hν hμγ hs (mem_simplex_iff.1 hw).1]
+  simp only [h_inv, ← Finset.mul_sum, mul_div_mul_left _ _ (two_ne_zero (α := ℝ))]
 
 /-- **The characteristic time of Gaussian minimum threshold when all the means are above the
 threshold** [DK19, Lemma 37]. For Gaussian arms with variances `v a ≠ 0` and a vector of means `μ`
@@ -530,7 +575,7 @@ correct answer is the set `s` of the arms with mean above `γ`, and a nonnegativ
 theorem altCost_thresholdingTask_gaussianBandit [MeasurableSingletonClass α] {σ2 : ℝ≥0}
     (hσ2 : σ2 ≠ 0) (hμγ : ∀ a, μ a ≠ γ) {s : Finset α} (hs : ∀ a, a ∈ s ↔ γ < μ a) (hw : 0 ≤ w) :
     (thresholdingTask (Bandits.gaussianBandit · σ2) id γ).altCost μ w s =
-      ⨅ a, ENNReal.ofReal (w a * (μ a - γ) ^ 2 / (2 * σ2)) :=
+      ⨅ a, ENNReal.ofReal (w a * ((μ a - γ) ^ 2 / (2 * σ2))) :=
   altCost_thresholdingTask_gaussianReal (v := fun _ ↦ σ2) (fun _ ↦ hσ2)
     (Bandits.gaussianBandit_apply · σ2) hμγ hs hw
 

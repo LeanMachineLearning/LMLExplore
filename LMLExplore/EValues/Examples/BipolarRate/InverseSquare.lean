@@ -11,6 +11,7 @@ public import Mathlib.Probability.Distributions.Geometric
 import LeanMachineLearning.ForMathlib.MeasureTheory.Measure.AbsolutelyContinuous
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Function.SimpleFunc.Basic
+import LMLExplore.Probability.Distributions.Geometric
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.PSeries
 import Mathlib.Analysis.Real.Pi.Bounds
@@ -226,9 +227,8 @@ theorem klDiv_inverseSquare_geometricMeasure_eq_top :
     rw [measureReal_def, hQ_def, Measure.sum_smul_dirac_singleton,
       ENNReal.toReal_ofReal (by positivity)]
   have hp (j : ℕ) : P.real {j} = (2⁻¹ : ℝ) ^ (j + 1) := by
-    rw [hP_def, geometricMeasure_real_singleton fun h ↦ by simpa using congrArg Subtype.val h]
-    norm_num
-    ring
+    rw [hP_def, measureReal_def, geometricMeasure_two_inv_singleton]
+    simp
   -- the harmonic series diverges
   refine ENNReal.eq_top_of_forall_nnreal_le fun T ↦ ?_
   have hH := Real.tendsto_sum_range_one_div_nat_succ_atTop

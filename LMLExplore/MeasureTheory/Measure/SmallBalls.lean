@@ -57,6 +57,8 @@ In the namespace `MeasureTheory.Measure`:
 * `ChargesSmallBallsLike.exists_ofReal_mul_pow_finrank_le` and
   `chargesSmallBallsLike_iff_exists_ofReal_mul_pow_finrank_le`: the lower bound `c * r ^ d` for a
   Haar measure `ν` on a real normed space of finite dimension `d`.
+* `ChargesSmallBallsLike.exists_ofReal_mul_pow_finrank_le_restrict`: the same lower bound for the
+  restriction of `μ` to a set `U`, for small balls centered in a compact set in the interior of `U`.
 
 ## Implementation notes
 
@@ -302,6 +304,20 @@ theorem ChargesSmallBallsLike.exists_ofReal_mul_pow_finrank_le
   rw [mul_assoc _ (t ^ _), ← mul_pow]
   exact (hle' x hx (t * r) ⟨by positivity, htR r hr⟩).trans
     (measure_mono (closedBall_subset_closedBall (mul_le_of_le_one_left hr0.le ht1)))
+
+/-- On a real normed space of finite dimension `d`, let `μ` charge small balls as a Haar measure
+does, and let `K` be a compact set in the interior of a set `U`. The restriction of `μ` to `U` gives
+to the closed balls centered in `K`, of radius `r ∈ [0, R]` for some `R > 0`, a mass at least a
+constant times `r ^ d`. -/
+lemma ChargesSmallBallsLike.exists_ofReal_mul_pow_finrank_le_restrict
+    (h : μ.ChargesSmallBallsLike ν) {K U : Set E} (hK : IsCompact K) (hKU : K ⊆ interior U) :
+    ∃ c : ℝ, 0 < c ∧ ∃ R : ℝ, 0 < R ∧ ∀ x ∈ K, ∀ r ∈ Icc 0 R,
+      ENNReal.ofReal (c * r ^ finrank ℝ E) ≤ μ.restrict U (closedBall x r) := by
+  obtain ⟨R, hR, hRU⟩ := hK.exists_cthickening_subset_open isOpen_interior hKU
+  obtain ⟨c, hc, hle⟩ := h.exists_ofReal_mul_pow_finrank_le hK.isBounded R
+  refine ⟨c, hc, R, hR, fun x hx r hr ↦ (hle x hx r hr).trans_eq ?_⟩
+  exact (restrict_eq_self μ (((closedBall_subset_closedBall hr.2).trans
+    (closedBall_subset_cthickening hx R)).trans (hRU.trans interior_subset))).symm
 
 /-- On a real normed space of finite dimension `d`, a measure charges small balls as a Haar measure
 does if and only if for every bounded set `B` there is `c > 0` such that the closed balls of radius

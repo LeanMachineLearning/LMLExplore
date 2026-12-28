@@ -110,6 +110,8 @@ of the null have mass at most one.
   relative entropy to a nonempty null compact in total variation is attained.
 * `ProbabilityTheory.klInf_eq_iInf_klDiv`: for a null whose members have the mass of `Q`, `klInf`
   is the smallest `klDiv`.
+* `ProbabilityTheory.klInf_dirac`: the smallest relative entropy from the point mass at `x` to a
+  null of σ-finite measures is `-log (⨆ P ∈ S, P {x})`.
 * `ProbabilityTheory.klInf_pi_sampleNull`: the smallest relative entropy from `n ≠ 0`
   observations to the `n`-sample null is `n` times the smallest relative entropy to the null.
 * `ProbabilityTheory.klInf_mixture_of_mutuallySingular`: for `ε ≤ 1`, the smallest relative
@@ -123,6 +125,8 @@ of the null have mass at most one.
 * `ProbabilityTheory.maxEPower_singleton`: the simple null, `maxEPower Q {P} = klIntegral Q P` for
   `P` of mass at most one, and `ProbabilityTheory.maxEPower_singleton_eq_klDiv`, its value
   `klDiv Q P` for a probability measure `P`.
+* `ProbabilityTheory.maxEPower_dirac`: at the point mass at `x`, on a space with measurable
+  singletons, the largest e-power is `log (1 / ⨆ P ∈ S, P {x})`, for every null.
 * `ProbabilityTheory.IsEVar.eintegral_eintegral_log_le_klDiv_bind`: the mixture method, the
   expected logarithm of an e-variable for the null `Set.range P` under the alternatives `Q t`,
   averaged over a prior `ρ`, is at most `klDiv (ρ.bind Q) (ρ.bind P)`.
@@ -142,6 +146,8 @@ of the null have mass at most one.
   most one and a finite measure `Q`, if every e-variable is, `Q`-almost surely, at most a member of
   a class of e-variables, then some member of the class has the largest e-power.
 * `ProbabilityTheory.maxEPower_prod_eq_add`: additivity of `maxEPower` on products of nulls.
+* `ProbabilityTheory.maxEPower_prod_left`: for a probability measure `Q` and a null of measures of
+  mass at most one, an independent variable of a known law does not change `maxEPower`.
 * `ProbabilityTheory.maxEPower_map_le`: data processing for `maxEPower` along a measurable map.
   Cases of equality are in `LMLExplore.EValues.KLInf.Map`.
 * `MeasurableEmbedding.maxEPower_map_left`: for a measurable embedding `φ`, the largest e-power of
@@ -220,6 +226,17 @@ theorem klInf_singleton : klInf Q {P} = klIntegral Q P := by
 
 theorem klInf_union : klInf Q (S ∪ T) = min (klInf Q S) (klInf Q T) :=
   iInf_union
+
+/-- The smallest relative entropy from the point mass at `x` to a null of σ-finite measures is
+`-log c`, where `c` is the supremum of the masses that the members of the null give to `x`. -/
+theorem klInf_dirac [MeasurableSingletonClass Ω] (hS : ∀ P ∈ S, SigmaFinite P) (x : Ω) :
+    klInf (Measure.dirac x) S = -ENNReal.log (⨆ P ∈ S, P {x}) := by
+  refine eq_of_forall_le_iff fun c ↦ ?_
+  obtain ⟨m, rfl⟩ : ∃ m, c = -ENNReal.log m := ⟨(-c).exp, by simp⟩
+  rw [le_klInf_iff, EReal.neg_le_neg_iff, ENNReal.log_le_log_iff, iSup₂_le_iff]
+  refine forall₂_congr fun P hP ↦ ?_
+  have := hS P hP
+  rw [klIntegral_dirac_left, EReal.neg_le_neg_iff, ENNReal.log_le_log_iff]
 
 /-- The smallest relative entropy to `S` is finite exactly when some member of `S` is at finite
 relative entropy. -/
@@ -568,6 +585,15 @@ theorem maxEPower_prod_eq_add {Q₁ : Measure Ω} {Q₂ : Measure Ω'} [IsProbab
     maxEPower (Q₁.prod Q₂) (image2 Measure.prod S₁ S₂) = maxEPower Q₁ S₁ + maxEPower Q₂ S₂ :=
   maxUtility_prod_eq_add Q₁ Q₂ hS₁ hS₂
 
+/-- **An independent variable of a known law does not change the largest e-power.** For probability
+measures `π` and `Q` and a null `S` of measures of mass at most one, the largest e-power of
+`π.prod Q` against the products `π.prod P`, `P ∈ S`, is that of `Q` against `S`. -/
+theorem maxEPower_prod_left (π : Measure Ω') [IsProbabilityMeasure π] (Q : Measure Ω)
+    [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) :
+    maxEPower (π.prod Q) (image2 Measure.prod {π} S) = maxEPower Q S := by
+  rw [maxEPower_prod_eq_add (by simp) hS, maxEPower_singleton_eq_klDiv, klDiv_self,
+    EReal.coe_ennreal_zero, zero_add]
+
 /-- **Data processing** along a measurable map: pushing the measure and the null forward along `φ`
 does not increase the largest e-power. This is Statlib's `maxUtility_map_le`. -/
 theorem maxEPower_map_le (Q : Measure Ω) {φ : Ω → Ω'} (hφ : Measurable φ) :
@@ -655,6 +681,18 @@ theorem maxEPower_le_log_of_forall_inv_le_iSup_measure [IsProbabilityMeasure Q] 
   _ ≤ ∫ᵉ _, ENNReal.log c ∂Q := eintegral_mono_ae <|
     (hE.ae_le_of_forall_inv_le_iSup_measure h).mono fun _ ↦ ENNReal.log_le_log
   _ = ENNReal.log c := by simp
+
+/-- The largest e-power at the point mass at `x`, on a space with measurable singletons, is
+`log (1 / c)`, where `c` is the supremum of the masses that the members of the null give to `x`. -/
+theorem maxEPower_dirac [MeasurableSingletonClass Ω] (x : Ω) (S : Set (Measure Ω)) :
+    maxEPower (Measure.dirac x) S = ENNReal.log (⨆ P ∈ S, P {x})⁻¹ := by
+  refine le_antisymm (maxEPower_le_log_of_forall_inv_le_iSup_measure fun B hB hxB ↦ ?_)
+    (log_le_maxEPower_of_forall_measure_le (N := {x}) (by simp) fun P hP ↦ ?_)
+  · have hx : x ∈ B := by simpa [Measure.dirac_apply' x hB] using hxB
+    rw [inv_inv]
+    exact iSup₂_mono fun P _ ↦ measure_mono (Set.singleton_subset_iff.2 hx)
+  · rw [inv_inv]
+    exact le_iSup₂ (f := fun P _ ↦ P {x}) P hP
 
 /-- Let `Q` be a probability measure and `S` a null of finite measures. If for every member `P` of
 `S` some set carries `Q` and has mass at most `1 / c` under `P`, then the smallest relative entropy
