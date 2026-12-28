@@ -17,8 +17,9 @@ The space of the matrices with countably many rows and columns is second-countab
 the entries is.
 
 Near a finite family `M` of matrices of finite size, the entries are at most those of `M` plus a
-given `δ > 0` and, if the entries are in a canonically ordered semiring such as `ℝ≥0`, at least
-those of `M` times a given `r < 1`.
+given `δ > 0`. They are at least those of `M` times a given `r < 1` if they are in a linearly
+ordered, canonically ordered semiring in which multiplication by a positive element is strictly
+monotone, such as `ℝ≥0` (but not `ℝ≥0∞`).
 
 The row-stochastic matrices, with nonnegative entries and row sums `1`, form a closed set of
 matrices. A limit of stochastic matrices, such as the limit of the Cesàro means of the powers of a
@@ -58,8 +59,9 @@ lemma eventually_forall_apply_le_add [ClosedIciTopology R] [AddZeroClass R] [Add
     (((continuous_apply a).matrix_elem i j).tendsto M).eventually_le_const
       (lt_add_of_pos_right _ hδ)
 
-/-- Near a finite family of matrices of finite size with entries in a canonically ordered semiring,
-such as `ℝ≥0`, the entries are at least those of the family times a given `r < 1`. -/
+/-- Near a finite family of matrices of finite size, the entries are at least those of the family
+times a given `r < 1`, for entries in a linearly ordered, canonically ordered semiring in which
+multiplication by a positive element is strictly monotone, such as `ℝ≥0` (but not `ℝ≥0∞`). -/
 lemma eventually_forall_mul_apply_le [ClosedIicTopology R] [Semiring R] [CanonicallyOrderedAdd R]
     [MulPosStrictMono R] (M : A → Matrix m n R) {r : R} (hr : r < 1) :
     ∀ᶠ N in 𝓝 M, ∀ a i j, r * M a i j ≤ N a i j := by

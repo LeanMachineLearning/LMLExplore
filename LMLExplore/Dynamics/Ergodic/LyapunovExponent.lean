@@ -112,6 +112,20 @@ noncomputable def logSumPrefixProd (M : A → Matrix S S ℝ≥0) (n : ℕ) (ω 
 lemma logSumPrefixProd_def (M : A → Matrix S S ℝ≥0) (n : ℕ) (ω : ℕ → A) :
     logSumPrefixProd M n ω = ENNReal.log ((∑ i, ∑ j, prefixProd M n ω i j : ℝ≥0) : ℝ≥0∞) := (rfl)
 
+/-- For `n = 0` the product is the identity matrix, and the logarithm of the sum of its entries is
+the logarithm of the number of its rows. -/
+@[simp]
+lemma logSumPrefixProd_zero (M : A → Matrix S S ℝ≥0) (ω : ℕ → A) :
+    logSumPrefixProd M 0 ω = ENNReal.log (Fintype.card S) := by
+  simp [logSumPrefixProd_def, Matrix.one_apply]
+
+/-- The logarithm of the sum of the entries of the product is `-∞` if and only if the product is
+`0`. -/
+@[simp]
+lemma logSumPrefixProd_eq_bot_iff {n : ℕ} {ω : ℕ → A} :
+    logSumPrefixProd M n ω = ⊥ ↔ prefixProd M n ω = 0 := by
+  simp [logSumPrefixProd_def, ← Matrix.ext_iff]
+
 /-- The logarithm of the sum of the entries of the product is not `∞`. -/
 @[simp]
 lemma logSumPrefixProd_ne_top (M : A → Matrix S S ℝ≥0) (n : ℕ) (ω : ℕ → A) :
@@ -206,6 +220,31 @@ lemma topLyapunovExponent_mono (Q : Measure (ℕ → A)) (h : ∀ a i j, M a i j
   iInf_mono fun _ ↦ EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' _)
     (eintegral_mono fun ω ↦ logSumPrefixProd_mono h _ ω)
 
+/-- **The top Lyapunov exponent of `c • M`** is that of `M` plus `log c`, for a probability measure
+on the sequences of letters of a countable alphabet with measurable singletons. Both sides are `-∞`
+if `c = 0`. -/
+theorem topLyapunovExponent_smul [Countable A] [MeasurableSingletonClass A] [IsProbabilityMeasure Q]
+    (c : ℝ≥0) (M : A → Matrix S S ℝ≥0) :
+    topLyapunovExponent Q (c • M) = topLyapunovExponent Q M + ENNReal.log c := by
+  rcases eq_or_ne c 0 with rfl | hc
+  · -- the mean for `n = 1` is already `-∞`
+    refine (eq_bot_iff.2 ?_).trans (by simp)
+    have h1 (ω : ℕ → A) : logSumPrefixProd (0 : A → Matrix S S ℝ≥0) 1 ω = ⊥ := by
+      simp [prefixProd_succ]
+    exact (topLyapunovExponent_le_eintegral_div Q _ one_ne_zero).trans_eq (by simp [h1])
+  obtain ⟨l, hl⟩ : ∃ l : ℝ, ENNReal.log c = l :=
+    ⟨_, ENNReal.log_pos_real (by simpa using hc) ENNReal.coe_ne_top⟩
+  rw [topLyapunovExponent_def, topLyapunovExponent_def, hl, ← EReal.iInf_add_coe]
+  refine iInf_congr fun n ↦ ?_
+  have hn : ((n + 1 : ℕ) : EReal) ≠ 0 := by exact_mod_cast n.succ_ne_zero
+  have hnl : ((n + 1 : ℕ) : EReal) * l = ((n + 1 : ℕ) * l : ℝ) := by
+    rw [EReal.coe_mul, EReal.coe_natCast]
+  simp_rw [logSumPrefixProd_smul, hl, hnl]
+  rw [eintegral_add_const (measurable_logSumPrefixProd _ _).aemeasurable (EReal.coe_ne_bot _)
+    (EReal.coe_ne_top _), EReal.add_div_of_nonneg_right (Nat.cast_nonneg' _), ← hnl, mul_comm]
+  rw [← EReal.mul_div, EReal.div_self (EReal.natCast_ne_bot _) (EReal.natCast_ne_top _) hn,
+    mul_one]
+
 variable [Finite A]
 
 /-- The top Lyapunov exponent is not `∞`, for a finite measure on the sequences of letters of a
@@ -276,24 +315,6 @@ private lemma exists_pos_topLyapunovExponent_add_lt [IsFiniteMeasure Q] {c : ERe
   exact ⟨δ k, by positivity, (topLyapunovExponent_le_eintegral_div Q _ n.succ_ne_zero).trans_lt
     ((EReal.div_lt_iff hn0 (EReal.natCast_ne_top _)).2 hk)⟩
 
-/-- **The top Lyapunov exponent of `c • M`** is that of `M` plus `log c`, for `c ≠ 0` and a
-probability measure on the sequences of letters of a finite alphabet with measurable singletons. -/
-theorem topLyapunovExponent_smul [IsProbabilityMeasure Q] {c : ℝ≥0} (hc : c ≠ 0)
-    (M : A → Matrix S S ℝ≥0) :
-    topLyapunovExponent Q (c • M) = topLyapunovExponent Q M + ENNReal.log c := by
-  obtain ⟨l, hl⟩ : ∃ l : ℝ, ENNReal.log c = l :=
-    ⟨_, ENNReal.log_pos_real (by simpa using hc) ENNReal.coe_ne_top⟩
-  rw [topLyapunovExponent_def, topLyapunovExponent_def, hl, ← EReal.iInf_add_coe]
-  refine iInf_congr fun n ↦ ?_
-  have hn : ((n + 1 : ℕ) : EReal) ≠ 0 := by exact_mod_cast n.succ_ne_zero
-  have hnl : ((n + 1 : ℕ) : EReal) * l = ((n + 1 : ℕ) * l : ℝ) := by
-    rw [EReal.coe_mul, EReal.coe_natCast]
-  simp_rw [logSumPrefixProd_smul, hl, hnl]
-  rw [eintegral_add_const (measurable_logSumPrefixProd _ _).aemeasurable (EReal.coe_ne_bot _)
-    (EReal.coe_ne_top _), EReal.add_div_of_nonneg_right (Nat.cast_nonneg' _), ← hnl, mul_comm]
-  rw [← EReal.mul_div, EReal.div_self (EReal.natCast_ne_bot _) (EReal.natCast_ne_top _) hn,
-    mul_one]
-
 /-- If the top Lyapunov exponent of `M` is greater than `b`, so is that of `r • M` for some
 `r < 1`, for a probability measure on the sequences of letters of a finite alphabet with measurable
 singletons. -/
@@ -306,8 +327,7 @@ private lemma exists_lt_one_lt_topLyapunovExponent_smul [IsProbabilityMeasure Q]
   refine ⟨(Real.exp (d - c)).toNNReal, ?_, ?_⟩
   · rw [Real.toNNReal_lt_one]
     exact Real.exp_lt_one_iff.2 (by linarith)
-  · rw [topLyapunovExponent_smul (by simpa using Real.exp_pos _), ← ENNReal.ofReal,
-      ENNReal.log_ofReal_exp]
+  · rw [topLyapunovExponent_smul, ← ENNReal.ofReal, ENNReal.log_ofReal_exp]
     calc b < d := hbd
       _ = c + ((d - c : ℝ) : EReal) := by rw [← EReal.coe_add, add_sub_cancel]
       _ ≤ _ := by gcongr
