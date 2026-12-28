@@ -68,6 +68,8 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
   `μ {k < f} ≤ (∫⁻ f ∂μ) / (k + 1)`, and `μ univ - (∫⁻ f ∂μ) / (k + 1) ≤ μ {f ≤ k}`.
 * `MeasureTheory.one_sub_div_le_measureReal_le`: Markov's inequality with real numbers: if the mean
   of `f` under a probability measure `μ` is at most `D`, then `μ {f ≤ k} ≥ 1 - D / (k + 1)`.
+* `MeasureTheory.one_le_lintegral_toENNReal`: if `f ≥ 1` almost everywhere under a probability
+  measure `μ`, then `1 ≤ ∫⁻ f ∂μ`.
 * `MeasureTheory.lintegral_toENNReal_min_natCast`: if `f` is almost everywhere infinite, then
   `∫⁻ min f c ∂μ = c * μ univ`.
 * `MeasureTheory.lintegral_toENNReal_eq_top_of_measure_ne_zero`: a function with values in
@@ -295,6 +297,12 @@ lemma one_sub_div_le_measureReal_le [IsProbabilityMeasure μ] (hf : AEMeasurable
     simp [ENNReal.ofReal_add]
   rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ (by positivity)] at h
   exact (ENNReal.ofReal_le_iff_le_toReal (measure_ne_top _ _)).1 h
+
+/-- A function with values in `WithTop ℕ` that is almost everywhere at least `1`, such as a random
+time that is almost surely not `0`, has integral at least `1` under a probability measure. -/
+lemma one_le_lintegral_toENNReal [IsProbabilityMeasure μ] (hf : ∀ᵐ ω ∂μ, 1 ≤ f ω) :
+    1 ≤ ∫⁻ ω, ENat.toENNReal (f ω) ∂μ := by
+  simpa using lintegral_mono_ae (hf.mono fun _ h ↦ ENat.toENNReal_mono h)
 
 /-- The integral of the minimum of a natural number `c` and of an almost everywhere infinite
 function with values in `WithTop ℕ`, such as a random time that is almost surely infinite, is `c`

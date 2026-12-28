@@ -77,8 +77,6 @@ function `f ≥ 0` of this round is at most `𝔼 (σ f)`, for every `n`.
   `j ≤ restartCount σ n`.
 * `ProbabilityTheory.measurable_toNat_min_and_dependsOnBefore`: a stopping time capped at a
   constant is a round, measurable and determined by the observations before it.
-* `ProbabilityTheory.dependsOnBefore_toNat_min_le`: whether a stopping time `T` is at most `M` is
-  known at the time `min T M`.
 * `ProbabilityTheory.lintegral_sum_range_restartCount_add_one`: Wald's identity for the rounds that
   start within the first `n` observations, under an i.i.d. law.
 * `ProbabilityTheory.lintegral_comp_shift_iterate_restartTime_restartCount_le`: the expectation of a
@@ -141,10 +139,6 @@ namespace DependsOnBefore
 
 variable {σ : (ℕ → 𝓧) → ℕ} {β : Type*} {f : (ℕ → 𝓧) → β}
 
-/-- A function of what is known at time `σ` is known at time `σ`. -/
-lemma comp_left {γ : Type*} (hf : DependsOnBefore σ f) (g : β → γ) : DependsOnBefore σ (g ∘ f) :=
-  fun _ _ _ h hu ↦ congrArg g (hf h hu)
-
 /-- For a stopping time `σ`, whether `σ = t` is determined by the first `t` observations. -/
 lemma eq_iff_of_eqOn (hσ : DependsOnBefore σ σ) {t : ℕ} {ω ω' : ℕ → 𝓧}
     (h : ∀ i < t, ω i = ω' i) : σ ω' = t ↔ σ ω = t :=
@@ -199,23 +193,6 @@ theorem measurable_toNat_min_and_dependsOnBefore {T : (ℕ → 𝓧) → WithTop
   -- `min T M` is finite, so it is the cast of its value in `ℕ`
   convert hT.min_const M using 2 with ω
   exact ENat.natCast_toNat_min _ M
-
-/-- For a stopping time `T` of the filtration `Filtration.piLT` of the observations and a constant
-`M`, whether `T ≤ M` is known at the time `min T M`. -/
-lemma dependsOnBefore_toNat_min_le {T : (ℕ → 𝓧) → WithTop ℕ}
-    (hT : IsStoppingTime (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) T) (M : ℕ) :
-    DependsOnBefore (fun ω ↦ ENat.toNat (min (T ω) M : WithTop ℕ)) (fun ω ↦ T ω ≤ M) := by
-  intro u ω ω' h hu
-  rw [← Nat.cast_le (α := WithTop ℕ), ENat.natCast_toNat_min] at hu
-  -- an alarm by the time `min M u` is raised at the same time for `ω` and for `ω'`
-  have key {a b : ℕ → 𝓧} (hab : ∀ i < u, a i = b i) (hu : T a ≤ u) (hM : T a ≤ M) : T b ≤ M := by
-    obtain ⟨j, hj⟩ := WithTop.ne_top_iff_exists.1 (ne_top_of_le_ne_top (ENat.natCast_ne_top u) hu)
-    rw [← hj, ← Nat.cast_withTop, Nat.cast_le] at hu
-    exact (hT.eq_of_forall_lt hj.symm fun i hi ↦ hab i (hi.trans_le hu)).trans_le (hj.trans_le hM)
-  refine propext ⟨fun hM ↦ ?_, fun hM ↦ key h ((le_min le_rfl hM).trans hu) hM⟩
-  by_contra hM'
-  rw [min_eq_right (not_le.1 hM').le] at hu
-  exact hM' (key (fun i hi ↦ (h i hi).symm) (hM.trans hu) hM)
 
 /-! ### The strong Markov property at a stopping time -/
 

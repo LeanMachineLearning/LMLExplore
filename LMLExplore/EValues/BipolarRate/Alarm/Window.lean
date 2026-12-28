@@ -6,11 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.RenewalBet
+public import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
-import LMLExplore.Probability.Process.Stopping
 
 /-!
 # The bet that an alarm is raised within a window
@@ -21,14 +21,15 @@ is at most `n`, with half of the wealth kept in cash. It is an e-variable when `
 for every law `P` of the null, and if `t ≥ 0` and the mean of `T` under a law `Q` is at most `D`,
 its expected logarithm under `Q` is at least `t (1 - D / (n + 1)) - log 2`, by Markov's inequality.
 
-Let now `T` be a stopping time of i.i.d. observations. The bet is known at the time `min T n`. So
-the Wald inequality at the bipolar rate `d` of `Q` against a set `S₁` of probability measures gives
-`t (1 - D / (n + 1)) - log 2 ≤ D d` for `t ≥ 0`: an alarm that is rare under every law of the null
-in one window of `n` observations, and quick on average under `Q`, needs a large rate. The bet can
-also be repeated: a round lasts until the alarm and at most `n` observations, and the next round
-starts on fresh observations. This gives a bet on any fixed number `N` of observations, with an
-expected logarithm of at least `(N + 1) r - (t + log 2)` if `r D ≤ t (1 - D / (n + 1)) - log 2` and
-`r, t ≥ 0`.
+Let now `T` be a stopping time of i.i.d. observations, with mean at most `D` under the i.i.d. law of
+`Q`. The bet is known at the time `min T n`. So if `e^t P^ℕ (T ≤ n) ≤ 1` for every `P` in a nonempty
+set `S₁` of probability measures, the Wald inequality at the bipolar rate `d` of `Q` against `S₁`
+gives `t (1 - D / (n + 1)) - log 2 ≤ D d` for `t ≥ 0`: an alarm that is rare under every law of the
+null in one window of `n` observations, and quick on average under `Q`, needs a large rate. If
+`T ≥ 1`, the bet can also be repeated: a round lasts until the alarm and at most `n` observations,
+and the next round starts on fresh observations. This gives a bet on any fixed number `N` of
+observations, with an expected logarithm of at least `(N + 1) r - (t + log 2)` under the i.i.d. law
+of `Q` if `T ≥ 1`, `r D ≤ t (1 - D / (n + 1)) - log 2` and `r, t ≥ 0`.
 
 These statements apply to the delay of an alarm after a given past. If `T` is a stopping time of the
 observations and of auxiliary variables, the time `T - k` that it takes after given auxiliary
@@ -59,8 +60,9 @@ of a detector with a large average run length, at a time from which false alarms
 The bet and the rounds are adapted from
 `EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/Round.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where they are stated for the rounds after a
-given past of a detector with auxiliary variables. The information bounds for one window are new
-here.
+given past of a detector with auxiliary variables. The information bounds for one window, at the
+bipolar rate, are not stated in Note 61: they follow from the bet of this note and from the Wald
+inequality.
 
 ## References
 
@@ -113,6 +115,14 @@ lemma measurable_windowBet (hT : Measurable T) (n : ℕ) (t : ℝ) : Measurable 
   measurable_const.add ((measurable_const.indicator
     (measurableSet_le hT measurable_const)).const_mul _)
 
+/-- For a stopping time `T` of a filtration, the bet that `T` is at most `n` is measurable for the
+σ-algebra of the events known at the time `min T n`. -/
+lemma measurable_windowBet_of_isStoppingTime {ℱ : Filtration ℕ mΩ} (hT : IsStoppingTime ℱ T)
+    (n : ℕ) (t : ℝ) : Measurable[(hT.min_natCast n).measurableSpace] (windowBet T n t) := by
+  have h : MeasurableSet[(hT.min_natCast n).measurableSpace] {ω | T ω ≤ n} := by
+    simpa using hT.measurableSet_stopping_time_le (hT.min_natCast n)
+  exact measurable_const.add ((measurable_const.indicator h).const_mul _)
+
 /-- **Validity.** If `e^t P(T ≤ n) ≤ 1` for every member `P` of a set `S` of measures of mass at
 most `1`, then the bet that `T` is at most `n` is an e-variable for `S`. -/
 lemma isEVar_windowBet {S : Set (Measure Ω)} (hS : ∀ P ∈ S, P Set.univ ≤ 1) (hT : Measurable T)
@@ -150,15 +160,12 @@ variable {T : (ℕ → 𝓧) → WithTop ℕ} {S₁ : Set (Measure 𝓧)}
 
 /-- For a stopping time `T`, the bet that `T` is at most `n` is known at the time `min T n`. -/
 lemma dependsOnBefore_windowBet (hT : IsStoppingTime Filtration.piLT T) (n : ℕ) (t : ℝ) :
-    DependsOnBefore (fun ω ↦ ENat.toNat (min (T ω) n : WithTop ℕ)) (windowBet T n t) := by
-  classical
-  have h : windowBet T n t = (fun p : Prop ↦
-      2⁻¹ + 2⁻¹ * if p then ENNReal.ofReal (Real.exp t) else 0) ∘ fun ω ↦ T ω ≤ n := by
-    ext ω
-    simp [windowBet_def, Set.indicator_apply]
-  exact h ▸ (dependsOnBefore_toNat_min_le hT n).comp_left _
+    DependsOnBefore (fun ω ↦ ENat.toNat (min (T ω) n : WithTop ℕ)) (windowBet T n t) :=
+  dependsOnBefore_iff.2 fun _ _ _ h hu ↦
+    (measurable_windowBet_of_isStoppingTime hT n t).eq_of_forall_lt_of_isStoppingTime
+      (hT.min_natCast n) (ENat.natCast_toNat_min _ n).symm fun i hi ↦ h i (hi.trans_le hu)
 
-/-- **The information bound for one window** [EVR26, Note 61]. Let `T` be a stopping time with
+/-- **The information bound for one window.** Let `T` be a stopping time with
 `e^t P^ℕ (T ≤ n) ≤ 1` for every `P` in a nonempty set `S₁` of probability measures. For every
 probability measure `Q`, `t Q^ℕ (T ≤ n) - log 2 ≤ 𝔼 (min T n) d`, where the mean is under the i.i.d.
 law of `Q` and `d` is the bipolar rate of `Q` against `S₁`. -/
@@ -171,20 +178,17 @@ theorem mul_measureReal_sub_log_two_le_lintegral_mul_bipolarRate (Q : Measure �
       ((∫⁻ ω, ENat.toENNReal (min (T ω) n) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) : ℝ≥0∞) : EReal) *
         bipolarRate Q S₁ := by
   refine (mul_measureReal_sub_log_two_le_eintegral_log_windowBet _ hT.measurable' n t).trans
-    (eintegral_log_le_lintegral_mul_bipolarRate Q hS₁ hS₁ne (hT.min_natCast n) ?_ (fun P hPS ↦ ?_)
+    (eintegral_log_le_lintegral_mul_bipolarRate Q hS₁ hS₁ne (hT.min_natCast n)
+      (measurable_windowBet_of_isStoppingTime hT n t) (fun P hPS ↦ ?_)
       (ae_of_all _ fun ω ↦ ne_top_of_le_ne_top (ENat.natCast_ne_top n) (min_le_right _ _)))
-  · have h : MeasurableSet[(hT.min_natCast n).measurableSpace] {ω | T ω ≤ n} := by
-      simpa using hT.measurableSet_stopping_time_le (hT.min_natCast n)
-    exact measurable_const.add ((measurable_const.indicator h).const_mul _)
-  · exact (setLIntegral_le_lintegral _ _).trans <|
-      (isEVar_windowBet (measure_univ_le_one_of_mem_iidNull S₁) hT.measurable'
-        (forall_mem_iidNull.2 hP)).lintegral_le_one (infinitePi_mem_iidNull hPS)
+  exact (setLIntegral_le_lintegral _ _).trans <|
+    (isEVar_windowBet (measure_univ_le_one_of_mem_iidNull S₁) hT.measurable'
+      (forall_mem_iidNull.2 hP)).lintegral_le_one (infinitePi_mem_iidNull hPS)
 
-/-- **The information bound for one window, with the mean of the alarm time** [EVR26, Note 61]. Let
-`T` be a stopping time with `e^t P^ℕ (T ≤ n) ≤ 1` for every `P` in a nonempty set `S₁` of
-probability measures, with `t ≥ 0`, and with mean at most `D ≥ 0` under the i.i.d. law of a
-probability measure `Q`. Then `t (1 - D / (n + 1)) - log 2 ≤ D d`, where `d` is the bipolar rate of
-`Q` against `S₁`. -/
+/-- **The information bound for one window, with the mean of the alarm time.** Let `T` be a stopping
+time with `e^t P^ℕ (T ≤ n) ≤ 1` for every `P` in a nonempty set `S₁` of probability measures, with
+`t ≥ 0`, and with mean at most `D ≥ 0` under the i.i.d. law of a probability measure `Q`. Then
+`t (1 - D / (n + 1)) - log 2 ≤ D d`, where `d` is the bipolar rate of `Q` against `S₁`. -/
 theorem mul_one_sub_div_sub_log_two_le_mul_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁ne : S₁.Nonempty)
     (hT : IsStoppingTime Filtration.piLT T) (ht : 0 ≤ t)
@@ -206,13 +210,12 @@ theorem mul_one_sub_div_sub_log_two_le_mul_bipolarRate (Q : Measure 𝓧) [IsPro
     exact (lintegral_mono fun ω ↦ ENat.toENNReal_mono (min_le_left _ _)).trans hD
   _ = (D : EReal) * bipolarRate Q S₁ := by rw [EReal.coe_ennreal_ofReal, max_eq_left hD₀]
 
-/-- **The information bound for the delay of an alarm** [EVR26, Note 61]. Let `T` be a stopping time
-of the observations and of auxiliary variables revealed along the filtration `𝓖`. After the
-auxiliary variables `u` and the first `k` observations `x`, suppose that
-`e^t P^ℕ (T ≤ k + n) ≤ 1` for the i.i.d. fresh observations of every law `P` in a nonempty set `S₁`
-of probability measures, with `t ≥ 0`, and that the mean of `(T - k)⁺` is at most `D ≥ 0` for fresh
-observations of law `Q`. Then `t (1 - D / (n + 1)) - log 2 ≤ D d`, where `d` is the bipolar rate of
-`Q` against `S₁`. -/
+/-- **The information bound for the delay of an alarm.** Let `T` be a stopping time of the
+observations and of auxiliary variables revealed along the filtration `𝓖`. After the auxiliary
+variables `u` and the first `k` observations `x`, suppose that `e^t P^ℕ (T ≤ k + n) ≤ 1` for the
+i.i.d. fresh observations of every law `P` in a nonempty set `S₁` of probability measures, with
+`t ≥ 0`, and that the mean of `(T - k)⁺` is at most `D ≥ 0` for fresh observations of law `Q`. Then
+`t (1 - D / (n + 1)) - log 2 ≤ D d`, where `d` is the bipolar rate of `Q` against `S₁`. -/
 theorem mul_one_sub_div_sub_log_two_le_mul_bipolarRate_of_appendSeq (Q : Measure 𝓧)
     [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁ne : S₁.Nonempty)
     {𝓖 : Filtration ℕ m𝓢} {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ}
@@ -258,10 +261,8 @@ theorem add_one_mul_sub_le_eintegral_log_renewalBet_windowBet (Q : Measure 𝓧)
     (((N + 1) * r - (t + Real.log 2) : ℝ) : EReal) ≤
       ∫ᵉ ω, ENNReal.log (renewalBet (fun ω ↦ ENat.toNat (min (T ω) n : WithTop ℕ))
         (windowBet T n t) 2⁻¹ N ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
-  have hD1 : 1 ≤ D := by
-    refine ENNReal.one_le_ofReal.1 (le_trans ?_ hD)
-    simpa using lintegral_mono (μ := Measure.infinitePi fun _ : ℕ ↦ Q)
-      fun ω ↦ ENat.toENNReal_mono (hT1 ω)
+  have hD1 : 1 ≤ D :=
+    ENNReal.one_le_ofReal.1 ((one_le_lintegral_toENNReal (ae_of_all _ hT1)).trans hD)
   have hD₀ : 0 ≤ D := zero_le_one.trans hD1
   -- for `n = 0`, the lower bound on `r D` would be `t (1 - D) - log 2 < 0`
   have hn : 1 ≤ n := by
