@@ -9,7 +9,9 @@ public import LMLExplore.Analysis.Asymptotics.RegularVariation.Basic
 public import LMLExplore.Probability.Distributions.Gaussian.Convolution
 
 import LMLExplore.Analysis.Asymptotics.RegularVariation.UniformConvergence
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Probability.Distributions.Gaussian.Real
+import TauCeti.Probability.Distributions.Gaussian.Affine
 
 /-!
 # Convolution of a heavy-tailed law with a Gaussian law
@@ -22,16 +24,10 @@ variance `w` is explained by a parameter close to `z`, in the tail of `π`, and 
 deviation of the noise. Nothing is assumed on `π` outside of `(x₀, ∞)`, and `p` is not assumed to be
 monotone.
 
-For every variance, the density at `z` is at least the contribution of the parameters in `[-K, K]`,
-which gives a lower bound by a multiple of a Gaussian density.
-
 ## Main statements
 
 * `Asymptotics.IsRegularlyVarying.isEquivalent_gaussianConvPDFReal`: the equivalence, along any
   filter, for variances that depend on the index and are eventually not `0`.
-* `ProbabilityTheory.measureReal_Icc_mul_gaussianPDFReal_le`: for every finite measure `π`, the
-  density of `π ∗ 𝒩(0, v)` at `x` is at least the mass that `π` gives to `[-K, K]` times the density
-  of `𝒩(0, v)` at `|x| + K`.
 
 ## Implementation notes
 
@@ -49,25 +45,6 @@ public section
 open Asymptotics Filter MeasureTheory ProbabilityTheory Set
 open scoped ENNReal NNReal Topology
 
-namespace ProbabilityTheory
-
-/-- For a finite measure `π`, the density `gaussianConvPDFReal π v` at `x` is at least the mass that
-`π` gives to `[-K, K]` times the density of `𝒩(0, v)` at `|x| + K`. -/
-lemma measureReal_Icc_mul_gaussianPDFReal_le (π : Measure ℝ) [IsFiniteMeasure π] (v : ℝ≥0)
-    (K x : ℝ) :
-    π.real (Icc (-K) K) * gaussianPDFReal 0 v (|x| + K) ≤ gaussianConvPDFReal π v x := by
-  rw [gaussianConvPDFReal_def, ← smul_eq_mul]
-  refine le_trans ?_ (setIntegral_le_integral (s := Icc (-K) K)
-    (integrable_gaussianPDFReal_mean π v x) (.of_forall fun θ ↦ gaussianPDFReal_nonneg θ v x))
-  refine setIntegral_ge_of_const_le measurableSet_Icc (measure_ne_top _ _) (fun θ hθ ↦ ?_)
-    (integrable_gaussianPDFReal_mean π v x).integrableOn
-  have h : |x - θ| ≤ |x| + K := (abs_sub _ _).trans (by gcongr; exact abs_le.2 hθ)
-  simp only [gaussianPDFReal_def, sub_zero]
-  rw [← sq_abs (x - θ)]
-  gcongr
-
-end ProbabilityTheory
-
 namespace Asymptotics.IsRegularlyVarying
 
 variable {ι : Type*} {l : Filter ι} {π : Measure ℝ} {p : ℝ → ℝ} {β δ c x₀ : ℝ} {w : ι → ℝ≥0}
@@ -75,26 +52,13 @@ variable {ι : Type*} {l : Filter ι} {π : Measure ℝ} {p : ℝ → ℝ} {β �
 
 /-! ### The parameters far below the observation -/
 
-/-- For `r ≥ 0` and `b > 0`, `√r * exp (-(b * r))` is at most `1 + 1 / b`. -/
-private lemma sqrt_mul_exp_neg_mul_le {b r : ℝ} (hb : 0 < b) (hr : 0 ≤ r) :
-    √r * Real.exp (-(b * r)) ≤ 1 + 1 / b := by
-  have h1 : √r ≤ 1 + r := by nlinarith [Real.sq_sqrt hr, sq_nonneg (√r - 1)]
-  have h2 : b * r * Real.exp (-(b * r)) ≤ 1 :=
-    (Real.mul_exp_neg_le_exp_neg_one _).trans (Real.exp_le_one_iff.2 (by norm_num))
-  have h3 : Real.exp (-(b * r)) ≤ 1 := Real.exp_le_one_iff.2 (neg_nonpos.2 (by positivity))
-  have h4 : r * Real.exp (-(b * r)) ≤ 1 / b := by
-    rw [le_div_iff₀ hb]
-    linarith
-  calc √r * Real.exp (-(b * r)) ≤ (1 + r) * Real.exp (-(b * r)) := by gcongr
-    _ ≤ 1 + 1 / b := by linarith
-
 /-- If `t > 0`, `v ≠ 0`, `c * v * log t ≤ t ^ 2` and `0 ≤ a < (1 - δ) ^ 2`, then the density at `t`
 of the Gaussian law of mean `δ * t` and variance `v` is at most a multiple of
 `t ^ (-(1 + a * c / 2))`. -/
 private lemma gaussianPDFReal_mul_self_le {a t : ℝ} {v : ℝ≥0} (hv : v ≠ 0) (ht : 0 < t)
     (hvt : c * v * Real.log t ≤ t ^ 2) (ha0 : 0 ≤ a) (ha : a < (1 - δ) ^ 2) :
     gaussianPDFReal (δ * t) v t ≤
-      (1 + 1 / (((1 - δ) ^ 2 - a) / 2)) * t ^ (-(1 + a * c / 2)) := by
+      Real.exp (-1 / 2) / √((1 - δ) ^ 2 - a) * t ^ (-(1 + a * c / 2)) := by
   have hv' : (0 : ℝ) < v := by positivity
   set b := ((1 - δ) ^ 2 - a) / 2 with hb
   have hb0 : 0 < b := half_pos (sub_pos.2 ha)
@@ -119,12 +83,12 @@ private lemma gaussianPDFReal_mul_self_le {a t : ℝ} {v : ℝ≥0} (hv : v ≠ 
   have hpi : (√(2 * Real.pi))⁻¹ ≤ 1 :=
     inv_le_one_of_one_le₀ (Real.one_le_sqrt.2 (by linarith [Real.two_le_pi]))
   calc gaussianPDFReal (δ * t) v t
-      ≤ 1 * t⁻¹ * (1 + 1 / b) * t ^ (-(a * c / 2)) := by
+      ≤ 1 * t⁻¹ * (Real.exp (-1 / 2) / √(2 * b)) * t ^ (-(a * c / 2)) := by
         rw [hpdf]
         gcongr
-        exact sqrt_mul_exp_neg_mul_le hb0 (by positivity)
-    _ = (1 + 1 / b) * t ^ (-(1 + a * c / 2)) := by
-        rw [neg_add, Real.rpow_add ht, Real.rpow_neg_one]
+        exact Real.sqrt_mul_exp_neg_mul_le hb0 r
+    _ = Real.exp (-1 / 2) / √((1 - δ) ^ 2 - a) * t ^ (-(1 + a * c / 2)) := by
+        rw [hb, mul_div_cancel₀ _ two_ne_zero, neg_add, Real.rpow_add ht, Real.rpow_neg_one]
         ring
 
 /-- If `c * w * log z ≤ z ^ 2` and `2 * (β - 1) < (1 - δ) ^ 2 * c`, the density at `z` of the
@@ -137,7 +101,7 @@ private lemma tendsto_gaussianPDFReal_mul_self_div (hp : IsRegularlyVarying p (-
   have ha0 : 0 ≤ a := (div_nonneg (by linarith) hc.le).trans ha.le
   rw [div_lt_iff₀ hc] at ha
   -- the bound of the density, divided by `p`, is regularly varying of negative index
-  have h0 : Tendsto (fun i ↦ (1 + 1 / (((1 - δ) ^ 2 - a) / 2)) *
+  have h0 : Tendsto (fun i ↦ Real.exp (-1 / 2) / √((1 - δ) ^ 2 - a) *
       (p (z i) / z i ^ (-(1 + a * c / 2)))⁻¹) l (𝓝 0) := by
     have h := (hp.div (isRegularlyVarying_rpow (-(1 + a * c / 2)) (eventually_gt_atTop 0))
       ).tendsto_atTop (by linarith)
@@ -189,21 +153,14 @@ private lemma tendsto_integral_indicator_gaussianReal_div [l.IsCountablyGenerate
     (hwz : Tendsto (fun i ↦ √(w i) / z i) l (𝓝 0)) (hδ0 : 0 < δ) (hδ1 : δ < 1) :
     Tendsto (fun i ↦ (∫ θ, (Ioi (δ * z i)).indicator p θ ∂gaussianReal (z i) (w i)) / p (z i)) l
       (𝓝 1) := by
-  -- the variable is `√w * u + z` for a standard Gaussian variable `u`
+  -- the variable is `z + √w * u` for a standard Gaussian variable `u`
   have hmap (i : ι) : gaussianReal (z i) (w i) =
-      (gaussianReal 0 1).map fun u ↦ √(w i) * u + z i := by
-    have h := Measure.map_map (μ := gaussianReal 0 1) (measurable_add_const (z i))
-      (measurable_const_mul √(w i))
-    simp only [gaussianReal_map_const_mul, gaussianReal_map_add_const, mul_zero, zero_add,
-      mul_one] at h
-    refine Eq.trans ?_ h
-    congr 1
-    ext
-    simp
+      (gaussianReal 0 1).map fun u ↦ z i + √(w i) * u := by
+    simp [TauCeti.Probability.gaussianReal_map_const_add_const_mul]
   have hmeas (i : ι) : Measurable fun θ ↦ (Ioi (δ * z i)).indicator p θ / p (z i) :=
     (hp.measurable.indicator measurableSet_Ioi).div_const _
   simp_rw [← integral_div, hmap, fun i ↦ integral_map (μ := gaussianReal 0 1)
-    (φ := fun u ↦ √(w i) * u + z i) (by fun_prop) (hmeas i).aestronglyMeasurable]
+    (φ := fun u ↦ z i + √(w i) * u) (by fun_prop) (hmeas i).aestronglyMeasurable]
   obtain ⟨M, hM⟩ := hp.exists_eventually_forall_div_le (neg_neg_of_pos hβ) hδ0
   rw [show (1 : ℝ) = ∫ _, 1 ∂gaussianReal 0 1 by simp]
   refine tendsto_integral_filter_of_dominated_convergence (fun _ ↦ max M 0)
@@ -218,9 +175,9 @@ private lemma tendsto_integral_indicator_gaussianReal_div [l.IsCountablyGenerate
     · rw [Real.norm_of_nonneg (div_nonneg (hpi' _ (mem_Ioi.1 h).le).le hpi.le)]
       exact le_max_of_le_left (hMi _ (mem_Ioi.1 h).le)
     · simp
-  · have ht : Tendsto (fun i ↦ (√(w i) * u + z i) / z i) l (𝓝 1) := by
-      have h := (hwz.mul_const u).add_const 1
-      rw [zero_mul, zero_add] at h
+  · have ht : Tendsto (fun i ↦ (z i + √(w i) * u) / z i) l (𝓝 1) := by
+      have h := (hwz.mul_const u).const_add 1
+      rw [zero_mul, add_zero] at h
       refine h.congr' ?_
       filter_upwards [hz.eventually_gt_atTop 0] with i hi
       field_simp

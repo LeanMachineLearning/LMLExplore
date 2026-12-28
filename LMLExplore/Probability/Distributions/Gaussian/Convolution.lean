@@ -50,6 +50,8 @@ For a finite measure `π` on `ℝ` and `v : ℝ≥0`:
 * `ProbabilityTheory.gaussianConvPDFReal_pos`, `ProbabilityTheory.contDiff_gaussianConvPDFReal`:
   this function is positive everywhere for `v ≠ 0` and `π ≠ 0`, and it is of class `C^n` for every
   `n`, `n = ω` included: it is analytic. For `v = 0` it is the zero function.
+* `ProbabilityTheory.measureReal_Icc_mul_gaussianPDFReal_le`: `gaussianConvPDFReal π v x` is at
+  least the mass that `π` gives to `[-K, K]` times the density of `𝒩(0, v)` at `|x| + K`.
 * `ProbabilityTheory.gaussianPosterior_ae_eq_posterior`: for `v ≠ 0` and a finite kernel `κ` with
   `κ θ = gaussianReal θ v` for `π`-almost every `θ`, `gaussianPosterior π v` is equal to Mathlib's
   posterior `κ†π` at almost every observation, for the law `κ ∘ₘ π` of the observation, which is
@@ -158,6 +160,21 @@ lemma gaussianConvPDFReal_pos (π : Measure ℝ) [IsFiniteMeasure π] [NeZero π
     (fun θ ↦ gaussianPDFReal_nonneg θ v x) (integrable_gaussianPDFReal_mean π v x),
     Function.support_eq_univ fun θ ↦ (gaussianPDFReal_pos θ v x hv).ne']
   exact NeZero.pos _
+
+/-- For a finite measure `π`, the density `gaussianConvPDFReal π v` at `x` is at least the mass that
+`π` gives to `[-K, K]` times the density of `𝒩(0, v)` at `|x| + K`. -/
+lemma measureReal_Icc_mul_gaussianPDFReal_le (π : Measure ℝ) [IsFiniteMeasure π] (v : ℝ≥0)
+    (K x : ℝ) :
+    π.real (Icc (-K) K) * gaussianPDFReal 0 v (|x| + K) ≤ gaussianConvPDFReal π v x := by
+  rw [gaussianConvPDFReal_def, ← smul_eq_mul]
+  refine le_trans ?_ (setIntegral_le_integral (s := Icc (-K) K)
+    (integrable_gaussianPDFReal_mean π v x) (.of_forall fun θ ↦ gaussianPDFReal_nonneg θ v x))
+  refine setIntegral_ge_of_const_le measurableSet_Icc (measure_ne_top _ _) (fun θ hθ ↦ ?_)
+    (integrable_gaussianPDFReal_mean π v x).integrableOn
+  have h : |x - θ| ≤ |x| + K := (abs_sub _ _).trans (by gcongr; exact abs_le.2 hθ)
+  simp only [gaussianPDFReal_def, sub_zero]
+  rw [← sq_abs (x - θ)]
+  gcongr
 
 /-- The density `gaussianConvPDFReal π v` as a lower integral, for a finite measure `π`. -/
 lemma ofReal_gaussianConvPDFReal (π : Measure ℝ) [IsFiniteMeasure π] (v : ℝ≥0) (x : ℝ) :
