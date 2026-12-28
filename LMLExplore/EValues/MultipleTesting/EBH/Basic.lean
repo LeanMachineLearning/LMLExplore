@@ -122,7 +122,7 @@ class, is covered by these bounds directly.
   by `c` is dividing the e-values by `c`.
 * `ProbabilityTheory.eBH_zero`, `ProbabilityTheory.eBH_mono`,
   `ProbabilityTheory.mem_eBH_comp_equiv`, `ProbabilityTheory.card_eBH_comp_equiv`,
-  `ProbabilityTheory.eBH_comp_equiv_nonempty`, `ProbabilityTheory.fdp_univ_eBH_comp_equiv`: e-BH
+  `ProbabilityTheory.eBH_comp_equiv_nonempty`, `ProbabilityTheory.fdp_map_eBH_comp_equiv`: e-BH
   rejects nothing at level `0`, is monotone in the level and the e-values, and commutes with
   relabelling the hypotheses.
 * `ProbabilityTheory.measurable_eBH`, `ProbabilityTheory.measurable_eBH_id`,
@@ -473,11 +473,14 @@ theorem mem_eBH_comp_equiv [Fintype κ] (σ : κ ≃ ι) {i : κ} : i ∈ eBH (e
 theorem card_eBH_comp_equiv [Fintype κ] (σ : κ ≃ ι) : #(eBH (e ∘ σ) α) = #(eBH e α) :=
   card_equiv σ fun _ ↦ mem_eBH_comp_equiv σ
 
-/-- Relabelling the hypotheses does not change the false discovery proportion of e-BH when every
-hypothesis is a true null. -/
-theorem fdp_univ_eBH_comp_equiv [Fintype κ] [DecidableEq ι] [DecidableEq κ] (σ : κ ≃ ι) :
-    fdp univ (eBH (e ∘ σ) α) = fdp univ (eBH e α) := by
-  simp only [fdp_def, inter_univ, card_eBH_comp_equiv]
+/-- **Relabelling the hypotheses does not change the false discovery proportion of e-BH**: for a
+bijection `σ : κ ≃ ι` and a set `N` of true nulls, the false discovery proportion of e-BH applied
+to `e` for the true nulls `σ '' N` is that of e-BH applied to `e ∘ σ` for the true nulls `N`. -/
+theorem fdp_map_eBH_comp_equiv [Fintype κ] [DecidableEq ι] [DecidableEq κ] (σ : κ ≃ ι)
+    (N : Finset κ) : fdp (N.map σ.toEmbedding) (eBH e α) = fdp N (eBH (e ∘ σ) α) := by
+  have h : #(eBH (e ∘ σ) α ∩ N) = #(eBH e α ∩ N.map σ.toEmbedding) :=
+    card_equiv σ fun i ↦ by simp [mem_eBH_comp_equiv]
+  rw [fdp_def, fdp_def, h, card_eBH_comp_equiv]
 
 /-- Relabelling the hypotheses does not change whether e-BH makes a rejection. -/
 theorem eBH_comp_equiv_nonempty [Fintype κ] (σ : κ ≃ ι) :

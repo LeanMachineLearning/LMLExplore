@@ -69,16 +69,7 @@ theorem isEMerging_fdp_univ_eBH_div_of_lintegral_le (hφ : Measurable φ)
       (Measurable.of_eval fun i ↦ hφ.comp (measurable_pi_apply i))
   have hm : Measurable (fun e => fdp univ (eBH (φ ∘ e) 1)) :=
     Measurable.of_discrete.comp hmeas
-  refine ⟨?_, ?_⟩
-  · exact hm.div_const α
-  · intro μ _ hcoord
-    have hμ : μ ∈ mergingNull Set.univ :=
-      mem_mergingNull.mpr ⟨Set.mem_univ μ, inferInstance, hcoord⟩
-    have hle := h μ hμ
-    simp_rw [div_eq_mul_inv]
-    rw [lintegral_mul_const α⁻¹ hm]
-    calc (∫⁻ e, fdp univ (eBH (φ ∘ e) 1) ∂μ) * α⁻¹ ≤ α * α⁻¹ := by gcongr
-      _ ≤ 1 := ENNReal.mul_inv_le_one α
+  exact isEMerging_iff_isEVar_mergingNull.2 (IsTest.isEVar_div ⟨hm, fun _ ↦ fdp_le_one _ _, h⟩)
 
 /-- Let `φ : ℝ≥0∞ → ℝ≥0∞` be measurable, let `0 < α < 1`, and let `ι` be a
 finite hypothesis type. If transformed e-BH at level `1` controls FDR at `α`
@@ -107,8 +98,9 @@ theorem card_le_mul_sum_of_lintegral_fdp_univ_eBH_le (hφ : Measurable φ)
   have hF : IsEMerging F := isEMerging_fdp_univ_eBH_div_of_lintegral_le hφ h
   have hsymm (σ : Equiv.Perm ι) (e : ι → ℝ≥0) :
       F (fun i ↦ (e (σ i) : ℝ≥0∞)) = F (fun i ↦ (e i : ℝ≥0∞)) := by
-    simpa only [hFdef, Function.comp_def] using
-      congrArg (· / α) (fdp_univ_eBH_comp_equiv (e := fun i ↦ φ (e i)) σ)
+    have hσ := fdp_map_eBH_comp_equiv (e := fun i ↦ φ (e i)) (α := 1) σ univ
+    rw [map_univ_equiv] at hσ
+    simp only [hFdef, Function.comp_def, hσ]
   -- Step 2: a nonempty rejection under the global null has FDP `1`, so the
   -- scaled FDP at `x` exceeds `1` because `α < 1`.
   have hFval : F (fun i ↦ (x i : ℝ≥0∞)) = α⁻¹ := by
