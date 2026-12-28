@@ -56,7 +56,9 @@ import Statlib.ForMathlib.EReal
   `c ≥ 0`.
 * `ENNReal.continuous_toENNReal_log_inv`, `ENNReal.antitone_toENNReal_log_inv`: the positive part
   `(log (1/x))⁺`, in `ℝ≥0∞`, is a continuous and antitone function of `x : ℝ≥0∞`;
-  `ENNReal.toENNReal_log_inv_mul`: `log (1/(x y)) = log (1/x) + log (1/y)` for `x, y ≤ 1`.
+  `ENNReal.coe_toENNReal_log_inv`: it is `-log x` for `x ≤ 1`;
+  `ENNReal.toENNReal_log_inv_mul`: `log (1/(x y)) = log (1/x) + log (1/y)` for `x, y ≤ 1`, and
+  `ENNReal.toENNReal_log_inv_prod`: the same for a finite product of factors at most `1`.
 * `ENNReal.mul_toENNReal_log_inv`: `x (log (1/x))⁺` is the positive part of `negMulLog x`, and
   `ENNReal.continuous_mul_toENNReal_log_inv`: it is a continuous function of `x : ℝ≥0∞`.
 * `ENNReal.tendsto_toReal_log_inv_nhdsGT_zero`: the level `log (1/α)` tends to `∞` as `α → 0`.
@@ -89,7 +91,9 @@ import Statlib.ForMathlib.EReal
 `antitone_toENNReal_log_inv` and `toENNReal_log_inv_mul` are adapted from
 `toENNReal_log_inv_anti` and `toENNReal_log_inv_mul` in
 `EValuesResearch/ForLMLExplore/InformationTheory/ShannonEntropy.lean` (commit `6db2ef6`) of the
-paper project `RemyDegenne/evalues_research`.
+paper project `RemyDegenne/evalues_research`, and `toENNReal_log_inv_prod` from the lemma of the
+same name in `EValuesResearch/ForLMLExplore/InformationTheory/StepCount.lean` of that project, at
+the same commit.
 
 ## References
 
@@ -347,6 +351,22 @@ lemma toENNReal_log_inv_mul {x y : ℝ≥0∞} (hx : x ≤ 1) (hy : y ≤ 1) :
   rw [ENNReal.mul_inv (.inr (ne_top_of_le_ne_top one_ne_top hy))
     (.inl (ne_top_of_le_ne_top one_ne_top hx)), log_mul_add, EReal.toENNReal_add] <;>
   simpa
+
+/-- For factors at most `1`, `log (1/∏ i ∈ s, x i) = ∑ i ∈ s, log (1/x i)` in `ℝ≥0∞`, with both
+sides `∞` when a factor is `0`. -/
+lemma toENNReal_log_inv_prod {ι : Type*} {s : Finset ι} {x : ι → ℝ≥0∞} (hx : ∀ i ∈ s, x i ≤ 1) :
+    (log (∏ i ∈ s, x i)⁻¹).toENNReal = ∑ i ∈ s, (log (x i)⁻¹).toENNReal := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert i s hi ih =>
+    rw [Finset.forall_mem_insert] at hx
+    rw [Finset.prod_insert hi, Finset.sum_insert hi,
+      toENNReal_log_inv_mul hx.1 (Finset.prod_le_one hx.2), ih hx.2]
+
+/-- For `x ≤ 1`, `log (1/x)` in `ℝ≥0∞` is `-log x` in `EReal`. -/
+lemma coe_toENNReal_log_inv {x : ℝ≥0∞} (hx : x ≤ 1) : ((log x⁻¹).toENNReal : EReal) = -log x := by
+  rw [EReal.coe_toENNReal (by simpa using hx), log_inv]
 
 /-- `x (log (1/x))⁺` is the positive part of `negMulLog x`, for every `x : ℝ≥0∞`: both vanish at
 `0` and at `∞`. -/

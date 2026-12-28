@@ -10,8 +10,10 @@ public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Defs
 public import Mathlib.MeasureTheory.MeasurableSpace.Invariants
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.Data.EReal.Operations
+import LMLExplore.Dynamics.BirkhoffSum.Average
 import LMLExplore.Dynamics.BirkhoffSum.Integrable
 import LMLExplore.Dynamics.BirkhoffSum.Pointwise
 import LMLExplore.MeasureTheory.Integral.EReal
@@ -416,15 +418,10 @@ private lemma ae_condLExp_div_le_liminf (hT : MeasurePreserving T μ μ)
     (hm : m ≠ 0) :
     ∀ᵐ x ∂μ, μ⁻[k m | MeasurableSpace.invariants T] x / m ≤
       liminf (fun n : ℕ ↦ k n x / n) atTop := by
-  have hratio : Tendsto (fun n : ℕ ↦ (n : ℝ≥0∞) / (n + 2 * m : ℕ)) atTop (𝓝 1) := by
-    have h := ENNReal.tendsto_ofReal (tendsto_natCast_div_add_atTop ((2 * m : ℕ) : ℝ))
-    rw [ENNReal.ofReal_one] at h
-    refine h.congr fun n ↦ ?_
-    rw [ENNReal.ofReal_div_of_pos (by positivity)]
-    norm_cast
   filter_upwards [hT.ae_superadditive_orbit hsup, hT.ae_tendsto_birkhoffAverage_condLExp (hk m hm)]
     with x hx1 hx2
-  have h := ENNReal.Tendsto.div_const (ENNReal.Tendsto.mul hratio (.inl one_ne_zero) hx2
+  have h := ENNReal.Tendsto.div_const (ENNReal.Tendsto.mul
+    (ENNReal.tendsto_natCast_div_natCast_add_atTop (2 * m)) (.inl one_ne_zero) hx2
     (.inr ENNReal.one_ne_top)) (b := (m : ℝ≥0∞)) (.inr (by exact_mod_cast hm))
   rw [one_mul] at h
   rw [← liminf_nat_add _ (2 * m), ← h.liminf_eq]
@@ -436,8 +433,7 @@ private lemma ae_condLExp_div_le_liminf (hT : MeasurePreserving T μ μ)
   calc (n : ℝ≥0∞) / (n + 2 * m : ℕ) * birkhoffAverage ℝ≥0 T (k m) n x / m
       = (n * (n : ℝ≥0∞)⁻¹) * ((∑ i ∈ Finset.range n, k m (T^[i] x)) / m) /
           (n + 2 * m : ℕ) := by
-        rw [birkhoffAverage, ENNReal.smul_def, ENNReal.coe_inv (by exact_mod_cast hn)]
-        simp only [birkhoffSum, smul_eq_mul, ENNReal.coe_natCast, div_eq_mul_inv]
+        simp only [LMLExplore.birkhoffAverage_nnreal_eq_div, birkhoffSum, div_eq_mul_inv]
         ring
     _ = (∑ i ∈ Finset.range n, k m (T^[i] x)) / m / (n + 2 * m : ℕ) := by
         rw [ENNReal.mul_inv_cancel hn0 (ENNReal.natCast_ne_top n), one_mul]

@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.MultipleTesting.EBH
+public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 import LMLExplore.Algebra.BigOperators.Intervals
 import LMLExplore.Data.Fintype.BigOperators

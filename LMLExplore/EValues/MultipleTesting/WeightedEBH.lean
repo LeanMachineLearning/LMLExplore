@@ -18,8 +18,8 @@ Hypotheses are indexed by a type `ι`, with realized e-values `e : ι → ℝ≥
 `J` the hypotheses arrived at time `t`, it is the online e-BH procedure of [FXR26, §2]. On all `K`
 hypotheses with the weights `w i / K`, it is the weighted e-BH procedure of [WR22, §5.2], the e-BH
 procedure applied to the e-values `w i * e i`. The e-BH procedure of
-`LMLExplore.EValues.MultipleTesting.EBH` is the case of the weights `1 / K` on all `K` hypotheses,
-and its API is derived from the one of this file.
+`LMLExplore.EValues.MultipleTesting.EBH.Basic` is the case of the weights `1 / K` on all `K`
+hypotheses, and its API is derived from the one of this file.
 
 Weighted self-consistent sets are the members of the e-closure of the weighted e-collection
 `S ↦ ∑ i ∈ S, γ i * E i` for the false discovery proportion. Hence, for every set `N` of

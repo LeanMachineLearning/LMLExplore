@@ -39,6 +39,8 @@ probability, and on a finite space the mean of a function of its first states is
   measurable singletons.
 * `ProbabilityTheory.Kernel.markovChainKernel_map_shift_iterate`: started from `x`, the path
   shifted by `n` steps is the chain started from the law `(κ ^ n) x`.
+* `ProbabilityTheory.Kernel.Invariant.markovChainLaw_map_eval`: if the initial law is invariant,
+  every state has this law.
 * `MeasureTheory.Measure.lintegral_markovChainLaw`: the integral of a function `f ≥ 0` of the path
   is the integral over the initial law of its integrals for the chains started at fixed states.
 * `MeasureTheory.Measure.hasCondDistrib_eval_succ_markovChainLaw`: given `X 0, …, X n`, the next
@@ -107,6 +109,12 @@ theorem markovChainKernel_map_shift_iterate (n : ℕ) :
   rw [Kernel.map_apply _ (measurable_shift.iterate n), markovChainKernel_apply,
     Measure.markovChainLaw_map_shift_iterate, Measure.dirac_bind (Kernel.measurable _),
     Kernel.comp_apply, Measure.markovChainLaw_eq_comp]
+
+/-- **The states of a stationary chain.** If the initial measure `π` is invariant for the Markov
+kernel `κ`, the state at every time `n` has law `π`. -/
+theorem Invariant.markovChainLaw_map_eval {π : Measure α} (hπ : κ.Invariant π) (n : ℕ) :
+    (markovChainLaw π κ).map (fun ω ↦ ω n) = π := by
+  rw [Measure.markovChainLaw_map_eval, hπ.pow_comp]
 
 end ProbabilityTheory.Kernel
 
