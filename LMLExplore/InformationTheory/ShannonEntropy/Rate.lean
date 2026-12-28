@@ -11,7 +11,6 @@ public import Mathlib.Probability.Kernel.Invariance
 import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.InformationTheory.ShannonEntropy.MarkovCrossEntropy
 import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
-import LMLExplore.Probability.Kernel.Basic
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.PathLaw.Shift
 import LMLExplore.Probability.ProductMeasure
