@@ -55,6 +55,8 @@ contraction of the oscillation of functions by a Markov kernel (Dobrushin's coef
   values differ by at most `c`.
 * `MeasureTheory.mul_sub_tvDist_div_two_le_integral_add_integral`: for measures of the same mass
   and nonnegative `f`, `g` with `c ≤ f + g`, `c * (μ univ - tvDist μ ν / 2) ≤ ∫ f dμ + ∫ g dν`.
+* `MeasureTheory.lintegral_le_lintegral_add_mul_etvDist_div_two`: for `μ univ ≤ ν univ` and
+  `0 ≤ f ≤ c`, `∫⁻ f ∂μ ≤ ∫⁻ f ∂ν + c * (etvDist μ ν / 2)`, in `ℝ≥0∞`.
 * `MeasureTheory.measure_le_add_etvDist`: `μ s ≤ ν s + etvDist μ ν` for every measurable `s`, and
   `MeasureTheory.measure_le_add_of_etvDist_le` its form `μ s ≤ ν s + ε` when `etvDist ν μ ≤ ε`.
 * `MeasureTheory.tendsto_measure_of_tendsto_etvDist`: if `μs i` tends to `ν` in total variation,
@@ -336,6 +338,31 @@ theorem exists_le_le_add_etvDist (μ ν : Measure 𝓧) [IsFiniteMeasure μ] [Is
           rw [add_tsub_cancel_of_le h₁, add_tsub_cancel_of_le h₂]
     _ = 2 * (μ s + ν sᶜ) + ((ν s - μ s) + (μ sᶜ - ν sᶜ)) := by ring
     _ = 2 * (μ.restrict s + ν.restrict sᶜ) univ + etvDist μ ν := by simp [hs.etvDist_eq]
+
+/-- **Integrals of a bounded function and total variation**: for finite measures `μ` and `ν` with
+`μ univ ≤ ν univ` and a function `f` with values in `[0, c]` `μ`-almost everywhere, the integral of
+`f` against `μ` is at most its integral against `ν` plus `c * (etvDist μ ν / 2)`. -/
+theorem lintegral_le_lintegral_add_mul_etvDist_div_two {μ ν : Measure 𝓧} [IsFiniteMeasure μ]
+    [IsFiniteMeasure ν] (h : μ univ ≤ ν univ) {f : 𝓧 → ℝ≥0∞} {c : ℝ≥0∞}
+    (hf : ∀ᵐ x ∂μ, f x ≤ c) :
+    ∫⁻ x, f x ∂μ ≤ ∫⁻ x, f x ∂ν + c * (etvDist μ ν / 2) := by
+  obtain ⟨ρ, hρμ, hρν, hρ⟩ := exists_le_le_add_etvDist μ ν
+  have : IsFiniteMeasure ρ := isFiniteMeasure_of_le μ hρμ
+  -- the mass of `μ` that is not in the common minorant `ρ`
+  have hmass : (μ - ρ) univ ≤ etvDist μ ν / 2 := by
+    rw [Measure.sub_apply .univ hρμ, tsub_le_iff_left]
+    refine (ENNReal.mul_le_mul_iff_right two_ne_zero ENNReal.ofNat_ne_top).1 ?_
+    rw [two_mul, mul_add, ENNReal.mul_div_cancel two_ne_zero ENNReal.ofNat_ne_top, ← hρ]
+    gcongr
+  calc ∫⁻ x, f x ∂μ = ∫⁻ x, f x ∂(μ - ρ) + ∫⁻ x, f x ∂ρ := by
+        rw [← lintegral_add_measure, Measure.sub_add_cancel_of_le hρμ]
+    _ ≤ c * (etvDist μ ν / 2) + ∫⁻ x, f x ∂ν := by
+        gcongr
+        calc ∫⁻ x, f x ∂(μ - ρ) ≤ ∫⁻ _, c ∂(μ - ρ) :=
+          lintegral_mono_ae (ae_mono Measure.sub_le hf)
+        _ = c * (μ - ρ) univ := lintegral_const c
+        _ ≤ c * (etvDist μ ν / 2) := by gcongr
+    _ = _ := add_comm _ _
 
 /-- **Eventwise characterization of total variation**: for finite measures `μ` and `ν` of the
 same mass and any real `c`, `tvDist μ ν ≤ 2 * c` if and only if every measurable event `s`
