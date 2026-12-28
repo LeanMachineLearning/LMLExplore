@@ -10,7 +10,7 @@ import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
 
 /-!
-# The relative entropy to a measure with a density
+# The relative entropy to and from a measure with a density
 
 Multiplying the reference measure `ν` by a density `f` subtracts `log f` from the log-likelihood
 ratio `llr μ ν`. If `log f` is integrable under `μ`, this subtracts its integral from the relative
@@ -22,6 +22,9 @@ For `μ = ν = Q`, the relative entropy from `Q` to the measure of density `exp 
 integral of the nonnegative function `exp f - 1 - f`. The two are equal if the measure of density
 `exp ∘ f` has the mass of `Q`, in particular if both are probability measures.
 
+In the other direction, the relative entropy `klDiv` from the measure of density `f` with respect
+to `Q` to `Q` is the integral of `klFun ∘ f`.
+
 ## Main statements
 
 * `ProbabilityTheory.klIntegral_withDensity_right`:
@@ -29,6 +32,8 @@ integral of the nonnegative function `exp f - 1 - f`. The two are equal if the m
   density `f`, nonzero `μ`-almost everywhere, whose logarithm is `μ`-integrable.
 * `ProbabilityTheory.klIntegral_withDensity_exp_right`: the case of a density `exp ∘ f`,
   `klIntegral μ (ν.withDensity (exp ∘ f)) = klIntegral μ ν - ∫ f ∂μ`.
+* `InformationTheory.klDiv_withDensity_left_self`: for finite measures `Q` and `Q.withDensity f`,
+  `klDiv (Q.withDensity f) Q = ∫⁻ klFun ∘ f ∂Q`.
 * `InformationTheory.klDiv_withDensity_exp_right_self`: for a finite measure `Q` and `exp ∘ f`
   integrable, `klDiv Q (Q.withDensity (exp ∘ f)) = ∫⁻ (exp f - 1 - f) ∂Q`.
 * `InformationTheory.coe_klDiv_withDensity_exp_right_self_of_measure_eq`: for a finite measure `Q`
@@ -41,6 +46,10 @@ integral of the nonnegative function `exp f - 1 - f`. The two are equal if the m
 `klDiv_withDensity_exp` of
 `EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/WithDensityExp.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, stated there for probability measures.
+`InformationTheory.klDiv_withDensity_left_self` is adapted from
+`klDiv_withDensity_eq_lintegral_klFun` of
+`EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/CondProduct.lean` in the same
+repository, at the same commit.
 -/
 
 public section
@@ -99,6 +108,17 @@ namespace InformationTheory
 open ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q : Measure Ω} {f : Ω → ℝ}
+
+/-- **The relative entropy of a measure given by its density.** For a finite measure `Q` and an
+almost everywhere measurable density `f` such that `Q.withDensity f` is finite, the relative entropy
+`klDiv` from `Q.withDensity f` to `Q` is the integral of `klFun ∘ f`. -/
+theorem klDiv_withDensity_left_self [IsFiniteMeasure Q] {f : Ω → ℝ≥0∞} (hf : AEMeasurable f Q)
+    [IsFiniteMeasure (Q.withDensity f)] :
+    klDiv (Q.withDensity f) Q = ∫⁻ x, ENNReal.ofReal (klFun (f x).toReal) ∂Q := by
+  rw [klDiv_eq_lintegral_klFun_of_ac (withDensity_absolutelyContinuous _ _)]
+  refine lintegral_congr_ae ?_
+  filter_upwards [Measure.rnDeriv_withDensity₀ Q hf] with x hx
+  rw [hx]
 
 /-- For a finite measure `Q` and a function `f` such that `exp ∘ f` is `Q`-integrable, the relative
 entropy `klDiv` from `Q` to the measure of density `exp ∘ f` with respect to `Q` is the integral of

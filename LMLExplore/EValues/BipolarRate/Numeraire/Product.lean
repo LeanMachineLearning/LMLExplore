@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.Numeraire.LogOptimal
-import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Integral.Pi.Basic
 
 /-!
 # Numeraires of the i.i.d. null that are products of copies of one bet
@@ -89,16 +89,10 @@ theorem numeraire_sampleNull_ae_eq_prod_of_bipolarRate_le (Q₁ : Measure 𝓧)
   -- the product of copies of `E` attains it
   have h_log : (n : EReal) * bipolarRate Q₁ S₁ ≤
       ∫ᵉ x, ENNReal.log (∏ k, E (x k)) ∂(Measure.pi fun _ : Fin n ↦ Q₁) := by
-    have h_eval (k : Fin n) : ∫ᵉ x, ENNReal.log (E (x k)) ∂(Measure.pi fun _ : Fin n ↦ Q₁) =
-        bipolarRate Q₁ S₁ := by
-      rw [← h_eq]
-      conv_rhs => rw [← (measurePreserving_eval (fun _ : Fin n ↦ Q₁) k).map_eq,
-        eintegral_map hE.measurable.ennreal_log (measurable_pi_apply k)]
     simp_rw [ENNReal.log_prod]
-    rw [eintegral_finsetSum (f := fun k (x : Fin n → 𝓧) ↦ ENNReal.log (E (x k))) _
-        (fun k _ ↦ (hE.measurable.ennreal_log.comp (measurable_pi_apply k)).aemeasurable)
-        (fun k _ ↦ (h_eval k).symm ▸ h_bot)]
-    simp [h_eval, EReal.nsmul_eq_mul]
+    rw [eintegral_pi_finsetSum _ (fun _ ↦ hE.measurable.ennreal_log.aemeasurable)
+      fun _ ↦ h_eq.trans_ne h_bot]
+    simp [h_eq, EReal.nsmul_eq_mul]
   have h_ne_top := maxLogGrowth_ne_top_of_bipolarRate_ne_top hS₁ h_top n
   rw [maxLogGrowth_def] at h_le h_ne_top
   exact (IsEVar.ae_eq_numeraire_of_maxEPower_le (measure_univ_le_one_of_mem_sampleNull hS₁ n)

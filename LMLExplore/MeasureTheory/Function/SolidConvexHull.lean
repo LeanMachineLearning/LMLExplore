@@ -9,9 +9,11 @@ public import Mathlib.Analysis.InnerProductSpace.Dual
 public import Mathlib.Analysis.LocallyConvex.Separation
 public import Mathlib.MeasureTheory.Function.ConvergenceInMeasure
 public import Mathlib.MeasureTheory.Function.L2Space
+public import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
 public import TauCeti.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Analysis.Convex.ENNReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import Mathlib.MeasureTheory.Integral.Indicator
 
 /-!
 # Closed solid convex sets of nonnegative functions
@@ -55,17 +57,25 @@ through `Measure.toFinite`.
   `μ`, a nonempty convex, solid and closed `D` and a measurable, almost everywhere finite
   `X ∉ D`, some measurable `g : Ω → ℝ≥0` of finite integral has `∫⁻ f * g ∂μ ≤ 1` for every
   measurable `f ∈ D` and `1 < ∫⁻ X * g ∂μ`.
+* `MeasureTheory.exists_withDensity_le_of_mem_closedSolidConvexHull`: a member `h` of the hull of
+  the densities of a convex set `𝒞` of measures is approximately dominated by a member of `𝒞`: for
+  every `t < 1` and `δ > 0`, some `m ∈ 𝒞` has a sub-density that is at least `t * h` outside a set
+  of measure at most `δ`, for a finite measure absolutely continuous with respect to `μ` (a step of
+  the proof of [EVR26, Note 48, Theorem 2]).
 
-The proof truncates `X` to a bounded function outside `D`, separates it in the Hilbert space
-`L²(μ)` from the closed convex set of the square-integrable members of `D` with the Hahn–Banach
-theorem, represents the separating functional by a function `g` through the Riesz representation,
-and replaces `g` by its positive part, which solidity allows. Truncating the members of `D` and
-monotone convergence extend the bound from the square-integrable members to all of them.
+The proof of the separation theorem truncates `X` to a bounded function outside `D`, separates it in
+the Hilbert space `L²(μ)` from the closed convex set of the square-integrable members of `D` with
+the Hahn–Banach theorem, represents the separating functional by a function `g` through the Riesz
+representation, and replaces `g` by its positive part, which solidity allows. Truncating the members
+of `D` and monotone convergence extend the bound from the square-integrable members to all of them.
 
 ## References
 
 * [BS99] W. Brannath and W. Schachermayer, *A bipolar theorem for `L⁰₊(Ω, F, P)`*, Séminaire de
   Probabilités XXXIII, Lecture Notes in Math. 1709 (1999), Theorem 1.3.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, Note 48
+  (`results/48-mixtures-in-the-dual.md`), of the paper project
+  github.com/RemyDegenne/evalues_research, 2026.
 -/
 
 public section
@@ -426,5 +436,107 @@ theorem exists_lintegral_mul_le_one_lt (hconv : Convex ℝ≥0∞ D) (hsolid : I
   exact ⟨g, hg, hg_top, hD, hXg.trans_le (lintegral_mono fun ω ↦ by gcongr; exact min_le_left _ _)⟩
 
 end Separation
+
+/-! ### Approximate domination by the members of a convex set of measures -/
+
+section ApproxDominated
+
+variable {Q : Measure Ω} {𝒞 : Set (Measure Ω)}
+
+/-- The measurable functions `h` that members of `𝒞` dominate approximately under `Q`: for every
+`t < 1` and `δ > 0`, some `m ∈ 𝒞` has a sub-density `p` (`μ.withDensity p ≤ m`) with
+`Q {p < t * h} ≤ δ`. -/
+private def approxDominated (μ Q : Measure Ω) (𝒞 : Set (Measure Ω)) : Set (Ω → ℝ≥0∞) :=
+  {h | Measurable h ∧ ∀ t < 1, ∀ δ ≠ 0, ∃ m ∈ 𝒞, ∃ p : Ω → ℝ≥0∞, Measurable p ∧
+    μ.withDensity p ≤ m ∧ Q {ω | p ω < t * h ω} ≤ δ}
+
+private lemma convex_approxDominated (h𝒞 : Convex ℝ≥0∞ 𝒞) :
+    Convex ℝ≥0∞ (approxDominated μ Q 𝒞) := by
+  rintro h₁ ⟨hh₁, H₁⟩ h₂ ⟨hh₂, H₂⟩ a b ha hb hab
+  refine ⟨(hh₁.const_smul a).add (hh₂.const_smul b), fun t ht δ hδ ↦ ?_⟩
+  obtain ⟨m₁, hm₁, p₁, hp₁, hle₁, hQ₁⟩ := H₁ t ht (δ / 2) (ENNReal.half_pos hδ).ne'
+  obtain ⟨m₂, hm₂, p₂, hp₂, hle₂, hQ₂⟩ := H₂ t ht (δ / 2) (ENNReal.half_pos hδ).ne'
+  refine ⟨a • m₁ + b • m₂, h𝒞 hm₁ hm₂ ha hb hab, a • p₁ + b • p₂,
+    (hp₁.const_smul a).add (hp₂.const_smul b), ?_, ?_⟩
+  · rw [withDensity_add_left (hp₁.const_smul a), withDensity_smul _ hp₁, withDensity_smul _ hp₂]
+    refine Measure.le_iff'.2 fun s ↦ ?_
+    simp only [add_apply, smul_apply, smul_eq_mul]
+    gcongr
+  -- where both members dominate, so does the mixture
+  calc Q {ω | (a • p₁ + b • p₂) ω < t * (a • h₁ + b • h₂) ω}
+      ≤ Q ({ω | p₁ ω < t * h₁ ω} ∪ {ω | p₂ ω < t * h₂ ω}) := by
+        refine measure_mono fun ω hω ↦ ?_
+        by_contra hω'
+        simp only [mem_union, mem_ofPred_eq, not_or, not_lt] at hω hω'
+        refine hω.not_ge ?_
+        simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+        calc t * (a * h₁ ω + b * h₂ ω) = a * (t * h₁ ω) + b * (t * h₂ ω) := by ring
+          _ ≤ a * p₁ ω + b * p₂ ω := by gcongr <;> tauto
+    _ ≤ δ / 2 + δ / 2 := (measure_union_le _ _).trans (add_le_add hQ₁ hQ₂)
+    _ = δ := ENNReal.add_halves δ
+
+private lemma isAESolid_approxDominated : IsAESolid Q (approxDominated μ Q 𝒞) := by
+  rw [isAESolid_iff]
+  rintro h g ⟨-, H⟩ hg hgh
+  refine ⟨hg, fun t ht δ hδ ↦ ?_⟩
+  obtain ⟨m, hm, p, hp, hle, hQ⟩ := H t ht δ hδ
+  refine ⟨m, hm, p, hp, hle, (measure_mono_ae ?_).trans hQ⟩
+  filter_upwards [hgh] with ω hω hlt
+  exact hlt.trans_le (by gcongr)
+
+private lemma isAESeqClosed_approxDominated [IsFiniteMeasure Q] :
+    IsAESeqClosed Q (approxDominated μ Q 𝒞) := by
+  rw [isAESeqClosed_iff]
+  intro f g hf hg hg_top hfg
+  refine ⟨hg, fun t ht δ hδ ↦ ?_⟩
+  obtain ⟨t', htt', ht'⟩ := exists_between ht
+  -- the sets where `t' * f n` is below `t * g` have measures tending to `0`
+  have h_lim : Tendsto (fun n ↦ Q {ω | t' * f n ω < t * g ω}) atTop (𝓝 0) := by
+    have := tendsto_measure_of_ae_tendsto_indicator_of_isFiniteMeasure (μ := Q) atTop (A := ∅)
+      MeasurableSet.empty (fun n ↦ measurableSet_lt ((hf n).1.const_mul t') (hg.const_mul t)) ?_
+    · simpa using this
+    filter_upwards [hfg, hg_top] with ω hω hω_top
+    rcases eq_or_ne (g ω) 0 with h0 | h0
+    · exact Eventually.of_forall fun n ↦ by simp [h0]
+    have hlt : t * g ω < t' * g ω := ENNReal.mul_lt_mul_left h0 hω_top htt'
+    filter_upwards [(ENNReal.Tendsto.const_mul hω (.inr ht'.ne_top)).eventually
+      (lt_mem_nhds hlt)] with n hn
+    simp [hn.not_gt]
+  obtain ⟨n, hn⟩ := (h_lim.eventually (gt_mem_nhds (ENNReal.half_pos hδ))).exists
+  obtain ⟨m, hm, p, hp, hle, hQ⟩ := (hf n).2 t' ht' (δ / 2) (ENNReal.half_pos hδ).ne'
+  refine ⟨m, hm, p, hp, hle, ?_⟩
+  calc Q {ω | p ω < t * g ω}
+      ≤ Q ({ω | p ω < t' * f n ω} ∪ {ω | t' * f n ω < t * g ω}) := by
+        refine measure_mono fun ω hω ↦ ?_
+        by_contra hω'
+        simp only [mem_union, mem_ofPred_eq, not_or, not_lt] at hω hω'
+        exact hω.not_ge (hω'.2.trans hω'.1)
+    _ ≤ δ / 2 + δ / 2 := (measure_union_le _ _).trans (add_le_add hQ hn.le)
+    _ = δ := ENNReal.add_halves δ
+
+/-- The densities of the members of `𝒞` are dominated by themselves. -/
+private lemma rnDeriv_mem_approxDominated {P : Measure Ω} (hP : P ∈ 𝒞) :
+    P.rnDeriv μ ∈ approxDominated μ Q 𝒞 := by
+  refine ⟨Measure.measurable_rnDeriv P μ, fun t ht δ _ ↦ ⟨P, hP, P.rnDeriv μ,
+    Measure.measurable_rnDeriv P μ, Measure.withDensity_rnDeriv_le P μ, ?_⟩⟩
+  have h_empty : {ω | P.rnDeriv μ ω < t * P.rnDeriv μ ω} = ∅ :=
+    eq_empty_of_forall_notMem fun ω hω ↦ (not_lt.2 (mul_le_of_le_one_left' ht.le)) hω
+  simp [h_empty]
+
+/-- **The hull of the densities of a convex set of measures.** Let `𝒞` be a convex set of measures
+and `h` a member of the closed solid convex hull for `μ` of the densities `dm/dμ`, `m ∈ 𝒞`. For a
+finite measure `Q` absolutely continuous with respect to `μ`, every `t < 1` and every `δ ≠ 0`,
+some `m ∈ 𝒞` has a sub-density `p`, `μ.withDensity p ≤ m`, that is at least `t * h` outside a set
+of `Q`-measure at most `δ`. This is a step of the proof of [EVR26, Note 48, Theorem 2]. -/
+theorem exists_withDensity_le_of_mem_closedSolidConvexHull [IsFiniteMeasure Q] (hQμ : Q ≪ μ)
+    (h𝒞 : Convex ℝ≥0∞ 𝒞) {h : Ω → ℝ≥0∞}
+    (hh : h ∈ closedSolidConvexHull μ ((fun m ↦ m.rnDeriv μ) '' 𝒞)) {t δ : ℝ≥0∞} (ht : t < 1)
+    (hδ : δ ≠ 0) :
+    ∃ m ∈ 𝒞, ∃ p : Ω → ℝ≥0∞, Measurable p ∧ μ.withDensity p ≤ m ∧ Q {ω | p ω < t * h ω} ≤ δ :=
+  (closedSolidConvexHull_subset (forall_mem_image.2 fun _ hP ↦ rnDeriv_mem_approxDominated hP)
+    (convex_approxDominated h𝒞) (isAESolid_approxDominated.mono_ac hQμ)
+    (isAESeqClosed_approxDominated.mono_ac hQμ) hh).2 t ht δ hδ
+
+end ApproxDominated
 
 end MeasureTheory

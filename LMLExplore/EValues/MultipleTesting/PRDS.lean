@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.MultipleTesting.EBH
+public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 import LMLExplore.Probability.Independence.Basic
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.MeasureTheory.Measure.Basic
