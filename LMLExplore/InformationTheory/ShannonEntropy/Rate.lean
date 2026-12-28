@@ -9,7 +9,9 @@ public import LMLExplore.InformationTheory.ShannonEntropy.Conditional
 public import LMLExplore.Probability.MarkovChain.MarkovOrder
 public import Mathlib.Probability.Kernel.Invariance
 import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
+import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import LMLExplore.Probability.Kernel.Basic
+import LMLExplore.Probability.Process.PathLaw.Shift
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.Probability.MarkovChain.Stationary
 import TauCeti.Probability.Process.PathLaw.Shift
@@ -68,7 +70,14 @@ of a stationary law is `∞` if and only if `H(X_0) = ∞` (`InformationTheory.e
 
 The definition and the limits for stationary laws are adapted from
 `EValuesResearch/ForLMLExplore/InformationTheory/ShannonEntropy.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The characterization of the Markov laws of order
+`k` generalizes two results of that repository, at the same commit, for a finite alphabet:
+`isMarkovLaw_condDistrib_of_condEntropy_eq`, the converse direction, in
+`EValuesResearch/ForLMLExplore/InformationTheory/MarkovCrossEntropy.lean`, and
+`condEntropy_eq_entropyRate_iff`, the equivalence, in
+`EValuesResearch/Results/DependentNulls/Stationary.lean`. The proof here is a different one: it uses
+the equality case of Gibbs' inequality for each letter given its past, and not the relative entropy
+of the words with respect to the Markov law with the same transitions.
 
 ## References
 
@@ -102,9 +111,16 @@ lemma monotone_shannonEntropy_map_initSeg (Q : Measure (ℕ → A)) :
 @[simp]
 lemma shannonEntropy_map_initSeg_zero (Q : Measure (ℕ → A)) [IsProbabilityMeasure Q] :
     shannonEntropy (Q.map (initSeg 0)) = 0 := by
-  -- there is only one word of length `0`
-  have h : initSeg (𝓧 := A) 0 = fun _ ↦ default := funext fun _ ↦ Subsingleton.elim _ _
-  simp [h]
+  simp [initSeg_zero]
+
+/-- The entropy of the word of length `1` is that of its letter. -/
+@[simp]
+lemma shannonEntropy_map_initSeg_one (Q : Measure (ℕ → A)) :
+    shannonEntropy (Q.map (initSeg 1)) = shannonEntropy (Q.map fun ω ↦ ω 0) := by
+  rw [← (MeasurableEquiv.funUnique (Fin 1) A).measurableEmbedding.shannonEntropy_map,
+    Measure.map_map (MeasurableEquiv.measurable _) (measurable_initSeg 1)]
+  congr 2 with ω : 1
+  simp
 
 /-- **The conditional entropy of a letter given the past decreases** for a finite measure on the
 sequences that is stationary, that is, preserved by the shift: `H(X_n | X_0, …, X_{n-1})` is
@@ -115,20 +131,12 @@ theorem antitone_condEntropy_initSeg [Countable A] [MeasurableSingletonClass A] 
     Antitone fun n : ℕ ↦ condEntropy (fun ω ↦ ω n) (initSeg n) Q := by
   refine antitone_nat_of_succ_le fun n ↦ ?_
   have h_tail : Measurable fun (w : Fin (n + 1) → A) (i : Fin n) ↦ w i.succ := by fun_prop
-  -- the letters `1, …, n` and `n + 1` are the first `n` letters and the letter `n` of the shift
-  have h_law : IdentDistrib
-      (fun ω : ℕ → A ↦ ((fun i : Fin n ↦ initSeg (n + 1) ω i.succ), ω (n + 1)))
-      (fun ω ↦ (initSeg n ω, ω n)) Q Q := by
-    have h_meas : Measurable fun ω : ℕ → A ↦ (initSeg n ω, ω n) := by fun_prop
-    refine ⟨by fun_prop, h_meas.aemeasurable, ?_⟩
-    conv_rhs => rw [← hQ.map_eq, Measure.map_map h_meas hQ.measurable]
-    congr 1 with ω : 1
-    ext i <;> simp
   calc condEntropy (fun ω ↦ ω (n + 1)) (initSeg (n + 1)) Q
       ≤ condEntropy (fun ω ↦ ω (n + 1)) (fun ω (i : Fin n) ↦ initSeg (n + 1) ω i.succ) Q :=
         condEntropy_le_condEntropy_comp (measurable_initSeg _).aemeasurable
           (measurable_pi_apply _).aemeasurable h_tail
-    _ = condEntropy (fun ω ↦ ω n) (initSeg n) Q := h_law.condEntropy_eq
+    _ = condEntropy (fun ω ↦ ω n) (initSeg n) Q :=
+        (hQ.identDistrib_initSeg_succ_prodMk n).condEntropy_eq
 
 /-- For a stationary finite Markov law of order `k` with a finite kernel `κ`, on a nonempty standard
 Borel space, the conditional entropy of a letter given the `n + k` letters before it is the mean of
@@ -159,8 +167,8 @@ lemma shannonEntropy_map_initSeg_succ (Q : Measure (ℕ → A)) [IsProbabilityMe
   rw [← shannonEntropy_map_prodMk (by fun_prop) (measurable_pi_apply n).aemeasurable,
     ← (MeasurableEquiv.finSuccProd A n).measurableEmbedding.shannonEntropy_map,
     Measure.map_map (by fun_prop) (measurable_initSeg _)]
-  congr 2 with ω : 1
-  ext i <;> simp
+  exact congrArg (fun f ↦ shannonEntropy (Q.map f))
+    (funext (MeasurableEquiv.finSuccProd_initSeg n))
 
 /-- **The chain rule for the entropy of the first letters** [CT, Theorem 2.5.1]: on a countable
 alphabet with measurable singletons, `H(X_0, …, X_{n-1})` is the sum over `i < n` of the conditional
@@ -185,13 +193,6 @@ lemma condEntropy_initSeg_le_shannonEntropy (hQ : MeasurePreserving (shift A) Q 
   simpa using antitone_condEntropy_initSeg hQ (Nat.zero_le n)
 
 end Nonempty
-
-/-- On a countable alphabet with measurable singletons, the entropy of the word of length `1` is
-that of its letter. -/
-lemma shannonEntropy_map_initSeg_one (Q : Measure (ℕ → A)) [IsProbabilityMeasure Q] :
-    shannonEntropy (Q.map (initSeg 1)) = shannonEntropy (Q.map fun ω ↦ ω 0) := by
-  have : Nonempty A := Q.nonempty_of_neZero.map fun ω ↦ ω 0
-  simp [shannonEntropy_map_initSeg_eq_sum]
 
 /-- For a stationary law on a countable alphabet with measurable singletons, the entropy of the
 first `n` letters is at most `n` times the entropy of a letter. -/
@@ -275,7 +276,7 @@ theorem natCast_mul_entropyRate_le (hQ : MeasurePreserving (shift A) Q Q) (n : �
 most the entropy of a letter. -/
 theorem entropyRate_le_shannonEntropy (hQ : MeasurePreserving (shift A) Q Q) :
     entropyRate Q ≤ shannonEntropy (Q.map fun ω ↦ ω 0) := by
-  simpa [shannonEntropy_map_initSeg_one] using natCast_mul_entropyRate_le hQ 1
+  simpa using natCast_mul_entropyRate_le hQ 1
 
 /-- For a stationary law on a countable alphabet with measurable singletons, the entropy rate is
 infinite if and only if the entropy of a letter is infinite. -/
@@ -286,8 +287,8 @@ theorem entropyRate_eq_top_iff (hQ : MeasurePreserving (shift A) Q Q) :
   refine tendsto_nhds_unique (tendsto_shannonEntropy_div_entropyRate hQ)
     (tendsto_const_nhds.congr' ?_)
   filter_upwards [eventually_ge_atTop 1] with n hn
-  have h1 := monotone_shannonEntropy_map_initSeg Q hn
-  simp only [shannonEntropy_map_initSeg_one, h, top_le_iff] at h1
+  have h1 : shannonEntropy (Q.map (initSeg n)) = ∞ := by
+    simpa [h] using monotone_shannonEntropy_map_initSeg Q hn
   rw [h1, ENNReal.top_div_of_ne_top (ENNReal.natCast_ne_top n)]
 
 variable [Nonempty A]
@@ -317,12 +318,14 @@ section Markov
 
 variable {κ : Kernel (Fin k → A) A} [IsFiniteKernel κ]
 
+omit [Nonempty A] in
 /-- **The entropy rate of a stationary Markov law of order `k`** with a finite kernel `κ`, on a
 countable alphabet with measurable singletons, is the mean of the entropy of `κ` at the first `k`
 letters, if the entropy of a letter is finite. -/
 theorem _root_.ProbabilityTheory.IsMarkovLaw.entropyRate_eq_lintegral (h : IsMarkovLaw k κ Q)
     (hQ : MeasurePreserving (shift A) Q Q) (hQ0 : shannonEntropy (Q.map fun ω ↦ ω 0) ≠ ∞) :
     entropyRate Q = ∫⁻ ω, shannonEntropy (κ (initSeg k ω)) ∂Q := by
+  have : Nonempty A := Q.nonempty_of_neZero.map fun ω ↦ ω 0
   have h_lim := (tendsto_add_atTop_iff_nat k).2 (tendsto_condEntropy_entropyRate hQ hQ0)
   simp only [h.condEntropy_initSeg_add hQ] at h_lim
   exact tendsto_nhds_unique h_lim tendsto_const_nhds
@@ -380,7 +383,6 @@ the rows of `η`. -/
 theorem entropyRate_markovChainLaw_eq_lintegral {π : Measure A} [IsProbabilityMeasure π]
     {η : Kernel A A} [IsMarkovKernel η] (hπ : η.Invariant π) (hH : shannonEntropy π ≠ ∞) :
     entropyRate (markovChainLaw π η) = ∫⁻ x, shannonEntropy (η x) ∂π := by
-  have : Nonempty A := π.nonempty_of_neZero
   have h0 := markovChainLaw_map_eval_zero π η
   have h : IsMarkovLaw 1 (η.comap (fun w ↦ w 0) (measurable_pi_apply 0)) (markovChainLaw π η) :=
     isMarkovLaw_one_iff.2 (by rw [h0])
@@ -408,7 +410,6 @@ probability measure `μ` on a countable alphabet with measurable singletons. -/
 @[simp]
 theorem entropyRate_infinitePi (μ : Measure A) [IsProbabilityMeasure μ] :
     entropyRate (Measure.infinitePi fun _ ↦ μ) = shannonEntropy μ := by
-  have : Nonempty A := μ.nonempty_of_neZero
   have hQ := measurePreserving_shift μ
   have h0 : (Measure.infinitePi fun _ : ℕ ↦ μ).map (fun ω ↦ ω 0) = μ :=
     Measure.infinitePi_map_eval _ _

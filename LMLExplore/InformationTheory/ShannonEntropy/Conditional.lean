@@ -17,7 +17,8 @@ import TauCeti.InformationTheory.KullbackLeibler.ChainRule
 
 The conditional entropy `H(Y | X)` of a random variable `Y` given a random variable `X` is the mean
 of the Shannon entropies of the conditional laws of `Y` given `X`. It is in `[0, ∞]`, and no result
-of this file assumes that an entropy is finite.
+of this file assumes that an entropy is finite, except the equality case of Gibbs' inequality,
+`InformationTheory.condEntropy_eq_lintegral_log_inv_iff`.
 
 ## Main definitions
 

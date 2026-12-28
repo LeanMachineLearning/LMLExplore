@@ -14,6 +14,7 @@ public import TauCeti.Probability.Process.PathLaw.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Cond
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Limit
 import LMLExplore.Probability.MarkovChain.MarkovProperty
+import LMLExplore.Probability.Process.PathLaw.Shift
 import TauCeti.Probability.Kernel.Composition.MeasureCompProd
 import TauCeti.Probability.Kernel.Composition.Power
 
@@ -171,23 +172,17 @@ letter given a past of `n + 1` letters increases with `n`. -/
 theorem monotone_klStep [IsFiniteMeasure Q] [IsFiniteKernel κ]
     (hQ : MeasurePreserving (shift A) Q Q) : Monotone (klStep Q κ) := by
   refine monotone_nat_of_le_succ fun n ↦ ?_
-  -- without the first one, the first `n + 2` letters are the first `n + 1` letters of the shift
+  -- without the first one, the first `n + 2` letters have the law of the first `n + 1` letters
   let t (w : Fin (n + 2) → A) (i : Fin (n + 1)) : A := w i.succ
   have ht : Measurable t := by fun_prop
-  have hω (ω : ℕ → A) : t (initSeg (n + 2) ω) = initSeg (n + 1) (shift A ω) := by
-    ext i
-    simp [t]
+  have h := hQ.identDistrib_initSeg_succ_prodMk (n + 1)
   have hfst : Q.map (fun ω ↦ (initSeg (n + 1) ω, ω (n + 1))) =
       (Q.map fun ω ↦ (initSeg (n + 2) ω, ω (n + 2))).map (Prod.map t id) := by
     rw [Measure.map_map (ht.prodMap measurable_id) (measurable_initSeg_prodMk _)]
-    conv_lhs => rw [← hQ.map_eq, Measure.map_map (measurable_initSeg_prodMk _) hQ.measurable]
-    congr 1 with ω : 1
-    simp [hω]
+    exact h.map_eq.symm
   have hsnd : Q.map (initSeg (n + 1)) = (Q.map (initSeg (n + 2))).map t := by
     rw [Measure.map_map ht (measurable_initSeg _)]
-    conv_lhs => rw [← hQ.map_eq, Measure.map_map (measurable_initSeg _) hQ.measurable]
-    congr 1 with ω : 1
-    simp [hω]
+    exact (h.comp measurable_fst).map_eq.symm
   rw [klStep, klStep, hfst, hsnd, ← Measure.map_prodMap_compProd_comap _ _ ht]
   exact klIntegral_map_le (ht.prodMap measurable_id)
 

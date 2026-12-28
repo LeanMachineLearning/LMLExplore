@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Process.StoppedSequence
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 
 import LMLExplore.InformationTheory.KullbackLeibler.DataProcessing
+import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.DataProcessing
 import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.MapSequence
 import TauCeti.InformationTheory.KullbackLeibler.ChainRule
@@ -107,8 +108,7 @@ theorem klDiv_map_initSeg_succ_eq_add_sum (n : ℕ)
         (R.map (initSeg (n + 2))).map (MeasurableEquiv.finSuccProd A (n + 1)) =
           R.map fun ω ↦ (initSeg (n + 1) ω, ω (n + 1)) := by
       rw [Measure.map_map (MeasurableEquiv.measurable _) (measurable_initSeg _)]
-      congr 1 with ω : 1
-      simp [Prod.ext_iff, funext_iff]
+      exact congrArg R.map (funext (MeasurableEquiv.finSuccProd_initSeg (n + 1)))
     rw [← klDiv_map_measurableEquiv _ _ (MeasurableEquiv.finSuccProd A (n + 1)), h1, h1,
       (hQ n n.lt_succ_self).map_eq, (hP n n.lt_succ_self).map_eq]
     rw [TauCeti.klDiv_compProd_eq_add_lintegral, ih (fun k hk ↦ hQ k (hk.trans n.lt_succ_self))
