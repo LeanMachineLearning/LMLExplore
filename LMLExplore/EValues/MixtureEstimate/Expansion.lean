@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.EValues.MixtureEstimate.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
-import Mathlib.Algebra.BigOperators.Field
 import Mathlib.MeasureTheory.Group.Integral
 import TauCeti.Analysis.SpecialFunctions.Log.NegLogOneSub
 
