@@ -94,6 +94,8 @@ class, is covered by these bounds directly.
   Theorem 2.3].
 * `ProbabilityTheory.IsSelfConsistent.mem_eClosure`: a self-consistent set belongs to the
   e-closure of the means for the false discovery proportion.
+* `ProbabilityTheory.IsSelfConsistent.one_le_mul`: every member `i` of a self-consistent set has
+  `1 ≤ α * e i`.
 * `ProbabilityTheory.isSelfConsistent_iff_isWeightedSelfConsistent`,
   `ProbabilityTheory.eBH_eq_weightedEBH`: self-consistency and e-BH are weighted
   self-consistency and weighted e-BH for the weights `1 / K` [FXR26, §2].
@@ -270,6 +272,19 @@ theorem IsSelfConsistent.inv_card_le (h : IsSelfConsistent e α R) {i : ι} (hi 
   simpa only [← ENNReal.div_eq_inv_mul] using
     (isSelfConsistent_iff_isWeightedSelfConsistent.1 h).inv_card_le hi
 
+/-- Every member `i` of a self-consistent set has `1 ≤ α * e i`: for a level `α ∉ {0, ∞}`, its
+e-value is at least `α⁻¹`. -/
+theorem IsSelfConsistent.one_le_mul (h : IsSelfConsistent e α R) {i : ι} (hi : i ∈ R) :
+    1 ≤ α * e i := by
+  refine (ENNReal.mul_le_mul_iff_right (natCast_card_ne_zero i) (ENNReal.natCast_ne_top _)).1 ?_
+  calc (Fintype.card ι : ℝ≥0∞) * 1 ≤ α * #R * e i := by
+        rw [mul_one]
+        exact isSelfConsistent_iff.1 h i hi
+    _ ≤ α * Fintype.card ι * e i := by
+        gcongr
+        exact card_le_univ R
+    _ = Fintype.card ι * (α * e i) := by ring
+
 /-- **The false discovery proportion of a self-consistent set** [WR22, (12)]: for every set `N`
 of hypotheses, `fdp N R ≤ α * ∑ i ∈ N, e i / K`. -/
 theorem IsSelfConsistent.fdp_le [DecidableEq ι] (h : IsSelfConsistent e α R) (N : Finset ι) :
@@ -386,12 +401,9 @@ theorem _root_.Antitone.le_card_eBH_iff {K : ℕ} {e : Fin K → ℝ≥0∞} (he
 
 /-- **e-BH for one hypothesis is the e-test**: it rejects exactly when `1 ≤ α * e i`. For a
 level `α ∉ {0, ∞}`, this says that the e-value is at least `α⁻¹`. -/
-theorem mem_eBH_iff_one_le_mul [Unique ι] : i ∈ eBH e α ↔ 1 ≤ α * e i := by
-  have hR (R : Finset ι) (hi : i ∈ R) : R = {i} :=
-    eq_singleton_iff_unique_mem.2 ⟨hi, fun j _ ↦ Subsingleton.elim j i⟩
-  refine mem_eBH_iff_exists.trans ⟨fun ⟨R, h, hi⟩ ↦ ?_, fun h ↦ ⟨{i}, ?_, mem_singleton_self i⟩⟩
-  · simpa [hR R hi] using h i hi
-  · simpa [isSelfConsistent_iff] using h
+theorem mem_eBH_iff_one_le_mul [Unique ι] : i ∈ eBH e α ↔ 1 ≤ α * e i :=
+  ⟨isSelfConsistent_eBH.one_le_mul, fun h ↦
+    mem_eBH_iff_exists.2 ⟨{i}, by simpa [isSelfConsistent_iff] using h, mem_singleton_self i⟩⟩
 
 /-- At level `0`, e-BH rejects nothing. -/
 @[simp]
