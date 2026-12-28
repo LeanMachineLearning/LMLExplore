@@ -31,7 +31,7 @@ An alarm with the fixed-horizon false-alarm bounds `P_ν (T ≤ n) ≤ n / γ` f
 [EVR26, Note 61, Theorem 13], for every adaptive choice of the streams.
 
 For one stream, `D*` is the bipolar rate (`ProbabilityTheory.designRate_unique`), and the sharp form
-of the bound is that of `LMLExplore.EValues.BipolarRate.AlarmTime` for i.i.d. observations
+of the bound is that of `LMLExplore.EValues.BipolarRate.Alarm.Time` for i.i.d. observations
 [Ram26, Proposition 4.7].
 
 The bound at `n = 0` says that `T ≥ 1`: an alarm needs at least one observation.

@@ -10,7 +10,7 @@ public import LMLExplore.EValues.EDetector.AverageRunLength
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Separable
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import LMLExplore.Data.EReal.Basic
-import LMLExplore.EValues.BipolarRate.AlarmTime
+import LMLExplore.EValues.BipolarRate.Alarm.Time
 import LMLExplore.EValues.BipolarRate.RateRecovery
 import LMLExplore.EValues.BipolarRate.RestartedTest
 import LMLExplore.EValues.BipolarRate.WeakSemicontinuity

@@ -16,6 +16,7 @@ import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import Mathlib.MeasureTheory.Integral.Indicator
 import LMLExplore.Probability.Independence.Integration
+import LMLExplore.Probability.Process.Stopping
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 import TauCeti.MeasureTheory.Measure.PiWithDensity
@@ -99,6 +100,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   `Filtration.piLT`, read after the shift by `a`, is measurable at time `n`.
 * `MeasureTheory.measurable_piLT_appendSeq`: the first `k + n` terms of `appendSeq x y`, for a tuple
   `x` of length `k`, are functions of `x` and of the first `n` terms of `y`.
+* `MeasureTheory.isStoppingTime_appendSeq_sub`: the time that a stopping time of the observations
+  and of auxiliary variables takes after a given past is a stopping time of the fresh observations.
 * `MeasureTheory.indepFun_initSeg_shift_iterate`: the first `t` terms are independent of the
   terms after them.
 * `MeasureTheory.lintegral_mul_comp_shift_iterate`, `MeasureTheory.integral_mul_comp_shift_iterate`:
@@ -155,7 +158,9 @@ at commit `6db2ef6`, where it is a step of a proof.
 `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
 `8021b21f454e6fbeca5799b3fe91e6641be177b9`. `MeasureTheory.measurePreserving_appendSeq` is adapted
 from `EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Append.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, and `MeasureTheory.isStoppingTime_appendSeq_sub`
+from `EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/Round.lean` in the same
+repository at the same commit.
 
 ## References
 
@@ -331,6 +336,33 @@ lemma measurable_piLT_appendSeq (k n : ℕ) :
     exact (measurable_pi_apply _).comp measurable_fst
   · simp only [appendSeq_of_le _ _ (not_lt.1 hik)]
     exact (Filtration.measurable_piLT_apply (by omega)).comp measurable_snd
+
+section AppendSeq
+
+variable {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢} {𝓖 : Filtration ℕ m𝓢}
+  {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} {k : ℕ}
+
+/-- Let `T` be a stopping time of the observations and of auxiliary variables revealed along the
+filtration `𝓖`. After the auxiliary variables `u` and the first `k` observations `x`, the number
+`T (u, appendSeq x y) - k` of the fresh observations `y` until `T` is a stopping time of these fresh
+observations. -/
+lemma isStoppingTime_appendSeq_sub (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) (u : 𝓢)
+    (x : Fin k → 𝓧) :
+    IsStoppingTime Filtration.piLT fun y : ℕ → 𝓧 ↦ T (u, appendSeq x y) - (k : WithTop ℕ) :=
+  hT.comp_sub_natCast (φ := fun y ↦ (u, appendSeq x y)) fun n ↦
+    (𝓖.measurable_prod_prodMk_left Filtration.piLT (k + n) u).comp
+      ((measurable_piLT_appendSeq k n).comp (measurable_const.prodMk measurable_id))
+
+/-- If a stopping time is larger than `k` after the auxiliary variables `u` and the first `k`
+observations `x`, for some fresh observations, it is so for all the fresh observations. -/
+lemma one_le_appendSeq_sub (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) {u : 𝓢}
+    {x : Fin k → 𝓧} {y₀ : ℕ → 𝓧} (h : (k : WithTop ℕ) < T (u, appendSeq x y₀)) (y : ℕ → 𝓧) :
+    1 ≤ T (u, appendSeq x y) - (k : WithTop ℕ) := by
+  refine ((isStoppingTime_appendSeq_sub hT u x).eq_zero_or_one_le
+    Filtration.piLT_zero).resolve_left (fun h0 ↦ ?_) y
+  exact h.not_ge (tsub_eq_zero_iff_le.1 (congrFun h0 y₀))
+
+end AppendSeq
 
 /-- Under an i.i.d. law, the first `t` terms are independent of the terms after them. -/
 lemma indepFun_initSeg_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P] (t : ℕ) :

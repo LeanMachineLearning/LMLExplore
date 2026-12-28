@@ -12,7 +12,6 @@ import LMLExplore.Data.ENat.Basic
 import LMLExplore.Logic.Function.DependsOn
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.Probability.Process.StoppedValue
-import LMLExplore.Probability.Process.Stopping
 
 /-!
 # Restarting at a stopping time of an i.i.d. sequence
@@ -77,9 +76,6 @@ function `f ≥ 0` of this round is at most `𝔼 (σ f)`, for every `n`.
   constant is a round, measurable and determined by the observations before it.
 * `ProbabilityTheory.dependsOnBefore_toNat_min_le`: whether a stopping time `T` is at most `M` is
   known at the time `min T M`.
-* `ProbabilityTheory.isStoppingTime_appendSeq_sub`: the time that a stopping time of the
-  observations and of auxiliary variables takes after a given past is a stopping time of the fresh
-  observations.
 * `ProbabilityTheory.lintegral_sum_range_restartCount_add_one`: Wald's identity for the rounds that
   start within the first `n` observations, under an i.i.d. law.
 * `ProbabilityTheory.lintegral_comp_shift_iterate_restartTime_restartCount_le`: the expectation of a
@@ -95,10 +91,6 @@ The definitions and the restart lemmas are adapted from
 `EValuesResearch/Results/BipolarRateAux.lean` (commit `dd4072f`) in the paper project
 `RemyDegenne/evalues_research`, where they are used to prove the Wald inequality at the bipolar
 rate of [EVR26, Note 01].
-
-The stopping time after a given past is adapted from
-`EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/Round.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 The number of completed rounds and the elementary renewal bound are adapted from
 `Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/RestartedAlarm.lean` in
@@ -221,35 +213,6 @@ lemma dependsOnBefore_toNat_min_le {T : (ℕ → 𝓧) → WithTop ℕ}
   by_contra hM'
   rw [min_eq_right (not_le.1 hM').le] at hu
   exact hM' (key (fun i hi ↦ (h i hi).symm) (hM.trans hu) hM)
-
-/-! ### A stopping time after given observations -/
-
-section AppendSeq
-
-variable {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢} {𝓖 : Filtration ℕ m𝓢}
-  {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} {k : ℕ}
-
-/-- Let `T` be a stopping time of the observations and of auxiliary variables revealed along the
-filtration `𝓖`. After the auxiliary variables `u` and the first `k` observations `x`, the number
-`T (u, appendSeq x y) - k` of the fresh observations `y` until `T` is a stopping time of these fresh
-observations. -/
-lemma isStoppingTime_appendSeq_sub (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) (u : 𝓢)
-    (x : Fin k → 𝓧) :
-    IsStoppingTime Filtration.piLT fun y : ℕ → 𝓧 ↦ T (u, appendSeq x y) - (k : WithTop ℕ) :=
-  hT.comp_sub_natCast (φ := fun y ↦ (u, appendSeq x y)) fun n ↦
-    (𝓖.measurable_prod_prodMk_left Filtration.piLT (k + n) u).comp
-      ((measurable_piLT_appendSeq k n).comp (measurable_const.prodMk measurable_id))
-
-/-- If a stopping time is larger than `k` after the auxiliary variables `u` and the first `k`
-observations `x`, for some fresh observations, it is so for all the fresh observations. -/
-lemma one_le_appendSeq_sub (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) {u : 𝓢}
-    {x : Fin k → 𝓧} {y₀ : ℕ → 𝓧} (h : (k : WithTop ℕ) < T (u, appendSeq x y₀)) (y : ℕ → 𝓧) :
-    1 ≤ T (u, appendSeq x y) - (k : WithTop ℕ) := by
-  refine ((isStoppingTime_appendSeq_sub hT u x).eq_zero_or_one_le
-    Filtration.piLT_zero).resolve_left (fun h0 ↦ ?_) y
-  exact h.not_ge (tsub_eq_zero_iff_le.1 (congrFun h0 y₀))
-
-end AppendSeq
 
 /-! ### The strong Markov property at a stopping time -/
 

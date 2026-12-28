@@ -48,12 +48,12 @@ which the process dominates its lift.
   event `{τ ≤ σ, τ < ⊤}` is measurable.
 * `MeasureTheory.isStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`, a time `τ`
   is a stopping time of `ℱ` exactly when `τ + 1` is one of `𝒢`.
-* `MeasureTheory.IsStoppingTime.sub_one`, `MeasureTheory.IsStoppingTime.measurableSpace_le_sub_one`:
-  for such filtrations, `τ - 1` is a stopping time of `ℱ` if `τ` is one of `𝒢`, and what is known of
-  `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`.
 * `MeasureTheory.IsStoppingTime.comp_sub_natCast`: if `φ` completes a past of length `k`, in the
   sense that `φ` is measurable from `𝒢 n` to `ℱ (k + n)` for every `n`, then the time `τ (φ ω) - k`
   that a stopping time `τ` of `ℱ` takes after this past is a stopping time of `𝒢`.
+* `MeasureTheory.IsStoppingTime.sub_one`, `MeasureTheory.IsStoppingTime.measurableSpace_le_sub_one`:
+  for filtrations with `𝒢 (n + 1) = ℱ n`, `τ - 1` is a stopping time of `ℱ` if `τ` is one of `𝒢`,
+  and what is known of `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`.
 * `MeasureTheory.isStoppingTime_natCast_add_comp`: if `Y` is what comes after time `n` and `Z` is
   known at time `n`, then `n + σ (Z ω) (Y ω)` is a stopping time, for random times `σ z` such that
   the events `σ z ω' ≤ k` are jointly measurable;
@@ -239,27 +239,6 @@ theorem isStoppingTime_add_one_iff {𝒢 : Filtration ℕ mΩ} (h : ∀ n, 𝒢 
     · rw [← Nat.cast_withTop, h, hset]
       exact hτ.measurableSet_le_natCast n
 
-/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, if
-`τ` is a stopping time of `𝒢`, then `τ - 1`, which is `0` where `τ = 0`, is a stopping time of
-`ℱ`. -/
-theorem IsStoppingTime.sub_one {𝒢 : Filtration ℕ mΩ} (h : ∀ n, 𝒢 (n + 1) = ℱ n)
-    (hτ : IsStoppingTime 𝒢 τ) : IsStoppingTime ℱ fun ω ↦ τ ω - 1 := by
-  intro n
-  rw [← h, ← Nat.cast_withTop]
-  simpa only [tsub_le_iff_right, Nat.cast_add, Nat.cast_one] using
-    hτ.measurableSet_le_natCast (n + 1)
-
-/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, and a
-stopping time `τ` of `𝒢`, an event known of `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`. -/
-theorem IsStoppingTime.measurableSpace_le_sub_one {𝒢 : Filtration ℕ mΩ}
-    (h : ∀ n, 𝒢 (n + 1) = ℱ n) (hτ : IsStoppingTime 𝒢 τ) :
-    hτ.measurableSpace ≤ (hτ.sub_one h).measurableSpace := by
-  refine fun s hs ↦ ((hτ.sub_one h).measurableSet s).2 ⟨?_, fun n ↦ ?_⟩
-  · exact iSup_mono' (fun n ↦ ⟨n, (𝒢.mono n.le_succ).trans_eq (h n)⟩) s hs.1
-  · have h1 := hs.2 (n + 1)
-    rw [h, ← Nat.cast_withTop] at h1
-    simpa only [← Nat.cast_withTop, tsub_le_iff_right, Nat.cast_add, Nat.cast_one] using h1
-
 /-- **A stopping time after a given past.** Let `φ` be a map that is measurable from `𝒢 n` to
 `ℱ (k + n)` for every `n`, such as the map that puts `k` given observations before a sequence. If
 `τ` is a stopping time of `ℱ`, the time `τ (φ ω) - k` that it takes after the past of length `k` is
@@ -272,6 +251,26 @@ theorem IsStoppingTime.comp_sub_natCast {Ω' : Type*} {mΩ' : MeasurableSpace Ω
   rw [← Nat.cast_withTop]
   simpa only [tsub_le_iff_left, Nat.cast_add, Set.preimage_ofPred_eq] using
     hφ n (hτ.measurableSet_le_natCast (k + n))
+
+/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, if
+`τ` is a stopping time of `𝒢`, then `τ - 1`, which is `0` where `τ = 0`, is a stopping time of
+`ℱ`. -/
+theorem IsStoppingTime.sub_one {𝒢 : Filtration ℕ mΩ} (h : ∀ n, 𝒢 (n + 1) = ℱ n)
+    (hτ : IsStoppingTime 𝒢 τ) : IsStoppingTime ℱ fun ω ↦ τ ω - 1 := by
+  simpa using hτ.comp_sub_natCast (φ := id) (k := 1) fun n ↦ by
+    rw [Nat.add_comm, h]
+    exact measurable_id
+
+/-- For filtrations with `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and `Filtration.piLE`, and a
+stopping time `τ` of `𝒢`, an event known of `𝒢` at time `τ` is known of `ℱ` at time `τ - 1`. -/
+theorem IsStoppingTime.measurableSpace_le_sub_one {𝒢 : Filtration ℕ mΩ}
+    (h : ∀ n, 𝒢 (n + 1) = ℱ n) (hτ : IsStoppingTime 𝒢 τ) :
+    hτ.measurableSpace ≤ (hτ.sub_one h).measurableSpace := by
+  refine fun s hs ↦ ((hτ.sub_one h).measurableSet s).2 ⟨?_, fun n ↦ ?_⟩
+  · exact iSup_mono' (fun n ↦ ⟨n, (𝒢.mono n.le_succ).trans_eq (h n)⟩) s hs.1
+  · have h1 := hs.2 (n + 1)
+    rw [h, ← Nat.cast_withTop] at h1
+    simpa only [← Nat.cast_withTop, tsub_le_iff_right, Nat.cast_add, Nat.cast_one] using h1
 
 /-- **Waiting for `n` steps, and then stopping at a time chosen from the information at `n`.** Let
 `ℱ` and `𝒢` be filtrations indexed by `ℕ`, and let `Y` be a map such that what `𝒢` knows of `Y` at
