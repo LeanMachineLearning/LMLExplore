@@ -8,6 +8,8 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.ConstraintNull.Basic
 import LMLExplore.EValues.BipolarRate.Convex
+import LMLExplore.MeasureTheory.Function.L1Space.Integrable
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 
 /-!
 # Countably many bounded constraints with an infinite smallest relative entropy
@@ -40,8 +42,8 @@ constraints, which is enough for finitely many of them, is not enough for counta
 
 ## Main statements
 
-* `ProbabilityTheory.abs_compensatedConstraint_le_one`: the constraints are bounded by `1` on the
-  first copy of `ℕ`.
+* `ProbabilityTheory.abs_compensatedConstraint_mk_zero_le_one`: the constraints are bounded by `1`
+  on the first copy of `ℕ`.
 * `ProbabilityTheory.maxEPower_constraintNull_range_compensatedConstraint`,
   `ProbabilityTheory.bipolarRate_constraintNull_range_compensatedConstraint`: for every probability
   measure carried by the first copy of `ℕ`, the largest e-power and the bipolar rate are `log 2`.
@@ -96,7 +98,7 @@ theorem compensatedConstraint_some (c : ℕ → ℝ) (n : ℕ) (x : ℕ × Fin 3
   (rfl)
 
 /-- Every constraint is bounded by `1` on the first copy of `ℕ`. -/
-theorem abs_compensatedConstraint_le_one (c : ℕ → ℝ) (i : Option ℕ) (n : ℕ) :
+theorem abs_compensatedConstraint_mk_zero_le_one (c : ℕ → ℝ) (i : Option ℕ) (n : ℕ) :
     |compensatedConstraint c i (n, 0)| ≤ 1 := by
   cases i with
   | none => simp
@@ -146,26 +148,19 @@ theorem measure_singleton_le_of_mem_constraintNull_compensatedConstraint
     integral_indicator_one .of_discrete, sub_nonpos, measureReal_def, measureReal_def,
     ENNReal.toReal_le_toReal (measure_ne_top P _) (measure_ne_top P _)] at h
 
-/-- The integral of a function on three copies of `ℕ`. -/
-private lemma lintegral_nat_prod_fin_three (P : Measure (ℕ × Fin 3)) (f : ℕ × Fin 3 → ℝ≥0∞) :
-    ∫⁻ x, f x ∂P =
-      ∑' n, (f (n, 0) * P {(n, 0)} + f (n, 1) * P {(n, 1)} + f (n, 2) * P {(n, 2)}) := by
-  rw [lintegral_countable', tsum_prod']
-  simp [Fin.sum_univ_three]
-
 /-- A law of the null gives mass at most `1 / 2` to the first copy of `ℕ`. -/
 theorem measure_preimage_snd_le_of_mem_constraintNull_compensatedConstraint
     (hP : P ∈ constraintNull (range (compensatedConstraint c))) :
     P (Prod.snd ⁻¹' {0}) ≤ 2⁻¹ := by
   have := isProbabilityMeasure_of_mem_constraintNull hP
   rw [← one_div, ENNReal.le_div_iff_mul_le (by simp) (by simp), ← measure_univ (μ := P),
-    ← lintegral_indicator_one .of_discrete, ← lintegral_one, lintegral_nat_prod_fin_three,
-    lintegral_nat_prod_fin_three, ← ENNReal.tsum_mul_right]
+    ← lintegral_indicator_one .of_discrete, ← lintegral_one, lintegral_prod_eq_tsum_sum,
+    lintegral_prod_eq_tsum_sum, ← ENNReal.tsum_mul_right]
   refine tsum_le_tsum fun n ↦ ?_
   have h := measure_singleton_le_of_mem_constraintNull_compensatedConstraint hP n
-  calc _ = P {(n, 0)} + P {(n, 0)} := by simp [mul_two]
+  calc _ = P {(n, 0)} + P {(n, 0)} := by simp [Fin.sum_univ_three, mul_two]
     _ ≤ P {(n, 0)} + P {(n, 1)} + P {(n, 2)} := (by gcongr : _ ≤ _).trans le_self_add
-    _ = _ := by simp
+    _ = _ := by simp [Fin.sum_univ_three]
 
 /-! ### The largest e-power and the bipolar rate -/
 
@@ -207,14 +202,15 @@ theorem bipolarRate_constraintNull_range_compensatedConstraint (c : ℕ → ℝ)
 
 /-- A law of the null integrates the function equal to `c n` at `(n, 0)` and to `0` on the two other
 copies of `ℕ`. -/
-theorem integrable_of_mem_constraintNull_compensatedConstraint
+theorem integrable_vecCons_of_mem_constraintNull_compensatedConstraint
     (hP : P ∈ constraintNull (range (compensatedConstraint c))) :
     Integrable (fun x ↦ ![c x.1, 0, 0] x.2) P := by
   refine ⟨Measurable.of_discrete.aestronglyMeasurable, ?_⟩
   have h := (integrable_of_mem_constraintNull hP (mem_range_self none)).2
-  rw [HasFiniteIntegral, lintegral_nat_prod_fin_three] at h ⊢
+  rw [HasFiniteIntegral, lintegral_prod_eq_tsum_sum] at h ⊢
   refine (tsum_le_tsum fun n ↦ ?_).trans_lt h
-  simp only [compensatedConstraint_none, Matrix.cons_val, eNorm_zero, zero_mul, add_zero, zero_add]
+  simp only [Fin.sum_univ_three, compensatedConstraint_none, Matrix.cons_val, eNorm_zero, zero_mul,
+    add_zero, zero_add]
   exact (mul_le_mul_right
     (measure_singleton_le_of_mem_constraintNull_compensatedConstraint hP n) _).trans le_self_add
 
@@ -228,38 +224,23 @@ theorem klInf_constraintNull_range_compensatedConstraint_eq_top {ν : Measure �
   obtain ⟨P, hP, hνP⟩ := klInf_lt_top_iff.1 (Ne.lt_top h)
   have := isProbabilityMeasure_of_mem_constraintNull hP
   have h1 := integrable_posLog_of_klIntegral_ne_top
-    (integrable_of_mem_constraintNull_compensatedConstraint hP) hνP.ne
+    (integrable_vecCons_of_mem_constraintNull_compensatedConstraint hP) hνP.ne
   rw [integrable_map_measure Measurable.of_discrete.aestronglyMeasurable (by fun_prop)] at h1
   exact hc (by simpa [Function.comp_def] using h1)
-
-/-- A measure on `ℕ` with infinitely many atoms does not integrate the inverse of the masses of its
-atoms. -/
-private lemma not_integrable_inv_measureReal_singleton {ν : Measure ℕ} [IsFiniteMeasure ν]
-    (hν : {n | ν {n} ≠ 0}.Infinite) : ¬ Integrable (fun n ↦ (ν.real {n})⁻¹) ν := by
-  intro h
-  refine h.2.ne ?_
-  rw [lintegral_countable']
-  have h1 (n : ℕ) : ‖(ν.real {n})⁻¹‖ₑ * ν {n} = {n | ν {n} ≠ 0}.indicator 1 n := by
-    by_cases hn : ν {n} = 0
-    · simp [hn]
-    · rw [indicator_of_mem (by simpa using hn), Real.eNorm_eq_ofReal (by positivity),
-        measureReal_def, ← ENNReal.toReal_inv, ENNReal.ofReal_toReal (by simpa using hn),
-        ENNReal.inv_mul_cancel hn (measure_ne_top ν _), Pi.one_apply]
-  simp_rw [h1]
-  rw [← tsum_subtype {n | ν {n} ≠ 0} (1 : ℕ → ℝ≥0∞)]
-  simp only [Pi.one_apply, ENNReal.tsum_set_one, hν.encard_eq, ENat.toENNReal_top]
 
 /-- **Countably many bounded constraints with an infinite smallest relative entropy**
 [EVR26, Note 72, Counterexample 10]. Let the alternative be carried by the first copy of `ℕ`, with
 infinitely many atoms `(n, 0)`, of masses `q n`. For the function `c n = exp (1 / q n)`, the
 smallest relative entropy to the null is infinite, although every constraint is bounded by `1` on
-this copy of `ℕ` and the largest e-power is `log 2`. -/
+this copy of `ℕ` and, when `ν` is a probability measure, the largest e-power is `log 2`
+(`maxEPower_constraintNull_range_compensatedConstraint`). -/
 theorem klInf_constraintNull_range_compensatedConstraint_exp_inv_eq_top {ν : Measure ℕ}
     [IsFiniteMeasure ν] (hν : {n | ν {n} ≠ 0}.Infinite) :
     klInf (ν.map (·, 0)) (constraintNull (range
       (compensatedConstraint fun n ↦ Real.exp (ν.real {n})⁻¹))) = ⊤ := by
   refine klInf_constraintNull_range_compensatedConstraint_eq_top fun h ↦
-    not_integrable_inv_measureReal_singleton hν (h.congr (.of_forall fun n ↦ ?_))
+    hν ((integrable_inv_measureReal_singleton_iff fun _ ↦ measure_ne_top ν _).1
+      (h.congr (.of_forall fun n ↦ ?_)))
   simp [Real.posLog, measureReal_nonneg]
 
 end ProbabilityTheory

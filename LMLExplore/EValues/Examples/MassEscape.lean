@@ -12,7 +12,7 @@ import LMLExplore.MeasureTheory.Measure.Interval
 import Mathlib.MeasureTheory.Integral.Bochner.Set
 
 /-!
-# Mass escaping to infinity: finite sub-nulls do not determine the null
+# Mass escaping to infinity: e-variables and `klInf` are not limits along finite sub-nulls
 
 Two properties fail when finite subfamilies of the constraints grow to a countable family: the
 e-variables of the null are not limits of e-variables of the finite sub-nulls, and the smallest
@@ -51,10 +51,14 @@ nonnegative bets `1 + ∑ n ∈ F, a n * massEscapeConstraint n`, for `F` finite
   e-variable for the null.
 * `ProbabilityTheory.IsEVar.apply_zero_le_of_constraintNull_image_massEscapeConstraint`: every
   e-variable of a finite sub-null is at most `8 / 5` at `0`.
+* `ProbabilityTheory.iSup_measure_singleton_zero_constraintNull_range_massEscapeConstraint`,
+  `ProbabilityTheory.iSup_measure_singleton_zero_constraintNull_image_massEscapeConstraint`: the
+  largest mass of `0` under the laws of the null is `1 / 4` for all the constraints and `5 / 8` for
+  a nonempty finite set of them.
 * `ProbabilityTheory.klInf_dirac_constraintNull_range_massEscapeConstraint`,
   `ProbabilityTheory.klInf_dirac_constraintNull_image_massEscapeConstraint`: the smallest relative
-  entropy from the point mass at `0` is `log 4` for all the constraints and `log (8 / 5)` for
-  finitely many of them. The largest e-powers have the same values
+  entropy from the point mass at `0` is `log 4` for all the constraints and `log (8 / 5)` for a
+  nonempty finite set of them. The largest e-powers have the same values
   (`ProbabilityTheory.maxEPower_dirac_constraintNull_range_massEscapeConstraint`,
   `ProbabilityTheory.maxEPower_dirac_constraintNull_image_massEscapeConstraint`).
 * `ProbabilityTheory.one_add_sum_mul_massEscapeConstraint_zero_le`: a nonnegative bet on finitely
@@ -68,9 +72,9 @@ commit `6db2ef6`.
 
 ## References
 
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 56 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 56, *Finitary complete classes for constraint nulls*, §9, and Note 72,
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 56, *Finitary complete classes for constraint nulls*, §9, and Note 72,
   *The dual formula for KL_inf with infinitely many constraints*.
 -/
 
@@ -106,6 +110,11 @@ theorem massEscapeConstraint_le_of_ne_zero (n : ℕ) {x : ℕ} (hx : x ≠ 0) :
   · rw [massEscapeConstraint_of_ne_zero_of_le hx hxn]
   · rw [massEscapeConstraint_of_lt hnx]
     norm_num
+
+/-- The constraints of a finite set of indices are `-5 / 4` just after the largest index. -/
+private lemma massEscapeConstraint_sup_add_one {F : Finset ℕ} {n : ℕ} (hn : n ∈ F) :
+    massEscapeConstraint n (F.sup id + 1) = -(5 / 4) :=
+  massEscapeConstraint_of_lt (Nat.lt_succ_of_le (Finset.le_sup (f := id) hn))
 
 /-- The constraints are integrable under every finite measure. -/
 theorem integrable_massEscapeConstraint (n : ℕ) (μ : Measure ℕ) [IsFiniteMeasure μ] :
@@ -188,16 +197,24 @@ private lemma smul_dirac_add_smul_dirac_mem_constraintNull_image {I : Set ℕ} {
     ⟨by simpa using mod_cast hab, forall_mem_image.2 fun n hn ↦ by simpa using h n hn⟩
   simpa using h1
 
-/-- An e-variable of the null of the constraints `massEscapeConstraint n`, `n ∈ I`, has a mean at
-most `1` under the law `a * δ 0 + b * δ y`, when these constraints have nonpositive means under
-it. -/
-private lemma IsEVar.mul_apply_zero_add_mul_apply_le_one {E : ℕ → ℝ≥0∞} {I : Set ℕ}
-    (hE : IsEVar E (constraintNull (massEscapeConstraint '' I))) {a b : ℝ≥0} (hab : a + b = 1)
-    {y : ℕ} (h : ∀ n ∈ I, a * (3 / 4) + b * massEscapeConstraint n y ≤ 0) :
-    a * E 0 + b * E y ≤ 1 := by
-  have h1 := hE.lintegral_le_one (smul_dirac_add_smul_dirac_mem_constraintNull_image hab h)
-  rwa [lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure, lintegral_dirac,
-    lintegral_dirac, smul_eq_mul, smul_eq_mul] at h1
+/-- For `y ≠ 0`, the law `δ 0 / 4 + 3 * δ y / 4` belongs to the null of all the constraints. -/
+private lemma smul_dirac_add_smul_dirac_mem_constraintNull_range {y : ℕ} (hy : y ≠ 0) :
+    (4⁻¹ : ℝ≥0∞) • Measure.dirac 0 + (3 / 4 : ℝ≥0∞) • Measure.dirac y ∈
+      constraintNull (range massEscapeConstraint) := by
+  have h := smul_dirac_add_smul_dirac_mem_constraintNull_image (I := univ) (a := 4⁻¹)
+    (b := 3 / 4) (y := y) (by field_simp; norm_num) fun n _ ↦ by
+      push_cast; linarith [massEscapeConstraint_le_of_ne_zero n hy]
+  simpa [ENNReal.coe_div] using h
+
+/-- The law `5 / 8 * δ 0 + 3 / 8 * δ (N + 1)`, with `N` the largest index in `F`, belongs to the
+null of the constraints `massEscapeConstraint n`, `n ∈ F`. -/
+private lemma smul_dirac_add_smul_dirac_sup_mem_constraintNull_image (F : Finset ℕ) :
+    (5 / 8 : ℝ≥0∞) • Measure.dirac 0 + (3 / 8 : ℝ≥0∞) • Measure.dirac (F.sup id + 1) ∈
+      constraintNull (massEscapeConstraint '' F) := by
+  have h := smul_dirac_add_smul_dirac_mem_constraintNull_image (I := F) (a := 5 / 8)
+    (b := 3 / 8) (y := F.sup id + 1) (by field_simp; norm_num) fun n hn ↦ by
+      norm_num [massEscapeConstraint_sup_add_one hn]
+  simpa [ENNReal.coe_div] using h
 
 /-- **`4 * 𝟙{0}` is an admissible e-variable** for the null of the constraints
 `massEscapeConstraint n` [EVR26, Note 56, Counterexample 11]. -/
@@ -207,11 +224,7 @@ theorem isAdmissibleEVar_indicator_massEscapeConstraint :
   -- for `y ≠ 0`, the law `δ 0 / 4 + 3 * δ y / 4` is a member of the null
   have hlaw {E : ℕ → ℝ≥0∞} (hE : IsEVar E (constraintNull (range massEscapeConstraint))) {y : ℕ}
       (hy : y ≠ 0) : 4⁻¹ * E 0 + 3 / 4 * E y ≤ 1 := by
-    rw [← image_univ] at hE
-    have h := hE.mul_apply_zero_add_mul_apply_le_one (a := 4⁻¹) (b := 3 / 4) (y := y)
-      (by field_simp; norm_num)
-      fun n _ ↦ by push_cast; linarith [massEscapeConstraint_le_of_ne_zero n hy]
-    simpa [ENNReal.coe_div] using h
+    simpa using hE.lintegral_le_one (smul_dirac_add_smul_dirac_mem_constraintNull_range hy)
   have hE : IsEVar (({0} : Set ℕ).indicator fun _ ↦ 4)
       (constraintNull (range massEscapeConstraint)) := by
     rw [isEVar_indicator_const_iff (measurableSet_singleton 0),
@@ -240,49 +253,27 @@ theorem IsEVar.apply_zero_le_of_constraintNull_image_massEscapeConstraint {E : �
     {F : Finset ℕ} (hE : IsEVar E (constraintNull (massEscapeConstraint '' F))) :
     E 0 ≤ 8 / 5 := by
   -- the law `5 / 8 * δ 0 + 3 / 8 * δ (N + 1)`, with `N` the largest index, is in the sub-null
-  set N := F.sup id
-  have h := (le_add_right le_rfl).trans
-    (hE.mul_apply_zero_add_mul_apply_le_one (a := 5 / 8) (b := 3 / 8) (y := N + 1)
-      (by field_simp; norm_num) fun n hn ↦ by
-        have hnN : n < N + 1 := Nat.lt_succ_of_le (Finset.le_sup (f := id) hn)
-        norm_num [massEscapeConstraint_of_lt hnN])
-  have h58 : E 0 * (5 / 8) ≤ 1 := by simpa [ENNReal.coe_div, mul_comm] using h
+  have h : 5 / 8 * E 0 + 3 / 8 * E (F.sup id + 1) ≤ 1 := by
+    simpa using hE.lintegral_le_one (smul_dirac_add_smul_dirac_sup_mem_constraintNull_image F)
+  have h58 : E 0 * (5 / 8) ≤ 1 := by
+    rw [mul_comm]
+    exact (le_add_right le_rfl).trans h
   simpa [ENNReal.inv_div] using ENNReal.le_inv_iff_mul_le.2 h58
 
 /-! ### The smallest relative entropy from the point mass at `0` -/
 
-/-- **The smallest relative entropy to the null of all the constraints** `massEscapeConstraint n`,
-from the point mass at `0`, is `log 4` [EVR26, Note 72, Counterexample 8]. -/
-theorem klInf_dirac_constraintNull_range_massEscapeConstraint :
-    klInf (Measure.dirac 0) (constraintNull (range massEscapeConstraint)) = ENNReal.log 4 := by
-  refine le_antisymm ?_ (log_le_klInf_of_forall_exists_measure_le
-    (fun P hP ↦ have := isProbabilityMeasure_of_mem_constraintNull hP; inferInstance)
-    fun P hP ↦ ⟨{0}, by simp, ?_⟩)
-  · -- the law `δ 0 / 4 + 3 * δ 1 / 4` is in the null
-    have hP := smul_dirac_add_smul_dirac_mem_constraintNull_image (I := univ) (a := 4⁻¹)
-      (b := 3 / 4) (y := 1) (by field_simp; norm_num) fun n _ ↦ by
-        push_cast; linarith [massEscapeConstraint_le_of_ne_zero n one_ne_zero]
-    rw [image_univ] at hP
-    have := isProbabilityMeasure_of_mem_constraintNull hP
-    exact klInf_le_log_of_smul_le hP (by simpa using Measure.le_add_right le_rfl)
-  · rw [constraintNull_range_massEscapeConstraint] at hP
-    simpa using hP.2
-
-/-- The largest e-power of the null of all the constraints `massEscapeConstraint n`, at the point
-mass at `0`, is `log 4`. -/
-theorem maxEPower_dirac_constraintNull_range_massEscapeConstraint :
-    maxEPower (Measure.dirac 0) (constraintNull (range massEscapeConstraint)) = ENNReal.log 4 := by
-  refine le_antisymm ?_ (log_le_maxEPower_of_forall_measure_le (N := {0}) (by simp) fun P hP ↦ ?_)
-  · rw [← klInf_dirac_constraintNull_range_massEscapeConstraint]
-    exact maxEPower_le_klInf fun P hP ↦
-      have := isProbabilityMeasure_of_mem_constraintNull hP
-      inferInstance
-  · rw [constraintNull_range_massEscapeConstraint] at hP
-    simpa using hP.2
+/-- The largest mass of `0` under the laws of the null of all the constraints
+`massEscapeConstraint n` is `1 / 4`. -/
+theorem iSup_measure_singleton_zero_constraintNull_range_massEscapeConstraint :
+    ⨆ P ∈ constraintNull (range massEscapeConstraint), P {0} = 4⁻¹ := by
+  refine le_antisymm (iSup₂_le fun P hP ↦ ?_) (le_iSup₂_of_le _
+    (smul_dirac_add_smul_dirac_mem_constraintNull_range one_ne_zero) (by simp))
+  rw [constraintNull_range_massEscapeConstraint] at hP
+  simpa using hP.2
 
 /-- A law of the null of the constraints `massEscapeConstraint n`, `n ∈ I`, with `I` nonempty, gives
 mass at most `5 / 8` to `0`. -/
-theorem measure_zero_le_of_mem_constraintNull_image_massEscapeConstraint {I : Set ℕ}
+theorem measure_singleton_zero_le_of_mem_constraintNull_image_massEscapeConstraint {I : Set ℕ}
     (hI : I.Nonempty) {P : Measure ℕ} (hP : P ∈ constraintNull (massEscapeConstraint '' I)) :
     P {0} ≤ (8 / 5)⁻¹ := by
   have := isProbabilityMeasure_of_mem_constraintNull hP
@@ -299,40 +290,51 @@ theorem measure_zero_le_of_mem_constraintNull_image_massEscapeConstraint {I : Se
   rw [ENNReal.inv_div (by simp) (by simp), ENNReal.ofReal_div_of_pos (by norm_num)]
   simp
 
+/-- The largest mass of `0` under the laws of the null of the constraints `massEscapeConstraint n`,
+`n ∈ F`, for a nonempty finite set `F`, is `5 / 8`. -/
+theorem iSup_measure_singleton_zero_constraintNull_image_massEscapeConstraint {F : Finset ℕ}
+    (hF : F.Nonempty) :
+    ⨆ P ∈ constraintNull (massEscapeConstraint '' F), P {0} = (8 / 5)⁻¹ := by
+  refine le_antisymm
+    (iSup₂_le fun P hP ↦ measure_singleton_zero_le_of_mem_constraintNull_image_massEscapeConstraint
+      hF hP)
+    (le_iSup₂_of_le _ (smul_dirac_add_smul_dirac_sup_mem_constraintNull_image F) ?_)
+  simp [ENNReal.inv_div]
+
+/-- **The smallest relative entropy to the null of all the constraints** `massEscapeConstraint n`,
+from the point mass at `0`, is `log 4` [EVR26, Note 72, Counterexample 8]. -/
+theorem klInf_dirac_constraintNull_range_massEscapeConstraint :
+    klInf (Measure.dirac 0) (constraintNull (range massEscapeConstraint)) = ENNReal.log 4 := by
+  rw [klInf_dirac fun P hP ↦ have := isProbabilityMeasure_of_mem_constraintNull hP; inferInstance,
+    iSup_measure_singleton_zero_constraintNull_range_massEscapeConstraint, ENNReal.log_inv, neg_neg]
+
+/-- The largest e-power of the null of all the constraints `massEscapeConstraint n`, at the point
+mass at `0`, is `log 4`. -/
+theorem maxEPower_dirac_constraintNull_range_massEscapeConstraint :
+    maxEPower (Measure.dirac 0) (constraintNull (range massEscapeConstraint)) = ENNReal.log 4 := by
+  rw [maxEPower_dirac, iSup_measure_singleton_zero_constraintNull_range_massEscapeConstraint,
+    inv_inv]
+
 /-- **The smallest relative entropy to the null of finitely many constraints**
-`massEscapeConstraint n`, `n ∈ F`, from the point mass at `0`, is `log (8 / 5)`
-[EVR26, Note 72, Counterexample 8]. The smallest relative entropy is not continuous along the
-finite subfamilies of a countable family of constraints
+`massEscapeConstraint n`, `n ∈ F`, for a nonempty finite set `F`, from the point mass at `0`, is
+`log (8 / 5)` [EVR26, Note 72, Counterexample 8]. The smallest relative entropy is not continuous
+along the finite subfamilies of a countable family of constraints
 (`klInf_dirac_constraintNull_range_massEscapeConstraint`). -/
 theorem klInf_dirac_constraintNull_image_massEscapeConstraint {F : Finset ℕ} (hF : F.Nonempty) :
     klInf (Measure.dirac 0) (constraintNull (massEscapeConstraint '' F)) =
       ENNReal.log (8 / 5) := by
-  refine le_antisymm ?_ (log_le_klInf_of_forall_exists_measure_le
-    (fun P hP ↦ have := isProbabilityMeasure_of_mem_constraintNull hP; inferInstance)
-    fun P hP ↦ ⟨{0}, by simp,
-      measure_zero_le_of_mem_constraintNull_image_massEscapeConstraint hF hP⟩)
-  -- the law `5 / 8 * δ 0 + 3 / 8 * δ (N + 1)`, with `N` the largest index, is in the null
-  have hP := smul_dirac_add_smul_dirac_mem_constraintNull_image (I := F) (a := 5 / 8) (b := 3 / 8)
-    (y := F.sup id + 1) (by field_simp; norm_num) fun n hn ↦ by
-      have hnN : n < F.sup id + 1 := Nat.lt_succ_of_le (Finset.le_sup (f := id) hn)
-      norm_num [massEscapeConstraint_of_lt hnN]
-  have := isProbabilityMeasure_of_mem_constraintNull hP
-  refine klInf_le_log_of_smul_le hP ?_
-  rw [ENNReal.inv_div (by simp) (by simp)]
-  exact Measure.le_add_right (by simp [ENNReal.coe_div])
+  rw [klInf_dirac fun P hP ↦ have := isProbabilityMeasure_of_mem_constraintNull hP; inferInstance,
+    iSup_measure_singleton_zero_constraintNull_image_massEscapeConstraint hF, ENNReal.log_inv,
+    neg_neg]
 
-/-- The largest e-power of the null of finitely many constraints `massEscapeConstraint n`, `n ∈ F`,
-at the point mass at `0`, is `log (8 / 5)`. -/
+/-- The largest e-power of the null of the constraints `massEscapeConstraint n`, `n ∈ F`, for a
+nonempty finite set `F`, at the point mass at `0`, is `log (8 / 5)`. -/
 theorem maxEPower_dirac_constraintNull_image_massEscapeConstraint {F : Finset ℕ}
     (hF : F.Nonempty) :
     maxEPower (Measure.dirac 0) (constraintNull (massEscapeConstraint '' F)) =
       ENNReal.log (8 / 5) := by
-  refine le_antisymm ?_ (log_le_maxEPower_of_forall_measure_le (N := {0}) (by simp) fun P hP ↦
-    measure_zero_le_of_mem_constraintNull_image_massEscapeConstraint hF hP)
-  rw [← klInf_dirac_constraintNull_image_massEscapeConstraint hF]
-  exact maxEPower_le_klInf fun P hP ↦
-    have := isProbabilityMeasure_of_mem_constraintNull hP
-    inferInstance
+  rw [maxEPower_dirac, iSup_measure_singleton_zero_constraintNull_image_massEscapeConstraint hF,
+    inv_inv]
 
 /-- **Finite combinations of the constraints do not give the largest e-power**
 [EVR26, Note 72, Counterexample 8]: a nonnegative bet `1 + ∑ n ∈ F, a n * massEscapeConstraint n` is
@@ -344,9 +346,7 @@ theorem one_add_sum_mul_massEscapeConstraint_zero_le {F : Finset ℕ} {a : ℕ �
   have h := ha (F.sup id + 1)
   have h1 : ∑ n ∈ F, a n * massEscapeConstraint n (F.sup id + 1) = (∑ n ∈ F, a n) * -(5 / 4) := by
     rw [Finset.sum_mul]
-    refine Finset.sum_congr rfl fun n hn ↦ ?_
-    have hnN : n < F.sup id + 1 := Nat.lt_succ_of_le (Finset.le_sup (f := id) hn)
-    rw [massEscapeConstraint_of_lt hnN]
+    exact Finset.sum_congr rfl fun n hn ↦ by rw [massEscapeConstraint_sup_add_one hn]
   simp only [massEscapeConstraint_zero, ← Finset.sum_mul]
   linarith
 
