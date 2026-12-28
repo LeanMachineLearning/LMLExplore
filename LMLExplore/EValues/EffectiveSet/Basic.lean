@@ -154,11 +154,8 @@ with values in the null [LRR25, Definition 3.1]. -/
 theorem comp_mem_effectiveSet {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measure Θ}
     {κ : Kernel Θ Ω} (hπ : π univ ≤ 1) (hκ : ∀ᵐ θ ∂π, κ θ ∈ effectiveSet S) :
     κ ∘ₘ π ∈ effectiveSet S := by
-  intro X hX
-  rw [Measure.lintegral_bind κ.aemeasurable hX.measurable.aemeasurable]
-  calc ∫⁻ θ, ∫⁻ ω, X ω ∂κ θ ∂π
-  _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae (hκ.mono fun θ hθ ↦ hθ X hX)
-  _ ≤ 1 := by simpa using hπ
+  rw [effectiveSet_eq_polarNull] at hκ ⊢
+  exact comp_mem_polarNull hπ hκ
 
 /-- A Bayes mixture `κ ∘ₘ W` of the null `κ '' Θ₀`, over a measure `W` of mass at most `1` that
 vanishes off `Θ₀`, belongs to the effective null of `κ '' Θ₀`. -/

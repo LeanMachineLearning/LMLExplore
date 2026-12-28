@@ -312,9 +312,8 @@ theorem optAlloc_baiTask_gaussianBandit_of_forall_eq_or_eq (hσ2 : σ2 ≠ 0) (h
     have hsum := add_eq_one_of_mem_simplex hba.symm hα hw
     rw [h_alt hw, ENNReal.ofReal_eq_ofReal_iff (by positivity) (by positivity)] at h
     -- The equality `w a w b = 1 / 4` with `w a + w b = 1` forces `w a = w b = 1 / 2`.
-    have hD : 0 < (μ a - μ b) ^ 2 / (2 * σ2) := by
-      have := pow_pos (sub_pos.2 hμ) 2
-      positivity
+    have hD : 0 < (μ a - μ b) ^ 2 / (2 * σ2) :=
+      sub_sq_div_two_mul_pos hμ.ne' (NNReal.coe_pos.2 (pos_iff_ne_zero.2 hσ2))
     have hprod : w a * w b = 1 / 4 := mul_right_cancel₀ hD.ne' (by convert h using 1 <;> ring)
     have hab : w a = w b := by nlinarith [sq_nonneg (w a - w b)]
     funext c

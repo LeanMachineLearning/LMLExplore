@@ -6,7 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EProcess.SequentialTest
+public import LMLExplore.EValues.Null.Basic
+public import LMLExplore.Probability.Process.Filtration
 public import TauCeti.Probability.Process.Filtration.Comp
+import LMLExplore.Probability.Process.AuxiliaryVariables
 import LMLExplore.Probability.Process.Stopping
 
 /-!
@@ -64,6 +67,11 @@ every member of the null is a probability measure.
   sequential test whose level is below the mass of a member of the null is at least `1`.
 * `ProbabilityTheory.IsLevelStoppingTime.measure_le_natCast_le_mul`: such a test, of level `α`,
   rejects by time `n` with probability at most `n * α` under this member.
+* `ProbabilityTheory.IsLevelStoppingTime.comp_snd`: a sequential test that does not read auxiliary
+  variables keeps its level when they are added.
+* `ProbabilityTheory.IsLevelStoppingTime.exists_isTest`: at each time `n`, given the observations,
+  the probability that a level-`α` sequential test with auxiliary variables has stopped is a
+  level-`α` test of the first `n` observations.
 * `ProbabilityTheory.isLevelStoppingTime_iff_isSequentialTest`: `τ` is a level-`α` sequential
   test exactly when the process `𝟙{τ ≤ n}` is one in the sense of `IsSequentialTest`.
 * `ProbabilityTheory.isSequentialTest_iff_isLevelStoppingTime_hittingAfter`: a `{0, 1}`-valued
@@ -82,7 +90,10 @@ every member of the null is a probability measure.
 
 The definition and `ProbabilityTheory.IsEProcess.isLevelStoppingTime_hittingAfter` are adapted
 from `notes/book/Suggested.lean` (commit `88fb487`) in the paper project
-`RemyDegenne/evalues_research`.
+`RemyDegenne/evalues_research`. The statements on auxiliary variables are adapted from
+`EValuesResearch/ForLMLExplore/EValues/EDetector/SeededTest.lean` in the same project at commit
+`6db2ef6`, where they are for i.i.d. observations and the second one is for one stopping time and
+does not mention the level.
 
 ## References
 
@@ -209,6 +220,57 @@ theorem measure_le_natCast_le_mul (hτ : IsLevelStoppingTime τ ℱ S α) (hℱ 
       h.trans_lt (WithTop.natCast_lt_top n)
     _ ≤ 1 * α := by rw [one_mul]; exact hτ.measure_lt_top_le P hP
     _ ≤ n * α := by gcongr; exact_mod_cast hn
+
+/-! ### Sequential tests with auxiliary variables -/
+
+section AuxiliaryVariables
+
+variable {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢}
+
+/-- **Auxiliary variables keep the level of a sequential test.** A level-`α` sequential test that
+does not read the auxiliary variables is one at the same level when they are added, for a set `S₀`
+of measures of mass at most one and a null of s-finite measures. -/
+theorem comp_snd (hτ : IsLevelStoppingTime τ ℱ S α) {S₀ : Set (Measure 𝓢)}
+    (hS₀ : ∀ π ∈ S₀, π univ ≤ 1) (hS : ∀ P ∈ S, SFinite P) (𝒢 : Filtration ℕ m𝓢) :
+    IsLevelStoppingTime (fun ω : 𝓢 × Ω ↦ τ ω.2) (𝒢.prod ℱ) (image2 Measure.prod S₀ S) α where
+  isStoppingTime := hτ.isStoppingTime.comp (𝒢.measurable_prod_snd ℱ)
+  measure_lt_top_le := by
+    rintro _ ⟨π, hπ, P, hP, rfl⟩
+    have := hS P hP
+    have h : {ω : 𝓢 × Ω | τ ω.2 < ⊤} = univ ×ˢ {ω | τ ω < ⊤} := by
+      ext ω
+      simp only [mem_ofPred_eq, mem_prod, mem_univ, true_and]
+    rw [h, Measure.prod_prod]
+    exact (mul_le_mul' (hS₀ π hπ) (hτ.measure_lt_top_le P hP)).trans_eq (one_mul α)
+
+/-- **At each time, a sequential test with auxiliary variables is a test of the observations.** Let
+`τ` be a level-`α` sequential test that reads auxiliary variables of law `π`, revealed along a
+filtration `𝒢`, for i.i.d. observations with a law in a set `S₁` of probability measures. For every
+`n`, some level-`α` test `φ` of `n` observations is, at the first `n` terms of every sequence `x`,
+the probability `π {u | τ (u, x) ≤ n}` that `τ` stops by the time `n`. For every law of independent
+observations, its mean is the probability of `{τ ≤ n}`. -/
+theorem exists_isTest {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
+    {𝒢 : Filtration ℕ m𝓢} {π : Measure 𝓢} [IsZeroOrProbabilityMeasure π]
+    {τ : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (hτ : IsLevelStoppingTime τ (𝒢.prod Filtration.piLT) (image2 Measure.prod {π} (iidNull S₁)) α)
+    (n : ℕ) :
+    ∃ φ : (Fin n → 𝓧) → ℝ≥0∞, IsTest φ (sampleNull S₁ n) α ∧
+      (∀ x : ℕ → 𝓧, φ (initSeg n x) = π {u | τ (u, x) ≤ n}) ∧
+      ∀ (μ : ℕ → Measure 𝓧) [∀ k, IsProbabilityMeasure (μ k)],
+        ∫⁻ x, φ x ∂Measure.pi (fun i : Fin n ↦ μ i) =
+          π.prod (Measure.infinitePi μ) {ω | τ ω ≤ n} := by
+  obtain ⟨φ, hφ, hφ1, hφx, hφμ⟩ :=
+    hτ.isStoppingTime.exists_measurable_lintegral_pi_eq_measure_le π n
+  refine ⟨φ, ⟨hφ, hφ1, forall_mem_sampleNull.2 fun P hP ↦ ?_⟩, hφx, hφμ⟩
+  have := hS₁ P hP
+  calc ∫⁻ x, φ x ∂Measure.pi (fun _ : Fin n ↦ P)
+  _ = π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | τ ω ≤ n} := hφμ fun _ ↦ P
+  _ ≤ π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | τ ω < ⊤} := measure_mono <|
+    ofPred_subset_ofPred.2 fun _ h ↦ h.trans_lt (WithTop.natCast_lt_top n)
+  _ ≤ α := hτ.measure_lt_top_le _ <|
+    mem_image2_of_mem (mem_singleton π) (infinitePi_mem_iidNull hP)
+
+end AuxiliaryVariables
 
 end IsLevelStoppingTime
 

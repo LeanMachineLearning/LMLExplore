@@ -16,7 +16,6 @@ import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Limit
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.PathLaw.Shift
 import TauCeti.Probability.Kernel.Composition.MeasureCompProd
-import TauCeti.Probability.Kernel.Composition.Power
 
 /-!
 # The relative entropy rate of a law of sequences from a transition kernel
@@ -332,9 +331,6 @@ theorem klRate_markovChainLaw [MeasurableSpace.CountablyGenerated A] {π : Measu
     [IsFiniteMeasure π] {η : Kernel A A} [IsMarkovKernel η] (hπ : η.Invariant π) (κ : Kernel A A)
     [IsFiniteKernel κ] :
     klRate (markovChainLaw π η) κ = ∫ᵉ x, klIntegral (η x) (κ x) ∂π := by
-  have h (n : ℕ) : (markovChainLaw π η).map (fun ω ↦ ω n) = π := by
-    rw [Measure.markovChainLaw_map_eval]
-    exact (hπ.pow n).def
-  simp_rw [klRate, klStep_markovChainLaw, h, iSup_const]
+  simp_rw [klRate, klStep_markovChainLaw, hπ.markovChainLaw_map_eval, iSup_const]
 
 end ProbabilityTheory

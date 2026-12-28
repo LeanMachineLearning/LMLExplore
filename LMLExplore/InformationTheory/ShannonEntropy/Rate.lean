@@ -9,6 +9,7 @@ public import LMLExplore.InformationTheory.ShannonEntropy.Conditional
 public import LMLExplore.Probability.MarkovChain.MarkovOrder
 public import Mathlib.Probability.Kernel.Invariance
 import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
+import LMLExplore.InformationTheory.ShannonEntropy.MarkovCrossEntropy
 import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import LMLExplore.Probability.Kernel.Basic
 import LMLExplore.Probability.Process.PathLaw.Shift
@@ -355,19 +356,17 @@ theorem entropyRate_eq_condEntropy_iff (hQ : MeasurePreserving (shift A) Q Q)
   have h_past (n : ℕ) : AEMeasurable (initSeg (𝓧 := A) n) Q := (measurable_initSeg n).aemeasurable
   set κ := condDistrib (fun ω ↦ ω k) (initSeg k) Q
   -- `H(X_{n+k} | X_0, …, X_{n+k-1})` is at most the mean of `log (1 / κ {X_{n+k}})`, for `κ` at the
-  -- last `k` letters, which is `H(X_k | X_0, …, X_{k-1})`, the entropy rate: these are equal
+  -- last `k` letters, the cross-entropy of `κ`, which is the entropy rate: these are equal
   rw [← condEntropy_eq_lintegral_log_inv_iff (h_past _) (h_X _)
     (ne_top_of_le_ne_top hQ0 (condEntropy_initSeg_le_shannonEntropy hQ _))]
   refine (condEntropy_le_lintegral_log_inv (h_past _) (h_X _) _).antisymm ?_
-  have h_meas : Measurable fun ω : ℕ → A ↦ (ENNReal.log (κ (initSeg k ω) {ω k})⁻¹).toENNReal :=
-    ENNReal.continuous_toENNReal_log_inv.measurable.comp
-      (κ.measurable_apply_singleton.comp (by fun_prop : Measurable fun ω ↦ (initSeg k ω, ω k)))
   calc ∫⁻ ω, (ENNReal.log (κ.comap (lastLetters n k) (measurable_lastLetters n k)
         (initSeg (n + k) ω) {ω (n + k)})⁻¹).toENNReal ∂Q
-      = ∫⁻ ω, (ENNReal.log (κ (initSeg k ω) {ω k})⁻¹).toENNReal ∂Q := by
-        rw [← (hQ.iterate n).lintegral_comp h_meas]
+      = markovCrossEntropy Q κ := by
+        rw [markovCrossEntropy_def,
+          ← (hQ.iterate n).lintegral_comp (measurable_toENNReal_log_inv_initSeg κ)]
         simp only [Kernel.comap_apply, lastLetters_initSeg, shift_iterate_apply, Nat.add_comm n k]
-    _ = entropyRate Q := by rw [h, condEntropy_eq_lintegral_log_inv (h_past k) (h_X k)]
+    _ = entropyRate Q := by rw [h, markovCrossEntropy_condDistrib]
     _ ≤ condEntropy (fun ω ↦ ω (n + k)) (initSeg (n + k)) Q := entropyRate_le_condEntropy hQ hQ0 _
 
 end Countable
