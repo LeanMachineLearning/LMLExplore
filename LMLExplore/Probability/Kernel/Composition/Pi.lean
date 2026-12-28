@@ -26,6 +26,8 @@ family.
 
 * `ProbabilityTheory.Kernel.pi_apply`: `Kernel.pi κ x = Measure.pi fun i ↦ κ i x`.
 * `ProbabilityTheory.Kernel.pi_const`: a product of constant kernels is constant.
+* `ProbabilityTheory.Kernel.map_eval_pi`: the coordinate `i` of a product of Markov kernels has the
+  kernel `κ i`.
 * `ProbabilityTheory.Kernel.map_piSplitAt_pi`: `Kernel.pi κ` is the product `×ₖ` of the kernel `κ i`
   and of the product of the other kernels, up to the equivalence `Equiv.piSplitAt i 𝓨`.
 -/
@@ -71,6 +73,15 @@ lemma pi_const (μ : ∀ i, Measure (𝓨 i)) [∀ i, IsFiniteMeasure (μ i)] :
     Kernel.pi (fun i ↦ const Ω (μ i)) = const Ω (Measure.pi μ) := by
   ext x : 1
   simp
+
+/-- **Marginals of a product.** The image of a product of Markov kernels under the evaluation at `i`
+is the kernel `κ i`. -/
+@[simp]
+lemma map_eval_pi [∀ i, IsMarkovKernel (κ i)] (i : ι) :
+    (Kernel.pi κ).map (Function.eval i) = κ i := by
+  ext x : 1
+  rw [map_apply _ (measurable_pi_apply i), pi_apply]
+  exact (measurePreserving_eval (fun i ↦ κ i x) i).map_eq
 
 /-- **Splitting off one kernel of a product.** The equivalence `Equiv.piSplitAt i 𝓨` sends a point
 of `∀ j, 𝓨 j` to the pair of its coordinate `i` and of its other coordinates. The image under it of
