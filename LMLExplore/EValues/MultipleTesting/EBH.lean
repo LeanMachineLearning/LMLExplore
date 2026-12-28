@@ -9,7 +9,7 @@ public import LMLExplore.EValues.MultipleTesting.WeightedEBH
 public import LMLExplore.EValues.Null.SuperUniform
 
 /-!
-# Compound e-variables and the e-BH procedure
+# Compound p-variables and e-variables, and the e-BH procedure
 
 Hypotheses are indexed by a finite type `ι` of cardinality `K`, with nulls
 `H : ι → Set (Measure Ω)`. Statistics `E i : Ω → ℝ≥0∞` are compound e-variables
@@ -21,6 +21,12 @@ e-collection of `LMLExplore.EValues.MultipleTesting.WeightedEBH` for the weights
 e-collection exactly when the statistics are compound e-variables [XSF+26, Proposition 24], so that
 the procedures of this file are instances of the e-Closure Principle of
 `LMLExplore.EValues.MultipleTesting.EClosure`.
+
+Statistics `p i` are compound p-variables (`ProbabilityTheory.IsCompoundPVar`) when, for every
+threshold `t`, the probabilities `P {ω | p i ω ≤ t}` of the true nulls sum to at most `K * t` under
+every probability measure `P` [IWR, Definition 2.1]. P-variables for the hypotheses `H i` are
+compound p-variables, and a calibrator turns compound p-variables into compound e-variables [IWR,
+Theorem 2.3], whatever their dependence.
 
 A set `R` of hypotheses is self-consistent at level `α` for realized values `e : ι → ℝ≥0∞`
 (`ProbabilityTheory.IsSelfConsistent`) when `K ≤ α * #R * e i` for every `i ∈ R`; for a level
@@ -67,6 +73,8 @@ class, is covered by these bounds directly.
 
 * `ProbabilityTheory.IsCompoundEVar E H`: the statistics `E i` are compound e-variables for the
   hypotheses `H`.
+* `ProbabilityTheory.IsCompoundPVar p H`: the statistics `p i` are compound p-variables for the
+  hypotheses `H`.
 * `ProbabilityTheory.IsSelfConsistent e α R`: the rejection set `R` is self-consistent at level
   `α` for the e-values `e`.
 * `ProbabilityTheory.eBH e α`: the rejection set of the e-BH procedure at level `α`.
@@ -75,21 +83,15 @@ class, is covered by these bounds directly.
 
 ## Main statements
 
-* `ProbabilityTheory.isCompoundEVar_comp_of_sum_measure_le`: for a finite index type
-  `ι`, a measurable space `Ω`, a measurable family of
-  extended-nonnegative statistics `p i`, a common calibrator `c`
-  satisfying `IsEVar c superUniformNull`, and the aggregate bound that
-  for every probability measure `P` and every `t : ℝ≥0∞` with `t < 1`
-  the sum over the true nulls `trueNulls H P` of
-  `P {ω | p i ω ≤ t}` is at most `(Fintype.card ι : ℝ≥0∞) * t`, the
-  family `fun i => c ∘ p i` is a compound $e$-variable for `H`.
-
 * `ProbabilityTheory.isCompoundEVar_iff_isECollection`: statistics are compound e-variables
   exactly when their means form an e-collection [XSF+26, Proposition 24].
 * `ProbabilityTheory.IsECollection.isCompoundEVar_of_ae_sum_le`,
   `ProbabilityTheory.sum_universalEValue_le_of_mem_eClosure`: statistics dominated by an
   e-collection are compound e-variables, and the universal compound e-values of a member of an
   e-closure are dominated [XSF+26, Proposition 26].
+* `ProbabilityTheory.IsCompoundPVar.isCompoundEVar_comp`: an e-variable for the super-uniform null,
+  for instance a calibrator, composed with compound p-variables gives compound e-variables [IWR,
+  Theorem 2.3].
 * `ProbabilityTheory.IsSelfConsistent.mem_eClosure`: a self-consistent set belongs to the
   e-closure of the means for the false discovery proportion.
 * `ProbabilityTheory.isSelfConsistent_iff_isWeightedSelfConsistent`,
@@ -663,120 +665,6 @@ theorem IsCompoundEVar.of_isEVar (hE : ∀ i, IsEVar (E i) (H i)) : IsCompoundEV
   sum_lintegral_le P _ := (sum_lintegral_le_card_trueNulls hE P).trans
     (Nat.cast_le.2 (card_le_univ _))
 
-section CompoundCalibration
-
-open Set
-
-/-- Compound $p$-to-$e$ calibration from an aggregate super-uniformity
-bound on the true nulls, as in [IWR, Theorem 2.3].
-
-For a finite hypothesis type, measurable extended-nonnegative
-statistics `p i`, and a common calibrator `c` that is an e-variable
-under every super-uniform null law, the assumption that for every
-probability measure `P` and every threshold `t < 1` the sum over the
-true nulls of `P {ω | p i ω ≤ t}` is at most `Fintype.card ι * t`
-implies that the calibrated statistics `c ∘ p i` form a compound
-e-variable for `H`.  No independence or other dependence assumption
-is made, and the empty hypothesis type is allowed. -/
-theorem isCompoundEVar_comp_of_sum_measure_le {ι Ω : Type*}
-    [Fintype ι] [MeasurableSpace Ω]
-    {H : ι → Set (Measure Ω)} {p : ι → Ω → ℝ≥0∞}
-    (hp : ∀ i, Measurable (p i))
-    {c : ℝ≥0∞ → ℝ≥0∞} (hc : IsEVar c superUniformNull)
-    (hagg : ∀ (P : Measure Ω) [IsProbabilityMeasure P] (t : ℝ≥0∞),
-      t < 1 →
-      ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤
-        (Fintype.card ι : ℝ≥0∞) * t) :
-    IsCompoundEVar (fun i => c ∘ p i) H := by
-  refine ⟨?_, ?_⟩
-  · intro i
-    exact hc.measurable.comp (hp i)
-  · intro P hP
-    rcases isEmpty_or_nonempty ι with hEmpty | hne
-    · have := hEmpty
-      simp [Finset.eq_empty_of_isEmpty (trueNulls H P)]
-    · have := hne
-      classical
-      -- Step 1: replace false-null statistics by the constant `⊤`.
-      let q : ι → Ω → ℝ≥0∞ := fun i ω =>
-        if i ∈ trueNulls H P then p i ω else ⊤
-      have hq : ∀ i, Measurable (q i) := by
-        intro i
-        by_cases hi : i ∈ trueNulls H P
-        · simp only [q, ite_eq_left hi]
-          exact hp i
-        · simp only [q, ite_eq_right hi]
-          exact measurable_const
-      have hq_true : ∀ i ∈ trueNulls H P, q i = p i := by
-        intro i hi
-        funext ω
-        simp only [q, ite_eq_left hi]
-      have hq_false : ∀ i ∉ trueNulls H P, ∀ ω, q i ω = ⊤ := by
-        intro i hi ω
-        simp only [q, ite_eq_right hi]
-      -- Step 2: the average pushforward law of `q` is super-uniform.
-      have hagg_q : ∀ t : ℝ≥0∞, t < 1 →
-          ∑ i : ι, P {ω | q i ω ≤ t} ≤
-            (Fintype.card ι : ℝ≥0∞) * t := by
-        intro t ht
-        have hsum : ∑ i : ι, P {ω | q i ω ≤ t} =
-            ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} := by
-          rw [← Finset.sum_subset (Finset.subset_univ (trueNulls H P))]
-          · apply Finset.sum_congr rfl
-            intro i hi
-            rw [hq_true i hi]
-          · intro i _ hi
-            have ht_top : t < ⊤ := lt_trans ht ENNReal.one_lt_top
-            have hset : {ω | q i ω ≤ t} = ∅ := by
-              ext ω
-              simp only [mem_ofPred_eq, mem_empty_iff_false, iff_false]
-              rw [hq_false i hi ω]
-              exact not_le_of_gt ht_top
-            rw [hset, measure_empty]
-        rw [hsum]
-        exact hagg P t ht
-      have hμ : ((Fintype.card ι : ℝ≥0∞)⁻¹ •
-          ∑ i : ι, Measure.map (q i) P) ∈ superUniformNull :=
-        mem_superUniformNull_of_average hq hagg_q
-      -- Step 3: apply the calibrator and expand the integral.
-      have hbound : ∫⁻ x, c x ∂
-          ((Fintype.card ι : ℝ≥0∞)⁻¹ •
-            ∑ i : ι, Measure.map (q i) P) ≤ 1 :=
-        hc.lintegral_le_one hμ
-      have hKne : (Fintype.card ι : ℝ≥0∞) ≠ 0 := by
-        exact_mod_cast Fintype.card_ne_zero
-      have hKtop : (Fintype.card ι : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-      have hexpand : ∫⁻ x, c x ∂
-            ((Fintype.card ι : ℝ≥0∞)⁻¹ •
-              ∑ i : ι, Measure.map (q i) P) =
-          (Fintype.card ι : ℝ≥0∞)⁻¹ *
-            ∑ i : ι, ∫⁻ ω, c (q i ω) ∂P := by
-        rw [lintegral_smul_measure, smul_eq_mul,
-          lintegral_finsetSum_measure]
-        congr 1
-        apply Finset.sum_congr rfl
-        intro i _
-        rw [lintegral_map hc.measurable (hq i)]
-      have hnorm : (Fintype.card ι : ℝ≥0∞)⁻¹ *
-            ∑ i : ι, ∫⁻ ω, c (q i ω) ∂P ≤ 1 := by
-        rw [← hexpand]
-        exact hbound
-      have hsum : ∑ i : ι, ∫⁻ ω, c (q i ω) ∂P ≤
-          (Fintype.card ι : ℝ≥0∞) := by
-        have h := (ENNReal.inv_mul_le_iff hKne hKtop).mp hnorm
-        simpa using h
-      calc ∑ i ∈ trueNulls H P, ∫⁻ ω, c (p i ω) ∂P
-          = ∑ i ∈ trueNulls H P, ∫⁻ ω, c (q i ω) ∂P := by
-            apply Finset.sum_congr rfl
-            intro i hi
-            rw [hq_true i hi]
-        _ ≤ ∑ i : ι, ∫⁻ ω, c (q i ω) ∂P :=
-            Finset.sum_le_sum_of_subset_of_nonneg
-              (Finset.subset_univ _) (fun i _ _ => by positivity)
-        _ ≤ (Fintype.card ι : ℝ≥0∞) := hsum
-
-end CompoundCalibration
-
 /-- Compound e-variables for `H` are compound e-variables for smaller hypotheses. -/
 theorem IsCompoundEVar.anti_set (hE : IsCompoundEVar E H) (hH : ∀ i, H' i ⊆ H i) :
     IsCompoundEVar E H' where
@@ -839,6 +727,92 @@ theorem IsCompoundEVar.isECollection (hE : IsCompoundEVar E H) :
   isCompoundEVar_iff_isECollection.1 hE
 
 end Compound
+
+/-! ### Compound p-variables -/
+
+section CompoundPVar
+
+variable {H H' : ι → Set (Measure Ω)} {p p' : ι → Ω → ℝ≥0∞} {f : ℝ≥0∞ → ℝ≥0∞}
+
+/-- **Compound p-variables** for the hypotheses `H` [IWR, Definition 2.1]: measurable statistics
+`p i` whose probabilities `P {ω | p i ω ≤ t}` over the true nulls sum to at most `K * t`, with `K`
+the number of hypotheses, for every threshold `t` and under every probability measure `P`. The
+bound holds for every `t ≥ 1`, so that it is a condition on the thresholds `t < 1`
+(`isCompoundPVar_iff_forall_lt_one`). -/
+structure IsCompoundPVar (p : ι → Ω → ℝ≥0∞) (H : ι → Set (Measure Ω)) : Prop where
+  /-- Each statistic is measurable. -/
+  measurable (i : ι) : Measurable (p i)
+  /-- The probabilities that the statistics of the true nulls are at most `t` sum to at most
+  `K * t`. -/
+  sum_measure_le (P : Measure Ω) [IsProbabilityMeasure P] (t : ℝ≥0∞) :
+    ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤ Fintype.card ι * t
+
+/-- **Compound p-variables from the thresholds `t < 1`** [IWR, Definition 2.1]: measurable
+statistics are compound p-variables exactly when, under every probability measure `P` and for every
+`t < 1`, the probabilities `P {ω | p i ω ≤ t}` over the true nulls sum to at most `K * t`. -/
+theorem isCompoundPVar_iff_forall_lt_one :
+    IsCompoundPVar p H ↔ (∀ i, Measurable (p i)) ∧
+      ∀ (P : Measure Ω) [IsProbabilityMeasure P], ∀ t < 1,
+        ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤ Fintype.card ι * t := by
+  refine ⟨fun h ↦ ⟨h.measurable, fun P _ t _ ↦ h.sum_measure_le P t⟩,
+    fun h ↦ ⟨h.1, fun P _ t ↦ ?_⟩⟩
+  rcases lt_or_ge t 1 with ht | ht
+  · exact h.2 P t ht
+  · calc ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤ ∑ _i ∈ trueNulls H P, 1 :=
+          sum_le_sum fun _ _ ↦ prob_le_one
+      _ ≤ Fintype.card ι * 1 := by simpa using card_le_univ (trueNulls H P)
+      _ ≤ Fintype.card ι * t := by gcongr
+
+/-- **P-variables are compound p-variables** [IWR, §2]. -/
+theorem IsCompoundPVar.of_isPVar (hp : ∀ i, IsPVar (p i) (H i)) : IsCompoundPVar p H where
+  measurable i := (hp i).measurable
+  sum_measure_le P _ t := by
+    calc ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} ≤ ∑ _i ∈ trueNulls H P, t :=
+          sum_le_sum fun i hi ↦ (hp i).measure_le_le P (mem_trueNulls.1 hi) t
+      _ = #(trueNulls H P) * t := by rw [sum_const, nsmul_eq_mul]
+      _ ≤ Fintype.card ι * t := by gcongr; exact card_le_univ _
+
+/-- Compound p-variables for `H` are compound p-variables for smaller hypotheses. -/
+theorem IsCompoundPVar.anti_set (hp : IsCompoundPVar p H) (hH : ∀ i, H' i ⊆ H i) :
+    IsCompoundPVar p H' where
+  measurable := hp.measurable
+  sum_measure_le P _ t := (sum_le_sum_of_subset fun i hi ↦
+    mem_trueNulls.2 (hH i (mem_trueNulls.1 hi))).trans (hp.sum_measure_le P t)
+
+/-- Measurable statistics above compound p-variables are compound p-variables. -/
+theorem IsCompoundPVar.of_le (hp : IsCompoundPVar p H) (hp' : ∀ i, Measurable (p' i))
+    (hle : ∀ i ω, p i ω ≤ p' i ω) : IsCompoundPVar p' H where
+  measurable := hp'
+  sum_measure_le P _ t := (sum_le_sum fun i _ ↦ measure_mono fun ω hω ↦
+    (hle i ω).trans hω).trans (hp.sum_measure_le P t)
+
+/-- **Calibrated compound p-variables are compound e-variables** [IWR, Theorem 2.3]: if the `p i`
+are compound p-variables for `H` and `f` is an e-variable for the super-uniform null, then the
+`f ∘ p i` are compound e-variables for `H`. The calibrators of [IWR], which are nonincreasing, are
+such e-variables (`isEVar_superUniformNull_iff_of_antitone`). The same `f` is used for all
+hypotheses, and nothing is assumed on the dependence of the `p i`. -/
+theorem IsCompoundPVar.isCompoundEVar_comp (hp : IsCompoundPVar p H)
+    (hf : IsEVar f superUniformNull) : IsCompoundEVar (fun i ↦ f ∘ p i) H where
+  measurable i := hf.measurable.comp (hp.measurable i)
+  sum_lintegral_le P _ := by
+    classical
+    -- Replace the statistics of the false nulls by `∞`, which is above every threshold `t < 1`.
+    let q (i : ι) : Ω → ℝ≥0∞ := if P ∈ H i then p i else fun _ ↦ ∞
+    have hq (i : ι) : Measurable (q i) := by
+      by_cases hi : P ∈ H i <;> simp [q, hi, hp.measurable i]
+    have hqp (t : ℝ≥0∞) (ht : t < 1) :
+        ∑ i, P {ω | q i ω ≤ t} = ∑ i ∈ trueNulls H P, P {ω | p i ω ≤ t} := by
+      rw [← sum_subset (subset_univ (trueNulls H P)) fun i _ hi ↦ by
+        simp [q, mt mem_trueNulls.2 hi, ht.ne_top]]
+      exact sum_congr rfl fun i hi ↦ by simp [q, mem_trueNulls.1 hi]
+    calc ∑ i ∈ trueNulls H P, ∫⁻ ω, (f ∘ p i) ω ∂P
+        = ∑ i ∈ trueNulls H P, ∫⁻ ω, f (q i ω) ∂P :=
+          sum_congr rfl fun i hi ↦ by simp [q, mem_trueNulls.1 hi]
+      _ ≤ ∑ i, ∫⁻ ω, f (q i ω) ∂P := sum_le_sum_of_subset (subset_univ _)
+      _ ≤ Fintype.card ι := hf.sum_lintegral_comp_le_card_of_sum_measure_le hq fun t ht ↦
+          (hqp t ht).trans_le (hp.sum_measure_le P t)
+
+end CompoundPVar
 
 /-! ### False discovery rate control by self-consistent procedures -/
 
