@@ -167,13 +167,7 @@ private lemma fdp_eBH_inv_eq_indicator_add_indicator (hα₀ : α ≠ 0) (hα : 
     refine eq_singleton_iff_unique_mem.2 ⟨mem_eBH_of_eq_top hα₀ rfl, fun j hj ↦ ?_⟩
     by_contra hj₀
     obtain rfl : j = 1 := Fin.eq_one_of_ne_zero j hj₀
-    have hle := mem_eBH_iff_le_mul_card.1 hj
-    have hR : (#(eBH ![∞, (1 : ℝ≥0∞)] α) : ℝ≥0∞) ≤ 2 := by
-      exact_mod_cast (card_le_univ _).trans_eq (Fintype.card_fin 2)
-    have hlt : 2 * α < 2 := by
-      simpa using ENNReal.mul_lt_mul_right two_ne_zero ENNReal.ofNat_ne_top hα
-    simp only [Fintype.card_fin, Matrix.cons_val_one, Matrix.cons_val_fin_one, mul_one] at hle
-    exact absurd (hle.trans ((mul_le_mul_right hR α).trans_eq (mul_comm α 2))) (not_le.2 hlt)
+    simpa [hα.not_ge] using isSelfConsistent_eBH.one_le_mul hj
   have h2 : eBH ![∞, ∞] α = univ :=
     eq_univ_of_forall fun j ↦ mem_eBH_of_eq_top hα₀ (by fin_cases j <;> rfl)
   -- Step 2: by the leave-one-out identity, the false discovery proportion is `𝟙{u ≤ α / 2}`
