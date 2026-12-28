@@ -213,14 +213,10 @@ private lemma setIntegral_Ioi_gaussianPDFReal_eq {v : ℝ≥0} {t : ℝ} (hp : M
       (volume.withDensity fun x ↦ ENNReal.ofReal (p x)).restrict (Ioi x₀))
     (hv : v ≠ 0) (ht : x₀ ≤ t) (hpt : ∀ x, t < x → 0 ≤ p x) (s : ℝ) :
     ∫ θ in Ioi t, gaussianPDFReal θ v s ∂π = ∫ θ, (Ioi t).indicator p θ ∂gaussianReal s v := by
-  have h1 : π.restrict (Ioi t) =
-      (volume.restrict (Ioi t)).withDensity fun x ↦ ENNReal.ofReal (p x) := by
-    have h := congrArg (fun μ : Measure ℝ ↦ μ.restrict (Ioi t)) hπ
-    simpa only [Measure.restrict_restrict measurableSet_Ioi, Ioi_inter_Ioi, max_eq_left ht,
-      restrict_withDensity measurableSet_Ioi] using h
-  rw [h1, integral_withDensity_eq_integral_toReal_smul (by fun_prop) (.of_forall fun _ ↦
-    ENNReal.ofReal_lt_top), integral_gaussianReal_eq_integral_smul hv,
-    ← integral_indicator measurableSet_Ioi]
+  rw [Measure.restrict_congr_mono (Ioi_subset_Ioi ht) hπ,
+    setIntegral_withDensity_eq_setIntegral_toReal_smul (by fun_prop)
+      (.of_forall fun _ ↦ ENNReal.ofReal_lt_top) _ measurableSet_Ioi,
+    integral_gaussianReal_eq_integral_smul hv, ← integral_indicator measurableSet_Ioi]
   refine integral_congr_ae (.of_forall fun θ ↦ ?_)
   by_cases hθ : θ ∈ Ioi t
   · simp [hθ, ENNReal.toReal_ofReal (hpt θ hθ), LMLExplore.gaussianPDFReal_comm s, mul_comm]
