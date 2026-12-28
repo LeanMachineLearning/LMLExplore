@@ -59,8 +59,10 @@ means.
   moments of all orders under `Ber(x, y, p)`.
 * `ProbabilityTheory.tilted_bernoulliMeasure`: tilting `Ber(x, y, p)` by `exp ∘ f` gives
   `Ber(x, y, p')` with `p' = p exp (f x) / (p exp (f x) + (1 - p) exp (f y))`.
-* `LMLExplore.ae_mem_uIcc_bernoulliMeasure`: `Ber(x, y, p)`-almost every point lies in
-  `Set.uIcc x y`.
+* `LMLExplore.ae_eq_or_eq_bernoulliMeasure`: `Ber(x, y, p)`-almost every point is `x` or `y`, when
+  the singletons are measurable.
+* `LMLExplore.ae_mem_uIcc_bernoulliMeasure`: for real `x` and `y`, `Ber(x, y, p)`-almost every point
+  lies in `Set.uIcc x y`.
 * `LMLExplore.hasSubgaussianMGF_bernoulliMeasure`: `Ber(x, y, p)` is
   `(|x - y| / 2) ^ 2`-sub-Gaussian around `p x + (1 - p) y`.
 * `LMLExplore.bernoulliKernel_comp`: for a law `ρ` on `[0, 1]`, the mixture
@@ -196,11 +198,16 @@ end ProbabilityTheory
 
 namespace LMLExplore
 
+/-- Almost every point of the Bernoulli law `Ber(x, y, p)` is `x` or `y`. -/
+lemma ae_eq_or_eq_bernoulliMeasure {X : Type*} [MeasurableSpace X] [MeasurableSingletonClass X]
+    (x y : X) (p : I) : ∀ᵐ z ∂Ber(x, y, p), z = x ∨ z = y := by
+  rw [ae_iff]
+  exact bernoulliMeasure_apply_of_notMem_of_notMem p (by measurability) (by simp) (by simp)
+
 /-- Almost every point of the real Bernoulli law `Ber(x, y, p)` lies between `x` and `y`. -/
 lemma ae_mem_uIcc_bernoulliMeasure (x y : ℝ) (p : I) :
-    ∀ᵐ z ∂Ber(x, y, p), z ∈ Set.uIcc x y := by
-  rw [ae_iff]
-  exact bernoulliMeasure_apply_of_notMem_of_notMem p measurableSet_uIcc.compl (by simp) (by simp)
+    ∀ᵐ z ∂Ber(x, y, p), z ∈ Set.uIcc x y :=
+  (ae_eq_or_eq_bernoulliMeasure x y p).mono (by rintro z (rfl | rfl) <;> simp)
 
 /-- The real Bernoulli law `Ber(x, y, p)` is `(|x - y| / 2) ^ 2`-sub-Gaussian around its mean
 `p x + (1 - p) y`. -/

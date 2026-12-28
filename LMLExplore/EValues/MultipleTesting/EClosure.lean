@@ -148,6 +148,12 @@ theorem fdp_empty_left (R : Finset ι) : fdp ∅ R = 0 := by
 theorem fdp_empty_right (N : Finset ι) : fdp N ∅ = 0 := by
   simp [fdp_def]
 
+/-- The false discovery proportion is `1` when the null set contains the nonempty rejection set. -/
+@[simp]
+theorem fdp_eq_one_of_nonempty_of_subset (hR : R.Nonempty) (hsub : R ⊆ N) : fdp N R = 1 := by
+  rw [fdp_def, inter_eq_left.2 hsub, max_eq_left (Nat.one_le_cast.2 hR.card_pos)]
+  exact ENNReal.div_self (Nat.cast_ne_zero.2 hR.card_pos.ne') (ENNReal.natCast_ne_top _)
+
 /-- The false discovery proportion is at most one. -/
 theorem fdp_le_one (N R : Finset ι) : fdp N R ≤ 1 := by
   rw [fdp_def]

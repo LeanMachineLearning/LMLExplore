@@ -437,7 +437,8 @@ theorem le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw
         nlinarith
   _ ≤ maxLogGrowth (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) k :=
         ((EReal.coe_lt_div_natCast_iff hk0).1 (hk₀ k (by omega))).le
-  _ = designValue μ Λ (k • r) := maxLogGrowth_designLaw μ hΛ r k
+  _ = designValue μ Λ (k • r) :=
+        maxLogGrowth_designLaw μ (fun ν hν a ↦ have := hΛ ν hν a; inferInstance) r k
   _ ≤ designValue μ Λ (proportionalDesign x ε m) := designValue_mono hΛ hdesign
 
 /-- **One informative source.** If the instances of `Λ` give every source other than `a` the law

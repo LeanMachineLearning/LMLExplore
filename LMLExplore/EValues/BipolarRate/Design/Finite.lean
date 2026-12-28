@@ -109,7 +109,8 @@ theorem designRate_eq_iSup_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Me
     [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
     designRate μ Λ = ((⨆ w ∈ LMLExplore.simplex α,
       weightedKLInf μ Λ (fun a ↦ (w a).toNNReal) : ℝ≥0∞) : EReal) :=
-  (designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ hΛ fun r _ ↦
+  (designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ
+    (fun ν hν a ↦ have := hΛ ν hν a; inferInstance) fun r _ ↦
     bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite μ hΛ r).trans
       (by simp only [weightedKLInf_def, ENNReal.ofNNReal_toNNReal])
 
