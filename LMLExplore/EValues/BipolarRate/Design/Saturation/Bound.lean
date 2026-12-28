@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.BipolarRate.Design.Growth
 public import LMLExplore.EValues.BipolarRate.Design.Saturation.Basic
 import LMLExplore.Data.EReal.BigOperators
-import LMLExplore.EValues.EffectiveSet.Basic
 
 /-!
 # Relative entropies to the design saturation bound the rates

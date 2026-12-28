@@ -10,6 +10,7 @@ public import LMLExplore.Probability.ProductMeasure.Table
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Independence.InfinitePi
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # The laws of the tables of a design
@@ -459,17 +460,10 @@ theorem measurePreserving_designBlockEquiv (μ : α → Measure 𝓧) [∀ a, Si
     (r : α → ℕ) (m : ℕ) :
     MeasurePreserving (designBlockEquiv (m𝓧 := m𝓧) r m)
       (Measure.pi fun _ : Fin m ↦ designLaw μ r) (designLaw μ (m • r)) := by
-  refine ⟨(designBlockEquiv r m).measurable, (designLaw_eq fun s _ ↦ ?_).symm⟩
-  -- the preimage of a box is the box of the boxes of the `m` tables
-  have hpre : designBlockEquiv (m𝓧 := m𝓧) r m ⁻¹' Set.univ.pi s =
-      Set.univ.pi fun k ↦ Set.univ.pi fun p ↦ s (designBlockIndexEquiv r m (k, p)) := by
-    ext x
-    simp only [Set.mem_preimage, Set.mem_univ_pi]
-    rw [← (designBlockIndexEquiv r m).forall_congr_right, Prod.forall]
-    simp
-  rw [MeasurableEquiv.map_apply, hpre, Measure.pi_pi]
-  simp_rw [designLaw_univ_pi]
-  rw [← Fintype.prod_prod_type', ← (designBlockIndexEquiv r m).prod_comp]
-  exact Finset.prod_congr rfl fun ⟨k, p⟩ _ ↦ by rw [designBlockIndexEquiv_apply]
+  simp only [designLaw_def, designBlockEquiv]
+  -- concatenate the `m` tables, then reindex the entries by `designBlockIndexEquiv`
+  exact (TauCeti.measurePreserving_curry fun (_ : Fin m) (p : Σ a, Fin (r a)) ↦ μ p.1).symm.trans
+    (measurePreserving_piCongrLeft (fun q : Σ a, Fin ((m • r) a) ↦ μ q.1)
+      (designBlockIndexEquiv r m))
 
 end ProbabilityTheory
