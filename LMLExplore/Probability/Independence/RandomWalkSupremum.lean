@@ -12,6 +12,7 @@ import LMLExplore.Analysis.SpecialFunctions.Pow.Deriv
 import LMLExplore.Dynamics.BirkhoffSum.Maximal
 import LMLExplore.MeasureTheory.Function.LpSeminorm.Clipping
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.HasLaw
 import Mathlib.Probability.Independence.Integration
@@ -259,7 +260,8 @@ theorem iIndepFun.lintegral_iSup_sum_ne_top_of_memLp (hindep : iIndepFun X P)
     ∫⁻ ω, ⨆ n : ℕ, ENNReal.ofReal (∑ i ∈ Finset.range n, X i ω) ∂P ≠ ∞ := by
   have := hindep.isProbabilityMeasure
   have hint : Integrable (X 0) P := hX.integrable one_le_two
-  refine hindep.lintegral_iSup_sum_ne_top hident (hint.integral_neg_iff_lintegral_ofReal_lt.1 hneg)
+  refine hindep.lintegral_iSup_sum_ne_top hident
+    ((integral_neg_iff_lintegral_ofReal_lt hint).1 hneg)
     (ne_top_of_le_ne_top hX.integrable_sq.lintegral_lt_top.ne (lintegral_mono fun ω ↦ ?_))
   rcases le_total 0 (X 0 ω) with h | h
   · rw [ENNReal.ofReal_pow h]

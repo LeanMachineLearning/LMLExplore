@@ -13,6 +13,7 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.Order.Filter.CountableInter
@@ -292,7 +293,7 @@ theorem ae_tendsto_sum_atBot [IsFiniteMeasure μ] {X : ℕ → Ω → ℝ}
     have hint : Integrable (X 0) μ :=
       integrable_of_lintegral_ofReal_ne_top (hident 0).aemeasurable_fst.aestronglyMeasurable
         hpos hneg
-    have hmean : μ[X 0] < 0 := hint.integral_neg_iff_lintegral_ofReal_lt.2 hdrift
+    have hmean : μ[X 0] < 0 := (integral_neg_iff_lintegral_ofReal_lt hint).2 hdrift
     filter_upwards [strong_law_ae_real X hint hindep hident] with ω hω
     refine (tendsto_natCast_atTop_atTop.atTop_mul_neg hmean hω).congr' ?_
     filter_upwards [eventually_ne_atTop 0] with n hn
