@@ -58,6 +58,8 @@ order in question. This covers the bounded random variables, which are in all th
   of order `k`.
 * `ProbabilityTheory.empiricalCentralMoment_two_le_sub_mul_sub`: for `n ≠ 0` terms in `[a, b]` with
   empirical mean `m`, the empirical variance is at most `(b - m) (m - a)`.
+* `ProbabilityTheory.empiricalCentralMoment_two_le_sq`: the empirical variance of terms in `[a, b]`
+  is at most `((b - a) / 2) ^ 2`.
 * `ProbabilityTheory.tendsto_empiricalCentralMoment`: if the empirical means of the powers of a
   sequence converge to the moments of a law, up to the order `k`, then the empirical central moment
   of order `k` converges to that of this law.
@@ -244,7 +246,8 @@ lemma empiricalCentralMoment_affine (x : ℕ → ℝ) (a b : ℝ) (k n : ℕ) :
 
 /-- **Powers of the differences and central moments**: the sum of the powers `(x i - θ) ^ k` of the
 first `n` terms is `n` times a combination of the empirical central moments of order `j ≤ k`, whose
-coefficients are powers of the difference of the empirical mean with `θ`. -/
+coefficients are the binomial coefficients `k.choose j` times the powers `(m - θ) ^ (k - j)`, where
+`m` is the empirical mean. -/
 lemma sum_sub_pow_eq_mul_sum_empiricalCentralMoment (x : ℕ → ℝ) (θ : ℝ) (k n : ℕ) :
     ∑ i ∈ range n, (x i - θ) ^ k = n * ∑ j ∈ range (k + 1),
       empiricalCentralMoment x j n * (empiricalMean x n - θ) ^ (k - j) * k.choose j := by
@@ -302,6 +305,15 @@ lemma empiricalCentralMoment_two_le_sub_mul_sub (hn : n ≠ 0) (hx : ∀ i < n, 
   refine variance_le_sub_mul_sub ?_ (by fun_prop)
   rw [TauCeti.Probability.empiricalFiniteMeasure_toMeasure, ae_finsetSum_measure_iff]
   exact fun i _ ↦ Measure.ae_smul_measure ((ae_dirac_iff measurableSet_Icc).2 (hx i i.isLt)) _
+
+/-- The empirical variance of terms in `[a, b]` is at most `((b - a) / 2) ^ 2`: the **inequality of
+Popoviciu** for the empirical measure. -/
+lemma empiricalCentralMoment_two_le_sq (hx : ∀ i < n, x i ∈ Set.Icc a b) :
+    empiricalCentralMoment x 2 n ≤ ((b - a) / 2) ^ 2 := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simpa using sq_nonneg ((b - a) / 2)
+  · linarith [empiricalCentralMoment_two_le_sub_mul_sub hn hx,
+      sq_nonneg (empiricalMean x n - (a + b) / 2)]
 
 /-! ### Strong laws -/
 

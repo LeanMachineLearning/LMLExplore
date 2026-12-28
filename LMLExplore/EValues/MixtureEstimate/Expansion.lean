@@ -182,19 +182,14 @@ private lemma cubic_add_le_cubic {V q : ℝ} (hV0 : 0 ≤ V) (hV1 : V ≤ 1) (hs
         _ ≤ a * s / 12 := by linarith [mul_nonneg ha hs0]
     linarith
 
-/-- The empirical variance of `n ≠ 0` observations in `[0, 1]` is at most `1`. -/
-private lemma empiricalCentralMoment_two_le_one (hn : n ≠ 0) (hx : ∀ i < n, x i ∈ Icc 0 1) :
-    empiricalCentralMoment x 2 n ≤ 1 := by
-  obtain ⟨hm0, hm1⟩ := empiricalMean_mem_Icc hn hx
-  exact (empiricalCentralMoment_two_le_sub_mul_sub hn hx).trans (by nlinarith)
-
 /-- Under the conditions of `constBetWealth_empiricalMean_add_two_mul_le`, for `n ≠ 0`, the bet is
 small and the point `empiricalMean x n + 6 * s` is at most `1`. -/
 private lemma mul_abs_le_one_and_mul_le_one_sub (hn : n ≠ 0) (hx : ∀ i < n, x i ∈ Icc 0 1)
     (hs : 16 * |l| ^ 3 ≤ s) (hs' : 6 * s ≤ l ^ 2 * empiricalCentralMoment x 3 n) :
     96 * |l| ≤ 1 ∧ 6 * s ≤ 1 - empiricalMean x n := by
   obtain ⟨hm0, hm1⟩ := empiricalMean_mem_Icc hn hx
-  have hV1 := empiricalCentralMoment_two_le_one hn hx
+  have hV1 : empiricalCentralMoment x 2 n ≤ 1 :=
+    (empiricalCentralMoment_two_le_sq hx).trans (by norm_num)
   have hq : empiricalCentralMoment x 3 n ≤ 1 - empiricalMean x n :=
     (empiricalCentralMoment_succ_le_mul even_two fun i hi ↦ (hx i hi).2).trans
       (mul_le_of_le_one_right (by linarith) hV1)
@@ -221,7 +216,8 @@ theorem constBetWealth_empiricalMean_add_two_mul_le (hx : ∀ i < n, x i ∈ Icc
   obtain ⟨hl, hs2⟩ := mul_abs_le_one_and_mul_le_one_sub hn hx hs hs'
   have hs0 : 0 ≤ s := le_trans (by positivity) hs
   have hV0 := empiricalCentralMoment_nonneg even_two x n
-  have hV1 := empiricalCentralMoment_two_le_one hn hx
+  have hV1 : empiricalCentralMoment x 2 n ≤ 1 :=
+    (empiricalCentralMoment_two_le_sq hx).trans (by norm_num)
   have h2 : empiricalMean x n + 2 * s ∈ Icc 0 1 := ⟨by linarith, by linarith⟩
   have h1 : empiricalMean x n + s ∈ Icc 0 1 := ⟨by linarith, by linarith⟩
   have hl2 : |l| ≤ 1 / 2 := by linarith [abs_nonneg l]
