@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Analysis.Asymptotics.RegularVariation.Basic
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 public import Mathlib.Topology.UniformSpace.UniformConvergence
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Pow.Real
@@ -28,6 +29,9 @@ on the compact sets of `t` in `(0, ∞)`, and `f y / f x` is at most
 * `Asymptotics.tendstoUniformlyOn_add_sub`: the uniform convergence theorem in additive form, for
   the increments `h (x + u) - h x` of a measurable function.
 * `Asymptotics.eventually_abs_sub_sub_le`: Potter's bounds in additive form.
+* `Asymptotics.eventually_intervalIntegrable_of_tendsto_add_sub`: a measurable function `h` whose
+  increments `h (x + u) - h x` tend to `ρ * u` is integrable from `a` to `b` for all large `a` and
+  `b`.
 * `Asymptotics.IsRegularlyVarying.tendstoUniformlyOn`,
   `Asymptotics.IsRegularlyVarying.tendstoUniformlyOn_nhdsGT_zero`: the uniform convergence theorem.
 * `Asymptotics.IsRegularlyVarying.tendsto_comp_div`,
@@ -192,6 +196,23 @@ theorem eventually_abs_sub_sub_le (hh : Measurable h)
     rw [abs_sub_comm x y, ← abs_neg] at h1
     convert h1 using 2
     ring
+
+/-- If `h` is measurable and `h (x + u) - h x` tends to `ρ * u` as `x → ∞`, for every `u`, then `h`
+is integrable from `a` to `b` for all large `a` and `b`. -/
+theorem eventually_intervalIntegrable_of_tendsto_add_sub (hh : Measurable h)
+    (hlim : ∀ u, Tendsto (fun x ↦ h (x + u) - h x) atTop (𝓝 (ρ * u))) :
+    ∀ᶠ p : ℝ × ℝ in atTop ×ˢ atTop, IntervalIntegrable h volume p.1 p.2 := by
+  -- Potter's bounds from a fixed point `x` bound `h` by a continuous function on `[X, ∞)`
+  obtain ⟨x, hx⟩ := (eventually_abs_sub_sub_le hh hlim one_pos).curry.exists
+  obtain ⟨X, hX⟩ := eventually_atTop.1 hx
+  filter_upwards [(eventually_ge_atTop X).prod_mk (eventually_ge_atTop X)] with ⟨a, b⟩ ⟨ha, hb⟩
+  have hg : Continuous fun y ↦ 1 * (|y - x| + 1) + |ρ * (y - x) + h x| := by fun_prop
+  refine (hg.intervalIntegrable a b).mono_fun' hh.aestronglyMeasurable ?_
+  filter_upwards [ae_restrict_mem measurableSet_uIoc] with y hy
+  calc |h y|
+    _ = |(h y - h x - ρ * (y - x)) + (ρ * (y - x) + h x)| := by ring_nf
+    _ ≤ 1 * (|y - x| + 1) + |ρ * (y - x) + h x| :=
+      (abs_add_le _ _).trans (add_le_add_left (hX y ((le_min ha hb).trans hy.1.le)) _)
 
 /-- For a regularly varying function `f` of index `ρ` at `∞`, the increments of `log ∘ f ∘ exp` from
 `x` to `x + u` tend to `ρ * u`. -/

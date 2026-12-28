@@ -110,6 +110,8 @@ of the null have mass at most one.
   relative entropy to a nonempty null compact in total variation is attained.
 * `ProbabilityTheory.klInf_eq_iInf_klDiv`: for a null whose members have the mass of `Q`, `klInf`
   is the smallest `klDiv`.
+* `ProbabilityTheory.klInf_dirac`: the smallest relative entropy from the point mass at `x` to a
+  null of σ-finite measures is `-log (⨆ P ∈ S, P {x})`.
 * `ProbabilityTheory.klInf_pi_sampleNull`: the smallest relative entropy from `n ≠ 0`
   observations to the `n`-sample null is `n` times the smallest relative entropy to the null.
 * `ProbabilityTheory.klInf_mixture_of_mutuallySingular`: for `ε ≤ 1`, the smallest relative
@@ -123,6 +125,8 @@ of the null have mass at most one.
 * `ProbabilityTheory.maxEPower_singleton`: the simple null, `maxEPower Q {P} = klIntegral Q P` for
   `P` of mass at most one, and `ProbabilityTheory.maxEPower_singleton_eq_klDiv`, its value
   `klDiv Q P` for a probability measure `P`.
+* `ProbabilityTheory.maxEPower_dirac`: at the point mass at `x`, on a space with measurable
+  singletons, the largest e-power is `log (1 / ⨆ P ∈ S, P {x})`, for every null.
 * `ProbabilityTheory.IsEVar.eintegral_eintegral_log_le_klDiv_bind`: the mixture method, the
   expected logarithm of an e-variable for the null `Set.range P` under the alternatives `Q t`,
   averaged over a prior `ρ`, is at most `klDiv (ρ.bind Q) (ρ.bind P)`.
@@ -220,6 +224,17 @@ theorem klInf_singleton : klInf Q {P} = klIntegral Q P := by
 
 theorem klInf_union : klInf Q (S ∪ T) = min (klInf Q S) (klInf Q T) :=
   iInf_union
+
+/-- The smallest relative entropy from the point mass at `x` to a null of σ-finite measures is
+`-log c`, where `c` is the supremum of the masses that the members of the null give to `x`. -/
+theorem klInf_dirac [MeasurableSingletonClass Ω] (hS : ∀ P ∈ S, SigmaFinite P) (x : Ω) :
+    klInf (Measure.dirac x) S = -ENNReal.log (⨆ P ∈ S, P {x}) := by
+  refine eq_of_forall_le_iff fun c ↦ ?_
+  obtain ⟨m, rfl⟩ : ∃ m, c = -ENNReal.log m := ⟨(-c).exp, by simp⟩
+  rw [le_klInf_iff, EReal.neg_le_neg_iff, ENNReal.log_le_log_iff, iSup₂_le_iff]
+  refine forall₂_congr fun P hP ↦ ?_
+  have := hS P hP
+  rw [klIntegral_dirac_left, EReal.neg_le_neg_iff, ENNReal.log_le_log_iff]
 
 /-- The smallest relative entropy to `S` is finite exactly when some member of `S` is at finite
 relative entropy. -/
@@ -655,6 +670,18 @@ theorem maxEPower_le_log_of_forall_inv_le_iSup_measure [IsProbabilityMeasure Q] 
   _ ≤ ∫ᵉ _, ENNReal.log c ∂Q := eintegral_mono_ae <|
     (hE.ae_le_of_forall_inv_le_iSup_measure h).mono fun _ ↦ ENNReal.log_le_log
   _ = ENNReal.log c := by simp
+
+/-- The largest e-power at the point mass at `x`, on a space with measurable singletons, is
+`log (1 / c)`, where `c` is the supremum of the masses that the members of the null give to `x`. -/
+theorem maxEPower_dirac [MeasurableSingletonClass Ω] (x : Ω) (S : Set (Measure Ω)) :
+    maxEPower (Measure.dirac x) S = ENNReal.log (⨆ P ∈ S, P {x})⁻¹ := by
+  refine le_antisymm (maxEPower_le_log_of_forall_inv_le_iSup_measure fun B hB hxB ↦ ?_)
+    (log_le_maxEPower_of_forall_measure_le (N := {x}) (by simp) fun P hP ↦ ?_)
+  · have hx : x ∈ B := by simpa [Measure.dirac_apply' x hB] using hxB
+    rw [inv_inv]
+    exact iSup₂_mono fun P _ ↦ measure_mono (Set.singleton_subset_iff.2 hx)
+  · rw [inv_inv]
+    exact le_iSup₂ (f := fun P _ ↦ P {x}) P hP
 
 /-- Let `Q` be a probability measure and `S` a null of finite measures. If for every member `P` of
 `S` some set carries `Q` and has mass at most `1 / c` under `P`, then the smallest relative entropy
