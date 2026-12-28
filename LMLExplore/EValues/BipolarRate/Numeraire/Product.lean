@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.Numeraire.LogOptimal
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
 
@@ -88,7 +89,8 @@ theorem numeraire_sampleNull_ae_eq_prod_of_bipolarRate_le (Q₁ : Measure 𝓧)
   -- the product of copies of `E` attains it
   have h_log : (n : EReal) * bipolarRate Q₁ S₁ ≤
       ∫ᵉ x, ENNReal.log (∏ k, E (x k)) ∂(Measure.pi fun _ : Fin n ↦ Q₁) := by
-    rw [eintegral_pi_log_prod _ (fun _ ↦ hE.measurable.aemeasurable)
+    simp_rw [ENNReal.log_prod]
+    rw [eintegral_pi_finsetSum _ (fun _ ↦ hE.measurable.ennreal_log.aemeasurable)
       fun _ ↦ h_eq.trans_ne h_bot]
     simp [h_eq, EReal.nsmul_eq_mul]
   have h_ne_top := maxLogGrowth_ne_top_of_bipolarRate_ne_top hS₁ h_top n

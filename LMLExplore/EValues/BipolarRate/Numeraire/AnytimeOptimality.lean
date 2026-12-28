@@ -10,6 +10,7 @@ public import LMLExplore.EValues.BipolarRate.LowerRate
 public import LMLExplore.EValues.BipolarRate.Numeraire.Price
 public import LMLExplore.EValues.EProcess.NumeraireAt
 public import LMLExplore.EValues.Null.PointwiseClosure
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.BipolarRate.Countable
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.Numeraire.Product
@@ -18,7 +19,6 @@ import LMLExplore.EValues.Numeraire
 import LMLExplore.EValues.Numeraire.LogOptimal
 import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
-import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.Probability.ProductMeasure.Restart
 
@@ -69,9 +69,13 @@ probability measures is not enough.
   `maxLogGrowth Q S n = n * maxLogGrowth Q S 1`.
 * `ProbabilityTheory.numeraireEqProd_iff_maxLogGrowth_one_eq_bipolarRate`,
   `ProbabilityTheory.numeraireEqProd_of_maxLogGrowth_one_eq_klInf`.
-* `ProbabilityTheory.NumeraireEqProd.hasAnytimeNumeraire`: the products of the numeraires of one
-  observation are optimal at every bounded stopping time.
-* `ProbabilityTheory.HasAnytimeNumeraire.hasNumeraireEProcess`.
+* `ProbabilityTheory.NumeraireEqProd.isNumeraireAt`: if the numeraires are products and that of one
+  observation is `Q`-almost surely finite, these products are optimal at every bounded stopping
+  time.
+* `ProbabilityTheory.NumeraireEqProd.hasAnytimeNumeraire`: if the numeraires are products and the
+  bipolar rate is finite, some e-process is optimal at every bounded stopping time.
+* `ProbabilityTheory.HasAnytimeNumeraire.hasNumeraireEProcess`: if some e-process is optimal at
+  every bounded stopping time, then versions of the numeraires form an e-process.
 * `ProbabilityTheory.NumeraireEqProd.hasTestSupermartingaleAtRate`,
   `ProbabilityTheory.HasTestMartingaleAtRate.hasTestSupermartingaleAtRate`.
 
@@ -209,8 +213,7 @@ theorem numeraireEqRnDeriv_iff_exists_klIntegral_le [IsProbabilityMeasure Q]
 
 /-- **If the numeraire of one observation is a likelihood ratio to a null law, one observation
 attains the smallest relative entropy**: if the numeraire is `dQ / dP` for a `P ∈ S` that dominates
-`Q`, then `maxLogGrowth Q S 1 = klIntegral Q P = klInf Q S`, for a null of measures of mass at most
-one. -/
+`Q`, then `maxLogGrowth Q S 1 = klInf Q S`, for a null of measures of mass at most one. -/
 theorem NumeraireEqRnDeriv.maxLogGrowth_one_eq_klInf [IsProbabilityMeasure Q]
     (hS : ∀ P ∈ S, P univ ≤ 1) (h : NumeraireEqRnDeriv Q S) :
     maxLogGrowth Q S 1 = klInf Q S := by
@@ -255,9 +258,10 @@ theorem NumeraireEqProd.maxLogGrowth_eq_mul [IsProbabilityMeasure Q] (hS : ∀ P
     rw [maxLogGrowth_one, maxEPower_eq_eintegral_numeraire hS]
   rw [maxLogGrowth_def,
     maxEPower_eq_eintegral_numeraire (measure_univ_le_one_of_mem_sampleNull hS n),
-    eintegral_congr_ae ((h n).mono fun x hx ↦ by rw [hx]),
-    eintegral_pi_log_prod _ (fun _ ↦ (measurable_numeraire Q S).aemeasurable)
-      fun _ ↦ h1.trans_ne (ne_bot_of_le_ne_bot EReal.zero_ne_bot (maxLogGrowth_nonneg Q hS 1))]
+    eintegral_congr_ae ((h n).mono fun x hx ↦ by rw [hx])]
+  simp_rw [ENNReal.log_prod]
+  rw [eintegral_pi_finsetSum _ (fun _ ↦ (measurable_numeraire Q S).ennreal_log.aemeasurable)
+    fun _ ↦ h1.trans_ne (ne_bot_of_le_ne_bot EReal.zero_ne_bot (maxLogGrowth_nonneg Q hS 1))]
   simp [h1, EReal.nsmul_eq_mul]
 
 /-- If the numeraires are products, one observation attains the bipolar rate, finite or not. -/
@@ -312,19 +316,12 @@ private lemma lintegral_apply_mul_prod_Ico_le_one (hS : ∀ P ∈ S, IsProbabili
     simp_rw [← Fin.prod_univ_eq_prod_range]
     exact ((he.isEProcess_prod_piLT hS).isEVar (N - t)).lintegral_le_one (infinitePi_mem_iidNull hP)
   have hσuniv : {ω | σ ω ≤ N} = univ := eq_univ_of_forall hσN
-  calc ∫⁻ ω, F (σ ω) ω * ∏ i ∈ Finset.Ico (σ ω) N, e (ω i) ∂μ
-  _ = ∑ t ∈ Finset.range (N + 1), (∫⁻ ω, {ω | σ ω = t}.indicator (fun ω ↦ F (σ ω) ω) ω ∂μ) *
-        ∫⁻ ω, ∏ i ∈ Finset.range (N - t), e (ω i) ∂μ := by
-    -- the observations after the time `σ` are independent of the past, with the same law
-    rw [← hσd.lintegral_indicator_mul_comp_shift_iterate hσm hFd hFe.measurable hg P N, hσuniv]
-    simp only [indicator_univ, TauCeti.Probability.shift_iterate_apply,
-      Finset.prod_Ico_eq_prod_range, add_comm, μ]
-  _ ≤ ∑ t ∈ Finset.range (N + 1), ∫⁻ ω, {ω | σ ω = t}.indicator (fun ω ↦ F (σ ω) ω) ω ∂μ :=
-    Finset.sum_le_sum fun t _ ↦ mul_le_of_le_one_right' (hg1 t)
-  _ = ∫⁻ ω, F (σ ω) ω ∂μ := by
-    rw [sum_range_lintegral_indicator_setOf_eq hσm.aemeasurable hFe.measurable.aemeasurable,
-      hσuniv, indicator_univ]
-  _ ≤ 1 := hFe.lintegral_le_one (infinitePi_mem_iidNull hP)
+  -- the observations after the time `σ` are independent of the past, with the same law
+  have h := hσd.lintegral_indicator_mul_comp_shift_iterate_le_mul hσm hFd hFe.measurable hg P
+    (N := N) fun t _ ↦ hg1 t
+  simp only [hσuniv, indicator_univ, TauCeti.Probability.shift_iterate_apply, mul_one] at h
+  simp only [Finset.prod_Ico_eq_prod_range, add_comm]
+  exact h.trans (hFe.lintegral_le_one (infinitePi_mem_iidNull hP))
 
 /-- **If the numeraires are products, the product is optimal at every bounded stopping time**: when
 the numeraire of one observation is `Q`-almost surely finite, the products of its values form an
@@ -375,17 +372,13 @@ theorem NumeraireEqProd.hasAnytimeNumeraire [IsProbabilityMeasure Q]
     (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hd : bipolarRate Q S ≠ ⊤) (h : NumeraireEqProd Q S) :
     HasAnytimeNumeraire Q S := by
   have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
-  have hE : ∫ᵉ x, ENNReal.log (numeraire Q S x) ∂Q = bipolarRate Q S := by
-    rw [← maxEPower_eq_eintegral_numeraire hS1, ← maxLogGrowth_one,
-      h.maxLogGrowth_one_eq_bipolarRate hS1]
   have hQ : ∀ᵐ x ∂Q, numeraire Q S x ≠ ∞ :=
-    (ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top (measurable_numeraire Q S).aemeasurable
-      (hE.trans_ne (ne_bot_of_le_ne_bot EReal.zero_ne_bot (bipolarRate_nonneg Q hS1)))
-      (hE.trans_ne hd)).mono fun _ h ↦ h.2
+    (absolutelyContinuousSet_of_bipolarRate_ne_top hS1 hd).ae_ne_top (isEVar_numeraire Q hS1)
   exact ⟨_, fun τ hτ ⟨_, hτN⟩ ↦ h.isNumeraireAt hS hQ hτ hτN⟩
 
-/-- **An e-process that is optimal at every bounded stopping time is a version of the numeraires**
-at the constant times. -/
+/-- **If some e-process is optimal at every bounded stopping time, versions of the numeraires form
+an e-process**: some e-process is at every time `n` almost surely the numeraire of the first `n`
+observations. -/
 theorem HasAnytimeNumeraire.hasNumeraireEProcess [IsProbabilityMeasure Q]
     (hS : ∀ P ∈ S, IsProbabilityMeasure P) (h : HasAnytimeNumeraire Q S) :
     HasNumeraireEProcess Q S := by
@@ -417,12 +410,12 @@ theorem HasAnytimeNumeraire.hasNumeraireEProcess [IsProbabilityMeasure Q]
 
 /-! ### Test supermartingales at the bipolar rate -/
 
-/-- **If the numeraires are products, a test supermartingale attains the bipolar rate**: the
-products of the values of the numeraire of one observation. -/
+/-- **If the numeraires are products, some test supermartingale attains the bipolar rate.** -/
 theorem NumeraireEqProd.hasTestSupermartingaleAtRate [IsProbabilityMeasure Q]
     (hS : ∀ P ∈ S, IsProbabilityMeasure P) (h : NumeraireEqProd Q S) :
     HasTestSupermartingaleAtRate Q S := by
   have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
+  -- the products of the values of the numeraire of one observation
   refine ⟨_, (isEVar_numeraire Q hS1).isTestSupermartingale_prod_piLT hS, ?_⟩
   rw [lowerRate_eq_liminf, ← h.maxLogGrowth_one_eq_bipolarRate hS1]
   refine (tendsto_const_nhds.congr' ?_).liminf_eq
