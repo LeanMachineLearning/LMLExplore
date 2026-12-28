@@ -6,7 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.Task.DesignRate.Basic
-import LMLExplore.Data.EReal.Inv
 
 /-!
 # The rate of random answers in an identification task
@@ -46,6 +45,9 @@ arbitrarily small probability only. A deterministic choice shows that `D_max(θ)
 * `LMLExplore.Identification.IdentTask.le_randRate_iff`: `c ≤ D_rand(θ)` if and only if
   `ω(θ, s) = 0` for every `s > 0` smaller than `c`.
 * `LMLExplore.Identification.IdentTask.maxRate_le_randRate`: `D_max(θ) ≤ D_rand(θ)`.
+* `LMLExplore.Identification.IdentTask.randRate_le_randRate_restrict`,
+  `LMLExplore.Identification.IdentTask.randRate_le_randRate_comap`: `D_rand(θ)` can only increase
+  when the admissible models are restricted, or when the task is pulled back along a map of models.
 
 ## Implementation notes
 
@@ -71,7 +73,7 @@ open scoped ENNReal
 
 namespace LMLExplore.Identification.IdentTask
 
-variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨 : MeasurableSpace 𝓨}
+variable {α Θ Θ' ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨 : MeasurableSpace 𝓨}
   (task : IdentTask α Θ ℐ 𝓨) {θ : Θ} {i : ℐ} {r : α → ℕ} {Λ Λ' : Set Θ} {s s' : ℝ}
 
 /-! ### The rate of the blocks -/
@@ -88,6 +90,7 @@ lemma blockRate_def (θ : Θ) (r : α → ℕ) (Λ : Set Θ) : task.blockRate θ
       ((fun ν ↦ designLaw ν r) '' ((fun θ' a ↦ task.ν θ' a) '' Λ)) := (rfl)
 
 /-- The rate of the blocks is antitone in the set of models. -/
+@[gcongr]
 lemma blockRate_anti (h : Λ ⊆ Λ') : task.blockRate θ r Λ' ≤ task.blockRate θ r Λ :=
   bipolarRate_anti (Set.image_mono (Set.image_mono h))
 
@@ -101,21 +104,30 @@ lemma blockRate_le_mul_designRate (θ : Θ) (hr : r ≠ 0) (Λ : Set Θ) :
       designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' Λ) :=
   bipolarRate_designLaw_le _ (task.isProbabilityMeasure_of_mem_image Λ) hr
 
-/-- For `0 ≤ s < D*_i(θ)`, the blocks of some shape `r ≠ 0` reject the alternatives to `i` faster
-than at the speed `s` per observation. -/
-lemma exists_mul_lt_blockRate_alt (hs : 0 ≤ s) (h : s < task.answerRate θ i) :
-    ∃ r : α → ℕ, r ≠ 0 ∧
-      ((s * (∑ a, r a : ℕ) : ℝ) : EReal) < task.blockRate θ r (task.alt i) := by
-  rw [answerRate_def, designRate_eq_iSup_bipolarRate _ (task.isProbabilityMeasure_of_mem_image _),
-    lt_iSup_iff] at h
-  obtain ⟨r, hr⟩ := h
-  have hr0 : r ≠ 0 := by
-    rintro rfl
-    simp only [Pi.zero_apply, Finset.sum_const_zero, Nat.cast_zero, EReal.div_zero] at hr
-    exact absurd (EReal.coe_nonneg.2 hs) (not_le.2 hr)
-  refine ⟨r, hr0, ?_⟩
-  rw [mul_comm, blockRate_def]
-  exact (EReal.coe_lt_div_natCast_iff (Fintype.sum_pos (pos_iff_ne_zero.2 hr0))).1 hr
+/-- If `s ≥ 0` is smaller than the rate of the designs against the laws of the arms at the models of
+`Λ`, the blocks of some shape `r ≠ 0` reject `Λ` faster than at the speed `s` per observation. -/
+lemma exists_mul_lt_blockRate (hs : 0 ≤ s)
+    (h : s < designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' Λ)) :
+    ∃ r : α → ℕ, r ≠ 0 ∧ ((s * (∑ a, r a : ℕ) : ℝ) : EReal) < task.blockRate θ r Λ := by
+  cases isEmpty_or_nonempty α
+  · -- without arms, the only design is the empty one and the rate of the designs is `0`
+    simp only [designRate_def, Finset.univ_eq_empty, Finset.sum_empty, Nat.cast_zero,
+      EReal.div_zero, iSup_const] at h
+    exact absurd (EReal.coe_nonneg.2 hs) h.not_ge
+  · rw [designRate_eq_iSup_bipolarRate _ (task.isProbabilityMeasure_of_mem_image _)] at h
+    simpa only [blockRate_def, mul_comm s] using
+      exists_ne_zero_mul_lt_of_lt_iSup_div (task.blockRate_nonneg θ 1 Λ) h
+
+@[simp]
+lemma blockRate_restrict (S : Set Θ) (θ : Θ) (r : α → ℕ) (Λ : Set Θ) :
+    (task.restrict S).blockRate θ r Λ = task.blockRate θ r Λ := by
+  simp only [blockRate_def, ν_restrict]
+
+/-- The rate of the blocks against a set of models in a pullback is their rate against its image. -/
+@[simp]
+lemma blockRate_comap (f : Θ' → Θ) (θ : Θ') (r : α → ℕ) (Λ : Set Θ') :
+    (task.comap f).blockRate θ r Λ = task.blockRate (f θ) r (f '' Λ) := by
+  simp only [blockRate_def, ν_comap, Set.image_image]
 
 /-! ### The designs that reject a set of models slowly -/
 
@@ -136,6 +148,16 @@ lemma slowDesigns_mono (hs : s ≤ s') (h : Λ ⊆ Λ') :
 
 lemma measurableSet_slowDesigns (θ : Θ) (s : ℝ) (Λ : Set Θ) :
     MeasurableSet (task.slowDesigns θ s Λ) := (Set.to_countable _).measurableSet
+
+@[simp]
+lemma slowDesigns_restrict (S : Set Θ) (θ : Θ) (s : ℝ) (Λ : Set Θ) :
+    (task.restrict S).slowDesigns θ s Λ = task.slowDesigns θ s Λ := by
+  ext; simp
+
+@[simp]
+lemma slowDesigns_comap (f : Θ' → Θ) (θ : Θ') (s : ℝ) (Λ : Set Θ') :
+    (task.comap f).slowDesigns θ s Λ = task.slowDesigns (f θ) s (f '' Λ) := by
+  ext; simp
 
 /-! ### The largest probability of a dangerous set -/
 
@@ -215,6 +237,38 @@ lemma dangerProb_eq_zero_iff : task.dangerProb θ s = 0 ↔
     obtain ⟨P, _, hP⟩ := h η' hη'
     exact (dangerProb_le P hP).trans_lt hηη'
 
+variable (task) in
+/-- Restricting the admissible models can only decrease `ω(θ, s)`. -/
+lemma dangerProb_restrict_le (S : Set Θ) (θ : Θ) (s : ℝ) :
+    (task.restrict S).dangerProb θ s ≤ task.dangerProb θ s := by
+  refine iInf₂_mono fun P _ ↦ iSup₂_mono fun Λ C ↦ iSup₂_mono fun _ _ ↦ iSup_mono' fun h ↦ ?_
+  simp only [alt_restrict, Set.subset_inter_iff] at h
+  exact ⟨fun i hi ↦ (h i hi).1, by rw [slowDesigns_restrict]⟩
+
+variable (task) in
+/-- The alternatives of a pullback are mapped into the alternatives of the task, so `ω(θ, s)` in the
+pullback is at most `ω(f θ, s)` in the task. -/
+lemma dangerProb_comap_le (f : Θ' → Θ) (θ : Θ') (s : ℝ) :
+    (task.comap f).dangerProb θ s ≤ task.dangerProb (f θ) s := by
+  refine iInf₂_mono fun P _ ↦ iSup₂_le fun Λ C ↦ iSup₂_le fun hΛ hC ↦ iSup_le fun h ↦ ?_
+  simp only [alt_comap, ← Set.image_subset_iff] at h
+  rw [slowDesigns_comap]
+  exact le_iSup₂_of_le (f '' Λ) C <| le_iSup₂_of_le (hΛ.image f) hC <|
+    le_iSup_of_le h le_rfl
+
+/-- If every alternative to an answer is the image of a model under `f`, the function `ω(θ, ·)` of
+the pullback is the function `ω(f θ, ·)` of the task. -/
+lemma dangerProb_comap_of_alt_subset_range {f : Θ' → Θ} (hf : ∀ i, task.alt i ⊆ Set.range f)
+    (θ : Θ') (s : ℝ) : (task.comap f).dangerProb θ s = task.dangerProb (f θ) s := by
+  refine (task.dangerProb_comap_le f θ s).antisymm <|
+    iInf₂_mono fun P _ ↦ iSup₂_le fun Λ C ↦ iSup₂_le fun hΛ hC ↦ iSup_le fun h ↦ ?_
+  obtain rfl | ⟨i, hi⟩ := C.eq_empty_or_nonempty
+  · simp
+  have hΛf : f '' (f ⁻¹' Λ) = Λ := Set.image_preimage_eq_of_subset ((h i hi).trans (hf i))
+  refine le_iSup₂_of_le (f ⁻¹' Λ) C <| le_iSup₂_of_le (.of_image (hΛf ▸ hΛ)) hC <|
+    le_iSup_of_le (fun j hj ↦ by rw [alt_comap]; exact Set.preimage_mono (h j hj)) ?_
+  rw [slowDesigns_comap, hΛf]
+
 /-! ### The rate of random answers -/
 
 variable (task) in
@@ -247,17 +301,39 @@ lemma le_randRate_iff {c : ℝ≥0∞} :
   exact not_imp_not
 
 variable (task) in
-/-- **`D_max ≤ D_rand`** [EVR26, Note 59, Section 7]. For `s < D_max(θ)`, some answer `i` has
-`s < D*_i(θ)`, and the blocks of some shape `r` reject the alternatives to `i` faster than at the
-speed `s`: no set is dangerous for `(i, r)`. -/
+/-- Restricting the admissible models can only increase `D_rand(θ)`. -/
+lemma randRate_le_randRate_restrict (S : Set Θ) (θ : Θ) :
+    task.randRate θ ≤ (task.restrict S).randRate θ :=
+  le_randRate_iff.2 fun s hs hlt ↦ nonpos_iff_eq_zero.1 <|
+    (task.dangerProb_restrict_le S θ s).trans_eq (le_randRate_iff.1 le_rfl s hs hlt)
+
+variable (task) in
+/-- The constant `D_rand(θ)` of a pullback is at least the constant `D_rand(f θ)` of the task. -/
+lemma randRate_le_randRate_comap (f : Θ' → Θ) (θ : Θ') :
+    task.randRate (f θ) ≤ (task.comap f).randRate θ :=
+  le_randRate_iff.2 fun s hs hlt ↦ nonpos_iff_eq_zero.1 <|
+    (task.dangerProb_comap_le f θ s).trans_eq (le_randRate_iff.1 le_rfl s hs hlt)
+
+/-- If every alternative to an answer is the image of a model under `f`, the constant `D_rand(θ)` of
+the pullback is the constant `D_rand(f θ)` of the task. -/
+lemma randRate_comap_of_alt_subset_range {f : Θ' → Θ} (hf : ∀ i, task.alt i ⊆ Set.range f)
+    (θ : Θ') : (task.comap f).randRate θ = task.randRate (f θ) := by
+  simp only [randRate_def, dangerProb_comap_of_alt_subset_range hf]
+
+variable (task) in
+/-- **`D_max ≤ D_rand`** [EVR26, Note 59, Section 7]. At every model `θ`, admissible or not, the
+largest rate `D_max(θ)` of an answer is at most the rate `D_rand(θ)` of random answers. -/
 theorem maxRate_le_randRate (θ : Θ) : (task.maxRate θ).toENNReal ≤ task.randRate θ := by
+  -- For `s < D_max(θ)`, some answer `i` has `s < D*_i(θ)`, and the blocks of some shape `r` reject
+  -- the alternatives to `i` faster than at the speed `s`: no set is dangerous for `(i, r)`.
   refine le_randRate_iff.2 fun s hs hlt ↦ ?_
   have hlt' : (s : EReal) < task.maxRate θ := by
     contrapose! hlt
     simpa using EReal.toENNReal_le_toENNReal hlt
   rw [maxRate_def, lt_iSup_iff] at hlt'
   obtain ⟨i, hi⟩ := hlt'
-  obtain ⟨r, hr, hri⟩ := task.exists_mul_lt_blockRate_alt hs.le hi
+  rw [answerRate_def] at hi
+  obtain ⟨r, hr, hri⟩ := task.exists_mul_lt_blockRate hs.le hi
   refine le_antisymm (dangerProb_le (.dirac (i, ⟨r, hr⟩)) fun Λ _ C hC hCΛ ↦ ?_) zero_le
   rw [Measure.dirac_apply' _ (hC.prod (task.measurableSet_slowDesigns θ s Λ)),
     Set.indicator_of_notMem]

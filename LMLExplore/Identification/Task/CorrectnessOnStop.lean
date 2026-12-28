@@ -5,8 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.Correctness.OnStop
-public import LMLExplore.Identification.Task.Basic
+public import LMLExplore.Identification.Task.SeededCorrectness
 
 /-!
 # Identification algorithms that are `δ`-correct on a task when they stop
@@ -17,7 +16,8 @@ outputs an answer that is not correct for `θ` [EVR26, Notes 49 and 55]; nothing
 does not stop. This is the general `LMLExplore.Identification.IsDeltaCorrectOnStop` for the
 family of environments indexed by the admissible models and the badness predicate "the answer is
 not correct", as `IdentTask.IsDeltaCorrect` and `IdentTask.IsDeltaPAC` are for the other
-guarantees.
+guarantees. It is the case of seeds in `Unit` of the `δ`-correctness of the algorithms with seeds,
+`IdentTask.IsSeededDeltaCorrectOnStop`.
 
 So `δ`-PAC implies `δ`-correct, which implies LML's PAC property at level `δ` when the sets of
 correct answers are measurable, which implies `δ`-correct when it stops; and an algorithm
@@ -35,6 +35,10 @@ two facts on which the lower bounds on the sample complexity rest.
 
 * `IdentTask.isDeltaCorrectOnStop_iff`: the property on the laws of the runs, quantified over the
   admissible models.
+* `IdentTask.isSeededDeltaCorrectOnStop_unit_iff`: with seeds in `Unit`, the `δ`-correctness of the
+  algorithms with seeds is that of the algorithms without seeds.
+* `IdentTask.IsDeltaCorrectOnStop.comapObs`: an algorithm without seeds that is `δ`-correct when it
+  stops is, as an algorithm with seeds of any law that ignores them, `δ`-correct when it stops.
 * `IdentTask.IsDeltaCorrect.isDeltaCorrectOnStop`, `IdentTask.IsDeltaPAC.isDeltaCorrectOnStop`,
   `IdentTask.isDeltaCorrectOnStop_of_isPAC`: a `δ`-correct or `δ`-PAC algorithm, or one PAC at
   level `δ` on the admissible models, is `δ`-correct when it stops.
@@ -60,7 +64,8 @@ two facts on which the lower bounds on the sample complexity rest.
 
 The definition is adapted from `EValuesResearch/Results/DesignExperts.lean` (commit `cb8238f`) in
 the paper project `RemyDegenne/evalues_research`, rewritten on the API of
-`IdentTask.IsDeltaCorrect`.
+`IdentTask.IsDeltaCorrect`. The properties that hold for the algorithms with seeds are deduced from
+theirs by `IdentTask.isSeededDeltaCorrectOnStop_unit_iff`, with the seeds of law `Measure.dirac ()`.
 
 ## References
 
@@ -81,6 +86,8 @@ variable {α Θ Θ' ℐ 𝓨 : Type*} {mα : MeasurableSpace α} {m𝓨 : Measur
   {mℐ : MeasurableSpace ℐ} {task : IdentTask α Θ ℐ 𝓨} {A : IdentAlg Unit α 𝓨 ℐ} {δ δ' : ℝ}
   {θ : Θ} {i : ℐ}
 
+/-! ### Definition and comparison with the algorithms with seeds -/
+
 variable (task) in
 /-- An identification algorithm is *`δ`-correct when it stops* on a task
 [DS26, Definition 2.13] if on every admissible model `θ`, with probability at most `δ`, it stops
@@ -98,45 +105,60 @@ lemma isDeltaCorrectOnStop_iff_isDeltaCorrectOnStop : task.IsDeltaCorrectOnStop 
     Identification.IsDeltaCorrectOnStop A (fun θ : task.M ↦ Environment.bandit (task.ν θ))
       (fun θ i ↦ i ∉ task.correct θ) δ := Iff.rfl
 
+/-- With seeds in `Unit`, an algorithm is `δ`-correct when it stops if and only if it is as an
+algorithm without seeds. -/
+lemma isSeededDeltaCorrectOnStop_unit_iff {π : Measure Unit} [IsProbabilityMeasure π]
+    {A : IdentAlg Unit α 𝓨 ℐ} :
+    task.IsSeededDeltaCorrectOnStop π A δ ↔ task.IsDeltaCorrectOnStop A δ := by
+  simp only [isSeededDeltaCorrectOnStop_iff_isDeltaCorrectOnStop,
+    isDeltaCorrectOnStop_iff_isDeltaCorrectOnStop, Environment.seededBandit_unit]
+
 /-- The defining property of an algorithm `δ`-correct when it stops on a task: on every
 admissible model `θ`, the joint law of the stopped history and the output gives mass at most `δ`
 to the event "the algorithm stops and its answer is not correct for `θ`". -/
 lemma isDeltaCorrectOnStop_iff : task.IsDeltaCorrectOnStop A δ ↔
     ∀ θ ∈ task.M, (histOutputMeasure A (Environment.bandit (task.ν θ))).real
-      {p | p.1 ∈ A.stopSet ∧ p.2 ∉ task.correct θ} ≤ δ :=
-  Identification.isDeltaCorrectOnStop_iff.trans
-    ⟨fun h θ hθ ↦ h ⟨θ, hθ⟩, fun h θ ↦ h θ θ.property⟩
+      {p | p.1 ∈ A.stopSet ∧ p.2 ∉ task.correct θ} ≤ δ := by
+  rw [← isSeededDeltaCorrectOnStop_unit_iff (π := .dirac ()), isSeededDeltaCorrectOnStop_iff]
+  simp only [Environment.seededBandit_unit]
+
+/-- **Algorithms without seeds.** An algorithm without seeds that is `δ`-correct when it stops is,
+as an algorithm with seeds of law `π` that ignores them, `δ`-correct when it stops. -/
+theorem IsDeltaCorrectOnStop.comapObs {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢} (π : Measure 𝓢)
+    [IsProbabilityMeasure π] (h : task.IsDeltaCorrectOnStop A δ) :
+    task.IsSeededDeltaCorrectOnStop π (A.comapObs fun _ ↦ ()) δ :=
+  isSeededDeltaCorrectOnStop_iff_isDeltaCorrectOnStop.2 <|
+    (isDeltaCorrectOnStop_iff_isDeltaCorrectOnStop.1 h).comap fun θ ↦
+      map_histOutputMeasure_comapObs_seededBandit π (task.ν θ) A
 
 /-! ### Monotonicity, restriction and pullback -/
 
 /-- The `δ`-correctness when stopping on a task is monotone in the level. -/
 lemma IsDeltaCorrectOnStop.mono (h : task.IsDeltaCorrectOnStop A δ) (hδ : δ ≤ δ') :
     task.IsDeltaCorrectOnStop A δ' :=
-  Identification.IsDeltaCorrectOnStop.mono h hδ
+  isSeededDeltaCorrectOnStop_unit_iff.1 <|
+    ((isSeededDeltaCorrectOnStop_unit_iff (π := .dirac ())).2 h).mono hδ
 
 /-- An algorithm `δ`-correct when it stops on a task is `δ`-correct when it stops on every
 restriction of it. -/
 lemma IsDeltaCorrectOnStop.restrict (h : task.IsDeltaCorrectOnStop A δ) (S : Set Θ) :
     (task.restrict S).IsDeltaCorrectOnStop A δ :=
-  isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ by
-    rw [M_restrict] at hθ
-    simpa only [ν_restrict, correct_restrict] using isDeltaCorrectOnStop_iff.1 h θ hθ.1
+  isSeededDeltaCorrectOnStop_unit_iff.1 <|
+    ((isSeededDeltaCorrectOnStop_unit_iff (π := .dirac ())).2 h).restrict S
 
 /-- An algorithm `δ`-correct when it stops on a task is `δ`-correct when it stops on its pullback
 along every map of models. -/
 lemma IsDeltaCorrectOnStop.comap (h : task.IsDeltaCorrectOnStop A δ) (f : Θ' → Θ) :
     (task.comap f).IsDeltaCorrectOnStop A δ :=
-  isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ by
-    rw [M_comap] at hθ
-    simpa only [ν_comap, correct_comap] using isDeltaCorrectOnStop_iff.1 h (f θ) hθ
+  isSeededDeltaCorrectOnStop_unit_iff.1 <|
+    ((isSeededDeltaCorrectOnStop_unit_iff (π := .dirac ())).2 h).comap f
 
 /-- If every admissible model of `task` is the image of a model under `f`, an algorithm is
 `δ`-correct when it stops on the pullback along `f` iff it is on `task`. -/
 lemma isDeltaCorrectOnStop_comap_iff {f : Θ' → Θ} (hf : task.M ⊆ Set.range f) :
     (task.comap f).IsDeltaCorrectOnStop A δ ↔ task.IsDeltaCorrectOnStop A δ := by
-  refine ⟨fun h ↦ isDeltaCorrectOnStop_iff.2 fun θ hθ ↦ ?_, fun h ↦ h.comap f⟩
-  obtain ⟨θ', rfl⟩ := hf hθ
-  simpa only [ν_comap, correct_comap] using isDeltaCorrectOnStop_iff.1 h θ' (by rwa [M_comap])
+  simpa only [isSeededDeltaCorrectOnStop_unit_iff] using
+    isSeededDeltaCorrectOnStop_comap_iff (π := .dirac ()) (A := A) (δ := δ) hf
 
 /-! ### Comparison with the other guarantees -/
 
@@ -190,9 +212,9 @@ answers `i` with probability at most `δ`. -/
 lemma IsDeltaCorrectOnStop.measureReal_histOutputMeasure_le (h : task.IsDeltaCorrectOnStop A δ)
     (hθ : θ ∈ task.alt i) :
     (histOutputMeasure A (Environment.bandit (task.ν θ))).real {p | p.1 ∈ A.stopSet ∧ p.2 = i}
-      ≤ δ :=
-  (isDeltaCorrectOnStop_iff.1 h θ (task.mem_alt_iff.1 hθ).1).trans' <|
-    measureReal_mono fun p hp ↦ ⟨hp.1, hp.2 ▸ (task.mem_alt_iff.1 hθ).2⟩
+      ≤ δ := by
+  simpa only [Environment.seededBandit_unit] using
+    ((isSeededDeltaCorrectOnStop_unit_iff (π := .dirac ())).2 h).measureReal_histOutputMeasure_le hθ
 
 /-- On every alternative to the answer `i`, the probability `A.output x {i}` that an algorithm
 `δ`-correct when it stops answers `i` after the stopped history `x`, set to `0` outside the

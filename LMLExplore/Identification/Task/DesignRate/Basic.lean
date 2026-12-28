@@ -37,8 +37,8 @@ against the alternatives to `i`, and `D_max(θ) = ⨆ i, D*_i(θ)` is the larges
 * `LMLExplore.Identification.IdentTask.iSup_weightedKLInf_eq_answerValue`: the entropy constant
   `⨆ w ∈ Δ, Ψ_w` at the laws of the arms at `θ`, against the laws of the arms at the alternatives
   to `i`, is the value `D(θ, ¬i)` of the pure exploration game.
-* `LMLExplore.Identification.IdentTask.designRate_le_answerValue`: the rate of the designs against
-  the alternatives to `i` is at most the value `D(θ, ¬i)` of the pure exploration game.
+* `LMLExplore.Identification.IdentTask.answerRate_le_answerValue`: the rate `D*_i(θ)` of the designs
+  against the alternatives to `i` is at most the value `D(θ, ¬i)` of the pure exploration game.
 * `LMLExplore.Identification.IdentTask.designRate_le_inv_charTime`: for a correct answer `i` of
   `θ`, the rate of the designs against the alternatives to `i` is at most `1 / T*(θ)`.
 * `LMLExplore.Identification.IdentTask.maxRate_eq_iSup_correct`,
@@ -46,6 +46,11 @@ against the alternatives to `i`, and `D_max(θ) = ⨆ i, D*_i(θ)` is the larges
   correct answers contribute to the largest rate, which is `D*` if there is a single one.
 * `LMLExplore.Identification.IdentTask.maxRate_le_gameValue`: at an admissible model,
   `D_max(θ) ≤ D(θ) = 1 / T*(θ)`.
+* `LMLExplore.Identification.IdentTask.answerRate_le_answerRate_comap`,
+  `LMLExplore.Identification.IdentTask.maxRate_le_maxRate_comap`: the rates of a pullback
+  `task.comap f` are at least those of the task at the image, with equality if the range of `f`
+  contains the alternatives (`IdentTask.answerRate_comap_of_alt_subset_range`,
+  `IdentTask.maxRate_comap_of_alt_subset_range`).
 
 ## Implementation notes
 
@@ -85,8 +90,8 @@ noncomputable def answerRate (θ : Θ) (i : ℐ) : EReal :=
   designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)
 
 /-- The largest rate `D_max(θ) = ⨆ i, D*_i(θ)` of an answer at the model `θ`
-[EVR26, Note 59, Section 1]. At an admissible model that has a correct answer, it is the largest
-rate of a correct answer (`maxRate_eq_iSup_correct`). -/
+[EVR26, Note 59, Section 1]. At an admissible model that has a correct answer, it is the
+supremum of the rates of the correct answers (`maxRate_eq_iSup_correct`). -/
 noncomputable def maxRate (θ : Θ) : EReal := ⨆ i, task.answerRate θ i
 
 lemma answerRate_def (θ : Θ) (i : ℐ) : task.answerRate θ i =
@@ -126,6 +131,36 @@ lemma maxRate_le_maxRate_restrict (S : Set Θ) (θ : Θ) :
     task.maxRate θ ≤ (task.restrict S).maxRate θ :=
   iSup_mono fun i ↦ task.answerRate_le_answerRate_restrict S θ i
 
+section Comap
+
+variable {Θ' : Type*} {f : Θ' → Θ}
+
+/-- The alternatives of a pullback are mapped into the alternatives of the task, so the rate of an
+answer at `θ` is at least its rate in the task at `f θ`. -/
+lemma answerRate_le_answerRate_comap (θ : Θ') (i : ℐ) :
+    task.answerRate (f θ) i ≤ (task.comap f).answerRate θ i := by
+  simp only [answerRate_def, alt_comap, ν_comap]
+  exact designRate_anti (Set.image_subset_iff.2 fun θ' hθ' ↦ ⟨f θ', hθ', rfl⟩)
+
+/-- If every alternative to `i` is the image of a model under `f`, the rate of `i` in the pullback
+is its rate in the task at the image. -/
+lemma answerRate_comap_of_alt_subset_range (h : task.alt i ⊆ Set.range f) (θ : Θ') :
+    (task.comap f).answerRate θ i = task.answerRate (f θ) i := by
+  simp only [answerRate_def, alt_comap, ν_comap]
+  rw [← Set.image_image (fun θ' a ↦ task.ν θ' a) f, Set.image_preimage_eq_of_subset h]
+
+/-- The largest rate in a pullback is at least the largest rate in the task at the image. -/
+lemma maxRate_le_maxRate_comap (θ : Θ') : task.maxRate (f θ) ≤ (task.comap f).maxRate θ :=
+  iSup_mono fun i ↦ task.answerRate_le_answerRate_comap θ i
+
+/-- If every alternative to an answer is the image of a model under `f`, the largest rate in the
+pullback is the largest rate in the task at the image. -/
+lemma maxRate_comap_of_alt_subset_range (h : ∀ i, task.alt i ⊆ Set.range f) (θ : Θ') :
+    (task.comap f).maxRate θ = task.maxRate (f θ) :=
+  iSup_congr fun i ↦ task.answerRate_comap_of_alt_subset_range (h i) θ
+
+end Comap
+
 /-! ### Comparison with the pure exploration game -/
 
 /-- At the laws of the arms at the model `θ`, against the laws of the arms at the alternatives to
@@ -145,14 +180,13 @@ theorem iSup_weightedKLInf_eq_answerValue (θ : Θ) (i : ℐ) :
       ((fun θ' a ↦ task.ν θ' a) '' task.alt i) (fun a ↦ (w a).toNNReal) = task.answerValue θ i := by
   simp_rw [weightedKLInf_toNNReal_eq_altCost, answerValue_def]
 
-/-- **The rate of the designs is at most the value of the game.** At the model `θ`, the rate of
-the designs against the laws of the arms at the alternatives to the answer `i` is at most the
-value `D(θ, ¬i) = sup_w inf_{λ ∈ ¬i} ∑ a, w a KL(ν_a(θ), ν_a(λ))` of the pure exploration game.
--/
-theorem designRate_le_answerValue (θ : Θ) (i : ℐ) :
-    designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) ≤
-      (task.answerValue θ i : EReal) := by
-  rw [← task.iSup_weightedKLInf_eq_answerValue θ i]
+/-- **The rate of the designs is at most the value of the game.** At the model `θ`, the rate
+`D*_i(θ)` of the designs against the laws of the arms at the alternatives to the answer `i` is at
+most the value `D(θ, ¬i) = sup_w inf_{λ ∈ ¬i} ∑ a, w a KL(ν_a(θ), ν_a(λ))` of the pure exploration
+game. -/
+theorem answerRate_le_answerValue (θ : Θ) (i : ℐ) :
+    task.answerRate θ i ≤ (task.answerValue θ i : EReal) := by
+  rw [answerRate_def, ← task.iSup_weightedKLInf_eq_answerValue θ i]
   exact designRate_le_iSup_weightedKLInf (task.isProbabilityMeasure_of_mem_image _)
 
 /-- **The rate of the designs is at most the inverse of the characteristic time.** For a correct
@@ -161,23 +195,17 @@ alternatives to `i` is at most `1 / T*(θ)`. -/
 theorem designRate_le_inv_charTime (hi : i ∈ task.correct θ) :
     designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i) ≤
       ((task.charTime θ)⁻¹ : ℝ≥0∞) := by
-  rw [charTime_def, inv_inv]
-  exact (task.designRate_le_answerValue θ i).trans
+  rw [charTime_def, inv_inv, ← answerRate_def]
+  exact (task.answerRate_le_answerValue θ i).trans
     (EReal.coe_ennreal_le_coe_ennreal_iff.2 (task.answerValue_le_gameValue hi))
-
-/-- The rate `D*_i(θ)` of the answer `i` is at most the value `D(θ, ¬i)` of the pure exploration
-game. -/
-lemma answerRate_le_answerValue (θ : Θ) (i : ℐ) :
-    task.answerRate θ i ≤ (task.answerValue θ i : EReal) :=
-  task.designRate_le_answerValue θ i
 
 /-- The rate of an answer vanishes at its alternatives. -/
 lemma answerRate_eq_zero_of_mem_alt (hθ : θ ∈ task.alt i) : task.answerRate θ i = 0 :=
   ((task.answerRate_le_answerValue θ i).trans_eq
     (by simp [task.answerValue_eq_zero_of_mem_alt hθ])).antisymm (task.answerRate_nonneg θ i)
 
-/-- **The largest rate is that of a correct answer.** At an admissible model that has a correct
-answer, the answers that are not correct do not contribute to `D_max(θ)`: their rate is `0`. -/
+/-- **Only the correct answers contribute to the largest rate.** At an admissible model that has a
+correct answer, `D_max(θ)` is the supremum of the rates of the correct answers. -/
 theorem maxRate_eq_iSup_correct (hθ : θ ∈ task.M) (h : (task.correct θ).Nonempty) :
     task.maxRate θ = ⨆ i ∈ task.correct θ, task.answerRate θ i := by
   refine le_antisymm (task.maxRate_le_iff.2 fun i ↦ ?_)

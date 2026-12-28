@@ -118,7 +118,7 @@ expectation holds at every stopping rule that stops almost surely, a fixed budge
 case `E_θ[τ] = T`; it is the Wald inequality with a design
 (`Learning.IsAlgEnvSeq.eintegral_log_le_designRate_mul_lintegral`) for the alternatives to `i`,
 with the rate of the designs at most the value of the game
-(`LMLExplore.Identification.IdentTask.designRate_le_answerValue`). The models of [EVR26, Note 39]
+(`LMLExplore.Identification.IdentTask.answerRate_le_answerValue`). The models of [EVR26, Note 39]
 have a single correct answer; here a model may have several, and validity concerns the answers
 that are not correct.
 
@@ -253,8 +253,9 @@ theorem IsAltEProcess.eintegral_log_le_answerValue_mul (hE : task.IsAltEProcess 
     (f := fun x ↦ ENNReal.log (E x)) (ENNReal.measurable_log.comp hE.measurable).aemeasurable,
     Set.image_image] at h
   rw [expectedStoppingTime_def, IdentAlg.stoppingTime_def]
-  exact h.trans (mul_le_mul_of_nonneg_right (task.designRate_le_answerValue θ i)
-    (EReal.coe_ennreal_nonneg _))
+  have hD := task.answerRate_le_answerValue θ i
+  rw [answerRate_def] at hD
+  exact h.trans (mul_le_mul_of_nonneg_right hD (EReal.coe_ennreal_nonneg _))
 
 /-- For an e-process `E` for the alternatives to `i`, `E_θ[log (1 + E)] ≤ D(θ, ¬i) E_θ[τ] + log 2`,
 from the converse in expectation for the e-process `(1 + E) / 2`. -/
