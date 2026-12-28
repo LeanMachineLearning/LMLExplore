@@ -319,13 +319,10 @@ lemma mixtureBetWealth_empiricalMean_le (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1)
 `[0, 1]` and a finite mixing measure carried by `[-1, 1]`. -/
 lemma convexOn_mixtureBetWealth (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1) (hx : ∀ i < n, x i ∈ Icc 0 1) :
     ConvexOn ℝ (Icc 0 1) (mixtureBetWealth π x n) := by
-  have hint := integrable_constBetWealth hπ x n
-  refine ⟨convex_Icc 0 1, fun a ha b hb u v hu hv huv ↦ ?_⟩
-  simp only [mixtureBetWealth_def, smul_eq_mul]
-  rw [← integral_const_mul, ← integral_const_mul,
-    ← integral_add ((hint a).const_mul u) ((hint b).const_mul v)]
-  refine integral_mono_ae (hint _) (((hint a).const_mul u).add ((hint b).const_mul v)) ?_
-  filter_upwards [hπ] with l hl using (convexOn_constBetWealth hx hl).2 ha hb hu hv huv
+  simp only [funext (mixtureBetWealth_def π x n)]
+  exact integral_convexOn_of_integrand_ae (convex_Icc 0 1)
+    (hπ.mono fun l hl ↦ convexOn_constBetWealth hx hl)
+    fun θ _ ↦ integrable_constBetWealth hπ x n θ
 
 end Mixture
 

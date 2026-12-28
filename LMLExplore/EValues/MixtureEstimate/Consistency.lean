@@ -50,8 +50,10 @@ the wealth of the bet `l` against `θ` grows at the rate
 that it charges `(0, c]`, and that at `θ = q` the bet `c` has a larger rate than the bet `-a`. The
 wealth against the means close to `q` is then mostly due to the positive bets, so that it is smaller
 against `θ₁` than against `θ₀`, for some `q < θ₀ < θ₁`. The wealth is a convex function of the mean,
-so its minimizers are larger than `θ₀`. If `π` does not charge both sides of `0`, there are such `a`
-and `c` for `q = 1 / 4`, or for `q = 3 / 4` after the exchange of the two sides.
+so its minimizers are larger than `θ₀`. If `π` does not charge both sides of `0` and is not carried
+by `{0}`, there are such `a` and `c` for `q = 1 / 4`, or for `q = 3 / 4` after the exchange of the
+two sides. If `π` is carried by `{0}`, the wealth is constant and every point of `[0, 1]` is a
+mixture estimate, so the estimates need not converge to the mean.
 
 Adapted from `EValuesResearch/Results/MixtureMeanEstimator/Consistency.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
