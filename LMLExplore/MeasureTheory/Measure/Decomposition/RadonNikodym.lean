@@ -234,8 +234,8 @@ theorem rnDeriv_add_right_of_mutuallySingular_left {ν' : Measure α} [SFinite �
   rw [hx, Set.indicator_of_mem hxs]
 
 /-- **Change of measure where the density is bounded.** If `μ ≪ ν` and `μ` has a Lebesgue
-decomposition with respect to `ν` (always, for an s-finite `μ`), the restriction of `μ` to the set
-where its density with respect to `ν` is at most `c` is at most `c • ν`. -/
+decomposition with respect to `ν` (always, for an s-finite `μ` and a σ-finite `ν`), the restriction
+of `μ` to the set where its density with respect to `ν` is at most `c` is at most `c • ν`. -/
 theorem restrict_setOf_rnDeriv_le_le_smul [μ.HaveLebesgueDecomposition ν] (hμν : μ ≪ ν)
     (c : ℝ≥0∞) : μ.restrict {x | μ.rnDeriv ν x ≤ c} ≤ c • ν := by
   have hs : MeasurableSet {x | μ.rnDeriv ν x ≤ c} :=
