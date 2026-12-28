@@ -6,22 +6,22 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.LikelihoodRatio
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
-import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 
 /-!
 # The relative entropy `klIntegral` on a countable space
 
-On a countable space with measurable singletons, Statlib's divergence `klIntegral μ ν` of finite
-measures is the mean under `μ` of `log (μ {x} / ν {x})`, with the value `⊤` when `μ` charges a point
-of mass zero under `ν`.
+On a countable space, Statlib's divergence `klIntegral μ ν` of finite measures is the mean under `μ`
+of `log (μ {x} / ν {x})`, with the value `⊤` when `μ` charges a point of mass zero under `ν`.
 
-It is lower semicontinuous for the convergence of the masses of the points, in the following sense.
-Along a filter, let the masses of the points under `νs i` tend to those under `ν`, where the
-measures `νs i` have bounded masses, and let the masses of the points under `μs i` tend to those
-under `μ`, together with the total masses. Then `klIntegral μ ν ≤ liminf klIntegral (μs i) (νs i)`.
+If the singletons are measurable, it is lower semicontinuous for the convergence of the masses of
+the points, in the following sense. Along a filter, let the masses of the points under `νs i` tend
+to those under `ν`, where the measures `νs i` have bounded masses, and let the masses of the points
+under `μs i` tend to those under `μ`, together with the total masses. Then
+`klIntegral μ ν ≤ liminf klIntegral (μs i) (νs i)`.
 The limit `ν` can have a smaller mass than the measures `νs i`: mass can escape to infinity. So the
 statement does not follow from the lower semicontinuity for the convergence of the measures of all
 the measurable sets (`ProbabilityTheory.klIntegral_le_liminf_of_tendsto_measure`).
@@ -29,7 +29,7 @@ the measurable sets (`ProbabilityTheory.klIntegral_le_liminf_of_tendsto_measure`
 ## Main statements
 
 * `ProbabilityTheory.klIntegral_eq_eintegral_log_measure_singleton_div`: for finite measures on a
-  countable space with measurable singletons, `klIntegral μ ν = ∫ᵉ x, log (μ {x} / ν {x}) ∂μ`.
+  countable space, `klIntegral μ ν = ∫ᵉ x, log (μ {x} / ν {x}) ∂μ`.
 * `ProbabilityTheory.klIntegral_le_liminf_of_tendsto_measure_singleton`: the lower semicontinuity
   for the convergence of the masses of the points, on a countable space with measurable singletons.
 
@@ -55,34 +55,15 @@ namespace ProbabilityTheory
 variable {α : Type*} {mα : MeasurableSpace α} [Countable α] [MeasurableSingletonClass α]
   {μ ν : Measure α} [IsFiniteMeasure μ]
 
-/-- On a countable space with measurable singletons, `klIntegral μ ν` is the expected logarithm
-under `μ` of the ratio `μ {x} / ν {x}` of the masses of the points, for all finite measures `μ` and
-`ν`: both sides are `⊤` when `μ` charges a point of mass zero under `ν`. -/
+omit [MeasurableSingletonClass α] in
+/-- On a countable space, `klIntegral μ ν` is the expected logarithm under `μ` of the ratio
+`μ {x} / ν {x}` of the masses of the points, for all finite measures `μ` and `ν`: both sides are
+`⊤` when `μ` charges a point of mass zero under `ν`. -/
 theorem klIntegral_eq_eintegral_log_measure_singleton_div [IsFiniteMeasure ν] :
     klIntegral μ ν = ∫ᵉ x, ENNReal.log (μ {x} / ν {x}) ∂μ := by
-  -- the formula for a measure `ρ` that dominates `μ`
-  have h {ρ : Measure α} [IsFiniteMeasure ρ] (hρ : μ ≪ ρ) :
-      klIntegral μ ρ = ∫ᵉ x, ENNReal.log (μ {x} / ρ {x}) ∂μ := by
-    rw [klIntegral_eq_eintegral_log_rnDeriv hρ]
-    refine eintegral_congr_ae (ae_iff_of_countable.2 fun x hx ↦ ?_)
-    rw [Measure.rnDeriv_eq_measure_singleton_div (fun h0 ↦ hx (hρ h0)) (measure_ne_top ρ _)]
-  by_cases hac : μ ≪ ν
-  · exact h hac
-  rw [klIntegral_of_not_ac hac, eq_comm]
-  by_contra h_ne
-  -- the integral is not `⊥`, by comparison with the measure `μ + ν`
-  have h_bot : ∫ᵉ x, ENNReal.log (μ {x} / ν {x}) ∂μ ≠ ⊥ := by
-    refine ne_bot_of_le_ne_bot (klIntegral_ne_bot μ (μ + ν)) ?_
-    rw [h (Measure.AbsolutelyContinuous.rfl.add_right ν)]
-    refine eintegral_mono fun x ↦ ENNReal.log_le_log (ENNReal.div_le_div_left ?_ _)
-    rw [add_apply]
-    exact le_add_self
-  -- a point of mass zero under `ν` and positive under `μ` makes it infinite
-  refine hac fun s hs ↦ (measure_null_iff_singleton s.to_countable).2 fun x hx ↦ ?_
-  by_contra hμx
-  refine ae_iff_of_countable.1 (ae_ne_top_of_eintegral_ne_top
-    (measurable_of_countable _).aemeasurable (eintegrable_of_eintegral_ne_bot h_bot) h_ne) x hμx ?_
-  rw [measure_mono_null (singleton_subset_iff.2 hx) hs, ENNReal.div_zero hμx, ENNReal.log_top]
+  rw [klIntegral_eq_eintegral_log_likelihoodRatio]
+  refine eintegral_congr_ae (ae_iff_of_countable.2 fun x hx ↦ ?_)
+  rw [likelihoodRatio_eq_div_of_measure_singleton_ne_zero (by simp [hx])]
 
 omit [Countable α] in
 /-- The integral of a function that is constant off a finite set `F`, in terms of the masses of the
