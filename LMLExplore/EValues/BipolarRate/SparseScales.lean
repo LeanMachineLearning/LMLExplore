@@ -287,7 +287,7 @@ private lemma measureReal_forall_block_le_le_pow (Q : Measure 𝓧) [IsProbabili
     rw [(measurePreserving_initSeg (fun _ ↦ Q) (m k)).measure_preimage
       (hB k hk).nullMeasurableSet, ENNReal.ofReal_sub _ hp0, ENNReal.ofReal_one]
     have h := (add_le_add_left (hQ k hk) _).trans (lintegral_add_meas_le_le_of_le_one
-      (hφ k hk).aemeasurable (.of_forall (hφ1 k hk)) (ENNReal.ofReal t))
+      (.of_forall (hφ1 k hk)) (ENNReal.ofReal t))
     rw [measure_univ, mul_one, add_right_comm,
       ENNReal.add_le_add_iff_right ENNReal.ofReal_ne_top] at h
     exact ENNReal.le_sub_of_add_le_left ENNReal.ofReal_ne_top h

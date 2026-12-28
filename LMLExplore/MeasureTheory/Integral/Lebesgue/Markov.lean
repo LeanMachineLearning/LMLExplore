@@ -32,8 +32,8 @@ finite integral is almost everywhere finite in that power, hence almost everywhe
   at most `c η`.
 * `MeasureTheory.measure_natCast_le_le_of_mul_lintegral_le`: if `d ∫⁻ U ≤ C` and `C ≤ d K ε`
   with `0 < d`, then `U` is at least `K` with probability at most `ε`.
-* `MeasureTheory.lintegral_add_meas_le_le_of_le_one`: if `f` is almost everywhere measurable and at
-  most `1`, then `∫⁻ f ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P univ`.
+* `MeasureTheory.lintegral_add_meas_le_le_of_le_one`: if `f ≤ 1` almost everywhere, then
+  `∫⁻ f ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P univ`.
 * `MeasureTheory.tendsto_measure_le_norm_of_tendsto_lintegral_enorm`: convergence in mean to `0`
   implies convergence in probability to `0`, for functions on spaces that change along a filter.
 * `MeasureTheory.ae_ne_zero_of_lintegral_rpow_ne_top`: for `p < 0`, a function `f` with
@@ -98,17 +98,12 @@ lemma measure_natCast_le_le_of_mul_lintegral_le {U : Ω → ℝ≥0∞} (hU : AE
 /-- **Markov's inequality for `1 - f`.** If `f ≤ 1` almost everywhere, then
 `∫⁻ f ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P univ` for every level `t`: a function with values in
 `[0, 1]` and a large integral is seldom at most `t`. -/
-lemma lintegral_add_meas_le_le_of_le_one {f : Ω → ℝ≥0∞} (hf : AEMeasurable f P)
-    (hf1 : ∀ᵐ ω ∂P, f ω ≤ 1) (t : ℝ≥0∞) :
+lemma lintegral_add_meas_le_le_of_le_one {f : Ω → ℝ≥0∞} (hf : ∀ᵐ ω ∂P, f ω ≤ 1) (t : ℝ≥0∞) :
     ∫⁻ ω, f ω ∂P + P {ω | f ω ≤ t} ≤ (1 + t) * P Set.univ := by
-  rw [← lintegral_indicator_one₀ (nullMeasurableSet_le hf aemeasurable_const),
-    ← lintegral_add_left' hf, ← lintegral_const]
-  refine lintegral_mono_ae (hf1.mono fun ω hω ↦ ?_)
-  by_cases h : f ω ≤ t
-  · rw [Set.indicator_of_mem (s := {ω | f ω ≤ t}) h, Pi.one_apply, add_comm]
-    exact add_le_add le_rfl h
-  · rw [Set.indicator_of_notMem (s := {ω | f ω ≤ t}) h, add_zero]
-    exact hω.trans le_self_add
+  have h := lintegral_add_mul_meas_add_le_le_lintegral
+    (hf.mono fun ω hω ↦ hω.trans (le_self_add (b := t))) aemeasurable_const 1
+  simpa only [one_mul, lintegral_const, add_comm 1 t,
+    ENNReal.add_le_add_iff_right ENNReal.one_ne_top] using h
 
 /-- **Convergence in mean implies convergence in probability**, for functions `f i` defined on
 spaces that may depend on `i`, such as a triangular array: if `∫⁻ ‖f i‖ₑ` tends to `0`, the measure
