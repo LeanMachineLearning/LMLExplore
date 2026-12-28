@@ -501,7 +501,7 @@ theorem isEVar_finsetProd {ι : Type*} {E : ι → Ω → ℝ≥0∞} (s : Finse
   refine ⟨Finset.measurable_fun_prod s fun i hi ↦ (hE i hi).measurable, fun P hP ↦ ?_⟩
   have := (hind P hP).isProbabilityMeasure
   rw [lintegral_prod_eq_prod_lintegral_of_indepFun' s (hind P hP)
-    fun i hi ↦ (hE i hi).measurable]
+    fun i hi ↦ (hE i hi).measurable.aemeasurable]
   exact Finset.prod_le_one fun i hi ↦ (hE i hi).lintegral_le_one hP
 
 /-- A finite product `∏ i ∈ s, E i` of exact e-variables is an exact e-variable when the whole
@@ -514,7 +514,7 @@ theorem isExactEVar_finsetProd {ι : Type*} {E : ι → Ω → ℝ≥0∞} (s : 
     fun P hP ↦ ?_
   have := (hind P hP).isProbabilityMeasure
   rw [lintegral_prod_eq_prod_lintegral_of_indepFun' s (hind P hP)
-    fun i hi ↦ (hE i hi).measurable]
+    fun i hi ↦ (hE i hi).measurable.aemeasurable]
   exact Finset.prod_eq_one fun i hi ↦ (hE i hi).lintegral_eq_one hP
 
 end ProbabilityTheory

@@ -41,8 +41,8 @@ If `f ≥ 1` almost everywhere under a finite measure, the infimum over `s ≥ 0
   implies convergence in probability to `0`, for functions on spaces that change along a filter.
 * `MeasureTheory.ae_ne_zero_of_lintegral_rpow_ne_top`: for `p < 0`, a function `f` with
   `∫⁻ f ^ p < ∞` is almost everywhere nonzero.
-* `MeasureTheory.measure_le_le_rpow_mul_lintegral_rpow_neg`: the measure of `{f ≤ b}` is at most
-  `b ^ s * ∫⁻ f ^ (-s)` for `s ≥ 0`.
+* `MeasureTheory.measure_le_le_rpow_mul_lintegral_rpow_neg`: for `0 < b < ∞` and `s ≥ 0`, the
+  measure of `{f ≤ b}` is at most `b ^ s * ∫⁻ f ^ (-s)`.
 * `MeasureTheory.iInf_lintegral_rpow_neg_eq_measure_eq_one`: under a finite measure, if `f ≥ 1`
   almost everywhere, the infimum over `s ≥ 0` of the integrals of `f ^ (-s)` is the measure of
   `{f = 1}`.

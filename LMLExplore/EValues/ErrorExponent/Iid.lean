@@ -8,8 +8,7 @@ module
 public import LMLExplore.EValues.ErrorExponent.Basic
 public import Mathlib.Probability.HasLaw
 import LMLExplore.Analysis.Asymptotics.ExpGrowth
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
-import LMLExplore.Probability.Independence.CycleLemma
+import LMLExplore.Probability.IdentDistrib
 import LMLExplore.Probability.Independence.Integration
 import LMLExplore.Probability.LargeDeviations.PartialSums
 
@@ -26,14 +25,23 @@ on the sign of its mean, or on `Q {E = 0}`.
 
 The statements are about independent random variables `Y i` with the law of a function `E` under
 `Q`. The exponents need `E < ∞` almost everywhere, which holds for an e-variable if `Q` is
-absolutely continuous with respect to a law of the null.
+absolutely continuous with respect to the null, that is, if the events that are null for every law
+of the null are null for `Q`.
+
+At a fixed time `t ≠ 0`, for `0 < α ≤ 1`, the errors satisfy [EVR26, Note 65, (4.1)]
+
+  `P(W t ≤ 1) / t ≤ P(∀ n ≤ t, W n ≤ 1 / α) ≤ P(W t ≤ 1 / α)`
+  `P(W t ≤ 1 / α) ≤ ⨅ s ≥ 0, α ^ (-s) * (∫⁻ E ^ (-s) ∂Q) ^ t`.
+
+The inequality between the two errors is an inclusion of events. The first and the last bounds are
+general facts about products of independent variables, applied at the threshold `1 / α`:
+`ProbabilityTheory.iIndepFun.measure_prod_le_one_div_le_measure_forall`, from the cycle lemma, and
+`ProbabilityTheory.iIndepFun.measure_prod_le_le_iInf`, from Markov's inequality.
 
 ## Main statements
 
 * `ProbabilityTheory.iIndepFun.chernoffSteinExponent_prod`: the exponent of the product of the
   first `t` variables is `t * Λ(E)`.
-* `ProbabilityTheory.iIndepFun.measure_prod_le_one_div_le`,
-  `ProbabilityTheory.iIndepFun.measure_prod_le_inv_le_iInf`: the bounds at a fixed time.
 * `ProbabilityTheory.iIndepFun.tendsto_neg_log_measure_prod_le_inv_div`,
   `ProbabilityTheory.iIndepFun.tendsto_neg_log_measure_forall_prod_le_inv_div`: the two type II
   errors have the exponent `Λ(E)`.
@@ -83,32 +91,6 @@ theorem iIndepFun.chernoffSteinExponent_prod (hY : iIndepFun Y P)
   rw [← mul_neg, EReal.toENNReal_mul (by positivity), ← ENNReal.toEReal_natCast,
     EReal.toENNReal_coe]
 
-/-! ### Bounds at a fixed time -/
-
-/-- **The cycle lemma for the type II errors.** Let `Y i` be independent and identically
-distributed. For `α ≤ 1` and `t ≠ 0`, the probability that all the products up to the time `t` are
-at most `1 / α` is at least `P(∏ i < t, Y i ≤ 1) / t` [EVR26, Note 65, (4.1)]. -/
-theorem iIndepFun.measure_prod_le_one_div_le (hY : iIndepFun Y P)
-    (hident : ∀ i, IdentDistrib (Y i) (Y 0) P P) (hα : α ≤ 1) (ht : t ≠ 0) :
-    P {ω | ∏ i ∈ range t, Y i ω ≤ 1} / t ≤ P {ω | ∀ n ≤ t, ∏ i ∈ range n, Y i ω ≤ α⁻¹} := by
-  refine ENNReal.div_le_of_le_mul' ((hY.measure_prod_le_one_le_mul_measure_forall hident ht).trans
-    ?_)
-  gcongr
-  exact ENNReal.one_le_inv.2 hα
-
-/-- **Markov's inequality for the type II error.** Let `Y i` be independent with the law of `E`
-under `Q`. For `0 < α < ∞`, the probability that `∏ i < t, Y i` is at most `1 / α` is at most
-`⨅ s ≥ 0, α ^ (-s) * (∫⁻ E ^ (-s) ∂Q) ^ t` [EVR26, Note 65, (4.1)]. -/
-theorem iIndepFun.measure_prod_le_inv_le_iInf (hY : iIndepFun Y P)
-    (hident : ∀ i, IdentDistrib (Y i) E P Q) (hα0 : α ≠ 0) (hα : α ≠ ∞) (t : ℕ) :
-    P {ω | ∏ i ∈ range t, Y i ω ≤ α⁻¹} ≤
-      ⨅ s : ℝ≥0, α ^ (-(s : ℝ)) * (∫⁻ x, E x ^ (-(s : ℝ)) ∂Q) ^ t := by
-  refine le_iInf fun s ↦ ?_
-  have h := measure_le_le_rpow_mul_lintegral_rpow_neg
-    ((range t).aemeasurable_fun_prod fun i _ ↦ (hident i).aemeasurable_fst)
-    (ENNReal.inv_ne_zero.2 hα) (ENNReal.inv_ne_top.2 hα0) s.coe_nonneg
-  rwa [hY.lintegral_prod_rpow hident, card_range, ENNReal.inv_rpow, ← ENNReal.rpow_neg] at h
-
 /-! ### The exponents -/
 
 /-- The upper exponential growth of the type II error at a fixed time is at most `-Λ(E)`. -/
@@ -120,10 +102,11 @@ private lemma expGrowthSup_measure_prod_le_inv_le (hY : iIndepFun Y P)
   rw [← (hident 0).chernoffSteinExponent_eq, neg_coe_chernoffSteinExponent,
     ← ENNReal.logOrderIso_apply, OrderIso.map_iInf]
   refine le_iInf fun s ↦ ?_
-  have h0 : α ^ (-(s : ℝ)) ≠ 0 := by simp [ENNReal.rpow_eq_zero_iff, hα0, hα]
-  have htop : α ^ (-(s : ℝ)) ≠ ∞ := by simp [ENNReal.rpow_eq_top_iff, hα0, hα]
-  refine (expGrowthSup_monotone fun t ↦ (hY.measure_prod_le_inv_le_iInf
-    (fun i ↦ (hident i).trans (hident 0).symm) hα0 hα t).trans (iInf_le _ s)).trans ?_
+  have h0 : α⁻¹ ^ (s : ℝ) ≠ 0 := by simp [ENNReal.rpow_eq_zero_iff, hα0, hα]
+  have htop : α⁻¹ ^ (s : ℝ) ≠ ∞ := by simp [ENNReal.rpow_eq_top_iff, hα0, hα]
+  refine (expGrowthSup_monotone fun t ↦ ((hY.measure_prod_le_le_iInf
+    (fun i ↦ (hident i).trans (hident 0).symm) (ENNReal.inv_ne_zero.2 hα) (ENNReal.inv_ne_top.2 hα0)
+    (range t)).trans (iInf_le _ s)).trans_eq (by rw [card_range])).trans ?_
   exact (tendsto_log_div_iff_expGrowth.1
     ((tendsto_log_const_mul_div_iff h0 htop).2 (tendsto_log_pow_div _))).2
 
@@ -137,10 +120,8 @@ private lemma le_expGrowthInf_measure_forall_prod_le_inv (hY : iIndepFun Y P)
   have hα' : 1 ≤ α⁻¹ := ENNReal.one_le_inv.2 hα
   by_cases h0 : ∀ᵐ x ∂Q, E x ≠ 0
   · -- Chernoff's theorem for all the partial products
-    have hY0 : ∀ᵐ ω ∂P, Y 0 ω ≠ 0 := (hident 0).symm.ae_snd (p := fun x ↦ x ≠ 0)
-      (measurableSet_singleton 0).compl h0
-    have hYtop : ∀ᵐ ω ∂P, Y 0 ω ≠ ∞ := (hident 0).symm.ae_snd (p := fun x ↦ x ≠ ∞)
-      (measurableSet_singleton ∞).compl hE
+    have hY0 : ∀ᵐ ω ∂P, Y 0 ω ≠ 0 := ((hident 0).ae_ne_iff 0).2 h0
+    have hYtop : ∀ᵐ ω ∂P, Y 0 ω ≠ ∞ := ((hident 0).ae_ne_iff ∞).2 hE
     have h := (tendsto_log_div_iff_expGrowth.1 (hY.tendsto_log_measure_forall_prod_le_one_div
       (fun i ↦ (hident i).trans (hident 0).symm) hY0)).1
     rw [Measure.restrict_eq_self_of_ae_mem hYtop, ← neg_coe_chernoffSteinExponent,
@@ -148,8 +129,8 @@ private lemma le_expGrowthInf_measure_forall_prod_le_inv (hY : iIndepFun Y P)
     refine h.trans (expGrowthInf_monotone fun t ↦ measure_mono fun ω hω n hn ↦ ?_)
     exact (hω n hn).trans hα'
   · -- the first factor, and then every product, is `0` with positive probability
-    have hc : P {ω | Y 0 ω = 0} ≠ 0 := fun h ↦ h0 ((hident 0).ae_snd (p := fun x ↦ x ≠ 0)
-      (measurableSet_singleton 0).compl (measure_eq_zero_iff_ae_notMem.1 h))
+    have hc : P {ω | Y 0 ω = 0} ≠ 0 := fun h ↦
+      h0 (((hident 0).ae_ne_iff 0).1 (measure_eq_zero_iff_ae_notMem.1 h))
     refine (show -(chernoffSteinExponent E Q : EReal) ≤ 0 by
       simpa using EReal.coe_ennreal_nonneg _).trans ?_
     rw [← expGrowthInf_const hc (measure_ne_top _ _)]
@@ -198,33 +179,36 @@ theorem iIndepFun.tendsto_neg_log_measure_forall_prod_le_inv_div (hY : iIndepFun
 
 section EVariable
 
-variable {S : Set (Measure 𝓧)} {P₀ : Measure 𝓧} {X : ℕ → Ω → 𝓧}
+variable {S : Set (Measure 𝓧)} {X : ℕ → Ω → 𝓧}
 
 /-- **The type II error of an e-variable at a fixed time.** Let `E` be an e-variable for a set of
-measures `S`, and let `Q` be absolutely continuous with respect to a member of `S`. For independent
-observations `X i` of law `Q` and every level `0 < α ≤ 1`,
-`-(1 / t) log P(∏ i < t, E (X i) ≤ 1 / α)` tends to the Chernoff–Stein exponent of `E` under `Q`, in
-`[0, ∞]` [EVR26, Note 65, Theorem 4.1]. -/
-theorem IsEVar.tendsto_neg_log_measure_prod_le_inv_div (hE : IsEVar E S) (hP₀ : P₀ ∈ S)
-    (hQ : Q ≪ P₀) (hX : iIndepFun X P) (hlaw : ∀ i, HasLaw (X i) Q P) (hα0 : α ≠ 0) (hα : α ≤ 1) :
+measures `S`, and let `Q` be absolutely continuous with respect to `S`: every measurable set that is
+null for all the members of `S` is null for `Q`. For independent observations `X i` of law `Q` and
+every level `0 < α ≤ 1`, `-(1 / t) log P(∏ i < t, E (X i) ≤ 1 / α)` tends to the Chernoff–Stein
+exponent of `E` under `Q`, in `[0, ∞]` [EVR26, Note 65, Theorem 4.1]. -/
+theorem IsEVar.tendsto_neg_log_measure_prod_le_inv_div (hE : IsEVar E S)
+    (hQS : Q.AbsolutelyContinuousSet S) (hX : iIndepFun X P) (hlaw : ∀ i, HasLaw (X i) Q P)
+    (hα0 : α ≠ 0) (hα : α ≤ 1) :
     Tendsto (fun t : ℕ ↦ -(ENNReal.log (P {ω | ∏ i ∈ range t, E (X i ω) ≤ α⁻¹}) / t)) atTop
       (𝓝 (chernoffSteinExponent E Q)) :=
   (hX.comp (fun _ ↦ E) fun _ ↦ hE.measurable).tendsto_neg_log_measure_prod_le_inv_div
     (fun i ↦ ((hlaw i).identDistrib .id).comp hE.measurable)
-    ((hQ.absolutelyContinuousSet hP₀).ae_ne_top hE) hα0 hα
+    (hQS.ae_ne_top hE) hα0 hα
 
 /-- **The type II error of an e-variable for a test that may reject at every time.** Let `E` be an
-e-variable for a set of measures `S`, and let `Q` be absolutely continuous with respect to a member
-of `S`. For independent observations `X i` of law `Q` and every level `0 < α ≤ 1`,
+e-variable for a set of measures `S`, and let `Q` be absolutely continuous with respect to `S`:
+every measurable set that is null for all the members of `S` is null for `Q`. For independent
+observations `X i` of law `Q` and every level `0 < α ≤ 1`,
 `-(1 / t) log P(∀ n ≤ t, ∏ i < n, E (X i) ≤ 1 / α)` tends to the Chernoff–Stein exponent of `E`
 under `Q`, in `[0, ∞]` [EVR26, Note 65, Theorem 4.1]. -/
-theorem IsEVar.tendsto_neg_log_measure_forall_prod_le_inv_div (hE : IsEVar E S) (hP₀ : P₀ ∈ S)
-    (hQ : Q ≪ P₀) (hX : iIndepFun X P) (hlaw : ∀ i, HasLaw (X i) Q P) (hα0 : α ≠ 0) (hα : α ≤ 1) :
+theorem IsEVar.tendsto_neg_log_measure_forall_prod_le_inv_div (hE : IsEVar E S)
+    (hQS : Q.AbsolutelyContinuousSet S) (hX : iIndepFun X P) (hlaw : ∀ i, HasLaw (X i) Q P)
+    (hα0 : α ≠ 0) (hα : α ≤ 1) :
     Tendsto (fun t : ℕ ↦ -(ENNReal.log (P {ω | ∀ n ≤ t, ∏ i ∈ range n, E (X i ω) ≤ α⁻¹}) / t))
       atTop (𝓝 (chernoffSteinExponent E Q)) :=
   (hX.comp (fun _ ↦ E) fun _ ↦ hE.measurable).tendsto_neg_log_measure_forall_prod_le_inv_div
     (fun i ↦ ((hlaw i).identDistrib .id).comp hE.measurable)
-    ((hQ.absolutelyContinuousSet hP₀).ae_ne_top hE) hα0 hα
+    (hQS.ae_ne_top hE) hα0 hα
 
 end EVariable
 

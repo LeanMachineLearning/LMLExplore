@@ -16,6 +16,7 @@ import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.Order.Filter.CountableInter
 import LMLExplore.Probability.BorelCantelli
+import LMLExplore.Probability.IdentDistrib
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.MeasureTheory.Integral.Indicator
 import TauCeti.Probability.Independence.InfinitePi
@@ -263,8 +264,7 @@ private lemma ae_coe_le_liminf_log_prod_div (hindep : Pairwise fun i j ↦ Indep
     ((integrable_map_measure hgm.aestronglyMeasurable hX0).1 hci)
     (fun i j hij ↦ (hindep hij).comp hgm hgm) (fun i ↦ (hident i).comp hgm)
   -- the factors are almost surely nonzero, since the mean of the logarithm is not `⊥`
-  have hne : ∀ᵐ ω ∂μ, ∀ k, X k ω ≠ 0 := ae_all_iff.2 fun k ↦ (hident k).symm.ae_snd
-    (measurableSet_singleton 0).compl
+  have hne : ∀ᵐ ω ∂μ, ∀ k, X k ω ≠ 0 := ae_all_iff.2 fun k ↦ ((hident k).ae_ne_iff 0).2
     ((ae_ne_bot_of_eintegral_ne_bot (by fun_prop) (ne_bot_of_gt ha)).mono fun x hx ↦ by
       simpa using hx)
   filter_upwards [hslln, hne] with ω hω hω0
@@ -302,8 +302,7 @@ theorem ae_limsup_log_prod_div_le_eintegral_log
     rw [htop]
     exact ae_of_all _ fun _ ↦ le_top
   -- otherwise the factors are almost surely finite
-  have hne : ∀ᵐ ω ∂μ, ∀ k, X k ω ≠ ∞ := ae_all_iff.2 fun k ↦ (hident k).symm.ae_snd
-    (measurableSet_singleton ∞).compl
+  have hne : ∀ᵐ ω ∂μ, ∀ k, X k ω ≠ ∞ := ae_all_iff.2 fun k ↦ ((hident k).ae_ne_iff ∞).2
     (ae_ne_top_of_lintegral_toENNReal_log_ne_top (hident 0).aemeasurable_fst hpos)
   -- and the lower bound for the inverses `(X k)⁻¹`, of logarithms `-log (X k)`, concludes
   have hinv := ae_eintegral_log_le_liminf_log_prod_div (X := fun k ω ↦ (X k ω)⁻¹)

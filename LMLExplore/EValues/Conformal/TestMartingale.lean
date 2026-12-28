@@ -206,7 +206,7 @@ private theorem lintegral_prod_range_comp_conformalPValue (n : ℕ) {g : ℕ →
     have hk (k : ℕ) : Measurable (G k (fun i ↦ Z i ω) (Fin.last k)) :=
       (hG k (Fin.last k)).comp measurable_prodMk_left
     refine (lintegral_prod_eq_prod_lintegral_of_indepFun' _ (hU_indep.comp _ hk)
-      fun k _ ↦ (hk k).comp (hU k)).trans (Finset.prod_congr rfl fun k _ ↦ ?_)
+      fun k _ ↦ ((hk k).comp (hU k)).aemeasurable).trans (Finset.prod_congr rfl fun k _ ↦ ?_)
     rw [← hU_law k, lintegral_map (hk k) (hU k)]
     simp only [Function.comp_apply]
   -- what is left is a product of scores with constant averages
