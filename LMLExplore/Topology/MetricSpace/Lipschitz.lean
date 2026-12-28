@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Topology.MetricSpace.Lipschitz
+import LMLExplore.Order.ConditionallyCompleteLattice.Group
 
 /-!
 # The supremum of Lipschitz functions
@@ -31,6 +32,8 @@ theorem LipschitzWith.ciSup {α ι : Type*} [PseudoMetricSpace α] {K : ℝ≥0}
     LipschitzWith K fun x ↦ ⨆ i, f i x := by
   rcases isEmpty_or_nonempty ι with hι | hι
   · simpa only [Real.iSup_of_isEmpty] using LipschitzWith.const' (0 : ℝ)
-  · refine .of_le_add_mul K fun x y ↦ ciSup_le fun i ↦ ((hf i).le_add_mul x y).trans ?_
-    gcongr
-    exact le_ciSup (hbdd y) i
+  · refine .of_dist_le_mul fun x y ↦ ?_
+    rw [Real.dist_eq]
+    refine abs_ciSup_sub_ciSup_le (hbdd y) fun i ↦ ?_
+    rw [← Real.dist_eq]
+    exact (hf i).dist_le_mul x y
