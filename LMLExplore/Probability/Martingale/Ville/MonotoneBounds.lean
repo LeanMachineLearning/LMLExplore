@@ -387,10 +387,9 @@ private lemma setOf_exists_le_floorHugger (hf : Monotone f) (hg : Monotone g)
 /-- The event that the coins `0, …, n` show `false` is measurable at time `n` of
 `Filtration.piLE`. -/
 private lemma measurableSet_piLE_forall_eq_false (n : ℕ) :
-    MeasurableSet[Filtration.piLE (X := fun _ : ℕ ↦ Bool) n] {ω | ∀ k ≤ n, ω k = false} := by
-  simp only [Set.ofPred_forall]
-  exact MeasurableSet.iInter fun k ↦ MeasurableSet.iInter fun hk ↦
-    Filtration.measurable_piLE_apply (X := fun _ : ℕ ↦ Bool) hk (measurableSet_singleton false)
+    MeasurableSet[Filtration.piLE (X := fun _ : ℕ ↦ Bool) n] {ω | ∀ k ≤ n, ω k = false} :=
+  Adapted.measurableSet_forall_le_mem (X := fun k (ω : ℕ → Bool) ↦ ω k)
+    (fun _ ↦ Filtration.measurable_piLE_apply le_rfl) (measurableSet_singleton false) n
 
 /-- The floor-hugging martingale is adapted to `Filtration.piLE`. -/
 private lemma measurable_piLE_floorHugger (n : ℕ) :

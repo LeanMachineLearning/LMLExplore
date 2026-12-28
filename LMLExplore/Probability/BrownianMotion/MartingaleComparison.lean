@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.BrownianMotion.SmoothExitProbability
 public import Mathlib.Probability.Martingale.Basic
 import LMLExplore.Probability.Martingale.Ville.Basic
+import LMLExplore.Probability.Process.Adapted
 import TauCeti.Probability.Martingale.CountableStopping
 
 /-!
@@ -39,8 +40,9 @@ for some `n`: the inequality is strict.
   have sum `t` and `K'` contains the points at a distance less than `3 ρ.rOut` of `K`,
   `exitProb K' (Iic t) m ≤ P(∃ n, M n ∉ K) + (C c + 3 c² / ρ.rOut⁴) t`, with the same constant `C`.
 * `MeasureTheory.Martingale.exitProb_le_measureReal_exists_le_notMem_add`: the lower bound for the
-  times `k ≤ n`, with partial sums of the conditional variances at most `t`, and an additional error
-  proportional to the mean of the square of the time that remains after `n` steps.
+  times `k ≤ n`, for `0 ≤ c`, with assumptions on the first `n` increments only, whose conditional
+  variances have sum at most `t`, and an additional error proportional to the mean of the square of
+  the time that remains after `n` steps.
 * `ProbabilityTheory.eventually_measureReal_exists_lt_abs_le_exitProb_add`,
   `ProbabilityTheory.eventually_exitProb_le_measureReal_exists_lt_abs_add`: the two bounds for the
   interval `[-b, b]` and `m = 0`, with an error `η > 0` for all `c` close to `0`.
@@ -54,7 +56,8 @@ at most `C c V` at a step of conditional variance `V`
 (`ProbabilityTheory.BrownianReal.abs_condExp_smoothExitProb_add_sub_le`). With the correction
 `C c` times the remaining time, it is a nonnegative supermartingale, which is at least `1` when the
 martingale is outside `K`. Ville's inequality gives the bound for all times at once, with no
-condition on the number of steps. The finite horizon is the case of the stopped martingale.
+condition on the number of steps. The two bounds with a finite horizon, which assume nothing after
+it, are obtained from the stopped martingale.
 
 For the lower bound, let `L` be a closed set between `K` and `K'`. On the event that the martingale
 stays in `K` until the time `n`, its position is far from the complement of `L`, so the Brownian
@@ -149,24 +152,21 @@ private lemma integrable_remTime_sq [IsFiniteMeasure P] (n : ℕ) :
     2).aestronglyMeasurable (t ^ 2) (.of_forall fun ω ↦ norm_remTime_sq_le n ω)
 
 /-- The conditional variance of an increment at most `c` in absolute value is at most `c ^ 2`. -/
-private lemma ae_stepVar_le [IsFiniteMeasure P] (hM : Martingale M ℱ P)
-    (hc : ∀ n, ∀ᵐ ω ∂P, |M (n + 1) ω - M n ω| ≤ c) :
+private lemma ae_stepVar_le (hc : ∀ n, ∀ᵐ ω ∂P, |M (n + 1) ω - M n ω| ≤ c) :
     ∀ᵐ ω ∂P, ∀ n, (stepVar M ℱ P n ω : ℝ) ≤ c ^ 2 := by
   refine ae_all_iff.2 fun n ↦ ?_
-  have h : ∀ᵐ ω ∂P, (M (n + 1) ω - M n ω) ^ 2 ≤ c ^ 2 :=
-    (hc n).mono fun ω hω ↦ sq_le_sq.2 (hω.trans (le_abs_self c))
-  have h' := condExp_mono (m := ℱ n) (.of_bound (((hM.integrable (n + 1)).sub
-    (hM.integrable n)).aestronglyMeasurable.pow 2) (c ^ 2) (h.mono fun ω hω ↦ by simpa using hω))
-    (integrable_const (c ^ 2)) h
-  rw [condExp_const (ℱ.le n)] at h'
-  filter_upwards [h', ae_coe_stepVar (M := M) (ℱ := ℱ)] with ω h1 h2
-  exact (h2 n).trans_le h1
+  have h : ∀ᵐ ω ∂P, |(M (n + 1) ω - M n ω) ^ 2| ≤ c ^ 2 := (hc n).mono fun ω hω ↦ by
+    rw [abs_pow]
+    gcongr
+  filter_upwards [ae_bdd_abs_condExp_of_ae_bdd_abs (m := ℱ n) h,
+    ae_coe_stepVar (M := M) (ℱ := ℱ)] with ω h1 h2
+  exact (h2 n).trans_le ((le_abs_self _).trans h1)
 
-private lemma integrable_stepVar [IsFiniteMeasure P] (hM : Martingale M ℱ P)
+private lemma integrable_stepVar [IsFiniteMeasure P]
     (hc : ∀ n, ∀ᵐ ω ∂P, |M (n + 1) ω - M n ω| ≤ c) (n : ℕ) :
     Integrable (fun ω ↦ (stepVar M ℱ P n ω : ℝ)) P :=
   .of_bound ((measurable_stepVar n).mono (ℱ.le n) le_rfl).coe_nnreal_real.aestronglyMeasurable
-    (c ^ 2) ((ae_stepVar_le hM hc).mono fun ω hω ↦ by simpa using hω n)
+    (c ^ 2) ((ae_stepVar_le hc).mono fun ω hω ↦ by simpa using hω n)
 
 /-- The smoothed exit probability at the position of the martingale at the time `n`, in the
 remaining time. -/
@@ -208,6 +208,44 @@ private lemma ae_abs_condExp_remExitProb_sub_le [IsFiniteMeasure P] (hM : Martin
     (ae_all_iff.1 ae_coe_stepVar n)
   simpa only [remExitProb_eq, Pi.sub_apply, add_sub_cancel] using h
 
+/-! ### The stopped martingale -/
+
+/-- The martingale stopped at the time `N` is equal to `M` until the time `N`, and it satisfies at
+all times the bounds that the first `N` increments of `M` satisfy. -/
+private lemma exists_martingale_eq_of_le [IsFiniteMeasure P] (hM : Martingale M ℱ P)
+    (hc0 : 0 ≤ c) (N : ℕ)
+    (hc : ∀ n < N, ∀ᵐ ω ∂P, |M (n + 1) ω - M n ω| ≤ c)
+    (hV : ∀ᵐ ω ∂P, ∑ k ∈ range N, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω ≤ t) :
+    ∃ X : ℕ → Ω → ℝ, Martingale X ℱ P ∧ (∀ n ≤ N, X n = M n) ∧
+      (∀ n, ∀ᵐ ω ∂P, |X (n + 1) ω - X n ω| ≤ c) ∧
+      ∀ᵐ ω ∂P, ∀ n, ∑ k ∈ range n, P[fun ω' ↦ (X (k + 1) ω' - X k ω') ^ 2 | ℱ k] ω ≤ t := by
+  -- the martingale stopped at the time `N`
+  let τ : Ω → WithTop ℕ := fun _ ↦ N
+  let X := stoppedProcess M τ
+  have hX : Martingale X ℱ P := hM.stoppedProcess_of_countable_range (isStoppingTime_const ℱ N)
+    ((Set.countable_singleton _).mono Set.range_const_subset)
+  have hle (n : ℕ) (hn : n ≤ N) : X n = M n :=
+    funext fun ω ↦ stoppedProcess_eq_of_le (WithTop.coe_le_coe.2 hn)
+  have hge (n : ℕ) (hn : N ≤ n) : X n = M N :=
+    funext fun ω ↦ stoppedProcess_eq_of_ge (τ := τ) (ω := ω) (WithTop.coe_le_coe.2 hn)
+  have hXc (n : ℕ) : ∀ᵐ ω ∂P, |X (n + 1) ω - X n ω| ≤ c := by
+    rcases lt_or_ge n N with hn | hn
+    · simpa only [hle n hn.le, hle (n + 1) hn] using hc n hn
+    · simp [hge n hn, hge (n + 1) (hn.trans n.le_succ), hc0]
+  have hXV : ∀ᵐ ω ∂P, ∀ n,
+      ∑ k ∈ range n, P[fun ω' ↦ (X (k + 1) ω' - X k ω') ^ 2 | ℱ k] ω ≤ t := by
+    filter_upwards [hV, ae_coe_stepVar (M := M) (ℱ := ℱ)] with ω h1 h2 n
+    have h3 (k : ℕ) : P[fun ω' ↦ (X (k + 1) ω' - X k ω') ^ 2 | ℱ k] ω =
+        if k < N then (stepVar M ℱ P k ω : ℝ) else 0 := by
+      split_ifs with hk
+      · rw [hle k hk.le, hle (k + 1) hk, h2]
+      · simp [hge k (not_lt.1 hk), hge (k + 1) ((not_lt.1 hk).trans k.le_succ)]
+    simp only [h3, ← sum_filter]
+    simp only [← h2] at h1
+    refine (sum_le_sum_of_subset_of_nonneg (fun k hk ↦ ?_) fun k _ _ ↦ NNReal.coe_nonneg _).trans h1
+    exact mem_range.2 (mem_filter.1 hk).2
+  exact ⟨X, hX, hle, hXc, hXV⟩
+
 /-! ### The upper bound -/
 
 /-- The smoothed exit probability in the remaining time, with a correction proportional to this
@@ -242,6 +280,11 @@ private lemma supermartingale_remExitProb_add [IsFiniteMeasure P] (hM : Martinga
 
 variable [IsProbabilityMeasure P]
 
+/-- An almost sure bound of the absolute values of the increments is nonnegative. -/
+private lemma nonneg_of_ae_abs_sub_le (hc : ∀ n, ∀ᵐ ω ∂P, |M (n + 1) ω - M n ω| ≤ c) : 0 ≤ c :=
+  let ⟨_, hω⟩ := (hc 0).exists
+  (abs_nonneg _).trans hω
+
 /-- **A martingale with small increments leaves a set at most as often as a Brownian motion.** Let
 `M` be a martingale started at `m`, with increments at most `c` in absolute value and conditional
 variances of partial sums at most `t`, almost surely. Let `ρ` be a smooth weight and let `K` contain
@@ -254,9 +297,8 @@ theorem measureReal_exists_notMem_le_exitProb_add (ρ : ContDiffBump (0 : ℝ))
     (hV : ∀ᵐ ω ∂P, ∀ n, ∑ k ∈ range n, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω ≤ t)
     (hK : thickening (2 * ρ.rOut) K' ⊆ K) :
     P.real {ω | ∃ n, M n ω ∉ K} ≤ exitProb K' (Iic t) m + smoothStepConst ρ * c * t := by
-  have hC : 0 ≤ smoothStepConst ρ * c := by
-    obtain ⟨ω, hω⟩ := (hc 0).exists
-    exact mul_nonneg (smoothStepConst_nonneg ρ) ((abs_nonneg _).trans hω)
+  have hC : 0 ≤ smoothStepConst ρ * c :=
+    mul_nonneg (smoothStepConst_nonneg ρ) (nonneg_of_ae_abs_sub_le hc)
   -- the closed set `L` lies between `K'` and `K`
   let L := cthickening ρ.rOut K'
   have hL : IsClosed L := isClosed_cthickening
@@ -300,31 +342,7 @@ theorem measureReal_exists_le_notMem_le_exitProb_add (ρ : ContDiffBump (0 : ℝ
     (hV : ∀ᵐ ω ∂P, ∑ k ∈ range N, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω ≤ t)
     (hK : thickening (2 * ρ.rOut) K' ⊆ K) :
     P.real {ω | ∃ n ≤ N, M n ω ∉ K} ≤ exitProb K' (Iic t) m + smoothStepConst ρ * c * t := by
-  -- the martingale stopped at the time `N`
-  let τ : Ω → WithTop ℕ := fun _ ↦ N
-  let X := stoppedProcess M τ
-  have hX : Martingale X ℱ P := hM.stoppedProcess_of_countable_range (isStoppingTime_const ℱ N)
-    ((Set.countable_singleton _).mono Set.range_const_subset)
-  have hle (n : ℕ) (hn : n ≤ N) : X n = M n :=
-    funext fun ω ↦ stoppedProcess_eq_of_le (WithTop.coe_le_coe.2 hn)
-  have hge (n : ℕ) (hn : N ≤ n) : X n = M N :=
-    funext fun ω ↦ stoppedProcess_eq_of_ge (τ := τ) (ω := ω) (WithTop.coe_le_coe.2 hn)
-  have hXc (n : ℕ) : ∀ᵐ ω ∂P, |X (n + 1) ω - X n ω| ≤ c := by
-    rcases lt_or_ge n N with hn | hn
-    · simpa only [hle n hn.le, hle (n + 1) hn] using hc n hn
-    · simp [hge n hn, hge (n + 1) (hn.trans n.le_succ), hc0]
-  have hXV : ∀ᵐ ω ∂P, ∀ n,
-      ∑ k ∈ range n, P[fun ω' ↦ (X (k + 1) ω' - X k ω') ^ 2 | ℱ k] ω ≤ t := by
-    filter_upwards [hV, ae_coe_stepVar (M := M) (ℱ := ℱ)] with ω h1 h2 n
-    have h3 (k : ℕ) : P[fun ω' ↦ (X (k + 1) ω' - X k ω') ^ 2 | ℱ k] ω =
-        if k < N then (stepVar M ℱ P k ω : ℝ) else 0 := by
-      split_ifs with hk
-      · rw [hle k hk.le, hle (k + 1) hk, h2]
-      · simp [hge k (not_lt.1 hk), hge (k + 1) ((not_lt.1 hk).trans k.le_succ)]
-    simp only [h3, ← sum_filter]
-    simp only [← h2] at h1
-    refine (sum_le_sum_of_subset_of_nonneg (fun k hk ↦ ?_) fun k _ _ ↦ NNReal.coe_nonneg _).trans h1
-    exact mem_range.2 (mem_filter.1 hk).2
+  obtain ⟨X, hX, hle, hXc, hXV⟩ := hM.exists_martingale_eq_of_le hc0 N hc hV
   have hX0 : X 0 =ᵐ[P] fun _ ↦ m := by rwa [hle 0 N.zero_le]
   refine (measureReal_mono ?_).trans (hX.measureReal_exists_notMem_le_exitProb_add ρ hX0 hXc hXV hK)
   rintro ω ⟨n, hn, h⟩
@@ -332,12 +350,11 @@ theorem measureReal_exists_le_notMem_le_exitProb_add (ρ : ContDiffBump (0 : ℝ
 
 /-! ### The lower bound -/
 
-omit [IsProbabilityMeasure P] in
-private lemma measurableSet_forall_mem (hM : Martingale M ℱ P) (hK : IsClosed K) (n : ℕ) :
-    MeasurableSet[ℱ n] {ω | ∀ k ≤ n, M k ω ∈ K} := by
-  simp only [Set.ofPred_forall]
-  exact .iInter fun k ↦ .iInter fun hk ↦
-    ((hM.stronglyMeasurable k).measurable.mono (ℱ.mono hk) le_rfl) hK.measurableSet
+/-- The constant of the lower bound is nonnegative. -/
+private lemma smoothStepConst_mul_add_nonneg (ρ : ContDiffBump (0 : ℝ)) (hc0 : 0 ≤ c) :
+    0 ≤ smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4 := by
+  have := smoothStepConst_nonneg ρ
+  positivity
 
 /-- One step of the martingale before it leaves `K`: the smoothed exit probability of a larger
 set does not decrease by more than a multiple of the conditional variance. -/
@@ -349,7 +366,7 @@ private lemma ae_remExitProb_le (hM : Martingale M ℱ P)
       remExitProb ρ K M ℱ P t n ω ≤ P[remExitProb ρ K M ℱ P t (n + 1) | ℱ n] ω +
         (smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4) * stepVar M ℱ P n ω := by
   filter_upwards [ae_abs_condExp_remExitProb_sub_le (ρ := ρ) (t := t) hM hc hK n, ae_remTime_eq hV,
-    ae_stepVar_le hM hc] with ω h1 h2 h3 hω
+    ae_stepVar_le hc] with ω h1 h2 h3 hω
   have h4 := smoothExitProb_Iic_add_le hK hω (stepVar M ℱ P n ω) (remTime M ℱ P t (n + 1) ω)
   rw [← h2 n] at h4
   have h5 := (abs_le.1 h1).1
@@ -370,17 +387,14 @@ private lemma setIntegral_one_sub_remExitProb_succ_add_le (hM : Martingale M ℱ
         ∫ ω, (smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4) * remTime M ℱ P t (n + 1) ω ∂P ≤
       ∫ ω in {ω | ∀ k ≤ n, M k ω ∈ K}, (1 - remExitProb ρ K' M ℱ P t n ω) ∂P +
         ∫ ω, (smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4) * remTime M ℱ P t n ω ∂P := by
-  have hC : 0 ≤ smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4 := by
-    obtain ⟨ω, hω⟩ := (hc 0).exists
-    have := smoothStepConst_nonneg ρ
-    have := (abs_nonneg _).trans hω
-    positivity
+  have hC := smoothStepConst_mul_add_nonneg ρ (nonneg_of_ae_abs_sub_le hc)
   set C := smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4
   set A : ℕ → Set Ω := fun n ↦ {ω | ∀ k ≤ n, M k ω ∈ K}
-  have hA : MeasurableSet[ℱ n] (A n) := measurableSet_forall_mem hM hK n
+  have hA : MeasurableSet[ℱ n] (A n) :=
+    hM.stronglyAdapted.adapted.measurableSet_forall_le_mem hK.measurableSet n
   have hF (n : ℕ) : Integrable (remExitProb ρ K' M ℱ P t n) P := integrable_remExitProb hM hK' n
   have hS : Integrable (fun ω ↦ C * (stepVar M ℱ P n ω : ℝ)) P :=
-    (integrable_stepVar hM hc n).const_mul C
+    (integrable_stepVar hc n).const_mul C
   have hR := (integrable_remTime (M := M) (ℱ := ℱ) (P := P) (t := t) (n + 1)).const_mul C
   have h1 : ∫ ω, C * (remTime M ℱ P t n ω : ℝ) ∂P =
       ∫ ω, C * (stepVar M ℱ P n ω : ℝ) ∂P + ∫ ω, C * (remTime M ℱ P t (n + 1) ω : ℝ) ∂P := by
@@ -417,11 +431,7 @@ private lemma setIntegral_one_sub_remExitProb_le (hM : Martingale M ℱ P)
     ∫ ω in {ω | ∀ k ≤ n, M k ω ∈ K}, (1 - remExitProb ρ K' M ℱ P t n ω) ∂P ≤
       1 - smoothExitProb ρ K' (Iic t) m +
         (smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4) * t := by
-  have hC : 0 ≤ smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4 := by
-    obtain ⟨ω, hω⟩ := (hc 0).exists
-    have := smoothStepConst_nonneg ρ
-    have := (abs_nonneg _).trans hω
-    positivity
+  have hC := smoothStepConst_mul_add_nonneg ρ (nonneg_of_ae_abs_sub_le hc)
   have h1 := antitone_nat_of_succ_le (f := fun n ↦
     ∫ ω in {ω | ∀ k ≤ n, M k ω ∈ K}, (1 - remExitProb ρ K' M ℱ P t n ω) ∂P +
       ∫ ω, (smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4) * remTime M ℱ P t n ω ∂P)
@@ -441,15 +451,9 @@ private lemma setIntegral_one_sub_remExitProb_le (hM : Martingale M ℱ P)
   simp only [remTime_zero, integral_const, probReal_univ, one_smul] at h1
   linarith
 
-/-- **A martingale with small increments leaves a set at least as often as a Brownian motion, for
-the times `k ≤ n`.** Let `M` be a martingale started at `m`, with increments at most `c` in absolute
-value and conditional variances of partial sums at most `t`, almost surely. Let `ρ` be a smooth
-weight and let `K'` contain the points at a distance less than `3 ρ.rOut` of `K`. The probability
-that a Brownian motion started at `m` is outside `K'` at some time `u ≤ t` is at most the
-probability that `M` is outside `K` at some time `k ≤ n`, plus `(C c + 3 c² / ρ.rOut⁴) t`, with
-`C = smoothStepConst ρ`, plus `3 / ρ.rOut⁴` times the mean of the square of the difference between
-`t` and the sum of the first `n` conditional variances. -/
-theorem exitProb_le_measureReal_exists_le_notMem_add (ρ : ContDiffBump (0 : ℝ))
+/-- The lower bound for the times `k ≤ n`, for a martingale that satisfies the bounds at all
+times. -/
+private lemma exitProb_le_measureReal_exists_le_notMem_add_of_forall (ρ : ContDiffBump (0 : ℝ))
     (hM : Martingale M ℱ P) (h0 : M 0 =ᵐ[P] fun _ ↦ m)
     (hc : ∀ n, ∀ᵐ ω ∂P, |M (n + 1) ω - M n ω| ≤ c)
     (hV : ∀ᵐ ω ∂P, ∀ n, ∑ k ∈ range n, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω ≤ t)
@@ -471,7 +475,8 @@ theorem exitProb_le_measureReal_exists_le_notMem_add (ρ : ContDiffBump (0 : ℝ
     le_smoothExitProb hL fun z hz ↦ exitProb_le_exitProb_of_thickening_subset hLK
       (mem_ball_comm.1 hz) _
   set A : Set Ω := {ω | ∀ k ≤ n, M k ω ∈ closure K}
-  have hA : MeasurableSet A := ℱ.le n _ (measurableSet_forall_mem hM isClosed_closure n)
+  have hA : MeasurableSet A := ℱ.le n _
+    (hM.stronglyAdapted.adapted.measurableSet_forall_le_mem isClosed_closure.measurableSet n)
   have h3 : 1 - P.real {ω | ∃ k ≤ n, M k ω ∉ K} ≤ P.real A := by
     have hsub : Aᶜ ⊆ {ω | ∃ k ≤ n, M k ω ∉ K} := by
       intro ω hω
@@ -500,6 +505,34 @@ theorem exitProb_le_measureReal_exists_le_notMem_add (ρ : ContDiffBump (0 : ℝ
   rw [← integral_remTime_sq hV]
   linarith
 
+/-- **A martingale with small increments leaves a set at least as often as a Brownian motion, for
+the times `k ≤ n`.** Let `M` be a martingale started at `m`, whose first `n` increments are at most
+`c ≥ 0` in absolute value, with conditional variances of sum at most `t`, almost surely. Let `ρ` be
+a smooth weight and let `K'` contain the points at a distance less than `3 ρ.rOut` of `K`. The
+probability that a Brownian motion started at `m` is outside `K'` at some time `u ≤ t` is at most
+the probability that `M` is outside `K` at some time `k ≤ n`, plus `(C c + 3 c² / ρ.rOut⁴) t`, with
+`C = smoothStepConst ρ`, plus `3 / ρ.rOut⁴` times the mean of the square of the difference between
+`t` and the sum of the first `n` conditional variances. -/
+theorem exitProb_le_measureReal_exists_le_notMem_add (ρ : ContDiffBump (0 : ℝ))
+    (hM : Martingale M ℱ P) (h0 : M 0 =ᵐ[P] fun _ ↦ m) (hc0 : 0 ≤ c) (n : ℕ)
+    (hc : ∀ k < n, ∀ᵐ ω ∂P, |M (k + 1) ω - M k ω| ≤ c)
+    (hV : ∀ᵐ ω ∂P, ∑ k ∈ range n, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω ≤ t)
+    (hK : thickening (3 * ρ.rOut) K ⊆ K') :
+    exitProb K' (Iic t) m ≤ P.real {ω | ∃ k ≤ n, M k ω ∉ K} +
+      (smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4) * t + 3 / ρ.rOut ^ 4 *
+        ∫ ω, (t - ∑ k ∈ range n, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω) ^ 2 ∂P := by
+  obtain ⟨X, hX, hle, hXc, hXV⟩ := hM.exists_martingale_eq_of_le hc0 n hc hV
+  have hX0 : X 0 =ᵐ[P] fun _ ↦ m := by rwa [hle 0 n.zero_le]
+  have hset : {ω | ∃ k ≤ n, X k ω ∉ K} = {ω | ∃ k ≤ n, M k ω ∉ K} := by
+    ext ω
+    exact exists_congr fun k ↦ and_congr_right fun hk ↦ by rw [hle k hk]
+  have hsum (ω : Ω) : ∑ k ∈ range n, P[fun ω' ↦ (X (k + 1) ω' - X k ω') ^ 2 | ℱ k] ω =
+      ∑ k ∈ range n, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω :=
+    sum_congr rfl fun k hk ↦ by
+      rw [hle k (mem_range.1 hk).le, hle (k + 1) (mem_range.1 hk)]
+  simpa only [hset, hsum] using
+    hX.exitProb_le_measureReal_exists_le_notMem_add_of_forall ρ hX0 hXc hXV hK n
+
 /-- **A martingale with small increments leaves a set at least as often as a Brownian motion.** Let
 `M` be a martingale started at `m`, with increments at most `c` in absolute value and conditional
 variances of sum `t`, almost surely. Let `ρ` be a smooth weight and let `K'` contain the points at a
@@ -517,7 +550,8 @@ theorem exitProb_le_measureReal_exists_notMem_add (ρ : ContDiffBump (0 : ℝ))
       ∑ k ∈ range n, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω ≤ t := by
     filter_upwards [hV, ae_coe_stepVar (M := M) (ℱ := ℱ)] with ω h1 h2 n
     exact sum_le_hasSum _ (fun k _ ↦ h2 k ▸ NNReal.coe_nonneg _) h1
-  have hle (n : ℕ) := exitProb_le_measureReal_exists_le_notMem_add ρ hM h0 hc hsum hK n
+  have hle (n : ℕ) := exitProb_le_measureReal_exists_le_notMem_add ρ hM h0
+    (nonneg_of_ae_abs_sub_le hc) n (fun k _ ↦ hc k) (hsum.mono fun ω hω ↦ hω n) hK
   -- the remaining time tends to `0`
   have hlim : Tendsto (fun n ↦
       ∫ ω, (t - ∑ k ∈ range n, P[fun ω' ↦ (M (k + 1) ω' - M k ω') ^ 2 | ℱ k] ω) ^ 2 ∂P)
@@ -581,22 +615,19 @@ theorem eventually_measureReal_exists_lt_abs_le_exitProb_add (b : ℝ) (t : ℝ�
         let ρ : ContDiffBump (0 : ℝ) := ⟨ε / 4, ε / 2, by positivity, by linarith⟩
         have h1 := hM.measureReal_exists_notMem_le_exitProb_add ρ (K := ball 0 ε) (K' := {0})
           (m := 0) h0 hMc hV (by simp [ρ, thickening_singleton, mul_div_cancel₀])
-        have h2 : exitProb {0} (Iic 0) 0 = 0 := by
-          have hT : Iic (0 : ℝ≥0) = {0} := by ext; simp
-          rw [hT, exitProb_singleton (measurableSet_singleton 0)]
-          simp [measureReal_def]
-        rw [h2, NNReal.coe_zero, mul_zero, add_zero] at h1
-        have h3 := (measureReal_eq_zero_iff (by finiteness)).1 (h1.antisymm measureReal_nonneg)
-        simpa [ae_iff] using h3
-      have h4 : P.real {ω | ∃ n, b < |M n ω|} = 0 := by
+        rw [exitProb_Iic_zero_of_mem (Set.mem_singleton 0), NNReal.coe_zero, mul_zero,
+          add_zero] at h1
+        have h2 := (measureReal_eq_zero_iff (by finiteness)).1 (h1.antisymm measureReal_nonneg)
+        simpa [ae_iff] using h2
+      have h3 : P.real {ω | ∃ n, b < |M n ω|} = 0 := by
         rw [measureReal_eq_zero_iff, measure_eq_zero_iff_ae_notMem]
         filter_upwards [ae_all_iff.2 fun k : ℕ ↦ h (1 / (k + 1)) (by positivity)]
           with ω hω ⟨n, hn⟩
         obtain ⟨k, hk⟩ := exists_nat_one_div_lt (hb.trans_lt hn)
         exact (hω k n).not_gt hk
-      rw [h4]
+      rw [h3]
       exact add_nonneg (exitProb_nonneg _ _ _) hη.le
-  obtain ⟨r, hr, hr0 : 0 < r⟩ := (((tendsto_exitProb_Icc_neg_add_mul (-2) b ht).eventually_lt_const
+  obtain ⟨r, hr, hr0⟩ := (((tendsto_exitProb_Icc_neg_add_mul (-2) b ht).eventually_lt_const
     (lt_add_of_pos_right _ (half_pos hη))).and self_mem_nhdsWithin).exists
   let ρ : ContDiffBump (0 : ℝ) := ⟨r / 2, r, half_pos hr0, half_lt_self hr0⟩
   have hc : ∀ᶠ c in 𝓝 (0 : ℝ), smoothStepConst ρ * c * t < η / 2 :=
@@ -631,12 +662,9 @@ theorem eventually_exitProb_le_measureReal_exists_lt_abs_add (b : ℝ) (t : ℝ�
   rcases eq_or_ne t 0 with rfl | ht
   · -- a Brownian motion started at `0` is in `[-b, b]` at the time `0`
     refine .of_forall fun c Ω mΩ P _ ℱ M _ _ _ _ ↦ ?_
-    have h0 : exitProb (Icc (-b) b) (Iic 0) 0 = 0 := by
-      rw [← bot_eq_zero, Set.Iic_bot, bot_eq_zero, exitProb_singleton measurableSet_Icc]
-      simp [measureReal_def, hb]
-    rw [h0]
+    rw [exitProb_Iic_zero_of_mem (Set.mem_Icc.2 ⟨neg_nonpos.2 hb, hb⟩)]
     positivity
-  obtain ⟨r, hr, hr0 : 0 < r⟩ := (((tendsto_exitProb_Icc_neg_add_mul 3 b ht).eventually_const_lt
+  obtain ⟨r, hr, hr0⟩ := (((tendsto_exitProb_Icc_neg_add_mul 3 b ht).eventually_const_lt
     (sub_lt_self _ (half_pos hη))).and self_mem_nhdsWithin).exists
   let ρ : ContDiffBump (0 : ℝ) := ⟨r / 2, r, half_pos hr0, half_lt_self hr0⟩
   have hc : ∀ᶠ c in 𝓝 (0 : ℝ), (smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4) * t < η / 2 :=

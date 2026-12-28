@@ -14,6 +14,7 @@ import TauCeti.MeasureTheory.Function.ConditionalLExpectation
 import LMLExplore.Analysis.Normed.Group.Basic
 import LMLExplore.Analysis.Normed.Ring.Pi
 import LMLExplore.Probability.Martingale.L2Convergence
+import LMLExplore.Probability.Process.Adapted
 
 /-!
 # Asynchronous stochastic approximation
@@ -632,12 +633,8 @@ theorem ae_tendsto_of_norm_sub_div_le_mul [IsFiniteMeasure P]
     refine ae_exists_tendsto_sum_mul_mul hαm hα_sq hwm hw_int hw_mean hw_var (b := (v i)⁻¹)
       (c := m * (v i)⁻¹) (fun t ↦ Measurable.ite ?_ measurable_const measurable_const)
       (fun t ω ↦ ?_) (fun t ω τ hτ ↦ ?_) i
-    · have : {ω | ∀ τ ≤ t, ‖x τ ω‖ ≤ m} = ⋂ τ, ⋂ (_ : τ ≤ t), {ω | ‖x τ ω‖ ≤ m} := by
-        ext ω
-        simp
-      rw [this]
-      exact MeasurableSet.iInter fun τ ↦ MeasurableSet.iInter fun hτ ↦ measurableSet_le
-        (continuous_norm.measurable.comp ((hxm τ).mono (ℱ.mono hτ) le_rfl)) measurable_const
+    · simpa only [mem_closedBall_zero_iff] using
+        Adapted.measurableSet_forall_le_mem hxm (measurableSet_closedBall (x := 0) (ε := m)) t
     · have := (inv_pos.2 (hv i)).le
       split_ifs <;> simp [abs_of_nonneg this, this]
     · have := (inv_pos.2 (hv i)).le

@@ -19,7 +19,8 @@ processes of a gambler who reinvests at every round; likewise the partial sums `
 adapted. A mixture `∫⁻ θ, M θ i ω ∂π` of a family of
 `ℝ≥0∞`-valued processes over an s-finite measure is adapted when the family is jointly measurable
 in `(θ, ω)` for `ℱ i` at every time `i`. The running suprema `partialSups X` of an adapted process
-`X` with values in a lattice with a measurable supremum are adapted.
+`X` with values in a lattice with a measurable supremum are adapted. The event that an adapted
+process stays in a measurable set until the time `i` is measurable at the time `i`.
 
 ## Main statements
 
@@ -27,6 +28,8 @@ in `(θ, ω)` for `ℱ i` at every time `i`. The running suprema `partialSups X`
 * `MeasureTheory.adapted_sum_range`: the partial sums `n ↦ ∑ k < n, F k` are adapted.
 * `MeasureTheory.adapted_lintegral`: the mixture `i ↦ ∫⁻ θ, M θ i · ∂π` is adapted.
 * `MeasureTheory.Adapted.partialSups`: the running suprema of an adapted process are adapted.
+* `MeasureTheory.Adapted.measurableSet_forall_le_mem`: for a countable index type, the event that an
+  adapted process is in a measurable set at all times `j ≤ i` is measurable at the time `i`.
 -/
 
 public section
@@ -74,5 +77,13 @@ theorem Adapted.partialSups {γ : Type*} [MeasurableSpace γ] [SemilatticeSup γ
   | succ n ih =>
     rw [partialSups_add_one]
     exact (ih.mono (ℱ.mono n.le_succ) le_rfl).sup (hX (n + 1))
+
+/-- For a countable index type, the event that an adapted process is in a measurable set `K` at all
+times `j ≤ i` is measurable at the time `i`. -/
+theorem Adapted.measurableSet_forall_le_mem {ι γ : Type*} [Preorder ι] [Countable ι]
+    [MeasurableSpace γ] {f : Filtration ι mΩ} {X : ι → Ω → γ} {K : Set γ} (hX : Adapted f X)
+    (hK : MeasurableSet K) (i : ι) : MeasurableSet[f i] {ω | ∀ j ≤ i, X j ω ∈ K} := by
+  simp only [Set.ofPred_forall]
+  exact .iInter fun j ↦ .iInter fun hj ↦ (hX j).mono (f.mono hj) le_rfl hK
 
 end MeasureTheory
