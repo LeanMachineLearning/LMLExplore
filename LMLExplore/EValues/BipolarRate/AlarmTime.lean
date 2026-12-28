@@ -194,7 +194,7 @@ theorem log_le_mul_add_log_add_one_of_measure_le_div (Q₁ : Measure 𝓧) [IsPr
 /-- **Alarms against a null at rate zero.** Let `T` be a stopping time of `Filtration.piLT` with
 `P^ℕ (T ≤ n) ≤ n / γ` for every `P` in a set `S₁` of probability measures and every `n`. If the
 bipolar rate of `Q₁` against `S₁` is `0`, the expected value of `T` under the i.i.d. law of `Q₁` is
-at least `γ / e`: it is linear in `γ`, and not logarithmic. The bound of
+at least `γ / e`, a lower bound that is linear in `γ` and not logarithmic. The bound of
 [EVR26, Note 61, Theorem 1], for alarms that may use an auxiliary variable, is `√γ - 1`. -/
 theorem ofReal_div_exp_one_le_lintegral_of_bipolarRate_eq_zero {Q₁ : Measure 𝓧}
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
