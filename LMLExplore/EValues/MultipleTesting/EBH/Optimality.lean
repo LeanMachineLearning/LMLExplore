@@ -105,40 +105,20 @@ theorem card_le_mul_sum_of_lintegral_fdp_univ_eBH_le (hφ : Measurable φ)
   -- e-merger, using global-null FDR control at level `α`.
   set F : (ι → ℝ≥0∞) → ℝ≥0∞ := fun e ↦ fdp univ (eBH (φ ∘ e) 1) / α with hFdef
   have hF : IsEMerging F := isEMerging_fdp_univ_eBH_div_of_lintegral_le hφ h
-  have hsymm : ∀ (σ : Equiv.Perm ι) (e : ι → ℝ≥0),
+  have hsymm (σ : Equiv.Perm ι) (e : ι → ℝ≥0) :
       F (fun i ↦ (e (σ i) : ℝ≥0∞)) = F (fun i ↦ (e i : ℝ≥0∞)) := by
-    intro σ e
-    have hcard : (eBH (φ ∘ fun i ↦ (e (σ i) : ℝ≥0∞)) 1).card =
-        (eBH (φ ∘ fun i ↦ (e i : ℝ≥0∞)) 1).card := by
-      have h1 : (φ ∘ fun i ↦ (e (σ i) : ℝ≥0∞)) =
-          (φ ∘ fun i ↦ (e i : ℝ≥0∞)) ∘ σ :=
-        (Function.comp_assoc φ (fun i ↦ (e i : ℝ≥0∞)) σ).symm
-      rw [h1]
-      exact card_eBH_comp_equiv σ
-    simp only [hFdef, fdp_def, Finset.inter_univ, hcard]
+    simpa only [hFdef, Function.comp_def] using
+      congrArg (· / α) (fdp_univ_eBH_comp_equiv (e := fun i ↦ φ (e i)) σ)
   -- Step 2: a nonempty rejection under the global null has FDP `1`, so the
   -- scaled FDP at `x` exceeds `1` because `α < 1`.
-  have hfdp : fdp univ (eBH (fun i ↦ φ (x i)) 1) = 1 :=
-    fdp_eq_one_of_nonempty_of_subset hx (Finset.subset_univ _)
-  have hFval : F (fun i ↦ (x i : ℝ≥0∞)) = 1 / α := by
+  have hFval : F (fun i ↦ (x i : ℝ≥0∞)) = α⁻¹ := by
     simp only [hFdef, Function.comp_def]
-    rw [hfdp]
-  have hgt : 1 < F (fun i ↦ (x i : ℝ≥0∞)) := by
-    rw [hFval, one_div]
-    exact ENNReal.one_lt_inv.mpr hα₁
-  have hle := hF.le_sum_div_card_of_symmetric hsymm hgt
-  rw [hFval] at hle
-  have hcardpos : 0 < Fintype.card ι := by
-    obtain ⟨i, hi⟩ := hx
-    exact Fintype.card_pos_iff.mpr ⟨i⟩
-  have hcardne : (Fintype.card ι : ℝ≥0∞) ≠ 0 := by exact_mod_cast hcardpos.ne'
-  have hcardtop : (Fintype.card ι : ℝ≥0∞) ≠ ∞ := ENNReal.natCast_ne_top _
-  have hαne : α ≠ 0 := ne_of_gt hα
-  have hαtop : α ≠ ∞ := ne_top_of_lt (lt_trans hα₁ ENNReal.one_lt_top)
-  have hmul : (1 / α) * (Fintype.card ι : ℝ≥0∞) ≤ ∑ i, (x i : ℝ≥0∞) :=
-    (ENNReal.le_div_iff_mul_le (Or.inl hcardne) (Or.inl hcardtop)).mp hle
-  rw [one_div] at hmul
-  exact (ENNReal.inv_mul_le_iff hαne hαtop).mp hmul
+    rw [fdp_eq_one_of_nonempty_of_subset hx (Finset.subset_univ _), one_div]
+  have hle := hF.le_sum_div_card_of_symmetric hsymm (by rwa [hFval, ENNReal.one_lt_inv])
+  -- Step 3: clear the denominators in `α⁻¹ ≤ (∑ i, x i) / K`.
+  have : Nonempty ι := hx.to_type
+  rwa [hFval, ENNReal.le_div_iff_mul_le (by simp) (by simp),
+    ENNReal.inv_mul_le_iff hα.ne' hα₁.ne_top] at hle
 
 /-- **Optimality of e-BH**. This is a strengthening of the e-value case
 of [WR22, Theorem 5], for a finite hypothesis type `ι`. Let
