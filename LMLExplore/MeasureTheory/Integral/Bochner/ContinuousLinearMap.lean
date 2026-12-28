@@ -17,9 +17,9 @@ import LMLExplore.MeasureTheory.Measure.Support
 Let `μ` be a measure on a Banach space `E` with a finite first moment, `Integrable id μ`, and let
 `L i` be continuous linear functionals on `E`, for `i` in any index type, such that `i ↦ L i x` is
 bounded above for every `x`. The supremum `x ↦ ⨆ i, L i x` is Lipschitz and vanishes at `0`, so it
-is integrable. If the family is nonempty and the functionals have the same mean `m`, the mean of the
-supremum is at least `m`. If moreover `E` is separable, the two are equal if and only if the
-functionals are almost everywhere equal.
+is integrable, and its mean is at least the mean of each functional. If the family is nonempty, the
+functionals have the same mean `m` and `E` is separable, then the mean of the supremum is `m` if and
+only if the functionals are almost everywhere equal.
 
 The index type may be uncountable: two continuous functions that are almost everywhere equal are
 equal on the support of `μ`, and this set does not depend on the functions.
@@ -27,8 +27,8 @@ equal on the support of `μ`, and this set does not depend on the functions.
 ## Main statements
 
 * `MeasureTheory.Integrable.iSup_strongDual`: the supremum is integrable.
-* `MeasureTheory.Integrable.le_integral_iSup_strongDual`: for a nonempty family of functionals of
-  mean `m`, the mean of the supremum is at least `m`.
+* `MeasureTheory.Integrable.integral_le_integral_iSup_strongDual`: the mean of each functional is at
+  most the mean of the supremum.
 * `MeasureTheory.Integrable.integral_iSup_strongDual_eq_iff`: on a separable space, for a nonempty
   family of functionals of mean `m`, the mean of the supremum is `m` if and only if the functionals
   are almost everywhere equal.
@@ -57,14 +57,13 @@ theorem iSup_strongDual (hμ : Integrable id μ) (hL : ∀ x, BddAbove (range fu
   obtain ⟨K, hK⟩ := ContinuousLinearMap.exists_lipschitzWith_iSup hL
   exact memLp_one_iff_integrable.1 (hK.comp_memLp (by simp) (memLp_one_iff_integrable.2 hμ))
 
-/-- The mean of the supremum of a nonempty family of continuous linear functionals of mean `m` on a
-Banach space, bounded above at every point, is at least `m` under a measure with a finite first
-moment. -/
-theorem le_integral_iSup_strongDual [Nonempty ι] (hμ : Integrable id μ)
-    (hL : ∀ x, BddAbove (range fun i ↦ L i x)) (hm : ∀ i, ∫ x, L i x ∂μ = m) :
-    m ≤ ∫ x, ⨆ i, L i x ∂μ := by
-  rw [← hm (Classical.arbitrary ι)]
-  exact integral_mono ((L _).integrable_comp hμ) (hμ.iSup_strongDual hL) fun x ↦ le_ciSup (hL x) _
+/-- The mean of each functional of a family of continuous linear functionals on a Banach space,
+bounded above at every point, is at most the mean of the supremum of the family, under a measure
+with a finite first moment. -/
+theorem integral_le_integral_iSup_strongDual (hμ : Integrable id μ)
+    (hL : ∀ x, BddAbove (range fun i ↦ L i x)) (i : ι) :
+    ∫ x, L i x ∂μ ≤ ∫ x, ⨆ j, L j x ∂μ :=
+  integral_mono ((L i).integrable_comp hμ) (hμ.iSup_strongDual hL) fun x ↦ le_ciSup (hL x) i
 
 /-- **The mean of the supremum of linear functionals.** Let `L i` be a nonempty family of continuous
 linear functionals of mean `m`, bounded above at every point, over any index type. Under a measure

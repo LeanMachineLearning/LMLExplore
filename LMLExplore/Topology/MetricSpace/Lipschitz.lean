@@ -27,13 +27,14 @@ open scoped NNReal
 
 /-- **The supremum of `K`-Lipschitz real functions is `K`-Lipschitz**, for a family of any index
 type that is bounded above at every point. -/
-theorem LipschitzWith.ciSup {α ι : Type*} [PseudoMetricSpace α] {K : ℝ≥0} {f : ι → α → ℝ}
+theorem LipschitzWith.ciSup {α ι : Type*} [PseudoEMetricSpace α] {K : ℝ≥0} {f : ι → α → ℝ}
     (hf : ∀ i, LipschitzWith K (f i)) (hbdd : ∀ x, BddAbove (range fun i ↦ f i x)) :
     LipschitzWith K fun x ↦ ⨆ i, f i x := by
   rcases isEmpty_or_nonempty ι with hι | hι
   · simpa only [Real.iSup_of_isEmpty] using LipschitzWith.const' (0 : ℝ)
-  · refine .of_dist_le_mul fun x y ↦ ?_
-    rw [Real.dist_eq]
-    refine abs_ciSup_sub_ciSup_le (hbdd y) fun i ↦ ?_
-    rw [← Real.dist_eq]
-    exact (hf i).dist_le_mul x y
+  · intro x y
+    rcases eq_or_ne (K * edist x y) ⊤ with h | h
+    · exact le_top.trans_eq h.symm
+    have hle {a b : ℝ} : edist a b ≤ K * edist x y ↔ |a - b| ≤ (K * edist x y).toReal := by
+      rw [edist_dist, Real.dist_eq, ENNReal.ofReal_le_iff_le_toReal h]
+    exact hle.2 (abs_ciSup_sub_ciSup_le (hbdd y) fun i ↦ hle.1 (hf i x y))
