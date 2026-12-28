@@ -16,6 +16,7 @@ import LMLExplore.Dynamics.BirkhoffSum.Average
 import LMLExplore.Dynamics.BirkhoffSum.Basic
 import LMLExplore.Dynamics.Ergodic.ConditionalExpectation
 import LMLExplore.MeasureTheory.Function.ConditionalLExpectation
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.Probability.HasLaw
 import Mathlib.Dynamics.BirkhoffSum.Maximal
 import Mathlib.Dynamics.BirkhoffSum.QuasiMeasurePreserving
@@ -422,23 +423,15 @@ section FiniteValued
 
 variable {E : Type*} [Finite E] [MeasurableSpace E] [MeasurableSingletonClass E] {g : α → E}
 
-omit [IsFiniteMeasure μ] in
-/-- The average of a function of a finite-valued map `g`, as a sum over the values of `g` weighted
-by their masses under the law of `g` for the normalized measure. -/
-private lemma laverage_comp_eq_sum [Fintype E] (hg : AEMeasurable g μ) (c : E → ℝ≥0∞) :
-    ⨍⁻ y, c (g y) ∂μ = ∑ e, c e * ((μ univ)⁻¹ • μ).map g {e} := by
-  rw [laverage_eq', ← lintegral_map' (measurable_of_finite c).aemeasurable (hg.smul_measure _),
-    lintegral_fintype]
-
 /-- Almost everywhere, for every value `e` of a finite-valued map `g`, the frequency of `e` among
-the values of `g` along the orbit converges to the mass of `e` under the law of `g` for the
-normalized measure, and it is `0` at all times if this mass is `0`. -/
+the values of `g` along the orbit converges to the mass of the fibre of `e` for the normalized
+measure, and it is `0` at all times if this mass is `0`. -/
 private lemma ae_forall_tendsto_birkhoffAverage_indicator (hT : Ergodic T μ)
     (hg : AEMeasurable g μ) :
     ∀ᵐ x ∂μ, ∀ e, Tendsto
         (fun n ↦ birkhoffAverage ℝ≥0 T (fun y ↦ ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y)) n x)
-        atTop (𝓝 (((μ univ)⁻¹ • μ).map g {e})) ∧
-      (((μ univ)⁻¹ • μ).map g {e} = 0 → ∀ n,
+        atTop (𝓝 (((μ univ)⁻¹ • μ) (g ⁻¹' {e}))) ∧
+      (((μ univ)⁻¹ • μ) (g ⁻¹' {e}) = 0 → ∀ n,
         birkhoffAverage ℝ≥0 T (fun y ↦ ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y)) n x = 0) := by
   classical
   have := Fintype.ofFinite E
@@ -446,8 +439,8 @@ private lemma ae_forall_tendsto_birkhoffAverage_indicator (hT : Ergodic T μ)
   have hm : AEMeasurable (fun y ↦ ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y)) μ :=
     (measurable_of_finite (({e} : Set E).indicator 1)).comp_aemeasurable hg
   have h_avg : ⨍⁻ y, ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y) ∂μ =
-      ((μ univ)⁻¹ • μ).map g {e} := by
-    rw [laverage_comp_eq_sum hg]
+      ((μ univ)⁻¹ • μ) (g ⁻¹' {e}) := by
+    rw [laverage_eq', lintegral_comp_eq_sum_measure_preimage_singleton (hg.smul_measure _)]
     simp [indicator_apply]
   rw [← h_avg]
   refine (hT.ae_tendsto_birkhoffAverage_laverage hm).and ?_
@@ -471,9 +464,10 @@ theorem ae_forall_tendsto_birkhoffAverage_comp_laverage (hT : Ergodic T μ)
       (𝓝 (⨍⁻ y, c (g y) ∂μ)) := by
   have := Fintype.ofFinite E
   filter_upwards [hT.ae_forall_tendsto_birkhoffAverage_indicator hg] with x hx c
-  simp only [birkhoffAverage_comp_eq_sum ℝ≥0 g c, laverage_comp_eq_sum hg c]
+  simp only [birkhoffAverage_comp_eq_sum ℝ≥0 g c, laverage_eq',
+    lintegral_comp_eq_sum_measure_preimage_singleton (hg.smul_measure _) c]
   refine tendsto_finsetSum _ fun e _ ↦ ?_
-  by_cases he : ((μ univ)⁻¹ • μ).map g {e} = 0
+  by_cases he : ((μ univ)⁻¹ • μ) (g ⁻¹' {e}) = 0
   · simp [he, (hx e).2 he]
   · exact ENNReal.Tendsto.const_mul (hx e).1 (.inl he)
 
@@ -488,14 +482,15 @@ theorem ae_forall_eventually_forall_mul_laverage_comp_le_birkhoffAverage (hT : E
       r * ⨍⁻ y, c (g y) ∂μ ≤ birkhoffAverage ℝ≥0 T (fun y ↦ c (g y)) n x := by
   have := Fintype.ofFinite E
   filter_upwards [hT.ae_forall_tendsto_birkhoffAverage_indicator hg] with x hx r hr
-  have h (e : E) : ∀ᶠ n in atTop, r * ((μ univ)⁻¹ • μ).map g {e} ≤
+  have h (e : E) : ∀ᶠ n in atTop, r * ((μ univ)⁻¹ • μ) (g ⁻¹' {e}) ≤
       birkhoffAverage ℝ≥0 T (fun y ↦ ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y)) n x := by
-    by_cases he : ((μ univ)⁻¹ • μ).map g {e} = 0
+    by_cases he : ((μ univ)⁻¹ • μ) (g ⁻¹' {e}) = 0
     · simp [he]
     · refine ((hx e).1.eventually_const_lt ?_).mono fun n hn ↦ hn.le
       simpa using ENNReal.mul_lt_mul_left he (measure_ne_top _ _) hr
   filter_upwards [eventually_all.2 h] with n hn c
-  rw [birkhoffAverage_comp_eq_sum ℝ≥0 g c, laverage_comp_eq_sum hg c, Finset.mul_sum]
+  rw [birkhoffAverage_comp_eq_sum ℝ≥0 g c, laverage_eq',
+    lintegral_comp_eq_sum_measure_preimage_singleton (hg.smul_measure _), Finset.mul_sum]
   refine Finset.sum_le_sum fun e _ ↦ ?_
   rw [mul_left_comm]
   gcongr

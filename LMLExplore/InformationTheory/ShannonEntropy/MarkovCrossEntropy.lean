@@ -12,6 +12,7 @@ import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Dynamics.BirkhoffSum.Average
 import LMLExplore.Dynamics.BirkhoffSum.Pointwise
 import LMLExplore.Probability.Kernel.Basic
+import LMLExplore.Topology.Instances.EReal.Lemmas
 import Statlib.ForMathlib.EReal
 
 /-!
@@ -147,14 +148,9 @@ theorem markovCrossEntropy_eq_condEntropy_add_lintegral_klDiv (Q : Measure (ℕ 
     [IsFiniteMeasure Q] (κ : Kernel (Fin k → A) A) [IsMarkovKernel κ] :
     markovCrossEntropy Q κ = condEntropy (fun ω ↦ ω k) (initSeg k) Q +
       ∫⁻ ω, klDiv (condDistrib (fun ω ↦ ω k) (initSeg k) Q (initSeg k ω)) (κ (initSeg k ω)) ∂Q := by
-  have hk : AEMeasurable (initSeg (𝓧 := A) k) Q := (measurable_initSeg k).aemeasurable
-  have h_meas : AEMeasurable
-      (fun ω ↦ shannonEntropy (condDistrib (fun ω ↦ ω k) (initSeg k) Q (initSeg k ω))) Q :=
-    (Kernel.measurable_shannonEntropy _).comp_aemeasurable hk
-  rw [add_comm, condEntropy_def, ← lintegral_add_right' _ h_meas]
-  simp only [klDiv_add_shannonEntropy]
-  rw [lintegral_crossEntropy_condDistrib hk (measurable_pi_apply k).aemeasurable,
-    markovCrossEntropy_def]
+  rw [markovCrossEntropy_def, add_comm]
+  exact (lintegral_klDiv_condDistrib_add_condEntropy (measurable_initSeg k).aemeasurable
+    (measurable_pi_apply k).aemeasurable κ).symm
 
 /-- **Gibbs' inequality for the kernels of order `k`**: under a finite measure `Q` on the sequences
 `X_0, X_1, …` of letters of a countable alphabet with measurable singletons, the cross-entropy of
@@ -162,8 +158,9 @@ every Markov kernel of order `k` is at least `H(X_k | X_0, …, X_{k-1})`. -/
 theorem condEntropy_le_markovCrossEntropy (Q : Measure (ℕ → A)) [IsFiniteMeasure Q]
     (κ : Kernel (Fin k → A) A) [IsMarkovKernel κ] :
     condEntropy (fun ω ↦ ω k) (initSeg k) Q ≤ markovCrossEntropy Q κ := by
-  rw [markovCrossEntropy_eq_condEntropy_add_lintegral_klDiv]
-  exact le_self_add
+  rw [markovCrossEntropy_def]
+  exact condEntropy_le_lintegral_log_inv (measurable_initSeg k).aemeasurable
+    (measurable_pi_apply k).aemeasurable κ
 
 /-- Under a finite measure `Q` on the sequences `X_0, X_1, …` of letters of a countable alphabet
 with measurable singletons, the cross-entropy of the conditional law of `X_k` given
@@ -172,7 +169,9 @@ with measurable singletons, the cross-entropy of the conditional law of `X_k` gi
 lemma markovCrossEntropy_condDistrib (Q : Measure (ℕ → A)) [IsFiniteMeasure Q] (k : ℕ) :
     markovCrossEntropy Q (condDistrib (fun ω ↦ ω k) (initSeg k) Q) =
       condEntropy (fun ω ↦ ω k) (initSeg k) Q := by
-  simp [markovCrossEntropy_eq_condEntropy_add_lintegral_klDiv]
+  rw [markovCrossEntropy_def]
+  exact (condEntropy_eq_lintegral_log_inv (measurable_initSeg k).aemeasurable
+    (measurable_pi_apply k).aemeasurable).symm
 
 /-- **The smallest cross-entropy of a kernel of order `k` is a conditional entropy**: under a finite
 measure `Q` on the sequences `X_0, X_1, …` of letters of a countable alphabet with measurable
@@ -219,15 +218,13 @@ private lemma tendsto_neg_log_wordProb_div (hP : IsMarkovLaw k κ P) (hω : word
       (fun η ↦ (ENNReal.log (κ (initSeg k η) {η k})⁻¹).toENNReal) n ω) atTop (𝓝 c)) :
     Tendsto (fun n : ℕ ↦ -ENNReal.log (wordProb P n ω) / (n : EReal)) atTop (𝓝 (c : EReal)) := by
   rw [← tendsto_add_atTop_iff_nat k]
-  have h1 : Tendsto (fun n : ℕ ↦ -ENNReal.log (wordProb P k ω) / (n + k : ℕ)) atTop (𝓝 0) := by
-    rw [ENNReal.log_pos_real hω (wordProb_ne_top P k ω)]
-    exact EReal.tendsto_coe.2 (tendsto_const_nhds.div_atTop
-      (tendsto_natCast_atTop_atTop.comp (tendsto_add_atTop_nat k)))
+  have h1 : Tendsto (fun n : ℕ ↦ -ENNReal.log (wordProb P k ω) / (n + k : ℕ)) atTop (𝓝 0) :=
+    (EReal.tendsto_const_div_atTop_nhds_zero_nat (by simpa using wordProb_ne_top P k ω)
+      (by simpa using hω)).comp (tendsto_add_atTop_nat k)
   have h2 := (continuous_coe_ennreal_ereal.tendsto _).comp
     (ENNReal.Tendsto.mul hc (.inr ENNReal.one_ne_top)
       (ENNReal.tendsto_natCast_div_natCast_add_atTop k) (.inl one_ne_zero))
-  have h3 := (EReal.continuousAt_add (p := (0, ((c * 1 : ℝ≥0∞) : EReal)))
-    (.inl EReal.zero_ne_top) (.inl EReal.zero_ne_bot)).tendsto.comp (h1.prodMk_nhds h2)
+  have h3 := EReal.Tendsto.add h1 h2 (.inl EReal.zero_ne_top) (.inl EReal.zero_ne_bot)
   simp only [mul_one, zero_add] at h3
   refine h3.congr' ?_
   filter_upwards [eventually_ne_atTop 0] with n hn
