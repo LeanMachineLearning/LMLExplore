@@ -14,8 +14,10 @@ public import LMLExplore.Probability.Distributions.Dirichlet
 import LMLExplore.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Gamma.Inequalities
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.InformationTheory.Laplace.Mixture
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Real
+import LMLExplore.SequentialLearning.FiniteActions
 import Mathlib.Probability.Independence.InfinitePi
 
 /-!
@@ -207,19 +209,14 @@ theorem prod_range_typeCount_add_half_div [DecidableEq α] (z : ℕ → α) (n :
         (t + Fintype.card α / 2) =
       krichevskyTrofimovMixture (typeCount fun i : Fin n ↦ z i) := by
   have : Nonempty α := ⟨z 0⟩
-  induction n with
-  | zero =>
-    have h : (typeCount fun i : Fin 0 ↦ z i) = 0 := by
-      ext a
-      simp
-    simp [h]
-  | succ n ih =>
-    have h : (typeCount fun i : Fin (n + 1) ↦ z i) =
-        (typeCount fun i : Fin n ↦ z i) + Pi.single (z n) 1 := by
-      ext a
-      simp [typeCount_fin_succ, Pi.single_apply, eq_comm]
-    rw [Finset.prod_range_succ, ih, h, krichevskyTrofimovMixture_add_single, sum_typeCount,
-      Fintype.card_fin]
+  -- the counts of the letters are the counts of the actions `z 0, z 1, …`
+  have hcount (t : ℕ) (a : α) : typeCount (fun i : Fin t ↦ z i) a =
+      Learning.pullCount (fun s (y : ℕ → α) ↦ y s) a t z :=
+    typeCount_eq_pullCount (ξ := fun s (y : ℕ → α) ↦ y s) t z a
+  rw [krichevskyTrofimovMixture_eq_prod, sum_typeCount, Fintype.card_fin, Finset.prod_div_distrib]
+  simp_rw [hcount]
+  congr 1
+  exact prod_comp_pullCount (A := fun s (y : ℕ → α) ↦ y s) (fun j ↦ (j : ℝ) + 1 / 2) n z
 
 /-- The Krichevsky–Trofimov probability of a word is at most its maximum likelihood
 `∏ a, (k a / n) ^ k a`, where `n` is the length of the word. -/

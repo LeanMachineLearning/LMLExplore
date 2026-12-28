@@ -117,13 +117,6 @@ lemma measurable_typeCount {Ω : Type*} {m : MeasurableSpace Ω} [MeasurableSpac
 
 end FiniteIndex
 
-/-- One more term adds one to the count of its letter: the count of `a` among the first `n + 1`
-terms of a sequence `z` is its count among the first `n` terms, plus one if `z n = a`. -/
-lemma typeCount_fin_succ (z : ℕ → α) (n : ℕ) (a : α) :
-    typeCount (fun i : Fin (n + 1) ↦ z i) a =
-      typeCount (fun i : Fin n ↦ z i) a + if z n = a then 1 else 0 := by
-  simp only [typeCount_def, card_filter, Fin.sum_univ_castSucc, Fin.val_castSucc, Fin.val_last]
-
 /-- The type of a sequence of length `n` is a vector of natural numbers of sum `n`. -/
 lemma typeCount_mem_piAntidiag [Fintype α] (x : Fin n → α) :
     typeCount x ∈ piAntidiag univ n := by

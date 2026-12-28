@@ -14,6 +14,7 @@ public import TauCeti.Probability.Exchangeability.PathSpace.Law.Extreme
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.EValues.EProcess.UniversalInference
 import LMLExplore.EValues.EffectiveSet.Basic
+import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.InformationTheory.Laplace.Mixture
 import TauCeti.MeasureTheory.Measure.ProductKernel
 import TauCeti.Probability.DeFinetti.Barycenter

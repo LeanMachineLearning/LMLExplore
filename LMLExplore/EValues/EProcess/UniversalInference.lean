@@ -15,7 +15,6 @@ public import LMLExplore.Probability.Martingale.LikelihoodRatio.Basic
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.MeasureTheory.Measure.Decomposition.RNDeriv.Prod
-import LMLExplore.Probability.ProductMeasure
 
 /-!
 # Universal inference
@@ -63,9 +62,6 @@ divided by an envelope of the null densities of the second block.
 * `ProbabilityTheory.isEProcess_prod_div_maxRpowLikelihood`: on a finite alphabet, the likelihood of
   a sequential predictor divided by the largest likelihood `LMLExplore.maxRpowLikelihood` of a set
   of measures is an e-process [RRLK22, Section 2.7; WRB20, Theorem 9].
-* `ProbabilityTheory.IsEProcess.iidNull`: on sequences, an e-process for the laws under which, for
-  some `P ∈ S₁`, the conditional law of every observation given the strict past is `P`, is an
-  e-process for the i.i.d. laws of the members of `S₁`.
 * `ProbabilityTheory.isPProcess_inv_partialSups_rnDeriv_trim_div`: the anytime-valid p-value
   [WRB20, Theorem 10].
 * `ProbabilityTheory.isConfSeq_rnDeriv_trim_div`: the universal confidence sequence
@@ -215,20 +211,6 @@ theorem isEProcess_biInf_prod_rnDeriv {Q₁ : Measure 𝓧} (hQ₁ : Q₁ univ �
   have h := (isEVar_rnDeriv (P := P) hQ₁).isEProcess_prod_piLT (by simpa using hS₁ P hP)
   rw [iidNull_singleton] at h
   exact h.mono hE fun n ω ↦ iInf₂_le P hP
-
-/-- **From the sequential nulls to the i.i.d. null.** Let `E` be an e-process for the probability
-measures on `ℕ → 𝓧` under which, for some `P ∈ S₁`, the conditional law of every observation given
-the strict past is `P`. Then `E` is an e-process for the i.i.d. laws of the members of `S₁`, for
-every set `S₁` of measures: the i.i.d. law of a measure that is not a probability measure is `0`. -/
-theorem IsEProcess.iidNull {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
-    (hE : IsEProcess E piLT (⋃ P ∈ S₁, sequentialNull (fun _ _ ↦ {P}) (fun k ω ↦ ω k) piLT)) :
-    IsEProcess E piLT (iidNull S₁) := by
-  refine isEProcess_iff_forall_singleton.2 ⟨hE.adapted, forall_mem_iidNull.2 fun P hP ↦ ?_⟩
-  by_cases hPp : IsProbabilityMeasure P
-  · exact hE.anti_set (singleton_subset_iff.2 (mem_iUnion₂.2
-      ⟨P, hP, infinitePi_mem_sequentialNull fun _ ↦ .of_forall fun _ ↦ rfl⟩))
-  · rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ P) (i := 0) hPp]
-    exact .of_lintegral_le_one hE.adapted fun τ _ N _ μ hμ ↦ by simp [mem_singleton_iff.1 hμ]
 
 end IID
 

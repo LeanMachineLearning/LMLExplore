@@ -14,6 +14,8 @@ public import Mathlib.Probability.HasLaw
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.EProcess.UniversalInference
 import LMLExplore.EValues.KLInf.Finite
+import LMLExplore.EValues.TestSupermartingale.IID
+import LMLExplore.Probability.HasLaw
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Probability.Independence.InfinitePi
 import Statlib.ForMathlib.ENNReal
@@ -127,6 +129,7 @@ lemma quantizedEProcess_eq_div_iSup (S₁ : Set (Measure 𝓧)) (f : 𝓧 → ι
   exact congrArg _ iSup_image
 
 /-- The quantized e-process of a nonempty null starts at `1`. -/
+@[simp]
 lemma quantizedEProcess_zero (hS₁ : S₁.Nonempty) (f : 𝓧 → ι) (y : ℕ → 𝓧) :
     quantizedEProcess S₁ f 0 y = 1 := by
   have : Nonempty ι := ⟨f (y 0)⟩
@@ -303,12 +306,8 @@ theorem ae_tendsto_log_quantizedEProcess_div {Ω : Type*} {mΩ : MeasurableSpace
       (𝓝 (cellRate Q S₁ f)) := by
   have hcell (i : ℕ) : HasLaw (fun ω ↦ f (X i ω)) (Q.map f) μ :=
     (hasLaw_map hf.aemeasurable).fun_comp (hXQ i)
-  have h0 : ∀ᵐ ω ∂μ, ∀ i, Q.map f {f (X i ω)} ≠ 0 := by
-    refine ae_all_iff.2 fun i ↦ ((hcell i).ae_iff (p := fun a ↦ Q.map f {a} ≠ 0) ?_).2 ?_
-    · exact .of_discrete
-    · exact ae_iff_of_countable.2 fun _ h ↦ h
-  filter_upwards [h0, ae_tendsto_typeCount_div (fun i j hij ↦ (hX hij).comp hf hf) hcell]
-    with ω h0ω hω
+  filter_upwards [ae_all_iff.2 fun i ↦ (hcell i).ae_apply_singleton_ne_zero,
+    ae_tendsto_typeCount_div (fun i j hij ↦ (hX hij).comp hf hf) hcell] with ω h0ω hω
   rw [cellRate_def]
   exact tendsto_log_quantizedEProcess_div hS₁ hω h0ω
 
