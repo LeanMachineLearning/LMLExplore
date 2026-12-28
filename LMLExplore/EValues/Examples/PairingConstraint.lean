@@ -20,8 +20,8 @@ import Mathlib.Probability.ConditionalProbability
 For finitely many measurable constraints, bounded by `1`, the smallest relative entropy `klInf Q` to
 the null that they generate is the largest e-power
 (`ProbabilityTheory.klInf_constraintNull_eq_maxEPower`). This file shows that the formula fails for
-uncountably many constraints on a standard Borel space, and for countably many constraints on a
-space that is not standard Borel [EVR26, Note 72, Counterexamples 7 and 9].
+uncountably many constraints on a standard Borel space, and for countably many constraints on a set
+of reals with the trace of the Borel σ-algebra [EVR26, Note 72, Counterexamples 7 and 9].
 
 ## The constraints
 
@@ -68,12 +68,13 @@ point, and `μ` is carried by `T b`.
   Borel space.
 * `ProbabilityTheory.exists_countable_isPairing`: with countably many sets, they exist on a set of
   reals with the trace of the Borel σ-algebra.
-* `ProbabilityTheory.exists_constraintNull_maxEPower_lt_klInf`: on every uncountable standard Borel
-  space, a set of constraints bounded by `1`, with negative means under one law, for which the
-  dual formula fails.
-* `ProbabilityTheory.exists_countable_constraintNull_maxEPower_lt_klInf`: countably many constraints
-  bounded by `1`, on a set of reals, for which it fails.
-* `ProbabilityTheory.exists_maxEPower_eq_log_two_forall_bind_mutuallySingular`: a null of largest
+* `ProbabilityTheory.exists_constraintNull_maxEPower_eq_and_klInf_eq`: for `q ≤ 1 / 2`, on every
+  uncountable standard Borel space, a set of measurable constraints bounded by `1`, with means at
+  most `-(1 - 2 * q) / 4` under one law of their null, for which the largest e-power and the bipolar
+  rate are `log (1 / (1 - q))` and `klInf Q` is `log (1 / (1 - 2 * q))`.
+* `ProbabilityTheory.exists_countable_constraintNull_maxEPower_eq_and_klInf_eq`: the same values for
+  countably many measurable constraints bounded by `1`, on a set of reals.
+* `ProbabilityTheory.exists_maxEPower_eq_log_two_forall_mutuallySingular_bind`: a null of largest
   e-power `log 2` whose mixtures are all singular to the alternative.
 
 ## Implementation notes
@@ -124,17 +125,34 @@ theorem measurable_pairingConstraint (hV : MeasurableSet V) (hC : ∀ γ, Measur
   | none => exact measurable_const.sub (measurable_one.indicator hV)
   | some γ => exact (measurable_one.indicator (hT γ)).sub (measurable_one.indicator (hC γ))
 
+/-- The constraints are integrable under a finite measure when the sets are measurable. -/
+theorem integrable_pairingConstraint [IsFiniteMeasure P] (hV : MeasurableSet V)
+    (hC : ∀ γ, MeasurableSet (C γ)) (hT : ∀ γ, MeasurableSet (T γ)) (i : Option Γ) :
+    Integrable (pairingConstraint q V C T i) P := by
+  have h1 : Integrable (1 : 𝓧 → ℝ) P := integrable_const 1
+  cases i with
+  | none => exact (integrable_const (q : ℝ)).sub (h1.indicator hV)
+  | some γ => exact (h1.indicator (hT γ)).sub (h1.indicator (hC γ))
+
+/-- The constraints are at least `-1`. -/
+theorem neg_one_le_pairingConstraint (i : Option Γ) (y : 𝓧) :
+    -1 ≤ pairingConstraint q V C T i y := by
+  cases i with
+  | none =>
+    have h : V.indicator (1 : 𝓧 → ℝ) y ≤ 1 := indicator_le_self' (by simp) y
+    rw [pairingConstraint_none]
+    linarith [q.coe_nonneg]
+  | some γ => by_cases h1 : y ∈ T γ <;> by_cases h2 : y ∈ C γ <;> norm_num [h1, h2]
+
 /-- The constraints are bounded by `1` when `q ≤ 1`. -/
 theorem abs_pairingConstraint_le_one (hq : q ≤ 1) (i : Option Γ) (y : 𝓧) :
     |pairingConstraint q V C T i y| ≤ 1 := by
-  have hq' : (q : ℝ) ≤ 1 := hq
-  have hq0 : (0 : ℝ) ≤ q := q.coe_nonneg
+  refine abs_le.2 ⟨neg_one_le_pairingConstraint i y, ?_⟩
   cases i with
   | none =>
-    by_cases hy : y ∈ V <;> simp only [pairingConstraint_none, hy, indicator_of_mem,
-      not_false_eq_true, indicator_of_notMem, Pi.one_apply, abs_le] <;> constructor <;> linarith
-  | some γ =>
-    by_cases h1 : y ∈ T γ <;> by_cases h2 : y ∈ C γ <;> simp [h1, h2]
+    rw [pairingConstraint_none]
+    exact (sub_le_self _ (indicator_nonneg (by simp) y)).trans (mod_cast hq)
+  | some γ => by_cases h1 : y ∈ T γ <;> by_cases h2 : y ∈ C γ <;> norm_num [h1, h2]
 
 /-- The mean of the first constraint. -/
 theorem integral_pairingConstraint_none [IsProbabilityMeasure P] (hV : MeasurableSet V) :
@@ -161,20 +179,15 @@ theorem mem_constraintNull_range_pairingConstraint_iff (hV : MeasurableSet V)
       IsProbabilityMeasure P ∧ q ≤ P V ∧ ∀ γ, P (T γ) ≤ P (C γ) := by
   rw [mem_constraintNull_range_iff]
   refine and_congr_right fun hP ↦ ?_
-  have hint (i : Option Γ) : Integrable (pairingConstraint q V C T i) P := by
-    have h1 : Integrable (fun _ : 𝓧 ↦ (1 : ℝ)) P := integrable_const 1
-    cases i with
-    | none => exact (integrable_const (q : ℝ)).sub (h1.indicator hV)
-    | some γ => exact (h1.indicator (hT γ)).sub (h1.indicator (hC γ))
-  simp only [hint, true_and, Option.forall, integral_pairingConstraint_none hV,
-    integral_pairingConstraint_some (hC _) (hT _), sub_nonpos, measureReal_def,
-    ENNReal.toReal_le_toReal (measure_ne_top P _) (measure_ne_top P _)]
+  simp only [integrable_pairingConstraint hV hC hT, true_and, Option.forall,
+    integral_pairingConstraint_none hV, integral_pairingConstraint_some (hC _) (hT _), sub_nonpos,
+    measureReal_def, ENNReal.toReal_le_toReal (measure_ne_top P _) (measure_ne_top P _)]
   rw [← ENNReal.coe_toReal, ENNReal.toReal_le_toReal ENNReal.coe_ne_top (measure_ne_top P _)]
 
 /-! ### The values for points and sets that are paired -/
 
 /-- Points `x a` and `v a` and sets `V`, `C γ`, `T γ` for which the constraints `pairingConstraint`
-have a gap between the largest e-power and the smallest relative entropy
+have, for `0 < q ≤ 1 / 2`, a gap between the largest e-power and the smallest relative entropy
 [EVR26, Note 72, Counterexamples 7 and 9]. -/
 structure IsPairing (Q : Measure 𝓧) (V : Set 𝓧) (C T : Γ → Set 𝓧) (x v : A → 𝓧) : Prop where
   /-- The set `V` is measurable. -/
@@ -292,7 +305,7 @@ theorem mutuallySingular_of_mem_constraintNull (h : IsPairing Q V C T x v) (hq :
   exact .mk (s := N) (t := Nᶜ) (nonpos_iff_eq_zero.1 hPN) hQN (union_compl_self N).ge
 
 /-- For `q ≥ 1 / 2`, every mixture of the laws of the null is singular to the alternative. -/
-theorem bind_mutuallySingular (h : IsPairing Q V C T x v) (hq : 1 ≤ 2 * q) {S : Type*}
+theorem mutuallySingular_bind (h : IsPairing Q V C T x v) (hq : 1 ≤ 2 * q) {S : Type*}
     {mS : MeasurableSpace S} {κ : S → Measure 𝓧} {π : Measure S} [IsProbabilityMeasure π]
     (hκ : AEMeasurable κ π)
     (hκP : ∀ᵐ t ∂π, κ t ∈ constraintNull (range (pairingConstraint q V C T))) :
@@ -300,13 +313,7 @@ theorem bind_mutuallySingular (h : IsPairing Q V C T x v) (hq : 1 ≤ 2 * q) {S 
   refine h.mutuallySingular_of_mem_constraintNull hq (bind_mem_constraintNull hκ
     (forall_mem_range.2 (measurable_pairingConstraint h.measurableSet h.measurableSet_left
       h.measurableSet_right)) (forall_mem_range.2 fun i ↦ ?_) hκP)
-  refine ⟨-1, forall_mem_range.2 fun y ↦ ?_⟩
-  have hq0 : (0 : ℝ) ≤ q := q.coe_nonneg
-  cases i with
-  | none =>
-    by_cases hy : y ∈ V <;> simp only [pairingConstraint_none, hy, indicator_of_mem,
-      not_false_eq_true, indicator_of_notMem, Pi.one_apply] <;> linarith
-  | some γ => by_cases h1 : y ∈ T γ <;> by_cases h2 : y ∈ C γ <;> norm_num [h1, h2]
+  exact ⟨-1, forall_mem_range.2 (neg_one_le_pairingConstraint i)⟩
 
 /-- If one of the points `x a` is in all the sets `C γ`, the constraints have means at most
 `-(1 - 2 * q) / 4` under one law. -/
@@ -449,7 +456,31 @@ theorem exists_isPairing (𝓧 : Type*) [MeasurableSpace 𝓧] [StandardBorelSpa
         _ ≤ P (j '' T b) + P (j '' (T b)ᶜ) := measure_union_le _ _
         _ ≤ P (i '' C b) := by rw [hb, add_zero]; exact hPT b }
 
-/-- **Paired points and countably many sets exist on a space that is not standard Borel**
+/-- For the points and the sets of `exists_pairing_real`: if a finite measure `ρ` gives mass zero to
+the measurable sets that contain no pair `(x a, v a)`, and its first marginal is at most `ν`, then
+some `C b` has mass at least `ρ univ` under `ν`. -/
+private lemma exists_measure_univ_le {α β ι : Type*} {mα : MeasurableSpace α}
+    {mβ : MeasurableSpace β} {x : A → α} {v : A → β} {C : ι → Set α} {T : ι → Set β}
+    (hC : ∀ b, MeasurableSet (C b)) (hT : ∀ b, MeasurableSet (T b))
+    (hvx : ∀ b a, v a ∈ T b → x a ∈ C b)
+    (hTμ : ∀ μ : Measure β, IsFiniteMeasure μ → ∃ b, μ (T b)ᶜ = 0) {ρ : Measure (α × β)}
+    [IsFiniteMeasure ρ] {ν : Measure α} (hρν : ρ.map Prod.fst ≤ ν)
+    (hρ : ∀ B, MeasurableSet B → (∀ a, (x a, v a) ∉ B) → ρ B = 0) : ∃ b, ρ univ ≤ ν (C b) := by
+  -- the second marginal is carried by some `T b`, so that the first one is carried by `C b`
+  obtain ⟨b, hb⟩ := hTμ (ρ.map Prod.snd) inferInstance
+  rw [Measure.map_apply measurable_snd (hT b).compl] at hb
+  have hC0 : ρ (Prod.fst ⁻¹' C b)ᶜ = 0 := by
+    refine measure_mono_null (t := Prod.snd ⁻¹' (T b)ᶜ ∪ (C b)ᶜ ×ˢ T b) (fun p hp ↦ ?_)
+      (measure_union_null hb (hρ _ ((hC b).compl.prod (hT b)) fun a ha ↦ ha.1 (hvx b a ha.2)))
+    by_cases h : p.2 ∈ T b
+    · exact .inr ⟨hp, h⟩
+    · exact .inl h
+  refine ⟨b, ?_⟩
+  calc ρ univ = ρ (Prod.fst ⁻¹' C b) := (measure_congr (Filter.eventuallyEqSet_univ.2 hC0)).symm
+    _ = ρ.map Prod.fst (C b) := (Measure.map_apply measurable_fst (hC b)).symm
+    _ ≤ ν (C b) := hρν _
+
+/-- **Paired points and countably many sets exist on a subset of a standard Borel space**
 [EVR26, Note 72, Counterexample 9]: on a subset `Y` of any uncountable standard Borel space, with
 the trace of the σ-algebra. -/
 theorem exists_countable_isPairing (𝓧 : Type*) [MeasurableSpace 𝓧] [StandardBorelSpace 𝓧]
@@ -464,6 +495,8 @@ theorem exists_countable_isPairing (𝓧 : Type*) [MeasurableSpace 𝓧] [Standa
   let Y : Set 𝓧 := range i ∪ range fun a ↦ j (x a, v a)
   let i' : ℝ → Y := fun r ↦ ⟨i r, .inl (mem_range_self r)⟩
   have hi' : Measurable i' := hi.measurable.subtype_mk
+  -- by definition, the coercion of `i' r` is `i r`
+  have hi'_preimage (s : Set 𝓧) : i' ⁻¹' ((↑) ⁻¹' s) = i ⁻¹' s := rfl
   have hval {s : Set 𝓧} (hs : MeasurableSet s) : MeasurableSet ((↑) ⁻¹' s : Set Y) :=
     measurable_subtypeVal hs
   refine ⟨Y, Q.map i', (↑) ⁻¹' range j, 𝒰, A, fun U ↦ (↑) ⁻¹' (i '' U),
@@ -474,8 +507,8 @@ theorem exists_countable_isPairing (𝓧 : Type*) [MeasurableSpace 𝓧] [Standa
   exact {
     measurableSet := hval hj.measurableSet_range
     measure_eq_zero := by
-      rw [Measure.map_apply hi' (hval hj.measurableSet_range)]
-      exact measure_mono_null (fun r hr ↦ disjoint_left.1 hij (mem_range_self r) hr) measure_empty
+      rw [Measure.map_apply hi' (hval hj.measurableSet_range), hi'_preimage,
+        preimage_eq_empty hij.symm, measure_empty]
     measurableSet_left U := hval (hi.measurableSet_image.2 (hU U))
     measurableSet_right U := hval (hj.measurableSet_image.2 (measurable_fst (hU U)))
     subset U := preimage_mono (image_subset_range _ _)
@@ -484,40 +517,27 @@ theorem exists_countable_isPairing (𝓧 : Type*) [MeasurableSpace 𝓧] [Standa
     mem_of_mem U a h := mem_image_of_mem i (hj.injective.mem_set_image.1 h)
     exists_mem B hB hQB := hxQ _ (hi' hB) (by rwa [Measure.map_apply hi' hB] at hQB)
     exists_null P hP hPT := by
-      set P' : Measure 𝓧 := P.map (↑) with hP'
-      have hP'_apply {s : Set 𝓧} (hs : MeasurableSet s) : P' s = P ((↑) ⁻¹' s) :=
-        Measure.map_apply measurable_subtypeVal hs
+      have hP_comap {α : Type} [MeasurableSpace α] {k : α → 𝓧} (hk : MeasurableEmbedding k)
+          {s : Set α} (hs : MeasurableSet s) : (P.map (↑)).comap k s = P ((↑) ⁻¹' (k '' s)) := by
+        rw [hk.comap_apply, Measure.map_apply measurable_subtypeVal (hk.measurableSet_image.2 hs)]
       -- the first marginal of `P` on the pairs is below `P` on the line
-      have hle : (P'.comap j).map Prod.fst ≤ P'.comap i := by
+      have hle : ((P.map (↑)).comap j).map Prod.fst ≤ (P.map (↑)).comap i := by
         refine h𝒰 _ _ fun U hU𝒰 ↦ ?_
-        rw [Measure.map_apply measurable_fst (hU ⟨U, hU𝒰⟩), hj.comap_apply, hi.comap_apply,
-          hP'_apply (hj.measurableSet_image.2 (measurable_fst (hU ⟨U, hU𝒰⟩))),
-          hP'_apply (hi.measurableSet_image.2 (hU ⟨U, hU𝒰⟩))]
+        have hU' := hU ⟨U, hU𝒰⟩
+        rw [Measure.map_apply measurable_fst hU', hP_comap hj (measurable_fst hU'), hP_comap hi hU']
         exact hPT ⟨U, hU𝒰⟩
-      -- its second marginal is carried by some `T b`, so that the first one is carried by `C b`
-      obtain ⟨b, hb⟩ := hTμ ((P'.comap j).map Prod.snd) inferInstance
+      obtain ⟨b, hb⟩ := exists_measure_univ_le hC hT hvx hTμ hle fun B hB hBxv ↦ by
+        rw [hP_comap hj hB, ← measure_empty (μ := P)]
+        congr 1
+        refine eq_empty_of_forall_notMem ?_
+        rintro ⟨_, ⟨r, rfl⟩ | ⟨a, rfl⟩⟩ hy
+        · exact disjoint_left.1 hij (mem_range_self r) (image_subset_range _ _ hy)
+        · exact hBxv a (hj.injective.mem_set_image.1 hy)
       refine ⟨(↑) ⁻¹' (i '' C b), hval (hi.measurableSet_image.2 (hC b)),
         (hij.symm.mono_right (image_subset_range _ _)).preimage _, ?_, ?_⟩
-      · rw [Measure.map_apply hi' (hval (hi.measurableSet_image.2 (hC b)))]
-        exact (congrArg Q (preimage_image_eq _ hi.injective)).trans (hQC b)
-      calc P ((↑) ⁻¹' range j)
-          ≤ P ((↑) ⁻¹' (j '' (Prod.fst ⁻¹' C b)) ∪ (↑) ⁻¹' (j '' (Prod.snd ⁻¹' (T b)ᶜ))) := by
-            refine measure_mono ?_
-            rintro ⟨_, ⟨r, rfl⟩ | ⟨a, rfl⟩⟩ hy
-            · exact (disjoint_left.1 hij (mem_range_self r) hy).elim
-            · by_cases h : v a ∈ T b
-              · exact .inl (mem_image_of_mem j (hvx b a h))
-              · exact .inr (mem_image_of_mem j h)
-        _ ≤ P' (j '' (Prod.fst ⁻¹' C b)) + P' (j '' (Prod.snd ⁻¹' (T b)ᶜ)) := by
-            rw [hP'_apply (hj.measurableSet_image.2 (measurable_fst (hC b))),
-              hP'_apply (hj.measurableSet_image.2 (measurable_snd (hT b).compl))]
-            exact measure_union_le _ _
-        _ = (P'.comap j).map Prod.fst (C b) := by
-            rw [Measure.map_apply measurable_snd (hT b).compl, hj.comap_apply] at hb
-            rw [hb, add_zero, Measure.map_apply measurable_fst (hC b), hj.comap_apply]
-        _ ≤ P'.comap i (C b) := hle _
-        _ = P ((↑) ⁻¹' (i '' C b)) := by
-            rw [hi.comap_apply, hP'_apply (hi.measurableSet_image.2 (hC b))] }
+      · rw [Measure.map_apply hi' (hval (hi.measurableSet_image.2 (hC b))), hi'_preimage,
+          preimage_image_eq _ hi.injective, hQC]
+      · rwa [hP_comap hj .univ, hP_comap hi (hC b), image_univ] at hb }
 
 /-! ### The examples -/
 
@@ -525,7 +545,7 @@ theorem exists_countable_isPairing (𝓧 : Type*) [MeasurableSpace 𝓧] [Standa
 For `q ≤ 1 / 2`, on every uncountable standard Borel space, there are a probability measure `Q` and
 a set of measurable constraints, bounded by `1` and with means at most `-(1 - 2 * q) / 4` under one
 law, for which the largest e-power and the bipolar rate are `log (1 / (1 - q))` while the smallest
-relative entropy is `log (1 / (1 - 2 * q))`.
+relative entropy is `log (1 / (1 - 2 * q))`. The two values differ exactly when `0 < q`.
 
 For `q = 1 / 4` the two values are `log (4 / 3)` and `log 2`, and the means are at most `-1 / 8`.
 For `q = 1 / 2` they are `log 2` and `∞`. -/
@@ -546,11 +566,11 @@ theorem exists_constraintNull_maxEPower_eq_and_klInf_eq (𝓧 : Type*) [Measurab
     ⟨P, hP, forall_mem_range.2 hPi⟩, h.maxEPower_constraintNull hq, h.bipolarRate_constraintNull hq,
     h.klInf_constraintNull hq⟩
 
-/-- **"Standard Borel" cannot be dropped for countably many constraints**
+/-- **The dual formula fails for countably many constraints on a set of reals**
 [EVR26, Note 72, Counterexample 9]. For `q ≤ 1 / 2`, there are a set `Y` of reals, with the trace of
 the Borel σ-algebra, a probability measure `Q` on `Y`, and countably many measurable constraints
 bounded by `1`, for which the largest e-power and the bipolar rate are `log (1 / (1 - q))` while the
-smallest relative entropy is `log (1 / (1 - 2 * q))`. -/
+smallest relative entropy is `log (1 / (1 - 2 * q))`. The two values differ exactly when `0 < q`. -/
 theorem exists_countable_constraintNull_maxEPower_eq_and_klInf_eq (hq : 2 * q ≤ 1) :
     ∃ (Y : Set ℝ) (Q : Measure Y) (Φ : Set (Y → ℝ)), IsProbabilityMeasure Q ∧ Φ.Countable ∧
       (∀ g ∈ Φ, Measurable g) ∧ (∀ g ∈ Φ, ∀ y, |g y| ≤ 1) ∧
@@ -568,7 +588,7 @@ theorem exists_countable_constraintNull_maxEPower_eq_and_klInf_eq (hq : 2 * q �
 every uncountable standard Borel space, there are a probability measure `Q` and a null `S` of
 probability measures with largest e-power `log 2`, such that every mixture of the members of `S`,
 for a mixing law on `S` with the trace of the σ-algebra, is singular to `Q`. -/
-theorem exists_maxEPower_eq_log_two_forall_bind_mutuallySingular (𝓧 : Type*) [MeasurableSpace 𝓧]
+theorem exists_maxEPower_eq_log_two_forall_mutuallySingular_bind (𝓧 : Type*) [MeasurableSpace 𝓧]
     [StandardBorelSpace 𝓧] [Uncountable 𝓧] :
     ∃ (Q : Measure 𝓧) (S : Set (Measure 𝓧)), IsProbabilityMeasure Q ∧
       (∀ P ∈ S, IsProbabilityMeasure P) ∧ maxEPower Q S = ENNReal.log 2 ∧
@@ -577,7 +597,7 @@ theorem exists_maxEPower_eq_log_two_forall_bind_mutuallySingular (𝓧 : Type*) 
   have hq : (2 * 2⁻¹ : ℝ≥0) = 1 := mul_inv_cancel₀ two_ne_zero
   refine ⟨Q, constraintNull (range (pairingConstraint 2⁻¹ V C T)), hQ,
     fun P hP ↦ isProbabilityMeasure_of_mem_constraintNull hP, ?_, fun π hπ ↦
-      h.bind_mutuallySingular hq.ge measurable_subtypeVal.aemeasurable (ae_of_all _ Subtype.prop)⟩
+      h.mutuallySingular_bind hq.ge measurable_subtypeVal.aemeasurable (ae_of_all _ Subtype.prop)⟩
   rw [h.maxEPower_constraintNull hq.le]
   simp [ENNReal.coe_inv]
 
