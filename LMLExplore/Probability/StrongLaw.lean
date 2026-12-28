@@ -12,7 +12,7 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegrable
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Function.L1Space.Integrable
 import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Layercake

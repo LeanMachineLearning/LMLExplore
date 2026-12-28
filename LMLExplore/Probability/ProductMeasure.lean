@@ -69,7 +69,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   `MeasureTheory.tendsto_measure_pi_one_of_ae_eventually_mem` and
   `MeasureTheory.tendsto_measure_pi_zero_of_ae_eventually_notMem` have limits `1` and `0`.
 * `ProbabilityTheory.indepSet_eval_preimage_infinitePi`: under a product of probability measures,
-  events of two different coordinates are independent.
+  events of two different coordinates are independent;
+  `ProbabilityTheory.iIndepFun_comp_eval_infinitePi`: almost everywhere measurable functions of the
+  coordinates are independent.
 * `ProbabilityTheory.infinitePi_uniformOn_setOf_eq_true`,
   `ProbabilityTheory.prod_infinitePi_uniformOn_setOf_snd_eq_true`: each of a family of independent
   fair bits is `1` with probability `1 / 2`, alone or next to a coordinate of law `ν`.
@@ -851,6 +853,16 @@ theorem indepSet_eval_preimage_infinitePi {ι : Type*} {X : ι → Type*}
   (indepSet_iff_measure_inter_eq_mul (measurable_pi_apply i hs) (measurable_pi_apply j ht) _).2
     (((iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).indepFun
       hij).measure_inter_preimage_eq_mul s t hs ht)
+
+/-- Under a product of probability measures, almost everywhere measurable functions of the
+coordinates are independent. Mathlib's `iIndepFun_infinitePi` is for measurable functions. -/
+lemma iIndepFun_comp_eval_infinitePi {ι : Type*} {X E : ι → Type*} [∀ i, MeasurableSpace (X i)]
+    [∀ i, MeasurableSpace (E i)] {μ : (i : ι) → Measure (X i)} [∀ i, IsProbabilityMeasure (μ i)]
+    {f : (i : ι) → X i → E i} (hf : ∀ i, AEMeasurable (f i) (μ i)) :
+    iIndepFun (fun i ω ↦ f i (ω i)) (Measure.infinitePi μ) :=
+  (TauCeti.Probability.iIndepFun_eval_infinitePi μ).comp₀ f
+    (fun i ↦ (measurable_pi_apply i).aemeasurable)
+    fun i ↦ by rw [(measurePreserving_eval_infinitePi μ i).map_eq]; exact hf i
 
 /-! ### Independent fair bits -/
 

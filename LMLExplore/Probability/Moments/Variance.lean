@@ -76,8 +76,8 @@ The form for random variables with values in `ℝ≥0∞` is adapted from a step
   `Var[X; μ] ≤ 2 Var[Y; μ] + 2 D 𝔼 |X - Y|`.
 * `ProbabilityTheory.variance_le_variance_add_mul_sum_abs_sub`: on a finite space, for `f` with
   values in `[c, d]`, `Var[f; ν] ≤ Var[f; μ] + (d - c) ^ 2 / 2 * ∑ x, |μ {x} - ν {x}|`.
-* `ProbabilityTheory.eLpNorm_sub_integral_two`: the `L²` norm of `X - E[X]` is `√Var[X; μ]`, for a
-  square integrable `X`, and `ProbabilityTheory.eLpNorm_sum_sub_integral_two`: that of a centered
+* `ProbabilityTheory.eLpNorm_two_sub_integral`: the `L²` norm of `X - E[X]` is `√Var[X; μ]`, for a
+  square integrable `X`, and `ProbabilityTheory.eLpNorm_two_sum_sub_integral`: that of a centered
   sum of pairwise independent, square integrable variables is the square root of the sum of their
   variances.
 
@@ -136,8 +136,8 @@ theorem sqrt_variance_add_le (hX : MemLp X 2 μ) (hY : MemLp Y 2 μ) :
     Real.sq_sqrt (variance_nonneg X μ), Real.sq_sqrt (variance_nonneg Y μ)]
   linarith
 
-/-- The `L²` norm of a centered random variable is its standard deviation. -/
-theorem eLpNorm_sub_integral_two (hX : MemLp X 2 μ) :
+/-- The `L²` norm of a centered, square integrable random variable is its standard deviation. -/
+theorem eLpNorm_two_sub_integral (hX : MemLp X 2 μ) :
     eLpNorm (fun b ↦ X b - μ[X]) 2 μ = ENNReal.ofReal √Var[X; μ] := by
   have h : MemLp (fun b ↦ X b - μ[X]) 2 μ := hX.sub (memLp_const _)
   rw [h.eLpNorm_eq_integral_rpow_norm two_ne_zero ENNReal.ofNat_ne_top,
@@ -146,12 +146,12 @@ theorem eLpNorm_sub_integral_two (hX : MemLp X 2 μ) :
 
 /-- The `L²` norm of a centered sum of pairwise independent, square integrable random variables is
 the square root of the sum of their variances. -/
-theorem eLpNorm_sum_sub_integral_two {ι : Type*} {s : Finset ι} {Y : ι → β → ℝ}
+theorem eLpNorm_two_sum_sub_integral {ι : Type*} {s : Finset ι} {Y : ι → β → ℝ}
     (hY : ∀ i ∈ s, MemLp (Y i) 2 μ)
     (hindep : Set.Pairwise (s : Set ι) fun i j ↦ IndepFun (Y i) (Y j) μ) :
     eLpNorm (fun b ↦ ∑ i ∈ s, (Y i b - μ[Y i])) 2 μ =
       ENNReal.ofReal √(∑ i ∈ s, Var[Y i; μ]) := by
-  have h := eLpNorm_sub_integral_two (memLp_finsetSum' s hY)
+  have h := eLpNorm_two_sub_integral (memLp_finsetSum' s hY)
   rw [IndepFun.variance_sum hY hindep] at h
   rw [← h]
   congr with b
