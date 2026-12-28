@@ -27,6 +27,8 @@ that are close outside a small set, under combinations of measures and under Dir
   finitely many integrable real functions is integrable, and its integral is at least the
   supremum of their integrals. Regrets against the best of finitely many comparators, whose
   expectation is compared with the best expected regret, use them.
+* `MeasureTheory.Integrable.iInf`: the pointwise infimum of finitely many integrable real functions
+  is integrable.
 * `MeasureTheory.integral_iSup_eq_iff_ae_eq`, `MeasureTheory.lt_integral_iSup_iff_not_ae_eq`: for
   finitely many integrable real functions with the same integral `m`, at least one, the integral of
   the pointwise supremum is `m` if the functions are almost everywhere equal, and is larger than
@@ -127,6 +129,17 @@ lemma Integrable.iSup (hf : ∀ i, Integrable (f i) μ) : Integrable (fun ω ↦
   rcases isEmpty_or_nonempty ι with hι | hι
   · simp
   obtain ⟨j, hj⟩ := exists_eq_ciSup_of_finite (f := fun i ↦ f i ω)
+  rw [← hj, Real.norm_eq_abs]
+  exact single_le_sum (f := fun i ↦ |f i ω|) (fun i _ ↦ abs_nonneg _) (mem_univ j)
+
+/-- The pointwise infimum of finitely many integrable real functions is integrable. -/
+lemma Integrable.iInf (hf : ∀ i, Integrable (f i) μ) : Integrable (fun ω ↦ ⨅ i, f i ω) μ := by
+  have := Fintype.ofFinite ι
+  refine Integrable.mono' (integrable_finsetSum univ fun i _ ↦ (hf i).abs)
+    (AEMeasurable.iInf fun i ↦ (hf i).aemeasurable).aestronglyMeasurable (ae_of_all _ fun ω ↦ ?_)
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · simp
+  obtain ⟨j, hj⟩ := exists_eq_ciInf_of_finite (f := fun i ↦ f i ω)
   rw [← hj, Real.norm_eq_abs]
   exact single_le_sum (f := fun i ↦ |f i ω|) (fun i _ ↦ abs_nonneg _) (mem_univ j)
 

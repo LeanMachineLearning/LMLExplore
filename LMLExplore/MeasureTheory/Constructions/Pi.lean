@@ -209,6 +209,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
 * `MeasureTheory.Measure.pi_setOf_subsingleton_le`: for σ-finite measures, the set of the points `x`
   with `x i ∈ C i` for at most one `i` has product measure at most
   `∏ i, μ i (C i)ᶜ + ∑ i, μ i (C i) * ∏ j ≠ i, μ j (C j)ᶜ`.
+* `MeasureTheory.Measure.pi_setOf_exists_mem`: for probability measures and measurable sets `C i`,
+  the set of the points `x` with `x i ∈ C i` for at least one `i` has product measure
+  `1 - ∏ i, (1 - μ i (C i))`.
 * `MeasureTheory.Measure.pi_le_of_forall_measure_update_preimage_le`: under a product of
   probability measures, a measurable set whose lines `{t | update x i t ∈ E}` along one coordinate
   `i` all have `μ i`-measure at most `c` has product measure at most `c`.
@@ -878,6 +881,18 @@ lemma pi_setOf_subsingleton_le [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) [�
   rw [pi_pi, ← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self]
   gcongr with j hj
   rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
+
+/-- **At least one coordinate in a given set.** Under a product of probability measures, the set of
+the points `x` with `x i ∈ C i` for at least one `i` has mass `1 - ∏ i, (1 - μ i (C i))`, for
+measurable sets `C i`. -/
+lemma pi_setOf_exists_mem (μ : ∀ i, Measure (Ω i)) [∀ i, IsProbabilityMeasure (μ i)]
+    {C : ∀ i, Set (Ω i)} (hC : ∀ i, MeasurableSet (C i)) :
+    Measure.pi μ {x | ∃ i, x i ∈ C i} = 1 - ∏ i, (1 - μ i (C i)) := by
+  have hset : {x : ∀ i, Ω i | ∃ i, x i ∈ C i} = (Set.univ.pi fun i ↦ (C i)ᶜ)ᶜ := by
+    ext x
+    simp
+  rw [hset, prob_compl_eq_one_sub (.univ_pi fun i ↦ (hC i).compl), pi_pi]
+  simp_rw [prob_compl_eq_one_sub (hC _)]
 
 /-- **Bounding a product measure by its lines.** Under a product of probability measures, a
 measurable set `E` whose lines `{t | update x i t ∈ E}` along one coordinate `i` all have
