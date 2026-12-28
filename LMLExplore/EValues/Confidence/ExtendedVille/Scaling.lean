@@ -17,10 +17,10 @@ image by `g` of the law of density `f θ` is the law of density `f' (e θ)`, for
 image of the prior by `e` and the sample `g ∘ y`, the extended Ville set contains `e θ` if and only
 if the set of the sample `y`, for the densities `f` and the prior, contains `θ`.
 
-For Gaussian observations of variance `v` and unknown mean, multiplying the prior, the observations
-and their standard deviation by the same constant `c ≠ 0` multiplies the extended Ville sets by `c`.
-So the shape of the sets depends on the scale of the prior and on the standard deviation of the
-observations only through their ratio.
+For Gaussian observations of variance `v` and unknown mean, multiplying the prior and the
+observations by the same constant `c ≠ 0`, and the variance by `c ^ 2`, multiplies the extended
+Ville sets by `c`. So the shape of the sets depends on the scale of the prior and on the standard
+deviation of the observations only through their ratio.
 
 ## Main statements
 
@@ -28,9 +28,10 @@ observations only through their ratio.
   `ProbabilityTheory.preimage_extendedVilleSet_map`: the equivariance of the calibration and of the
   sets, for measurable embeddings `e` and `g` as above.
 * `ProbabilityTheory.extendedVilleSet_gaussianPDF_map_const_mul`: the sets of a Gaussian mean under
-  the multiplication by `c ≠ 0`.
+  the multiplication of the prior and of the observations by `c ≠ 0`, and of the variance by
+  `c ^ 2`.
 * `ProbabilityTheory.ordConnected_extendedVilleSet_gaussianPDF_map_const_mul_iff`: whether the set
-  is an interval does not change under this multiplication.
+  is an interval does not change under this change of scale.
 
 ## Implementation notes
 
@@ -87,9 +88,9 @@ section Gaussian
 
 variable {ι : Type*} [Fintype ι] {c : ℝ}
 
-/-- **Change of scale for Gaussian observations.** If the prior, the observations and their standard
-deviation are multiplied by `c ≠ 0`, so that the variance `v` becomes `c ^ 2 * v`, then the extended
-Ville set of every finite sample is multiplied by `c`. -/
+/-- **Change of scale for Gaussian observations.** If the prior and the observations are
+multiplied by `c ≠ 0` and the variance `v` by `c ^ 2`, then the extended Ville set of every finite
+sample is multiplied by `c`. -/
 theorem extendedVilleSet_gaussianPDF_map_const_mul (hc : c ≠ 0) (v : ℝ≥0) (π : Measure ℝ)
     (α : ℝ≥0∞) (y : ι → ℝ) :
     extendedVilleSet volume (fun θ ↦ gaussianPDF θ (.mk (c ^ 2) (sq_nonneg _) * v))
@@ -116,8 +117,9 @@ theorem extendedVilleSet_gaussianPDF_map_const_mul (hc : c ≠ 0) (v : ℝ≥0) 
   rw [← h hf hρ π α y]
   exact (image_preimage_eq _ (mul_left_surjective₀ hc)).symm
 
-/-- For Gaussian observations, multiplying the prior, the observations and their standard deviation
-by `c ≠ 0` does not change whether the extended Ville set of a finite sample is an interval. -/
+/-- For Gaussian observations, multiplying the prior and the observations by `c ≠ 0`, and the
+variance by `c ^ 2`, does not change whether the extended Ville set of a finite sample is an
+interval. -/
 theorem ordConnected_extendedVilleSet_gaussianPDF_map_const_mul_iff (hc : c ≠ 0) (v : ℝ≥0)
     (π : Measure ℝ) (α : ℝ≥0∞) (y : ι → ℝ) :
     (extendedVilleSet volume (fun θ ↦ gaussianPDF θ (.mk (c ^ 2) (sq_nonneg _) * v))
