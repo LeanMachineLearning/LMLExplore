@@ -154,8 +154,9 @@ lemma gaussianConvPDFReal_dirac (θ : ℝ) (v : ℝ≥0) (x : ℝ) :
 
 /-- The density `gaussianConvPDFReal π v` is nonnegative. -/
 lemma gaussianConvPDFReal_nonneg (π : Measure ℝ) (v : ℝ≥0) (x : ℝ) :
-    0 ≤ gaussianConvPDFReal π v x :=
-  integral_nonneg fun θ ↦ gaussianPDFReal_nonneg θ v x
+    0 ≤ gaussianConvPDFReal π v x := by
+  rw [gaussianConvPDFReal_def]
+  exact integral_nonneg fun θ ↦ gaussianPDFReal_nonneg θ v x
 
 /-- The likelihood `θ ↦ exp (-(x - θ) ^ 2 / (2 v))` of a Gaussian observation is integrable for
 every finite measure. -/
@@ -174,8 +175,9 @@ lemma integrable_gaussianPDFReal_mean (π : Measure ℝ) [IsFiniteMeasure π] (v
 /-- The Gaussian density at `x` is an integrable function of the mean if and only if its lower
 integral, the marginal density at `x`, is finite. -/
 lemma integrable_gaussianPDFReal_mean_iff :
-    Integrable (fun θ ↦ gaussianPDFReal θ v x) π ↔ ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞ :=
-  (lintegral_ofReal_ne_top_iff_integrable (Measurable.aestronglyMeasurable (by fun_prop))
+    Integrable (fun θ ↦ gaussianPDFReal θ v x) π ↔ ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞ := by
+  simp only [gaussianPDF_def]
+  exact (lintegral_ofReal_ne_top_iff_integrable (Measurable.aestronglyMeasurable (by fun_prop))
     (.of_forall fun θ ↦ gaussianPDFReal_nonneg θ v x)).symm
 
 /-- For `v ≠ 0`, the likelihood `θ ↦ exp (-(x - θ) ^ 2 / (2 v))` of a Gaussian observation `x` is
@@ -231,8 +233,9 @@ lemma gaussianConvPDFReal_pos [NeZero π] (hv : v ≠ 0) (hx : ∫⁻ θ, gaussi
 
 /-- Where the marginal density of `π` is finite, it is equal to `gaussianConvPDFReal π v`. -/
 lemma ofReal_gaussianConvPDFReal (hx : ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞) :
-    ENNReal.ofReal (gaussianConvPDFReal π v x) = ∫⁻ θ, gaussianPDF θ v x ∂π :=
-  ofReal_integral_eq_lintegral_ofReal (integrable_gaussianPDFReal_mean_iff.2 hx)
+    ENNReal.ofReal (gaussianConvPDFReal π v x) = ∫⁻ θ, gaussianPDF θ v x ∂π := by
+  simp only [gaussianConvPDFReal_def, gaussianPDF_def]
+  exact ofReal_integral_eq_lintegral_ofReal (integrable_gaussianPDFReal_mean_iff.2 hx)
     (.of_forall fun θ ↦ gaussianPDFReal_nonneg θ v x)
 
 /-- The marginal density of a convolution `π ∗ π'` is the integral over `π` of the translates of the
@@ -312,14 +315,17 @@ instance (x : ℝ) : IsZeroOrProbabilityMeasure (gaussianPosterior π v x) := by
   infer_instance
 
 /-- For a nonzero finite measure `π`, the posterior laws are probability measures. -/
-instance [IsFiniteMeasure π] [NeZero π] : IsMarkovKernel (gaussianPosterior π v) :=
-  ⟨fun x ↦ isProbabilityMeasure_tilted (integrable_exp_neg_sub_sq_div π v x)⟩
+instance [IsFiniteMeasure π] [NeZero π] : IsMarkovKernel (gaussianPosterior π v) where
+  isProbabilityMeasure x := by
+    rw [gaussianPosterior_apply]
+    exact isProbabilityMeasure_tilted (integrable_exp_neg_sub_sq_div π v x)
 
 /-- For `v ≠ 0` and a nonzero measure `π` with a finite marginal density at `x`, the posterior law
 given `x` is a probability measure. -/
 lemma isProbabilityMeasure_gaussianPosterior [NeZero π] (hv : v ≠ 0)
-    (hx : ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞) : IsProbabilityMeasure (gaussianPosterior π v x) :=
-  isProbabilityMeasure_tilted ((integrable_exp_neg_sub_sq_div_iff hv).2 hx)
+    (hx : ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞) : IsProbabilityMeasure (gaussianPosterior π v x) := by
+  rw [gaussianPosterior_apply]
+  exact isProbabilityMeasure_tilted ((integrable_exp_neg_sub_sq_div_iff hv).2 hx)
 
 /-- **Bayes' formula for a Gaussian observation**: for `v ≠ 0`, the posterior law given `x` has the
 density `θ ↦ gaussianPDFReal θ v x / gaussianConvPDFReal π v x` with respect to `π`. -/
@@ -546,6 +552,7 @@ it is the zero function, and the statement is trivial. -/
 theorem logConcave_lintegral_gaussianPDF_mean
     (hπ : ∀ ⦃t : ℝ⦄, 0 ≤ t → t ≤ 1 → π.HasPrekopaLeindler t) (v : ℝ≥0) :
     TauCeti.LogConcave fun x ↦ ∫⁻ θ, gaussianPDF θ v x ∂π :=
+  -- the linear map exchanges the observation and the mean: its value at `(x, θ)` is `(θ, x)`
   ((logConcave_uncurry_gaussianPDF v).comp_linearMap
     (LinearEquiv.prodComm ℝ ℝ ℝ).toLinearMap).lintegral_prod_right hπ (by fun_prop)
 
@@ -603,6 +610,7 @@ theorem logConcave_lintegral_gaussianPDF_mean_conv [SFinite π']
   have hm : Measurable fun x ↦ ∫⁻ θ, gaussianPDF θ v x ∂π' :=
     Measurable.lintegral_prod_left' (f := fun p : ℝ × ℝ ↦ gaussianPDF p.1 v p.2) (by fun_prop)
   simp_rw [lintegral_gaussianPDF_mean_conv]
+  -- the value of the linear map at `(x, θ)` is `x - θ`, by definition
   exact (hπ'.comp_linearMap (LinearMap.fst ℝ ℝ ℝ - LinearMap.snd ℝ ℝ ℝ)).lintegral_prod_right hπ
     (hm.comp (measurable_fst.sub measurable_snd))
 
