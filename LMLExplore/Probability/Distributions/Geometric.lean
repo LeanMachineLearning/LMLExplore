@@ -21,6 +21,8 @@ probability, for which Mathlib's `geometricMeasure_singleton` gives the masses o
 * `ProbabilityTheory.exists_ne_zero_geometricMeasure_eq`: every geometric law is one with a
   positive success probability.
 * `ProbabilityTheory.geometricMeasure_singleton_zero_pos`: every geometric law charges `0`.
+* `ProbabilityTheory.geometricMeasure_two_inv_singleton`: for the success probability `1/2`, the
+  mass of `n` is `2⁻¹ ^ (n + 1)`.
 * `ProbabilityTheory.prod_geometricMeasure_singleton`: the mass of a point under a product of two
   geometric laws with positive success probabilities.
 -/
@@ -44,6 +46,13 @@ theorem geometricMeasure_singleton_zero_pos (p : unitInterval) : 0 < geometricMe
   obtain ⟨q, hq, hqp⟩ := exists_ne_zero_geometricMeasure_eq p
   rw [← hqp, geometricMeasure_singleton hq]
   simpa using unitInterval.pos_iff_ne_zero.mpr hq
+
+/-- The geometric law with success probability `1/2` gives mass `2⁻¹ ^ (n + 1)` to `n`. -/
+theorem geometricMeasure_two_inv_singleton (n : ℕ) :
+    geometricMeasure ⟨2⁻¹, by norm_num, by norm_num⟩ {n} = 2⁻¹ ^ (n + 1) := by
+  rw [geometricMeasure_singleton fun h ↦ by simpa using congrArg Subtype.val h,
+    show (1 - (2⁻¹ : ℝ)) = 2⁻¹ by norm_num, ← pow_succ, ENNReal.ofReal_pow (by norm_num)]
+  simp
 
 /-- The mass of a point under a product of geometric laws with positive success
 probabilities. -/
