@@ -18,7 +18,7 @@ need not have a common dominating measure.
 
 ## Main definitions
 
-* `MeasureTheory.Measure.chargedPart μ ν c`: the restriction of `ν` to `{c < dμ/dν}`.
+* `MeasureTheory.Measure.chargedPart ν μ c`: the restriction of `ν` to `{c < dμ/dν}`.
 
 ## Main statements
 
@@ -46,13 +46,13 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ ν : Measure Ω} {c c' : �
 
 /-- The part of `ν` charged by `μ` at the level `c`: the restriction of `ν` to the set on which the
 density of `μ` with respect to `ν` is larger than `c`. -/
-noncomputable def chargedPart (μ ν : Measure Ω) (c : ℝ≥0∞) : Measure Ω :=
+noncomputable def chargedPart (ν μ : Measure Ω) (c : ℝ≥0∞) : Measure Ω :=
   ν.restrict {x | c < μ.rnDeriv ν x}
 
 /-- The charged part is the restriction of `ν` to the set on which the density is larger than the
 level. -/
-theorem chargedPart_def (μ ν : Measure Ω) (c : ℝ≥0∞) :
-    chargedPart μ ν c = ν.restrict {x | c < μ.rnDeriv ν x} :=
+theorem chargedPart_def (ν μ : Measure Ω) (c : ℝ≥0∞) :
+    chargedPart ν μ c = ν.restrict {x | c < μ.rnDeriv ν x} :=
   (rfl)
 
 /-- The set on which the density is larger than a level is measurable. -/
@@ -61,41 +61,40 @@ theorem measurableSet_lt_rnDeriv (μ ν : Measure Ω) (c : ℝ≥0∞) :
   measurableSet_lt measurable_const (measurable_rnDeriv μ ν)
 
 /-- The charged part of a finite measure is finite. -/
-instance [IsFiniteMeasure ν] : IsFiniteMeasure (chargedPart μ ν c) := by
+instance [IsFiniteMeasure ν] : IsFiniteMeasure (chargedPart ν μ c) := by
   rw [chargedPart_def]
   infer_instance
 
 /-- The charged part of `ν` is below `ν`. -/
-theorem chargedPart_le_self (μ ν : Measure Ω) (c : ℝ≥0∞) : chargedPart μ ν c ≤ ν :=
+theorem chargedPart_le_self (ν μ : Measure Ω) (c : ℝ≥0∞) : chargedPart ν μ c ≤ ν :=
   restrict_le_self
 
 /-- The charged part decreases when the level increases. -/
 @[gcongr]
-theorem chargedPart_anti (h : c ≤ c') : chargedPart μ ν c' ≤ chargedPart μ ν c :=
+theorem chargedPart_anti (h : c ≤ c') : chargedPart ν μ c' ≤ chargedPart ν μ c :=
   restrict_mono (fun _ hx ↦ h.trans_lt hx) le_rfl
 
 /-- The charged part of `ν` at the level `c` is below `c⁻¹ • μ`. -/
-theorem chargedPart_le_smul (μ ν : Measure Ω) (c : ℝ≥0∞) : chargedPart μ ν c ≤ c⁻¹ • μ := by
+theorem chargedPart_le_smul (ν μ : Measure Ω) (c : ℝ≥0∞) : chargedPart ν μ c ≤ c⁻¹ • μ := by
   refine Measure.le_iff.2 fun s hs ↦ ?_
   have hD := measurableSet_lt_rnDeriv μ ν c
-  rw [chargedPart_def, restrict_apply hs, smul_apply, smul_eq_mul]
-  calc ν (s ∩ {x | c < μ.rnDeriv ν x})
-  _ = ∫⁻ _ in s ∩ {x | c < μ.rnDeriv ν x}, 1 ∂ν := by simp
-  _ ≤ ∫⁻ x in s ∩ {x | c < μ.rnDeriv ν x}, c⁻¹ * μ.rnDeriv ν x ∂ν := by
-    refine setLIntegral_mono' (hs.inter hD) fun x hx ↦ ?_
-    have hcx : c < μ.rnDeriv ν x := hx.2
+  have h1 : ∀ x ∈ {x | c < μ.rnDeriv ν x}, 1 ≤ c⁻¹ * μ.rnDeriv ν x := by
+    intro x hx
+    rw [mem_ofPred_eq] at hx
     rcases eq_or_ne c 0 with rfl | hc
-    · simp [ENNReal.top_mul hcx.ne']
-    · rw [← ENNReal.inv_mul_cancel hc hcx.ne_top]
+    · simp [ENNReal.top_mul hx.ne']
+    · rw [← ENNReal.inv_mul_cancel hc hx.ne_top]
       gcongr
-  _ ≤ ∫⁻ x in s, c⁻¹ * μ.rnDeriv ν x ∂ν := lintegral_mono_set inter_subset_left
+  rw [chargedPart_def, restrict_apply hs, inter_comm, ← restrict_apply hD, smul_apply, smul_eq_mul]
+  calc ν.restrict s {x | c < μ.rnDeriv ν x}
+  _ ≤ ∫⁻ x in s, c⁻¹ * μ.rnDeriv ν x ∂ν := meas_le_lintegral₀ (by fun_prop) h1
   _ = c⁻¹ * ∫⁻ x in s, μ.rnDeriv ν x ∂ν := lintegral_const_mul _ (measurable_rnDeriv μ ν)
   _ ≤ c⁻¹ * μ s := by
     gcongr
     exact setLIntegral_rnDeriv_le s
 
 /-- The charged part of `ν` is absolutely continuous with respect to `μ`. -/
-theorem chargedPart_absolutelyContinuous (μ ν : Measure Ω) (c : ℝ≥0∞) : chargedPart μ ν c ≪ μ :=
-  (chargedPart_le_smul μ ν c).absolutelyContinuous.trans smul_absolutelyContinuous
+theorem chargedPart_absolutelyContinuous (ν μ : Measure Ω) (c : ℝ≥0∞) : chargedPart ν μ c ≪ μ :=
+  (chargedPart_le_smul ν μ c).absolutelyContinuous.trans smul_absolutelyContinuous
 
 end MeasureTheory.Measure
