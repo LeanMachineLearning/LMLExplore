@@ -28,6 +28,8 @@ which this file shows produce bets again:
   the two are independent under an i.i.d. law;
 * **mixtures** `∑ i, w i * f i`, countable or finite, with weights of sum at most `1`
   (`ProbabilityTheory.isEVar_tsum_mul`, `ProbabilityTheory.isEVar_finsetSum_mul`, for any null);
+* **skipping or betting**: a mixture of a skip and of finitely many bets on the first observations,
+  each followed by a bet on the next ones;
 * **parsing into blocks**: the product `seqBlockProd m V k` of a bet `V` on `m` observations over
   the first `k` consecutive blocks of `m` observations;
 * **restart at a stopping time**: a round of duration `σ`, a stopping time, and payoff `V`, known
@@ -63,6 +65,8 @@ depending on the first `n` coordinates only (`Filtration.measurable_piLT_of_depe
   bet.
 * `ProbabilityTheory.IsEVar.mul_comp_shift_iterate`: the concatenation of a bet on the first `n`
   observations with a bet on the next ones is a bet.
+* `ProbabilityTheory.isEVar_mul_comp_shift_iterate_add_mul_sum`: the mixture of a skip and of
+  concatenations of bets is a bet.
 * `ProbabilityTheory.IsEVar.isCondEVar_comp_shift_iterate`: a bet read after the first `t`
   observations is a conditional e-variable given the first `t` observations.
 * `ProbabilityTheory.isTestSupermartingale_prod_comp_shift_iterate`: the products of bets on
@@ -140,6 +144,22 @@ theorem IsEVar.mul_comp_shift_iterate {n : ℕ} (hf : IsEVar f (iidNull S₁))
   ⟨hf.measurable.mul (hg.measurable.comp (measurable_shift_iterate n)), fun _ hμ ↦
     ((hg.isCondEVar_comp_shift_iterate n).lintegral_mul_le (Filtration.le _ n) hμ hfn).trans
       (hf.lintegral_le_one hμ)⟩
+
+/-- **Skipping or betting.** With weight `a`, skip the first `n` observations and continue with the
+bet `W`; with weight `b`, choose `i ∈ I` with weight `w i`, of sum at most `1`, bet `G i` on the
+first `ℓ i` observations and continue with the bet `V i` on the next ones. If `a + b = 1`, this
+mixture of e-variables for the i.i.d. null is an e-variable for the i.i.d. null. -/
+theorem isEVar_mul_comp_shift_iterate_add_mul_sum {ι : Type*} {I : Finset ι} {a b : ℝ≥0∞}
+    (hab : a + b = 1) {w : ι → ℝ≥0∞} (hw : ∑ i ∈ I, w i ≤ 1) {W : (ℕ → 𝓧) → ℝ≥0∞}
+    (hW : IsEVar W (iidNull S₁)) {G V : ι → (ℕ → 𝓧) → ℝ≥0∞} {ℓ : ι → ℕ}
+    (hG : ∀ i ∈ I, IsEVar (G i) (iidNull S₁))
+    (hGℓ : ∀ i ∈ I, Measurable[Filtration.piLT (ℓ i)] (G i))
+    (hV : ∀ i ∈ I, IsEVar (V i) (iidNull S₁)) (n : ℕ) :
+    IsEVar (fun ω ↦ a * W ((shift 𝓧)^[n] ω) +
+      b * ∑ i ∈ I, w i * (G i ω * V i ((shift 𝓧)^[ℓ i] ω))) (iidNull S₁) :=
+  convex_isEVar (iidNull S₁) (hW.comp_shift_iterate n)
+    (isEVar_finsetSum_mul I (fun i hi ↦ (hG i hi).mul_comp_shift_iterate (hGℓ i hi) (hV i hi)) hw)
+    zero_le zero_le hab
 
 /-- **Bets on consecutive blocks.** Let `g j` be an e-variable for the i.i.d. null that is a
 function of the first `ℓ j` observations, and read it on the block of `ℓ j` observations after the
