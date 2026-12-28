@@ -59,6 +59,9 @@ is in the effective null with `klIntegral Q R ≤ maxEPower Q S`, or if
 * `ProbabilityTheory.IsEVar.ae_eq_numeraire_of_maxEPower_le`,
   `ProbabilityTheory.IsEVar.isNumeraire_of_maxEPower_le`: an e-variable that attains a finite
   largest e-power is almost surely Statlib's `numeraire`, and is a numeraire.
+* `ProbabilityTheory.numeraire_ae_eq_rnDeriv_of_klIntegral_le_maxEPower`: when the largest e-power
+  is finite, the numeraire is almost surely the likelihood ratio of `Q` to any member `R` of the
+  effective null with `klIntegral Q R ≤ maxEPower Q S`.
 * `ProbabilityTheory.ripr_eq_withDensity_rnDeriv_of_klIntegral_le_maxEPower`: **uniqueness of the
   reverse information projection**: when the largest e-power is finite, the reverse information
   projection is `Q.withDensity (R.rnDeriv Q)` for every member `R` of the effective null with
@@ -96,9 +99,10 @@ statements for a finite largest e-power are adapted from
 `Grunwald2024Safe/ForLMLExplore/EValues/Numeraire/Minimizer.lean` in the paper project
 `RemyDegenne/Grunwald2024Safe` at commit `f7623a6`; the first is derived here from
 `ProbabilityTheory.ripr_eq_withDensity_rnDeriv_of_klIntegral_le_maxEPower`, which does not assume
-`R ≪ Q`. That statement compares the numeraire of `S` with the likelihood ratio `dQ/dR`, the
-numeraire of the simple null `{R}`, for which it is an e-variable; the second identifies `q / r` as
-the numeraire through its expected logarithm
+`R ≪ Q`. That statement follows from
+`ProbabilityTheory.numeraire_ae_eq_rnDeriv_of_klIntegral_le_maxEPower`, which compares the numeraire
+of `S` with the likelihood ratio `dQ/dR`, the numeraire of the simple null `{R}`, for which it is an
+e-variable; the second identifies `q / r` as the numeraire through its expected logarithm
 (`ProbabilityTheory.IsEVar.isNumeraire_of_maxEPower_le`).
 
 ## References
@@ -283,6 +287,34 @@ theorem IsEVar.isNumeraire_of_maxEPower_le [IsFiniteMeasure Q] (hS : ∀ P ∈ S
     IsNumeraire X S Q :=
   (isNumeraire_numeraire Q hS).congr hX (hX.ae_eq_numeraire_of_maxEPower_le hS h h_top)
 
+/-- **The numeraire is the likelihood ratio to a member of the effective null of least relative
+entropy.** Let `S` be a null of measures of mass at most `1` and `Q` a probability measure under
+which the largest e-power of `S` is finite. For a member `R` of the effective null of `S` with
+`klIntegral Q R ≤ maxEPower Q S`, Statlib's numeraire `numeraire Q S` is `Q`-almost surely the
+likelihood ratio `Q.rnDeriv R`. -/
+theorem numeraire_ae_eq_rnDeriv_of_klIntegral_le_maxEPower [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hR : R ∈ effectiveSet S) (h : klIntegral Q R ≤ maxEPower Q S)
+    (h_top : maxEPower Q S ≠ ⊤) :
+    numeraire Q S =ᵐ[Q] Q.rnDeriv R := by
+  have : IsFiniteMeasure R := isFiniteMeasure_of_mem_effectiveSet hS hR
+  have hkl : klIntegral Q R ≠ ⊤ := ne_top_of_le_ne_top h_top h
+  have hQR : Q ≪ R := absolutelyContinuous_of_klIntegral_ne_top hkl
+  -- the likelihood ratio `dQ/dR` is the numeraire of the simple null `{R}`, and the numeraire of
+  -- `S` is an e-variable for `{R}` whose expected logarithm is at least `klIntegral Q R`
+  have hXR : IsNumeraire (Q.rnDeriv R) {R} Q :=
+    isNumeraire_of_ae_eq_rnDeriv (by simpa using measure_univ_le_one_of_mem_effectiveSet hS hR)
+      (isEVar_rnDeriv prob_le_one) (subset_effectiveSet rfl) hQR .rfl
+  have hNR : IsEVar (numeraire Q S) {R} :=
+    ⟨measurable_numeraire Q S, fun P hP ↦ by
+      rw [mem_singleton_iff.mp hP]
+      exact hR _ (isEVar_numeraire Q hS)⟩
+  have h_log := klIntegral_eq_eintegral_log_rnDeriv hQR
+  refine hXR.ae_eq_of_eintegral_log_le hNR ?_ ?_ ?_
+  · rwa [← h_log, ← maxEPower_eq_eintegral_numeraire hS]
+  · rw [← h_log]
+    exact klIntegral_ne_bot Q R
+  · rwa [← h_log]
+
 /-! ### The reverse information projection as the minimizer of the relative entropy -/
 
 /-- **Uniqueness of the reverse information projection.** Let `S` be a null of measures of mass at
@@ -297,25 +329,9 @@ theorem ripr_eq_withDensity_rnDeriv_of_klIntegral_le_maxEPower [IsProbabilityMea
     (h_top : maxEPower Q S ≠ ⊤) :
     ripr Q S = Q.withDensity (R.rnDeriv Q) := by
   have : IsFiniteMeasure R := isFiniteMeasure_of_mem_effectiveSet hS hR
-  have hkl : klIntegral Q R ≠ ⊤ := ne_top_of_le_ne_top h_top h
-  have hQR : Q ≪ R := absolutelyContinuous_of_klIntegral_ne_top hkl
-  have hN := isNumeraire_numeraire Q hS
-  -- the likelihood ratio `dQ/dR` is the numeraire of the simple null `{R}`, and the numeraire of
-  -- `S` is an e-variable for `{R}` whose expected logarithm is at least `klIntegral Q R`
-  have hXR : IsNumeraire (Q.rnDeriv R) {R} Q :=
-    isNumeraire_of_ae_eq_rnDeriv (by simpa using measure_univ_le_one_of_mem_effectiveSet hS hR)
-      (isEVar_rnDeriv prob_le_one) (subset_effectiveSet rfl) hQR .rfl
-  have hNR : IsEVar (numeraire Q S) {R} :=
-    ⟨measurable_numeraire Q S, fun P hP ↦ by
-      rw [mem_singleton_iff.mp hP]
-      exact hR _ hN.isEVar⟩
-  have h_log := klIntegral_eq_eintegral_log_rnDeriv hQR
-  refine hN.ripr_eq_withDensity_rnDeriv_of_ae_eq_rnDeriv hS
-    (hXR.ae_eq_of_eintegral_log_le hNR ?_ ?_ ?_) hQR
-  · rwa [← h_log, ← maxEPower_eq_eintegral_numeraire hS]
-  · rw [← h_log]
-    exact klIntegral_ne_bot Q R
-  · rwa [← h_log]
+  exact (isNumeraire_numeraire Q hS).ripr_eq_withDensity_rnDeriv_of_ae_eq_rnDeriv hS
+    (numeraire_ae_eq_rnDeriv_of_klIntegral_le_maxEPower hS hR h h_top)
+    (absolutelyContinuous_of_klIntegral_ne_top (ne_top_of_le_ne_top h_top h))
 
 /-- **Uniqueness of the reverse information projection**, for a measure absolutely continuous with
 respect to the alternative. Let `S` be a null of measures of mass at most `1` and `Q` a probability

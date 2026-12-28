@@ -198,18 +198,8 @@ theorem numeraireEqRnDeriv_iff_exists_klIntegral_le [IsProbabilityMeasure Q]
     rw [klIntegral_eq_eintegral_log_rnDeriv hQP, maxEPower_eq_eintegral_numeraire hS]
     exact eintegral_congr_ae (hN.mono fun x hx ↦ by rw [hx])
   · rintro ⟨P, hP, hle⟩
-    have := hSf P hP
-    have hQP : Q ≪ P := absolutelyContinuous_of_klIntegral_ne_top (ne_top_of_le_ne_top h hle)
-    have hP1 : ∀ R ∈ ({P} : Set (Measure 𝓧)), R univ ≤ 1 := by simpa using hS P hP
-    have hKL : maxEPower Q {P} = klIntegral Q P := maxEPower_singleton (hS P hP)
-    have h_top : maxEPower Q {P} ≠ ⊤ := hKL.trans_ne (ne_top_of_le_ne_top h hle)
-    -- the numeraire of `S` and the likelihood ratio are log-optimal e-variables for `{P}`
-    have hX : IsEVar (numeraire Q S) {P} :=
-      (isEVar_numeraire Q hS).anti_set (singleton_subset_iff.2 hP)
-    refine ⟨P, hP, hQP, (hX.ae_eq_numeraire_of_maxEPower_le hP1 ?_ h_top).trans
-      ((isEVar_rnDeriv prob_le_one).ae_eq_numeraire_of_maxEPower_le hP1 ?_ h_top).symm⟩
-    · rwa [hKL, ← maxEPower_eq_eintegral_numeraire hS]
-    · rw [hKL, klIntegral_eq_eintegral_log_rnDeriv hQP]
+    exact ⟨P, hP, absolutelyContinuous_of_klIntegral_ne_top (ne_top_of_le_ne_top h hle),
+      numeraire_ae_eq_rnDeriv_of_klIntegral_le_maxEPower hS (subset_effectiveSet hP) hle h⟩
 
 /-- **If the numeraire of one observation is a likelihood ratio to a null law, one observation
 attains the smallest relative entropy**: if the numeraire is `dQ / dP` for a `P ∈ S` that dominates
@@ -397,9 +387,7 @@ theorem HasAnytimeNumeraire.hasNumeraireEProcess [IsProbabilityMeasure Q]
     have hF : IsEProcess (fun k ω ↦ if k = n then Y (initSeg n ω) else 0)
         (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S) :=
       isEProcess_ite_eq (hY.measurable.comp (Filtration.measurable_piLT_initSeg le_rfl))
-        (forall_mem_iidNull.2 fun P hP ↦ have := hS P hP
-          ((measurePreserving_initSeg (fun _ ↦ P) n).lintegral_comp hY.measurable).trans_le
-            (hY.lintegral_le_one (pi_mem_sampleNull hP)))
+        fun _ hP ↦ hY.comp_initSeg.lintegral_le_one hP
     have h := ((isNumeraireAt_iff measurable_const).1 (hEn n)).2 _ hF
     simp only [hval, ite_eq_left, hXE, Function.comp_apply] at h
     refine (hmap.lintegral_comp (hY.measurable.div hX.measurable)).symm.trans_le (h.trans_eq ?_)
