@@ -29,9 +29,10 @@ namespace Matrix
 `Q` with finitely many rows and columns and entries in a canonically ordered semiring, the sum of
 the entries of `P * Q` is at most the product of the sums of the entries of `P` and of `Q`. -/
 theorem sum_sum_mul_apply_le {l m n R : Type*} [Fintype l] [Fintype m] [Fintype n]
-    [NonUnitalSemiring R] [PartialOrder R] [IsOrderedAddMonoid R] [CanonicallyOrderedAdd R]
+    [NonUnitalNonAssocSemiring R] [PartialOrder R] [CanonicallyOrderedAdd R]
     (P : Matrix l m R) (Q : Matrix m n R) :
     ∑ i, ∑ k, (P * Q) i k ≤ (∑ i, ∑ j, P i j) * ∑ j, ∑ k, Q j k := by
+  have := CanonicallyOrderedAdd.toIsOrderedAddMonoid (α := R)
   calc ∑ i, ∑ k, (P * Q) i k = ∑ i, ∑ j, P i j * ∑ k, Q j k := by
         simp only [Matrix.mul_apply, Finset.mul_sum]
         exact Finset.sum_congr rfl fun i _ ↦ Finset.sum_comm

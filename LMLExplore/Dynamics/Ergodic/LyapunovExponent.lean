@@ -10,7 +10,6 @@ public import Mathlib.Dynamics.Ergodic.Ergodic
 public import Mathlib.Topology.Instances.Matrix
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Data.EReal.Inv
 import LMLExplore.Data.EReal.Operations
 import LMLExplore.Data.Matrix.Mul
 import LMLExplore.Dynamics.BirkhoffSum.Subadditive
@@ -37,9 +36,12 @@ for all the families `M` of nonnegative matrices, with no condition of irreducib
 * the almost sure convergence holds for all the families of matrices at once, with one null set, and
   it is locally uniform in the matrices.
 
-The likelihood of a hidden Markov model with finitely many hidden states, a sum over the hidden
-paths (`ProbabilityTheory.wordProb_hiddenMarkovLaw_eq_tsum`), has the form of such a product, with
-the matrices `B s {a} * T s {s'}` for an emission kernel `B` and a transition kernel `T`.
+This applies to the likelihood of a hidden Markov model with finitely many hidden states, initial
+law `μ`, transition kernel `T` and emission kernel `B`, a sum over the hidden paths
+(`ProbabilityTheory.wordProb_hiddenMarkovLaw_eq_tsum`). It is `∑ s, ∑ s', μ {s} * P s s'`, where `P`
+is such a product for the matrices with entries `B s {a} * T s {s'}`. It is at most the sum of the
+entries of `P` and, if `μ` charges every hidden state, at least a positive constant times this sum,
+which does not depend on the word.
 
 ## Main definitions
 
@@ -57,8 +59,11 @@ type.
   shift, the means of `logSumPrefixProd M n`, divided by `n`, converge to the exponent.
 * `MeasureTheory.continuous_topLyapunovExponent`: for a probability measure `Q`, the exponent is a
   continuous function of `M`.
-* `MeasureTheory.ae_forall_tendsto_logSumPrefixProd_div`: if moreover the shift is ergodic for `Q`,
-  then for `Q`-almost every `ω`, for all `M`, `logSumPrefixProd N n ω / n` tends to the exponent of
+* `MeasureTheory.ae_tendsto_logSumPrefixProd_div`: for a probability measure `Q` for which the shift
+  is ergodic and one family `M`, `logSumPrefixProd M n / n` converges to the exponent `Q`-almost
+  surely.
+* `MeasureTheory.ae_forall_tendsto_logSumPrefixProd_div`: under the same assumptions on `Q`,
+  for `Q`-almost every `ω`, for all `M`, `logSumPrefixProd N n ω / n` tends to the exponent of
   `M` when `n → ∞` and `N → M`.
 
 ## Implementation notes
@@ -106,6 +111,13 @@ noncomputable def logSumPrefixProd (M : A → Matrix S S ℝ≥0) (n : ℕ) (ω 
 /-- Unfolding lemma for `logSumPrefixProd`. -/
 lemma logSumPrefixProd_def (M : A → Matrix S S ℝ≥0) (n : ℕ) (ω : ℕ → A) :
     logSumPrefixProd M n ω = ENNReal.log ((∑ i, ∑ j, prefixProd M n ω i j : ℝ≥0) : ℝ≥0∞) := (rfl)
+
+/-- The logarithm of the sum of the entries of the product is not `∞`. -/
+@[simp]
+lemma logSumPrefixProd_ne_top (M : A → Matrix S S ℝ≥0) (n : ℕ) (ω : ℕ → A) :
+    logSumPrefixProd M n ω ≠ ⊤ := by
+  rw [logSumPrefixProd_def, Ne, ENNReal.log_eq_top_iff]
+  exact ENNReal.coe_ne_top
 
 /-- The logarithm of the sum of the entries of the products is subadditive along the shift. -/
 lemma logSumPrefixProd_add_le (M : A → Matrix S S ℝ≥0) (m n : ℕ) (ω : ℕ → A) :
@@ -195,6 +207,14 @@ lemma topLyapunovExponent_mono (Q : Measure (ℕ → A)) (h : ∀ a i j, M a i j
     (eintegral_mono fun ω ↦ logSumPrefixProd_mono h _ ω)
 
 variable [Finite A]
+
+/-- The top Lyapunov exponent is not `∞`, for a finite measure on the sequences of letters of a
+finite alphabet. -/
+lemma topLyapunovExponent_ne_top (Q : Measure (ℕ → A)) [IsFiniteMeasure Q]
+    (M : A → Matrix S S ℝ≥0) : topLyapunovExponent Q M ≠ ⊤ := by
+  obtain ⟨C, hC⟩ := exists_forall_logSumPrefixProd_le M 1
+  refine ((topLyapunovExponent_le_eintegral_div Q M one_ne_zero).trans_lt ?_).ne
+  simpa using eintegral_lt_top_of_le (.of_forall hC) (EReal.coe_ne_top C)
 
 /-- The positive part of the logarithm of the sum of the entries of the product along the first `n`
 letters of a finite alphabet has a finite integral under a finite measure. -/
@@ -292,27 +312,6 @@ private lemma exists_lt_one_lt_topLyapunovExponent_smul [IsProbabilityMeasure Q]
       _ = c + ((d - c : ℝ) : EReal) := by rw [← EReal.coe_add, add_sub_cancel]
       _ ≤ _ := by gcongr
 
-omit [Fintype S] [DecidableEq S] [MeasurableSpace A] [MeasurableSingletonClass A] in
-/-- Near a family of nonnegative matrices, the entries are at most those of the family plus a
-given `δ > 0`. -/
-private lemma eventually_forall_apply_le_add [Finite S] (M : A → Matrix S S ℝ≥0) {δ : ℝ≥0}
-    (hδ : 0 < δ) :
-    ∀ᶠ N in 𝓝 M, ∀ a i j, N a i j ≤ (M a + .of fun _ _ ↦ δ : Matrix S S ℝ≥0) i j :=
-  eventually_all.2 fun a ↦ eventually_all.2 fun i ↦ eventually_all.2 fun j ↦
-    (((continuous_apply a).matrix_elem i j).tendsto M).eventually_le_const
-      (lt_add_of_pos_right _ hδ)
-
-omit [Fintype S] [DecidableEq S] [MeasurableSpace A] [MeasurableSingletonClass A] in
-/-- Near a family of nonnegative matrices, the entries are at least those of the family times a
-given `r < 1`. -/
-private lemma eventually_forall_mul_apply_le [Finite S] (M : A → Matrix S S ℝ≥0) {r : ℝ≥0}
-    (hr : r < 1) : ∀ᶠ N in 𝓝 M, ∀ a i j, (r • M) a i j ≤ N a i j := by
-  refine eventually_all.2 fun a ↦ eventually_all.2 fun i ↦ eventually_all.2 fun j ↦ ?_
-  rcases eq_or_ne (M a i j) 0 with h0 | h0
-  · simp [h0]
-  · exact (((continuous_apply a).matrix_elem i j).tendsto M).eventually_const_le
-      (mul_lt_of_lt_one_left (pos_iff_ne_zero.2 h0) hr)
-
 /-- **The top Lyapunov exponent of nonnegative matrices is continuous in the matrices**, as a
 function with values in the extended reals, for a probability measure `Q` on the sequences of
 letters of a finite alphabet with measurable singletons. The measure need not be stationary. -/
@@ -320,18 +319,22 @@ theorem continuous_topLyapunovExponent (Q : Measure (ℕ → A)) [IsProbabilityM
     Continuous fun M : A → Matrix S S ℝ≥0 ↦ topLyapunovExponent Q M := by
   refine continuous_iff_continuousAt.2 fun M ↦ tendsto_order.2 ⟨fun b hb ↦ ?_, fun b hb ↦ ?_⟩
   · obtain ⟨r, hr, hrb⟩ := exists_lt_one_lt_topLyapunovExponent_smul hb
-    filter_upwards [eventually_forall_mul_apply_le M hr] with N hN
-    exact hrb.trans_le (topLyapunovExponent_mono Q hN)
+    filter_upwards [Matrix.eventually_forall_mul_apply_le M hr] with N hN
+    exact hrb.trans_le (topLyapunovExponent_mono Q (by simpa using hN))
   · obtain ⟨δ, hδ, hδb⟩ := exists_pos_topLyapunovExponent_add_lt hb
-    filter_upwards [eventually_forall_apply_le_add M hδ] with N hN
-    exact (topLyapunovExponent_mono Q hN).trans_lt hδb
+    filter_upwards [Matrix.eventually_forall_apply_le_add M hδ] with N hN
+    exact (topLyapunovExponent_mono Q (by simpa using hN)).trans_lt hδb
 
 /-! ### The almost sure convergence, locally uniform in the matrices -/
 
 variable [IsProbabilityMeasure Q]
 
-/-- Kingman's theorem for one family of matrices. -/
-private lemma ae_tendsto_logSumPrefixProd_div (hQ : Ergodic (shift A) Q)
+/-- **The almost sure convergence to the top Lyapunov exponent.** Let `Q` be a probability measure
+on the sequences of letters of a finite alphabet with measurable singletons, for which the shift is
+ergodic. For one family `M` of matrices with nonnegative entries indexed by the letters, for
+`Q`-almost every `ω`, the logarithm of the sum of the entries of `M (ω 0) * ⋯ * M (ω (n - 1))`,
+divided by `n`, tends to the top Lyapunov exponent of `M`. -/
+theorem ae_tendsto_logSumPrefixProd_div (hQ : Ergodic (shift A) Q)
     (M : A → Matrix S S ℝ≥0) :
     ∀ᵐ ω ∂Q, Tendsto (fun n : ℕ ↦ logSumPrefixProd M n ω / n) atTop
       (𝓝 (topLyapunovExponent Q M)) :=
@@ -357,11 +360,11 @@ theorem ae_forall_tendsto_logSumPrefixProd_div (hQ : Ergodic (shift A) Q) :
       (p := fun ω (n : ℕ) (N : A → Matrix S S ℝ≥0) ↦ logSumPrefixProd N n ω / n < (c : ℝ))
       fun M hM ↦ ?_
     obtain ⟨δ, hδ, hδc⟩ := exists_pos_topLyapunovExponent_add_lt hM
-    refine ⟨_, eventually_forall_apply_le_add M hδ,
+    refine ⟨_, Matrix.eventually_forall_apply_le_add M hδ,
       (ae_tendsto_logSumPrefixProd_div hQ fun a ↦ M a + .of fun _ _ ↦ δ).mono fun ω hω ↦ ?_⟩
     filter_upwards [hω.eventually_lt_const hδc] with n hn N hN
     exact (EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' n)
-      (logSumPrefixProd_mono hN n ω)).trans_lt hn
+      (logSumPrefixProd_mono (by simpa using hN) n ω)).trans_lt hn
   -- Step 2: the lower bounds `c`, for one `c`, by comparison with `r • M` near `M`
   have h2 (c : ℚ) : ∀ᵐ ω ∂Q, ∀ M ∈ {M : A → Matrix S S ℝ≥0 | (c : ℝ) < topLyapunovExponent Q M},
       ∀ᶠ q : ℕ × (A → Matrix S S ℝ≥0) in atTop ×ˢ 𝓝 M,
@@ -370,11 +373,11 @@ theorem ae_forall_tendsto_logSumPrefixProd_div (hQ : Ergodic (shift A) Q) :
       (p := fun ω (n : ℕ) (N : A → Matrix S S ℝ≥0) ↦ (c : ℝ) < logSumPrefixProd N n ω / n)
       fun M hM ↦ ?_
     obtain ⟨r, hr, hrc⟩ := exists_lt_one_lt_topLyapunovExponent_smul hM
-    refine ⟨_, eventually_forall_mul_apply_le M hr,
+    refine ⟨_, Matrix.eventually_forall_mul_apply_le M hr,
       (ae_tendsto_logSumPrefixProd_div hQ (r • M)).mono fun ω hω ↦ ?_⟩
     filter_upwards [hω.eventually_const_lt hrc] with n hn N hN
     exact hn.trans_le (EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' n)
-      (logSumPrefixProd_mono hN n ω))
+      (logSumPrefixProd_mono (by simpa using hN) n ω))
   -- Step 3: the rational bounds determine the limit
   filter_upwards [ae_all_iff.2 h1, ae_all_iff.2 h2] with ω h1 h2 M
   refine tendsto_order.2 ⟨fun b hb ↦ ?_, fun b hb ↦ ?_⟩

@@ -123,9 +123,10 @@ end Monoid
 /-- For matrices with entries in a canonically ordered semiring, the entries of the products are
 monotone in the entries of the factors. -/
 lemma prefixProd_apply_le_prefixProd_apply {S : Type*} [Fintype S] [DecidableEq S] [Semiring R]
-    [PartialOrder R] [IsOrderedAddMonoid R] [CanonicallyOrderedAdd R] {M N : A → Matrix S S R}
+    [PartialOrder R] [CanonicallyOrderedAdd R] {M N : A → Matrix S S R}
     (h : ∀ a i j, M a i j ≤ N a i j) (n : ℕ) (ω : ℕ → A) (i j : S) :
     prefixProd M n ω i j ≤ prefixProd N n ω i j := by
+  have := CanonicallyOrderedAdd.toIsOrderedAddMonoid (α := R)
   induction n generalizing j with
   | zero => simp
   | succ n ih =>
