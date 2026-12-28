@@ -12,8 +12,6 @@ public import LMLExplore.Probability.ProductMeasure.Periodic
 public import Mathlib.Analysis.Asymptotics.LinearGrowth
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.EValues.TestBet
-import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.MeasureTheory.Measure.Portmanteau
@@ -80,9 +78,9 @@ For a probability measure `μ`:
   is at infinite relative entropy from independent letters, for the first `n` letters and `n` large.
 * `ProbabilityTheory.seqLogGrowth_piLT_periodicNull_le`: for `w i ≤ 1` and `n ≤ L i`, the
   largest e-power for the first `n` letters is at most `log (1 / w i)`.
-* `ProbabilityTheory.linearGrowthInf_seqLogGrowth_piLT_periodicNull_le`: if `L i → ∞`, the lower
-  limit of the largest e-power for `n` letters, divided by `n`, is at most the lower limit of
-  `log (1 / w i) / L i`.
+* `ProbabilityTheory.linearGrowthInf_seqLogGrowth_piLT_periodicNull_le`: if `w i ≤ 1` for every
+  `i` and `L i → ∞`, the lower limit of the largest e-power for `n` letters, divided by `n`, is at
+  most the lower limit of `log (1 / w i) / L i`.
 * `ProbabilityTheory.IsLevelStoppingTime.mul_measure_le_le_of_periodicNull`: for `n ≤ L i`, a
   level-`α` sequential test stops after at most `n` independent letters with a probability `p` such
   that `w i * p ≤ α`.
@@ -92,10 +90,11 @@ For a probability measure `μ`:
 * `ProbabilityTheory.exists_isCompact_measurePreserving_shift_seqLogGrowth_le_log`: the example
   with at most logarithmic evidence, for a probability measure `μ` that gives a probability in
   `(0, 1)` to a measurable set [EVR26, Note 62, Proposition 8 (1)].
-* `ProbabilityTheory.mul_pow_mul_sub_log_two_le_seqLogGrowth_piLT_periodicNull`: let the members
-  `k ∈ I` of the null, for a nonempty finite set `I`, have nonempty blocks of less than `n` letters,
-  and the other members have weights at most `exp (-y)`. Then the largest e-power for the first `n`
-  letters is at least `μ s * μ sᶜ ^ #I * y - log 2`, for every measurable set `s`.
+* `ProbabilityTheory.mul_pow_mul_sub_log_two_le_seqLogGrowth_piLT_periodicNull`: let the weights
+  be at most `1`. Let the members `k ∈ I` of the null, for a nonempty finite set `I`, have nonempty
+  blocks of less than `n` letters, and the other members have weights at most `exp (-y)`. Then the
+  largest e-power for the first `n` letters is at least `μ s * μ sᶜ ^ #I * y - log 2`, for every
+  measurable set `s`.
 * `ProbabilityTheory.exists_isCompact_measurePreserving_shift_linearGrowth_seqLogGrowth`: the
   example without a rate of growth, for the same measures `μ`
   [EVR26, Note 62, Proposition 8 (3)].
@@ -157,25 +156,26 @@ lemma mixture_mem_periodicNull :
     (1 - w i) • Measure.dirac (fun _ ↦ x₀) + w i • μ.periodicLaw (L i) ∈ periodicNull μ x₀ w L :=
   mem_periodicNull_iff.2 (.inr ⟨i, rfl⟩)
 
+/-- For the constant sequence `x₀` and a measurable set `s`, the event that the letter `0` is in `s`
+and that the letter `j` is not has probability zero. -/
+private lemma dirac_inter_preimage_compl_eq_zero (x₀ : 𝓧) {s : Set 𝓧}
+    (hs : MeasurableSet s) (j : ℕ) :
+    Measure.dirac (fun _ : ℕ ↦ x₀) (Function.eval 0 ⁻¹' s ∩ Function.eval j ⁻¹' sᶜ) = 0 := by
+  rw [Measure.dirac_apply' _ ((measurable_pi_apply 0 hs).inter (measurable_pi_apply j hs.compl))]
+  simp
+
 /-- If the blocks are nonempty, then for every member `P` of the null and every measurable set `s`
 there is a time `j ≠ 0` such that, `P`-almost surely, the letter `j` is in `s` if the letter `0`
 is. -/
 lemma exists_measure_inter_eq_zero_of_mem_periodicNull {s : Set 𝓧} (hs : MeasurableSet s)
     (hL : ∀ i, L i ≠ 0) (hP : P ∈ periodicNull μ x₀ w L) :
     ∃ j ≠ 0, P (Function.eval 0 ⁻¹' s ∩ Function.eval j ⁻¹' sᶜ) = 0 := by
-  have hδ (j : ℕ) : Measure.dirac (fun _ : ℕ ↦ x₀)
-      (Function.eval 0 ⁻¹' s ∩ Function.eval j ⁻¹' sᶜ) = 0 := by
-    rw [Measure.dirac_apply' _
-      ((measurable_pi_apply 0 hs).inter (measurable_pi_apply j hs.compl))]
-    simp
   obtain rfl | ⟨i, rfl⟩ := mem_periodicNull_iff.1 hP
-  · exact ⟨1, one_ne_zero, hδ 1⟩
+  · exact ⟨1, one_ne_zero, dirac_inter_preimage_compl_eq_zero x₀ hs 1⟩
   · refine ⟨L i, hL i, ?_⟩
-    have h : μ.periodicLaw (L i) (Function.eval 0 ⁻¹' s ∩ Function.eval (L i) ⁻¹' sᶜ) = 0 := by
-      refine measure_eq_zero_iff_ae_notMem.2 ?_
-      filter_upwards [μ.ae_periodicLaw_add_mem_iff (L i) hs 0] with ω hω
-      simp_all
-    rw [add_apply, smul_apply, smul_apply, hδ, h]
+    have h := μ.periodicLaw_inter_preimage_compl_eq_zero (L i) hs 0
+    rw [zero_add] at h
+    rw [add_apply, smul_apply, smul_apply, dirac_inter_preimage_compl_eq_zero x₀ hs, h]
     simp
 
 variable [IsProbabilityMeasure μ]
@@ -388,11 +388,11 @@ private lemma mul_pow_le_measureReal_infinitePi {s : Set 𝓧} (hs : MeasurableS
   exact mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one measureReal_nonneg measureReal_le_one
     Finset.card_image_le) measureReal_nonneg
 
-/-- **Evidence after the end of some blocks.** Let `I` be a nonempty finite set of indices, let the
-blocks of the members `k ∈ I` of the null be nonempty and of less than `n` letters, and let the
-weights of the other members be at most `exp (-y)`. For every measurable set `s`, the largest
-e-power for the first `n` letters under the law of independent letters is at least
-`μ s * μ sᶜ ^ #I * y - log 2`. -/
+/-- **Evidence after the end of some blocks.** Let the weights be at most `1`. Let `I` be a nonempty
+finite set of indices, let the blocks of the members `k ∈ I` of the null be nonempty and of less
+than `n` letters, and let the weights of the other members be at most `exp (-y)`. For every
+measurable set `s`, the largest e-power for the first `n` letters under the law of independent
+letters is at least `μ s * μ sᶜ ^ #I * y - log 2`. -/
 theorem mul_pow_mul_sub_log_two_le_seqLogGrowth_piLT_periodicNull (hw : ∀ i, w i ≤ 1) {s : Set 𝓧}
     (hs : MeasurableSet s) {I : Finset ℕ} (hI : I.Nonempty) (hL : ∀ k ∈ I, L k ≠ 0)
     (hLn : ∀ k ∈ I, L k < n) {y : ℝ} (hwy : ∀ k ∉ I, w k ≤ ENNReal.ofReal (Real.exp (-y))) :
@@ -402,51 +402,36 @@ theorem mul_pow_mul_sub_log_two_le_seqLogGrowth_piLT_periodicNull (hw : ∀ i, w
   have hN1 : ∀ P ∈ periodicNull μ x₀ w L, P univ ≤ 1 := fun P hP ↦
     have := isProbabilityMeasure_of_mem_periodicNull hw P hP
     prob_le_one
-  have hc : 0 ≤ μ.real s * μ.real sᶜ ^ #I := by positivity
   rcases le_or_gt y 0 with hy | hy
-  · refine le_trans ?_ (seqLogGrowth_nonneg _ _ hN1 n)
-    have := mul_nonpos_of_nonneg_of_nonpos hc hy
-    exact_mod_cast (by linarith [Real.log_pos one_lt_two] :
-      μ.real s * μ.real sᶜ ^ #I * y - Real.log 2 ≤ 0)
+  · -- the bound is at most the one of the empty event
+    refine le_trans ?_ (measureReal_mul_sub_log_two_le_seqLogGrowth hN1 (B := ∅) (y := y)
+      (by simp) (by simp))
+    rw [measureReal_empty, zero_mul]
+    gcongr
+    exact mul_nonpos_of_nonneg_of_nonpos (by positivity) hy
   -- the event that the letter `0` is in `s` and that no letter `L k`, `k ∈ I`, is in `s`
   set B : Set (ℕ → 𝓧) := Function.eval 0 ⁻¹' s ∩ ⋂ k ∈ I, Function.eval (L k) ⁻¹' sᶜ
   obtain ⟨k₀, hk₀⟩ := hI
   have hB : MeasurableSet[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) n] B :=
     (Filtration.measurable_piLT_apply (hLn k₀ hk₀).pos hs).inter
       (I.measurableSet_biInter fun k hk ↦ Filtration.measurable_piLT_apply (hLn k hk) hs.compl)
-  have hBm : MeasurableSet B := Filtration.piLT.le n _ hB
-  have hQB : μ.real s * μ.real sᶜ ^ #I ≤ (Measure.infinitePi fun _ : ℕ ↦ μ).real B :=
-    mul_pow_le_measureReal_infinitePi hs hL
+  have hBk {k : ℕ} (hk : k ∈ I) : B ⊆ Function.eval 0 ⁻¹' s ∩ Function.eval (L k) ⁻¹' sᶜ :=
+    Set.inter_subset_inter_right _ (Set.biInter_subset_of_mem hk)
   -- its probability under the members of the null
   have hNB : ∀ P ∈ periodicNull μ x₀ w L, P B ≤ ENNReal.ofReal (Real.exp (-y)) := by
-    have hδ : Measure.dirac (fun _ : ℕ ↦ x₀) B = 0 := by
-      rw [Measure.dirac_apply' _ hBm, Set.indicator_of_notMem]
-      exact fun h ↦ Set.mem_iInter₂.1 h.2 k₀ hk₀ h.1
+    have hδ := measure_mono_null (hBk hk₀) (dirac_inter_preimage_compl_eq_zero x₀ hs (L k₀))
     intro P hP
     obtain rfl | ⟨k, rfl⟩ := mem_periodicNull_iff.1 hP
     · simp [hδ]
     rw [add_apply, smul_apply, smul_apply, hδ, smul_zero, zero_add, smul_eq_mul]
     by_cases hk : k ∈ I
-    · have h : μ.periodicLaw (L k) B = 0 := by
-        refine measure_eq_zero_iff_ae_notMem.2 ?_
-        filter_upwards [μ.ae_periodicLaw_add_mem_iff (L k) hs 0] with ω hω hωB
-        rw [zero_add] at hω
-        exact Set.mem_iInter₂.1 hωB.2 k hk (hω.2 hωB.1)
-      simp [h]
+    · have h := μ.periodicLaw_inter_preimage_compl_eq_zero (L k) hs 0
+      rw [zero_add] at h
+      simp [measure_mono_null (hBk hk) h]
     · exact (mul_le_of_le_one_right' prob_le_one).trans (hwy k hk)
-  -- the binary relative entropy of the event
-  have hp : Real.exp (-y) ∈ Set.Ioo 0 1 := ⟨Real.exp_pos _, Real.exp_lt_one_iff.2 (by simpa)⟩
-  have hq : max ((Measure.infinitePi fun _ : ℕ ↦ μ).real B) (Real.exp (-y)) ∈ Set.Icc 0 1 :=
-    ⟨le_max_of_le_right hp.1.le, max_le measureReal_le_one hp.2.le⟩
-  have h := klBer_max_le_of_forall_isEVar_eintegral_log_le (Filtration.piLT.le n) hN1 hB hNB
-    (Measure.infinitePi fun _ ↦ μ) fun Y hY hYm ↦ hY.eintegral_log_le_seqLogGrowth hYm _
-  refine le_trans ?_ h
-  rw [LMLExplore.coe_klBer_eq_klBerReal hq (Set.Ioo_subset_Icc_self hp)
-    (LMLExplore.klBer_ne_top hp), EReal.coe_le_coe_iff, sub_le_iff_le_add]
-  refine le_trans ?_ (LMLExplore.mul_neg_log_le_klBerReal_add_log_two hq hp)
-  rw [Real.log_exp, neg_neg]
+  refine le_trans ?_ (measureReal_mul_sub_log_two_le_seqLogGrowth hN1 hB hNB)
   gcongr
-  exact hQB.trans (le_max_left _ _)
+  exact mul_pow_le_measureReal_infinitePi hs hL
 
 /-- For `c, q > 0` and every `K`, the number `K (2 ^ (i ^ 3 + i) + 1)` is at most
 `c q ^ (i + 1) 2 ^ ((i + 1) ^ 3) - log 2` for all large `i`. -/
