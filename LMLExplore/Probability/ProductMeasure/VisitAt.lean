@@ -13,9 +13,9 @@ import LMLExplore.Probability.ProductMeasure
 /-!
 # Letters that an i.i.d. sequence shows once
 
-For sets `A` and `B` of letters and times `s < t`, `singleVisit A B s t` is the event that the
+For sets `A` and `B` of letters and times `s < t`, `visitAt A B s t` is the event that the
 letter `s` of a sequence is in `A` and that its other letters before `t` are in `B`. For a letter
-`u`, the event `singleVisit {u} {u}ᶜ s t` is that `u` is seen at the time `s` and at no other time
+`u`, the event `visitAt {u} {u}ᶜ s t` is that `u` is seen at the time `s` and at no other time
 before `t`. This file has two bounds on the laws of i.i.d. sequences.
 
 * **Upper bound.** Under the i.i.d. law of `P`, the first `t` letters are in a measurable set `D`,
@@ -31,16 +31,16 @@ before `t`. This file has two bounds on the laws of i.i.d. sequences.
 
 ## Main definitions
 
-* `ProbabilityTheory.singleVisit A B s t`: the sequences whose term `s` is in `A` and whose other
+* `ProbabilityTheory.visitAt A B s t`: the sequences whose term `s` is in `A` and whose other
   terms before `t` are in `B`.
 
 ## Main statements
 
-* `ProbabilityTheory.infinitePi_singleVisit`: the probability of `singleVisit A B s t` under the
+* `ProbabilityTheory.infinitePi_visitAt`: the probability of `visitAt A B s t` under the
   i.i.d. law of a probability measure `P` is `P A * P B ^ (t - 1)`, for measurable `A` and `B`
   and `s < t`.
 * `ProbabilityTheory.infinitePi_setOf_forall_mem_and_subsingleton_le`: the upper bound.
-* `ProbabilityTheory.mul_setLIntegral_singleVisit_le_lintegral`: the lower bound.
+* `ProbabilityTheory.mul_setLIntegral_visitAt_le_lintegral`: the lower bound.
 
 ## Implementation notes
 
@@ -61,30 +61,30 @@ namespace ProbabilityTheory
 variable {𝓧 : Type*} {A A' B B' : Set 𝓧} {s s' t t' : ℕ} {ω : ℕ → 𝓧}
 
 /-- The sequences whose term `s` is in `A`, and whose other terms before `t` are in `B`. -/
-def singleVisit (A B : Set 𝓧) (s t : ℕ) : Set (ℕ → 𝓧) :=
+def visitAt (A B : Set 𝓧) (s t : ℕ) : Set (ℕ → 𝓧) :=
   {ω | ω s ∈ A ∧ ∀ r < t, r ≠ s → ω r ∈ B}
 
-/-- The sequences of `singleVisit A B s t`. -/
+/-- The sequences of `visitAt A B s t`. -/
 @[simp]
-lemma mem_singleVisit : ω ∈ singleVisit A B s t ↔ ω s ∈ A ∧ ∀ r < t, r ≠ s → ω r ∈ B := Iff.rfl
+lemma mem_visitAt : ω ∈ visitAt A B s t ↔ ω s ∈ A ∧ ∀ r < t, r ≠ s → ω r ∈ B := Iff.rfl
 
-/-- The set `singleVisit A B s t` is monotone in `A` and `B`. -/
+/-- The set `visitAt A B s t` is monotone in `A` and `B`. -/
 @[gcongr]
-lemma singleVisit_mono (hA : A ⊆ A') (hB : B ⊆ B') :
-    singleVisit A B s t ⊆ singleVisit A' B' s t :=
+lemma visitAt_mono (hA : A ⊆ A') (hB : B ⊆ B') :
+    visitAt A B s t ⊆ visitAt A' B' s t :=
   fun _ hω ↦ ⟨hA hω.1, fun r hr hrs ↦ hB (hω.2 r hr hrs)⟩
 
-/-- For disjoint `A` and `B`, a sequence whose term `s` is in `A` is not in `singleVisit A B s' t'`
+/-- For disjoint `A` and `B`, a sequence whose term `s` is in `A` is not in `visitAt A B s' t'`
 if `s < t'` is not the time `s'`. -/
-lemma disjoint_singleVisit (hAB : Disjoint A B) (hs : s ≠ s') (hst : s < t') :
-    Disjoint (singleVisit A B s t) (singleVisit A B s' t') :=
+lemma disjoint_visitAt (hAB : Disjoint A B) (hs : s ≠ s') (hst : s < t') :
+    Disjoint (visitAt A B s t) (visitAt A B s' t') :=
   Set.disjoint_left.2 fun _ hω hω' ↦ Set.disjoint_left.1 hAB hω.1 (hω'.2 s hst hs)
 
-/-- In terms of the first `t` terms of the sequence, `singleVisit A B i t` is a box. -/
-lemma singleVisit_eq_preimage_initSeg (i : Fin t) :
-    singleVisit A B i t = initSeg t ⁻¹' univ.pi (update (fun _ ↦ B) i A) := by
+/-- In terms of the first `t` terms of the sequence, `visitAt A B i t` is a box. -/
+lemma visitAt_eq_preimage_initSeg (i : Fin t) :
+    visitAt A B i t = initSeg t ⁻¹' univ.pi (update (fun _ ↦ B) i A) := by
   ext ω
-  simp only [mem_singleVisit, mem_preimage, mem_univ_pi, initSeg_apply]
+  simp only [mem_visitAt, mem_preimage, mem_univ_pi, initSeg_apply]
   refine ⟨fun h j ↦ ?_, fun h ↦ ⟨by simpa using h i, fun r hr hri ↦ ?_⟩⟩
   · rcases eq_or_ne j i with rfl | hj
     · simpa using h.1
@@ -94,33 +94,33 @@ lemma singleVisit_eq_preimage_initSeg (i : Fin t) :
 
 variable {m𝓧 : MeasurableSpace 𝓧}
 
-/-- For measurable `A` and `B` and `s < t`, `singleVisit A B s t` is an event of the first `t`
+/-- For measurable `A` and `B` and `s < t`, `visitAt A B s t` is an event of the first `t`
 terms. -/
-lemma measurableSet_singleVisit (hA : MeasurableSet A) (hB : MeasurableSet B) (hs : s < t) :
-    MeasurableSet[Filtration.piLT t] (singleVisit A B s t) := by
-  have : singleVisit A B s t = (fun ω : ℕ → 𝓧 ↦ ω s) ⁻¹' A ∩
+lemma measurableSet_visitAt (hA : MeasurableSet A) (hB : MeasurableSet B) (hs : s < t) :
+    MeasurableSet[Filtration.piLT t] (visitAt A B s t) := by
+  have : visitAt A B s t = (fun ω : ℕ → 𝓧 ↦ ω s) ⁻¹' A ∩
       ⋂ r, ⋂ (_ : r < t), ⋂ (_ : r ≠ s), (fun ω : ℕ → 𝓧 ↦ ω r) ⁻¹' B := by
     ext; simp
   rw [this]
   exact (Filtration.measurable_piLT_apply hs hA).inter
     (.iInter fun r ↦ .iInter fun hr ↦ .iInter fun _ ↦ Filtration.measurable_piLT_apply hr hB)
 
-/-- The box of `singleVisit_eq_preimage_initSeg` is measurable, for measurable `A` and `B`. -/
+/-- The box of `visitAt_eq_preimage_initSeg` is measurable, for measurable `A` and `B`. -/
 private lemma measurableSet_univ_pi_update (hA : MeasurableSet A) (hB : MeasurableSet B)
     (i : Fin t) : MeasurableSet (univ.pi (update (fun _ : Fin t ↦ B) i A)) :=
   .univ_pi fun r ↦ (forall_update_iff (fun _ : Fin t ↦ B) fun _ C ↦ MeasurableSet C).2
     ⟨hA, fun _ _ ↦ hB⟩ r
 
-/-- Under a product of probability measures, the integral over `singleVisit A B i t` of a function
+/-- Under a product of probability measures, the integral over `visitAt A B i t` of a function
 of the first `t` terms is its integral under the product of the first `t` factors, restricted to `A`
 for the factor `i` and to `B` for the others. -/
-lemma setLIntegral_singleVisit_infinitePi (μ : ℕ → Measure 𝓧) [∀ r, IsProbabilityMeasure (μ r)]
+lemma setLIntegral_visitAt_infinitePi (μ : ℕ → Measure 𝓧) [∀ r, IsProbabilityMeasure (μ r)]
     (hA : MeasurableSet A) (hB : MeasurableSet B) (i : Fin t) {g : (Fin t → 𝓧) → ℝ≥0∞}
     (hg : Measurable g) :
-    ∫⁻ ω in singleVisit A B i t, g (initSeg t ω) ∂(Measure.infinitePi μ) =
+    ∫⁻ ω in visitAt A B i t, g (initSeg t ω) ∂(Measure.infinitePi μ) =
       ∫⁻ x, g x ∂Measure.pi
         (update (fun r : Fin t ↦ (μ r).restrict B) i ((μ i).restrict A)) := by
-  rw [singleVisit_eq_preimage_initSeg, (measurePreserving_initSeg μ t).setLIntegral_comp_preimage
+  rw [visitAt_eq_preimage_initSeg, (measurePreserving_initSeg μ t).setLIntegral_comp_preimage
     (measurableSet_univ_pi_update hA hB i) hg, Measure.restrict_pi_pi]
   congr 2
   ext1 r
@@ -129,11 +129,11 @@ lemma setLIntegral_singleVisit_infinitePi (μ : ℕ → Measure 𝓧) [∀ r, Is
 /-- Under the i.i.d. law of a probability measure `P`, for measurable `A` and `B` and `s < t`, the
 probability that the term `s` is in `A` and that the other terms before `t` are in `B` is
 `P A * P B ^ (t - 1)`. -/
-lemma infinitePi_singleVisit (P : Measure 𝓧) [IsProbabilityMeasure P] (hA : MeasurableSet A)
+lemma infinitePi_visitAt (P : Measure 𝓧) [IsProbabilityMeasure P] (hA : MeasurableSet A)
     (hB : MeasurableSet B) (hs : s < t) :
-    Measure.infinitePi (fun _ : ℕ ↦ P) (singleVisit A B s t) = P A * P B ^ (t - 1) := by
+    Measure.infinitePi (fun _ : ℕ ↦ P) (visitAt A B s t) = P A * P B ^ (t - 1) := by
   obtain ⟨i, rfl⟩ : ∃ i : Fin t, (i : ℕ) = s := ⟨⟨s, hs⟩, rfl⟩
-  rw [singleVisit_eq_preimage_initSeg, (measurePreserving_initSeg _ t).measure_preimage
+  rw [visitAt_eq_preimage_initSeg, (measurePreserving_initSeg _ t).measure_preimage
     (measurableSet_univ_pi_update hA hB i).nullMeasurableSet, Measure.pi_pi]
   simp_rw [apply_update (fun _ ↦ P), Finset.prod_update_of_mem (Finset.mem_univ i)]
   simp [Finset.card_sdiff]
@@ -174,7 +174,7 @@ private lemma mul_lintegral_pi_update_dirac_le [MeasurableSingletonClass 𝓧] {
     [IsProbabilityMeasure P] {c m : ℝ≥0∞} {u : 𝓧} (hP : c • ν + m • Measure.dirac u ≤ P)
     (hν : ν {u} = 0) (i : Fin t) {g : (Fin t → 𝓧) → ℝ≥0∞} (hg : Measurable g) :
     m * c ^ (t - 1) * ∫⁻ x, g x ∂Measure.pi (update (fun _ ↦ ν) i (Measure.dirac u)) ≤
-      ∫⁻ ω in singleVisit {u} {u}ᶜ i t, g (initSeg t ω) ∂(Measure.infinitePi fun _ ↦ P) := by
+      ∫⁻ ω in visitAt {u} {u}ᶜ i t, g (initSeg t ω) ∂(Measure.infinitePi fun _ ↦ P) := by
   classical
   have hmu := measurableSet_singleton u
   -- the two parts of `P`
@@ -188,7 +188,7 @@ private lemma mul_lintegral_pi_update_dirac_le [MeasurableSingletonClass 𝓧] {
     refine le_trans ?_ (Measure.restrict_mono_measure hP {u}ᶜ)
     rw [Measure.restrict_add, Measure.restrict_smul c, hν']
     exact Measure.le_add_right le_rfl
-  rw [setLIntegral_singleVisit_infinitePi (fun _ ↦ P) hmu hmu.compl i hg, ← smul_eq_mul,
+  rw [setLIntegral_visitAt_infinitePi (fun _ ↦ P) hmu hmu.compl i hg, ← smul_eq_mul,
     ← lintegral_smul_measure]
   refine lintegral_mono' ?_ le_rfl
   have hw : m * c ^ (t - 1) = ∏ r, update (fun _ : Fin t ↦ c) i m r := by
@@ -206,20 +206,20 @@ the first `t` letters, the integral of `f` under the i.i.d. law of `P u`, on the
 seen at the time `s` and at no other time before `t`, integrated over `u ∈ Y` for `Q`, is at least
 `m * c ^ (t - 1)` times the integral of `f` under the i.i.d. law of `Q` on the event that the letter
 `s` is in `Y` and the other letters before `t` are in `N`. -/
-theorem mul_setLIntegral_singleVisit_le_lintegral [MeasurableSingletonClass 𝓧] {Q : Measure 𝓧}
+theorem mul_setLIntegral_visitAt_le_lintegral [MeasurableSingletonClass 𝓧] {Q : Measure 𝓧}
     [IsProbabilityMeasure Q] {P : 𝓧 → Measure 𝓧} [∀ u, IsProbabilityMeasure (P u)] {Y N : Set 𝓧}
     (hY : MeasurableSet Y) (hN : MeasurableSet N) (hQY : ∀ u ∈ Y, Q {u} = 0) {c m : ℝ≥0∞}
     (hP : ∀ u ∈ Y, c • Q.restrict N + m • Measure.dirac u ≤ P u) (hs : s < t)
     {f : (ℕ → 𝓧) → ℝ≥0∞} (hf : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) t] f) :
-    m * c ^ (t - 1) * ∫⁻ ω in singleVisit Y N s t, f ω ∂(Measure.infinitePi fun _ ↦ Q) ≤
-      ∫⁻ u in Y, ∫⁻ ω in singleVisit {u} {u}ᶜ s t, f ω ∂(Measure.infinitePi fun _ ↦ P u) ∂Q := by
+    m * c ^ (t - 1) * ∫⁻ ω in visitAt Y N s t, f ω ∂(Measure.infinitePi fun _ ↦ Q) ≤
+      ∫⁻ u in Y, ∫⁻ ω in visitAt {u} {u}ᶜ s t, f ω ∂(Measure.infinitePi fun _ ↦ P u) ∂Q := by
   obtain ⟨g, hg, rfl⟩ := hf.exists_eq_comp_initSeg_of_piLT
   obtain ⟨i, rfl⟩ : ∃ i : Fin t, (i : ℕ) = s := ⟨⟨s, hs⟩, rfl⟩
   have hG : Measurable fun u ↦ ∫⁻ x, g x ∂Measure.pi
       (update (fun _ : Fin t ↦ Q.restrict N) i (Measure.dirac u)) :=
     (Measure.measurable_lintegral hg).comp (Measure.measurable_pi_update_dirac _ i)
   simp only [comp_apply]
-  rw [setLIntegral_singleVisit_infinitePi (fun _ ↦ Q) hY hN i hg,
+  rw [setLIntegral_visitAt_infinitePi (fun _ ↦ Q) hY hN i hg,
     ← Measure.lintegral_lintegral_pi_update_dirac _ i _ hg, ← lintegral_const_mul _ hG]
   refine setLIntegral_mono' hY fun u hu ↦ mul_lintegral_pi_update_dirac_le (hP u hu) ?_ i hg
   exact le_antisymm ((Measure.restrict_apply_le _ _).trans_eq (hQY u hu)) zero_le
