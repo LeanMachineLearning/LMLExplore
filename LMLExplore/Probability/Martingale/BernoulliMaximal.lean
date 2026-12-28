@@ -8,7 +8,6 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 public import Mathlib.Probability.Process.Filtration
-import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Probability.Martingale.ConditionalLaws
 import Mathlib.Analysis.Complex.ExponentialBounds
 
@@ -31,9 +30,9 @@ Freedman's inequality in its fixed-`η` form
 (`LMLExplore.measure_exists_mul_sum_condExp_sq_add_log_div_le_sum_le`), applied to `P i - X i`
 with `η = 1 / 2`, gives the same bound with `2 log (1 / δ)` in place of `log (1 / δ)`. The sharper
 constant comes from the exponential inequality for sums of `[0, 1]`-valued observations
-(`ProbabilityTheory.HasCondLaws.measure_inter_exists_le_sum_mul_sub_log_le`) at the parameter `-1`:
-the moment generating function at `-1` of the Bernoulli law of mean `p` is
-`1 - (1 - e⁻¹) p ≤ exp (-p / 2)`, since `1 - e⁻¹ ≥ 1 / 2`.
+(`ProbabilityTheory.HasCondLaws.measure_inter_exists_add_mul_sum_le_mul_sum_le`) at the parameter
+`-1`: with probability at least `1 - δ`, the sum of the `X i` is at least `1 - e⁻¹` times the sum of
+the `P i` minus `log (1 / δ)`, simultaneously for all times, and `1 - e⁻¹ ≥ 1 / 2`.
 
 ## Main statements
 
@@ -78,7 +77,7 @@ theorem measure_exists_sum_lt_half_mul_sum_sub_le [IsProbabilityMeasure μ] {ℱ
   have hP' (i : ℕ) : ∀ᵐ ω ∂μ, ∫ x, x ∂(κ i ω) = P i ω :=
     (hκ.condExp_comp_ae_eq_integral (hid i).stronglyMeasurable
       (.of_mem_Icc 0 1 (hκ.measurable' i).aemeasurable (hX01 i))).symm.trans (hP i)
-  have h := hκ.measure_inter_exists_le_sum_mul_sub_log_le (m := 0) (s := Set.univ)
+  have h := hκ.measure_inter_exists_add_mul_sum_le_mul_sum_le (m := 0) (s := Set.univ)
     (f := fun _ _ x ↦ x) (p := P) (ℓ := fun _ ↦ log (1 / δ)) (fun i _ ↦ hid i) (fun i _ ↦ hX01 i)
     (fun i _ ↦ hP' i) measurable_const .univ (-1)
   have hδ' : exp (-log (1 / δ)) = δ := by rw [one_div, log_inv, neg_neg, exp_log hδ]
@@ -88,17 +87,10 @@ theorem measure_exists_sum_lt_half_mul_sum_sub_le [IsProbabilityMeasure μ] {ℱ
     with ω hω hPω ⟨n, hn⟩
   simp only [hPω] at hω
   refine ⟨Set.mem_univ ω, n, Nat.zero_le n, ?_⟩
-  -- `log (1 - p + p e⁻¹) ≤ -p + p e⁻¹ ≤ -p / 2`
-  have hlog (i : ℕ) : log (1 - P i ω + P i ω * exp (-1)) ≤ -(1 / 2 * P i ω) := by
-    have hexp := mul_le_mul_of_nonneg_left exp_neg_one_lt_half.le (hω i).1
-    linarith [log_le_sub_one_of_pos (one_sub_add_mul_exp_pos (hω i) (-1))]
-  calc log (1 / δ)
-    _ ≤ ∑ i ∈ range n, (-1 * X i ω + 1 / 2 * P i ω) := by
-      rw [sum_add_distrib, ← mul_sum, ← mul_sum]
-      linarith
-    _ ≤ ∑ i ∈ Ico 0 n, (-1 * X i ω - log (1 - P i ω + P i ω * exp (-1))) := by
-      rw [range_eq_Ico]
-      gcongr with i
-      linarith [hlog i]
+  -- `(e⁻¹ - 1) ∑ P i ≤ -(∑ P i) / 2`
+  have hexp := mul_le_mul_of_nonneg_left exp_neg_one_lt_half.le
+    (sum_nonneg fun i (_ : i ∈ range n) ↦ (hω i).1)
+  rw [← range_eq_Ico]
+  linarith
 
 end LMLExplore
