@@ -321,6 +321,7 @@ theorem lintegral_le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {φ : Ω 
 
 /-- **The upper expectation of a measurable function is the same under a null and under its
 effective null** [EVR26, Note 45]. -/
+@[simp]
 theorem upperExp_effectiveSet {X : Ω → ℝ≥0∞} (hX : Measurable X) :
     upperExp (effectiveSet S) X = upperExp S X :=
   le_antisymm (upperExp_le_iff.2 fun _ hμ ↦

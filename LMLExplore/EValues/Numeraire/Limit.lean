@@ -29,7 +29,8 @@ against the alternative `μ.withDensity E`. The numeraire inequality tested on `
 * For every null of measures of mass at most one, `E` is an *extended numeraire*, a limit of
   numeraires `X k` in the sense that `∫⁻ E / X k ∂(Q k) → 1` for alternatives `Q k` proportional to
   `(P k).withDensity E` with `P k ∈ S`, exactly when its upper expectation is `1`. Every admissible
-  e-variable is one, if the null has a nonzero member.
+  e-variable is one, if the null has a nonzero member
+  (`ProbabilityTheory.IsAdmissibleEVar.upperExp_eq_one`).
 * For a dominated null, an admissible `E` is a quasi-sure limit of numeraires: the certificates of
   admissibility of `LMLExplore.EValues.EffectiveSet.Admissible` are multiples of bounded deficit
   whose densities tend to `∞`, so that `(X k - E) ^ 2 / X k` tends to `0` in measure.
@@ -47,8 +48,6 @@ nonzero `Q`, `Q[|univ]` is the probability measure proportional to `Q`.
 * `ProbabilityTheory.IsEVar.upperExp_eq_one_iff_exists_tendsto_lintegral_div`: for a null of
   measures of mass at most one, the e-variables of upper expectation `1` are the extended
   numeraires [EVR26, Note 45, Theorem 2].
-* `ProbabilityTheory.IsAdmissibleEVar.upperExp_eq_one`: an admissible e-variable has upper
-  expectation `1`, for a null of measures of mass at most one, not all zero.
 * `ProbabilityTheory.IsEVar.tendstoInMeasure_of_tendsto_measure_rnDeriv_le`: the numeraires against
   the alternatives `(μ i).withDensity E` tend to `E` in `R`-measure when the measures `μ i` have
   multiples of bounded deficit whose densities with respect to `R` tend to `∞` in `R`-measure.
@@ -72,8 +71,6 @@ e-variables are finite almost everywhere for a reference measure.
   (`results/45-admissible-evariables-extended-numeraires.md`) and Note 46
   (`results/46-admissibility-criterion.md`), of the paper project
   github.com/RemyDegenne/evalues_research, 2026.
-* [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
-  Statistics 1 (2025), arXiv:2410.23614v6, Proposition 2.13.
 -/
 
 public section
@@ -154,14 +151,6 @@ theorem IsNumeraire.lintegral_le_lintegral_div (hμ : μ ∈ effectiveSet S) (hE
 
 /-! ### Extended numeraires -/
 
-/-- For a numeraire `X` of `S` against a probability measure `Q` and a measurable function `E`,
-`∫⁻ E / X ∂Q` is at most the upper expectation of `E` under `S`. -/
-theorem IsNumeraire.lintegral_div_le_upperExp [IsProbabilityMeasure Q] (hX : IsNumeraire X S Q)
-    (hE : Measurable E) : ∫⁻ ω, E ω / X ω ∂Q ≤ upperExp S E := by
-  rw [← lintegral_withDensity_inv_eq_lintegral_div hX.measurable.aemeasurable hE.aemeasurable,
-    ← upperExp_effectiveSet hE]
-  exact lintegral_le_upperExp hX.withDensity_inv_mem_effectiveSet
-
 /-- **Extended numeraires** [EVR26, Note 45, Theorem 2]. For a null `S` of measures of mass at most
 one, an e-variable `E` has upper expectation `1` exactly when it is a limit of numeraires in the
 following sense: there are members `P k` of `S` with `∫⁻ E ∂(P k) ≠ 0` and numeraires `X k` against
@@ -203,16 +192,6 @@ theorem IsEVar.upperExp_eq_one_iff_exists_tendsto_lintegral_div (hS : ∀ P ∈ 
     have := h_prob hP hP0
     exact hX.lintegral_div_le_upperExp hE.measurable
 
-/-- **An admissible e-variable has upper expectation `1`**, for a null of measures of mass at most
-one, not all zero: the case of the whole space of [RW, Proposition 2.13]. With
-`IsEVar.upperExp_eq_one_iff_exists_tendsto_lintegral_div`, every admissible e-variable of such a
-null is an extended numeraire [EVR26, Note 45, Corollary 3]. -/
-theorem IsAdmissibleEVar.upperExp_eq_one (hS : ∀ P ∈ S, P univ ≤ 1) (hne : ∃ P ∈ S, P ≠ 0)
-    (hE : IsAdmissibleEVar E S) : upperExp S E = 1 := by
-  refine hE.mem.upperExp_le_one.antisymm ?_
-  rw [← hE.iSup_lintegral_eq_one hS .univ (by simpa using hne)]
-  exact iSup₂_le fun P hP ↦ iSup_le fun _ ↦ lintegral_le_upperExp hP
-
 /-! ### Dominated nulls -/
 
 /-- **The numeraires of a certificate of admissibility converge** [EVR26, Note 46, Theorem 8]. Let
@@ -249,7 +228,8 @@ theorem IsEVar.tendstoInMeasure_of_tendsto_measure_rnDeriv_le [IsFiniteMeasure R
       fun K hK ↦ ⟨?_, hK.2⟩
     rw [Measure.map_apply hEm.ennreal_toReal measurableSet_Ioi] at hK
     exact hK.1
-  have h_lim := tendsto_measure_le_of_tendsto_measure_rnDeriv_le h h_meas hC h_int
+  have h_lim := tendsto_measure_le_of_tendsto_measure_rnDeriv_le h
+    (fun i ↦ (h_meas i).aemeasurable) hC h_int
     (ε := ENNReal.ofReal (δ ^ 2 / (K + δ))) (by simpa using by positivity)
   filter_upwards [ENNReal.tendsto_nhds_zero.1 h_lim _ hη2] with i hi
   calc R {ω | δ ≤ dist (X i ω).toReal (E ω).toReal}
@@ -282,7 +262,7 @@ theorem IsAdmissibleEVar.exists_tendstoInMeasure_numeraire [IsFiniteMeasure R]
   have h_ne : ∀ᶠ k in atTop, ∫⁻ ω, E ω ∂(μ k) ≠ 0 := by
     set D : ℕ → Ω → ℝ≥0∞ := fun k _ ↦ if ∫⁻ ω, E ω ∂(μ k) = 0 then 1 else 0
     have h_lim := tendsto_measure_le_of_tendsto_measure_rnDeriv_le h (D := D)
-      (fun _ ↦ measurable_const) ENNReal.one_ne_top (.of_forall fun k ↦ ?_) one_ne_zero
+      (fun _ ↦ aemeasurable_const) ENNReal.one_ne_top (.of_forall fun k ↦ ?_) one_ne_zero
     · filter_upwards [h_lim.eventually (gt_mem_nhds (pos_iff_ne_zero.2 hR0))] with k hk h0
       simp [D, h0] at hk
     · by_cases h0 : ∫⁻ ω, E ω ∂(μ k) = 0

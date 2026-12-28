@@ -60,18 +60,22 @@ through `Measure.toFinite`.
 * `MeasureTheory.exists_withDensity_le_of_mem_closedSolidConvexHull`: a member `h` of the hull of
   the densities of a convex set `𝒞` of measures is approximately dominated by a member of `𝒞`: for
   every `t < 1` and `δ > 0`, some `m ∈ 𝒞` has a sub-density that is at least `t * h` outside a set
-  of measure at most `δ`, for a finite measure absolutely continuous with respect to `μ`.
+  of measure at most `δ`, for a finite measure absolutely continuous with respect to `μ` (a step of
+  the proof of [EVR26, Note 48, Theorem 2]).
 
-The proof truncates `X` to a bounded function outside `D`, separates it in the Hilbert space
-`L²(μ)` from the closed convex set of the square-integrable members of `D` with the Hahn–Banach
-theorem, represents the separating functional by a function `g` through the Riesz representation,
-and replaces `g` by its positive part, which solidity allows. Truncating the members of `D` and
-monotone convergence extend the bound from the square-integrable members to all of them.
+The proof of the separation theorem truncates `X` to a bounded function outside `D`, separates it in
+the Hilbert space `L²(μ)` from the closed convex set of the square-integrable members of `D` with
+the Hahn–Banach theorem, represents the separating functional by a function `g` through the Riesz
+representation, and replaces `g` by its positive part, which solidity allows. Truncating the members
+of `D` and monotone convergence extend the bound from the square-integrable members to all of them.
 
 ## References
 
 * [BS99] W. Brannath and W. Schachermayer, *A bipolar theorem for `L⁰₊(Ω, F, P)`*, Séminaire de
   Probabilités XXXIII, Lecture Notes in Math. 1709 (1999), Theorem 1.3.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, Note 48
+  (`results/48-mixtures-in-the-dual.md`), of the paper project
+  github.com/RemyDegenne/evalues_research, 2026.
 -/
 
 public section
@@ -523,7 +527,7 @@ private lemma rnDeriv_mem_approxDominated {P : Measure Ω} (hP : P ∈ 𝒞) :
 and `h` a member of the closed solid convex hull for `μ` of the densities `dm/dμ`, `m ∈ 𝒞`. For a
 finite measure `Q` absolutely continuous with respect to `μ`, every `t < 1` and every `δ ≠ 0`,
 some `m ∈ 𝒞` has a sub-density `p`, `μ.withDensity p ≤ m`, that is at least `t * h` outside a set
-of `Q`-measure at most `δ`. -/
+of `Q`-measure at most `δ`. This is a step of the proof of [EVR26, Note 48, Theorem 2]. -/
 theorem exists_withDensity_le_of_mem_closedSolidConvexHull [IsFiniteMeasure Q] (hQμ : Q ≪ μ)
     (h𝒞 : Convex ℝ≥0∞ 𝒞) {h : Ω → ℝ≥0∞}
     (hh : h ∈ closedSolidConvexHull μ ((fun m ↦ m.rnDeriv μ) '' 𝒞)) {t δ : ℝ≥0∞} (ht : t < 1)

@@ -97,7 +97,7 @@ theorem IsEVar.isAdmissibleEVar_of_tendsto_measure_rnDeriv_le [l.NeBot] (hSR : �
   have h_ae : ∀ᵐ ω ∂R, F ω - E ω = 0 := by
     have h_lt (n : ℕ) : ∀ᵐ ω ∂R, F ω - E ω < (n : ℝ≥0∞)⁻¹ := by
       have := tendsto_measure_le_of_tendsto_measure_rnDeriv_le h
-        (fun _ ↦ hF.measurable.sub hE.measurable) hC h_int
+        (fun _ ↦ (hF.measurable.sub hE.measurable).aemeasurable) hC h_int
         (ENNReal.inv_ne_zero.2 (ENNReal.natCast_ne_top n))
       simpa [ae_iff] using tendsto_nhds_unique tendsto_const_nhds this
     filter_upwards [ae_all_iff.2 h_lt] with ω hω
@@ -216,7 +216,7 @@ theorem IsAdmissibleEVar.exists_tendsto_measure_rnDeriv_le [IsFiniteMeasure R]
       convex_boundedDeficit (h_hull (2 * (k + 1))) (by simp) (by simp)
     have : SFinite m :=
       sfinite_of_absolutelyContinuous (absolutelyContinuous_of_mem_boundedDeficit hSR hm)
-    have hp_le := Measure.le_rnDeriv_of_withDensity_le hp hpm
+    have hp_le := Measure.le_rnDeriv_of_withDensity_le hp.aemeasurable hpm
     obtain ⟨μ, hμ, c, rfl, hc⟩ := hm
     refine ⟨μ, hμ, c, mul_one_sub_lintegral_le_one_iff.2 hc, (measure_mono_ae ?_).trans hpR⟩
     filter_upwards [hp_le] with ω hω hlt

@@ -137,7 +137,7 @@ for every `ε ≠ 0`. -/
 lemma tendsto_measure_le_of_tendsto_measure_rnDeriv_le {l : Filter ι} {μ : Measure Ω}
     {m : ι → Measure Ω}
     (hm : ∀ M : ℝ≥0, Tendsto (fun i ↦ μ {ω | (m i).rnDeriv μ ω ≤ M}) l (𝓝 0))
-    {D : ι → Ω → ℝ≥0∞} (hD : ∀ i, Measurable (D i)) {C : ℝ≥0∞} (hC : C ≠ ∞)
+    {D : ι → Ω → ℝ≥0∞} (hD : ∀ i, AEMeasurable (D i) μ) {C : ℝ≥0∞} (hC : C ≠ ∞)
     (hDC : ∀ᶠ i in l, ∫⁻ ω, D i ω ∂(m i) ≤ C) {ε : ℝ≥0∞} (hε : ε ≠ 0) :
     Tendsto (fun i ↦ μ {ω | ε ≤ D i ω}) l (𝓝 0) := by
   -- it is enough to treat a finite `ε`
@@ -158,11 +158,11 @@ lemma tendsto_measure_le_of_tendsto_measure_rnDeriv_le {l : Filter ι} {μ : Mea
     with i hi hiM
   have hρ := Measure.measurable_rnDeriv (m i) μ
   have h_markov : μ {ω | M * ε ≤ (m i).rnDeriv μ ω * D i ω} ≤ η / 2 := by
-    refine (meas_ge_le_lintegral_div (hρ.mul (hD i)).aemeasurable (mul_ne_zero hM0 hε)
+    refine (meas_ge_le_lintegral_div (hρ.aemeasurable.mul (hD i)) (mul_ne_zero hM0 hε)
       (ENNReal.mul_ne_top ENNReal.coe_ne_top hε_top)).trans (ENNReal.div_le_of_le_mul' ?_)
     calc ∫⁻ ω, (m i).rnDeriv μ ω * D i ω ∂μ
         = ∫⁻ ω, D i ω ∂(μ.withDensity ((m i).rnDeriv μ)) :=
-          (lintegral_withDensity_eq_lintegral_mul μ hρ (hD i)).symm
+          (lintegral_withDensity_eq_lintegral_mul₀ hρ.aemeasurable (hD i)).symm
       _ ≤ ∫⁻ ω, D i ω ∂(m i) := lintegral_mono' (Measure.withDensity_rnDeriv_le _ _) le_rfl
       _ ≤ M * ε * (η / 2) := (hi.trans hM).trans_eq (mul_assoc _ _ _).symm
   calc μ {ω | ε ≤ D i ω}
