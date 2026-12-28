@@ -10,9 +10,8 @@ public import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.StrongLaw
+import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Data.EReal.BigOperators
-import Mathlib.Probability.Independence.InfinitePi
-import TauCeti.Probability.Independence.InfinitePi
 
 /-!
 # Bets that start after finitely many visits
@@ -33,7 +32,9 @@ most `(∑ k, 1 / Q (N k)) L`, at every time.
 
 * `ProbabilityTheory.visitedAll N n`: the sequences whose first `n` terms visit all the `N k`.
 * `ProbabilityTheory.betAfterVisits N f`: the product of the `f x` over the observations that follow
-  the visits.
+  the visits, with its recursion `ProbabilityTheory.betAfterVisits_succ` and its form
+  `ProbabilityTheory.betAfterVisits_add_of_mem` after a time at which all the `N k` have been
+  visited.
 
 ## Main statements
 
@@ -66,7 +67,6 @@ The code is adapted from
 public section
 
 open MeasureTheory Set Function Filter
-open TauCeti.Probability (shift_iterate_apply)
 open scoped ENNReal Topology
 
 namespace ProbabilityTheory
@@ -112,6 +112,47 @@ lemma betAfterVisits_apply (N : κ → Set 𝓧) (f : 𝓧 → ℝ≥0∞) (n : 
 lemma betAfterVisits_zero : betAfterVisits N f 0 = 1 := by
   ext; simp [betAfterVisits]
 
+open Classical in
+/-- The recursion of `betAfterVisits`: the new observation multiplies the process by `f` if all the
+sets have been visited before it. -/
+@[simp]
+lemma betAfterVisits_succ (n : ℕ) (ω : ℕ → 𝓧) :
+    betAfterVisits N f (n + 1) ω =
+      betAfterVisits N f n ω * if ω ∈ visitedAll N n then f (ω n) else 1 :=
+  Finset.prod_range_succ _ n
+
+/-- Once all the sets have been visited, each new observation multiplies the process by `f`. -/
+lemma betAfterVisits_succ_of_mem {n : ℕ} {ω : ℕ → 𝓧} (h : ω ∈ visitedAll N n) :
+    betAfterVisits N f (n + 1) ω = betAfterVisits N f n ω * f (ω n) := by
+  simp [h]
+
+/-- As long as one of the sets has not been visited, the process does not change. -/
+lemma betAfterVisits_succ_of_notMem {n : ℕ} {ω : ℕ → 𝓧} (h : ω ∉ visitedAll N n) :
+    betAfterVisits N f (n + 1) ω = betAfterVisits N f n ω := by
+  simp [h]
+
+/-- The process is `1` up to the first time at which all the sets have been visited, this time
+included. -/
+lemma betAfterVisits_eq_one {n : ℕ} {ω : ℕ → 𝓧} (h : ∀ i < n, ω ∉ visitedAll N i) :
+    betAfterVisits N f n ω = 1 := by
+  classical
+  exact Finset.prod_eq_one fun i hi ↦ ite_eq_right (h i (Finset.mem_range.1 hi))
+
+/-- The process is `1` as long as one of the sets has not been visited. -/
+lemma betAfterVisits_eq_one_of_notMem {n : ℕ} {ω : ℕ → 𝓧} (h : ω ∉ visitedAll N n) :
+    betAfterVisits N f n ω = 1 :=
+  betAfterVisits_eq_one fun _ hi hω ↦ h (visitedAll_mono hi.le hω)
+
+/-- After a time `s` at which all the sets have been visited, the process is multiplied by the
+values of `f` at the observations from time `s` on. -/
+lemma betAfterVisits_add_of_mem {s : ℕ} {ω : ℕ → 𝓧} (h : ω ∈ visitedAll N s) (m : ℕ) :
+    betAfterVisits N f (s + m) ω =
+      betAfterVisits N f s ω * ∏ i ∈ Finset.range m, f (ω (s + i)) := by
+  classical
+  rw [betAfterVisits_apply, Finset.prod_range_add, ← betAfterVisits_apply]
+  exact congrArg _ (Finset.prod_congr rfl fun i _ ↦
+    ite_eq_left (visitedAll_mono (Nat.le_add_right s i) h))
+
 /-! ### Validity -/
 
 /-- Under a law that gives probability zero to one of the sets, the visits never occur. -/
@@ -143,10 +184,13 @@ open Classical in
 private lemma measurable_uncurry_factor [Countable κ] (hN : ∀ k, MeasurableSet (N k))
     (hf : Measurable f) (i : ℕ) :
     Measurable[(Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) i).prod m𝓧]
-      (Function.uncurry fun (ω : ℕ → 𝓧) y ↦ if ω ∈ visitedAll N i then f y else 1) :=
-  Measurable.ite (m := (Filtration.piLT i).prod m𝓧)
-    (@measurable_fst _ _ (Filtration.piLT i) m𝓧 _ (measurableSet_visitedAll hN i))
-    (hf.comp (@measurable_snd _ _ (Filtration.piLT i) m𝓧)) measurable_const
+      (Function.uncurry fun (ω : ℕ → 𝓧) y ↦ if ω ∈ visitedAll N i then f y else 1) := by
+  have hfst : Measurable[(Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) i).prod m𝓧,
+      Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) i] (Prod.fst : (ℕ → 𝓧) × 𝓧 → ℕ → 𝓧) := measurable_fst
+  have hsnd : Measurable[(Filtration.piLT (X := fun _ : ℕ ↦ 𝓧) i).prod m𝓧]
+      (Prod.snd : (ℕ → 𝓧) × 𝓧 → 𝓧) := measurable_snd
+  exact Measurable.ite (m := (Filtration.piLT i).prod m𝓧) (hfst (measurableSet_visitedAll hN i))
+    (hf.comp hsnd) measurable_const
 
 /-- **Bets that start after visits, for supermartingales.** If every law `P ∈ S` satisfies
 `∫⁻ x, f x ∂P ≤ 1` or gives probability zero to one of the sets `N k`, then the bets `f` after the
@@ -194,8 +238,8 @@ theorem isTestMartingale_betAfterVisits [Countable κ] (hS : ∀ P ∈ S, IsProb
 
 /-! ### The visits under the alternative -/
 
-/-- The probability that one of the events is not visited by `n` observations decays
-geometrically. -/
+/-- The probability that one of the events is not visited by the first `n` observations is at most
+`∑ k, Q (N k)ᶜ ^ n`, which decays geometrically if `Q` charges all the events. -/
 lemma infinitePi_compl_visitedAll_le [Fintype κ] [IsProbabilityMeasure Q]
     (hN : ∀ k, MeasurableSet (N k)) (n : ℕ) :
     (Measure.infinitePi fun _ : ℕ ↦ Q) (visitedAll N n)ᶜ ≤ ∑ k, Q (N k)ᶜ ^ n := by
@@ -229,43 +273,6 @@ lemma ae_exists_mem_visitedAll [Finite κ] [IsProbabilityMeasure Q]
 
 /-! ### The rate under the alternative -/
 
-/-- After the first time at which all the events have been visited, the process is a product of the
-values of `f`. -/
-lemma exists_betAfterVisits_add_eq {ω : ℕ → 𝓧} (h : ∃ n, ω ∈ visitedAll N n) :
-    ∃ s, ∀ m, betAfterVisits N f (m + s) ω = ∏ i ∈ Finset.range m, f (ω (s + i)) := by
-  classical
-  refine ⟨Nat.find h, fun m ↦ ?_⟩
-  rw [add_comm m, betAfterVisits, Finset.prod_range_add, Finset.prod_eq_one fun i hi ↦
-    ite_eq_right (Nat.find_min h (Finset.mem_range.1 hi)), one_mul]
-  exact Finset.prod_congr rfl fun i _ ↦
-    ite_eq_left (visitedAll_mono (Nat.le_add_right _ _) (Nat.find_spec h))
-
-/-- Almost surely, for every `s`, the product of the values of `f` at the observations that follow
-time `s` grows at the rate `∫ᵉ x, log (f x) ∂Q`. -/
-private lemma ae_forall_tendsto_log_prod_div [IsProbabilityMeasure Q] (hf : Measurable f)
-    (hfQ : EIntegrable (fun x ↦ ENNReal.log (f x)) Q) :
-    ∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q), ∀ s : ℕ,
-      Tendsto (fun m : ℕ ↦ ENNReal.log (∏ i ∈ Finset.range m, f (ω (s + i))) / (m : EReal)) atTop
-        (𝓝 (∫ᵉ x, ENNReal.log (f x) ∂Q)) := by
-  have hmp := measurePreserving_eval_infinitePi (fun _ : ℕ ↦ Q) 0
-  have hlog : Measurable fun x ↦ ENNReal.log (f x) := ENNReal.measurable_log.comp hf
-  -- the strong law for the sequence itself
-  have h : ∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q),
-      Tendsto (fun m : ℕ ↦ ENNReal.log (∏ i ∈ Finset.range m, f (ω i)) / (m : EReal)) atTop
-        (𝓝 (∫ᵉ x, ENNReal.log (f x) ∂Q)) := by
-    have hint : EIntegrable (fun ω : ℕ → 𝓧 ↦ ENNReal.log (f (ω 0)))
-        (Measure.infinitePi fun _ : ℕ ↦ Q) :=
-      (eintegrable_map (measurable_pi_apply 0).aemeasurable hlog.aemeasurable).1
-        (by rwa [hmp.map_eq])
-    have h := ae_tendsto_log_prod_div_eintegral_log
-      (fun i j hij ↦ (iIndepFun_infinitePi (P := fun _ : ℕ ↦ Q) fun _ ↦ hf).indepFun hij)
-      (fun i ↦ (Q.identDistrib_eval_infinitePi i 0).comp hf) hint
-    rwa [← eintegral_map hlog (measurable_pi_apply 0), hmp.map_eq] at h
-  -- the shifts preserve the law of the sequence
-  refine ae_all_iff.2 fun s ↦ ?_
-  filter_upwards [(measurePreserving_shift_iterate Q s).quasiMeasurePreserving.ae h] with ω hω
-  simpa [shift_iterate_apply, add_comm] using hω
-
 /-- **The almost sure rate of bets that start after visits.** Under an alternative `Q` that charges
 all the events, `(1/n) log M_n` tends almost surely to the mean of `log f` under `Q`, which may be
 infinite. -/
@@ -275,25 +282,15 @@ theorem ae_tendsto_log_betAfterVisits_div [Finite κ] [IsProbabilityMeasure Q]
     ∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q),
       Tendsto (fun n : ℕ ↦ ENNReal.log (betAfterVisits N f n ω) / (n : EReal)) atTop
         (𝓝 (∫ᵉ x, ENNReal.log (f x) ∂Q)) := by
-  filter_upwards [ae_exists_mem_visitedAll hN hQ, ae_forall_tendsto_log_prod_div hf hfQ]
-    with ω hω hlim
-  obtain ⟨s, hs⟩ := exists_betAfterVisits_add_eq (f := f) hω
-  rw [← tendsto_add_atTop_iff_nat s]
-  have h1 : Tendsto (fun m : ℕ ↦ (((m : ℝ) / (m + s : ℝ) : ℝ) : EReal)) atTop
-      (𝓝 ((1 : ℝ) : EReal)) :=
-    (continuous_coe_real_ereal.tendsto _).comp (tendsto_natCast_div_add_atTop (s : ℝ))
-  have h2 := EReal.Tendsto.mul (hlim s) h1 (.inr (EReal.coe_ne_bot _)) (.inr (EReal.coe_ne_top _))
-    (.inr (by simp)) (.inr (by simp))
-  rw [EReal.coe_one, mul_one] at h2
-  refine h2.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with m hm
-  have hm0 : (m : ℝ) ≠ 0 := by positivity
-  have hcast : ((m + s : ℕ) : EReal) = (((m : ℝ) + s : ℝ) : EReal) := by push_cast; rfl
-  rw [hs, hcast, EReal.div_eq_inv_mul, EReal.div_eq_inv_mul, mul_comm, ← mul_assoc]
-  congr 1
-  rw [← EReal.coe_natCast, ← EReal.coe_inv, ← EReal.coe_inv, ← EReal.coe_mul]
-  congr 1
-  field_simp
+  classical
+  filter_upwards [ae_exists_mem_visitedAll hN hQ,
+    ae_forall_tendsto_log_prod_add_div_infinitePi hf.aemeasurable hfQ] with ω hω hlim
+  -- from the first time `s` at which the events have been visited, the process is a product
+  set s := Nat.find hω
+  have hs (m : ℕ) : betAfterVisits N f (m + s) ω = ∏ i ∈ Finset.range m, f (ω (s + i)) := by
+    rw [add_comm, betAfterVisits_add_of_mem (Nat.find_spec hω),
+      betAfterVisits_eq_one fun i ↦ Nat.find_min hω, one_mul]
+  exact EReal.tendsto_div_natCast_of_tendsto_add s (by simpa only [hs] using hlim s)
 
 /-- **Bets that start after visits tend to infinity** almost surely when the mean of `log f` under
 the alternative is positive. -/
@@ -314,17 +311,13 @@ private lemma eintegral_log_factor [IsProbabilityMeasure Q] (hf : Measurable f) 
     {A : Set (ℕ → 𝓧)} (hA : MeasurableSet[Filtration.piLT i] A) :
     ∫ᵉ ω, ENNReal.log (if ω ∈ A then f (ω i) else 1) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) =
       ((Measure.infinitePi fun _ : ℕ ↦ Q) A : EReal) * ∫ᵉ x, ENNReal.log (f x) ∂Q := by
-  have hlog : Measurable fun x ↦ ENNReal.log (f x) := ENNReal.measurable_log.comp hf
   -- the factor is the function equal to `f (ω i)` on `A` and to `1` outside `A`
   have h := setEIntegral_log_eq_eintegral_log_piecewise
     (μ := Measure.infinitePi fun _ : ℕ ↦ Q) (Filtration.le _ i _ hA) fun ω ↦ f (ω i)
   simp only [Set.piecewise, Pi.one_apply] at h
-  rw [← h, eintegral,
-    setLIntegral_comp_eval_infinitePi (fun _ ↦ Q) hlog.ereal_toENNReal hA,
-    setLIntegral_comp_eval_infinitePi (fun _ ↦ Q)
-      (f := fun x ↦ (-ENNReal.log (f x)).toENNReal) (measurable_neg.comp hlog).ereal_toENNReal hA]
-  rw [eintegral, EReal.coe_ennreal_mul, EReal.coe_ennreal_mul,
-    EReal.mul_sub_of_nonneg_of_ne_top (EReal.coe_ennreal_nonneg _) (by simp)]
+  rw [← h]
+  exact setEIntegral_comp_eval_infinitePi (fun _ ↦ Q)
+    (ENNReal.measurable_log.comp hf).aemeasurable hA
 
 /-- **The expected logarithm of bets that start after visits**, when the mean of `log f` under the
 alternative is not `-∞`: it is the mean of `log f` times the expected number of bets. -/
@@ -335,12 +328,12 @@ lemma eintegral_log_betAfterVisits [Countable κ] [IsProbabilityMeasure Q]
       ((∑ i ∈ Finset.range n, (Measure.infinitePi fun _ : ℕ ↦ Q).real (visitedAll N i) : ℝ) :
         EReal) * ∫ᵉ x, ENNReal.log (f x) ∂Q := by
   classical
-  set p : ℕ → ℝ := fun i ↦ (Measure.infinitePi fun _ : ℕ ↦ Q).real (visitedAll N i)
+  let p (i : ℕ) : ℝ := (Measure.infinitePi fun _ : ℕ ↦ Q).real (visitedAll N i)
   have hfac (i : ℕ) : ∫ᵉ ω, ENNReal.log (if ω ∈ visitedAll N i then f (ω i) else 1)
       ∂(Measure.infinitePi fun _ : ℕ ↦ Q) = (p i : EReal) * ∫ᵉ x, ENNReal.log (f x) ∂Q := by
+    simp only [p, measureReal_def]
     rw [eintegral_log_factor hf (measurableSet_visitedAll hN i),
-      ← EReal.coe_ennreal_toReal (measure_ne_top _ _)]
-    rfl
+      EReal.coe_ennreal_toReal (measure_ne_top _ _)]
   have hmeas (i : ℕ) : Measurable fun ω : ℕ → 𝓧 ↦
       ENNReal.log (if ω ∈ visitedAll N i then f (ω i) else 1) :=
     ENNReal.measurable_log.comp (Measurable.ite
@@ -420,10 +413,8 @@ theorem tendsto_eintegral_log_betAfterVisits_div [Finite κ] [IsProbabilityMeasu
     ((continuous_coe_real_ereal.tendsto _).comp h1) (.inl (by simp)) (.inl (by simp))
   rw [EReal.coe_one, one_mul] at h2
   refine h2.congr fun n ↦ ?_
-  rw [eintegral_log_betAfterVisits hN hf hfQ, Function.comp_apply, EReal.div_eq_inv_mul,
-    ← mul_assoc]
-  congr 1
-  rw [← EReal.coe_natCast, ← EReal.coe_inv, ← EReal.coe_mul, div_eq_inv_mul]
+  rw [eintegral_log_betAfterVisits hN hf hfQ, Function.comp_apply, EReal.coe_div,
+    EReal.mul_div_right, EReal.coe_natCast]
 
 /-- **The price of the visits.** When the mean `L` of `log f` under the alternative is nonnegative,
 the expected logarithm at time `n` of the bets that start after the visits is at least
