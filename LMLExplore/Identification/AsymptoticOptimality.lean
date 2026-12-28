@@ -180,7 +180,7 @@ theorem tendsto_expectedStoppingTime_trackAndStop_unionBoundThreshold_div_log_of
     (hcorrect μ hμM ▸ Set.finite_singleton _) fun c hc ↦ ?_
   · filter_upwards [Ioc_mem_nhdsGT one_pos] with δ hδ
     exact (isDeltaPAC_trackAndStop_unionBoundThreshold_of_mem_optAlloc_of_klDiv_le hT hμ hν hkl
-      hcorrect hw_opt hw_cont hrec_eq h_lsc h_charTime hδ.1 hδ.2).isDeltaCorrect
+      hcorrect hw_opt hw_cont hrec_eq h_lsc h_charTime hδ.1 hδ.2).isDeltaCorrectOnStop
   · exact eventually_expectedStoppingTime_trackAndStop_unionBoundThreshold_le hT (hμ μ hμM)
       (hν μ hμM) (hcorrect μ hμM) (hw_opt μ hμM) (hw_cont μ hμM) (hrec_eq μ hμM) (h_lsc μ hμM) hc
 
@@ -249,7 +249,7 @@ theorem tendsto_expectedStoppingTime_cTrackAndStop_unionBoundThreshold_div_log_o
     (hcorrect μ hμM ▸ Set.finite_singleton _) fun c hc ↦ ?_
   · filter_upwards [Ioc_mem_nhdsGT one_pos] with δ hδ
     exact (isDeltaPAC_cTrackAndStop_unionBoundThreshold_of_mem_optAlloc_of_klDiv_le hT hμ hν hkl
-      hcorrect hw_mem hw_opt hrec_eq h_cont h_charTime hδ.1 hδ.2).isDeltaCorrect
+      hcorrect hw_mem hw_opt hrec_eq h_cont h_charTime hδ.1 hδ.2).isDeltaCorrectOnStop
   · exact eventually_expectedStoppingTime_cTrackAndStop_unionBoundThreshold_le hT (hμ μ hμM)
       (hν μ hμM) (hcorrect μ hμM) hw_mem (hw_opt μ hμM) (hrec_eq μ hμM) (h_cont μ hμM) hc
 
