@@ -6,13 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EffectiveSet.ContinuousFamily
-import LMLExplore.Data.Set.Lattice.Order
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.IncreasingNull
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Constructions.Polish.Capacitability
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Convex
+import LMLExplore.Order.CompleteLattice.Basic
 
 /-!
 # The null smoothed with a multiple of the alternative
@@ -23,11 +23,12 @@ the measures `(1 - t) • P + t • Q` for `P ∈ S`, and of `t • Q`. Its e-va
 `log (1 / (1 - t))`.
 
 For the laws `p y` of a family that is continuous for the topology of weak convergence, with
-parameters `y` in a compact metrizable space, the laws `(1 - t) • p y + t • Q` are all at least
-`t • Q`. So the largest e-power of the smoothed null defines a Choquet capacity on the parameters,
-and for a nonempty analytic set of parameters it is the infimum of the relative entropies from `Q`
-to the measures `(1 - t) • R + t • Q`, for the mixtures `R` of the laws with a mixing law carried by
-a compact subset. There is no assumption of domination on the laws `p y`.
+parameters `y` in a compact metrizable space, or more generally in a compact Hausdorff space with
+`HasOuterApproxClosed`, the laws `(1 - t) • p y + t • Q` are all at least `t • Q`. So the largest
+e-power of the smoothed null defines a Choquet capacity on the parameters, and for a nonempty
+analytic set of parameters it is the infimum of the relative entropies from `Q` to the measures
+`(1 - t) • R + t • Q`, for the mixtures `R` of the laws with a mixing law carried by a compact
+subset. There is no assumption of domination on the laws `p y`.
 
 ## Main definitions
 
@@ -185,9 +186,11 @@ theorem maxEPower_smoothedNull_image_iInter_eq_iSup [T2Space Y] [HasOuterApproxC
       ⨆ n, maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' K n)) := by
   by_cases hne : ∃ n, K n = ∅
   · obtain ⟨n, hn⟩ := hne
-    exact Antitone.map_iInter_eq_iSup_of_eq_empty (v := fun K ↦
+    rw [← iInf_eq_iInter]
+    exact Antitone.map_iInf_eq_iSup_of_eq_bot (f := fun K ↦
       maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' K)))
-      (fun _ _ h ↦ maxEPower_anti (smoothedNull_mono (image_mono h))) hn
+      (fun _ _ h ↦ maxEPower_anti (smoothedNull_mono (image_mono h)))
+      (hn.trans bot_eq_empty.symm)
   push Not at hne
   have hI : (⋂ n, K n).Nonempty := IsCompact.nonempty_iInter_of_sequence_nonempty_isCompact_isClosed
     K (fun n ↦ hKanti n.le_succ) hne (hK 0) fun n ↦ (hK n).isClosed
@@ -198,13 +201,14 @@ theorem maxEPower_smoothedNull_image_iInter_eq_iSup [T2Space Y] [HasOuterApproxC
   simpa only [toMeasure_convexComb, Measure.coe_toProbabilityMeasure] using
     maxEPower_image_iInter_eq_iSup (Q := Q) hq hK hKanti
 
-variable [CompactSpace Y] [MetrizableSpace Y]
+variable [CompactSpace Y] [T2Space Y] [HasOuterApproxClosed Y]
 
 /-- **The largest e-power of a smoothed null as a Choquet capacity** [EVR26, Note 72, proof of
 Theorem 3, Step 3]: for `0 < t ≤ 1`, every real `L` and a weakly continuous family of laws `p y`
-with parameters in a compact metrizable space, `K ↦ (L - maxEPower Q (smoothedNull t Q (p '' K)))⁺`
-is a Choquet capacity on the parameters. For `L ≥ log (1 / t)`, the positive part changes nothing,
-by `maxEPower_smoothedNull_le`. -/
+with parameters in a compact Hausdorff space with `HasOuterApproxClosed`, for example a compact
+metrizable space, `K ↦ (L - maxEPower Q (smoothedNull t Q (p '' K)))⁺` is a Choquet capacity on the
+parameters. For `L ≥ log (1 / t)`, the positive part changes nothing, by
+`maxEPower_smoothedNull_le`. -/
 theorem isChoquetCapacity_toENNReal_sub_maxEPower_smoothedNull (hp : Continuous p) (ht : t ≤ 1)
     (ht0 : t ≠ 0) (L : ℝ) : TauCeti.IsChoquetCapacity fun K : Set Y ↦ ((L : EReal) -
       maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' K))).toENNReal := by

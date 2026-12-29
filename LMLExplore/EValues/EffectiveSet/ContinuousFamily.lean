@@ -8,20 +8,22 @@ module
 public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Mixture
 public import TauCeti.MeasureTheory.Constructions.Polish.Capacitability
-import LMLExplore.Data.Set.Lattice.Order
 import LMLExplore.EValues.EffectiveSet.IncreasingNull
 import LMLExplore.EValues.KLInf.ConvexHull
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Constructions.Polish.Capacitability
 import LMLExplore.MeasureTheory.Measure.Prokhorov
+import LMLExplore.Order.CompleteLattice.Basic
 
 /-!
 # The largest e-power of a continuous family of laws
 
 Let `p : Y → ProbabilityMeasure X` be a family of laws on a pseudo-metrizable space `X`, continuous
-for the topology of weak convergence, with parameters in a metrizable space `Y`, and let `Q` be a
-probability measure on `X`. This file studies the largest e-power `maxEPower Q (p '' K)` as a
-function of the set `K ⊆ Y` of the parameters.
+for the topology of weak convergence, and let `Q` be a probability measure on `X`. The space `Y` of
+the parameters is Hausdorff, and the indicators of its closed sets are limits of sequences of
+continuous functions that are at least these indicators (`HasOuterApproxClosed`): for example, `Y`
+is metrizable. This file studies the largest e-power `maxEPower Q (p '' K)` as a function of the set
+`K ⊆ Y` of the parameters.
 
 * For a nonempty compact `K`, it is the smallest relative entropy from `Q` to the mixtures of the
   `p y` with a mixing law carried by `K`, and it is attained.
@@ -131,7 +133,8 @@ theorem maxEPower_image_iInter_eq_iSup [T2Space Y] [HasOuterApproxClosed Y] (hp 
     fun _ _ h ↦ maxEPower_anti (image_mono h)
   by_cases hne : ∃ n, K n = ∅
   · obtain ⟨n, hn⟩ := hne
-    exact hanti.map_iInter_eq_iSup_of_eq_empty hn
+    rw [← iInf_eq_iInter]
+    exact hanti.map_iInf_eq_iSup_of_eq_bot (hn.trans bot_eq_empty.symm)
   push Not at hne
   have hpm := hp.measurable_probabilityMeasure_toMeasure
   refine le_antisymm ?_ (iSup_le fun n ↦ hanti (iInter_subset K n))
@@ -156,7 +159,7 @@ theorem maxEPower_image_iInter_eq_iSup [T2Space Y] [HasOuterApproxClosed Y] (hp 
 
 section Capacity
 
-variable [CompactSpace Y] [MetrizableSpace Y] {c : ℝ≥0∞}
+variable [CompactSpace Y] [T2Space Y] [HasOuterApproxClosed Y] {c : ℝ≥0∞}
 
 /-- **The largest e-power of a continuous family of laws as a Choquet capacity**
 [EVR26, Note 72, proof of Theorem 3, Step 3]. If all the laws `p y` are at least `c • Q` for some
