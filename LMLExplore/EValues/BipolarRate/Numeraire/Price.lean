@@ -328,7 +328,7 @@ theorem numeraireLoss_biInf_prod_rnDeriv_le [IsProbabilityMeasure Q]
   swap
   · simp [hinf.encard_eq]
   have hU : IsEProcess _ _ _ :=
-    isEProcess_biInf_prod_rnDeriv (Q₁ := Q) prob_le_one hS hfin.countable
+    isEProcess_biInf_prod_rnDeriv (Q₁ := Q) prob_le_one hfin.countable
   have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
   have hN := isEVar_numeraire_sampleNull Q hS1 n
   have hNL (P : Measure 𝓧) : Measurable fun x ↦
@@ -371,7 +371,7 @@ horizon. The statement is trivial for an infinite null. -/
 theorem anytimePrice_le_log_encard [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hQS : ∀ P ∈ S, Q ≪ P) (T : ℕ) : anytimePrice Q S T ≤ ENNReal.log S.encard := by
   obtain hfin | hinf := S.finite_or_infinite
-  · exact (isEProcess_biInf_prod_rnDeriv prob_le_one hS hfin.countable).anytimePrice_le
+  · exact (isEProcess_biInf_prod_rnDeriv prob_le_one hfin.countable).anytimePrice_le
       fun t _ ↦ numeraireLoss_biInf_prod_rnDeriv_le hS hQS t
   · simp [hinf.encard_eq]
 

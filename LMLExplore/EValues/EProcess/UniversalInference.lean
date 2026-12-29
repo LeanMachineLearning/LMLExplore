@@ -56,7 +56,10 @@ divided by an envelope of the null densities of the second block.
   is an e-process [WRB20, Theorem 9; RW, Proposition 7.18].
 * `ProbabilityTheory.isEProcess_rnDeriv_trim_div_infinitePi`: the same for an i.i.d. null, with an
   envelope of the products of the densities of the first `n` observations at time `n`.
-* `ProbabilityTheory.isEProcess_biInf_prod_rnDeriv`: for a countable i.i.d. null of probability
+* `ProbabilityTheory.isEProcess_biInf_prod`: for e-variables `f i` for the measures `P i`, the
+  infimum over `i` in any set of the products of `f i` over the observations is an e-process for the
+  i.i.d. null of the laws `P i`, if it is adapted.
+* `ProbabilityTheory.isEProcess_biInf_prod_rnDeriv`: for the i.i.d. null of a countable set of
   measures and a simple alternative of mass at most `1`, the smallest likelihood ratio against the
   null laws is an e-process.
 * `ProbabilityTheory.isEProcess_prod_div_maxRpowLikelihood`: on a finite alphabet, the likelihood of
@@ -193,24 +196,36 @@ theorem isEProcess_rnDeriv_trim_div_infinitePi [IsProbabilityMeasure ν]
       (fun _ ↦ ν) n), hle P hP n] with ω h1 h2
     exact h1.le.trans h2
 
+/-- **The smallest of the products of e-variables is an e-process.** For `i` in an arbitrary set `K`
+of indices, let `f i` be an e-variable for the measure `P i`. If the infimum over `i ∈ K` of the
+products `∏ l < n, f i (ω l)` is measurable with respect to the first `n` observations for every
+`n`, then it is an e-process for the i.i.d. null of the laws `P i`, `i ∈ K`. -/
+theorem isEProcess_biInf_prod {ι : Type*} {K : Set ι} {P : ι → Measure 𝓧} {f : ι → 𝓧 → ℝ≥0∞}
+    (hf : ∀ i ∈ K, IsEVar (f i) {P i})
+    (hE : Adapted (piLT (X := fun _ : ℕ ↦ 𝓧)) fun n ω ↦ ⨅ i ∈ K, ∏ l : Fin n, f i (ω l)) :
+    IsEProcess (fun n ω ↦ ⨅ i ∈ K, ∏ l : Fin n, f i (ω l))
+      (piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull (P '' K)) := by
+  refine IsEProcess.iidNull (isEProcess_iff_forall_singleton.2 ⟨hE, fun μ hμ ↦ ?_⟩)
+  obtain ⟨_, ⟨i, hi, rfl⟩, hμ⟩ := mem_iUnion₂.1 hμ
+  have h := ((hf i hi).isTestSupermartingale_prod_sequentialNull
+    fun k ↦ measurable_piLT_apply k.lt_succ_self).isEProcess
+  exact (h.anti_set (singleton_subset_iff.2 hμ)).mono hE fun n ω ↦
+    (iInf₂_le i hi).trans_eq (Fin.prod_univ_eq_prod_range (fun l ↦ f i (ω l)) n)
+
 /-- **Universal inference for a countable null** with a simple alternative, a special case of
-[WRB20, Theorem 9]: for a countable set `S₁` of probability measures and an alternative `Q₁` of mass
-at most `1`, the smallest likelihood ratio of the observations against the laws in `S₁` is an
-e-process for their i.i.d. laws. -/
+[WRB20, Theorem 9]: for a countable set `S₁` of measures and an alternative `Q₁` of mass at most
+`1`, the smallest likelihood ratio of the observations against the laws in `S₁` is an e-process for
+the i.i.d. null of `S₁`. -/
 theorem isEProcess_biInf_prod_rnDeriv {Q₁ : Measure 𝓧} (hQ₁ : Q₁ univ ≤ 1)
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁_count : S₁.Countable) :
+    (hS₁_count : S₁.Countable) :
     IsEProcess (fun n ω ↦ ⨅ P ∈ S₁, ∏ i : Fin n, Q₁.rnDeriv P (ω i))
       (piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
-  have hE : Adapted (piLT (X := fun _ : ℕ ↦ 𝓧))
-      fun n ω ↦ ⨅ P ∈ S₁, ∏ i : Fin n, Q₁.rnDeriv P (ω i) := fun n ↦
-    .biInf S₁ hS₁_count fun P _ ↦ by
+  have h := isEProcess_biInf_prod (K := S₁) (P := fun P ↦ P) (fun P _ ↦ isEVar_rnDeriv hQ₁)
+    fun n ↦ .biInf S₁ hS₁_count fun P _ ↦ by
       simpa only [Function.comp_def, initSeg_apply] using
         (Measure.measurable_prod_rnDeriv (fun _ : Fin n ↦ Q₁) fun _ ↦ P).comp
           (measurable_piLT_initSeg le_rfl)
-  refine isEProcess_iff_forall_singleton.2 ⟨hE, forall_mem_iidNull.2 fun P hP ↦ ?_⟩
-  have h := (isEVar_rnDeriv (P := P) hQ₁).isEProcess_prod_piLT (by simpa using hS₁ P hP)
-  rw [iidNull_singleton] at h
-  exact h.mono hE fun n ω ↦ iInf₂_le P hP
+  rwa [image_id'] at h
 
 end IID
 
