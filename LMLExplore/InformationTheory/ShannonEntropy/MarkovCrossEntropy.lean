@@ -97,8 +97,10 @@ noncomputable def markovCrossEntropy (Q : Measure (ℕ → A)) (κ : Kernel (Fin
 lemma markovCrossEntropy_def (Q : Measure (ℕ → A)) (κ : Kernel (Fin k → A) A) :
     markovCrossEntropy Q κ = ∫⁻ ω, (ENNReal.log (κ (initSeg k ω) {ω k})⁻¹).toENNReal ∂Q := (rfl)
 
-/-- The function whose mean is the cross-entropy of `κ` is measurable. -/
-private lemma measurable_toENNReal_log_inv_initSeg [MeasurableEq A] (κ : Kernel (Fin k → A) A)
+/-- The function whose mean is the cross-entropy of an s-finite kernel `κ` is measurable. The
+alphabet has a measurable diagonal, for example it is a countable space with measurable singletons
+or a standard Borel space. -/
+lemma measurable_toENNReal_log_inv_initSeg [MeasurableEq A] (κ : Kernel (Fin k → A) A)
     [IsSFiniteKernel κ] :
     Measurable fun ω : ℕ → A ↦ (ENNReal.log (κ (initSeg k ω) {ω k})⁻¹).toENNReal :=
   ENNReal.continuous_toENNReal_log_inv.measurable.comp

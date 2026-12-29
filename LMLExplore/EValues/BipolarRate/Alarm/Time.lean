@@ -39,6 +39,8 @@ the bounds at `n ≥ 1` of alarm times, which are at least `1`, and so satisfy t
   `log γ ≤ d μ + μ log μ - (μ - 1) log (μ - 1)` [Ram26, Proposition 4.7, (4.23)].
 * `ProbabilityTheory.log_le_mul_add_log_add_one_of_measure_le_div`:
   `log γ ≤ d μ + log μ + 1` [Ram26, Proposition 4.7, (4.24)].
+* `ProbabilityTheory.ofReal_div_exp_one_le_lintegral_of_bipolarRate_eq_zero`: `μ ≥ γ / e` if
+  `d = 0`, in place of the bound `√γ - 1` of [EVR26, Note 61, Theorem 1].
 * `ProbabilityTheory.inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log_of_measure_le_div`:
   `liminf_{γ → ∞} 𝔼_{Q₁^ℕ} (T γ) / log γ ≥ 1 / d`, the bound (4.25) of
   [Ram26, Proposition 4.7] with the expected alarm time after a change at the first observation in
@@ -64,10 +66,16 @@ This file is adapted from
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`, and its comparison with the alarm-time
 form of [Ram26, Proposition 4.7] (the bounds at `n ≥ 1` of alarm times, which give the bound at
 `n = 0`, and the expected alarm time in place of the robust Lorden delay) from
-`Ramdas2026Complete/Ram2026/Proposition4_7.lean` in the same repository at the same commit.
+`Ramdas2026Complete/Ram2026/Proposition4_7.lean` in the same repository at the same commit. The
+statement at rate zero is adapted from `EValuesResearch/Results/DetectionDelay/FixedHorizon.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the bound is `√γ - 1` and the alarms may
+use an auxiliary variable.
 
 ## References
 
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 61.
 * [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
   detectability in i.i.d. models*, arXiv:2609.05752v2.
 -/
@@ -176,6 +184,32 @@ theorem log_le_mul_add_log_add_one_of_measure_le_div (Q₁ : Measure 𝓧) [IsPr
   have h := log_le_mul_add_mul_log_sub_of_measure_le_div Q₁ hS₁ hγ hT hfix hμ hd
   have h1 := Real.mul_log_sub_mul_log_le_log_add_one hm
   linarith
+
+/-- **Alarms against a null at rate zero.** Let `T` be a stopping time of `Filtration.piLT` with
+`P^ℕ (T ≤ n) ≤ n / γ` for every `P` in a set `S₁` of probability measures and every `n`. If the
+bipolar rate of `Q₁` against `S₁` is `0`, the expected value of `T` under the i.i.d. law of `Q₁` is
+at least `γ / e`, a lower bound that is linear in `γ` and not logarithmic. The bound of
+[EVR26, Note 61, Theorem 1], for alarms that may use an auxiliary variable, is `√γ - 1`. -/
+theorem ofReal_div_exp_one_le_lintegral_of_bipolarRate_eq_zero {Q₁ : Measure 𝓧}
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (hd : bipolarRate Q₁ S₁ = 0) {γ : ℝ} {T : (ℕ → 𝓧) → WithTop ℕ}
+    (hT : IsStoppingTime Filtration.piLT T)
+    (hfix : ∀ P ∈ S₁, ∀ n : ℕ,
+      Measure.infinitePi (fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ n / ENNReal.ofReal γ) :
+    ENNReal.ofReal (γ / Real.exp 1) ≤
+      ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) := by
+  rcases le_or_gt γ 0 with hγ | hγ
+  · simp [ENNReal.ofReal_of_nonpos (div_nonpos_of_nonpos_of_nonneg hγ (Real.exp_pos 1).le)]
+  by_cases hμ : ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) = ⊤
+  · simp [hμ]
+  have hd' : bipolarRate Q₁ S₁ ≠ ⊤ := by simp [hd]
+  have h1 := one_le_toReal_lintegral_of_measure_le_div Q₁ hS₁ (nonempty_of_bipolarRate_ne_top hd')
+    hT hfix hμ
+  have h := log_le_mul_add_log_add_one_of_measure_le_div Q₁ hS₁ hγ hT hfix hμ hd'
+  rw [hd, EReal.toReal_zero, zero_mul, zero_add] at h
+  refine ENNReal.ofReal_le_of_le_toReal ((div_le_iff₀ (Real.exp_pos 1)).2 ?_)
+  rwa [← Real.log_le_log_iff hγ (by positivity), Real.log_mul (by positivity) (by positivity),
+    Real.log_exp]
 
 /-- **The sharp lower bound on expected alarm times** [Ram26, Proposition 4.7, (4.25), with the
 expected alarm time under the i.i.d. law of `Q₁` in place of the robust Lorden delay]. Let `T γ`,

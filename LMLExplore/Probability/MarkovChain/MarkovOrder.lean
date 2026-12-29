@@ -207,9 +207,7 @@ theorem isMarkovLaw_zero_iff {κ : Kernel (Fin 0 → A) A} [IsMarkovKernel κ]
     exact h_indep.hasCondDistrib_const (by fun_prop)
       ⟨(measurable_pi_apply n).aemeasurable, Measure.infinitePi_map_eval _ _⟩
   refine ⟨fun hP ↦ hP.ext h ?_, fun hP ↦ by rwa [hP]⟩
-  -- there is only one word of length `0`
-  have h_initSeg : initSeg (𝓧 := A) 0 = fun _ ↦ default := funext fun _ ↦ Subsingleton.elim _ _
-  simp [h_initSeg]
+  simp [initSeg_zero]
 
 /-- **The Markov laws of order `1` are the laws of the Markov chains**: for a Markov kernel `κ` on
 `A`, a finite measure `P` is a Markov law of order `1`, with kernel `κ` at the only letter of the
