@@ -386,18 +386,14 @@ lemma tilted_mul_sub_sq_gaussianReal (μ : ℝ) (v : ℝ≥0) {t : ℝ} (ht : 2 
 /-- `𝔼[exp (-X² / 2)] = exp (-a² / 4) / √2` for `X ∼ N(a, 1)`. -/
 lemma integral_exp_neg_sq_div_two_gaussianReal (a : ℝ) :
     ∫ u, exp (-u ^ 2 / 2) ∂(gaussianReal a 1) = exp (-a ^ 2 / 4) / √2 := by
-  -- complete the square: `-(u - a)² / 2 - u² / 2 = -a² / 4 - (u - a / 2)²`
-  rw [integral_gaussianReal_eq_integral_smul one_ne_zero]
-  have h (u : ℝ) : gaussianPDFReal a 1 u • exp (-u ^ 2 / 2) =
-      (√(2 * π))⁻¹ * exp (-a ^ 2 / 4) * exp (-1 * (u - a / 2) ^ 2) := by
-    rw [smul_eq_mul, gaussianPDFReal_def, NNReal.coe_one, mul_one, mul_one, mul_assoc,
-      ← exp_add, mul_assoc, ← exp_add]
-    congr 2
-    ring
-  simp_rw [h]
-  rw [integral_const_mul, integral_sub_right_eq_self (fun u ↦ exp (-1 * u ^ 2)) (a / 2),
-    integral_gaussian, div_one, sqrt_mul zero_le_two]
-  field_simp
+  have h := mgf_sub_const_sq_gaussianReal 0 a 1 (t := -1 / 2) (by norm_num)
+  have h_two : 1 - 2 * ((1 : ℝ≥0) : ℝ) * (-1 / 2) = 2 := by norm_num
+  rw [mgf, h_two] at h
+  convert h using 1
+  · congr with u
+    ring_nf
+  · rw [div_eq_inv_mul]
+    ring_nf
 
 section TwoGaussians
 

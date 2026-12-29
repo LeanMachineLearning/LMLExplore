@@ -53,8 +53,9 @@ In all of them, `E` is finite-dimensional.
   the derivative of the mean map at `η` is the covariance of the statistic under `ρ_η`, as the
   covariance of the real variables `⟪u, T⟫` and `⟪v, T⟫` and as the operator of the bilinear form
   `ProbabilityTheory.covarianceBilin`.
-* `MeasureTheory.Measure.inner_fderiv_vecMeanMap_self_pos`: it is positive definite in a minimal
-  family.
+* `MeasureTheory.Measure.inner_fderiv_vecMeanMap_comm`,
+  `MeasureTheory.Measure.inner_fderiv_vecMeanMap_self_pos`: it is symmetric, and positive definite
+  in a minimal family.
 * `MeasureTheory.Measure.inner_vecMeanMap_sub_vecMeanMap_pos`,
   `MeasureTheory.Measure.injOn_vecMeanMap`: the mean map of a minimal family is strictly monotone,
   and injective, on the interior of `ρ.vecIntegrableExpSet T`.
@@ -196,7 +197,9 @@ lemma fderiv_fderiv_vecLogPartition (hη : η ∈ interior (ρ.vecIntegrableExpS
   have h' := (innerSL ℝ).hasFDerivAt.comp η (analyticAt_vecMeanMap hη).differentiableAt.hasFDerivAt
   rw [h.fderiv_eq, h'.fderiv, ContinuousLinearMap.comp_apply, innerSL_apply_apply]
 
-private lemma inner_fderiv_vecMeanMap_comm (hη : η ∈ interior (ρ.vecIntegrableExpSet T))
+/-- The derivative of the mean map at an interior point `η` of `ρ.vecIntegrableExpSet T` is
+symmetric. -/
+lemma inner_fderiv_vecMeanMap_comm (hη : η ∈ interior (ρ.vecIntegrableExpSet T))
     (u v : E) :
     ⟪fderiv ℝ (ρ.vecMeanMap T) η u, v⟫ = ⟪fderiv ℝ (ρ.vecMeanMap T) η v, u⟫ := by
   rw [← fderiv_fderiv_vecLogPartition hη, ← fderiv_fderiv_vecLogPartition hη]

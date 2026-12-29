@@ -8,7 +8,6 @@ module
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Mean
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 import LMLExplore.Analysis.InnerProductSpace.Positive
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.KullbackLeibler
 import Mathlib.Analysis.Calculus.Deriv.MeanValue
 import Mathlib.Analysis.InnerProductSpace.Calculus
@@ -81,9 +80,8 @@ private lemma inner_inverse_fderiv_vecMeanMap_le
     ⟪(fderiv ℝ (ρ.vecMeanMap T) η).inverse u, u⟫ ≤
       ⟪(fderiv ℝ (ν.vecMeanMap T) η').inverse u, u⟫ := by
   have h_symm {κ : Measure 𝓧} {θ : E} (hθ : θ ∈ interior (κ.vecIntegrableExpSet T)) :
-      (fderiv ℝ (κ.vecMeanMap T) θ).IsSymmetric := fun x y ↦ by
-    rw [ContinuousLinearMap.coe_coe, real_inner_comm (_ : E) x, inner_fderiv_vecMeanMap hθ,
-      inner_fderiv_vecMeanMap hθ, covariance_comm]
+      (fderiv ℝ (κ.vecMeanMap T) θ).IsSymmetric := fun x y ↦
+    (inner_fderiv_vecMeanMap_comm hθ x y).trans (real_inner_comm _ _)
   have h_pos : (fderiv ℝ (ν.vecMeanMap T) η').IsPositive :=
     (ContinuousLinearMap.isPositive_iff _).2 ⟨h_symm hη', fun x ↦ by
       rw [inner_fderiv_vecMeanMap_self hη']
@@ -201,6 +199,36 @@ private lemma vecLogPartition_sub_le_of_klDiv_le [NeZero ρ] (hν : ν.IsMinimal
   simp only [add_sub_cancel_left, sub_add_cancel_left, inner_neg_right, real_inner_comm η] at h3
   linarith
 
+/-- The comparison of the relative entropies to the members of mean `m` implies, for `s ∈ [0, 1]`
+such that `η_ν(m) + s • η` is interior to the domain of `ν`, that the exponential moment of
+`⟪s • η, T⟫` under the member of the family of `ν` is at most `exp (s L)`, where
+`L = ψ_ρ(η_ρ(m) + η) - ψ_ρ(η_ρ(m))` with `ψ_ρ` the log-partition function of `ρ`. -/
+private lemma lintegral_ofReal_exp_inner_smul_le_of_klDiv_le [NeZero ρ] [NeZero ν]
+    (hν : ν.IsMinimalVecExpFamily T) (hsub : ν.vecExpFamilyMeans T ⊆ ρ.vecExpFamilyMeans T)
+    (hm : m ∈ ν.vecExpFamilyMeans T)
+    (h : ∀ m' ∈ ν.vecExpFamilyMeans T,
+      klDiv (ρ.vecExpFamily T (ρ.vecNatParam T m')) (ρ.vecExpFamily T (ρ.vecNatParam T m)) ≤
+        klDiv (ν.vecExpFamily T (ν.vecNatParam T m')) (ν.vecExpFamily T (ν.vecNatParam T m)))
+    (hηρ : ρ.vecNatParam T m + η ∈ ρ.vecIntegrableExpSet T) {s : ℝ} (hs01 : s ∈ Icc (0 : ℝ) 1)
+    (hs : ν.vecNatParam T m + s • η ∈ interior (ν.vecIntegrableExpSet T)) :
+    ∫⁻ x, ENNReal.ofReal (exp ⟪s • η, T x⟫) ∂(ν.vecExpFamily T (ν.vecNatParam T m)) ≤
+      ENNReal.ofReal (exp (s * (ρ.vecLogPartition T (ρ.vecNatParam T m + η) -
+        ρ.vecLogPartition T (ρ.vecNatParam T m)))) := by
+  have hρm := interior_subset (vecNatParam_mem_interior_vecIntegrableExpSet (hsub hm))
+  have h_eq : (1 - s) • ρ.vecNatParam T m + s • (ρ.vecNatParam T m + η) =
+      ρ.vecNatParam T m + s • η := by module
+  have h_mem := convex_vecIntegrableExpSet hρm hηρ (sub_nonneg.2 hs01.2) hs01.1
+    (sub_add_cancel 1 s)
+  have h_conv := convexOn_vecLogPartition.2 hρm hηρ (sub_nonneg.2 hs01.2) hs01.1
+    (sub_add_cancel 1 s)
+  rw [h_eq] at h_mem h_conv
+  rw [lintegral_ofReal_exp_inner_vecExpFamily
+    (interior_subset (vecNatParam_mem_interior_vecIntegrableExpSet hm)) (interior_subset hs)]
+  gcongr
+  refine (vecLogPartition_sub_le_of_klDiv_le hν hsub hm h h_mem hs).trans ?_
+  simp only [smul_eq_mul] at h_conv
+  linarith
+
 /-- **From the relative entropies to the exponential moments.** Let the family of `ν` with the
 statistic `T` be minimal, with means that are all means of the family of `ρ ≠ 0`, and let `m` be
 one of them. If the relative entropy from the member of any mean `m'` to that of mean `m` is at most
@@ -239,27 +267,14 @@ theorem lintegral_ofReal_exp_inner_le_of_klDiv_le [NeZero ρ]
     ENNReal.ofReal (exp (s * L))}
   -- Step 1: `S` contains the `s ∈ [0, 1]` such that `θ + s • η` is interior.
   have h_int {s : ℝ} (hs01 : s ∈ Icc (0 : ℝ) 1)
-      (hs : θ + s • η ∈ interior (ν.vecIntegrableExpSet T)) : s ∈ S := by
-    have h_eq : (1 - s) • θ' + s • (θ' + η) = θ' + s • η := by module
-    have h_mem := convex_vecIntegrableExpSet hρm hηρ (sub_nonneg.2 hs01.2) hs01.1
-      (sub_add_cancel 1 s)
-    have h_conv := convexOn_vecLogPartition.2 hρm hηρ (sub_nonneg.2 hs01.2) hs01.1
-      (sub_add_cancel 1 s)
-    rw [h_eq] at h_mem h_conv
-    rw [mem_ofPred_eq, lintegral_ofReal_exp_inner_vecExpFamily hθ (interior_subset hs)]
-    gcongr
-    refine (vecLogPartition_sub_le_of_klDiv_le hν hsub hm h h_mem hs).trans ?_
-    simp only [smul_eq_mul] at h_conv
-    linarith
+      (hs : θ + s • η ∈ interior (ν.vecIntegrableExpSet T)) : s ∈ S :=
+    lintegral_ofReal_exp_inner_smul_le_of_klDiv_le hν hsub hm h hηρ hs01 hs
   -- Step 2: `S` is closed, by Fatou's lemma.
-  have hS : IsClosed S := by
-    have hTθ (s : ℝ) : AEMeasurable (fun x ↦ ⟪s • η, T x⟫) (ν.vecExpFamily T θ) :=
-      ((integrable_vecExpFamily hνm).const_inner (s • η)).aemeasurable
-    have h_lsc := lowerSemicontinuous_lintegral (fun s ↦ (hTθ s).exp.ennreal_ofReal) fun x ↦
-      (ENNReal.continuous_ofReal.comp
-        (by fun_prop : Continuous fun s : ℝ ↦ exp ⟪s • η, T x⟫)).lowerSemicontinuous
-    exact h_lsc.isClosed_epigraph.preimage (continuous_id.prodMk
-      (ENNReal.continuous_ofReal.comp (by fun_prop : Continuous fun s : ℝ ↦ exp (s * L))))
+  have hS : IsClosed S :=
+    (lowerSemicontinuous_lintegral_ofReal_exp_inner
+      (hTν.mono_ac (vecExpFamily_absolutelyContinuous ν T θ))).isClosed_epigraph.preimage
+      ((by fun_prop : Continuous fun s : ℝ ↦ s • η).prodMk
+        (ENNReal.continuous_ofReal.comp (by fun_prop : Continuous fun s : ℝ ↦ exp (s * L))))
   -- Step 3: `S` contains `1`, by continuous induction on `[0, 1]`.
   have h1 : (1 : ℝ) ∈ S := by
     refine (hS.inter isClosed_Icc).Icc_subset_of_forall_exists_gt
