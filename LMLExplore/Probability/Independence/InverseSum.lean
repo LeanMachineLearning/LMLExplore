@@ -158,7 +158,7 @@ theorem lintegral_inv_one_add_sum_le [IsProbabilityMeasure P] {Y : ι → Ω →
     (measurable_const.pow ENNReal.measurable_toReal).ennreal_ofReal
   rw [lintegral_prod_eq_prod_lintegral_of_indepFun'
     (X := fun i ω ↦ ENNReal.ofReal (u ^ (Y i ω).toReal)) s (hY.comp _ fun _ ↦ h_meas)
-    fun i hi ↦ h_meas.comp (hY_meas i hi), ← prod_const]
+    fun i hi ↦ (h_meas.comp (hY_meas i hi)).aemeasurable, ← prod_const]
   refine prod_le_prod fun i hi ↦ ?_
   have h_int : ∫⁻ ω, Y i ω ∂P ≤ 1 := (lintegral_mono_ae (hY_le i hi)).trans_eq (by simp)
   calc ∫⁻ ω, ENNReal.ofReal (u ^ (Y i ω).toReal) ∂P

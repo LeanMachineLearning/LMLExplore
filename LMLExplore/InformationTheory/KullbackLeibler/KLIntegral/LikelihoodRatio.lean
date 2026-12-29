@@ -49,10 +49,8 @@ theorem lintegral_toENNReal_neg_log_likelihoodRatio_le (Q P : Measure Ω) [Sigma
     [SigmaFinite P] : ∫⁻ ω, (-ENNReal.log (likelihoodRatio Q P ω)).toENNReal ∂Q ≤ P univ := by
   calc ∫⁻ ω, (-ENNReal.log (likelihoodRatio Q P ω)).toENNReal ∂Q
   _ ≤ ∫⁻ ω, (likelihoodRatio Q P ω)⁻¹ ∂Q := by
-    refine lintegral_mono fun ω ↦ ?_
-    rw [← ENNReal.log_inv]
-    simpa using ENNReal.toENNReal_log_le_div_add (a := (likelihoodRatio Q P ω)⁻¹) one_pos
-      ENNReal.one_ne_top
+    simp_rw [← ENNReal.log_inv]
+    exact lintegral_toENNReal_log_le _ Q
   _ = Q.withDensity (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) univ := withDensity_apply_univ.symm
   _ ≤ P univ := withDensity_inv_likelihoodRatio_le Q P _
 

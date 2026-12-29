@@ -43,12 +43,19 @@ in multiplicative notation, for instance for variables in `ℝ≥0∞`:
 * `ProbabilityTheory.iIndepFun.measure_prod_le_one_le_mul_measure_forall`,
   `ProbabilityTheory.iIndepFun.measure_sum_nonpos_le_mul_measure_forall`: the bound for independent
   identically distributed variables.
+* `ProbabilityTheory.iIndepFun.measure_prod_le_one_div_le_measure_forall`,
+  `ProbabilityTheory.iIndepFun.measure_sum_nonpos_div_le_measure_forall`: for independent
+  identically distributed variables and `t ≠ 0`, the lower bounds
+  `P(∏ i < t, X i ≤ 1) / t ≤ P(∀ n ≤ t, ∏ i < n, X i ≤ c)` for `1 ≤ c` and
+  `P(∑ i < t, X i ≤ 0) / t ≤ P(∀ n ≤ t, ∑ i < n, X i ≤ c)` for `0 ≤ c`.
 
 ## Implementation notes
 
 Adapted from `EValuesResearch/ForLMLExplore/Probability/Independence/CycleLemma.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the variables are independent, with values
-in `ℝ` or `ℝ≥0∞`.
+in `ℝ` or `ℝ≥0∞`. The lower bounds for a threshold `c` are adapted from
+`EValuesResearch/Results/ErrorExponent.lean` in the same repository, at the same commit, where they
+are stated for `ℝ≥0∞`.
 -/
 
 public section
@@ -139,5 +146,20 @@ theorem iIndepFun.measure_prod_le_one_le_mul_measure_forall {X : ℕ → Ω → 
       t * P {ω | ∀ n ≤ t, ∏ i ∈ Finset.range n, X i ω ≤ 1} :=
   (Exchangeable.of_iIndepFun_identDistrib hX hident t).measure_prod_le_one_le_mul_measure_forall
     (fun i ↦ (hident i).aemeasurable_fst) ht
+
+/-- For independent identically distributed variables, `t ≠ 0` and a threshold `c ≥ 1`, the
+probability that all the partial products up to time `t` are at most `c` is at least the probability
+that the product of the first `t` variables is at most `1`, divided by `t`. -/
+@[to_additive iIndepFun.measure_sum_nonpos_div_le_measure_forall
+/-- For independent identically distributed variables, `t ≠ 0` and a threshold `c ≥ 0`, the
+probability that all the partial sums up to time `t` are at most `c` is at least the probability
+that the sum of the first `t` variables is nonpositive, divided by `t`. -/]
+theorem iIndepFun.measure_prod_le_one_div_le_measure_forall {X : ℕ → Ω → M} (hX : iIndepFun X P)
+    (hident : ∀ i, IdentDistrib (X i) (X 0) P P) {c : M} (hc : 1 ≤ c) (ht : t ≠ 0) :
+    P {ω | ∏ i ∈ Finset.range t, X i ω ≤ 1} / t ≤
+      P {ω | ∀ n ≤ t, ∏ i ∈ Finset.range n, X i ω ≤ c} := by
+  refine ENNReal.div_le_of_le_mul' ((hX.measure_prod_le_one_le_mul_measure_forall hident ht).trans
+    ?_)
+  gcongr
 
 end ProbabilityTheory
