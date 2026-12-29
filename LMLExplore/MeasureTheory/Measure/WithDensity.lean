@@ -32,7 +32,8 @@ that integral is finite, which holds whether or not that integral vanishes (the 
 formula, where the normalizing constant is the marginal density of the data).
 
 For two measures `μ ≤ ν`, a density with the same finite integral against both shows that they agree
-where it does not vanish.
+where it does not vanish. So a measure `μ.withDensity f ≤ ν` is equal to `ν` as soon as the integral
+of `f⁻¹` against `ν` is at most the mass of `μ`, which is its integral against `μ.withDensity f`.
 
 ## Main statements
 
@@ -80,6 +81,9 @@ where it does not vanish.
   support of `f`.
 * `MeasureTheory.restrict_support_eq_of_le_of_lintegral_le`: if `μ ≤ ν` and
   `∫⁻ f ∂ν ≤ ∫⁻ f ∂μ < ∞`, then `μ` and `ν` have the same restriction to the support of `f`.
+* `MeasureTheory.withDensity_eq_of_le_of_lintegral_inv_le`: if `μ.withDensity f ≤ ν` with `μ`
+  finite, `μ ≪ ν` and `f` finite `ν`-almost everywhere, and `∫⁻ f⁻¹ ∂ν ≤ μ univ`, then
+  `μ.withDensity f = ν`.
 * `MeasureTheory.MeasurePreserving.map_withDensity_of_involutive`: for a measure-preserving
   involution `T`, the image of the measure of density `f` is the measure of density `f ∘ T`.
 * `MeasureTheory.MeasurePreserving.withDensity_add_comp_div_two`: for a measure-preserving
@@ -359,6 +363,26 @@ theorem restrict_support_eq_of_le_of_lintegral_le {ν : Measure Ω} (h : μ ≤ 
       ((ae_lt_top' (hf.mono_measure h) hfμ).mono fun _ ↦ LT.lt.ne),
     ← withDensity_inv_same_eq_restrict_support hf
       ((ae_lt_top' hf (ne_top_of_le_ne_top hfμ hle)).mono fun _ ↦ LT.lt.ne), hdens]
+
+/-- **A density read off the mass of its inverse.** Let `μ` be a finite measure with `μ ≪ ν` and let
+`f` be finite `ν`-almost everywhere, with `μ.withDensity f ≤ ν`. If the integral of `f⁻¹` against
+`ν` is at most the mass of `μ`, then `ν` is the measure of density `f` with respect to `μ`. -/
+theorem withDensity_eq_of_le_of_lintegral_inv_le {ν : Measure Ω} [IsFiniteMeasure μ] (hμν : μ ≪ ν)
+    (hf : AEMeasurable f ν) (hf_top : ∀ᵐ ω ∂ν, f ω ≠ ∞) (hle : μ.withDensity f ≤ ν)
+    (h_inv : ∫⁻ ω, (f ω)⁻¹ ∂ν ≤ μ univ) : μ.withDensity f = ν := by
+  have h0 : ∀ᵐ ω ∂ν, f ω ≠ 0 := by
+    filter_upwards [ae_lt_top' hf.fun_inv (ne_top_of_le_ne_top (measure_ne_top μ _) h_inv)]
+      with ω hω h
+    simp [h] at hω
+  have h_univ : ∫⁻ ω, (f ω)⁻¹ ∂μ.withDensity f = μ univ := by
+    rw [← withDensity_apply_univ, withDensity_inv_same₀ (hf.mono_ac hμν) (hμν.ae_le h0)
+      (hμν.ae_le hf_top)]
+  have h_supp : ∀ᵐ ω ∂ν, ω ∈ support fun ω ↦ (f ω)⁻¹ :=
+    hf_top.mono fun ω hω ↦ ENNReal.inv_ne_zero.2 hω
+  have h := restrict_support_eq_of_le_of_lintegral_le hle hf.fun_inv
+    (h_univ.trans_ne (measure_ne_top μ _)) (h_inv.trans_eq h_univ.symm)
+  rwa [Measure.restrict_eq_self_of_ae_mem h_supp, Measure.restrict_eq_self_of_ae_mem
+    ((Measure.absolutelyContinuous_of_le hle).ae_le h_supp)] at h
 
 /-- Normalizing an almost everywhere measurable density `f` with finite integral
 `c = ∫⁻ f ∂μ` by `c`, the integral of `g` against the normalized measure `μ.withDensity (f / c)`,
