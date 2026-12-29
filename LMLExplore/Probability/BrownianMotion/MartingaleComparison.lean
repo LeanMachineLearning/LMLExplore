@@ -9,6 +9,7 @@ public import LMLExplore.Probability.BrownianMotion.SmoothExitProbability
 public import Mathlib.Probability.Martingale.Basic
 import LMLExplore.Probability.Martingale.Ville.Basic
 import LMLExplore.Probability.Process.Adapted
+import LMLExplore.Topology.MetricSpace.Thickening
 import TauCeti.Probability.Martingale.CountableStopping
 
 /-!
@@ -633,11 +634,9 @@ theorem eventually_measureReal_exists_lt_abs_le_exitProb_add (b : ℝ) (t : ℝ�
   have hc : ∀ᶠ c in 𝓝 (0 : ℝ), smoothStepConst ρ * c * t < η / 2 :=
     ((by fun_prop : Continuous fun c : ℝ ↦ smoothStepConst ρ * c * t).tendsto' 0 0
       (by simp)).eventually_lt_const (half_pos hη)
-  have hK : thickening (2 * r) (Icc (-(b + -2 * r)) (b + -2 * r)) ⊆ Icc (-b) b := by
-    intro x hx
-    obtain ⟨z, hz, hxz⟩ := mem_thickening_iff.1 hx
-    rw [Real.dist_eq, abs_lt] at hxz
-    exact ⟨by linarith [hz.1], by linarith [hz.2]⟩
+  have hK : thickening (2 * r) (Icc (-(b + -2 * r)) (b + -2 * r)) ⊆ Icc (-b) b :=
+    (Real.thickening_Icc_subset _ _ _).trans
+      (Set.Ioo_subset_Icc_self.trans (Set.Icc_subset_Icc (by linarith) (by linarith)))
   filter_upwards [hc] with c hc Ω mΩ P _ ℱ M hM h0 hMc hV
   have h := hM.measureReal_exists_notMem_le_exitProb_add ρ (m := 0) h0 hMc hV hK
   simp only [Set.mem_Icc, ← abs_le, not_le] at h
@@ -671,11 +670,9 @@ theorem eventually_exitProb_le_measureReal_exists_lt_abs_add (b : ℝ) (t : ℝ�
     ((by fun_prop : Continuous fun c : ℝ ↦
       (smoothStepConst ρ * c + 3 * c ^ 2 / ρ.rOut ^ 4) * t).tendsto' 0 0
       (by simp)).eventually_lt_const (half_pos hη)
-  have hK : thickening (3 * r) (Icc (-b) b) ⊆ Icc (-(b + 3 * r)) (b + 3 * r) := by
-    intro x hx
-    obtain ⟨z, hz, hxz⟩ := mem_thickening_iff.1 hx
-    rw [Real.dist_eq, abs_lt] at hxz
-    exact ⟨by linarith [hz.1], by linarith [hz.2]⟩
+  have hK : thickening (3 * r) (Icc (-b) b) ⊆ Icc (-(b + 3 * r)) (b + 3 * r) :=
+    (Real.thickening_Icc_subset _ _ _).trans
+      (Set.Ioo_subset_Icc_self.trans (Set.Icc_subset_Icc (by linarith) (by linarith)))
   filter_upwards [hc] with c hc Ω mΩ P _ ℱ M hM h0 hMc hV
   have h := hM.exitProb_le_measureReal_exists_notMem_add ρ (m := 0) h0 hMc hV hK
   simp only [Set.mem_Icc, ← abs_le, not_le] at h

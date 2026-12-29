@@ -127,14 +127,6 @@ lemma exitProb_singleton (hK : MeasurableSet K) (u : ℝ≥0) (m : ℝ) :
 lemma exitProb_mono (hK : K' ⊆ K) (hT : T ⊆ T') (m : ℝ) : exitProb K T m ≤ exitProb K' T' m :=
   measureReal_mono fun _ ⟨u, hu, h⟩ ↦ ⟨u, hT hu, fun h' ↦ h (hK h')⟩
 
-/-- A Brownian motion started at a point of `K` is almost surely in `K` at the time `0`. -/
-lemma exitProb_Iic_zero_of_mem (hm : m ∈ K) : exitProb K (Iic 0) m = 0 := by
-  have h : exitProb {m} (Iic 0) m = 0 := by
-    rw [← bot_eq_zero, Iic_bot, bot_eq_zero, exitProb_singleton (measurableSet_singleton m)]
-    simp [measureReal_def]
-  exact ((exitProb_mono (singleton_subset_iff.2 hm) subset_rfl m).trans_eq h).antisymm
-    (exitProb_nonneg _ _ _)
-
 /-- The exit probability at the times of a union is at most the sum of the exit probabilities. -/
 lemma exitProb_union_le (K : Set ℝ) (T T' : Set ℝ≥0) (m : ℝ) :
     exitProb K (T ∪ T') m ≤ exitProb K T m + exitProb K T' m := by
@@ -167,6 +159,13 @@ lemma exitProb_insert_zero (hm : m ∈ K) (T : Set ℝ≥0) :
     exitProb K (insert 0 T) m = exitProb K T m := by
   refine measureReal_congr (ae_eval_zero_wienerMeasure.mono fun w hw ↦ ?_)
   simp [hw, hm]
+
+/-- A Brownian motion started at a point of `K` is almost surely in `K` at the time `0`. -/
+lemma exitProb_Iic_zero_of_mem (hm : m ∈ K) : exitProb K (Iic 0) m = 0 := by
+  have h : Iic (0 : ℝ≥0) = insert 0 ∅ := by
+    ext
+    simp
+  rw [h, exitProb_insert_zero hm, exitProb_empty]
 
 /-! ### Measurability in the starting point and Markov property -/
 
