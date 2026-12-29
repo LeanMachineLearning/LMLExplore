@@ -37,6 +37,8 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
 * `Measurable.finAppend`: the concatenation `Fin.append` of two measurable tuples is measurable.
 * `measurable_piSplitAt_symm`: reassembling a dependent tuple from its entry at `i` and its other
   entries, the inverse of `Equiv.piSplitAt i β`, is measurable.
+* `Measurable.update_prodMk`: for a measurable map `g`, replacing the entry `x i` of a dependent
+  tuple `x` by `g (x i, z)` is measurable in `(x, z)`.
 * `MeasureTheory.dependsOn_initSeg`: the initial segment `initSeg n` only depends on the first `n`
   terms of a sequence.
 * `MeasureTheory.initSeg_zero`: there is only one initial segment of length `0`.
@@ -135,6 +137,14 @@ lemma _root_.measurable_piSplitAt_symm {ι : Type*} [DecidableEq ι] {β : ι �
       simpa using measurable_fst
     · simp only [Equiv.piSplitAt_symm_apply, hj, dite_false]
       fun_prop
+
+/-- For a measurable map `g`, replacing the entry `x i` of a dependent tuple `x` by `g (x i, z)` is
+measurable in `(x, z)`. -/
+lemma _root_.Measurable.update_prodMk {ι : Type*} [DecidableEq ι] {β : ι → Type*}
+    [∀ j, MeasurableSpace (β j)] {γ : Type*} [MeasurableSpace γ] (i : ι) {g : β i × γ → β i}
+    (hg : Measurable g) :
+    Measurable fun q : (∀ j, β j) × γ ↦ Function.update q.1 i (g (q.1 i, q.2)) :=
+  measurable_update'.comp (measurable_fst.prodMk (hg.comp (by fun_prop)))
 
 /-- A function of a family of countable variables with measurable singletons that only depends on
 finitely many of them is measurable: it factors through the restriction to these variables, whose

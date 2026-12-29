@@ -30,6 +30,7 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
   of the sample mean.
 * `MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal`: a function integrable for
   `𝒩(μ, v)`, with `v ≠ 0`, is locally integrable for the Lebesgue measure.
+* `LMLExplore.isNegInvariant_gaussianReal`: a centered Gaussian law is invariant under `x ↦ -x`.
 * `LMLExplore.integral_sub_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`, `𝔼[X - c] = μ - c`, with
   the integrability statement `LMLExplore.integrable_sub_gaussianReal`.
 * `LMLExplore.integral_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`,
@@ -186,6 +187,10 @@ lemma _root_.MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal {F : Typ
   refine (((TauCeti.Probability.integrable_gaussianReal_iff_integrable_gaussianPDFReal_smul
     hv).1 hf).locallyIntegrable.continuous_smul hc).congr (ae_of_all _ fun x ↦ ?_)
   simp [inv_smul_smul₀ (gaussianPDFReal_pos μ v x hv).ne']
+
+/-- A centered Gaussian law is invariant under `x ↦ -x`. -/
+instance isNegInvariant_gaussianReal (v : ℝ≥0) : (gaussianReal 0 v).IsNegInvariant :=
+  ⟨by simpa only [Measure.neg_def, neg_zero] using gaussianReal_map_neg (μ := 0) (v := v)⟩
 
 /-- The difference to any point is integrable under `𝒩(μ, v)`. -/
 lemma integrable_sub_gaussianReal (c : ℝ) :

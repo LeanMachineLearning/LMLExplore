@@ -12,6 +12,7 @@ public import Mathlib.Probability.Process.Filtration
 public import Mathlib.Probability.UniformOn
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 public import TauCeti.Probability.Ergodic.BernoulliShift
+import LMLExplore.Algebra.BigOperators.Group.Finset.Piecewise
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
@@ -792,10 +793,8 @@ theorem infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure (X i))
       · simpa [Function.update_of_ne hij] using h.1 i ⟨hij, hi⟩
   rw [h_pre, prod_prod, infinitePi_pi _ fun i _ ↦ ht i]
   by_cases hj : j ∈ s
-  · rw [ite_eq_left hj, ← Finset.mul_prod_erase s _ hj, Function.update_self, mul_comm]
-    congr 1
-    exact Finset.prod_congr rfl fun i hi ↦ by
-      rw [Function.update_of_ne (Finset.ne_of_mem_erase hi)]
+  · rw [ite_eq_left hj, mul_comm]
+    exact (Finset.prod_apply_update_of_mem hj (fun i (m : Measure (X i)) ↦ m (t i)) μ ν).symm
   · rw [ite_eq_right hj, measure_univ, mul_one, Finset.erase_eq_of_notMem hj]
     exact Finset.prod_congr rfl fun i hi ↦ by
       rw [Function.update_of_ne (ne_of_mem_of_not_mem hi hj)]
