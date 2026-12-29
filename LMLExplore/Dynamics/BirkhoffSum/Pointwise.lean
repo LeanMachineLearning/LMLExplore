@@ -16,6 +16,7 @@ import LMLExplore.Dynamics.BirkhoffSum.Average
 import LMLExplore.Dynamics.BirkhoffSum.Basic
 import LMLExplore.Dynamics.Ergodic.ConditionalExpectation
 import LMLExplore.MeasureTheory.Function.ConditionalLExpectation
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.Probability.HasLaw
 import Mathlib.Dynamics.BirkhoffSum.Maximal
 import Mathlib.Dynamics.BirkhoffSum.QuasiMeasurePreserving
@@ -59,6 +60,12 @@ and is what the conditional expectation given the invariant sets needs to be def
 * `Ergodic.ae_tendsto_birkhoffAverage_atTop`: for a map ergodic for a finite measure, the averages
   of a real function whose positive part has an infinite integral and whose negative part has a
   finite one tend to `+∞` almost everywhere.
+* `Ergodic.ae_forall_tendsto_birkhoffAverage_comp_laverage`: for a map ergodic for a finite measure
+  and an almost everywhere measurable map `g` with values in a finite space with measurable
+  singletons, almost everywhere the averages of all the functions of `g` with values in `[0, ∞]`
+  converge, with one null set, and
+  `Ergodic.ae_forall_eventually_forall_mul_laverage_comp_le_birkhoffAverage`: for `r < 1`, they are
+  for large `n` at least `r` times their limits, uniformly over these functions.
 * `MeasureTheory.MeasurePreserving.ae_bddAbove_birkhoffSum`: if the integral of `f` over every
   invariant set that is not null is negative, the Birkhoff sums of `f` are bounded above almost
   everywhere.
@@ -79,7 +86,11 @@ theorem (`TauCeti.Probability.tendsto_eLpNorm_birkhoffAverage_sub_condExp`,
 
 The real case and its ergodic version are adapted from
 `EValuesResearch/ForLMLExplore/Dynamics/BirkhoffSum/Pointwise.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The two statements on all the functions of a
+finite-valued map are adapted from
+`EValuesResearch/ForLMLExplore/InformationTheory/StepCount.lean` and
+`EValuesResearch/ForLMLExplore/InformationTheory/TypicalSequence.lean` of that project, at the same
+commit.
 
 ## References
 
@@ -405,5 +416,86 @@ theorem ae_tendsto_birkhoffAverage_atTop (hT : Ergodic T μ) (hf : AEMeasurable 
   ext y
   simp only [Pi.add_apply, Pi.neg_apply]
   grind
+
+/-! ### All the functions of a finite-valued map at once -/
+
+section FiniteValued
+
+variable {E : Type*} [Finite E] [MeasurableSpace E] [MeasurableSingletonClass E] {g : α → E}
+
+/-- Almost everywhere, for every value `e` of a finite-valued map `g`, the frequency of `e` among
+the values of `g` along the orbit converges to the mass of the fibre of `e` for the normalized
+measure, and it is `0` at all times if this mass is `0`. -/
+private lemma ae_forall_tendsto_birkhoffAverage_indicator (hT : Ergodic T μ)
+    (hg : AEMeasurable g μ) :
+    ∀ᵐ x ∂μ, ∀ e, Tendsto
+        (fun n ↦ birkhoffAverage ℝ≥0 T (fun y ↦ ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y)) n x)
+        atTop (𝓝 (((μ univ)⁻¹ • μ) (g ⁻¹' {e}))) ∧
+      (((μ univ)⁻¹ • μ) (g ⁻¹' {e}) = 0 → ∀ n,
+        birkhoffAverage ℝ≥0 T (fun y ↦ ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y)) n x = 0) := by
+  classical
+  have := Fintype.ofFinite E
+  refine ae_all_iff.2 fun e ↦ ?_
+  have hm : AEMeasurable (fun y ↦ ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y)) μ :=
+    (measurable_of_finite (({e} : Set E).indicator 1)).comp_aemeasurable hg
+  have h_avg : ⨍⁻ y, ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y) ∂μ =
+      ((μ univ)⁻¹ • μ) (g ⁻¹' {e}) := by
+    rw [laverage_eq', lintegral_comp_eq_sum_measure_preimage_singleton (hg.smul_measure _)]
+    simp [indicator_apply]
+  rw [← h_avg]
+  refine (hT.ae_tendsto_birkhoffAverage_laverage hm).and ?_
+  by_cases he : ⨍⁻ y, ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y) ∂μ = 0
+  · rw [laverage_eq, ENNReal.div_eq_zero_iff, or_iff_left (measure_ne_top μ _),
+      lintegral_eq_zero_iff' hm] at he
+    filter_upwards [ae_all_iff.2 fun n ↦ hT.quasiMeasurePreserving.birkhoffAverage_ae_eq_of_ae_eq
+      ℝ≥0 he n] with x hx _ n
+    rw [hx n]
+    simp [birkhoffAverage, birkhoffSum]
+  · exact .of_forall fun x h ↦ absurd h he
+
+/-- **Birkhoff's theorem for all the functions of a finite-valued map at once.** For a map `T` that
+is ergodic for a finite measure `μ` and an almost everywhere measurable map `g` with values in a
+finite space `E` with measurable singletons, for almost every `x`, the averages of `c ∘ g` along the
+orbit of `x` converge to `⨍⁻ y, c (g y) ∂μ` for all the functions `c : E → ℝ≥0∞`. The null set does
+not depend on `c`, whose values can be infinite. -/
+theorem ae_forall_tendsto_birkhoffAverage_comp_laverage (hT : Ergodic T μ)
+    (hg : AEMeasurable g μ) :
+    ∀ᵐ x ∂μ, ∀ c : E → ℝ≥0∞, Tendsto (fun n ↦ birkhoffAverage ℝ≥0 T (fun y ↦ c (g y)) n x) atTop
+      (𝓝 (⨍⁻ y, c (g y) ∂μ)) := by
+  have := Fintype.ofFinite E
+  filter_upwards [hT.ae_forall_tendsto_birkhoffAverage_indicator hg] with x hx c
+  simp only [birkhoffAverage_comp_eq_sum ℝ≥0 g c, laverage_eq',
+    lintegral_comp_eq_sum_measure_preimage_singleton (hg.smul_measure _) c]
+  refine tendsto_finsetSum _ fun e _ ↦ ?_
+  by_cases he : ((μ univ)⁻¹ • μ) (g ⁻¹' {e}) = 0
+  · simp [he, (hx e).2 he]
+  · exact ENNReal.Tendsto.const_mul (hx e).1 (.inl he)
+
+/-- **A lower bound on the averages, uniform over the functions of a finite-valued map.** For a map
+`T` that is ergodic for a finite measure `μ` and an almost everywhere measurable map `g` with values
+in a finite space `E` with measurable singletons, for almost every `x` and every `r < 1`, the
+averages of `c ∘ g` along the first `n` points of the orbit of `x` are at least
+`r * ⨍⁻ y, c (g y) ∂μ` for all large `n`, uniformly over the functions `c : E → ℝ≥0∞`. -/
+theorem ae_forall_eventually_forall_mul_laverage_comp_le_birkhoffAverage (hT : Ergodic T μ)
+    (hg : AEMeasurable g μ) :
+    ∀ᵐ x ∂μ, ∀ r < (1 : ℝ≥0∞), ∀ᶠ n in atTop, ∀ c : E → ℝ≥0∞,
+      r * ⨍⁻ y, c (g y) ∂μ ≤ birkhoffAverage ℝ≥0 T (fun y ↦ c (g y)) n x := by
+  have := Fintype.ofFinite E
+  filter_upwards [hT.ae_forall_tendsto_birkhoffAverage_indicator hg] with x hx r hr
+  have h (e : E) : ∀ᶠ n in atTop, r * ((μ univ)⁻¹ • μ) (g ⁻¹' {e}) ≤
+      birkhoffAverage ℝ≥0 T (fun y ↦ ({e} : Set E).indicator (1 : E → ℝ≥0∞) (g y)) n x := by
+    by_cases he : ((μ univ)⁻¹ • μ) (g ⁻¹' {e}) = 0
+    · simp [he]
+    · refine ((hx e).1.eventually_const_lt ?_).mono fun n hn ↦ hn.le
+      simpa using ENNReal.mul_lt_mul_left he (measure_ne_top _ _) hr
+  filter_upwards [eventually_all.2 h] with n hn c
+  rw [birkhoffAverage_comp_eq_sum ℝ≥0 g c, laverage_eq',
+    lintegral_comp_eq_sum_measure_preimage_singleton (hg.smul_measure _), Finset.mul_sum]
+  refine Finset.sum_le_sum fun e _ ↦ ?_
+  rw [mul_left_comm]
+  gcongr
+  exact hn e
+
+end FiniteValued
 
 end Ergodic

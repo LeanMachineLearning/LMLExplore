@@ -334,7 +334,7 @@ theorem exists_measurable_lintegral_pi_le_and_one_sub_lordenDelay_div_le
   set A := {p : (Fin k → 𝓧) × (ℕ → 𝓧) | T (appendSeq p.1 p.2) ≤ (k + n : ℕ)}
   have hA : MeasurableSet A := measurable_appendSeq k (hT.measurable' measurableSet_Iic)
   have := cond_isProbabilityMeasure hk0
-  obtain ⟨φ, hφ, hφ1, hφint⟩ := exists_measurable_lintegral_pi_eq_prod_infinitePi
+  obtain ⟨φ, hφ, hφ1, -, hφint⟩ := exists_measurable_lintegral_pi_eq_prod_infinitePi
     ((Measure.infinitePi fun _ : ℕ ↦ P)[|H].map (initSeg k)) (A := A)
     (measurable_piLT_appendSeq k n (hT.measurableSet_le_natCast (k + n)))
   have hφR (R : Measure 𝓧) [IsProbabilityMeasure R] : ∫⁻ x, φ x ∂Measure.pi (fun _ : Fin n ↦ R) =

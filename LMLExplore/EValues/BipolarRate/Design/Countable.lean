@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.BipolarRate.Design.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 import LMLExplore.Data.EReal.BigOperators
-import LMLExplore.Data.EReal.Operations
 import LMLExplore.EValues.BipolarRate.Countable
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Constructions.Pi
@@ -303,26 +302,19 @@ theorem designRate_eq_iSup_iInf_sum_mul_klIntegral_of_countable [Nonempty α]
     designRate μ Λ = ⨆ w ∈ LMLExplore.simplex α, ⨅ ν ∈ instancePointwiseClosure Λ,
       ∑ a, (w a : EReal) * klIntegral (μ a) (ν a) := by
   -- the members of `Λ^v` have mass at most one, so the divergences from `μ` are nonnegative
-  have hmass (ν : α → Measure 𝓧) (hν : ν ∈ instancePointwiseClosure Λ) (a : α) :
-      ν a univ ≤ 1 :=
-    measure_univ_le_of_mem_instancePointwiseClosure (fun ν' hν' ↦ (hΛ ν' hν' a).measure_univ.le) hν
-  have hk (ν : α → Measure 𝓧) (hν : ν ∈ instancePointwiseClosure Λ) (a : α) :
-      ((klIntegral (μ a) (ν a)).toENNReal : EReal) = klIntegral (μ a) (ν a) := by
-    have : IsFiniteMeasure (ν a) := ⟨(hmass ν hν a).trans_lt ENNReal.one_lt_top⟩
-    exact EReal.coe_toENNReal (klIntegral_nonneg ((hmass ν hν a).trans_eq measure_univ.symm))
-  -- the weighted divergences, with weights in `ℝ≥0∞`, as values in `EReal`
-  have hcoe (x : α → ℝ≥0∞) : ((⨅ ν ∈ instancePointwiseClosure Λ,
-      ∑ a, x a * (klIntegral (μ a) (ν a)).toENNReal : ℝ≥0∞) : EReal) =
-        ⨅ ν ∈ instancePointwiseClosure Λ, ∑ a, (x a : EReal) * klIntegral (μ a) (ν a) := by
-    simp_rw [EReal.coe_ennreal_iInf]
-    refine iInf_congr fun ν ↦ iInf_congr fun hν ↦ ?_
-    simp_rw [EReal.coe_ennreal_finsetSum, EReal.coe_ennreal_mul, hk ν hν]
-  rw [designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ hΛ (S := instancePointwiseClosure Λ)
+  have hk (ν : α → Measure 𝓧) (hν : ν ∈ instancePointwiseClosure Λ) (a : α)
+      (_ : a ∈ Finset.univ) : 0 ≤ klIntegral (μ a) (ν a) := by
+    have hmass : ν a univ ≤ 1 := measure_univ_le_of_mem_instancePointwiseClosure
+      (fun ν' hν' ↦ (hΛ ν' hν' a).measure_univ.le) hν
+    have : IsFiniteMeasure (ν a) := ⟨hmass.trans_lt ENNReal.one_lt_top⟩
+    exact klIntegral_nonneg (hmass.trans_eq measure_univ.symm)
+  rw [designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ
+      (fun ν hν a ↦ have := hΛ ν hν a; inferInstance) (S := instancePointwiseClosure Λ)
       (k := fun ν a ↦ (klIntegral (μ a) (ν a)).toENNReal) fun r _ ↦ by
-        rw [bipolarRate_designLaw_eq_iInf_sum_mul_klIntegral_of_countable μ hΛ r, hcoe]
+        rw [bipolarRate_designLaw_eq_iInf_sum_mul_klIntegral_of_countable μ hΛ r,
+          EReal.coe_ennreal_biInf_sum_mul_toENNReal _ hk]
         simp_rw [ENNReal.toEReal_natCast],
-    EReal.coe_ennreal_biSup (LMLExplore.simplex_nonempty α)]
-  refine iSup_congr fun w ↦ iSup_congr fun hw ↦ (hcoe _).trans ?_
-  simp_rw [EReal.coe_ennreal_ofReal, max_eq_left ((LMLExplore.mem_simplex_iff.1 hw).1 _)]
+    EReal.coe_ennreal_biSup_biInf_sum_ofReal_mul_toENNReal (LMLExplore.simplex_nonempty α)
+      (fun _ hw a _ ↦ (LMLExplore.mem_simplex_iff.1 hw).1 a) hk]
 
 end ProbabilityTheory

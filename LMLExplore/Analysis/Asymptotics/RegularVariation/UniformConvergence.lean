@@ -39,6 +39,11 @@ on the compact sets of `t` in `(0, ∞)`, and `f y / f x` is at most
   `v i → 0⁺`) and `u i / v i → t > 0`, then `f (u i) / f (v i) → t ^ ρ`.
 * `Asymptotics.IsRegularlyVarying.eventually_div_le_mul_max`,
   `Asymptotics.IsRegularlyVarying.eventually_div_le_mul_max_nhdsGT_zero`: Potter's bounds.
+* `Asymptotics.IsRegularlyVarying.exists_eventually_forall_div_le`,
+  `Asymptotics.IsRegularlyVarying.exists_eventually_forall_div_le_nhdsGT_zero`: for `δ > 0`, the
+  ratios `f y / f x` with `y ≥ δ * x` are bounded, uniformly in all large `x`, for a negative index
+  at `∞`, and those with `0 < y ≤ δ * x`, uniformly in all small `x > 0`, for a positive index at
+  `0⁺`.
 * `Asymptotics.IsRegularlyVarying.exists_forall_div_le_mul_max`,
   `Asymptotics.IsRegularlyVarying.exists_forall_div_le_mul_max_nhdsGT_zero`: Potter's bounds on all
   of `(0, ∞)`, for a function that is slowly varying at `∞` and bounded away from `0` and from `∞`
@@ -327,6 +332,32 @@ theorem eventually_div_le_mul_max (hf : IsRegularlyVarying f ρ atTop) {A δ : �
     gcongr
     exacts [min_le_left _ _, min_le_right _ _]
   linarith [le_abs_self (Real.log (f y / f x) - ρ * v)]
+
+/-- If `f` is regularly varying of index `ρ < 0` at `∞` and `δ > 0`, then `f y / f x` is bounded
+over the `y ≥ δ * x`, by a constant that does not depend on `x`, for all large `x`. -/
+theorem exists_eventually_forall_div_le (hf : IsRegularlyVarying f ρ atTop) (hρ : ρ < 0) {δ : ℝ}
+    (hδ : 0 < δ) : ∃ M, ∀ᶠ x in atTop, ∀ y, δ * x ≤ y → f y / f x ≤ M := by
+  -- Potter's bounds with the exponents `0` and `2 * ρ`
+  refine ⟨2 * max 1 (δ ^ (ρ - -ρ)), ?_⟩
+  have h := hf.eventually_div_le_mul_max one_lt_two (neg_pos.2 hρ)
+  rw [prod_atTop_atTop_eq, eventually_atTop_prod_self] at h
+  obtain ⟨X, hX⟩ := h
+  filter_upwards [eventually_ge_atTop X, eventually_gt_atTop 0,
+    (tendsto_id.const_mul_atTop hδ).eventually_ge_atTop X] with x hx hx0 hδx y hy
+  refine (hX x y hx (hδx.trans hy)).trans ?_
+  rw [add_neg_cancel, Real.rpow_zero]
+  gcongr 2 * max 1 ?_
+  exact Real.rpow_le_rpow_of_nonpos hδ ((le_div_iff₀ hx0).2 hy) (by linarith)
+
+/-- If `f` is regularly varying of index `ρ > 0` at `0⁺` and `δ > 0`, then `f y / f x` is bounded
+over the `0 < y ≤ δ * x`, by a constant that does not depend on `x`, for all small `x > 0`. -/
+theorem exists_eventually_forall_div_le_nhdsGT_zero (hf : IsRegularlyVarying f ρ (𝓝[>] 0))
+    (hρ : 0 < ρ) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ M, ∀ᶠ x in 𝓝[>] 0, ∀ y, 0 < y → y ≤ δ * x → f y / f x ≤ M := by
+  obtain ⟨M, hM⟩ := (isRegularlyVarying_comp_inv_atTop_iff.2 hf).exists_eventually_forall_div_le
+    (neg_neg_of_pos hρ) (inv_pos.2 hδ)
+  refine ⟨M, (tendsto_inv_nhdsGT_zero.eventually hM).mono fun x hx y hy hyx ↦ ?_⟩
+  simpa only [inv_inv] using hx y⁻¹ (by rw [← mul_inv]; exact inv_anti₀ hy hyx)
 
 /-- **Potter's bounds**, at `0⁺`: if `f` is regularly varying of index `ρ` at `0⁺`, then for every
 `A > 1` and `δ > 0`, `f y / f x ≤ A * max ((y / x) ^ (ρ + δ)) ((y / x) ^ (ρ - δ))` for all small

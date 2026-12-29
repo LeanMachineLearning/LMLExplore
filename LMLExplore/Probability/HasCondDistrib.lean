@@ -13,6 +13,7 @@ public import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 public import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.Kernel.Composition.KernelLemmas
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
+import LMLExplore.Probability.Independence.Basic
 
 /-!
 # Conditional distributions: joint masses, integrals and composition-products
@@ -81,6 +82,9 @@ given the past of a sequence of observations.
   conditioned on the event `X = x`, when this event has positive finite mass.
 * `ProbabilityTheory.HasCondDistrib.prodMkRight_of_indepFun`: if `Z` is independent of the pair
   `(X, Y)`, then the conditional distribution of `Y` given `X` and `Z` is the one given `X`.
+* `ProbabilityTheory.IndepFun.hasCondDistrib_comp_prodMk`: if `U`, of law `ρ`, is independent of
+  `X` under a finite measure, then the conditional distribution of `f (X, U)` given `X` is the
+  kernel whose value at `x` is the law of `f (x, u)` for `u` of law `ρ`.
 * `ProbabilityTheory.HasCondDistrib.prodMkLeft_of_comp`: if `Z` has conditional distribution
   `η ∘ₖ κ` given `X` and `f` reads off `Z` the point from which `η` draws it, then `Z` has
   conditional distribution `η (f Z)` given `X` and `f Z`.
@@ -448,6 +452,29 @@ lemma HasCondDistrib.prodMkRight_of_indepFun {𝓩 : Type*} {m𝓩 : MeasurableS
         simp only [Kernel.prodMkRight_apply]
     _ = ∫⁻ ω, ∫⁻ y, g ((X ω, Z ω), y) ∂(κ.prodMkRight 𝓩 (X ω, Z ω)) ∂P :=
         lintegral_map' hg₂.aemeasurable (hX.prodMk hZ)
+
+omit [SFinite P] [IsSFiniteKernel κ] in
+/-- **A function of a variable and of independent randomness.** Let `U` be independent of `X` under
+a finite measure, with law `ρ`. If for every `x` the law of `f (x, u)` for `u` of law `ρ` is `κ x`,
+then the conditional distribution of `f (X, U)` given `X` is `κ`. -/
+lemma IndepFun.hasCondDistrib_comp_prodMk [IsFiniteMeasure P] {𝓤 : Type*} {m𝓤 : MeasurableSpace 𝓤}
+    {U : Ω → 𝓤} {ρ : Measure 𝓤} (hind : IndepFun X U P) (hX : AEMeasurable X P)
+    (hU : HasLaw U ρ P) {f : 𝓧 × 𝓤 → 𝓨} (hf : Measurable f)
+    (hκ : ∀ x, ρ.map (fun u ↦ f (x, u)) = κ x) :
+    HasCondDistrib (fun ω ↦ f (X ω, U ω)) X κ P := by
+  -- the measures `κ x` are images of the finite measure `ρ`, so `κ` is a finite kernel
+  have hρ : IsFiniteMeasure ρ := by rw [← hU.map_eq]; infer_instance
+  have hκ_fin : IsFiniteKernel κ := ⟨ρ Set.univ, measure_lt_top ρ _, fun x ↦ by
+    rw [← hκ, Measure.map_apply (by fun_prop) .univ, Set.preimage_univ]⟩
+  refine (hasCondDistrib_iff_forall_lintegral_eq hX
+    (hf.comp_aemeasurable (hX.prodMk hU.aemeasurable))).2 fun g hg ↦ ?_
+  have h := hind.symm.lintegral_comp_prodMk_eq_lintegral hU.aemeasurable hX
+    (f := fun p ↦ g (p.2, f (p.2, p.1))) (by fun_prop)
+  simp only [Function.comp_apply] at h ⊢
+  rw [h]
+  refine lintegral_congr fun ω ↦ ?_
+  rw [← hκ, lintegral_map (by fun_prop) (by fun_prop),
+    ← hU.lintegral_comp (f := fun u ↦ g (X ω, f (X ω, u))) (by fun_prop)]
 
 omit [SFinite P] [IsSFiniteKernel κ] in
 /-- A conditional distribution under a nonzero measure is an s-finite kernel. -/

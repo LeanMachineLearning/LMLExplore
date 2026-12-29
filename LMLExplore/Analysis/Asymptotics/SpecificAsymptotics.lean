@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import LMLExplore.Algebra.Order.BigOperators.Group.Finset
 import LMLExplore.Analysis.SumIntegralComparisons
 import Mathlib.Analysis.PSeries
 
@@ -26,6 +27,9 @@ of the averages of `z`. In the other direction, convergent averages force each t
 negligible against its index: `(1/n) • x n → 0`, the deterministic step of the converse of the
 strong law of large numbers.
 
+In `ℝ≥0∞`, the averages of a sequence of finite terms that converges have the same limit, `∞`
+included, and the averages of an antitone sequence are antitone.
+
 ## Main statements
 
 * `Asymptotics.IsBigO.sum_range`: if `f = O(g)` with `0 ≤ g` and `g ≠ 0`, then
@@ -44,6 +48,10 @@ strong law of large numbers.
   of `z` tend to `+∞`, so do the averages of `y`.
 * `LMLExplore.tendsto_inv_natCast_smul_of_tendsto_average`: if the averages of a sequence `x` in a
   real normed space converge, then `(1/n) • x n → 0`.
+* `ENNReal.tendsto_sum_range_div`: if finite `u n` tend to `l` in `ℝ≥0∞`, so do their averages
+  `(∑ i < n, u i) / n`.
+* `ENNReal.antitoneOn_sum_range_div`: if `u : ℕ → ℝ≥0∞` is antitone, so are its averages
+  `(∑ i < n, u i) / n` over `n ≥ 1`.
 
 ## Implementation notes
 
@@ -55,6 +63,7 @@ at commit `6db2ef6`.
 public section
 
 open Filter Topology
+open scoped ENNReal
 
 /-! ### Partial sums -/
 
@@ -177,3 +186,47 @@ theorem tendsto_inv_natCast_smul_of_tendsto_average {E : Type*} [NormedAddCommGr
     add_sub_cancel_left]
 
 end LMLExplore
+
+/-! ### Averages in `ℝ≥0∞` -/
+
+namespace ENNReal
+
+/-- **Cesàro averages in `ℝ≥0∞`**: if a sequence of finite terms tends to `l`, which may be `∞`, so
+do the averages `(∑ i < n, u i) / n`. -/
+theorem tendsto_sum_range_div {u : ℕ → ℝ≥0∞} {l : ℝ≥0∞} (hu : ∀ n, u n ≠ ∞)
+    (h : Tendsto u atTop (𝓝 l)) :
+    Tendsto (fun n : ℕ ↦ (∑ i ∈ Finset.range n, u i) / n) atTop (𝓝 l) := by
+  -- the case of a finite limit is that of real sequences
+  have key {v : ℕ → ℝ≥0∞} {a : ℝ≥0∞} (hv : ∀ n, v n ≠ ∞) (ha : a ≠ ∞)
+      (hva : Tendsto v atTop (𝓝 a)) :
+      Tendsto (fun n : ℕ ↦ (∑ i ∈ Finset.range n, v i) / n) atTop (𝓝 a) := by
+    have h1 := tendsto_ofReal (((ENNReal.tendsto_toReal ha).comp hva).cesaro)
+    rw [ENNReal.ofReal_toReal ha] at h1
+    refine h1.congr' ?_
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    rw [inv_mul_eq_div, ENNReal.ofReal_div_of_pos (by exact_mod_cast hn), ENNReal.ofReal_natCast]
+    simp only [Function.comp_apply]
+    rw [← ENNReal.toReal_sum fun i _ ↦ hv i,
+      ENNReal.ofReal_toReal (ENNReal.sum_ne_top.2 fun i _ ↦ hv i)]
+  rcases eq_or_ne l ∞ with rfl | hl
+  · -- compare with the sequence truncated at a level above `c`
+    refine tendsto_nhds_top_iff_nnreal.2 fun c ↦ ?_
+    have h1 : Tendsto (fun n ↦ min (u n) (c + 1)) atTop (𝓝 (c + 1)) := by
+      simpa using h.min (tendsto_const_nhds (x := (c + 1 : ℝ≥0∞)))
+    filter_upwards [(key (fun n ↦ (min_lt_of_right_lt (by finiteness)).ne) (by finiteness)
+      h1).eventually (lt_mem_nhds (ENNReal.lt_add_right coe_ne_top one_ne_zero))] with n hn
+    refine hn.trans_le ?_
+    gcongr
+    exact min_le_left _ _
+  · exact key hu hl h
+
+/-- The averages `(∑ i < n, u i) / n` of an antitone sequence are antitone over `n ≥ 1`. -/
+theorem antitoneOn_sum_range_div {u : ℕ → ℝ≥0∞} (hu : Antitone u) :
+    AntitoneOn (fun n : ℕ ↦ (∑ i ∈ Finset.range n, u i) / n) (Set.Ici 1) := by
+  intro m hm n _ hmn
+  have hm0 : (m : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 (Nat.one_le_iff_ne_zero.1 hm)
+  refine ENNReal.div_le_of_le_mul' ?_
+  rw [← mul_div_assoc, ENNReal.le_div_iff_mul_le (.inl hm0) (.inl (natCast_ne_top m))]
+  exact (mul_comm _ _).trans_le (by simpa using hu.nsmul_sum_range_le hmn)
+
+end ENNReal
