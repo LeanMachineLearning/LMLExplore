@@ -143,6 +143,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.abs_le_exp_sub_add_exp_neg_sub_div_two_add`:
   `|x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y`.
 * `Real.log_mul_exp_neg_mul_le`: `log x * exp (-(c x)) ≤ exp (-1) / c` for `x ≥ 0` and `c > 0`.
+* `Real.sqrt_mul_exp_neg_mul_le`: `√x * exp (-(c x)) ≤ exp (-1 / 2) / √(2 c)` for `c > 0`.
 * `Real.one_sub_exp_neg_ne_zero`: `1 - exp (-a) ≠ 0` for `a ≠ 0`.
 * `Real.uniformContinuousOn_exp_Iic`: the exponential is uniformly continuous on `(-∞, a]`.
 * `Real.sq_mul_expSubOneSubDivSq`, `Real.one_sub_mul_expSubOneSubDivSq_neg_pos`,
@@ -505,6 +506,16 @@ theorem log_mul_exp_neg_mul_le {x c : ℝ} (hx : 0 ≤ x) (hc : 0 < c) :
   _ ≤ x * exp (-(c * x)) := by gcongr; exact log_le_self hx
   _ = c * x * exp (-(c * x)) / c := by field_simp
   _ ≤ exp (-1) / c := by gcongr; exact mul_exp_neg_le_exp_neg_one _
+
+/-- For `c > 0` and every real `x`, `√x * exp (-(c * x)) ≤ exp (-1 / 2) / √(2 * c)`. -/
+theorem sqrt_mul_exp_neg_mul_le {c : ℝ} (hc : 0 < c) (x : ℝ) :
+    √x * exp (-(c * x)) ≤ exp (-1 / 2) / √(2 * c) := by
+  -- the square root of `y * exp (-y) ≤ exp (-1)` at `y = 2 * c * x`
+  have h := sqrt_le_sqrt (mul_exp_neg_le_exp_neg_one (2 * c * x))
+  rw [sqrt_mul' _ (exp_pos _).le, sqrt_mul (by positivity), ← exp_half, ← exp_half] at h
+  rw [le_div_iff₀ (by positivity)]
+  convert h using 1
+  ring_nf
 
 /-- `1 - exp (-a) ≠ 0` for `a ≠ 0`. -/
 theorem one_sub_exp_neg_ne_zero {a : ℝ} (ha : a ≠ 0) : 1 - exp (-a) ≠ 0 :=

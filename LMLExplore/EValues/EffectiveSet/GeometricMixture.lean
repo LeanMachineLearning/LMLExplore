@@ -27,7 +27,7 @@ A product of geometric mixtures with the same weights is the geometric mixture o
 the same holds for product measures, when each factor is replaced by a geometric mixture: this gives
 the closure under geometric mixtures of the saturations of a null, which are defined through product
 measures (`LMLExplore/EValues/BipolarRate/Saturation.lean` and
-`LMLExplore/EValues/BipolarRate/Design/Saturation.lean`).
+`LMLExplore/EValues/BipolarRate/Design/Saturation/Basic.lean`).
 
 ## Main statements
 

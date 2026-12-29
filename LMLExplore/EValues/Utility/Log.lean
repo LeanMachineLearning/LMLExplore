@@ -40,8 +40,6 @@ to the almost everywhere limits of convex combinations of the tails of a sequenc
 
 ## Main statements
 
-* `ProbabilityTheory.lintegral_toENNReal_log_le`: for every measure and every `f`, the integral
-  of the positive part of `log f` is at most `∫⁻ f ∂Q`.
 * `ProbabilityTheory.eintegral_log_nonpos_of_lintegral_le_one`: **Jensen's inequality for the
   logarithm**: `∫⁻ f ∂Q ≤ 1` implies `∫ log f ∂Q ≤ 0`.
 * `ProbabilityTheory.eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le`:
@@ -101,13 +99,6 @@ open scoped ENNReal Topology
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q : Measure Ω} {f : Ω → ℝ≥0∞}
-
-/-- The integral of the positive part of the logarithm of a function is at most the integral of the
-function, for every measure and with no measurability assumption. -/
-lemma lintegral_toENNReal_log_le (f : Ω → ℝ≥0∞) (Q : Measure Ω) :
-    ∫⁻ ω, (ENNReal.log (f ω)).toENNReal ∂Q ≤ ∫⁻ ω, f ω ∂Q :=
-  lintegral_mono fun ω ↦ by
-    simpa using ENNReal.toENNReal_log_le_div_add (a := f ω) one_pos ENNReal.one_ne_top
 
 /-- The logarithm of a function with a finite expectation has an integral in the extended reals,
 with no measurability assumption. -/

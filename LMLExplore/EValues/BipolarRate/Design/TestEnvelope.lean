@@ -508,7 +508,8 @@ theorem iInf_weightedKLInf_le_bipolarRate_designLaw [Fintype α]
       rw [ENNReal.ofReal_mul (by positivity), ← Nat.cast_succ, ENNReal.ofReal_natCast]
       exact (mul_le_mul_right hcV _).trans
         (mul_iInf_weightedKLInf_le_of_forall_mul_le fun a ↦ by simp)
-    rw [maxLogGrowth_designLaw μ hΛ r, designValue_def]
+    rw [maxLogGrowth_designLaw μ (fun ν hν a ↦ have := hΛ ν hν a; inferInstance) r,
+      designValue_def]
     exact (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator _
       (measurableSet_testBoxEvent hFm _) _).trans
       ((isEVar_inv_two_add_inv_two_mul_indicator_testBoxEvent hΛ hFm hFΛ ⟨μ, hV.mem_testBox⟩

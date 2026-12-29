@@ -41,6 +41,8 @@ The set of e-variables of a null is written `{X | IsEVar X S}`: its convexity, i
   setwise limits along any filter.
 * `ProbabilityTheory.isSigmaConvex_polarNull`: every polar contains the countable mixtures of its
   members.
+* `ProbabilityTheory.comp_mem_polarNull`: every polar contains the mixtures `κ ∘ₘ π` of its members
+  over a measure `π` of mass at most one.
 * `ProbabilityTheory.measure_univ_le_one_of_mem_polarNull`: when the constant `1` is a bet, the
   members of the polar have mass at most one.
 
@@ -193,6 +195,16 @@ theorem isSigmaConvex_polarNull (𝓔 : Set (Ω → ℝ≥0∞)) : IsSigmaConvex
         simp_rw [lintegral_smul_measure, smul_eq_mul]
     _ ≤ ∑' n, w n := tsum_le_tsum fun n ↦ mul_le_of_le_one_right' (hQs n X hX)
     _ = 1 := hw
+
+/-- Every polar contains the mixture `κ ∘ₘ π`, over a measure `π` of mass at most `1`, of a kernel
+`κ` whose values are `π`-almost surely in the polar. The bets need not be measurable. -/
+theorem comp_mem_polarNull {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measure Θ} {κ : Kernel Θ Ω}
+    (hπ : π univ ≤ 1) (hκ : ∀ᵐ θ ∂π, κ θ ∈ polarNull 𝓔) : κ ∘ₘ π ∈ polarNull 𝓔 := by
+  intro X hX
+  calc ∫⁻ ω, X ω ∂(κ ∘ₘ π)
+  _ ≤ ∫⁻ θ, ∫⁻ ω, X ω ∂κ θ ∂π := Measure.lintegral_bind_le X π κ.aemeasurable
+  _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae (hκ.mono fun θ hθ ↦ hθ X hX)
+  _ ≤ 1 := by simpa using hπ
 
 /-- Every polar contains the convex hull of each of its subsets. -/
 theorem convexHull_subset_polarNull (hS : S ⊆ polarNull 𝓔) : convexHull ℝ≥0∞ S ⊆ polarNull 𝓔 :=

@@ -34,6 +34,8 @@ invariant by the shift of the sequences.
 
 * `MeasureTheory.Measure.ae_periodicLaw_add_mem_iff`: for a measurable set `s`, almost surely the
   letter `t + j` is in `s` exactly when the letter `t` is.
+* `MeasureTheory.Measure.periodicLaw_inter_preimage_compl_eq_zero`: for a measurable set `s`, the
+  event that the letter `t` is in `s` and that the letter `t + j` is not has probability zero.
 * `MeasureTheory.Measure.map_initSeg_periodicLaw`: for a probability measure `μ`, the law of the
   first `n ≤ j` letters is the product law.
 * `MeasureTheory.Measure.measurePreserving_shift_periodicLaw`: for a probability measure `μ`, the
@@ -77,6 +79,15 @@ lemma ae_periodicLaw_add_mem_iff (μ : Measure 𝓧) (j : ℕ) {s : Set 𝓧} (h
   rw [periodicLaw_def, ae_map_iff (Measurable.aemeasurable (by fun_prop))
     ((measurable_pi_apply (t + j) hs).iff (measurable_pi_apply t hs))]
   simp
+
+/-- For the sequence that repeats a block of `j` letters and a measurable set `s`, the event that
+the letter `t` is in `s` and that the letter `t + j` is not has probability zero. -/
+lemma periodicLaw_inter_preimage_compl_eq_zero (μ : Measure 𝓧) (j : ℕ) {s : Set 𝓧}
+    (hs : MeasurableSet s) (t : ℕ) :
+    μ.periodicLaw j (Function.eval t ⁻¹' s ∩ Function.eval (t + j) ⁻¹' sᶜ) = 0 := by
+  refine measure_eq_zero_iff_ae_notMem.2 ?_
+  filter_upwards [μ.ae_periodicLaw_add_mem_iff j hs t] with ω hω
+  simp_all
 
 variable (μ : Measure 𝓧) [IsProbabilityMeasure μ] (j : ℕ)
 
