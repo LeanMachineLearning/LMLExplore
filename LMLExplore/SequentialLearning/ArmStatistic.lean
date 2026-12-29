@@ -5,9 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LeanMachineLearning.SequentialLearning.Comap
 public import LeanMachineLearning.SequentialLearning.SumRewards
 public import LMLExplore.SequentialLearning.Algorithm
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Real
+import LMLExplore.SequentialLearning.SumRewards
 
 /-!
 # Statistics of the arms along a run
@@ -30,8 +32,8 @@ over the rounds, `∑ k < n, Pi.single (A k) (T (A k) (Y k) - m (A k))`. Nothing
 actions and the feedbacks.
 
 LML's `sumRewards` is a sum of rewards in one space, the same for all the arms, and LML's `empMean`
-is a mean of real rewards. For real feedbacks and `T a = id`, the empirical means here are those of
-LML.
+is a mean of real rewards. For real statistics, the empirical mean of the statistic of the arm `a`
+is LML's empirical mean of `a` for the rewards `T a (Y k)`.
 
 ## Main definitions
 
@@ -45,6 +47,8 @@ LML.
 * `Learning.pullCount_smul_statMean_sub`: `N_a(n) (mean_a(n) - m a) = noise_a(n)`.
 * `Learning.pullCount'_smul_statMean'`: the empirical mean times the number of pulls is the sum of
   the statistics.
+* `Learning.statMean_eq_empMean`, `Learning.statMean'_eq_empMean'`: for real statistics, the
+  empirical means are LML's `empMean` and `empMean'`.
 * `Learning.statNoise_eq_sum_single`, `Learning.sum_apply_statNoise`: the noise, and its images by
   additive maps, for finitely many arms, as sums over the rounds.
 * `Learning.IsAlgEnvSeq.adapted_statMean_filtrationAction`,
@@ -110,16 +114,20 @@ lemma statMean_zero : statMean T A Y 0 = 0 := by
 lemma statMean_eq_comp_history (O : ℕ → Ω → 𝓞) (n : ℕ) :
     statMean T A Y n = statMean' T n ∘ history O A Y n := by
   ext ω a
-  rw [Function.comp_apply]
-  rw [statMean, statMean', pullCount_eq_pullCount' (O := O) (R' := Y), sumRewards, sum_filter]
-  exact congrArg _ (Fin.sum_univ_eq_sum_range (fun k ↦ if A k ω = a then T a (Y k ω) else 0) n).symm
+  rw [Function.comp_apply, statMean, statMean', pullCount_eq_pullCount' (O := O) (R' := Y),
+    LMLExplore.sumRewards_eq_sum_filter_fin]
+  refine congrArg _ (sum_congr (filter_congr fun i _ ↦ ?_) fun i _ ↦ ?_)
+  · rw [history_apply, Round.action_mk]
+  · rw [history_apply, Round.feedback_mk]
 
 /-- The empirical mean of the statistic of an arm times the number of its pulls is the sum of the
 statistics of its feedbacks. -/
 lemma pullCount'_smul_statMean' (h : Hist 𝓞 α 𝓨 n) (a : α) :
     (pullCount' n h a : ℝ) • statMean' T n h a = ∑ t with (h t).action = a, T a (h t).feedback := by
   rcases eq_or_ne (pullCount' n h a) 0 with h0 | h0
-  · rw [h0, Nat.cast_zero, zero_smul, card_eq_zero.1 h0, sum_empty]
+  · rw [h0, Nat.cast_zero, zero_smul]
+    rw [pullCount', card_eq_zero] at h0
+    rw [h0, sum_empty]
   · rw [statMean', smul_inv_smul₀ (Nat.cast_ne_zero.2 h0)]
 
 /-- The empirical mean of the statistic of an arm times the number of its pulls is the sum of the
@@ -128,13 +136,25 @@ lemma pullCount_smul_statMean (a : α) :
     (pullCount A a n ω : ℝ) • statMean T A Y n ω a =
       sumRewards A (fun k ω ↦ T a (Y k ω)) a n ω := by
   rcases eq_or_ne (pullCount A a n ω) 0 with h0 | h0
-  · rw [h0, Nat.cast_zero, zero_smul, sumRewards, ← sum_filter, card_eq_zero.1 h0, sum_empty]
+  · rw [h0, Nat.cast_zero, zero_smul]
+    rw [pullCount, card_eq_zero] at h0
+    rw [sumRewards, ← sum_filter, h0, sum_empty]
   · rw [statMean, smul_inv_smul₀ (Nat.cast_ne_zero.2 h0)]
 
-/-- For a real feedback, the empirical means of the identity are LML's empirical means. -/
-lemma statMean_id_eq_empMean {R : ℕ → Ω → ℝ} (a : α) :
-    statMean (fun _ ↦ id) A R n ω a = empMean A R a n ω := by
-  simp [statMean, empMean, div_eq_inv_mul]
+/-- For real statistics, the empirical mean of the statistic of the arm `a` is LML's empirical mean
+of `a` for the rewards `T a (Y k)`. -/
+lemma statMean_eq_empMean {T : α → 𝓨 → ℝ} (a : α) :
+    statMean T A Y n ω a = empMean A (fun k ω ↦ T a (Y k ω)) a n ω := by
+  rw [statMean, empMean, smul_eq_mul, div_eq_inv_mul]
+
+/-- For real statistics, the empirical mean of the statistic of the arm `a` in a history is LML's
+empirical mean of `a` in the history with the feedbacks transformed by `T a`. -/
+lemma statMean'_eq_empMean' {T : α → 𝓨 → ℝ} (h : Hist 𝓞 α 𝓨 n) (a : α) :
+    statMean' T n h a = empMean' n (Hist.mapFeedback (T a) h) a := by
+  simp only [statMean', empMean', sumRewards', pullCount', Hist.map_apply, Round.action_map,
+    Round.feedback_map, id_eq, sum_filter, smul_eq_mul, div_eq_inv_mul]
+  -- the two sides differ only in the instances that decide `(h t).action = a`
+  congr!
 
 end Mean
 
@@ -235,12 +255,14 @@ lemma IsAlgEnvSeq.adapted_statNoise_filtrationAction [∀ a, AddCommGroup (E a)]
     [∀ a, MeasurableAdd₂ (E a)] [∀ a, MeasurableSub (E a)] {m : (a : α) → E a}
     (h : IsAlgEnvSeq O A Y alg env P) (hT : ∀ a, Measurable (T a)) :
     Adapted h.filtrationAction (statNoise T m A Y) := fun n ↦ by
-  refine @Measurable.of_eval _ _ _ (h.filtrationAction n) _ _ fun a ↦ ?_
-  simp only [statNoise_apply, sumRewards]
-  refine Finset.measurable_fun_sum _ fun k hk ↦ ?_
-  have hk := h.measurable_action_feedback_filtrationAction_of_lt (mem_range.1 hk)
-  exact .ite (hk.fst (measurableSet_singleton a)) (((hT a).comp hk.snd).sub_const _)
-    measurable_const
+  have hmeas (a : α) : Measurable[h.filtrationAction n] fun ω ↦ statNoise T m A Y n ω a := by
+    simp only [statNoise_apply, sumRewards]
+    refine Finset.measurable_fun_sum _ fun k hk ↦ ?_
+    have hk := h.measurable_action_feedback_filtrationAction_of_lt (mem_range.1 hk)
+    exact .ite (hk.fst (measurableSet_singleton a)) (((hT a).comp hk.snd).sub_const _)
+      measurable_const
+  let : MeasurableSpace Ω := h.filtrationAction n
+  exact .of_eval hmeas
 
 end Measurability
 

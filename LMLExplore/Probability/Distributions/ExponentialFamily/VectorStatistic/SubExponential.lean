@@ -56,7 +56,10 @@ theorem exists_forall_hasSubexponentialMGF_inner_sub_vecMeanMap {𝓧 E : Type*}
     ∃ V ≥ 0, ∃ b > 0, ∀ η ∈ K, ∀ u, ‖u‖ = 1 →
       HasSubexponentialMGF (fun x ↦ ⟪u, T x - ρ.vecMeanMap T η⟫) V b (ρ.vecExpFamily T η) := by
   rcases eq_zero_or_neZero ρ with rfl | hρ
-  · exact ⟨0, le_rfl, 1, one_pos, fun η _ u _ ↦ by simpa using ⟨by simp, by simp⟩⟩
+  · refine ⟨0, le_rfl, 1, one_pos, fun η _ u _ ↦ ?_⟩
+    -- integrability and the bound of the moment generating function under the measure `0`
+    rw [vecExpFamily_zero_measure]
+    exact ⟨fun t _ ↦ integrable_zero_measure, fun t _ ↦ by simp⟩
   -- the log-partition function has a first-order expansion near `K`, with a quadratic error
   obtain ⟨δ, hδ, hδρ⟩ := hK.exists_cthickening_subset_open isOpen_interior hKρ
   obtain ⟨C, -, hC⟩ := hK.cthickening.exists_lipschitzOnWith_and_forall_norm_sub_sub_fderiv_le

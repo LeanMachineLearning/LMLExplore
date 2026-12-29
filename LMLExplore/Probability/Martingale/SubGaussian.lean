@@ -140,28 +140,16 @@ theorem measure_inter_exists_le_sum_le_of_isCondSubgaussian {u : ℕ}
     (hF : MeasurableSet[ℱ u] F) {ε : ℝ} (hε : 0 ≤ ε) (N : ℕ) :
     μ (F ∩ {ω | ∃ n ≤ N, ε ≤ ∑ k ∈ range n, Y (u + k) ω}) ≤
       ENNReal.ofReal (exp (-ε ^ 2 / (2 * N * c))) * μ F := by
-  rcases (by positivity : (0 : ℝ) ≤ N * c).eq_or_lt with hNc | hNc
-  · simpa [mul_assoc, ← hNc] using measure_mono Set.inter_subset_left
-  have hN : (N : ℝ) ≠ 0 := left_ne_zero_of_mul hNc.ne'
-  have hc : (c : ℝ) ≠ 0 := right_ne_zero_of_mul hNc.ne'
-  set t := ε / (N * c) with ht_def
-  have ht : 0 ≤ t := div_nonneg hε hNc.le
-  have key : t * ε - c * t ^ 2 * N / 2 = ε ^ 2 / (2 * N * c) := by
-    rw [ht_def]
+  -- the exponential inequality at the parameter `t = ε / (N c)`
+  convert measure_inter_exists_le_sum_le_of_isCondSubPsi_of_mem hY
+    (fun n hn ↦ isCondSubPsi_iff_isCondSubgaussian.2 (hsubG n hn)) (Set.mem_univ (ε / (N * c)))
+    (by positivity) (by positivity) hF ε N using 4
+  rcases eq_or_ne (N * c : ℝ) 0 with hNc | hNc
+  · simp [mul_assoc, hNc]
+  · have hN : (N : ℝ) ≠ 0 := left_ne_zero_of_mul hNc
+    have hc : (c : ℝ) ≠ 0 := right_ne_zero_of_mul hNc
     field_simp
     ring
-  have h := measure_inter_exists_le_sum_le_of_isCondEVar
-    (fun n hn ↦ ((hY n hn).const_mul t).sub_const (c * t ^ 2 / 2))
-    (fun n hn ↦ isCondSubgaussian_iff.1 (hsubG n hn) t) hF (ε ^ 2 / (2 * N * c))
-  rw [neg_div]
-  refine (measure_mono (Set.inter_subset_inter_right F ?_)).trans h
-  rintro ω ⟨n, hn, hεn⟩
-  refine ⟨n, ?_⟩
-  simp only [sum_sub_distrib, ← mul_sum, sum_const, card_range, nsmul_eq_mul]
-  have h1 : t * ε ≤ t * ∑ k ∈ range n, Y (u + k) ω := mul_le_mul_of_nonneg_left hεn ht
-  have h2 : (n : ℝ) * (c * t ^ 2 / 2) ≤ N * (c * t ^ 2 / 2) :=
-    mul_le_mul_of_nonneg_right (Nat.cast_le.2 hn) (by positivity)
-  linarith
 
 /-- **Conditionally sub-Gaussian increments have Bernstein tails given the past.** If the
 increments `M (n + 1) - M n` of a real process are `ℱ (n + 1)`-measurable and conditionally

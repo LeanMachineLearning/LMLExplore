@@ -52,13 +52,16 @@ pseudo-regret.
 **Maximal inequalities after a given round, on an event of the past.** Let `f a` be a function of
 the feedback of the arm `a`, and `F` an event known when the action of round `u` is chosen. Along a
 run of any algorithm, the sums `∑ k < n, f (A (u + k)) (Y (u + k))` over the rounds that follow `u`
-satisfy two maximal inequalities on `F`: one at all times if `exp (f a)` has mean at most `1` under
-`ν a` for every arm `a`, and one up to a number `N` of rounds if every `f a` is sub-Gaussian under
-`ν a`. The bounds are proportional to `P(F)`. As `F` is arbitrary, they bound the conditional
-probability given the past, and they can be summed over the values `u` of a stopping time. This
-controls the noise of a run between two times in the second-order analysis of identification
-[EVR26, Note 67]. The weighted noise `w (A k) (Y k - m (A k))` of real feedbacks with means `m a` is
-the case `f a y = w a * (y - m a)`.
+satisfy three maximal inequalities on `F`: one at all times if `exp (f a)` has mean at most `1`
+under `ν a` for every arm `a`, one up to a number `N` of rounds if every `f a` is sub-Gaussian under
+`ν a`, and one up to `N` rounds, for the absolute values of the sums, if every `f a` is
+sub-exponential with the same parameters `(V, b)` under `ν a`. The last one is stated as Bernstein
+tails of the increments of the sums (`LMLExplore.HasBernsteinIncrements`). The bounds are
+proportional to `P(F)`. As `F` is arbitrary, they bound the conditional probability given the past,
+and they can be summed over the values `u` of a stopping time. This controls the noise of a run
+between two times in the second-order analysis of identification [EVR26, Note 67]. The weighted
+noise `w (A k) (Y k - m (A k))` of real feedbacks with means `m a` is the case
+`f a y = w a * (y - m a)`.
 
 ## Main statements
 
@@ -107,14 +110,17 @@ the case `f a y = w a * (y - m a)`.
 
 ## Implementation notes
 
-The maximal inequalities are adapted from
+The first two maximal inequalities are adapted from
 `EValuesResearch/ForLMLExplore/SequentialLearning/BanditNoise.lean` and
 `EValuesResearch/ForLMLExplore/SequentialLearning/BanditMaximal.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the sub-Gaussian one is stated for
-weighted real feedbacks. They are special cases of inequalities for any filtration,
-`LMLExplore.measure_inter_exists_le_sum_le_of_isCondEVar` and
-`LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubgaussian`, which also apply to functions that
-depend on the past.
+weighted real feedbacks. The sub-exponential one is adapted from
+`EValuesResearch/Results/SecondOrderIdentification/ExpFamilyNoise.lean` in the same repository, at
+the same commit, where it is stated for the statistics of the arms. The three are special cases of
+results for any filtration, `LMLExplore.measure_inter_exists_le_sum_le_of_isCondEVar`,
+`LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubgaussian` and
+`LMLExplore.hasBernsteinIncrements_of_isCondSubPsi`, which also apply to functions that depend on
+the past.
 
 ## References
 

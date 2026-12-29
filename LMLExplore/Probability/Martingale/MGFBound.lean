@@ -75,6 +75,10 @@ with such increments has increments with Bernstein tails given the past
 * `LMLExplore.measure_inter_exists_le_sum_le_of_isCondEVar`: on any measurable space and under any
   measure, for bets `exp (Z n)` that are conditional e-variables for `n ≥ u`, and `F` in `ℱ u`,
   `μ(F ∩ {∃ n, x ≤ ∑ k < n, Z (u + k)}) ≤ exp (-x) μ(F)`.
+* `LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubPsi_of_mem`: on any measurable space and
+  under any measure, for `X n` conditionally sub-`ψ` on `Λ` for `n ≥ u`, `F` in `ℱ u` and `t ∈ Λ`
+  with `0 ≤ t` and `0 ≤ ψ t`,
+  `μ(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, X (u + k)}) ≤ exp (-(t ε - N ψ t)) μ(F)`.
 * `LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubPsi`: on any measurable space and under any
   measure, for `X n` conditionally sub-exponential with the parameters `(V, b)` for `n ≥ u`, `F` in
   `ℱ u` and `ε ≥ 0`,
@@ -218,6 +222,26 @@ theorem measure_inter_exists_le_sum_le_of_isCondEVar {Z : ℕ → Ω → ℝ} {u
   simpa only [ge_iff_le, zero_le, true_and, ENNReal.ofReal_le_ofReal_iff (exp_pos _).le,
     exp_le_exp, one_div, ← ENNReal.ofReal_inv_of_pos (exp_pos x), ← exp_neg] using hville
 
+/-- **Maximal inequality for conditionally sub-`ψ` variables at a fixed parameter, after a time `u`,
+on an event of the past.** Under any measure `μ`, let each `X n` with `n ≥ u` be
+`ℱ (n + 1)`-measurable and conditionally sub-`ψ` on `Λ` given `ℱ n`, and let `t ∈ Λ` with `0 ≤ t`
+and `0 ≤ ψ t`. Then for every event `F` of `ℱ u`, every `ε : ℝ` and every number `N` of variables,
+`μ(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, X (u + k)}) ≤ exp (-(t ε - N ψ t)) μ(F)`. -/
+theorem measure_inter_exists_le_sum_le_of_isCondSubPsi_of_mem {u : ℕ}
+    (hX : ∀ n ≥ u, Measurable[ℱ (n + 1)] (X n)) (h : ∀ n ≥ u, IsCondSubPsi (ℱ n) (X n) ψ Λ μ)
+    (htΛ : t ∈ Λ) (ht : 0 ≤ t) (hψ : 0 ≤ ψ t) {F : Set Ω} (hF : MeasurableSet[ℱ u] F) (ε : ℝ)
+    (N : ℕ) :
+    μ (F ∩ {ω | ∃ n ≤ N, ε ≤ ∑ k ∈ range n, X (u + k) ω}) ≤
+      ENNReal.ofReal (exp (-(t * ε - N * ψ t))) * μ F := by
+  refine (measure_mono (Set.inter_subset_inter_right F ?_)).trans <|
+    measure_inter_exists_le_sum_le_of_isCondEVar
+      (fun n hn ↦ ((hX n hn).const_mul t).sub_const (ψ t))
+      (fun n hn ↦ isCondSubPsi_iff.1 (h n hn) t htΛ) hF (t * ε - N * ψ t)
+  rintro ω ⟨n, hn, hω⟩
+  refine ⟨n, ?_⟩
+  simp only [sum_sub_distrib, ← mul_sum, sum_const, card_range, nsmul_eq_mul]
+  gcongr
+
 /-- **Bernstein's maximal inequality for conditionally sub-exponential variables, after a time `u`,
 on an event of the past.** Under any measure `μ`, let each `X n` with `n ≥ u` be
 `ℱ (n + 1)`-measurable and conditionally sub-`ψ` given `ℱ n`, for `ψ t = V t ^ 2 / 2` on the
@@ -237,7 +261,7 @@ theorem measure_inter_exists_le_sum_le_of_isCondSubPsi {u : ℕ}
     refine (measure_mono Set.inter_subset_left).trans (le_mul_of_one_le_left' ?_)
     rw [ENNReal.one_le_ofReal, one_le_exp_iff, neg_nonneg]
     exact mul_nonpos_of_nonpos_of_nonneg (inv_nonpos.2 (by linarith)) (by positivity)
-  -- the exponential inequality at the parameter `t = min (ε / N) 1 / K`
+  -- the exponential inequality at the parameter `t = min (ε / N) 1 / K`, with `V` replaced by `K`
   set m := min (ε / N) 1
   have hm0 : 0 ≤ m := by positivity
   have hmN : m * N ≤ ε := by
@@ -250,27 +274,19 @@ theorem measure_inter_exists_le_sum_le_of_isCondSubPsi {u : ℕ}
   have ht : b * |m / K| ≤ 1 := by
     rw [abs_of_nonneg (div_nonneg hm0 hK0.le), mul_div_assoc', div_le_one hK0]
     exact (mul_le_mul (le_max_right V b) (min_le_right _ _) hm0 hK0.le).trans_eq (mul_one K)
-  have key := measure_inter_exists_le_sum_le_of_isCondEVar
-    (fun n hn ↦ ((hX n hn).const_mul (m / K)).sub_const (V * (m / K) ^ 2 / 2))
-    (fun n hn ↦ isCondSubPsi_iff.1 (h n hn) _ ht) hF ((2 * K)⁻¹ * (m * ε))
-  rw [hmε]
-  refine (measure_mono (Set.inter_subset_inter_right F ?_)).trans key
-  rintro ω ⟨n, hn, hω⟩
-  refine ⟨n, ?_⟩
-  simp only [sum_sub_distrib, ← mul_sum, sum_const, card_range, nsmul_eq_mul]
-  have h1 : m / K * ε ≤ m / K * ∑ k ∈ range n, X (u + k) ω := by gcongr
-  have h2 : (n : ℝ) * (V * (m / K) ^ 2 / 2) ≤ (2 * K)⁻¹ * (m * ε) := by
-    calc (n : ℝ) * (V * (m / K) ^ 2 / 2)
-    _ ≤ n * (K * (m / K) ^ 2 / 2) := by
-      gcongr
-      exact le_max_left V b
-    _ ≤ N * (K * (m / K) ^ 2 / 2) := by gcongr
-    _ = (2 * K)⁻¹ * (m * (m * N)) := by field_simp
-    _ ≤ (2 * K)⁻¹ * (m * ε) := by gcongr
-  have h3 : m / K * ε = (2 * K)⁻¹ * (m * ε) + (2 * K)⁻¹ * (m * ε) := by
+  have hsub (n : ℕ) (hn : n ≥ u) :
+      IsCondSubPsi (ℱ n) (X n) (fun t ↦ K * t ^ 2 / 2) {t | b * |t| ≤ 1} μ :=
+    (h n hn).mono subset_rfl fun t _ ↦ by gcongr; exact le_max_left V b
+  refine (measure_inter_exists_le_sum_le_of_isCondSubPsi_of_mem hX hsub (Set.mem_ofPred_eq.mpr ht)
+    (by positivity) (by positivity) hF ε N).trans ?_
+  gcongr ENNReal.ofReal (exp (-?_)) * _
+  calc (2 * K)⁻¹ * min (ε ^ 2 / N) ε
+  _ = m / K * ε - (2 * K)⁻¹ * (m * ε) := by
+    rw [hmε]
     field_simp
     ring
-  linarith
+  _ ≤ m / K * ε - (2 * K)⁻¹ * (m * (m * N)) := by gcongr
+  _ = m / K * ε - N * (K * (m / K) ^ 2 / 2) := by field_simp
 
 /-- **Conditionally sub-exponential increments have Bernstein tails given the past.** If the
 increments `M (n + 1) - M n` of a real process are `ℱ (n + 1)`-measurable and conditionally sub-`ψ`
