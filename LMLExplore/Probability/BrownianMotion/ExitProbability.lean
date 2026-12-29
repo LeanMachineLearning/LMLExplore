@@ -9,7 +9,10 @@ public import Mathlib.Probability.BrownianMotion.Basic
 public import TauCeti.Probability.BrownianMotion.WienerMeasure
 import LMLExplore.Probability.BrownianMotion.Maximum
 import LMLExplore.Probability.BrownianMotion.WienerMeasure
+import TauCeti.Probability.BrownianMotion.Martingale
 import TauCeti.Probability.Cdf
+import TauCeti.Probability.Distributions.Gaussian.Moments
+import TauCeti.Probability.Martingale.MaximalInequality.Lp
 
 /-!
 # The probability that a Brownian motion leaves a closed set
@@ -38,6 +41,8 @@ detected, up to a small probability, by any set of times that is close enough to
   probability that `m + B` is outside `K` at some time of `T`, for every Brownian motion `B`.
 * `ProbabilityTheory.BrownianReal.measurable_exitProb_Iic`: for a closed set `K`, the exit
   probability before the time `t` is a measurable function of `t` and of the starting point.
+* `ProbabilityTheory.BrownianReal.exitProb_Iic_le_of_closedBall_subset`: if `K` contains
+  `[m - b, m + b]`, `b > 0`, the exit probability at the times `u ≤ s` is at most `3 s² / b⁴`.
 * `ProbabilityTheory.BrownianReal.integral_exitProb_add`: the Markov property at a fixed time, for a
   closed set `K`.
 * `ProbabilityTheory.BrownianReal.continuous_exitProb_Icc_neg`: continuity in `b` of the exit
@@ -63,7 +68,7 @@ given Brownian motion.
 public section
 
 open Filter MeasureTheory Set TauCeti
-open scoped NNReal Topology
+open scoped ENNReal NNReal Topology
 
 namespace ProbabilityTheory
 
@@ -122,6 +127,12 @@ lemma exitProb_singleton (hK : MeasurableSet K) (u : ℝ≥0) (m : ℝ) :
 lemma exitProb_mono (hK : K' ⊆ K) (hT : T ⊆ T') (m : ℝ) : exitProb K T m ≤ exitProb K' T' m :=
   measureReal_mono fun _ ⟨u, hu, h⟩ ↦ ⟨u, hT hu, fun h' ↦ h (hK h')⟩
 
+/-- The exit probability at the times of a union is at most the sum of the exit probabilities. -/
+lemma exitProb_union_le (K : Set ℝ) (T T' : Set ℝ≥0) (m : ℝ) :
+    exitProb K (T ∪ T') m ≤ exitProb K T m + exitProb K T' m := by
+  simp only [exitProb, mem_union, or_and_right, exists_or, ofPred_or]
+  exact measureReal_union_le _ _
+
 /-- Moving the starting point by `x` is moving the set by `-x`. -/
 lemma exitProb_const_add (K : Set ℝ) (T : Set ℝ≥0) (x m : ℝ) :
     exitProb K T (x + m) = exitProb ((x + ·) ⁻¹' K) T m := by
@@ -148,6 +159,13 @@ lemma exitProb_insert_zero (hm : m ∈ K) (T : Set ℝ≥0) :
     exitProb K (insert 0 T) m = exitProb K T m := by
   refine measureReal_congr (ae_eval_zero_wienerMeasure.mono fun w hw ↦ ?_)
   simp [hw, hm]
+
+/-- A Brownian motion started at a point of `K` is almost surely in `K` at the time `0`. -/
+lemma exitProb_Iic_zero_of_mem (hm : m ∈ K) : exitProb K (Iic 0) m = 0 := by
+  have h : Iic (0 : ℝ≥0) = insert 0 ∅ := by
+    ext
+    simp
+  rw [h, exitProb_insert_zero hm, exitProb_empty]
 
 /-! ### Measurability in the starting point and Markov property -/
 
@@ -212,6 +230,42 @@ theorem integral_exitProb_add (hK : IsClosed K) (T : Set ℝ≥0) (s : ℝ≥0) 
   rw [h, measureReal_def, Measure.prod_apply hE]
   exact integral_toReal (measurable_measure_prodMk_left hE).aemeasurable
     (.of_forall fun _ ↦ measure_lt_top _ _)
+
+/-! ### Exit in a short time -/
+
+/-- If `K` contains the interval `[m - b, m + b]`, `b > 0`, a Brownian motion started at `m` is
+outside `K` at some time `u ≤ s` with probability at most `3 s² / b⁴`. -/
+lemma exitProb_Iic_le_of_closedBall_subset {b : ℝ} (hb : 0 < b) (hK : Metric.closedBall m b ⊆ K)
+    (s : ℝ≥0) : exitProb K (Iic s) m ≤ 3 * s ^ 2 / b ^ 4 := by
+  have hW := isPreBrownianReal_eval_wienerMeasure.isFilteredPreBrownianReal_natural
+    fun t ↦ (ContinuousMap.measurable_eval t).stronglyMeasurable
+  lift b to ℝ≥0 using hb.le
+  let A : Set C(ℝ≥0, ℝ) := {w | (b : ℝ≥0∞) ≤ ⨆ t ≤ s, ‖w t‖ₑ}
+  have hA : {w : C(ℝ≥0, ℝ) | ∃ u ∈ Iic s, m + w u ∉ K} ⊆ A := by
+    intro w ⟨u, hu, hw⟩
+    have h1 : (b : ℝ) < ‖w u‖ := by
+      by_contra! h
+      exact hw (hK (by simpa using h))
+    exact (ENNReal.coe_le_coe.2 h1.le).trans
+      (le_iSup₂ (f := fun t (_ : t ≤ s) ↦ ‖w t‖ₑ) u hu)
+  have h4 : ∫ w, ‖w s‖ ^ (4 : ℝ) ∂wienerMeasure = 3 * s ^ 2 := by
+    have h := (hasLaw_eval_wienerMeasure s).integral_comp (f := fun y ↦ (y - 0) ^ 4) (by fun_prop)
+    rw [TauCeti.Probability.integral_sub_pow_four_gaussianReal] at h
+    simpa only [Function.comp_def, sub_zero, Real.norm_eq_abs, Real.rpow_ofNat,
+      Even.pow_abs (by decide : Even 4)] using h
+  -- Doob's maximal inequality for the fourth moment
+  have h : (b : ℝ≥0∞) ^ (4 : ℝ) * wienerMeasure A ≤ ENNReal.ofReal (3 * s ^ 2) := by
+    have hL := hW.memLp_eval s (p := ENNReal.ofReal 4) ENNReal.ofReal_ne_top
+    refine (hW.martingale.rpow_mul_measure_le_iSup_eNorm_le_setIntegral
+      (.of_forall fun w t _ ↦ w.continuous.continuousWithinAt) b (by norm_num) hL).trans
+        (ENNReal.ofReal_le_ofReal (h4 ▸ setIntegral_le_integral ?_ (.of_forall fun w ↦ ?_)))
+    · simpa using hL.integrable_norm_rpow (by simp) ENNReal.ofReal_ne_top
+    · positivity
+  have h' := ENNReal.toReal_mono ENNReal.ofReal_ne_top
+    ((mul_le_mul_right (measure_mono hA) _).trans h)
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (by positivity), ← ENNReal.toReal_rpow] at h'
+  rw [le_div_iff₀' (by positivity)]
+  exact_mod_cast h'
 
 /-! ### Approximation -/
 
