@@ -89,6 +89,12 @@ else: no domination, convexity or compactness.
   and the null are pushed forward along a measurable embedding.
 * `MeasurableEquiv.maxLogGrowth_map_eq`, `MeasurableEquiv.bipolarRate_map_eq`: both are invariant
   under a measurable equivalence, for any alternative and any null.
+* `ProbabilityTheory.maxLogGrowth_prod_eq_add`, `ProbabilityTheory.bipolarRate_prod_eq_add`: on
+  independent pairs, against the products of the members of two nulls of measures of mass at most
+  `1`, both are the sums of the values for the two coordinates.
+* `ProbabilityTheory.bipolarRate_prod_left`: the bipolar rate does not change when an independent
+  variable of a known law is added to each observation, for a null of measures of mass at most `1`
+  [EVR26, Notes 60, 61 and 71].
 * `ProbabilityTheory.maxLogGrowth_map_eq_maxEPower_map`: the growth of `n` observations of the
   images by a measurable map `φ` is the largest e-power of the images of the `n`-sample laws by
   `φ` applied to each coordinate.
@@ -119,6 +125,10 @@ else: no domination, convexity or compactness.
   expected logarithm under a probability measure `Q` is at least `t Q (A) - log 2`.
 * `ProbabilityTheory.exists_isEVar_exp_and_sub_log_two_le_integral`: the same bet as a bounded
   measurable logarithm `g`, with `exp g` an e-variable and mean at least `t Q (A) - log 2`.
+* `ProbabilityTheory.mul_measureReal_sub_log_two_le_mul_bipolarRate`: an event `A` of `n ≠ 0`
+  observations and of an independent variable of a known law, with probability at most `exp (-s)`
+  under a null of measures of mass at most `1`, has `s Q (A) - log 2 ≤ n * bipolarRate Q₁ S₁`, where
+  `Q (A)` is its probability under the alternative [EVR26, Notes 60, 61 and 71].
 
 ## Implementation notes
 
@@ -141,6 +151,12 @@ commutes with images and restrictions along measurable embeddings for all measur
 (commit `14042ee`) in the paper project `RemyDegenne/Ramdas2026Complete`, rewritten on the API of
 LMLExplore.
 
+`ProbabilityTheory.bipolarRate_prod_left` and
+`ProbabilityTheory.mul_measureReal_sub_log_two_le_mul_bipolarRate` are adapted from
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Basic.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`, where the null is a set of probability measures. Here the first one is the case of
+a simple null in the additivity on independent pairs, `ProbabilityTheory.bipolarRate_prod_eq_add`.
+
 ## References
 
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
@@ -148,7 +164,8 @@ LMLExplore.
   detectability in i.i.d. models*, arXiv:2609.05752v2.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
-  by AI agents: Note 15, *When does the bipolar rate equal KL_inf? A variational formula*.
+  by AI agents: Note 15, *When does the bipolar rate equal KL_inf? A variational formula*, and
+  Notes 60, 61 and 71.
 -/
 
 public section
@@ -463,6 +480,28 @@ theorem _root_.MeasurableEquiv.bipolarRate_map_eq {𝓨 : Type*} {m𝓨 : Measur
     bipolarRate (Q₁.map e) (mapNull e S₁) = bipolarRate Q₁ S₁ :=
   e.measurableEmbedding.bipolarRate_map_eq Q₁ S₁
 
+/-- **Additivity on independent pairs** of the growth of `n` observations: for probability measures
+`Q₁` and `Q₂` and two nulls of measures of mass at most `1`, the maximal expected logarithm, under
+the `n`-fold product of `Q₁.prod Q₂`, of the `n`-sample e-variables for the products `P.prod R`,
+`P ∈ S₁` and `R ∈ S₂`, is the sum of those for `Q₁` and `S₁` and for `Q₂` and `S₂`. -/
+theorem maxLogGrowth_prod_eq_add {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} (Q₁ : Measure 𝓧)
+    [IsProbabilityMeasure Q₁] (Q₂ : Measure 𝓨) [IsProbabilityMeasure Q₂] {S₂ : Set (Measure 𝓨)}
+    (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (hS₂ : ∀ R ∈ S₂, R Set.univ ≤ 1) (n : ℕ) :
+    maxLogGrowth (Q₁.prod Q₂) (Set.image2 Measure.prod S₁ S₂) n =
+      maxLogGrowth Q₁ S₁ n + maxLogGrowth Q₂ S₂ n := by
+  have hσ₁ (P : Measure 𝓧) (hP : P ∈ S₁) : SigmaFinite P :=
+    have : IsFiniteMeasure P := ⟨(hS₁ P hP).trans_lt ENNReal.one_lt_top⟩
+    inferInstance
+  have hσ₂ (R : Measure 𝓨) (hR : R ∈ S₂) : SigmaFinite R :=
+    have : IsFiniteMeasure R := ⟨(hS₂ R hR).trans_lt ENNReal.one_lt_top⟩
+    inferInstance
+  simp only [maxLogGrowth_def]
+  rw [← (MeasurableEquiv.arrowProdEquivProdArrow 𝓧 𝓨 (Fin n)).maxEPower_map_eq,
+    mapNull_arrowProdEquivProdArrow_sampleNull hσ₁ hσ₂,
+    (measurePreserving_arrowProdEquivProdArrow 𝓧 𝓨 (Fin n) (fun _ ↦ Q₁) fun _ ↦ Q₂).map_eq,
+    maxEPower_prod_eq_add (measure_univ_le_one_of_mem_sampleNull hS₁ n)
+      (measure_univ_le_one_of_mem_sampleNull hS₂ n)]
+
 /-- **Data processing** for the bipolar rate along a sub-σ-algebra: restricting the alternative and
 the null to a sub-σ-algebra `m` does not increase the bipolar rate. -/
 theorem bipolarRate_trim_le (Q₁ : Measure 𝓧) [IsFiniteMeasure Q₁]
@@ -515,6 +554,29 @@ theorem tendsto_maxLogGrowth_div_bipolarRate (Q₁ : Measure 𝓧) [IsProbabilit
   bipolarRate_def Q₁ S₁ ▸ EReal.tendsto_div_iSup_of_superadditive
     (fun _ _ ↦ ne_bot_of_le_ne_bot EReal.zero_ne_bot (maxLogGrowth_nonneg _ hS₁ _))
     (maxLogGrowth_add_le Q₁ hS₁)
+
+/-- **Additivity on independent pairs** of the bipolar rate: for probability measures `Q₁` and `Q₂`
+and two nulls of measures of mass at most `1`, the bipolar rate of `Q₁.prod Q₂` against the products
+`P.prod R`, `P ∈ S₁` and `R ∈ S₂`, is the sum of the bipolar rate of `Q₁` against `S₁` and of that
+of `Q₂` against `S₂`. The sum may be `⊤`. -/
+theorem bipolarRate_prod_eq_add {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} (Q₁ : Measure 𝓧)
+    [IsProbabilityMeasure Q₁] (Q₂ : Measure 𝓨) [IsProbabilityMeasure Q₂] {S₂ : Set (Measure 𝓨)}
+    (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (hS₂ : ∀ R ∈ S₂, R Set.univ ≤ 1) :
+    bipolarRate (Q₁.prod Q₂) (Set.image2 Measure.prod S₁ S₂) =
+      bipolarRate Q₁ S₁ + bipolarRate Q₂ S₂ := by
+  -- both sides are the limit of the growth of `n` observations divided by `n`
+  refine tendsto_nhds_unique (tendsto_maxLogGrowth_div_bipolarRate _
+    (measure_univ_le_one_of_mem_image2_prod hS₁ hS₂)) ?_
+  -- the addition of `EReal` is continuous at two values different from `⊥`
+  have h := (EReal.continuousAt_add (p := (bipolarRate Q₁ S₁, bipolarRate Q₂ S₂))
+    (.inr (EReal.ne_bot_of_nonneg (bipolarRate_nonneg Q₂ hS₂)))
+    (.inl (EReal.ne_bot_of_nonneg (bipolarRate_nonneg Q₁ hS₁)))).tendsto.comp
+    ((tendsto_maxLogGrowth_div_bipolarRate Q₁ hS₁).prodMk_nhds
+      (tendsto_maxLogGrowth_div_bipolarRate Q₂ hS₂))
+  refine h.congr fun n ↦ ?_
+  simp only [Function.comp_apply, maxLogGrowth_prod_eq_add Q₁ Q₂ hS₁ hS₂]
+  exact (EReal.right_distrib_of_nonneg (maxLogGrowth_nonneg _ hS₁ n)
+    (maxLogGrowth_nonneg _ hS₂ n)).symm
 
 /-- **Blocks.** For σ-finite measures, `n` observations of blocks of `k` observations are `n * k`
 observations: the largest expected logarithm of an `n`-sample e-variable for the `k`-fold
@@ -617,6 +679,17 @@ theorem bipolarRate_singleton (Q₁ P : Measure 𝓧) [IsProbabilityMeasure Q₁
   refine le_antisymm (bipolarRate_le_klDiv Q₁ (Set.mem_singleton P)) ?_
   rw [← maxEPower_singleton_eq_klDiv, ← maxLogGrowth_one]
   exact maxLogGrowth_one_le_bipolarRate Q₁ {P}
+
+/-- **The bipolar rate does not change when an independent variable of a known law `π` is added to
+each observation** [EVR26, Notes 60, 61 and 71]: for probability measures `π` and `Q₁` and a null
+`S₁` of measures of mass at most `1`, the bipolar rate of `π.prod Q₁` against the products
+`π.prod P`, `P ∈ S₁`, is that of `Q₁` against `S₁`. -/
+theorem bipolarRate_prod_left {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢} (π : Measure 𝓢)
+    [IsProbabilityMeasure π] (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) :
+    bipolarRate (π.prod Q₁) (Set.image2 Measure.prod {π} S₁) = bipolarRate Q₁ S₁ := by
+  rw [bipolarRate_prod_eq_add π Q₁ (by simp) hS₁, bipolarRate_singleton, klDiv_self,
+    EReal.coe_ennreal_zero, zero_add]
 
 /-- **The bipolar rate at a point mass** at `x`, on a space with measurable singletons and against a
 null of σ-finite measures, is `log (1 / c)`, where `c` is the supremum of the masses that the
@@ -770,6 +843,30 @@ lemma exists_isEVar_exp_and_sub_log_two_le_integral {S : Set (Measure Ω)}
   simp only [← hexp, ENNReal.log_ofReal_exp] at h
   exact EReal.coe_le_coe_iff.1
     (h.trans_eq (eintegral_eq_integral (LMLExplore.integrable_of_abs_le hgm hgC Q)))
+
+/-- **An event of `n` observations and of an auxiliary variable** [EVR26, Notes 60, 61 and 71]. Let
+`A` be a measurable set of pairs of an auxiliary variable, of law `π`, and of `n ≠ 0` independent
+observations. If its probability is at most `exp (-s)` when the law of the observations is any
+member of a null `S₁` of measures of mass at most `1`, then its probability `p` when this law is a
+probability measure `Q₁` has `s p - log 2 ≤ n * bipolarRate Q₁ S₁`. -/
+theorem mul_measureReal_sub_log_two_le_mul_bipolarRate (π : Measure Ω) [IsProbabilityMeasure π]
+    (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (hn : n ≠ 0)
+    {A : Set (Ω × (Fin n → 𝓧))} (hA : MeasurableSet A) {s : ℝ}
+    (hP : ∀ P ∈ S₁, ENNReal.ofReal (Real.exp s) * π.prod (Measure.pi fun _ ↦ P) A ≤ 1) :
+    ((s * (π.prod (Measure.pi fun _ ↦ Q₁)).real A - Real.log 2 : ℝ) : EReal) ≤
+      n * bipolarRate Q₁ S₁ := by
+  have hS := measure_univ_le_one_of_mem_sampleNull hS₁ n
+  -- the bet on `A` is an e-variable for the null of the pairs
+  have hE := isEVar_inv_two_add_inv_two_mul_indicator (t := s)
+    (measure_univ_le_one_of_mem_image2_prod (S := {π}) (by simp) hS) hA <| by
+      rwa [Set.image2_singleton_left, Set.forall_mem_image, forall_mem_sampleNull]
+  calc ((s * (π.prod (Measure.pi fun _ ↦ Q₁)).real A - Real.log 2 : ℝ) : EReal)
+  _ ≤ maxEPower (π.prod (Measure.pi fun _ ↦ Q₁))
+        (Set.image2 Measure.prod {π} (sampleNull S₁ n)) :=
+    (sub_log_two_le_eintegral_log_inv_two_add_inv_two_mul_indicator _ hA s).trans
+      (hE.eintegral_log_le_maxEPower _)
+  _ = maxLogGrowth Q₁ S₁ n := by rw [maxEPower_prod_left π _ hS, maxLogGrowth_def]
+  _ ≤ n * bipolarRate Q₁ S₁ := maxLogGrowth_le_mul_bipolarRate Q₁ S₁ hn
 
 end EVariable
 

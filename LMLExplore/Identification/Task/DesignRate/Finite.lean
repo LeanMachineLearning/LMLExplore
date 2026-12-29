@@ -17,7 +17,7 @@ At a model `θ` of an identification task, the rate `D*` of the designs of the l
 `θ` against the laws of the arms at the alternatives to an answer `i` is at most the value
 `D(θ, ¬i)` of the pure exploration game, and at most the inverse `1 / T*(θ)` of the
 characteristic time of [GK16] when `i` is correct
-(`LMLExplore.Identification.IdentTask.designRate_le_answerValue`,
+(`LMLExplore.Identification.IdentTask.answerRate_le_answerValue`,
 `LMLExplore.Identification.IdentTask.designRate_le_inv_charTime`). When the observations take
 finitely many values, these bounds are equalities, the second when `i` is the single correct
 answer [DS26, Proposition 6.14]: the rate of the designs is then the entropy constant

@@ -66,6 +66,8 @@ the same e-variables and the same effective null.
   (`MeasureTheory.Measure.AbsolutelyContinuousSet`).
 * `ProbabilityTheory.absolutelyContinuous_of_mem_effectiveSet`: if every member of `S` is
   absolutely continuous with respect to `μ`, so is every member of the effective null.
+* `ProbabilityTheory.upperExp_effectiveSet`: a measurable function has the same upper expectation
+  under `S` and under its effective null.
 * `ProbabilityTheory.measure_le_iSup_of_mem_effectiveSet`: every member of the effective null gives
   a measurable set at most the supremum of its measures under the members of `S` (one inequality
   of [RR26, Lemma 3.8]).
@@ -121,6 +123,9 @@ rather than in its effective null.
 * [LRR25] M. Larsson, A. Ramdas and J. Ruf, *The numeraire e-variable and reverse information
   projection*, Ann. Statist. 53 (2025), arXiv:2402.18810, Definition 3.1, Example 4.4 and
   Lemma 4.5.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, Note 45
+  (`results/45-admissible-evariables-extended-numeraires.md`), of the paper project
+  github.com/RemyDegenne/evalues_research, 2026.
 * [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6, Fact 3.6, §6.3.1 and Theorem 6.10.
@@ -154,11 +159,8 @@ with values in the null [LRR25, Definition 3.1]. -/
 theorem comp_mem_effectiveSet {Θ : Type*} {mΘ : MeasurableSpace Θ} {π : Measure Θ}
     {κ : Kernel Θ Ω} (hπ : π univ ≤ 1) (hκ : ∀ᵐ θ ∂π, κ θ ∈ effectiveSet S) :
     κ ∘ₘ π ∈ effectiveSet S := by
-  intro X hX
-  rw [Measure.lintegral_bind κ.aemeasurable hX.measurable.aemeasurable]
-  calc ∫⁻ θ, ∫⁻ ω, X ω ∂κ θ ∂π
-  _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae (hκ.mono fun θ hθ ↦ hθ X hX)
-  _ ≤ 1 := by simpa using hπ
+  rw [effectiveSet_eq_polarNull] at hκ ⊢
+  exact comp_mem_polarNull hπ hκ
 
 /-- A Bayes mixture `κ ∘ₘ W` of the null `κ '' Θ₀`, over a measure `W` of mass at most `1` that
 vanishes off `Θ₀`, belongs to the effective null of `κ '' Θ₀`. -/
@@ -316,6 +318,15 @@ theorem lintegral_le_of_mem_effectiveSet (hμ : μ ∈ effectiveSet S) {φ : Ω 
     exact (h P hP).trans le_self_add⟩
   have h_le := hμ _ hY
   rwa [lintegral_div_const _ hd0, ENNReal.div_le_iff hd0 hd_top, one_mul] at h_le
+
+/-- **The upper expectation of a measurable function is the same under a null and under its
+effective null** [EVR26, Note 45]. -/
+@[simp]
+theorem upperExp_effectiveSet {X : Ω → ℝ≥0∞} (hX : Measurable X) :
+    upperExp (effectiveSet S) X = upperExp S X :=
+  le_antisymm (upperExp_le_iff.2 fun _ hμ ↦
+      lintegral_le_of_mem_effectiveSet hμ hX fun _ hP ↦ lintegral_le_upperExp hP)
+    (upperExp_mono_set subset_effectiveSet)
 
 /-- For a density `c ≤ a` with respect to a member `μ` of the effective null, every e-variable has
 mean at most `a` under `μ.withDensity c`. -/

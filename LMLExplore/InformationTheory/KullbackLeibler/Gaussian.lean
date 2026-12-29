@@ -27,7 +27,10 @@ degenerate law `𝒩(μ₂, 0)`, a Dirac mass, is at infinite relative entropy. 
 
 ## Main statements
 
-* `LMLExplore.llr_gaussianReal_gaussianReal`: the log-likelihood ratio, almost everywhere.
+* `LMLExplore.llr_gaussianReal_gaussianReal`, `LMLExplore.llr_gaussianReal_gaussianReal_ae`: the
+  log-likelihood ratio, almost everywhere for the Lebesgue measure and for the first law.
+* `LMLExplore.llr_gaussianReal_gaussianReal_same_var`: the log-likelihood ratio for equal variances,
+  almost everywhere for the first law.
 * `LMLExplore.klDiv_gaussianReal_gaussianReal`: the relative entropy for arbitrary variances.
 * `LMLExplore.klDiv_gaussianReal_gaussianReal_same_var`: the relative entropy for equal variances.
 * `LMLExplore.klDiv_gaussianReal_gaussianReal_ne_top`: the relative entropy between two laws of
@@ -78,10 +81,22 @@ lemma llr_gaussianReal_gaussianReal (hv₁ : v₁ ≠ 0) (hv₂ : v₂ ≠ 0) :
 
 /-- The log-likelihood ratio of `𝒩(μ₁, v₁)` with respect to `𝒩(μ₂, v₂)` is the quadratic
 polynomial of `llr_gaussianReal_gaussianReal`, `𝒩(μ₁, v₁)`-almost everywhere. -/
-private lemma llr_gaussianReal_gaussianReal_ae (hv₁ : v₁ ≠ 0) (hv₂ : v₂ ≠ 0) :
+lemma llr_gaussianReal_gaussianReal_ae (hv₁ : v₁ ≠ 0) (hv₂ : v₂ ≠ 0) :
     llr (gaussianReal μ₁ v₁) (gaussianReal μ₂ v₂) =ᵐ[gaussianReal μ₁ v₁] fun x ↦
       log (v₂ / v₁) / 2 + (x - μ₂) ^ 2 / (2 * v₂) - (x - μ₁) ^ 2 / (2 * v₁) :=
   (gaussianReal_absolutelyContinuous μ₁ hv₁).ae_le (llr_gaussianReal_gaussianReal hv₁ hv₂)
+
+/-- The log-likelihood ratio of two real Gaussian distributions with the same nonzero variance is,
+`𝒩(μ₁, v)`-almost everywhere, the affine function
+`(μ₁ - μ₂) ^ 2 / (2 v) + (μ₁ - μ₂) / v * (x - μ₁)`. -/
+lemma llr_gaussianReal_gaussianReal_same_var {v : ℝ≥0} (hv : v ≠ 0) :
+    llr (gaussianReal μ₁ v) (gaussianReal μ₂ v) =ᵐ[gaussianReal μ₁ v] fun x ↦
+      (μ₁ - μ₂) ^ 2 / (2 * v) + (μ₁ - μ₂) / v * (x - μ₁) := by
+  filter_upwards [llr_gaussianReal_gaussianReal_ae hv hv] with x hx
+  have hv' : (v : ℝ) ≠ 0 := by positivity
+  rw [hx, div_self hv', log_one]
+  field_simp
+  ring
 
 /-- The log-likelihood ratio of two real Gaussian distributions with nonzero variances is
 integrable. -/

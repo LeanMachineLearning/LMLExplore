@@ -13,6 +13,7 @@ import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
 import LMLExplore.MeasureTheory.Measure.MeasureSpaceDef
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.Probability.LargeDeviations.Cramer
@@ -118,22 +119,13 @@ private lemma expGrowthSup_pi_sum_nonpos_le [SigmaFinite μ] :
 /-- When `μ` does not charge `(-∞, 0)`, the infimum `ρ` is at most the mass of `0`. -/
 private lemma iInf_lintegral_exp_le [IsFiniteMeasure μ] (hneg : μ (Set.Iio 0) = 0) :
     ⨅ s : ℝ≥0, ∫⁻ x, ENNReal.ofReal (Real.exp (-(s * x))) ∂μ ≤ μ {0} := by
-  have hae : ∀ᵐ x ∂μ, 0 ≤ x := by
-    filter_upwards [measure_eq_zero_iff_ae_notMem.1 hneg] with x hx using not_lt.1 hx
-  have hlim : Tendsto (fun n : ℕ ↦ ∫⁻ x, ENNReal.ofReal (Real.exp (-(n * x))) ∂μ) atTop
-      (𝓝 (∫⁻ x, Set.indicator {0} 1 x ∂μ)) := by
-    refine tendsto_lintegral_of_dominated_convergence 1 (fun n ↦ by fun_prop) (fun n ↦ ?_)
-      (by simp) ?_
-    · filter_upwards [hae] with x hx
-      exact ENNReal.ofReal_le_one.2 (Real.exp_le_one_iff.2 (neg_nonpos.2 (by positivity)))
-    · filter_upwards [hae] with x hx
-      rcases hx.eq_or_lt with rfl | hx
-      · simp
-      · rw [Set.indicator_of_notMem (by simpa using hx.ne'), ← ENNReal.ofReal_zero]
-        exact ENNReal.tendsto_ofReal (Real.tendsto_exp_neg_atTop_nhds_zero.comp
-          (tendsto_natCast_atTop_atTop.atTop_mul_const hx))
-  rw [lintegral_indicator_one (measurableSet_singleton 0)] at hlim
-  exact ge_of_tendsto' hlim fun n ↦ (iInf_le _ (n : ℝ≥0)).trans_eq (by simp)
+  have hae : ∀ᵐ x ∂μ, 1 ≤ ENNReal.ofReal (Real.exp x) := by
+    filter_upwards [measure_eq_zero_iff_ae_notMem.1 hneg] with x hx
+    exact ENNReal.one_le_ofReal.2 (Real.one_le_exp (not_lt.1 hx))
+  have h := iInf_lintegral_rpow_neg_eq_measure_eq_one (by fun_prop) hae
+  simp only [ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ← Real.exp_mul, mul_neg,
+    ENNReal.ofReal_eq_one, Real.exp_eq_one_iff, Set.ofPred_eq_eq_singleton] at h
+  simpa only [mul_comm] using h.le
 
 /-- The lower bound when `μ` does not charge `(-∞, 0)`: all the variables may be `0`. -/
 private lemma log_iInf_le_expGrowthInf_of_Iio_eq_zero [IsFiniteMeasure μ]

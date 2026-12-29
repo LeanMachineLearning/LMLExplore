@@ -200,8 +200,10 @@ with positive probability exactly when it is not a point mass; this is adapted f
   ∑ i, c i • P i`, two functions with equal integrals under the products of copies of every convex
   combination of the `P i`, finite for the first one, have equal integrals under the product of
   copies of `Q`.
-* `MeasureTheory.Measure.pi_eval_preimage_le`: for measures of mass at most `1`, the product
-  measure of the cylinder `{y | y i ∈ s}` is at most `μ i s`, for every set `s`.
+* `MeasureTheory.Measure.pi_eval_preimage`: for probability measures, the product measure of the
+  cylinder `{y | y i ∈ s}` is `μ i s`, for every set `s`;
+  `MeasureTheory.Measure.pi_eval_preimage_le`: for measures that are zero or probability measures,
+  it is at most `μ i s`.
 * `MeasureTheory.Measure.pi_setOf_forall_le`: for σ-finite measures, `{x | ∀ i, x i ≤ c i}` has
   product measure `∏ i, μ i (Iic (c i))`.
 * `MeasureTheory.Measure.pi_setOf_lt_and_forall_ne_le`: for σ-finite measures,
@@ -817,8 +819,17 @@ lemma lintegral_pi_eq_of_add_sum_eq_sum {α κ : Type*} {mα : MeasurableSpace �
   rw [← hpoly, ← hpoly] at h0
   simpa only [zero_smul, add_zero] using h0
 
-/-- For measures of mass at most `1`, the product measure of the cylinder `eval i ⁻¹' s` of a set
-`s`, measurable or not, is at most `μ i s`. -/
+/-- For probability measures, the product measure of the cylinder `eval i ⁻¹' s` of a set `s`,
+measurable or not, is `μ i s`. -/
+@[simp]
+lemma pi_eval_preimage (μ : ∀ i, Measure (Ω i)) [∀ i, IsProbabilityMeasure (μ i)] (i : ι)
+    (s : Set (Ω i)) : Measure.pi μ (Function.eval i ⁻¹' s) = μ i s := by
+  classical
+  rw [← Set.univ_pi_update_univ, Measure.pi_pi,
+    Finset.prod_eq_single i (fun j _ hj ↦ by simp [hj]) (by simp), Function.update_self]
+
+/-- For measures that are zero or probability measures, the product measure of the cylinder
+`eval i ⁻¹' s` of a set `s`, measurable or not, is at most `μ i s`. -/
 lemma pi_eval_preimage_le {μ : ∀ i, Measure (Ω i)} [∀ i, IsZeroOrProbabilityMeasure (μ i)]
     (i : ι) (s : Set (Ω i)) :
     Measure.pi μ (Function.eval i ⁻¹' s) ≤ μ i s := by
@@ -1145,18 +1156,9 @@ lemma measurePreserving_piFinProdFin {X : Type*} [MeasurableSpace X] (μ : Measu
     [SigmaFinite μ] (n k : ℕ) :
     MeasurePreserving (MeasurableEquiv.piFinProdFin X n k)
       (Measure.pi fun _ : Fin n ↦ Measure.pi fun _ : Fin k ↦ μ) (Measure.pi fun _ ↦ μ) := by
-  refine ⟨(MeasurableEquiv.piFinProdFin X n k).measurable, (Measure.pi_eq fun s hs ↦ ?_).symm⟩
-  have hpre : MeasurableEquiv.piFinProdFin X n k ⁻¹' Set.univ.pi s =
-      Set.univ.pi fun i ↦ Set.univ.pi fun j ↦ s (finProdFinEquiv (i, j)) := by
-    ext x
-    simp only [Set.mem_preimage, Set.mem_pi, Set.mem_univ, true_implies,
-      MeasurableEquiv.piFinProdFin_apply]
-    refine ⟨fun h i j ↦ by simpa using h (finProdFinEquiv (i, j)), fun h q ↦ ?_⟩
-    have := h (finProdFinEquiv.symm q).1 (finProdFinEquiv.symm q).2
-    rwa [Prod.mk.eta, Equiv.apply_symm_apply] at this
-  rw [MeasurableEquiv.map_apply, hpre, Measure.pi_pi]
-  simp_rw [Measure.pi_pi]
-  rw [← Fintype.prod_prod_type', ← finProdFinEquiv.prod_comp]
+  rw [MeasurableEquiv.piFinProdFin]
+  exact (TauCeti.measurePreserving_curry fun (_ : Fin n) (_ : Fin k) ↦ μ).symm.trans
+    (measurePreserving_piCongrLeft (fun _ ↦ μ) finProdFinEquiv)
 
 /-- A tuple of `m` terms followed by a tuple of `n` terms, as one tuple of `m + n` terms:
 `Fin.appendEquiv` as a measurable equivalence. -/

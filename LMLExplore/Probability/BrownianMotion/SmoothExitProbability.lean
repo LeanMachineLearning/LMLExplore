@@ -303,11 +303,12 @@ theorem abs_condExp_smoothExitProb_add_sub_le {Ω : Type*} {mΩ : MeasurableSpac
       smoothExitProb ρ K (Iic (R q.1)) (X q.1 + q.2) :=
     (measurable_smoothExitProb_Iic hK).comp
       ((hR.comp measurable_fst).prodMk ((hX.comp measurable_fst).add measurable_snd))
-  have h3 := h.condExp_prod_ae_eq_integral (measurable_id'' hm)
-    (.of_bound hg.aestronglyMeasurable 1 (.of_forall fun q ↦ norm_smoothExitProb_le_one ρ K _ _))
-  rw [MeasurableSpace.comap_id] at h3
+  have h3 := h.condExp_id_comp_ae_eq_integral hm
+    (F := fun ω y ↦ smoothExitProb ρ K (Iic (R ω)) (X ω + y)) hg.stronglyMeasurable
+    ((h.integrable_comp_prodMk_iff hg.aestronglyMeasurable).2
+      (.of_bound hg.aestronglyMeasurable 1 (.of_forall fun q ↦ norm_smoothExitProb_le_one ρ K _ _)))
   filter_upwards [hc, h1, h2, h3, hY0, hV] with ω hc h1 h2 h3 hY0 hV
-  simp only [id] at h1 h2 h3
+  simp only [id] at h1 h2
   rw [h3]
   exact abs_integral_smoothExitProb_add_sub_le ρ hK hc (by rw [← h1, hY0, Pi.zero_apply])
     (by rw [← h2, hV]) (Iic (R ω)) (X ω)

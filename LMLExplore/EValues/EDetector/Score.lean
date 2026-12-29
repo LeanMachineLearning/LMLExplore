@@ -98,7 +98,7 @@ private lemma exists_isEDetector_lordenDelay_le_log_of_scales
   have hC : 0 < C := hΔ.trans_le (hQ.trans (integral_pi_le Q hhC))
   refine (hdelay i (3 / 16 * (Δ / C) ^ 2) (by positivity) Q
     (three_div_sixteen_mul_sq_le_integral_log_one_add_div hh.aemeasurable (ae_of_all _ hhC) hΔ hQ
-      h1 h2) γ hγ).trans_eq (congrArg ENNReal.ofReal ?_)
+      h1 h2) γ hγ S₁).trans_eq (congrArg ENNReal.ofReal ?_)
   rw [Real.log_mul (by positivity) (by positivity), Real.log_mul (by positivity) (by positivity),
     Real.log_pow]
   push_cast

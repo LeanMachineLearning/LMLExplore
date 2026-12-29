@@ -17,6 +17,8 @@ A complement to `Mathlib/Analysis/SpecialFunctions/Pow/NNReal.lean`.
 
 * `ENNReal.rpow_add_one`: `x ^ (y + 1) = x ^ y * x` for `x ≠ 0, ∞`, the `ℝ≥0∞` counterpart of
   Mathlib's `NNReal.rpow_add_one`.
+* `ENNReal.prod_rpow_of_ne_zero`: `∏ i ∈ s, f i ^ r = (∏ i ∈ s, f i) ^ r` for nonzero factors, the
+  counterpart of Mathlib's `ENNReal.prod_rpow_of_ne_top` for finite ones.
 * `ENNReal.exists_seq_tsum_rpow_ne_top_of_frequently`: a property that holds for arbitrarily small
   positive numbers holds along a sequence `x` with `∑ k, x k ^ ε < ∞` for every `ε > 0`.
 -/
@@ -31,6 +33,18 @@ namespace ENNReal
 /-- `x ^ (y + 1) = x ^ y * x` for `x ≠ 0, ∞`. -/
 theorem rpow_add_one {x : ℝ≥0∞} (hx : x ≠ 0) (hx' : x ≠ ∞) (y : ℝ) : x ^ (y + 1) = x ^ y * x := by
   rw [rpow_add _ _ hx hx', rpow_one]
+
+/-- The product of the powers of nonzero factors is the power of their product. For `r < 0` this
+fails for the factors `0` and `∞`. -/
+theorem prod_rpow_of_ne_zero {ι : Type*} {s : Finset ι} {f : ι → ℝ≥0∞} (hf : ∀ i ∈ s, f i ≠ 0)
+    (r : ℝ) : ∏ i ∈ s, f i ^ r = (∏ i ∈ s, f i) ^ r := by
+  classical
+  induction s using Finset.induction with
+  | empty => simp
+  | insert i s hi ih =>
+    have hs : ∀ j ∈ s, f j ≠ 0 := fun j hj ↦ hf j (Finset.mem_insert_of_mem hj)
+    rw [Finset.prod_insert hi, Finset.prod_insert hi, ih hs,
+      ← mul_rpow_of_ne_zero (hf i (Finset.mem_insert_self ..)) (Finset.prod_ne_zero_iff.2 hs)]
 
 /-- If a property holds for arbitrarily small `x > 0`, it holds along a sequence of positive numbers
 that tends to `0` so fast that `∑ k, x k ^ ε < ∞` for every `ε > 0`. -/

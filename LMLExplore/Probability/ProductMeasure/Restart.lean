@@ -65,6 +65,9 @@ function `f ≥ 0` of this round is at most `𝔼 (σ f)`, for every `n`.
   `ProbabilityTheory.DependsOnBefore.lintegral_indicator_comp_shift_iterate`,
   `ProbabilityTheory.DependsOnBefore.integral_indicator_comp_shift_iterate`: the strong Markov
   property of an i.i.d. sequence at a stopping time `σ`, on the event `{σ ≤ N}`.
+* `ProbabilityTheory.DependsOnBefore.lintegral_indicator_mul_comp_shift_iterate_le_mul`: the
+  inequality that follows from it when the functions of the observations after time `σ` have
+  expectations at most `c`.
 * `ProbabilityTheory.dependsOnBefore_restartTime`,
   `ProbabilityTheory.dependsOnBefore_restartPayoff`: the restart times are determined by the
   observations before them (with `ProbabilityTheory.measurable_restartTime`, they are stopping
@@ -233,6 +236,23 @@ theorem lintegral_indicator_mul_comp_shift_iterate (hσ : DependsOnBefore σ σ)
   exact Finset.sum_congr rfl fun t _ ↦
     lintegral_mul_comp_shift_iterate P (Filtration.measurable_piLT_of_dependsOn (hft t)
       (hσ.dependsOn_indicator_eq hf t)) (hg t)
+
+/-- **The strong Markov inequality of an i.i.d. sequence at a stopping time.** Under an i.i.d. law,
+on the event that the stopping time `σ` is at most `N`, the product of a function `f` known at time
+`σ` and of a function `g σ` of the observations after time `σ` has expectation at most `c` times the
+expectation of `f` on `{σ ≤ N}`, when `g t` has expectation at most `c` for every `t ≤ N`. -/
+theorem lintegral_indicator_mul_comp_shift_iterate_le_mul (hσ : DependsOnBefore σ σ)
+    (hσm : Measurable σ) {f : (ℕ → 𝓧) → ℝ≥0∞} (hf : DependsOnBefore σ f) (hfm : Measurable f)
+    {g : ℕ → (ℕ → 𝓧) → ℝ≥0∞} (hg : ∀ t, Measurable (g t)) (P : Measure 𝓧)
+    [IsProbabilityMeasure P] {N : ℕ} {c : ℝ≥0∞}
+    (hgc : ∀ t ≤ N, ∫⁻ ω, g t ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤ c) :
+    ∫⁻ ω, {ω | σ ω ≤ N}.indicator (fun ω ↦ f ω * g (σ ω) ((shift 𝓧)^[σ ω] ω)) ω
+        ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤
+      (∫⁻ ω, {ω | σ ω ≤ N}.indicator f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P)) * c := by
+  rw [hσ.lintegral_indicator_mul_comp_shift_iterate hσm hf hfm hg P N,
+    ← sum_range_lintegral_indicator_setOf_eq hσm.aemeasurable hfm.aemeasurable, Finset.sum_mul]
+  gcongr with t ht
+  exact hgc t (Finset.mem_range_succ_iff.1 ht)
 
 /-- **The strong Markov property of an i.i.d. sequence at a stopping time**, for a function `g` that
 does not depend on the value of the stopping time. Under an i.i.d. law, on the event that the
@@ -708,11 +728,9 @@ theorem add_one_div_sub_one_le_integral_restartCount_toNat_min {T : (ℕ → �
     _ = n := by simp
   -- Step 1: the renewal bound for the capped rounds, which are no longer than `T`
   have h1 : ((n : ℝ≥0∞) + 1) ≤ μ * (1 + EN) := by
-    refine (natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount hσ hσm
+    exact (natCast_add_one_le_lintegral_mul_one_add_lintegral_restartCount hσ hσm
       (fun ω ↦ ENat.one_le_toNat_min (hT1 ω) hM) Q n).trans (mul_le_mul' (lintegral_mono
-        fun ω ↦ ?_) le_rfl)
-    rw [← ENat.toENNReal_withTop_natCast, ENat.natCast_toNat_min]
-    exact ENat.toENNReal_le.2 (min_le_left _ _)
+        fun ω ↦ ENat.natCast_toNat_min_le_toENNReal (T ω) M) le_rfl)
   -- Step 2: in `ℝ`, where `𝔼 T > 0`
   have h2 : (n : ℝ) + 1 ≤ μ.toReal * (1 + EN.toReal) := by
     have := ENNReal.toReal_mono (ENNReal.mul_ne_top hμ (ENNReal.add_ne_top.2

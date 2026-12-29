@@ -7,14 +7,15 @@ module
 
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.Null.Basic
+public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.EValues.EProcess.SequentialTest
-import LMLExplore.EValues.TestSupermartingale.SequentialNull
 import LMLExplore.Probability.Moments.SubGaussian.Bounded
+import LMLExplore.Probability.ProductMeasure
 
 /-!
 # Products of i.i.d. copies of an e-variable
@@ -27,7 +28,9 @@ i.i.d. instance of the products of e-variables for the sequential null
 (`ProbabilityTheory.IsEVar.isTestSupermartingale_prod_sequentialNull`): under `P ^ ℕ`, the
 observation `ω n` has law `P` given the first `n` observations, so the i.i.d. null is contained in
 the sequential null of the constant one-step null `S`
-(`ProbabilityTheory.iidNull_subset_sequentialNull`).
+(`ProbabilityTheory.iidNull_subset_sequentialNull`). More generally, an e-process on sequences
+for the laws under which, for some `P ∈ S`, every observation has law `P` given the strict past is
+an e-process for the i.i.d. null (`ProbabilityTheory.IsEProcess.iidNull`).
 
 The blocks of `m` observations of an i.i.d. sequence are i.i.d., of law the `m`-fold product
 (`MeasureTheory.measurePreserving_seqBlock_infinitePi`). Applied to them, Ville's inequality for
@@ -48,6 +51,9 @@ Ville's inequality, and the sums of the increments are eventually at least `-ε 
 * `ProbabilityTheory.IsEVar.isTestSupermartingale_prod_piLT`: the products of copies of an
   e-variable form a test supermartingale for the i.i.d. null.
 * `ProbabilityTheory.IsEVar.isEProcess_prod_piLT`: they form an e-process for the i.i.d. null.
+* `ProbabilityTheory.IsEProcess.iidNull`: on sequences, an e-process for the laws under which, for
+  some `P ∈ S`, the conditional law of every observation given the strict past is `P`, is an
+  e-process for the i.i.d. laws of the members of `S`.
 * `ProbabilityTheory.measure_exists_le_seqBlockProd_le`: Ville's inequality for products over
   blocks.
 * `ProbabilityTheory.ae_forall_eventually_neg_mul_le_sum_of_abs_le`: predictable bounded
@@ -91,6 +97,21 @@ theorem IsEVar.isEProcess_prod_piLT (hS : ∀ P ∈ S, IsProbabilityMeasure P) (
     IsEProcess (fun n ω ↦ ∏ i : Fin n, e (ω i))
       (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S) :=
   (he.isTestSupermartingale_prod_piLT hS).isEProcess
+
+/-- **From the sequential nulls to the i.i.d. null.** Let `E` be an e-process for the probability
+measures on `ℕ → 𝓧` under which, for some `P ∈ S`, the conditional law of every observation given
+the strict past is `P`. Then `E` is an e-process for the i.i.d. laws of the members of `S`, for
+every set `S` of measures: the i.i.d. law of a measure that is not a probability measure is `0`. -/
+theorem IsEProcess.iidNull {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
+    (hE : IsEProcess E Filtration.piLT
+      (⋃ P ∈ S, sequentialNull (fun _ _ ↦ {P}) (fun k ω ↦ ω k) Filtration.piLT)) :
+    IsEProcess E Filtration.piLT (iidNull S) := by
+  refine isEProcess_iff_forall_singleton.2 ⟨hE.adapted, forall_mem_iidNull.2 fun P hP ↦ ?_⟩
+  by_cases hPp : IsProbabilityMeasure P
+  · exact hE.anti_set (Set.singleton_subset_iff.2 (Set.mem_iUnion₂.2
+      ⟨P, hP, infinitePi_mem_sequentialNull fun _ ↦ .of_forall fun _ ↦ rfl⟩))
+  · rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ P) (i := 0) hPp]
+    exact .of_lintegral_le_one hE.adapted fun τ _ N _ μ hμ ↦ by simp [Set.mem_singleton_iff.1 hμ]
 
 /-- **Ville's inequality for products over blocks.** If a function `V` of `m` observations has
 expectation at most `1` under the `m`-fold product of `P`, then under the i.i.d. law of `P` the

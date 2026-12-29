@@ -52,6 +52,8 @@ assume that the reference measures and the prior are s-finite.
 
 * `LMLExplore.expFamilyLogLikelihood_succ`: the log-likelihood of an `(n + 1)`-round history is
   that of its first `n` rounds plus the log-density of its last observation.
+* `LMLExplore.expFamilyLogLikelihood_eq_sum_arm`: for finitely many arms, the log-likelihood as a
+  sum over the arms.
 * `LMLExplore.withDensity_expFamilyObsLikelihoodRatio`: for natural parameters, the likelihood
   ratio of the observations of an arm is the density of the law of parameter `φ a` with respect to
   the law of parameter `η a`.
@@ -128,6 +130,21 @@ lemma expFamilyLogLikelihood_succ (ρ : α → Measure 𝓨) (T : (a : α) → �
         (ρ (h (Fin.last n)).action).vecLogPartition (T (h (Fin.last n)).action)
           (η (h (Fin.last n)).action)) := by
   simp only [expFamilyLogLikelihood_def, Fin.sum_univ_castSucc]
+
+/-- For finitely many arms, the log-likelihood of a history depends on the history only through the
+sum of the statistics of the observations of each arm and the number of its pulls. -/
+lemma expFamilyLogLikelihood_eq_sum_arm [Fintype α] [DecidableEq α] (ρ : α → Measure 𝓨)
+    (T : (a : α) → 𝓨 → E a) (η : (a : α) → E a) (x : Σ n : ℕ, Hist Unit α 𝓨 n) :
+    expFamilyLogLikelihood ρ T η x =
+      ∑ a, (⟪η a, ∑ t with (x.2 t).action = a, T a (x.2 t).feedback⟫ -
+        pullCount' x.1 x.2 a * (ρ a).vecLogPartition (T a) (η a)) := by
+  rw [expFamilyLogLikelihood_def, ← sum_fiberwise univ fun t ↦ (x.2 t).action]
+  refine sum_congr rfl fun a _ ↦ ?_
+  have h_count (c : ℝ) : pullCount' x.1 x.2 a * c = ∑ t with (x.2 t).action = a, c := by
+    rw [sum_const, nsmul_eq_mul, pullCount']
+  rw [h_count, inner_sum, ← sum_sub_distrib]
+  refine sum_congr rfl fun t ht ↦ ?_
+  rw [(mem_filter.1 ht).2]
 
 /-- The log-likelihood of a history is a measurable function of the history, for countably many
 arms and measurable statistics with values in second-countable spaces. -/

@@ -12,6 +12,7 @@ public import TauCeti.Probability.MarkovChain.Occupation
 import LMLExplore.Combinatorics.Enumerative.SuccessorArray
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
+import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.Kernel.Matrix
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.MarkovChain.Poisson
@@ -52,6 +53,10 @@ In the namespace `ProbabilityTheory.Kernel`:
 * `ae_tendsto_visitCount_transition_div_limitLaw`,
   `tsum_measure_exists_le_abs_visitCount_div_sub_ne_top`: the frequencies of the transitions of a
   finite chain, and their deviations.
+* `exists_ne_zero_forall_le_limitLaw_compProd_singleton`,
+  `ae_forall_isRecurrent_limitLaw_compProd_singleton_ne_zero`: on a finite space, the positive
+  limits of these frequencies have a positive lower bound that does not depend on the path, and
+  almost surely the limit is positive for every transition of the path after a recurrent state.
 
 ## Implementation notes
 
@@ -60,7 +65,9 @@ The deviations are those of an additive functional from the sum of a harmonic fu
 constant after the first visit to a recurrent state. The results on finite spaces are adapted from
 `EValuesResearch/ForLMLExplore/Probability/MarkovChain/TransitionFrequency.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the measure is chosen as the invariant law
-of a closed class.
+of a closed class, and the two results on the positive masses of the transitions from
+`EValuesResearch/Results/DependentNulls/MarkovLikelihood.lean` in the same repository, at the same
+commit.
 
 ## References
 
@@ -184,6 +191,38 @@ theorem ae_tendsto_visitCount_transition_div_limitLaw [IsFiniteMeasure ν] :
   filter_upwards [κ.ae_forall_invariant_tendsto_visitCount_transition_div ν,
     κ.ae_isProbabilityMeasure_limitLaw ν, κ.ae_invariant_limitLaw ν] with x hx _ hπ
   exact hx _ hπ (κ.limitLaw_compl_setOf_infinite x)
+
+/-- On a finite space, the positive masses of the transitions under the measures
+`κ.limitLaw x ⊗ₘ κ` are bounded from below, uniformly in the sequence `x`. -/
+lemma exists_ne_zero_forall_le_limitLaw_compProd_singleton :
+    ∃ q : ℝ≥0∞, q ≠ 0 ∧ ∀ (x : ℕ → α) (p : α × α), (κ.limitLaw x ⊗ₘ κ) {p} ≠ 0 →
+      q ≤ (κ.limitLaw x ⊗ₘ κ) {p} := by
+  have h : ∀ᶠ q in 𝓝[>] (0 : ℝ≥0∞), ∀ p : α × α,
+      (κ.meanReturnTime p.1)⁻¹ * κ p.1 {p.2} ≠ 0 → q ≤ (κ.meanReturnTime p.1)⁻¹ * κ p.1 {p.2} :=
+    eventually_all.2 fun p ↦ eventually_imp_distrib_left.2 fun hp ↦
+      nhdsWithin_le_nhds (Iic_mem_nhds (pos_iff_ne_zero.2 hp))
+  obtain ⟨q, hq, hq0⟩ := (h.and self_mem_nhdsWithin).exists
+  refine ⟨q, (Set.mem_Ioi.1 hq0).ne', fun x p hp ↦ ?_⟩
+  rw [Measure.compProd_apply_singleton, limitLaw_apply_singleton] at hp ⊢
+  have hmem := Set.mem_of_indicator_ne_zero (left_ne_zero_of_mul hp)
+  rw [Set.indicator_of_mem hmem] at hp ⊢
+  exact hq p hp
+
+/-- For almost every path `x` of a chain on a finite space, every transition of `x` after a
+recurrent state has a positive mass under `κ.limitLaw x ⊗ₘ κ`. -/
+theorem ae_forall_isRecurrent_limitLaw_compProd_singleton_ne_zero :
+    ∀ᵐ x ∂markovChainLaw ν κ, ∀ n, κ.IsRecurrent (x n) → ∀ m ≥ n,
+      (κ.limitLaw x ⊗ₘ κ) {(x m, x (m + 1))} ≠ 0 := by
+  filter_upwards [κ.ae_forall_isRecurrent_setOf_infinite_eq ν, κ.ae_forall_reaches ν,
+    Measure.ae_forall_singleton_ne_zero_markovChainLaw ν κ] with x hx hreach hstep n hn m hm
+  have hmem : x m ∈ κ.communicatingClass (x n) :=
+    isClosedSet_iff_forall_reaches_mem.1 hn.isClosedSet_communicatingClass _
+      ((mem_communicatingClass_iff _ _).2 (.refl _)) _ (hreach n m hm)
+  have hpos := ((mem_communicatingClass_iff _ _).1 hmem).isPositiveRecurrent_iff.1
+    (hn.isPositiveRecurrent_of_finite_communicatingClass (Set.toFinite _))
+  rw [Measure.compProd_apply_singleton, limitLaw_apply_singleton,
+    Set.indicator_of_mem (by rwa [hx n hn])]
+  exact mul_ne_zero (ENNReal.inv_ne_zero.2 ((isPositiveRecurrent_iff _ _).1 hpos).ne) (hstep m)
 
 /-- For almost every path `x` of a chain on a finite space, the integral of a harmonic function `h`,
 `κ h = h`, with respect to `κ.limitLaw x` is its value at every recurrent state of the path. The

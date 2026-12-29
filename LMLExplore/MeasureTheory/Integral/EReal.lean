@@ -81,6 +81,8 @@ adapted from a step of
   of the truncated logarithm `ENNReal.truncLog c f` for some level `c`.
 * `MeasureTheory.ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top`: if the extended integral
   of `log f` is finite, then `f` is almost everywhere positive and finite.
+* `MeasureTheory.lintegral_toENNReal_log_le`: for every measure and every `f`, the integral of the
+  positive part of `log f` is at most `∫⁻ f`.
 * `MeasureTheory.ae_ne_top_of_lintegral_toENNReal_log_ne_top`: if the positive part of `log f`
   has a finite mean, then `f` is almost everywhere finite.
 * `MeasureTheory.bot_lt_eintegral_of_le`: under a finite measure, the extended integral of a
@@ -311,6 +313,13 @@ theorem ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top {Ω : Type*} [Measur
     ae_ne_top_of_eintegral_ne_top hf_log (eintegrable_of_eintegral_ne_bot h_bot) h_top]
     with x h1 h2
   exact ⟨by simpa using h1, by simpa using h2⟩
+
+/-- The integral of the positive part of the logarithm of a function is at most the integral of the
+function, for every measure and with no measurability assumption. -/
+theorem lintegral_toENNReal_log_le {Ω : Type*} [MeasurableSpace Ω] (f : Ω → ℝ≥0∞) (μ : Measure Ω) :
+    ∫⁻ ω, (ENNReal.log (f ω)).toENNReal ∂μ ≤ ∫⁻ ω, f ω ∂μ :=
+  lintegral_mono fun ω ↦ by
+    simpa using ENNReal.toENNReal_log_le_div_add (a := f ω) one_pos ENNReal.one_ne_top
 
 /-- If the positive part of `log f` has a finite mean, then `f` is almost everywhere finite. -/
 theorem ae_ne_top_of_lintegral_toENNReal_log_ne_top {Ω : Type*} [MeasurableSpace Ω]

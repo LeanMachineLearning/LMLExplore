@@ -7,19 +7,24 @@ module
 
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Topology.Instances.EReal.Lemmas
+import LMLExplore.Data.EReal.Operations
+import Statlib.ForMathlib.EReal
 
 /-!
-# Fekete's lemma for superadditive sequences of extended reals
+# Fekete's lemma for superadditive sequences of extended reals and in `[0, ∞]`
 
 Mathlib's `Subadditive.tendsto_lim` is Fekete's lemma for a subadditive sequence `u : ℕ → ℝ`
 with `u n / n` bounded below. This file proves it for a superadditive sequence of extended reals,
 `u m + u n ≤ u (m + n)`, that takes the value `⊥` at no `n ≠ 0`, with no boundedness assumption:
-`u n / n` tends to its supremum over `n ≥ 1`, which may be `⊤`.
+`u n / n` tends to its supremum over `n ≥ 1`, which may be `⊤`. For a sequence in `ℝ≥0∞`, it is
+enough that the superadditivity holds for `m, n ≥ 1`.
 
 ## Main statements
 
 * `EReal.tendsto_div_iSup_of_superadditive`: Fekete's lemma for superadditive sequences of
   extended reals.
+* `ENNReal.tendsto_div_iSup_of_superadditive`: Fekete's lemma for superadditive sequences in
+  `[0, ∞]`.
 * `EReal.nsmul_le_of_superadditive`, `EReal.nsmul_add_nsmul_le_of_superadditive`: iterated
   superadditivity.
 * `EReal.eq_top_of_superadditive`: a value `⊤` carries forward to every later index.
@@ -135,3 +140,31 @@ theorem tendsto_div_iSup_of_superadditive (hu : ∀ n ≠ 0, u n ≠ ⊥)
   exact_mod_cast this
 
 end EReal
+
+namespace ENNReal
+
+open scoped ENNReal
+
+/-- **Fekete's lemma for superadditive sequences in `[0, ∞]`**: if `a m + a n ≤ a (m + n)` for all
+`m, n ≥ 1`, then `a n / n` tends to the supremum of `a n / n` over `n ≥ 1`. The limit may be `∞`. -/
+theorem tendsto_div_iSup_of_superadditive {a : ℕ → ℝ≥0∞}
+    (h : ∀ m ≠ 0, ∀ n ≠ 0, a m + a n ≤ a (m + n)) :
+    Tendsto (fun n : ℕ ↦ a n / n) atTop (𝓝 (⨆ n : ℕ, a (n + 1) / (n + 1 : ℕ))) := by
+  -- the lemma for extended reals, for the sequence with the value `0` at `0`
+  have hF := EReal.tendsto_div_iSup_of_superadditive
+    (u := fun n ↦ ((if n = 0 then 0 else a n : ℝ≥0∞) : EReal))
+    (fun n _ ↦ EReal.coe_ennreal_ne_bot _) fun m n ↦ by
+      rcases eq_or_ne m 0 with rfl | hm
+      · simp
+      rcases eq_or_ne n 0 with rfl | hn
+      · simp
+      · simpa [hm, hn] using mod_cast h m hm n hn
+  have hdiv (n : ℕ) (hn : n ≠ 0) :
+      ((if n = 0 then 0 else a n : ℝ≥0∞) : EReal) / n = ((a n / n : ℝ≥0∞) : EReal) := by
+    rw [ite_eq_right hn, EReal.coe_ennreal_div (by exact_mod_cast hn)]
+    simp
+  rw [← EReal.tendsto_coe_ennreal, EReal.coe_ennreal_iSup]
+  simp only [hdiv _ (Nat.succ_ne_zero _)] at hF
+  exact hF.congr' ((eventually_ne_atTop 0).mono hdiv)
+
+end ENNReal

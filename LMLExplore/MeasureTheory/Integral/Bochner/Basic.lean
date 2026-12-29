@@ -17,7 +17,7 @@ import Mathlib.MeasureTheory.Integral.IntegrableOn
 import TauCeti.MeasureTheory.Integral.Lebesgue.Truncation
 
 /-!
-# Expectations of finite suprema, of finite sums, of shifts by constants, of positive parts, of
+# Expectations of suprema, of finite sums, of shifts by constants, of positive parts, of
 truncations from above, of products with a weight, of logarithms `log (1 + h / c)`, of functions
 that are close outside a small set, under combinations of measures and under Dirac measures
 
@@ -27,6 +27,10 @@ that are close outside a small set, under combinations of measures and under Dir
   finitely many integrable real functions is integrable, and its integral is at least the
   supremum of their integrals. Regrets against the best of finitely many comparators, whose
   expectation is compared with the best expected regret, use them.
+* `MeasureTheory.integral_iSup_eq_iff_forall_ae_eq_iSup`: for a nonempty family of integrable real
+  functions with the same integral `m`, over any index type, almost everywhere bounded above and
+  with an integrable pointwise supremum, the integral of the supremum is `m` if and only if each
+  function is almost everywhere equal to the supremum.
 * `MeasureTheory.integral_iSup_eq_iff_ae_eq`, `MeasureTheory.lt_integral_iSup_iff_not_ae_eq`: for
   finitely many integrable real functions with the same integral `m`, at least one, the integral of
   the pointwise supremum is `m` if the functions are almost everywhere equal, and is larger than
@@ -44,6 +48,10 @@ that are close outside a small set, under combinations of measures and under Dir
   `∫⁻ r Z ≤ ∫⁻ r X`.
 * `MeasureTheory.integral_le_const`: under a probability measure, an integrable real function that
   is almost surely at most `c` has expectation at most `c`.
+* `MeasureTheory.integrable_and_integral_le_iff_lintegral_ofReal_add_le`: under a probability
+  measure, for an almost everywhere strongly measurable real function `f` with `f + c ≥ 0` almost
+  surely and `a + c ≥ 0`, `f` is integrable with expectation at most `a` if and only if
+  `∫⁻ (f + c) ≤ a + c`.
 * `MeasureTheory.ae_eq_const_of_ae_le_of_le_integral`: under a probability measure, an integrable
   real function that is almost surely at most `c` and has expectation at least `c` is almost surely
   equal to `c`.
@@ -102,8 +110,9 @@ that are close outside a small set, under combinations of measures and under Dir
 ## Implementation notes
 
 The weighted comparison lemma `lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos` is adapted
-from the paper project `nickwkoning/lean_utility_optimal`. The lemmas `integral_iSup_eq_iff_ae_eq`
-and `lt_integral_iSup_iff_not_ae_eq` are adapted from
+from the paper project `nickwkoning/lean_utility_optimal`. The lemmas
+`integral_iSup_eq_iff_forall_ae_eq_iSup`, `integral_iSup_eq_iff_ae_eq` and
+`lt_integral_iSup_iff_not_ae_eq` are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Integral/Bochner/ISup.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
@@ -114,6 +123,21 @@ open Finset
 open scoped NNReal
 
 namespace MeasureTheory
+
+/-- Let `f i` be a nonempty family of integrable real functions with the same integral `m`, over any
+index type, that is almost everywhere bounded above and whose pointwise supremum is integrable. The
+integral of the supremum is `m` if and only if each function is almost everywhere equal to the
+supremum. -/
+lemma integral_iSup_eq_iff_forall_ae_eq_iSup {Ω ι : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω}
+    [Nonempty ι] {f : ι → Ω → ℝ} {m : ℝ} (hf : ∀ i, Integrable (f i) μ)
+    (hsup : Integrable (fun ω ↦ ⨆ i, f i ω) μ)
+    (hbdd : ∀ᵐ ω ∂μ, BddAbove (Set.range fun i ↦ f i ω)) (hm : ∀ i, ∫ ω, f i ω ∂μ = m) :
+    ∫ ω, ⨆ i, f i ω ∂μ = m ↔ ∀ i, f i =ᵐ[μ] fun ω ↦ ⨆ j, f j ω := by
+  refine ⟨fun h i ↦ ?_, fun h ↦ ?_⟩
+  · exact (integral_eq_iff_of_ae_le (hf i) hsup (hbdd.mono fun ω hω ↦ le_ciSup hω i)).1
+      ((hm i).trans h.symm)
+  · obtain ⟨i⟩ := ‹Nonempty ι›
+    rw [← hm i, integral_congr_ae (h i)]
 
 section Supremum
 
@@ -145,16 +169,13 @@ equal. -/
 lemma integral_iSup_eq_iff_ae_eq [Nonempty ι] {m : ℝ} (hf : ∀ i, Integrable (f i) μ)
     (hm : ∀ i, ∫ ω, f i ω ∂μ = m) :
     ∫ ω, ⨆ i, f i ω ∂μ = m ↔ ∀ᵐ ω ∂μ, ∀ i j, f i ω = f j ω := by
-  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-  · have hi (i : ι) : f i =ᵐ[μ] fun ω ↦ ⨆ i, f i ω :=
-      (integral_eq_iff_of_ae_le (hf i) (Integrable.iSup hf)
-        (ae_of_all _ fun ω ↦ Finite.le_ciSup (f · ω) i)).1 ((hm i).trans h.symm)
-    filter_upwards [ae_all_iff.2 hi] with ω hω i j
+  rw [integral_iSup_eq_iff_forall_ae_eq_iSup hf (Integrable.iSup hf)
+    (ae_of_all _ fun ω ↦ (Set.finite_range _).bddAbove) hm]
+  refine ⟨fun h ↦ ?_, fun h i ↦ ?_⟩
+  · filter_upwards [ae_all_iff.2 h] with ω hω i j
     exact (hω i).trans (hω j).symm
-  · rw [← hm (Classical.arbitrary ι)]
-    refine integral_congr_ae ?_
-    filter_upwards [h] with ω hω
-    simp [hω _ (Classical.arbitrary ι)]
+  · filter_upwards [h] with ω hω
+    simp only [hω _ i, ciSup_const]
 
 /-- For finitely many integrable real functions with the same integral `m`, at least one, the
 integral of their pointwise supremum is larger than `m` if and only if the functions are not almost
@@ -269,6 +290,27 @@ lemma ae_eq_const_of_ae_le_of_le_integral {f : Ω → ℝ} {c : ℝ} (hf : Integ
     (h : ∀ᵐ ω ∂P, f ω ≤ c) (hc : c ≤ ∫ ω, f ω ∂P) : ∀ᵐ ω ∂P, f ω = c :=
   (integral_eq_iff_of_ae_le hf (integrable_const c) h).1 <| by
     simpa using (integral_le_const hf h).antisymm hc
+
+/-- Under a probability measure, let `f` be an almost everywhere strongly measurable real function
+with `0 ≤ f + c` almost surely, and let `0 ≤ a + c`. Then `f` is integrable with expectation at most
+`a` if and only if the lower Lebesgue integral of `f + c` is at most `a + c`. -/
+lemma integrable_and_integral_le_iff_lintegral_ofReal_add_le {f : Ω → ℝ} {a c : ℝ}
+    (hf : AEStronglyMeasurable f P) (hfc : ∀ᵐ ω ∂P, 0 ≤ f ω + c) (hac : 0 ≤ a + c) :
+    Integrable f P ∧ ∫ ω, f ω ∂P ≤ a ↔
+      ∫⁻ ω, ENNReal.ofReal (f ω + c) ∂P ≤ ENNReal.ofReal (a + c) := by
+  have h (hfi : Integrable f P) :
+      ∫⁻ ω, ENNReal.ofReal (f ω + c) ∂P = ENNReal.ofReal (∫ ω, f ω ∂P + c) := by
+    rw [← ofReal_integral_eq_lintegral_ofReal (integrable_add_const_iff.2 hfi) hfc,
+      integral_add hfi (integrable_const c)]
+    simp
+  refine ⟨fun ⟨hfi, hfa⟩ ↦ ?_, fun hle ↦ ?_⟩
+  · rw [h hfi]
+    gcongr
+  · have hfi : Integrable f P := integrable_add_const_iff.1 <|
+      (lintegral_ofReal_ne_top_iff_integrable (hf.add aestronglyMeasurable_const) hfc).1
+        (hle.trans_lt ENNReal.ofReal_lt_top).ne
+    rw [h hfi, ENNReal.ofReal_le_ofReal_iff hac] at hle
+    exact ⟨hfi, by linarith⟩
 
 section Const
 
