@@ -63,7 +63,9 @@ theorem TendstoInMeasure.exists_tendsto_toLp_of_norm_le {α E : Type*} {m : Meas
   have h0 : {ω | ‖C‖₊ + 1 ≤ ‖f n ω‖₊}.indicator (f n) =ᵐ[μ] 0 := by
     filter_upwards [hC' n] with ω hω
     refine Set.indicator_of_notMem (fun h ↦ ?_) _
-    linarith [show ‖C‖ + 1 ≤ ‖f n ω‖ from h]
+    rw [Set.mem_ofPred_eq, ← NNReal.coe_le_coe] at h
+    push_cast at h
+    linarith
   simp [eLpNorm_congr_ae h0]
 
 /-- Let the functions `x r` be almost everywhere strongly measurable and bounded in norm by one

@@ -13,6 +13,7 @@ public import Mathlib.MeasureTheory.Function.ConvergenceInDistribution
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.HasLaw
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
 import LMLExplore.MeasureTheory.Function.LpSpace.TendstoInMeasure
 import LMLExplore.Probability.Distributions.Gaussian.HasGaussianLaw.Pi
@@ -247,8 +248,9 @@ theorem tendstoInDistribution_inv_sqrt_mul_sumRewards_prodMk_sum_div_sub_bandit 
       have hθ := sum_smul_armPair_apply (range t) (A · ω) (fun a r ↦ f a (Y r ω)) (√t)⁻¹
         (fun _ ↦ 1) (fun r ↦ harmonicWeight t r - 1) a
       simp only [one_mul] at hθ
-    · exact hθ.1.symm
-    · exact (congrArg _ (sum_sumRewards_div_sub_sumRewards a t ω)).trans hθ.2.symm
+    · simp only [Function.comp_apply, ENat.toNat_withTop_natCast, θ, hθ.1, sumRewards]
+    · simp only [Function.comp_apply, ENat.toNat_withTop_natCast, θ, hθ.2,
+        sum_sumRewards_div_sub_sumRewards]
   · exact (measurable_of_finite fun a ↦ (√(t : ℝ))⁻¹ • armPair 1 (harmonicWeight t r - 1) a).comp
       (h.adapted_action_filtrationAction r)
   · -- the weights are small

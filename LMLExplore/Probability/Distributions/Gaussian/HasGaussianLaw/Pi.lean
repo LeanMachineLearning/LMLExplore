@@ -9,7 +9,7 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.HasLaw
-import Mathlib.Probability.Distributions.Gaussian.Fernique
+import LMLExplore.Probability.Distributions.Gaussian.Pi
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import TauCeti.Probability.Distributions.Gaussian.Pi
 
@@ -65,13 +65,10 @@ real Gaussian coordinates of variances `v i` is `∑ i, u i ^ 2 * v i`. -/
 lemma HasLaw.variance_inner_toLp_pi_gaussianReal
     (hZ : HasLaw Z (Measure.pi fun i ↦ gaussianReal (m i) (v i)) P) (u : EuclideanSpace ℝ ι) :
     Var[fun ω ↦ ⟪u, toLp 2 (Z ω)⟫; P] = ∑ i, u i ^ 2 * v i := by
-  have h (x : ι → ℝ) : ⟪u, toLp 2 x⟫ = (∑ i, fun x : ι → ℝ ↦ u i * x i) x := by
-    simp only [PiLp.inner_apply, RCLike.inner_apply, conj_trivial, Finset.sum_apply]
-    exact Finset.sum_congr rfl fun i _ ↦ by ring
+  have h (ω : Ω) : ⟪u, toLp 2 (Z ω)⟫ = ∑ i, u i * Z ω i := by
+    simp [PiLp.inner_apply, mul_comm]
   simp_rw [h]
-  rw [← Function.comp_def, ← variance_map (by fun_prop) hZ.aemeasurable, hZ.map_eq,
-    variance_sum_pi fun i ↦ ?_]
-  · exact Finset.sum_congr rfl fun i _ ↦ by rw [variance_const_mul, variance_fun_id_gaussianReal]
-  · exact MemLp.const_mul IsGaussian.memLp_two_id _
+  rw [((hasLaw_sum_mul_pi_gaussianReal m v u).fun_comp hZ).variance_eq, variance_id_gaussianReal]
+  simp
 
 end ProbabilityTheory
