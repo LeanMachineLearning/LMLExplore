@@ -311,12 +311,8 @@ theorem isEProcess_logLinearInference [BorelSpace E] [SecondCountableTopology E]
   · have hp := measurable_logLinearDensity ha hζ w
     have he : IsEVar (fun x ↦ (logLinearDensity a ζ w x)⁻¹) {P} := by
       refine ⟨hp.inv, fun P' hP' ↦ ?_⟩
-      calc ∫⁻ x, (logLinearDensity a ζ w x)⁻¹ ∂P'
-          = ∫⁻ x, (logLinearDensity a ζ w * fun x ↦ (logLinearDensity a ζ w x)⁻¹) x ∂Q := by
-            rw [mem_singleton_iff.1 hP', hP]
-            exact lintegral_withDensity_eq_lintegral_mul _ hp hp.inv
-        _ ≤ 1 := by simpa [ENNReal.mul_inv_cancel, logLinearDensity_ne_zero,
-            logLinearDensity_ne_top] using hQ
+      rw [mem_singleton_iff.1 hP', hP, ← setLIntegral_univ, ← withDensity_apply _ .univ]
+      exact (withDensity_inv_same_le hp.aemeasurable univ).trans hQ
     have h := he.isEProcess_prod_piLT (by simpa using hPp)
     rw [iidNull_singleton] at h
     refine h.mono hE fun n ω ↦ (biInf_le _ hw).trans_eq ?_
