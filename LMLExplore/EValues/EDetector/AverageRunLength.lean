@@ -68,6 +68,8 @@ does not read the auxiliary variables keeps its robust average run length and it
 
 ## Main statements
 
+* `MeasureTheory.IsStoppingTime.isAlarm_max_one`: the maximum of a stopping time and of `1` is an
+  alarm.
 * `ProbabilityTheory.IsAlarm.isOptionallyARLValid_min_natCast`: for an alarm that is almost surely
   never raised under the null, its minimum with a time `c ≠ 0` is optional-horizon valid at every
   scale `γ ≤ c`.
@@ -161,6 +163,11 @@ alarm. -/
 theorem isAlarm_hittingAfter {β : Type*} [MeasurableSpace β] {u : ℕ → Ω → β} (hu : Adapted ℱ u)
     {s : Set β} (hs : MeasurableSet s) : IsAlarm (hittingAfter u s 1) ℱ :=
   ⟨hu.isStoppingTime_hittingAfter hs, fun ω ↦ by exact_mod_cast le_hittingAfter (u := u) ω⟩
+
+/-- The maximum of a stopping time and of `1` is an alarm. -/
+theorem _root_.MeasureTheory.IsStoppingTime.isAlarm_max_one (hT : IsStoppingTime ℱ T) :
+    IsAlarm (fun ω ↦ max (T ω) 1) ℱ :=
+  ⟨by simpa using hT.max (isStoppingTime_natCast 1), fun _ ↦ le_max_right _ _⟩
 
 /-- An alarm composed with a map that is measurable between two filtrations at every time is an
 alarm. -/

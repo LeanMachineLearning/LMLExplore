@@ -64,6 +64,7 @@ import Statlib.ForMathlib.EReal
   `ENNReal.toENNReal_log_inv_prod`: the same for a finite product of factors at most `1`.
 * `ENNReal.mul_toENNReal_log_inv`: `x (log (1/x))⁺` is the positive part of `negMulLog x`, and
   `ENNReal.continuous_mul_toENNReal_log_inv`: it is a continuous function of `x : ℝ≥0∞`.
+* `ENNReal.toENNReal_log_inv_mul_add_mul_le`: `(log (1/x))⁺` is a convex function of `x : ℝ≥0∞`.
 * `ENNReal.tendsto_toReal_log_inv_nhdsGT_zero`: the level `log (1/α)` tends to `∞` as `α → 0`.
 * `ENNReal.tendsto_toENNReal_log_inv_nhdsGT_zero`: the same for the level in `ℝ≥0∞`.
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
@@ -345,6 +346,24 @@ lemma continuous_toENNReal_log_inv : Continuous fun x : ℝ≥0∞ ↦ (log x⁻
 /-- The positive part `(log (1/x))⁺` is an antitone function of `x : ℝ≥0∞`. -/
 lemma antitone_toENNReal_log_inv : Antitone fun x : ℝ≥0∞ ↦ (log x⁻¹).toENNReal :=
   fun _ _ h ↦ EReal.toENNReal_le_toENNReal (log_le_log (ENNReal.inv_le_inv.2 h))
+
+/-- **The positive part `(log (1/x))⁺` is a convex function** of `x : ℝ≥0∞`: for weights
+`s, t : ℝ≥0∞` of sum `1`, `(log (1/(s x + t y)))⁺ ≤ s (log (1/x))⁺ + t (log (1/y))⁺`, with
+`0 * ∞ = 0`. -/
+lemma toENNReal_log_inv_mul_add_mul_le {s t : ℝ≥0∞} (hst : s + t = 1) (x y : ℝ≥0∞) :
+    (log (s * x + t * y)⁻¹).toENNReal ≤ s * (log x⁻¹).toENNReal + t * (log y⁻¹).toENNReal := by
+  lift s to ℝ≥0 using ne_top_of_le_ne_top one_ne_top (hst ▸ le_self_add)
+  lift t to ℝ≥0 using ne_top_of_le_ne_top one_ne_top (hst ▸ le_add_self)
+  have h (r : ℝ≥0) (z : ℝ≥0∞) :
+      -((r * (log z⁻¹).toENNReal : ℝ≥0∞) : EReal) ≤ ((r : ℝ) : EReal) * log z := by
+    rw [EReal.coe_ennreal_mul, EReal.neg_le, ← mul_neg, ← log_inv]
+    refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+    exact (le_max_right _ _).trans_eq EReal.coe_toENNReal_eq_max.symm
+  rw [← EReal.toENNReal_coe (x := s * (log x⁻¹).toENNReal + t * (log y⁻¹).toENNReal), log_inv]
+  refine EReal.toENNReal_le_toENNReal (EReal.neg_le.1 ?_)
+  rw [EReal.coe_ennreal_add, EReal.neg_add (.inl (EReal.coe_ennreal_ne_bot _))
+    (.inr (EReal.coe_ennreal_ne_bot _)), sub_eq_add_neg]
+  exact (add_le_add (h s x) (h t y)).trans (mul_log_add_mul_log_le_log (by exact_mod_cast hst) x y)
 
 /-- For `x ≠ 0`, `(log (1/x))⁺` is the positive part of the real number `-log x`. -/
 lemma toENNReal_log_inv_of_ne_zero {x : ℝ≥0∞} (hx : x ≠ 0) :
