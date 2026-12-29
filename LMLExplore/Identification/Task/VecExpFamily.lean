@@ -1,0 +1,76 @@
+/-
+Copyright (c) 2026 LMLExplore contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: LMLExplore contributors
+-/
+module
+
+public import LMLExplore.Identification.Task.TransportationCost
+public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
+public import Mathlib.Topology.Semicontinuity.Defs
+import LMLExplore.Identification.Task.Continuity
+import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Analytic
+
+/-!
+# The cost of the alternatives on exponential families with vector statistics
+
+Consider an identification task and a set `S` of models at which every arm `a` has a law in an
+exponential family with a vector statistic: for a measure `ρ a` and a statistic `T a` with values in
+a finite-dimensional real inner product space `E a`, the law of the arm `a` at the model `θ ∈ S` is
+the member of natural parameter `η θ a` of the family of `ρ a` and `T a`, in the interior of
+`(ρ a).vecIntegrableExpSet (T a)`. This is the setting of
+`LMLExplore/Identification/Task/DesignRate/VecExpFamily.lean`. If the natural parameters are
+continuous functions of the model on `S`, then the relative entropies `θ ↦ KL(ν_a(θ), ν_a(θ'))` are
+finite and continuous on `S`, and the cost `(θ, w) ↦ D(θ, w, ¬i)` of the alternatives is upper
+semicontinuous on `S`.
+
+This is the hypothesis of `LMLExplore/Identification/Task/OptAllocSelection.lean`, which gives
+measurable plug-in targets `w(θ)`. The targets of a tracking algorithm on exponential families are
+their values at an estimate of the natural parameters with values in `S`, such as
+`Learning.expFamilyEstimate`.
+
+## Main statements
+
+* `LMLExplore.Identification.IdentTask.upperSemicontinuousOn_altCost_vecExpFamily`: the upper
+  semicontinuity of the cost of the alternatives.
+
+## Implementation notes
+
+Adapted from `EValuesResearch/Results/SecondOrderIdentification/ExpFamilyPlugIn.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the models are the vectors of natural
+parameters of regular minimal families.
+-/
+
+public section
+
+open MeasureTheory InformationTheory Set
+
+namespace LMLExplore.Identification.IdentTask
+
+variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨 : MeasurableSpace 𝓨}
+  {E : α → Type*} [∀ a, NormedAddCommGroup (E a)] [∀ a, InnerProductSpace ℝ (E a)]
+  [∀ a, FiniteDimensional ℝ (E a)] {task : IdentTask α Θ ℐ 𝓨} {ρ : α → Measure 𝓨}
+  {T : (a : α) → 𝓨 → E a} [TopologicalSpace Θ] {η : Θ → (a : α) → E a} {S : Set Θ} {i : ℐ}
+
+/-- **The cost of the alternatives is upper semicontinuous on exponential families.** At the models
+`θ` of a set `S`, let the finitely many arms have laws in exponential families with statistics in
+finite-dimensional real inner product spaces, with natural parameters `η θ a` in the interiors of
+`(ρ a).vecIntegrableExpSet (T a)` that are continuous functions of `θ` on `S`, and let the
+alternatives to `i` be in `S`. Then `(θ, w) ↦ D(θ, w, ¬i)` is upper semicontinuous on
+`S ×ˢ univ`. -/
+theorem upperSemicontinuousOn_altCost_vecExpFamily
+    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a))
+    (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hη_cont : ContinuousOn η S) (h_alt : task.alt i ⊆ S) :
+    UpperSemicontinuousOn (fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i) (S ×ˢ univ) := by
+  simp_rw [altCost_def]
+  refine task.upperSemicontinuousOn_biInf_cost (fun θ' hθ' a ↦ ?_) fun θ' hθ' θ hθ a ↦ ?_
+  · have hθ'a := interior_subset (hη θ' (h_alt hθ') a)
+    refine ContinuousOn.congr ?_ fun θ hθ ↦ by rw [hν θ hθ a, hν θ' (h_alt hθ') a]
+    exact (Measure.continuousOn_klDiv_vecExpFamily_left hθ'a).comp
+      ((continuous_apply a).comp_continuousOn hη_cont) fun θ hθ ↦ hη θ hθ a
+  · have hθ'a := interior_subset (hη θ' (h_alt hθ') a)
+    rw [hν θ hθ a, hν θ' (h_alt hθ') a, Measure.klDiv_vecExpFamily (hη θ hθ a) hθ'a]
+    exact ENNReal.ofReal_ne_top
+
+end LMLExplore.Identification.IdentTask
