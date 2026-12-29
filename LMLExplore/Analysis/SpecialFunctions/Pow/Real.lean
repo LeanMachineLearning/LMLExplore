@@ -19,6 +19,7 @@ at most its limit `exp q`.
 
 * `Real.max_rpow_add_rpow_sub`: `max (r ^ (ρ + δ)) (r ^ (ρ - δ)) = exp (ρ * log r + δ * |log r|)`
   for `r > 0` and `δ ≥ 0`.
+* `Real.max_one_rpow_le_one_add_rpow`: `max 1 r ^ p ≤ 1 + r ^ p` for `r ≥ 0` and `p ≥ 0`.
 * `Real.one_add_div_rpow_le_one_add_div_rpow`: `(1 + q / m) ^ m ≤ (1 + q / n) ^ n` for `0 ≤ m ≤ n`
   and `q ≥ -m`.
 * `Real.one_add_div_rpow_le_exp`: `(1 + q / n) ^ n ≤ exp q` for `n ≥ 0` and `q ≥ -n`.
@@ -41,6 +42,12 @@ theorem max_rpow_add_rpow_sub {r : ℝ} (hr : 0 < r) (ρ : ℝ) {δ : ℝ} (hδ 
   rw [abs_eq_max_neg, mul_max_of_nonneg _ _ hδ, ← max_add_add_left, exp_monotone.map_max]
   simp only [rpow_def_of_pos hr]
   ring_nf
+
+/-- For `r ≥ 0` and `p ≥ 0`, `max 1 r ^ p ≤ 1 + r ^ p`. -/
+theorem max_one_rpow_le_one_add_rpow {r p : ℝ} (hr : 0 ≤ r) (hp : 0 ≤ p) :
+    max 1 r ^ p ≤ 1 + r ^ p := by
+  rw [rpow_max zero_le_one hr hp, one_rpow]
+  exact max_le_add_of_nonneg zero_le_one (rpow_nonneg hr p)
 
 /-- For real exponents `0 ≤ m ≤ n` and `q ≥ -m`, `(1 + q / m) ^ m ≤ (1 + q / n) ^ n`. -/
 theorem one_add_div_rpow_le_one_add_div_rpow {q m n : ℝ} (hm : 0 ≤ m) (hmn : m ≤ n)

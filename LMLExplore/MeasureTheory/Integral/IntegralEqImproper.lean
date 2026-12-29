@@ -8,6 +8,7 @@ module
 public import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 import LMLExplore.Analysis.Calculus.FDeriv.Measurable
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
+import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
@@ -16,6 +17,8 @@ import Mathlib.MeasureTheory.Integral.Prod
 Let `μ` be a measure on `ℝ` with a finite mass on the intervals `(a, s]`, and `g` a function with
 values in a real normed space that tends to `0` at infinity, with a derivative `g'` on `(a, ∞)`. If
 `μ (a, s] • g' s` is integrable on `(a, ∞)`, then `∫_{(a, ∞)} g dμ = ∫_a^∞ μ (a, s] • -g'(s) ds`.
+For the measure of density `β s ^ (β - 1)` on `(0, ∞)`, this is the integration by parts against a
+power of `s`.
 
 ## Main statements
 
@@ -23,6 +26,8 @@ values in a real normed space that tends to `0` at infinity, with a derivative `
   parts.
 * `MeasureTheory.setIntegral_Ioi_comp_div_eq_integral_measureReal_Ioc_smul_neg_deriv`: for `a = 0`,
   the same at the scale `x > 0`, `∫_{(0, ∞)} g (y / x) dμ(y) = ∫_0^∞ μ (0, s x] • -g'(s) ds`.
+* `MeasureTheory.integral_Ioi_rpow_smul_neg_deriv`: for `β > 0` and an integrable `s ^ β • g' s`,
+  `∫_0^∞ s ^ β • -g'(s) ds = β • ∫_0^∞ s ^ (β - 1) • g(s) ds`.
 
 ## Implementation notes
 
@@ -30,7 +35,8 @@ The masses are those of the intervals `(a, s]`, so that `g` need not have a limi
 only the product `μ (a, s] • g' s` has to be integrable.
 
 The proofs are adapted from
-`EValuesResearch/ForLMLExplore/Analysis/Asymptotics/RegularVariation/Abelian.lean` in
+`EValuesResearch/ForLMLExplore/Analysis/Asymptotics/RegularVariation/Abelian.lean`, and for the
+power of `s` from `EValuesResearch/Results/MixtureMeanEstimator/LocalLimit.lean`, in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
 -/
 
@@ -141,5 +147,38 @@ theorem setIntegral_Ioi_comp_div_eq_integral_measureReal_Ioc_smul_neg_deriv {x :
     (by simpa only [Measure.real, hmap] using hint)
   rw [he.setIntegral_map, hpre] at h
   simpa only [Measure.real, hmap] using h
+
+/-- **Integration by parts against a power** on `(0, ∞)`: if `g`, with values in a real normed
+space, has the derivative `g'` on `(0, ∞)` and tends to `0` at infinity, and `s ^ β • g' s` is
+integrable on `(0, ∞)` for an exponent `β > 0`, then
+`∫_0^∞ s ^ β • -g'(s) ds = β • ∫_0^∞ s ^ (β - 1) • g(s) ds`. -/
+theorem integral_Ioi_rpow_smul_neg_deriv {β : ℝ} (hβ : 0 < β)
+    (hg : ∀ s ∈ Ioi (0 : ℝ), HasDerivAt g (g' s) s) (hg0 : Tendsto g atTop (𝓝 0))
+    (hint : IntegrableOn (fun s ↦ s ^ β • g' s) (Ioi 0)) :
+    ∫ s in Ioi 0, s ^ β • -g' s = β • ∫ s in Ioi 0, s ^ (β - 1) • g s := by
+  -- the measure of density `β * s ^ (β - 1)` gives the mass `s ^ β` to `(0, s]`
+  have hpos {s : ℝ} (hs : 0 < s) : 0 ≤ β * s ^ (β - 1) := by positivity
+  set ν : Measure ℝ := volume.withDensity fun s ↦ ENNReal.ofReal (β * s ^ (β - 1))
+  have hν (s : ℝ) (hs : 0 ≤ s) : ν (Ioc 0 s) = ENNReal.ofReal (s ^ β) := by
+    have hi := (intervalIntegral.intervalIntegrable_rpow' (a := 0) (b := s)
+      (by linarith : -1 < β - 1)).1.const_mul β
+    rw [withDensity_apply _ measurableSet_Ioc, ← ofReal_integral_eq_lintegral_ofReal hi
+      ((ae_restrict_mem measurableSet_Ioc).mono fun y hy ↦ hpos hy.1), integral_const_mul,
+      ← intervalIntegral.integral_of_le hs, integral_rpow (.inl (by linarith))]
+    simp [Real.zero_rpow hβ.ne', mul_div_cancel₀ _ hβ.ne']
+  have hreal (s : ℝ) (hs : s ∈ Ioi 0) : ν.real (Ioc 0 s) = s ^ β := by
+    rw [measureReal_def, hν s (le_of_lt hs),
+      ENNReal.toReal_ofReal (Real.rpow_nonneg (le_of_lt hs) β)]
+  have h := setIntegral_Ioi_eq_integral_measureReal_Ioc_smul_neg_deriv (μ := ν) (fun s ↦ ?_) hg hg0
+    (hint.congr_fun (fun s hs ↦ by simp only [hreal s hs]) measurableSet_Ioi)
+  · have h' : ∫ s in Ioi 0, ν.real (Ioc 0 s) • -g' s = ∫ s in Ioi 0, s ^ β • -g' s :=
+      setIntegral_congr_fun measurableSet_Ioi fun s hs ↦ by simp only [hreal s hs]
+    rw [← h', ← h, setIntegral_withDensity_eq_setIntegral_toReal_smul (by fun_prop) (by simp) _
+      measurableSet_Ioi, ← integral_smul]
+    refine setIntegral_congr_fun measurableSet_Ioi fun s hs ↦ ?_
+    simp only [ENNReal.toReal_ofReal (hpos hs), mul_smul]
+  · rcases le_or_gt 0 s with hs | hs
+    · simp [hν s hs]
+    · simp [Ioc_eq_empty hs.not_gt]
 
 end MeasureTheory
