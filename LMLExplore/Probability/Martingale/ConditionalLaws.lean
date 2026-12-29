@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Process.ConditionalLaws
 import LMLExplore.Algebra.Order.BigOperators.Expect
 import LMLExplore.Algebra.Order.Group.Indicator
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Probability.Martingale.ExactVille
 import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 import LMLExplore.Probability.Moments.KLChernoff
@@ -30,9 +31,11 @@ For functions `f k` with `f k (X k) ∈ [0, 1]` and conditional means `p k`, the
 `N = ∑ k ∈ [m, n), f k (X k)`, simultaneously for all `n ≥ m`. It implies two forms of Freedman's
 inequality for `N - A`, where `A = ∑ k ∈ [m, n), p k`: one with the sum of the conditional Bernoulli
 variances `p k (1 - p k)`, and one with the *observed variance* `N (1 - N / T)`, where `T = n - m`
-is the number of observations. The case of the indicator functions of random sets `B k`, known at
-the time `k`, is stated separately: `N` is the number of observations with `X k ∈ B k`, and
-`p k = G k (B k)`. A random set known at the time `m` is the case of a constant sequence `B`.
+is the number of observations. It also implies the inequality of the Poisson laws, for
+`t N - (exp t - 1) A`, and with it a bound on `|N - A|` that depends on the *observed sum* `N` only.
+The case of the indicator functions of random sets `B k`, known at the time `k`, is stated
+separately: `N` is the number of observations with `X k ∈ B k`, and `p k = G k (B k)`. A random set
+known at the time `m` is the case of a constant sequence `B`.
 
 ## Main statements
 
@@ -44,14 +47,23 @@ In the namespace `ProbabilityTheory.HasCondLaws`:
   past at the time `m`.
 * `measure_inter_exists_le_sum_mul_sub_log_le`: the exponential inequality for the sums of the
   `f k (X k) ∈ [0, 1]`, at any real parameter `t`.
+* `measure_inter_exists_add_sum_le_mul_sum_le`: the same inequality with any upper bounds `c k` in
+  place of `log (1 - p k + p k exp t)`.
 * `measure_inter_exists_add_mul_sum_le_mul_sub_le`: Freedman's inequality with the sum of the
   conditional Bernoulli variances.
 * `measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_sub_le`: Freedman's inequality with the
   observed variance.
+* `measure_inter_exists_add_mul_sum_le_mul_sum_le`: the inequality of the Poisson laws, the case
+  `c k = (exp t - 1) p k`.
+* `measure_inter_exists_mul_sum_add_le_mul_add_abs_sub_le`: the two-sided bound on `|N - A|` in
+  terms of `N`, at a parameter `lam ≥ 0`.
 * `measure_inter_exists_le_sum_mul_indicator_sub_log_le`,
   `measure_inter_exists_add_mul_sum_le_mul_indicator_sub_le`,
-  `measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_indicator_sub_le`: the last three
-  inequalities for the number of observations in predictable random sets.
+  `measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_indicator_sub_le`,
+  `measure_inter_exists_add_mul_sum_le_mul_sum_indicator_le`,
+  `measure_inter_exists_mul_sum_indicator_add_le_mul_add_abs_sub_le`: the exponential inequality at
+  a parameter `t`, the two forms of Freedman's inequality, the inequality of the Poisson laws and
+  the two-sided bound, for the number of observations in predictable random sets.
 
 ## Implementation notes
 
@@ -64,12 +76,15 @@ In the namespace `ProbabilityTheory.HasCondLaws`:
   `LMLExplore/Probability/Martingale/Freedman.lean`, is Freedman's inequality for real variables
   bounded above, with their conditional second moments, from the time `0`.
 * The statements are adapted from
-  `EValuesResearch/ForLMLExplore/Probability/Process/ConditionalVille.lean` and
-  `EValuesResearch/ForLMLExplore/Probability/Process/ConditionalFreedman.lean` in
-  `RemyDegenne/evalues_research` at commit `6db2ef6`.
+  `EValuesResearch/ForLMLExplore/Probability/Process/ConditionalVille.lean`,
+  `EValuesResearch/ForLMLExplore/Probability/Process/ConditionalFreedman.lean` and
+  `EValuesResearch/Results/DistributionBands/Chaining.lean` in `RemyDegenne/evalues_research` at
+  commit `6db2ef6`.
 
 ## References
 
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026: Note 66.
 * [Fre75] D. A. Freedman, *On tail probabilities for martingales*, Annals of Probability 3 (1975),
   100-118.
 -/
@@ -196,6 +211,33 @@ private theorem HasCondLaws.ae_forall_mem_Icc_of_integral_eq (h : HasCondLaws X 
   filter_upwards [h.ae_integral_mem_Icc (hf k hk) (hf01 k hk), hp k hk] with ω hω hpω
   rwa [← hpω]
 
+/-- **Exponential inequality with a bound on the conditional moment generating functions.** For
+`k ≥ m`, let `f k` be a function of the past `ℱ k` and of an observation, with `f k (X k) ∈ [0, 1]`
+almost surely, and let `p k` be almost surely equal to its conditional mean `∫ x, f k ω x ∂(G k ω)`.
+Let `t` be a real number, and let `c k` be such that the moment generating function at `t` of the
+Bernoulli law of mean `p k`, which is `1 - p k + p k exp t`, is almost surely at most `exp (c k)`.
+For every level `ℓ` known at the time `m` and every event `s` of the past `ℱ m`, the probability of
+`s` and of `ℓ + ∑ k ∈ [m, n), c k ≤ t ∑ k ∈ [m, n), f k (X k)` for some `n ≥ m` is at most
+`∫⁻ ω in s, exp (-ℓ ω) ∂P`. -/
+theorem HasCondLaws.measure_inter_exists_add_sum_le_mul_sum_le (h : HasCondLaws X G ℱ P)
+    (hf : ∀ k ≥ m, Measurable[(ℱ k).prod m𝓧] (Function.uncurry (f k)))
+    (hf01 : ∀ k ≥ m, ∀ᵐ ω ∂P, f k ω (X k ω) ∈ Icc 0 1)
+    (hp : ∀ k ≥ m, ∀ᵐ ω ∂P, ∫ x, f k ω x ∂(G k ω) = p k ω) (hℓ : Measurable[ℱ m] ℓ)
+    (hs : MeasurableSet[ℱ m] s) (t : ℝ) {c : ℕ → Ω → ℝ}
+    (hc : ∀ k ≥ m, ∀ᵐ ω ∂P, 1 - p k ω + p k ω * exp t ≤ exp (c k ω)) :
+    P (s ∩ {ω | ∃ n ≥ m, ℓ ω + ∑ k ∈ Finset.Ico m n, c k ω ≤
+      t * ∑ k ∈ Finset.Ico m n, f k ω (X k ω)}) ≤
+      ∫⁻ ω in s, ENNReal.ofReal (exp (-ℓ ω)) ∂P := by
+  refine (measure_mono_ae ?_).trans
+    (h.measure_inter_exists_le_sum_mul_sub_log_le hf hf01 hp hℓ hs t)
+  filter_upwards [h.ae_forall_mem_Icc_of_integral_eq hf hf01 hp,
+    ae_all_iff.2 fun k ↦ ae_all_iff.2 (hc k)] with ω hpω hcω ⟨hωs, n, hn, hle⟩
+  refine ⟨hωs, n, hn, (le_sub_iff_add_le.2 hle).trans ?_⟩
+  rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
+  refine Finset.sum_le_sum fun k hk ↦ sub_le_sub_left ?_ _
+  have hk := (Finset.mem_Ico.1 hk).1
+  exact (log_le_iff_le_exp (one_sub_add_mul_exp_pos (hpω k hk) t)).2 (hcω k hk)
+
 /-- **Freedman's inequality with the sum of the conditional Bernoulli variances** [Fre75]. For
 `k ≥ m`, let `f k` be a function of the past `ℱ k` and of an observation, with `f k (X k) ∈ [0, 1]`
 almost surely, and let `p k` be almost surely equal to its conditional mean `∫ x, f k ω x ∂(G k ω)`.
@@ -212,17 +254,14 @@ theorem HasCondLaws.measure_inter_exists_add_mul_sum_le_mul_sub_le (h : HasCondL
         ∑ k ∈ Finset.Ico m n, p k ω * (1 - p k ω) ≤
       t * (∑ k ∈ Finset.Ico m n, f k ω (X k ω) - ∑ k ∈ Finset.Ico m n, p k ω)}) ≤
       ∫⁻ ω in s, ENNReal.ofReal (exp (-ℓ ω)) ∂P := by
-  refine (measure_mono_ae ?_).trans
-    (h.measure_inter_exists_le_sum_mul_sub_log_le hf hf01 hp hℓ hs t)
-  filter_upwards [h.ae_forall_mem_Icc_of_integral_eq hf hf01 hp] with ω hpω ⟨hωs, n, hn, hle⟩
-  refine ⟨hωs, n, hn, ?_⟩
-  have hlog (k : ℕ) (hk : k ∈ Finset.Ico m n) := (log_le_iff_le_exp
-    (one_sub_add_mul_exp_pos (hpω k (Finset.mem_Ico.1 hk).1) t)).2
-      (one_sub_add_mul_exp_le_exp_mul_add (hpω k (Finset.mem_Ico.1 hk).1) t)
-  have hsum := Finset.sum_le_sum hlog
-  rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum] at hsum
-  rw [Finset.sum_sub_distrib, ← Finset.mul_sum]
-  linarith
+  refine (measure_mono ?_).trans (h.measure_inter_exists_add_sum_le_mul_sum_le hf hf01 hp hℓ hs t
+    (c := fun k ω ↦ t * p k ω + (exp |t| - 1 - |t|) * (p k ω * (1 - p k ω))) fun k hk ↦ ?_)
+  · rintro ω ⟨hωs, n, hn, hle⟩
+    refine ⟨hωs, n, hn, ?_⟩
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum]
+    linarith
+  · filter_upwards [h.ae_forall_mem_Icc_of_integral_eq hf hf01 hp] with ω hpω
+    exact one_sub_add_mul_exp_le_exp_mul_add (hpω k hk) t
 
 /-- **Freedman's inequality with the observed variance** [Fre75]. For `k ≥ m`, let `f k` be a
 function of the past `ℱ k` and of an observation, with `f k (X k) ∈ [0, 1]` almost surely, and let
@@ -265,6 +304,70 @@ theorem HasCondLaws.measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_sub_
     linarith
   · refine .inr ⟨hωs, n, hn, ?_⟩
     rw [habs] at hle hV
+    linarith
+
+/-- **Poisson-type exponential inequality for sums of `[0, 1]`-valued functions of the
+observations.** For `k ≥ m`, let `f k` be a function of the past `ℱ k` and of an observation, with
+`f k (X k) ∈ [0, 1]` almost surely, and let `p k` be almost surely equal to its conditional mean
+`∫ x, f k ω x ∂(G k ω)`. For every real `t`, every level `ℓ` known at the time `m` and every event
+`s` of the past `ℱ m`, the probability of `s` and of
+`ℓ + (exp t - 1) ∑ k ∈ [m, n), p k ≤ t ∑ k ∈ [m, n), f k (X k)` for some `n ≥ m` is at most
+`∫⁻ ω in s, exp (-ℓ ω) ∂P`. -/
+theorem HasCondLaws.measure_inter_exists_add_mul_sum_le_mul_sum_le (h : HasCondLaws X G ℱ P)
+    (hf : ∀ k ≥ m, Measurable[(ℱ k).prod m𝓧] (Function.uncurry (f k)))
+    (hf01 : ∀ k ≥ m, ∀ᵐ ω ∂P, f k ω (X k ω) ∈ Icc 0 1)
+    (hp : ∀ k ≥ m, ∀ᵐ ω ∂P, ∫ x, f k ω x ∂(G k ω) = p k ω) (hℓ : Measurable[ℱ m] ℓ)
+    (hs : MeasurableSet[ℱ m] s) (t : ℝ) :
+    P (s ∩ {ω | ∃ n ≥ m, ℓ ω + (exp t - 1) * ∑ k ∈ Finset.Ico m n, p k ω ≤
+      t * ∑ k ∈ Finset.Ico m n, f k ω (X k ω)}) ≤
+      ∫⁻ ω in s, ENNReal.ofReal (exp (-ℓ ω)) ∂P := by
+  have hc (k : ℕ) (ω : Ω) : 1 - p k ω + p k ω * exp t ≤ exp ((exp t - 1) * p k ω) := by
+    linarith [add_one_le_exp ((exp t - 1) * p k ω)]
+  simpa only [← Finset.mul_sum] using h.measure_inter_exists_add_sum_le_mul_sum_le hf hf01 hp hℓ hs
+    t fun k _ ↦ ae_of_all _ (hc k)
+
+/-- **The sum of the conditional means is close to the observed sum.** For `k ≥ m`, let `f k` be a
+function of the past `ℱ k` and of an observation, with `f k (X k) ∈ [0, 1]` almost surely, and let
+`p k` be almost surely equal to its conditional mean `∫ x, f k ω x ∂(G k ω)`. Let
+`N = ∑ k ∈ [m, n), f k (X k)` and `A = ∑ k ∈ [m, n), p k`. For `lam ≥ 0`, every level `ℓ` known at
+the time `m` and every event `s` of `ℱ m`, the probability of `s` and of
+`lam N + ℓ ≤ (1 - exp (-lam)) (N + |N - A|)` for some `n ≥ m` is at most
+`2 ∫⁻ ω in s, exp (-ℓ ω) ∂P`. For `lam > 0`, this inequality is
+`(lam N + ℓ) / (1 - exp (-lam)) - N ≤ |N - A|`. -/
+theorem HasCondLaws.measure_inter_exists_mul_sum_add_le_mul_add_abs_sub_le
+    (h : HasCondLaws X G ℱ P) (hf : ∀ k ≥ m, Measurable[(ℱ k).prod m𝓧] (Function.uncurry (f k)))
+    (hf01 : ∀ k ≥ m, ∀ᵐ ω ∂P, f k ω (X k ω) ∈ Icc 0 1)
+    (hp : ∀ k ≥ m, ∀ᵐ ω ∂P, ∫ x, f k ω x ∂(G k ω) = p k ω) (hℓ : Measurable[ℱ m] ℓ)
+    (hs : MeasurableSet[ℱ m] s) {lam : ℝ} (hlam : 0 ≤ lam) :
+    P (s ∩ {ω | ∃ n ≥ m, lam * ∑ k ∈ Finset.Ico m n, f k ω (X k ω) + ℓ ω ≤
+      (1 - exp (-lam)) * (∑ k ∈ Finset.Ico m n, f k ω (X k ω) +
+        |∑ k ∈ Finset.Ico m n, f k ω (X k ω) - ∑ k ∈ Finset.Ico m n, p k ω|)}) ≤
+      2 * ∫⁻ ω in s, ENNReal.ofReal (exp (-ℓ ω)) ∂P := by
+  have hpos := h.measure_inter_exists_add_mul_sum_le_mul_sum_le hf hf01 hp hℓ hs lam
+  have hneg := h.measure_inter_exists_add_mul_sum_le_mul_sum_le hf hf01 hp hℓ hs (-lam)
+  refine (measure_mono_ae ?_).trans ((measure_union_le _ _).trans
+    ((add_le_add hpos hneg).trans_eq (two_mul _).symm))
+  filter_upwards [ae_all_iff.2 fun k ↦ ae_all_iff.2 (hf01 k)] with ω hN ⟨hωs, n, hn, hle⟩
+  -- a level `ℓ ω ≤ 0` is reached at the time `m`, where both sums are `0`
+  rcases le_or_gt (ℓ ω) 0 with hℓω | hℓω
+  · exact .inl ⟨hωs, m, le_rfl, by simpa using hℓω⟩
+  have hN0 : 0 ≤ ∑ k ∈ Finset.Ico m n, f k ω (X k ω) :=
+    Finset.sum_nonneg fun k hk ↦ (hN k (Finset.mem_Ico.1 hk).1).1
+  set N := ∑ k ∈ Finset.Ico m n, f k ω (X k ω)
+  set A := ∑ k ∈ Finset.Ico m n, p k ω
+  rcases abs_cases (N - A) with ⟨habs, _⟩ | ⟨habs, _⟩
+  · refine .inl ⟨hωs, n, hn, ?_⟩
+    rw [habs] at hle
+    -- multiply by `exp lam`, and use `2 (exp lam - 1) ≤ lam (exp lam + 1)`
+    have h1 : exp lam * (1 - exp (-lam)) = exp lam - 1 := by
+      rw [mul_sub, mul_one, ← exp_add, add_neg_cancel, exp_zero]
+    have h2 := mul_le_mul_of_nonneg_left hle (exp_pos lam).le
+    rw [← mul_assoc, h1] at h2
+    have h3 := mul_le_mul_of_nonneg_right (two_mul_exp_sub_one_le_mul_exp_add_one hlam) hN0
+    have h4 := mul_nonneg (sub_nonneg.2 (one_le_exp hlam)) hℓω.le
+    linarith
+  · refine .inr ⟨hωs, n, hn, ?_⟩
+    rw [habs] at hle
     linarith
 
 end Sum
@@ -347,6 +450,45 @@ theorem HasCondLaws.measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_indi
       2 * ∫⁻ ω in s, ENNReal.ofReal (exp (-ℓ ω)) ∂P :=
   h.measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_sub_le
     (measurable_uncurry_indicator_one hB)
+    (fun _ _ ↦ ae_of_all _ fun _ ↦ indicator_one_mem_Icc _ _)
+    (ae_integral_indicator_one_eq_measureReal hB) hℓ hs hlam
+
+/-- **Poisson-type exponential inequality for the number of observations in predictable random
+sets.** For `k ≥ m`, let `B k` be a random set that is known at the time `k`, for example a set
+known at the time `m`, and let `p k = G k (B k)` be the conditional probability of `X k ∈ B k`. Let
+`N` be the number of the `k ∈ [m, n)` with `X k ∈ B k`. For every real `t`, every level `ℓ` known at
+the time `m` and every event `s` of the past `ℱ m`, the probability of `s` and of
+`ℓ + (exp t - 1) ∑ k ∈ [m, n), p k ≤ t N` for some `n ≥ m` is at most
+`∫⁻ ω in s, exp (-ℓ ω) ∂P`. -/
+theorem HasCondLaws.measure_inter_exists_add_mul_sum_le_mul_sum_indicator_le
+    (h : HasCondLaws X G ℱ P)
+    (hB : ∀ k ≥ m, MeasurableSet[(ℱ k).prod m𝓧] {q : Ω × 𝓧 | q.2 ∈ B k q.1})
+    (hℓ : Measurable[ℱ m] ℓ) (hs : MeasurableSet[ℱ m] s) (t : ℝ) :
+    P (s ∩ {ω | ∃ n ≥ m, ℓ ω + (exp t - 1) * ∑ k ∈ Finset.Ico m n, (G k ω).real (B k ω) ≤
+      t * ∑ k ∈ Finset.Ico m n, (B k ω).indicator 1 (X k ω)}) ≤
+      ∫⁻ ω in s, ENNReal.ofReal (exp (-ℓ ω)) ∂P :=
+  h.measure_inter_exists_add_mul_sum_le_mul_sum_le (measurable_uncurry_indicator_one hB)
+    (fun _ _ ↦ ae_of_all _ fun _ ↦ indicator_one_mem_Icc _ _)
+    (ae_integral_indicator_one_eq_measureReal hB) hℓ hs t
+
+/-- **The sum of the conditional probabilities is close to the number of observations in predictable
+random sets** [EVR26, Note 66, Lemma 1]. For `k ≥ m`, let `B k` be a random set that is known at the
+time `k`, for example a set known at the time `m`. Let `N` be the number of the `k ∈ [m, n)` with
+`X k ∈ B k`, and let `A = ∑ k ∈ [m, n), G k (B k)` be the sum of the conditional probabilities. For
+`lam ≥ 0`, every level `ℓ` known at the time `m` and every event `s` of the past `ℱ m`, the
+probability of `s` and of `lam N + ℓ ≤ (1 - exp (-lam)) (N + |N - A|)` for some `n ≥ m` is at most
+`2 ∫⁻ ω in s, exp (-ℓ ω) ∂P`. For `lam > 0`, this inequality is
+`(lam N + ℓ) / (1 - exp (-lam)) - N ≤ |N - A|`. -/
+theorem HasCondLaws.measure_inter_exists_mul_sum_indicator_add_le_mul_add_abs_sub_le
+    (h : HasCondLaws X G ℱ P)
+    (hB : ∀ k ≥ m, MeasurableSet[(ℱ k).prod m𝓧] {q : Ω × 𝓧 | q.2 ∈ B k q.1})
+    (hℓ : Measurable[ℱ m] ℓ) (hs : MeasurableSet[ℱ m] s) {lam : ℝ} (hlam : 0 ≤ lam) :
+    P (s ∩ {ω | ∃ n ≥ m, lam * ∑ k ∈ Finset.Ico m n, (B k ω).indicator 1 (X k ω) + ℓ ω ≤
+      (1 - exp (-lam)) * (∑ k ∈ Finset.Ico m n, (B k ω).indicator 1 (X k ω) +
+        |∑ k ∈ Finset.Ico m n, (B k ω).indicator 1 (X k ω) -
+          ∑ k ∈ Finset.Ico m n, (G k ω).real (B k ω)|)}) ≤
+      2 * ∫⁻ ω in s, ENNReal.ofReal (exp (-ℓ ω)) ∂P :=
+  h.measure_inter_exists_mul_sum_add_le_mul_add_abs_sub_le (measurable_uncurry_indicator_one hB)
     (fun _ _ ↦ ae_of_all _ fun _ ↦ indicator_one_mem_Icc _ _)
     (ae_integral_indicator_one_eq_measureReal hB) hℓ hs hlam
 

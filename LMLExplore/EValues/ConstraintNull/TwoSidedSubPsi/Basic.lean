@@ -386,10 +386,7 @@ theorem exists_forall_neg_le_subPsiKernel (hr : 0 < r) (hc₁ : 0 < c₁)
       have hden : 0 < 1 - exp (-(t ^ 2 * ρ / 2)) :=
         sub_pos.2 (exp_lt_one_iff.2 (neg_neg_of_pos hb))
       have hnum := add_one_le_exp (t * ⟪u, x⟫ - t ^ 2 * ρ / 2)
-      have hexp : exp (t ^ 2 * ρ / 2) * exp (-(t ^ 2 * ρ / 2)) = 1 := by
-        rw [← exp_add, add_neg_cancel, exp_zero]
-      have h1 := add_one_le_exp (t ^ 2 * ρ / 2)
-      have h2 := exp_pos (-(t ^ 2 * ρ / 2))
+      have hexp := exp_sub_one_le_mul_exp (-(t ^ 2 * ρ / 2))
       have hMb : 1 + t ^ 2 * ρ / 2 ≤ M := (by linarith : 1 + t ^ 2 * ρ / 2 ≤ 1 + c₂ * r ^ 2).trans
         (le_max_left _ _)
       rw [subPsiKernel_inl_of_ne_zero ht, le_div_iff₀ hden]

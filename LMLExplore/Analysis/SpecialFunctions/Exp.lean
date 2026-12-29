@@ -19,6 +19,7 @@ import LMLExplore.Analysis.SumIntegralComparisons
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
 import Mathlib.Analysis.SumIntegralComparisons
+import TauCeti.Analysis.SpecialFunctions.Artanh
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
 import TauCeti.Analysis.Calculus.Taylor.Basic
 
@@ -87,6 +88,10 @@ The absolute value of `x` is bounded by exponentials with any offset `y`,
 `|x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y`. This turns bounds on the exponential moments of a
 variable compensated by a random `y` into a bound on its mean absolute value.
 
+For `x ≥ 0`, Tau Ceti's bound `tanh y ≤ y` at `y = x / 2` compares `exp x - 1` with the mean of the
+values of the exponential at `0` and `x`: `exp x - 1 ≤ x (exp x + 1) / 2`, the inequality between
+the integral of the exponential on `[0, x]` and its trapezoidal approximation.
+
 Mathlib bounds a finite product `∏ i ∈ s, (1 + f i)` of factors with `f ≥ 0` by
 `exp (∑ i ∈ s, f i)`; for summable `f` this gives the uniform bound `exp (∑' i, f i)`, which
 bounds the running products `∏ k < n, (1 + a k)` of the Robbins–Siegmund theorem.
@@ -143,6 +148,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.abs_exp_sub_one_sub_id_sub_sq_div_two_le`: `|exp x - 1 - x - x ^ 2 / 2| ≤ |x| ^ 3` for
   `|x| ≤ 1`.
 * `Real.exp_sub_one_le_mul_exp`: `exp x - 1 ≤ x exp x`.
+* `Real.two_mul_exp_sub_one_le_mul_exp_add_one`: `2 (exp x - 1) ≤ x (exp x + 1)` for `x ≥ 0`.
 * `Real.abs_le_exp_sub_add_exp_neg_sub_div_two_add`:
   `|x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y`.
 * `Real.log_mul_exp_neg_mul_le`: `log x * exp (-(c x)) ≤ exp (-1) / c` for `x ≥ 0` and `c > 0`.
@@ -195,6 +201,9 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.neg_one_pow_mul_exp_neg_sub_sum_range_nonneg` is adapted from
   `EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/TaylorBounds.lean` in
   `RemyDegenne/evalues_research` at commit `6db2ef6`.
+* `Real.two_mul_exp_sub_one_le_mul_exp_add_one` is adapted from
+  `EValuesResearch/Results/DistributionBands/Chaining.lean` in `RemyDegenne/evalues_research` at
+  commit `6db2ef6`.
 * `Real.one_add_sq_div_two_le_cosh`, `Real.sum_inv_two_pow_mul_exp_mul_sum_sign` and
   `Real.tendsto_mul_sub_sq_div_two_atTop` are adapted from the Lean proof in
   `EValuesResearch/Results/SubGaussianCompleteClass.lean` and
@@ -275,6 +284,10 @@ theorem sum_range_exp_neg_mul_le_one_add {c : ℝ} (hc : 0 < c) (m : ℕ) :
   rw [inv_eq_one_div]
   gcongr <;> linarith [exp_pos (-(c * m))]
 
+/-- `exp x - 1 ≤ x exp x` for every real `x`. -/
+theorem exp_sub_one_le_mul_exp (x : ℝ) : exp x - 1 ≤ x * exp x := by
+  nlinarith [add_one_le_exp (-x), exp_pos x, show exp (-x) * exp x = 1 by rw [← exp_add]; simp]
+
 /-- For `c > 0`, `∑_{s < m} exp (-c (s + 1)) / (s + 1) ≤ log (1 + 1 / c)`, uniformly in `m`: the
 series is the logarithmic series `-log (1 - exp (-c))`, and `1 - exp (-c) ≥ c / (1 + c)`. -/
 theorem sum_range_exp_neg_mul_div_le {c : ℝ} (hc : 0 < c) (m : ℕ) :
@@ -290,10 +303,7 @@ theorem sum_range_exp_neg_mul_div_le {c : ℝ} (hc : 0 < c) (m : ℕ) :
   rw [← log_inv]
   refine log_le_log (inv_pos.2 (by linarith)) ?_
   rw [inv_le_iff_one_le_mul₀ (by linarith)]
-  -- `exp (-c) (1 + c) ≤ 1` since `1 + c ≤ exp c`
-  have h1 : exp (-c) * (1 + c) ≤ 1 := by
-    rw [exp_neg, inv_mul_le_iff₀ (exp_pos c), mul_one, add_comm]
-    exact add_one_le_exp c
+  have h1 : exp (-c) * (1 + c) ≤ 1 := by linarith [exp_sub_one_le_mul_exp (-c)]
   field_simp
   nlinarith
 
@@ -496,9 +506,17 @@ theorem abs_exp_sub_one_sub_id_sub_sq_div_two_le {x : ℝ} (hx : |x| ≤ 1) :
   rw [show exp x - 1 - x - x ^ 2 / 2 = exp x - (1 + x + x ^ 2 / 2) by ring]
   exact h.trans (by nlinarith [pow_nonneg (abs_nonneg x) 3])
 
-/-- `exp x - 1 ≤ x exp x` for every real `x`. -/
-theorem exp_sub_one_le_mul_exp (x : ℝ) : exp x - 1 ≤ x * exp x := by
-  nlinarith [add_one_le_exp (-x), exp_pos x, show exp (-x) * exp x = 1 by rw [← exp_add]; simp]
+/-- For `x ≥ 0`, `2 (exp x - 1) ≤ x (exp x + 1)`. This is the inequality `tanh y ≤ y` at
+`y = x / 2`. -/
+theorem two_mul_exp_sub_one_le_mul_exp_add_one {x : ℝ} (hx : 0 ≤ x) :
+    2 * (exp x - 1) ≤ x * (exp x + 1) := by
+  have h := tanh_le_self (div_nonneg hx zero_le_two)
+  rw [tanh_eq, div_le_iff₀ (by positivity)] at h
+  have h1 : exp x = exp (x / 2) * exp (x / 2) := by rw [← exp_add, add_halves]
+  have h2 : exp (x / 2) * exp (-(x / 2)) = 1 := by rw [← exp_add, add_neg_cancel, exp_zero]
+  have h3 := mul_le_mul_of_nonneg_left h (exp_pos (x / 2)).le
+  rw [h1]
+  linear_combination 2 * h3 + (2 + x) * h2
 
 /-- The absolute value `|x|` is at most `y` plus the mean of `exp (x - y)` and `exp (-x - y)`, for
 all real `x` and `y`. -/

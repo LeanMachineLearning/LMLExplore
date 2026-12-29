@@ -6,7 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Data.Fin.Tuple.OrderStatistic
+public import Mathlib.MeasureTheory.Measure.Real
 import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
 
 /-!
 # The tree of the quantiles of a sample
@@ -58,6 +60,8 @@ The index `quantileIndex x n j v` gives the link and the cell of a value `v`.
   level `j` has the index `2 * k + 1` for some `k < 2 ^ (j - 1)`.
 * `ProbabilityTheory.nonempty_quantileLink_iff`: a link of the level `j` of index `i < 2 ^ j` is
   nonempty if and only if it contains one of the first `n` terms.
+* `ProbabilityTheory.nonempty_quantileLink_quantileIndex_iff`: if `2 ^ (j + 1)` divides `n`, the
+  link of `v` of the level `j + 1` is nonempty if and only if `v_j < v_{j+1}`.
 * `ProbabilityTheory.quantileLink_quantileIndex_subset_quantileCell`: if `2 ^ (j + 1)` divides `n`,
   the link of `v` of the level `j + 1` is contained in the cell of `v` of the level `j`.
 * `ProbabilityTheory.card_filter_mem_quantileCell_le`: if `2 ^ j` divides `n`, a cell of the level
@@ -70,6 +74,9 @@ The index `quantileIndex x n j v` gives the link and the cell of a value `v`.
   `ProbabilityTheory.measurableSet_mem_quantileCell`: for random variables with values in a second
   countable space with a closed order, these are measurable for every σ-algebra for which the value
   and the first `n` observations are.
+* `ProbabilityTheory.measureReal_quantileRemainder_eq_sum_add`: in a space with a closed order, if
+  `2 ^ J` divides `n` and `r ≤ J`, the measure of `(v_r, v]` for a finite measure is the sum of
+  those of the links of `v` of the levels `r + 1, …, J` and of `(v_J, v]`.
 
 ## Implementation notes
 
@@ -80,7 +87,8 @@ and the repeated values need no special treatment.
 
 This file is adapted from `EValuesResearch/Results/DistributionBands/Tree.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the sequence is real and the links and the
-cells are defined by the value `v`.
+cells are defined by the value `v`. The lemma on the measure of the partition is adapted from
+`EValuesResearch/Results/DistributionBands/Chaining.lean` there.
 
 ## References
 
@@ -352,6 +360,19 @@ lemma mem_quantileLink_quantileIndex_iff (hn : 2 ^ (j + 1) ∣ n) :
   simp only [mem_quantileLink, quantileIndex_add_one_div_two x hn,
     quantilePoint_add_one_two_mul x hn, quantileFloor_def]
 
+/-- If `2 ^ (j + 1)` divides `n`, the link of the value `v` of the level `j + 1` is nonempty if and
+only if `v_j < v_{j+1}`, where `v_j` is the largest point of the level `j` that is at most `v`. -/
+lemma nonempty_quantileLink_quantileIndex_iff (hn : 2 ^ (j + 1) ∣ n) :
+    (quantileLink x n (j + 1) (quantileIndex x n (j + 1) v)).Nonempty ↔
+      quantileFloor x n j v < quantileFloor x n (j + 1) v := by
+  refine ⟨fun ⟨y, hy⟩ ↦ ?_, fun h ↦ ?_⟩
+  · rw [mem_quantileLink_quantileIndex_iff hn] at hy
+    exact hy.1.trans_le hy.2
+  · obtain ⟨s, -, hs⟩ := exists_quantilePoint_eq_coe (quantileIndex_lt x n (j + 1) v)
+      (by simpa only [quantileFloor_def] using h.ne_bot)
+    rw [← quantileFloor_def] at hs
+    exact ⟨x s, (mem_quantileLink_quantileIndex_iff hn).2 ⟨h.trans_eq hs, hs.ge⟩⟩
+
 /-- The interval `(v_j, v]`, where `v_j` is the largest point of the level `j` that is at most `v`,
 is contained in the cell of `v` of the level `j`. -/
 lemma quantileRemainder_subset_quantileCell (x : ℕ → α) (n j : ℕ) (v : α) :
@@ -551,5 +572,29 @@ lemma measurableSet_mem_quantileCell (hX : ∀ s < n, Measurable (X s)) (hY : Me
     (measurableSet_quantilePoint_le hX hY j (i + 1)).compl
 
 end Measurability
+
+/-! ### The measure of the partition below a value
+
+For a sequence that is not random, the links and the intervals `(v_j, v]` are intervals, hence
+measurable sets, and the partition below a value gives a sum of measures. -/
+
+/-- **The measure of the partition below a value**: if `2 ^ J` divides `n` and `r ≤ J`, the measure
+of `(v_r, v]` for a finite measure is the sum of the measures of the links `(v_{j-1}, v_j]` of the
+levels `r + 1, …, J` and of `(v_J, v]`, where `v_j` is the largest point of the level `j` that is at
+most `v`. -/
+lemma measureReal_quantileRemainder_eq_sum_add [TopologicalSpace α] [OrderClosedTopology α]
+    [MeasurableSpace α] [OpensMeasurableSpace α] (x : ℕ → α) (hJ : 2 ^ J ∣ n) (hrJ : r ≤ J) (v : α)
+    (ν : Measure α) [IsFiniteMeasure ν] :
+    ν.real (quantileRemainder x n r v) =
+      ∑ j ∈ Finset.Ico r J, ν.real (quantileLink x n (j + 1) (quantileIndex x n (j + 1) v)) +
+        ν.real (quantileRemainder x n J v) := by
+  have hdisj := Set.disjoint_iUnion₂_left.2 fun j (hj : j ∈ Finset.Ico r J) ↦
+    disjoint_quantileLink_quantileRemainder x hJ (Finset.mem_Ico.1 hj).2 v
+  have hpair := (pairwiseDisjoint_quantileLink x hJ v).subset
+    fun j (hj : j ∈ Finset.Ico r J) ↦ (Finset.mem_Ico.1 hj).2
+  rw [← biUnion_quantileLink_union_quantileRemainder hJ hrJ,
+    measureReal_union hdisj (ordConnected_quantileRemainder x n J v).measurableSet
+      (measure_ne_top ν _),
+    measureReal_biUnion_finset hpair fun j _ ↦ (ordConnected_quantileLink x n _ _).measurableSet]
 
 end ProbabilityTheory
