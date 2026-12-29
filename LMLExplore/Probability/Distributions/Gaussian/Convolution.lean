@@ -205,6 +205,18 @@ lemma lintegral_gaussianPDF_mean_ne_top (π : Measure ℝ) [IsFiniteMeasure π] 
     ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞ :=
   integrable_gaussianPDFReal_mean_iff.1 (integrable_gaussianPDFReal_mean π v x)
 
+/-- If the marginal density at `x` is finite for the variance `v`, then it is finite for every
+variance `w ≤ v`. -/
+lemma lintegral_gaussianPDF_mean_ne_top_of_le {w : ℝ≥0} (hwv : w ≤ v)
+    (hx : ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞) : ∫⁻ θ, gaussianPDF θ w x ∂π ≠ ∞ := by
+  rcases eq_or_ne w 0 with rfl | hw
+  · simp
+  have hv : v ≠ 0 := (hw.bot_lt.trans_le hwv).ne'
+  rw [← integrable_exp_neg_sub_sq_div_iff hw]
+  refine ((integrable_exp_neg_sub_sq_div_iff hv).2 hx).mono' (by fun_prop) (.of_forall fun θ ↦ ?_)
+  rw [Real.norm_of_nonneg (Real.exp_nonneg _), neg_div, neg_div]
+  gcongr
+
 /-- A marginal density that is finite almost everywhere is finite at every point. -/
 lemma lintegral_gaussianPDF_mean_ne_top_of_ae (h : ∀ᵐ x, ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞) (x : ℝ) :
     ∫⁻ θ, gaussianPDF θ v x ∂π ≠ ∞ := by

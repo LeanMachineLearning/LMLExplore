@@ -32,9 +32,9 @@ density of one observation is log-concave [CKC25].
 * `ProbabilityTheory.ordConnected_extendedVilleSet_gaussianPDF`: for an s-finite prior with a
   log-concave marginal density, the extended Ville sets are intervals, for every level and every
   finite sample.
-* `ProbabilityTheory.extendedVilleCalibration_mixtureLikelihoodRatio_gaussianPDF`: for `v ≠ 0`, a
-  nonzero prior with a finite marginal density and one observation, the bound of the extended Ville
-  inequality that defines the sets, as the integral of a real function.
+* `ProbabilityTheory.extendedVilleCalibration_mixtureLikelihoodRatio_gaussianPDF`: for a prior
+  with a marginal density finite at every point and a nonempty finite sample, the bound of the
+  extended Ville inequality that defines the sets, as the integral of a real function.
 
 ## Implementation notes
 
@@ -97,40 +97,43 @@ theorem ordConnected_extendedVilleSet_gaussianPDF
   exact h.ordConnected
 
 omit [SFinite π] in
-/-- **The calibration after one Gaussian observation.** Let `π` be a nonzero prior, possibly of
-infinite mass, with a marginal density finite at every point, `v ≠ 0` a variance, and `y` a
-sample of one observation. Let `m = gaussianConvPDFReal π v` be the marginal density of an
-observation. The bound of the extended Ville inequality for the parameter `θ₀`, at the mixture
-likelihood ratio of `y`, is the integral of the minimum of the density of the law
-`gaussianReal θ₀ v` and of the function `m` multiplied by the ratio of these two functions at `y`.
--/
-theorem extendedVilleCalibration_mixtureLikelihoodRatio_gaussianPDF [NeZero π] [Unique ι]
-    (hv : v ≠ 0) (hπ : ∀ z, ∫⁻ θ, gaussianPDF θ v z ∂π ≠ ∞) (y : ι → ℝ) (θ₀ : ℝ) :
+/-- **The calibration after a Gaussian sample.** Let `v` be a variance, `π` a prior, possibly of
+infinite mass, with a marginal density finite at every point for this variance, and `y` a nonempty
+finite sample of size `n` with mean `c`. The bound of the extended Ville inequality for the
+parameter `θ₀`, at the mixture likelihood ratio of `y`, is the integral of the minimum of the
+function `gaussianPDFReal θ₀ v` and of the function `gaussianConvPDFReal π v` multiplied by the
+ratio `gaussianPDFReal θ₀ (v / n) c / gaussianConvPDFReal π (v / n) c`. For `v = 0` or `π = 0` both
+sides are zero. -/
+theorem extendedVilleCalibration_mixtureLikelihoodRatio_gaussianPDF [Nonempty ι]
+    (hπ : ∀ z, ∫⁻ θ, gaussianPDF θ v z ∂π ≠ ∞) (y : ι → ℝ) (θ₀ : ℝ) :
     extendedVilleCalibration volume (fun θ ↦ gaussianPDF θ v) π θ₀
         (mixtureLikelihoodRatio (fun θ ↦ gaussianPDF θ v) π y θ₀) =
-      ENNReal.ofReal (∫ z, min (gaussianPDFReal θ₀ v z) (gaussianPDFReal θ₀ v (y default) /
-        gaussianConvPDFReal π v (y default) * gaussianConvPDFReal π v z)) := by
-  have hm (z : ℝ) : 0 < gaussianConvPDFReal π v z := gaussianConvPDFReal_pos hv (hπ z)
-  have hg (z : ℝ) : 0 < gaussianPDFReal θ₀ v z := gaussianPDFReal_pos θ₀ v z hv
+      ENNReal.ofReal (∫ z, min (gaussianPDFReal θ₀ v z)
+        (gaussianPDFReal θ₀ (v / Fintype.card ι) (𝔼 i, y i) /
+          gaussianConvPDFReal π (v / Fintype.card ι) (𝔼 i, y i) * gaussianConvPDFReal π v z)) := by
+  rcases eq_or_ne v 0 with rfl | hv
+  · simp [extendedVilleCalibration_def]
+  rcases eq_zero_or_neZero π with rfl | hπ0
+  · simp [extendedVilleCalibration_gaussianPDF_eq_lintegral_min hv, gaussianPDFReal_nonneg]
+  have hfin : ∫⁻ θ, gaussianPDF θ (v / Fintype.card ι) (𝔼 i, y i) ∂π ≠ ∞ :=
+    lintegral_gaussianPDF_mean_ne_top_of_le
+      (div_le_self zero_le (mod_cast Fintype.card_pos)) (hπ _)
+  have hm : 0 < gaussianConvPDFReal π (v / Fintype.card ι) (𝔼 i, y i) :=
+    gaussianConvPDFReal_pos (by positivity) hfin
   have hcont : Continuous (gaussianConvPDFReal π v) :=
     (contDiff_gaussianConvPDFReal (n := 0) hπ).continuous
-  have h0 (z : ℝ) : 0 ≤ min (gaussianPDFReal θ₀ v z) (gaussianPDFReal θ₀ v (y default) /
-      gaussianConvPDFReal π v (y default) * gaussianConvPDFReal π v z) :=
-    le_min (hg z).le (mul_pos (div_pos (hg _) (hm _)) (hm z)).le
-  have hint : Integrable fun z ↦ min (gaussianPDFReal θ₀ v z) (gaussianPDFReal θ₀ v (y default) /
-      gaussianConvPDFReal π v (y default) * gaussianConvPDFReal π v z) :=
-    (integrable_gaussianPDFReal θ₀ v).mono' (by fun_prop) (ae_of_all _ fun z ↦ by
-      rw [Real.norm_of_nonneg (h0 z)]
-      exact min_le_left _ _)
-  -- a sample of one observation is equal to its mean
-  have hy : 𝔼 i, y i = y default := by simp [Finset.expect]
-  have hv1 : v / Fintype.card ι = v := by simp
-  rw [extendedVilleCalibration_gaussianPDF_eq_lintegral_min hv, hy, hv1,
+  have ha : 0 ≤ gaussianPDFReal θ₀ (v / Fintype.card ι) (𝔼 i, y i) /
+      gaussianConvPDFReal π (v / Fintype.card ι) (𝔼 i, y i) :=
+    div_nonneg (gaussianPDFReal_nonneg _ _ _) hm.le
+  have h0 (z : ℝ) := le_min (gaussianPDFReal_nonneg θ₀ v z)
+    (mul_nonneg ha (gaussianConvPDFReal_nonneg π v z))
+  have hint := (integrable_gaussianPDFReal θ₀ v).mono' (by fun_prop) (ae_of_all volume fun z ↦
+    (Real.norm_of_nonneg (h0 z)).trans_le (min_le_left _ _))
+  rw [extendedVilleCalibration_gaussianPDF_eq_lintegral_min hv,
     ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ h0)]
   refine lintegral_congr fun z ↦ ?_
-  rw [ENNReal.ofReal_min, ENNReal.ofReal_mul (div_pos (hg _) (hm _)).le,
-    ENNReal.ofReal_div_of_pos (hm _), ofReal_gaussianConvPDFReal (hπ z),
-    ofReal_gaussianConvPDFReal (hπ (y default))]
+  rw [ENNReal.ofReal_min, ENNReal.ofReal_mul ha, ENNReal.ofReal_div_of_pos hm,
+    ofReal_gaussianConvPDFReal (hπ z), ofReal_gaussianConvPDFReal hfin]
   simp only [gaussianPDF_def]
 
 end ProbabilityTheory

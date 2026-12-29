@@ -64,7 +64,7 @@ This file is adapted from `EValuesResearch/Results/ExtendedVille/TwoGaussians.le
 public section
 
 open MeasureTheory Set LMLExplore
-open scoped ENNReal NNReal
+open scoped BigOperators ENNReal NNReal
 
 namespace ProbabilityTheory
 
@@ -305,11 +305,12 @@ private lemma mem_extendedVilleSet_twoGaussiansPrior_iff (θ : ℝ) :
   have h : (1 / 5 : ℝ≥0∞) = ENNReal.ofReal (1 / 5) := by
     rw [ENNReal.ofReal_div_of_pos (by norm_num)]
     simp
-  rw [mem_extendedVilleSet_iff,
-    extendedVilleCalibration_mixtureLikelihoodRatio_gaussianPDF one_ne_zero
-      (lintegral_gaussianPDF_mean_ne_top _ 1)]
-  -- the integral is the one of `calibrationIntegrand`, as the only observation is `10.3`
-  simp only [Matrix.cons_val_fin_one, ← calibrationIntegrand_def]
+  -- the sample has size `1` and mean `10.3`
+  have hc : (1 : ℝ≥0) / Fintype.card (Fin 1) = 1 := by simp
+  have hy : 𝔼 i, (![10.3] : Fin 1 → ℝ) i = 10.3 := by simp
+  rw [mem_extendedVilleSet_iff, extendedVilleCalibration_mixtureLikelihoodRatio_gaussianPDF
+    (lintegral_gaussianPDF_mean_ne_top _ 1), hc, hy]
+  simp only [← calibrationIntegrand_def]
   rw [h, ENNReal.ofReal_le_ofReal_iff (integral_nonneg (calibrationIntegrand_nonneg θ))]
 
 /-- At the observation, the integrand is the Gaussian density on `[9.3, 10.3]`: the marginal density
