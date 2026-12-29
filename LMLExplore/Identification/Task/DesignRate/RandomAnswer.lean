@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.Task.DesignRate.Basic
+import LMLExplore.Identification.Task.Expert.Basic
 
 /-!
 # The rate of random answers in an identification task
@@ -37,9 +38,10 @@ arbitrarily small probability only. A deterministic choice shows that `D_max(θ)
 
 ## Main statements
 
-* `LMLExplore.Identification.IdentTask.dangerProb_eq_iInf_iSup_setOf`: if all the sets of answers
-  are measurable, `ω(θ, s)` is the infimum over `P` of the largest probability of the event that a
-  set `Λ` is dangerous.
+* `LMLExplore.Identification.IdentTask.dangerProb_eq_iInf_iSup_setOf`: if for every nonempty set
+  `Λ` of models the set of the answers to which all the members of `Λ` are alternatives is
+  measurable, `ω(θ, s)` is the infimum over `P` of the largest probability of the event that a set
+  `Λ` is dangerous.
 * `LMLExplore.Identification.IdentTask.dangerProb_eq_zero_iff`: `ω(θ, s) = 0` if and only if some
   laws `P` make the probability that `Λ` is dangerous uniformly small.
 * `LMLExplore.Identification.IdentTask.le_randRate_iff`: `c ≤ D_rand(θ)` if and only if
@@ -94,9 +96,13 @@ lemma blockRate_def (θ : Θ) (r : α → ℕ) (Λ : Set Θ) : task.blockRate θ
 lemma blockRate_anti (h : Λ ⊆ Λ') : task.blockRate θ r Λ' ≤ task.blockRate θ r Λ :=
   bipolarRate_anti (Set.image_mono (Set.image_mono h))
 
-lemma blockRate_nonneg (θ : Θ) (r : α → ℕ) (Λ : Set Θ) : 0 ≤ task.blockRate θ r Λ := by
-  refine bipolarRate_nonneg _ (Set.forall_mem_image.2 fun ν hν ↦ designLaw_univ_le_one ?_ r)
-  exact fun a ↦ (task.isProbabilityMeasure_of_mem_image Λ ν hν a).measure_univ.le
+lemma blockRate_nonneg (θ : Θ) (r : α → ℕ) (Λ : Set Θ) : 0 ≤ task.blockRate θ r Λ :=
+  bipolarRate_nonneg _ (task.designLaw_univ_le_one_of_mem_image Λ r)
+
+/-- The rate of the blocks against the empty set of models is `⊤`. -/
+@[simp]
+lemma blockRate_empty (θ : Θ) (r : α → ℕ) : task.blockRate θ r ∅ = ⊤ := by
+  simp only [blockRate_def, Set.image_empty, bipolarRate_empty]
 
 /-- The rate of the blocks of shape `r` is at most `|r|` times the rate of the designs. -/
 lemma blockRate_le_mul_designRate (θ : Θ) (hr : r ≠ 0) (Λ : Set Θ) :
@@ -171,7 +177,7 @@ members are alternatives to `i`, hence admissible, and if the blocks of shape `r
 `d_r(Λ) < s |r|`. Then `ω(θ, s)` is the infimum over `P` of the largest probability that a set `Λ`
 is dangerous. The supremum is over the pairs of a set `Λ` and of a measurable set `C` of answers to
 which all the members of `Λ` are alternatives (see `dangerProb_eq_iInf_iSup_setOf` for the case
-where all the sets of answers are measurable). -/
+where the set of all these answers is measurable). -/
 noncomputable def dangerProb (θ : Θ) (s : ℝ) : ℝ≥0∞ :=
   ⨅ (P : Measure (ℐ × {r : α → ℕ // r ≠ 0})) (_ : IsProbabilityMeasure P),
     ⨆ (Λ : Set Θ) (C : Set ℐ) (_ : Λ.Nonempty) (_ : MeasurableSet C)
@@ -182,11 +188,13 @@ lemma dangerProb_def (θ : Θ) (s : ℝ) : task.dangerProb θ s =
       ⨆ (Λ : Set Θ) (C : Set ℐ) (_ : Λ.Nonempty) (_ : MeasurableSet C)
         (_ : ∀ i ∈ C, Λ ⊆ task.alt i), P (C ×ˢ task.slowDesigns θ s Λ) := (rfl)
 
-/-- If all the sets of answers are measurable, for instance if there are countably many answers with
-measurable points, `ω(θ, s)` is the infimum over the laws `P` of an answer `i` and of a design
-`r ≠ 0` of the supremum over the nonempty sets `Λ` of the probability that all the members of `Λ`
-are alternatives to `i` and that `d_r(Λ) < s |r|`. -/
-theorem dangerProb_eq_iInf_iSup_setOf [DiscreteMeasurableSpace ℐ] (θ : Θ) (s : ℝ) :
+/-- Assume that for every nonempty set `Λ` of models, the set of the answers to which all the
+members of `Λ` are alternatives is measurable, for instance that all sets of answers are measurable.
+Then `ω(θ, s)` is the infimum over the laws `P` of an answer `i` and of a design `r ≠ 0` of the
+supremum over the nonempty sets `Λ` of the probability that all the members of `Λ` are alternatives
+to `i` and that `d_r(Λ) < s |r|`. -/
+theorem dangerProb_eq_iInf_iSup_setOf
+    (h : ∀ Λ : Set Θ, Λ.Nonempty → MeasurableSet {i | Λ ⊆ task.alt i}) (θ : Θ) (s : ℝ) :
     task.dangerProb θ s =
       ⨅ (P : Measure (ℐ × {r : α → ℕ // r ≠ 0})) (_ : IsProbabilityMeasure P),
         ⨆ (Λ : Set Θ) (_ : Λ.Nonempty), P {p | Λ ⊆ task.alt p.1 ∧
@@ -195,7 +203,7 @@ theorem dangerProb_eq_iInf_iSup_setOf [DiscreteMeasurableSpace ℐ] (θ : Θ) (s
     le_antisymm ?_ (iSup_le fun hΛ ↦ ?_)
   · refine iSup_le fun C ↦ iSup₂_le fun hΛ _ ↦ iSup_le fun hC ↦ ?_
     exact le_iSup_of_le hΛ (measure_mono fun p hp ↦ ⟨hC p.1 hp.1, hp.2⟩)
-  · exact le_iSup_of_le {i | Λ ⊆ task.alt i} (le_iSup₂_of_le hΛ .of_discrete
+  · exact le_iSup_of_le {i | Λ ⊆ task.alt i} (le_iSup₂_of_le hΛ (h Λ hΛ)
       (le_iSup_of_le (fun _ h ↦ h) le_rfl))
 
 variable {task}
@@ -208,6 +216,17 @@ lemma dangerProb_le (P : Measure (ℐ × {r : α → ℕ // r ≠ 0})) [IsProbab
     task.dangerProb θ s ≤ η :=
   iInf₂_le_of_le P inferInstance
     (iSup₂_le fun Λ C ↦ iSup₂_le fun hΛ hC ↦ iSup_le fun hCΛ ↦ h Λ hΛ C hC hCΛ)
+
+/-- If for every law `P` of an answer and of a design some set of models is dangerous with
+probability at least `c`, then `c ≤ ω(θ, s)`. -/
+lemma le_dangerProb {c : ℝ≥0∞}
+    (h : ∀ P : Measure (ℐ × {r : α → ℕ // r ≠ 0}), IsProbabilityMeasure P →
+      ∃ Λ : Set Θ, Λ.Nonempty ∧ ∃ C, MeasurableSet C ∧ (∀ i ∈ C, Λ ⊆ task.alt i) ∧
+        c ≤ P (C ×ˢ task.slowDesigns θ s Λ)) :
+    c ≤ task.dangerProb θ s := by
+  refine le_iInf₂ fun P hP ↦ ?_
+  obtain ⟨Λ, hΛ, C, hC, hCΛ, hc⟩ := h P hP
+  exact hc.trans (le_iSup₂_of_le Λ C (le_iSup₂_of_le hΛ hC (le_iSup_of_le hCΛ le_rfl)))
 
 /-- For every law `P` of an answer and of a design, some set of models is dangerous with a
 probability larger than any `c < ω(θ, s)`. -/
@@ -232,9 +251,9 @@ lemma dangerProb_eq_zero_iff : task.dangerProb θ s = 0 ↔
         P (C ×ˢ task.slowDesigns θ s Λ) ≤ η := by
   refine ⟨fun h η hη ↦ ?_, fun h ↦ le_antisymm (le_of_forall_gt fun η hη ↦ ?_) zero_le⟩
   · by_contra! hP
-    refine (h ▸ hη).not_ge (le_iInf₂ fun P hP' ↦ ?_)
+    refine (h ▸ hη).not_ge (le_dangerProb fun P hP' ↦ ?_)
     obtain ⟨Λ, hΛ, C, hC, hCΛ, hlt⟩ := hP P hP'
-    exact hlt.le.trans (le_iSup₂_of_le Λ C (le_iSup₂_of_le hΛ hC (le_iSup_of_le hCΛ le_rfl)))
+    exact ⟨Λ, hΛ, C, hC, hCΛ, hlt.le⟩
   · obtain ⟨η', hη', hηη'⟩ := exists_between hη
     obtain ⟨P, _, hP⟩ := h η' hη'
     exact (dangerProb_le P hP).trans_lt hηη'
