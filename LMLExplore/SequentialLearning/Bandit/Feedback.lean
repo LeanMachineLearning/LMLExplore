@@ -77,6 +77,8 @@ the case `f a y = w a * (y - m a)`.
   `Learning.IsAlgEnvSeq.condExp_indicator_comp_action_feedback_bandit`.
 * `Learning.IsAlgEnvSeq.condLExp_comp_action_feedback_bandit`: for `g ≥ 0`, without integrability,
   the conditional expectation of `g (A n, Y n)` is `∫⁻ y, g (A n, y) ∂(ν (A n))`.
+* `Learning.IsAlgEnvSeq.lintegral_comp_action_feedback_bandit`: for `g ≥ 0`, the expectation of
+  `g (A n, Y n)` is that of `∫⁻ y, g (A n, y) ∂(ν (A n))`.
 * `Learning.IsAlgEnvSeq.measureReal_le_abs_sum_integral_sub_le_bandit`: for `g k` with values in
   `[a k, b k]`, the Azuma–Hoeffding bound
   `P(ε ≤ |∑ k < n, (∫ y, g k (A k, y) ∂(ν (A k)) - g k (A k, Y k))|)
@@ -328,6 +330,18 @@ theorem IsAlgEnvSeq.condLExp_comp_action_feedback_bandit [IsFiniteMeasure P]
     ((hg.lintegral_kernel_prod_right' (κ := ν)).comp hA) fun s hs ↦ ?_).symm
   exact ((h.hasCondLaw_feedback_bandit n).setLIntegral_comp (g := fun ω y ↦ g (A n ω, y))
     (h.filtrationAction.le n) (hg.comp ((hA.comp measurable_fst).prodMk measurable_snd)) hs).symm
+
+/-- **Mean of a nonnegative function of the action and the feedback.** Along a run against the
+stochastic bandit `Environment.bandit ν`, under an s-finite measure, let `g`, with values in
+`[0, ∞]`, be measurable. The expectation of the function `g (A n, Y n)` of the action and the
+feedback of round `n` is the expectation of `∫⁻ y, g (A n, y) ∂(ν (A n))`. -/
+theorem IsAlgEnvSeq.lintegral_comp_action_feedback_bandit [SFinite P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {g : 𝓐 × 𝓨 → ℝ≥0∞}
+    (hg : Measurable g) :
+    ∫⁻ ω, g (A n ω, Y n ω) ∂P = ∫⁻ ω, ∫⁻ y, g (A n ω, y) ∂(ν (A n ω)) ∂P := by
+  rw [(h.hasCondDistrib_feedback_bandit n).lintegral_comp hg.aemeasurable,
+    Measure.lintegral_compProd hg, lintegral_map (hg.lintegral_kernel_prod_right' (κ := ν))
+      (h.measurable_action n)]
 
 /-! ### Concentration around the conditional means -/
 
