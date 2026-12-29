@@ -9,6 +9,7 @@ public import LMLExplore.Identification.DTracking.Error
 public import LMLExplore.Probability.Process.NoiseLag
 public import Mathlib.Analysis.SpecialFunctions.Log.PosLog
 public import Mathlib.Probability.Martingale.Basic
+import LMLExplore.Analysis.Normed.Operator.Basic
 import LMLExplore.Probability.Martingale.Drift.Lag
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 
@@ -27,11 +28,13 @@ bounds the tracking error (`LMLExplore.Identification.DTracking.abs_pullCount_su
 
 If the algorithm has stopped at each time `t` at which `t V (x t)` is at least a level `y` plus a
 multiple of `1 + lag + ‖M t‖ ^ 2 / t + log⁺ (t / y)`, then its expected stopping time is at most
-`y / V m + K`, for a constant `K` that does not depend on `y`: this is
-`LMLExplore.exists_tsum_measure_le_of_drift`, applied to the drift `V m` and to the submartingale
-`∑ a, G a (M t a)`. With `y = log (1 / δ) + κ log (log (1 / δ))`, this is an upper bound of the
-expected stopping time at a given instance, with a second-order term of the order of
-`log (log (1 / δ))`.
+`y / V m + K`, for a constant `K` that does not depend on `y`, provided that the sum over `n` of the
+probabilities that the empirical means leave the ball after round `n` is bounded independently of
+`y`. This last condition is not proved here: the sum appears in the bound of the theorem. The bound
+is `LMLExplore.exists_tsum_measure_le_of_drift`, applied to the drift `V m` and to the submartingale
+`∑ a, G a (M t a)`. With `y = log (1 / δ) + κ log (log (1 / δ))`, and if the sum is bounded
+independently of `δ`, this is an upper bound of the expected stopping time at a given instance, with
+a second-order term of the order of `log (log (1 / δ))`.
 
 ## Main statements
 
@@ -69,21 +72,6 @@ variable {α Ω 𝓨 : Type*} [Fintype α] [DecidableEq α] [Nonempty α] {E : �
   [∀ a, SeminormedAddCommGroup (E a)] [∀ a, NormedSpace ℝ (E a)] {m𝓨 : MeasurableSpace 𝓨}
   {mΩ : MeasurableSpace Ω} [MeasurableSpace α] [MeasurableSingletonClass α]
 
-omit [DecidableEq α] [Nonempty α] [∀ a, NormedSpace ℝ (E a)] [MeasurableSpace α]
-  [MeasurableSingletonClass α] in
-/-- A sum of continuous linear forms of norms at most `g` of the coordinates is Lipschitz. -/
-private lemma norm_sum_apply_sub_sum_apply_le [∀ a, NormedSpace ℝ (E a)]
-    {G : (a : α) → E a →L[ℝ] ℝ} {g : ℝ} (hG : ∀ a, ‖G a‖ ≤ g) (y z : (a : α) → E a) :
-    ‖∑ a, G a (y a) - ∑ a, G a (z a)‖ ≤ Fintype.card α * g * ‖y - z‖ := by
-  rw [← sum_sub_distrib]
-  calc ‖∑ a, (G a (y a) - G a (z a))‖
-  _ ≤ ∑ _a : α, g * ‖y - z‖ := by
-    refine norm_sum_le_of_le _ fun a _ ↦ ?_
-    rw [← map_sub]
-    exact ((G a).le_opNorm _).trans (mul_le_mul (hG a) (norm_le_pi_norm (y - z) a)
-      (norm_nonneg _) ((norm_nonneg _).trans (hG a)))
-  _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul, mul_assoc]
-
 omit [Fintype α] [DecidableEq α] [Nonempty α] [MeasurableSpace α] [MeasurableSingletonClass α] in
 /-- If `2 k ≤ r q`, then the initial round `t / q` of a time `t ≥ q` is such that
 `k (t / q + 1) ≤ r t`. -/
@@ -103,7 +91,7 @@ omit [MeasurableSpace α] [MeasurableSingletonClass α] in
 private lemma lt_add_mul_one_add_noiseLag {W : ((a : α) → E a) → α → ℝ} {V : ((a : α) → E a) → ℝ}
     {G : (a : α) → E a →L[ℝ] ℝ} {A : ℕ → Ω → α} {M : ℕ → Ω → (a : α) → E a} {m z : (a : α) → E a}
     {Λ : ℝ≥0} {ε c L g C s κ y : ℝ} {t : ℕ} {ω : Ω} (hW : LipschitzOnWith Λ W (closedBall m ε))
-    (hc : 0 < c) (hL : 0 ≤ L) (hG : ∀ a, ‖G a‖ ≤ g) (hz : z ∈ closedBall m ε)
+    (hc : 0 < c) (hL : 0 ≤ L) (hG : ∑ a, ‖G a‖ ≤ Fintype.card α * g) (hz : z ∈ closedBall m ε)
     (hM : ∀ a, (pullCount A a t ω : ℝ) • (z a - m a) = M t ω a)
     (hV : V m + ∑ a, W m a * G a (z a - m a) - L * ‖z - m‖ ^ 2 ≤ V z)
     (hN : ∀ a, c * t / 2 ≤ pullCount A a t ω)
@@ -117,9 +105,7 @@ private lemma lt_add_mul_one_add_noiseLag {W : ((a : α) → E a) → α → ℝ
           log⁺ (t / y)) := by
   have hε : 0 ≤ ε := dist_nonneg.trans hz
   have hK : (0 : ℝ) ≤ Fintype.card α - 1 := sub_nonneg.2 (Nat.one_le_cast.2 Fintype.card_pos)
-  have hsum : ∑ a, ‖G a‖ ≤ Fintype.card α * g := by
-    simpa using sum_le_card_nsmul univ _ g fun a _ ↦ hG a
-  have hg : 0 ≤ Fintype.card α * g := (sum_nonneg fun a _ ↦ norm_nonneg _).trans hsum
+  have hg : 0 ≤ Fintype.card α * g := (sum_nonneg fun a _ ↦ norm_nonneg _).trans hG
   have hval := mul_add_sum_apply_le hW hc hL hz hM hV hN hR
   have hl : noiseLag (2 * Λ / c) (c / 2) M t ω ≤
       noiseLag (max C (2 * Λ / c)) (min s (c / 2)) M t ω :=
@@ -277,7 +263,12 @@ theorem exists_tsum_measure_le (B L g d₂ C κ : ℝ) {b c ε s d₁ : ℝ} {Λ
     filter_upwards [hxM] with ω hω
     ext a
     simp [← hω 0 a]
-  have hmain := hK₁ hMB hMa hMX (fun u t ω ↦ norm_sum_apply_sub_sum_apply_le hG _ _)
+  have hGsum : ∑ a, ‖G a‖ ≤ K₀ * g := by
+    simpa using sum_le_card_nsmul univ _ g fun a _ ↦ hG a
+  have hmain := hK₁ hMB hMa hMX
+    (fun u t ω ↦ by
+      simpa only [Pi.sub_apply, map_sub, sum_sub_distrib] using
+        (ContinuousLinearMap.norm_sum_apply_le G (M t ω - M u ω)).trans (by gcongr))
     (hM0.mono fun ω hω ↦ by simp [hω]) hVd₁ hVd₂ y hy T
     (fun t ↦ S t ∪ F (t / q) ∪ {_ω | t / q < n₁}) ?_
   · rw [measure_univ, mul_one] at hmain
@@ -302,7 +293,7 @@ theorem exists_tsum_measure_le (B L g d₂ C κ : ℝ) {b c ε s d₁ : ℝ} {Λ
   · exact .inr (.inl hlt)
   · refine .inr (.inr ?_)
     rw [hω0, sub_zero]
-    exact lt_add_mul_one_add_noiseLag hW hc hL hG (hball t hqt) (hωM t) (hV _ (hball t hqt)) hN hR
-      hlt
+    exact lt_add_mul_one_add_noiseLag hW hc hL hGsum (hball t hqt) (hωM t) (hV _ (hball t hqt)) hN
+      hR hlt
 
 end LMLExplore.Identification.DTracking
