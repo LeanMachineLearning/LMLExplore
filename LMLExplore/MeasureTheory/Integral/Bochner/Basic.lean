@@ -27,6 +27,8 @@ that are close outside a small set, under combinations of measures and under Dir
   finitely many integrable real functions is integrable, and its integral is at least the
   supremum of their integrals. Regrets against the best of finitely many comparators, whose
   expectation is compared with the best expected regret, use them.
+* `MeasureTheory.Integrable.iInf`: the pointwise infimum of finitely many integrable real functions
+  is integrable.
 * `MeasureTheory.integral_iSup_eq_iff_forall_ae_eq_iSup`: for a nonempty family of integrable real
   functions with the same integral `m`, over any index type, almost everywhere bounded above and
   with an integrable pointwise supremum, the integral of the supremum is `m` if and only if each
@@ -153,6 +155,12 @@ lemma Integrable.iSup (hf : ∀ i, Integrable (f i) μ) : Integrable (fun ω ↦
   obtain ⟨j, hj⟩ := exists_eq_ciSup_of_finite (f := fun i ↦ f i ω)
   rw [← hj, Real.norm_eq_abs]
   exact single_le_sum (f := fun i ↦ |f i ω|) (fun i _ ↦ abs_nonneg _) (mem_univ j)
+
+/-- The pointwise infimum of finitely many integrable real functions is integrable. -/
+lemma Integrable.iInf (hf : ∀ i, Integrable (f i) μ) : Integrable (fun ω ↦ ⨅ i, f i ω) μ := by
+  have h := (Integrable.iSup fun i ↦ (hf i).mul_const (-1)).mul_const (-1)
+  simp_rw [← Real.iInf_mul_of_nonpos (neg_one_lt_zero (R := ℝ)).le] at h
+  simpa using h
 
 /-- The supremum of the integrals of finitely many integrable real functions is at most the
 integral of their pointwise supremum. -/
