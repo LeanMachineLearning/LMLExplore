@@ -47,6 +47,9 @@ of the first `t` measures, and the empirical measure for `empiricalCDF x t`.
 * `ProbabilityTheory.measure_averageCDF`, `ProbabilityTheory.measure_empiricalCDF`: the measures of
   these Stieltjes functions are the average of the first `t` probability measures and the empirical
   measure.
+* `ProbabilityTheory.mul_empiricalCDF_sub_averageCDF_eq_of_eq_dirac`: the terms that are known in
+  advance, for which `G s` is the point mass at `x s`, do not contribute to the difference between
+  the two functions, multiplied by `t`.
 * `ProbabilityTheory.measurable_averageCDF`, `ProbabilityTheory.measurable_empiricalCDF`:
   measurability of the values at a point, in the measures and in the terms of the sequence. For a
   sequence whose term `X n` is known at time `n + 1`, the empirical distribution function is adapted
@@ -56,6 +59,9 @@ of the first `t` measures, and the empirical measure for `empiricalCDF x t`.
 * `ProbabilityTheory.ciSup_empiricalCDF_averageCDF_eq_ciSup_ratCast`,
   `ProbabilityTheory.measurable_ciSup_empiricalCDF_averageCDF`: the suprema over `v ∈ ℝ` of the
   differences between the two functions are suprema over the rationals, and they are measurable.
+* `ProbabilityTheory.measurableSet_exists_empiricalCDF_averageCDF_mem`: for an arbitrary set `V` of
+  points, the event that the difference between the two functions is in an open set at some point of
+  `V` is measurable.
 * `ProbabilityTheory.exists_measurable_cut_averageCDF`: `k - 1` points, measurable functions of
   `averageCDF G t`, cut the line into open intervals of mass at most `1 / k` under its measure.
 
@@ -68,7 +74,9 @@ So the regularity of `averageCDF G t`, its limits and the masses of the cuts nee
 
 The definitions are adapted from
 `EValuesResearch/ForLMLExplore/Probability/Process/EmpiricalCDF.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`, where they are real functions.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where they are real functions. The statements on
+the terms that are known in advance and on the events at some point of a set are adapted from
+`EValuesResearch/Results/DistributionBands/MaximumOverTime.lean` there.
 -/
 
 public section
@@ -199,6 +207,22 @@ lemma empiricalCDF_apply (x : ℕ → ℝ) (t : ℕ) (v : ℝ) :
 lemma empiricalCDF_zero (x : ℕ → ℝ) : empiricalCDF x 0 = 0 := by
   rw [empiricalCDF_def, averageCDF_zero]
 
+/-- The empirical distribution function of the first `t` terms only depends on these terms. -/
+lemma empiricalCDF_congr {x y : ℕ → ℝ} (h : ∀ s < t, x s = y s) :
+    empiricalCDF x t = empiricalCDF y t := by
+  rw [empiricalCDF_def, empiricalCDF_def, averageCDF_congr fun s hs ↦ by rw [h s hs]]
+
+/-- **Terms that are known in advance do not contribute to the deviation.** If `r ≤ t` and the
+measures `G s`, `r ≤ s < t`, are the point masses at the terms `x s`, then the difference between
+the empirical distribution function and the average of the distribution functions of the `G s`,
+multiplied by the number of terms, is the same at the times `r` and `t`. -/
+lemma mul_empiricalCDF_sub_averageCDF_eq_of_eq_dirac {x : ℕ → ℝ} {r : ℕ} (hr : r ≤ t)
+    (h : ∀ s, r ≤ s → s < t → G s = Measure.dirac (x s)) (v : ℝ) :
+    t * (empiricalCDF x t v - averageCDF G t v) = r * (empiricalCDF x r v - averageCDF G r v) := by
+  simp only [empiricalCDF_def, mul_sub, mul_averageCDF, ← sum_sub_distrib]
+  refine (sum_subset (range_mono hr) fun s hs hsr ↦ ?_).symm
+  rw [h s (not_lt.1 (mem_range.not.1 hsr)) (mem_range.1 hs), sub_self]
+
 /-- The measure of the empirical distribution function of the first `t` terms is the empirical
 measure of these terms. -/
 lemma measure_empiricalCDF (x : ℕ → ℝ) (t : ℕ) :
@@ -240,7 +264,7 @@ lemma measurable_averageCDF_add_one [∀ s ω, IsProbabilityMeasure (H s ω)] {�
     Measurable[ℱ t] fun ω ↦ averageCDF (H · ω) (t + 1) v :=
   measurable_averageCDF (fun _ hs ↦ hH.measurable_le (Nat.lt_succ_iff.1 hs)) v
 
-/-! ### Suprema over the points -/
+/-! ### Suprema and events over the points -/
 
 /-- The suprema over the points `v ∈ ℝ` of the differences between the empirical distribution
 function and an average of distribution functions are suprema over the rational numbers. The
@@ -265,6 +289,32 @@ theorem measurable_ciSup_empiricalCDF_averageCDF {φ : ℝ → ℝ → ℝ} (hφ
   simp_rw [ciSup_empiricalCDF_averageCDF_eq_ciSup_ratCast hφ]
   exact .iSup fun q ↦ hφ.measurable.comp
     ((measurable_empiricalCDF hX q).prodMk (measurable_averageCDF hH q))
+
+/-- For every set `V` of points, the event that the difference between the empirical distribution
+function of `t` real random variables and the average of the distribution functions of `t` random
+probability measures is in an open set `O` at some point of `V` is measurable. The difference of the
+values `a` and `b` is `φ a b`, for a continuous function `φ`. The set `V` does not need to be
+measurable. -/
+theorem measurableSet_exists_empiricalCDF_averageCDF_mem {φ : ℝ → ℝ → ℝ}
+    (hφ : Continuous φ.uncurry) [∀ s ω, IsProbabilityMeasure (H s ω)]
+    (hX : ∀ s < t, Measurable (X s)) (hH : ∀ s < t, Measurable (H s)) (V : Set ℝ) {O : Set ℝ}
+    (hO : IsOpen O) :
+    MeasurableSet {ω | ∃ v ∈ V, φ (empiricalCDF (X · ω) t v) (averageCDF (H · ω) t v) ∈ O} := by
+  obtain ⟨D, hDV, hDc, hD⟩ := V.exists_countable_subset_image_subset_closure (Y := ℝ)
+  -- the points of the countable subset `D` of `V` are enough
+  have hset : {ω | ∃ v ∈ V, φ (empiricalCDF (X · ω) t v) (averageCDF (H · ω) t v) ∈ O} =
+      ⋃ v ∈ D, {ω | φ (empiricalCDF (X · ω) t v) (averageCDF (H · ω) t v) ∈ O} := by
+    ext ω
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, exists_prop]
+    refine ⟨fun ⟨v, hv, h⟩ ↦ ?_, fun ⟨v, hv, h⟩ ↦ ⟨v, hDV hv, h⟩⟩
+    have hf := (empiricalCDF (X · ω) t).isCadlag.isRightContinuous.continuous_comp₂
+      (averageCDF (H · ω) t).isCadlag.isRightContinuous hφ
+    obtain ⟨_, hvO, v', hv', rfl⟩ :=
+      mem_closure_iff.1 (hD _ hf (Set.mem_image_of_mem _ hv)) O hO h
+    exact ⟨v', hv', hvO⟩
+  rw [hset]
+  exact .biUnion hDc fun v _ ↦ hφ.measurable.comp
+    ((measurable_empiricalCDF hX v).prodMk (measurable_averageCDF hH v)) hO.measurableSet
 
 /-! ### Cuts of the line -/
 
