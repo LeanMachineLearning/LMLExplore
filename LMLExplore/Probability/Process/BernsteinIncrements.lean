@@ -40,8 +40,8 @@ function.
   the deviations `‖M (u + n) - M u‖ ≥ η x` with `x ≥ n` have probability at most
   `A exp (-c min η (η ^ 2) x)`, and the expected number of times `n` with `‖M (u + n) - M u‖ ≥ η n`
   is at most `A (1 + 1 / (c min η (η ^ 2)))`, for `c, η > 0`.
-* `LMLExplore.HasBernsteinIncrements.measure_inter_exists_mul_sqrt_le`: given the past of `u`, there
-  is a deviation `‖M (u + n) - M u‖ ≥ η √(k N)`, `n ≤ N`, with probability at most
+* `LMLExplore.HasBernsteinIncrements.measure_inter_exists_mul_sqrt_le_norm_sub_le`: given the past
+  of `u`, there is a deviation `‖M (u + n) - M u‖ ≥ η √(k N)`, `n ≤ N`, with probability at most
   `A exp (-c min η (η ^ 2) √k)`, for `c, η ≥ 0` and `N ≠ 0`.
 * `LMLExplore.HasBernsteinIncrements.one_le`: the constant `A` is at least `1` if the measure is
   finite and nonzero.
@@ -155,8 +155,9 @@ theorem tsum_measure_inter_mul_le_norm_sub_le (h : HasBernsteinIncrements ℱ M 
 past, with a constant `c ≥ 0`, then on an event `F` of `ℱ u`, for `η ≥ 0`, `N ≠ 0` and `k : ℕ`, the
 measure of the event that `‖M (u + n) - M u‖ ≥ η √(k N)` for some `n ≤ N` is at most
 `A exp (-c min η (η ^ 2) √k) μ F`. -/
-theorem measure_inter_exists_mul_sqrt_le (h : HasBernsteinIncrements ℱ M A c μ) (hc : 0 ≤ c)
-    {u N : ℕ} (hN : N ≠ 0) {F : Set Ω} (hF : MeasurableSet[ℱ u] F) {η : ℝ} (hη : 0 ≤ η) (k : ℕ) :
+theorem measure_inter_exists_mul_sqrt_le_norm_sub_le (h : HasBernsteinIncrements ℱ M A c μ)
+    (hc : 0 ≤ c) {u N : ℕ} (hN : N ≠ 0) {F : Set Ω} (hF : MeasurableSet[ℱ u] F) {η : ℝ}
+    (hη : 0 ≤ η) (k : ℕ) :
     μ (F ∩ {ω | ∃ n ≤ N, η * √(k * N) ≤ ‖M (u + n) ω - M u ω‖}) ≤
       ENNReal.ofReal A * ENNReal.ofReal (Real.exp (-(c * min η (η ^ 2) * √k))) * μ F := by
   refine (h.measure_inter_exists_le N hF (by positivity)).trans ?_

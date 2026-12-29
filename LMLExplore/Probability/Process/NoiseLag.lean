@@ -37,12 +37,13 @@ there are few such times `u`.
 
 * `LMLExplore.noiseLag_le_iff`, `LMLExplore.lt_noiseLag_iff`: the characterizations of the maximum.
 * `LMLExplore.noiseLag_mono`: the lag is nondecreasing in `C` and nonincreasing in `s`.
-* `LMLExplore.HasBernsteinIncrements.tsum_measure_mul_abs_sub_add_le`: for a process `M` whose
-  increments have Bernstein tails given the past, with a constant `c > 0`, the expected number of
-  times `u` with `‖M (u + n) - M u‖ ≥ η (|S u - y| + n)` decreases exponentially with `n`, uniformly
-  in the level `y`.
-* `LMLExplore.HasBernsteinIncrements.tsum_measure_lt_add_noiseLag_le`: under the same hypothesis,
-  the bound of the expected number of times at which `S` is above a level by less than the lag.
+* `LMLExplore.HasBernsteinIncrements.tsum_measure_mul_abs_sub_add_le_norm_sub_le`: for a process `M`
+  whose increments have Bernstein tails given the past, with a constant `c > 0`, the expected number
+  of times `u` with `‖M (u + n) - M u‖ ≥ η (|S u - y| + n)` decreases exponentially with `n`,
+  uniformly in the level `y`.
+* `LMLExplore.HasBernsteinIncrements.tsum_measure_le_and_lt_add_noiseLag_le`: under the same
+  hypothesis, the bound of the expected number of times at which `S` is above a level by less than
+  the lag.
 
 ## Implementation notes
 
@@ -151,10 +152,10 @@ variable {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {ℱ : Filtration ℕ mΩ}
 be an adapted real process whose expected number of visits to each interval `[z, z + 1)` is at most
 `N`. Then for `η > 0`, the expected number of times `u` with `‖M (u + n) - M u‖ ≥ η (|S u - y| + n)`
 decreases exponentially with `n`, uniformly in the level `y`. -/
-theorem tsum_measure_mul_abs_sub_add_le (h : HasBernsteinIncrements ℱ M A c μ) (hc : 0 < c)
-    (hM : ∀ u t, AEMeasurable (fun ω ↦ ‖M t ω - M u ω‖) μ) {S : ℕ → Ω → ℝ} (hS : Adapted ℱ S)
-    {N : ℝ≥0∞} (hN : ∀ z, ∑' t, μ {ω | S t ω ∈ Ico z (z + 1)} ≤ N) {η : ℝ} (hη : 0 < η) (y : ℝ)
-    (n : ℕ) :
+theorem tsum_measure_mul_abs_sub_add_le_norm_sub_le (h : HasBernsteinIncrements ℱ M A c μ)
+    (hc : 0 < c) (hM : ∀ u t, AEMeasurable (fun ω ↦ ‖M t ω - M u ω‖) μ) {S : ℕ → Ω → ℝ}
+    (hS : Adapted ℱ S) {N : ℝ≥0∞} (hN : ∀ z, ∑' t, μ {ω | S t ω ∈ Ico z (z + 1)} ≤ N)
+    {η : ℝ} (hη : 0 < η) (y : ℝ) (n : ℕ) :
     ∑' u, μ {ω | η * (|S u ω - y| + n) ≤ ‖M (u + n) ω - M u ω‖} ≤
       2 * N * (ENNReal.ofReal A * ENNReal.ofReal (1 + (c * min η (η ^ 2))⁻¹) *
         ENNReal.ofReal (Real.exp (-(c * min η (η ^ 2) * n)))) := by
@@ -189,7 +190,7 @@ expected number of visits to each interval `[z, z + 1)` is at most `N`, and with
 `η (Θ + C (1 + (a + 1) / s)) ≤ 1`, the expected number of times `t` at which `S t` is above a level
 `y` by less than the lag of `M` is at most `2 N A (1 + 1 / (c min η (η ^ 2))) ^ 2`, uniformly in
 `y`. -/
-theorem tsum_measure_lt_add_noiseLag_le (h : HasBernsteinIncrements ℱ M A c μ) (hc : 0 < c)
+theorem tsum_measure_le_and_lt_add_noiseLag_le (h : HasBernsteinIncrements ℱ M A c μ) (hc : 0 < c)
     (hM : ∀ u t, AEMeasurable (fun ω ↦ ‖M t ω - M u ω‖) μ) {S : ℕ → Ω → ℝ} (hS : Adapted ℱ S)
     {N : ℝ≥0∞} (hN : ∀ z, ∑' t, μ {ω | S t ω ∈ Ico z (z + 1)} ≤ N) {a Θ : ℝ} (ha : 0 ≤ a)
     (hSM : ∀ u n ω, |S (u + n) ω - S u ω| ≤ a * n + Θ * ‖M (u + n) ω - M u ω‖) (hs : 0 < s)
@@ -219,7 +220,7 @@ theorem tsum_measure_lt_add_noiseLag_le (h : HasBernsteinIncrements ℱ M A c μ
   _ = ∑' n, ∑' u, μ (J (u, n)) := by rw [tsum_prod', tsum_comm]
   _ ≤ ∑' n : ℕ, 2 * N * (ENNReal.ofReal A * ENNReal.ofReal (1 + (c * min η (η ^ 2))⁻¹) *
         ENNReal.ofReal (Real.exp (-(c * min η (η ^ 2) * n)))) :=
-    tsum_le_tsum fun n ↦ h.tsum_measure_mul_abs_sub_add_le hc hM hS hN hη y n
+    tsum_le_tsum fun n ↦ h.tsum_measure_mul_abs_sub_add_le_norm_sub_le hc hM hS hN hη y n
   _ ≤ _ := by
     simp_rw [ENNReal.tsum_mul_left]
     rw [sq (ENNReal.ofReal _), ← mul_assoc (ENNReal.ofReal A)]

@@ -42,7 +42,7 @@ is at most `N ∑ k, μ {∃ t, k < Q t}`: when `S t` is between `y + L k` and `
   that visits each interval `[z, z + 1)` at most `V` times in mean. If the quantities `f t ≥ 0` have
   integrals at most `g k * μ F` on the events `F` of the past of `t` on which `|S t - y| ≥ k`, then
   the sum over all times of their integrals is at most `2 V ∑' k, g k`.
-* `MeasureTheory.Adapted.tsum_measure_lt_add_mul_le`: the bound
+* `MeasureTheory.Adapted.tsum_measure_le_and_lt_add_mul_le`: the bound
   `∑' t, μ {y ≤ S t < y + L * Q t} ≤ N * ∑' k, μ {∃ t, k < Q t}` of the time spent just above a
   level.
 
@@ -148,7 +148,7 @@ theorem Adapted.tsum_lintegral_le_two_mul_mul_tsum {S : ℕ → Ω → ℝ} {V :
 times `t` at which `S t` lies in the interval and `E t` occurs is at most `N` times the measure of
 `⋃ t, E t`. Let `Q` be an adapted real process. Then the expected number of times `t` with
 `y ≤ S t < y + L * Q t` is at most `N * ∑' k : ℕ, μ {∃ t, k < Q t}`, uniformly in the level `y`. -/
-theorem Adapted.tsum_measure_lt_add_mul_le {S Q : ℕ → Ω → ℝ} {L : ℝ} {N : ℝ≥0∞}
+theorem Adapted.tsum_measure_le_and_lt_add_mul_le {S Q : ℕ → Ω → ℝ} {L : ℝ} {N : ℝ≥0∞}
     (hQ : Adapted ℱ Q) (hL : 0 < L)
     (hN : ∀ z (E : ℕ → Set Ω), (∀ t, MeasurableSet[ℱ t] (E t)) →
       ∑' t, μ ({ω | S t ω ∈ Ico z (z + L)} ∩ E t) ≤ N * μ (⋃ t, E t)) (y : ℝ) :

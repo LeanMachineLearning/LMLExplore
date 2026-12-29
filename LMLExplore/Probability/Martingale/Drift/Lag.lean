@@ -44,8 +44,8 @@ constant.
 `y` by less than `2 lag t`, or above `y` by less than `2 Q t`. The first times are those of
 `LMLExplore.HasBernsteinIncrements.tsum_measure_lt_le`. In the two other cases, `D t + X t` is in an
 interval above `y`, and the expected number of visits of the process to each interval is bounded:
-see `LMLExplore.HasBernsteinIncrements.tsum_measure_lt_add_noiseLag_le` and
-`MeasureTheory.Adapted.tsum_measure_lt_add_mul_le`. For the terms `‖M t - M 0‖ ^ 2 / t` and
+see `LMLExplore.HasBernsteinIncrements.tsum_measure_le_and_lt_add_noiseLag_le` and
+`MeasureTheory.Adapted.tsum_measure_le_and_lt_add_mul_le`. For the terms `‖M t - M 0‖ ^ 2 / t` and
 `log⁺ (t / y)`, the times that are not of the order of `y / D` are treated apart.
 
 ## Main statements
@@ -154,11 +154,13 @@ theorem exists_tsum_measure_lt_add_noiseLag_add_le (A Θ C d₂ : ℝ) {c s d₁
     refine (hXB.tsum_measure_lt_le hX hc' hD y).trans ?_
     simp only [K₁]
     gcongr
-  have hlag := h.tsum_measure_lt_add_noiseLag_le (S := fun t ω ↦ D * t + X t ω) (N := N 1 * μ univ)
-    (C := 2 * |C|) (s := 2 * s) (a := |d₂|) (Θ := Θ') hc hM (fun t ↦ (hXa t).const_add _)
+  have hlag := h.tsum_measure_le_and_lt_add_noiseLag_le (S := fun t ω ↦ D * t + X t ω)
+    (N := N 1 * μ univ) (C := 2 * |C|) (s := 2 * s) (a := |d₂|) (Θ := Θ') hc hM
+    (fun t ↦ (hXa t).const_add _)
     (fun z ↦ by simpa [iUnion_const] using hvisit 1 z _ (fun _ ↦ MeasurableSet.univ) zero_le_one)
     (abs_nonneg d₂) (fun u n ω ↦ ?_) (by positivity) hη (inv_mul_cancel₀ (by positivity)).le y
-  · have hpert := hQ.tsum_measure_lt_add_mul_le two_pos (fun z E hE ↦ hvisit 2 z E hE zero_le_two) y
+  · have hpert := hQ.tsum_measure_le_and_lt_add_mul_le two_pos
+      (fun z E hE ↦ hvisit 2 z E hE zero_le_two) y
     generalize ∑' k : ℕ, μ {ω | ∃ t, k < Q t ω} = R at hpert ⊢
     generalize ∫⁻ ω, ENNReal.ofReal ((y - X 0 ω) / D) ∂μ = I at hbelow ⊢
     calc ∑' t : ℕ, μ {ω | D * t + X t ω < y + noiseLag C s M t ω + Q t ω}
@@ -297,7 +299,7 @@ private lemma exists_tsum_measure_exists_lt_ite_le (A : ℝ) {c d₁ d₂ κ : �
   rw [← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_right]
   refine tsum_le_tsum fun k ↦ ?_
   refine (measure_mono fun ω hω ↦ ?_).trans
-    (h.measure_inter_exists_mul_sqrt_le hc.le (u := 0) hN MeasurableSet.univ hη.le k)
+    (h.measure_inter_exists_mul_sqrt_le_norm_sub_le hc.le (u := 0) hN MeasurableSet.univ hη.le k)
   obtain ⟨t, ht⟩ := hω
   split_ifs at ht with hw
   swap
