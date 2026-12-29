@@ -16,6 +16,7 @@ import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.Order.Filter.ENNReal
+import Statlib.ForMathlib.ENNReal
 import Statlib.ForMathlib.EReal
 
 /-!
@@ -26,6 +27,8 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.log_ofReal_exp`: the logarithm of `exp x` is `x`; conversely,
   `ENNReal.ofReal_exp_toReal_log`: a positive finite `x` is `exp (log x)`, with the logarithm in
   `ℝ`.
+* `ENNReal.log_ofReal_exp_div`: `log (exp x / y) = x - log y` for a positive finite `y`, with the
+  logarithm of `y` in `ℝ`.
 * `ENNReal.log_prod`: the logarithm of a finite product is the sum of the logarithms, with no
   hypothesis on the factors.
 * `ENNReal.log_le_log_add_of_div_le`: if `x / y ≤ exp c`, then `log x ≤ log y + c`.
@@ -117,6 +120,12 @@ lemma log_ofReal_exp (x : ℝ) : log (ENNReal.ofReal (Real.exp x)) = x := by
 lemma ofReal_exp_toReal_log {x : ℝ≥0∞} (h0 : x ≠ 0) (htop : x ≠ ∞) :
     ENNReal.ofReal (Real.exp (log x).toReal) = x := by
   rw [← log_eq_iff, log_ofReal_exp, EReal.coe_toReal (by simpa using htop) (by simpa using h0)]
+
+/-- The logarithm of `exp x / y`, for a positive finite `y`, is `x - log y`, with the logarithm of
+`y` in `ℝ`. -/
+lemma log_ofReal_exp_div (x : ℝ) {y : ℝ≥0∞} (h0 : y ≠ 0) (htop : y ≠ ∞) :
+    log (ENNReal.ofReal (Real.exp x) / y) = ((x - Real.log y.toReal : ℝ) : EReal) := by
+  rw [log_div, log_ofReal_exp, log_pos_real h0 htop, EReal.coe_sub]
 
 /-- The logarithm of a finite product is the sum of the logarithms. Unlike `Real.log_prod`, this
 needs no hypothesis on the factors: a factor `0` makes both sides `⊥`, since `⊥ + ⊤ = ⊥` in

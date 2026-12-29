@@ -275,8 +275,7 @@ theorem add_one_mul_sub_le_eintegral_log_renewalBet_windowBet (Q : Measure 𝓧)
     (by simp) (inv_two_le_windowBet T n t) Q (EReal.coe_nonneg.2 hr₀) ?_
     (ae_of_all _ (windowBet_le ht T n)) N
   · have h2 : ENNReal.log (ENNReal.ofReal (Real.exp t) / 2⁻¹) = ((t + Real.log 2 : ℝ) : EReal) := by
-      rw [← ENNReal.log_ofReal_exp, Real.exp_add, Real.exp_log two_pos,
-        ENNReal.ofReal_mul (Real.exp_nonneg _), ENNReal.ofReal_ofNat, div_eq_mul_inv, inv_inv]
+      simp [ENNReal.log_ofReal_exp_div]
     have h3 : 0 ≤ t + Real.log 2 := by positivity
     refine le_of_eq_of_le ?_ h
     rw [h2, EReal.toENNReal_of_ne_top (EReal.coe_ne_top _), EReal.toReal_coe,
@@ -286,9 +285,8 @@ theorem add_one_mul_sub_le_eintegral_log_renewalBet_windowBet (Q : Measure 𝓧)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q) : ℝ≥0∞) : EReal) * r
     _ ≤ ((ENNReal.ofReal D : ℝ≥0∞) : EReal) * r := by
       refine mul_le_mul_of_nonneg_right ?_ (EReal.coe_nonneg.2 hr₀)
-      refine EReal.coe_ennreal_le_coe_ennreal_iff.2 ((lintegral_mono fun ω ↦ ?_).trans hD)
-      rw [← ENat.toENNReal_withTop_natCast, ENat.natCast_toNat_min]
-      exact ENat.toENNReal_mono (min_le_left _ _)
+      exact EReal.coe_ennreal_le_coe_ennreal_iff.2 <|
+        (lintegral_mono fun ω ↦ ENat.natCast_toNat_min_le_toENNReal (T ω) n).trans hD
     _ = ((r * D : ℝ) : EReal) := by
       rw [EReal.coe_ennreal_ofReal, max_eq_left hD₀, mul_comm, EReal.coe_mul]
     _ ≤ ((t * (1 - D / (n + 1)) - Real.log 2 : ℝ) : EReal) := EReal.coe_le_coe_iff.2 hr
