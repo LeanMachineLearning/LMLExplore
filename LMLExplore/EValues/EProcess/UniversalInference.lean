@@ -205,15 +205,12 @@ theorem isEProcess_biInf_prod {ι : Type*} {K : Set ι} {P : ι → Measure 𝓧
     (hE : Adapted (piLT (X := fun _ : ℕ ↦ 𝓧)) fun n ω ↦ ⨅ i ∈ K, ∏ l : Fin n, f i (ω l)) :
     IsEProcess (fun n ω ↦ ⨅ i ∈ K, ∏ l : Fin n, f i (ω l))
       (piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull (P '' K)) := by
-  refine isEProcess_iff_forall_singleton.2 ⟨hE, forall_mem_iidNull.2 (forall_mem_image.2 ?_)⟩
-  intro i hi
-  by_cases hP : IsProbabilityMeasure (P i)
-  · have h := (hf i hi).isEProcess_prod_piLT (by simpa using hP)
-    rw [iidNull_singleton] at h
-    exact h.mono hE fun n ω ↦ iInf₂_le i hi
-  · -- the infinite product of a measure which is not a probability measure is `0`
-    rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ P i) (i := 0) hP]
-    exact .of_lintegral_le_one hE fun τ _ N _ μ hμ ↦ by simp [mem_singleton_iff.1 hμ]
+  refine IsEProcess.iidNull (isEProcess_iff_forall_singleton.2 ⟨hE, fun μ hμ ↦ ?_⟩)
+  obtain ⟨_, ⟨i, hi, rfl⟩, hμ⟩ := mem_iUnion₂.1 hμ
+  have h := ((hf i hi).isTestSupermartingale_prod_sequentialNull
+    fun k ↦ measurable_piLT_apply k.lt_succ_self).isEProcess
+  exact (h.anti_set (singleton_subset_iff.2 hμ)).mono hE fun n ω ↦
+    (iInf₂_le i hi).trans_eq (Fin.prod_univ_eq_prod_range (fun l ↦ f i (ω l)) n)
 
 /-- **Universal inference for a countable null** with a simple alternative, a special case of
 [WRB20, Theorem 9]: for a countable set `S₁` of measures and an alternative `Q₁` of mass at most
