@@ -8,7 +8,9 @@ module
 public import LMLExplore.EValues.EProcess.SequentialTest
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Process.Filtration
+public import Mathlib.MeasureTheory.Constructions.UnitInterval
 public import TauCeti.Probability.Process.Filtration.Comp
+import LMLExplore.MeasureTheory.Measure.Prod
 import LMLExplore.Probability.Process.AuxiliaryVariables
 import LMLExplore.Probability.Process.Stopping
 
@@ -58,6 +60,9 @@ every member of the null is a probability measure.
   exactly when the events `{τ ≤ n}` are time-uniformly valid at level `α`.
 * `ProbabilityTheory.IsTimeUniform.isLevelStoppingTime_hittingAfter`: the first time at which one
   of time-uniformly valid events occurs is a sequential test at the same level.
+* `ProbabilityTheory.isLevelStoppingTime_top`, `ProbabilityTheory.isLevelStoppingTime_zero`: the
+  test that never rejects has every level, and the test that rejects at the time `0` has the level
+  `α` for a null of measures of mass at most `α`.
 * `ProbabilityTheory.isLevelStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`,
   such as `Filtration.piLT` and `Filtration.piLE`, `τ + 1` is a level-`α` sequential test for `𝒢`
   exactly when `τ` is one for `ℱ`.
@@ -69,6 +74,8 @@ every member of the null is a probability measure.
   rejects by time `n` with probability at most `n * α` under this member.
 * `ProbabilityTheory.IsLevelStoppingTime.comp_snd`: a sequential test that does not read auxiliary
   variables keeps its level when they are added.
+* `ProbabilityTheory.IsLevelStoppingTime.exists_unitInterval`: one uniform variable known at the
+  start replaces the auxiliary variables of a sequential test.
 * `ProbabilityTheory.IsLevelStoppingTime.exists_isTest`: at each time `n`, given the observations,
   the probability that a level-`α` sequential test with auxiliary variables has stopped is a
   level-`α` test of the first `n` observations.
@@ -149,6 +156,17 @@ theorem IsTimeUniform.isLevelStoppingTime_hittingAfter {A : ℕ → Set Ω}
     (fun n ↦ measurable_const.indicator (h.measurableSet n)) (measurableSet_singleton 1)
   measure_lt_top_le P hP := by
     simpa [hittingAfter_indicator_lt_top_iff, ofPred_exists] using h.measure_iUnion_le P hP
+
+/-- The test that never rejects is a sequential test of every level. -/
+theorem isLevelStoppingTime_top (ℱ : Filtration ℕ mΩ) (S : Set (Measure Ω)) (α : ℝ≥0∞) :
+    IsLevelStoppingTime (fun _ ↦ ⊤) ℱ S α :=
+  ⟨fun _ ↦ by simp, fun _ _ ↦ by simp⟩
+
+/-- The test that rejects at the time `0` is a sequential test of level `α` for a null of measures
+of mass at most `α`. -/
+theorem isLevelStoppingTime_zero (ℱ : Filtration ℕ mΩ) (hS : ∀ P ∈ S, P univ ≤ α) :
+    IsLevelStoppingTime (fun _ ↦ 0) ℱ S α :=
+  ⟨isStoppingTime_const ℱ 0, fun P hP ↦ (measure_mono (subset_univ _)).trans (hS P hP)⟩
 
 namespace IsLevelStoppingTime
 
@@ -242,6 +260,32 @@ theorem comp_snd (hτ : IsLevelStoppingTime τ ℱ S α) {S₀ : Set (Measure �
       simp only [mem_ofPred_eq, mem_prod, mem_univ, true_and]
     rw [h, Measure.prod_prod]
     exact (mul_le_mul' (hS₀ π hπ) (hτ.measure_lt_top_le P hP)).trans_eq (one_mul α)
+
+/-- **One uniform variable known at the start is enough for a sequential test.** Let `τ` be a
+level-`α` sequential test, for a null of s-finite measures, that reads auxiliary variables with a
+probability law `π`, revealed along a filtration `𝒢`. Some level-`α` sequential test `σ` reads,
+instead, one variable known at the start and uniform on `[0, 1]`, and has the same law as `τ` for
+every s-finite law `Q` of the data. -/
+theorem exists_unitInterval {𝒢 : Filtration ℕ m𝓢} {π : Measure 𝓢} [IsProbabilityMeasure π]
+    {τ : 𝓢 × Ω → WithTop ℕ} (hS : ∀ P ∈ S, SFinite P)
+    (hτ : IsLevelStoppingTime τ (𝒢.prod ℱ) (image2 Measure.prod {π} S) α) :
+    ∃ σ : unitInterval × Ω → WithTop ℕ,
+      IsLevelStoppingTime σ ((⊤ : Filtration ℕ Subtype.instMeasurableSpace).prod ℱ)
+        (image2 Measure.prod {volume} S) α ∧
+      ∀ (Q : Measure Ω) [SFinite Q], (volume.prod Q).map σ = (π.prod Q).map τ := by
+  obtain ⟨σ, hσ, hστ⟩ := hτ.isStoppingTime.exists_unitInterval π
+  have hσm : Measurable σ := hσ.measurable'
+  have hτm : Measurable τ := hτ.isStoppingTime.measurable'
+  have h (Q : Measure Ω) [SFinite Q] : (volume.prod Q).map σ = (π.prod Q).map τ :=
+    Measure.map_prod_eq_of_ae_map_eq_symm hσm hτm (.of_forall hστ)
+  refine ⟨σ, ⟨hσ, ?_⟩, h⟩
+  rintro _ ⟨_, rfl, P, hP, rfl⟩
+  have := hS P hP
+  calc (volume.prod P) {ω | σ ω < ⊤}
+  _ = (volume.prod P).map σ (Iio ⊤) := (Measure.map_apply hσm measurableSet_Iio).symm
+  _ = (π.prod P).map τ (Iio ⊤) := by rw [h P]
+  _ = (π.prod P) {ω | τ ω < ⊤} := Measure.map_apply hτm measurableSet_Iio
+  _ ≤ α := hτ.measure_lt_top_le _ (mem_image2_of_mem rfl hP)
 
 /-- **At each time, a sequential test with auxiliary variables is a test of the observations.** Let
 `τ` be a level-`α` sequential test that reads auxiliary variables of law `π`, revealed along a
