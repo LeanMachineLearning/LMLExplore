@@ -37,6 +37,14 @@ function, and from the coordinates of a vector, or of finitely many vectors, to 
 
 ## Main statements
 
+* `LMLExplore.HasBernsteinIncrements.measure_inter_mul_le_norm_sub_le`,
+  `LMLExplore.HasBernsteinIncrements.tsum_measure_inter_mul_le_norm_sub_le`: given the past of `u`,
+  the deviations `‖M (u + n) - M u‖ ≥ η x` with `x ≥ n` have probability at most
+  `A exp (-c min η (η ^ 2) x)`, and the expected number of times `n` with `‖M (u + n) - M u‖ ≥ η n`
+  is at most `A (1 + 1 / (c min η (η ^ 2)))`, for `c, η > 0`.
+* `LMLExplore.HasBernsteinIncrements.measure_inter_exists_mul_sqrt_le_norm_sub_le`: given the past
+  of `u`, there is a deviation `‖M (u + n) - M u‖ ≥ η √(k N)`, `n ≤ N`, with probability at most
+  `A exp (-c min η (η ^ 2) √k)`, for `c, η ≥ 0` and `N ≠ 0`.
 * `LMLExplore.HasBernsteinIncrements.one_le`: the constant `A` is at least `1` if the measure is
   finite and nonzero.
 * `LMLExplore.HasBernsteinIncrements.mono`: the property holds for a larger `A` and a smaller `c`.
@@ -115,6 +123,66 @@ theorem measure_inter_le (h : HasBernsteinIncrements ℱ M A c μ) (hc : 0 ≤ c
   rw [ENNReal.ofReal_mul' (Real.exp_pos _).le]
   gcongr
   exact le_min hxn hxv
+
+/-- **Deviations at least linear in time.** If the increments of `M` have Bernstein tails given the
+past, with a constant `c ≥ 0`, then on an event `F` of `ℱ u`, for `η ≥ 0` and `x ≥ n`, the measure
+of the event that `‖M (u + n) - M u‖ ≥ η x` is at most `A exp (-c min η (η ^ 2) x) μ F`. -/
+theorem measure_inter_mul_le_norm_sub_le (h : HasBernsteinIncrements ℱ M A c μ) (hc : 0 ≤ c)
+    {u n : ℕ} {F : Set Ω} (hF : MeasurableSet[ℱ u] F) {η x : ℝ} (hη : 0 ≤ η) (hx : n ≤ x) :
+    μ (F ∩ {ω | η * x ≤ ‖M (u + n) ω - M u ω‖}) ≤
+      ENNReal.ofReal A * ENNReal.ofReal (Real.exp (-(c * min η (η ^ 2) * x))) * μ F := by
+  have hx0 : 0 ≤ x := n.cast_nonneg.trans hx
+  have hle : min η (η ^ 2) * x ≤ η * x := by gcongr; exact min_le_left _ _
+  rcases n.eq_zero_or_pos with rfl | hn
+  · -- without time, there is a deviation only if `η * x = 0`
+    rcases (mul_nonneg hη hx0).eq_or_lt with h0 | h0
+    · rw [mul_assoc c]
+      exact h.measure_inter_le hc hF h0.le (by simpa [← h0] using hle) hle
+    · simp [h0.not_ge]
+  · rw [mul_assoc c]
+    refine h.measure_inter_le hc hF (by positivity) ?_ hle
+    rw [le_div_iff₀ (Nat.cast_pos.2 hn)]
+    calc min η (η ^ 2) * x * n
+    _ ≤ η ^ 2 * x * x := by gcongr; exact min_le_right _ _
+    _ = (η * x) ^ 2 := by ring
+
+/-- **Expected number of deviations linear in time.** If the increments of `M` have Bernstein tails
+given the past, with a constant `c > 0`, then on an event `F` of `ℱ u`, for `η > 0`, the expected
+number of times `n` with `‖M (u + n) - M u‖ ≥ η n` is at most
+`A (1 + 1 / (c min η (η ^ 2))) μ F`. -/
+theorem tsum_measure_inter_mul_le_norm_sub_le (h : HasBernsteinIncrements ℱ M A c μ) (hc : 0 < c)
+    {u : ℕ} {F : Set Ω} (hF : MeasurableSet[ℱ u] F) {η : ℝ} (hη : 0 < η) :
+    ∑' n : ℕ, μ (F ∩ {ω | η * n ≤ ‖M (u + n) ω - M u ω‖}) ≤
+      ENNReal.ofReal A * ENNReal.ofReal (1 + (c * min η (η ^ 2))⁻¹) * μ F := by
+  refine (tsum_le_tsum fun n ↦
+    h.measure_inter_mul_le_norm_sub_le hc.le hF hη.le le_rfl).trans ?_
+  rw [ENNReal.tsum_mul_right, ENNReal.tsum_mul_left]
+  gcongr
+  exact ENNReal.tsum_ofReal_exp_neg_mul_natCast_le (by positivity)
+
+/-- **Deviations at the diffusive scale.** If the increments of `M` have Bernstein tails given the
+past, with a constant `c ≥ 0`, then on an event `F` of `ℱ u`, for `η ≥ 0`, `N ≠ 0` and `k : ℕ`, the
+measure of the event that `‖M (u + n) - M u‖ ≥ η √(k N)` for some `n ≤ N` is at most
+`A exp (-c min η (η ^ 2) √k) μ F`. -/
+theorem measure_inter_exists_mul_sqrt_le_norm_sub_le (h : HasBernsteinIncrements ℱ M A c μ)
+    (hc : 0 ≤ c) {u N : ℕ} (hN : N ≠ 0) {F : Set Ω} (hF : MeasurableSet[ℱ u] F) {η : ℝ}
+    (hη : 0 ≤ η) (k : ℕ) :
+    μ (F ∩ {ω | ∃ n ≤ N, η * √(k * N) ≤ ‖M (u + n) ω - M u ω‖}) ≤
+      ENNReal.ofReal A * ENNReal.ofReal (Real.exp (-(c * min η (η ^ 2) * √k))) * μ F := by
+  refine (h.measure_inter_exists_le N hF (by positivity)).trans ?_
+  rw [ENNReal.ofReal_mul' (Real.exp_pos _).le, mul_assoc c]
+  have hN1 : (1 : ℝ) ≤ N := Nat.one_le_cast.2 (Nat.one_le_iff_ne_zero.2 hN)
+  gcongr
+  refine le_min ?_ ?_
+  · have hk : √(k : ℝ) ≤ k := Real.sqrt_le_self_iff.2 (by exact_mod_cast k.eq_zero_or_pos)
+    calc min η (η ^ 2) * √k
+    _ ≤ η ^ 2 * k := by gcongr; exact min_le_right _ _
+    _ = (η * √(k * N)) ^ 2 / N := by
+      rw [mul_pow, Real.sq_sqrt (by positivity)]
+      field_simp
+  · gcongr
+    · exact min_le_left _ _
+    · exact le_mul_of_one_le_right k.cast_nonneg hN1
 
 /-- The constant `A` of a process whose increments have Bernstein tails is at least `1`, under a
 finite and nonzero measure. -/
