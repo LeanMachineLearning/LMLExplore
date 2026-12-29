@@ -349,6 +349,20 @@ theorem isSelfConsistent_eBH : IsSelfConsistent e α (eBH e α) := by
 theorem isGreatest_eBH : IsGreatest {R | IsSelfConsistent e α R} (eBH e α) :=
   ⟨isSelfConsistent_eBH, fun _ h ↦ h.subset_eBH⟩
 
+/-- **Constant scores are all rejected when `1 ≤ α * z`**: the full set is self-consistent
+for the constant score `z`, and e-BH is the largest self-consistent set. This holds also
+when `ι` is empty, where both sides are `∅`. -/
+theorem eBH_const_eq_univ (z : ℝ≥0∞) (h : 1 ≤ α * z) : eBH (fun _ ↦ z) α = (univ : Finset ι) := by
+  have hcard : (Fintype.card ι : ℝ≥0∞) ≤ α * #(univ : Finset ι) * z := by
+    rw [Finset.card_univ]
+    calc (Fintype.card ι : ℝ≥0∞) = (Fintype.card ι : ℝ≥0∞) * 1 := (mul_one _).symm
+      _ ≤ (Fintype.card ι : ℝ≥0∞) * (α * z) := by gcongr
+      _ = α * (Fintype.card ι : ℝ≥0∞) * z := by ring
+  have hself : IsSelfConsistent (fun _ ↦ z) α (univ : Finset ι) := by
+    intro i _
+    exact hcard
+  exact Finset.eq_univ_of_forall fun i => hself.subset_eBH (Finset.mem_univ i)
+
 /-- **e-BH is the union of all self-consistent sets**: it rejects `i` exactly when some
 self-consistent set contains `i`. -/
 theorem mem_eBH_iff_exists : i ∈ eBH e α ↔ ∃ R, IsSelfConsistent e α R ∧ i ∈ R :=
