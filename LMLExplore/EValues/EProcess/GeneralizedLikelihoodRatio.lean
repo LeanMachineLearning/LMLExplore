@@ -8,8 +8,8 @@ module
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
 public import TauCeti.Probability.Process.PathLaw.Shift
-import LMLExplore.EValues.EProcess.UniversalInference
 import LMLExplore.EValues.Numeraire.LikelihoodRatio
+import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure.LikelihoodRatio
 import LeanMachineLearning.ForMathlib.Probability.Process.HittingTime
@@ -26,15 +26,14 @@ stops the first time that this statistic is at least `α⁻¹`, that is, when al
 against the laws in `S` are: for `α = exp (-b)`, this is when they are all at least `exp b`.
 
 The definitions make sense for every `S` and every `Q`, without a dominating measure. If `Q` has
-mass at most one, the members of `S` are σ-finite and the statistic of the first `n` observations is
-measurable for `Filtration.piLT n`, then the statistic is an e-process for the i.i.d. null of `S`,
-and the test has level `α`. The measurability holds for a countable `S`, and for every `S` when `𝓧`
-is countable with measurable singletons.
+mass at most one and the statistic of the first `n` observations is measurable for
+`Filtration.piLT n`, then the statistic is an e-process for the i.i.d. null of `S`, and the test has
+level `α`. The measurability holds for a countable `S`, and for every `S` when `𝓧` is countable with
+measurable singletons.
 
-For a countable null of `m ≤ ∞` probability measures and a probability measure `Q`, the statistic
-loses at most a factor `m` against every e-variable for the i.i.d. null: under the i.i.d. law of
-`Q`, an e-variable of `n` observations divided by the statistic has a mean at most `m`
-[EVR26, Note 60].
+For a null of `m ≤ ∞` probability measures and a probability measure `Q`, the statistic loses at
+most a factor `m` against every e-variable for the i.i.d. null: under the i.i.d. law of `Q`, an
+e-variable of `n` observations divided by the statistic has a mean at most `m` [EVR26, Note 60].
 
 ## Main definitions
 
@@ -50,12 +49,12 @@ loses at most a factor `m` against every e-variable for the i.i.d. null: under t
   statistic is adapted for a countable null, and for every null on a countable space with measurable
   singletons.
 * `ProbabilityTheory.isEProcess_glrProcess`: if it is adapted, it is an e-process for the i.i.d.
-  null, for `Q` of mass at most one and σ-finite null measures.
+  null, for `Q` of mass at most one.
 * `ProbabilityTheory.isLevelStoppingTime_glrTime`: under the same hypotheses, the generalized
   likelihood ratio test of level `α` is a level-`α` sequential test.
-* `ProbabilityTheory.IsEVar.lintegral_div_glrProcess_le`: for a countable null of probability
-  measures, an e-variable of `n` observations divided by the statistic has a mean at most the number
-  of null laws, under the i.i.d. law of a probability measure `Q`.
+* `ProbabilityTheory.IsEVar.lintegral_div_glrProcess_le`: for a null of probability measures, an
+  e-variable of `n` observations divided by the statistic has a mean at most the number of null
+  laws, under the i.i.d. law of a probability measure `Q`.
 
 ## Implementation notes
 
@@ -164,20 +163,16 @@ lemma adapted_glrProcess_of_countable [Countable 𝓧] [MeasurableSingletonClass
     refine iInf_congr fun P ↦ iInf_congr fun _ ↦ Finset.prod_congr rfl fun k hk ↦ ?_
     rw [h k (Finset.mem_range.1 hk)]
 
-/-- **The generalized likelihood ratio is an e-process** for the i.i.d. null of a set `S` of
-σ-finite measures, for an alternative `Q` of mass at most one, if it is adapted. This is universal
-inference [WRB20] with a simple alternative. -/
-theorem isEProcess_glrProcess (hQ : Q univ ≤ 1) (hS : ∀ P ∈ S, SigmaFinite P)
+/-- **The generalized likelihood ratio is an e-process** for the i.i.d. null of every set `S` of
+measures, for an alternative `Q` of mass at most one, if it is adapted. This is universal inference
+[WRB20] with a simple alternative. -/
+theorem isEProcess_glrProcess (hQ : Q univ ≤ 1)
     (hG : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (glrProcess Q S)) :
     IsEProcess (glrProcess Q S) Filtration.piLT (iidNull S) := by
-  have hprod : glrProcess Q S = fun n ω ↦ ⨅ P ∈ S, ∏ k : Fin n, likelihoodRatio Q P (ω k) := by
-    ext n ω
-    simp only [glrProcess_apply, Finset.prod_range]
-  rw [hprod] at hG ⊢
-  have h := isEProcess_biInf_prod (P := fun P ↦ P) (fun P hP ↦
-    have := hS P hP
-    isEVar_likelihoodRatio (P := P) hQ) hG
-  rwa [image_id'] at h
+  refine isEProcess_iidNull_iff.2 ⟨hG, fun P hP _ ↦ ?_⟩
+  have h := (isEVar_likelihoodRatio (P := P) hQ).isEProcess_prod_piLT (by simpa)
+  rw [iidNull_singleton] at h
+  exact h.mono hG fun n ω ↦ (glrProcess_le_prod Q hP n ω).trans_eq (Finset.prod_range _)
 
 /-! ### The generalized likelihood ratio test -/
 
@@ -234,14 +229,14 @@ lemma one_le_glrTime (hS : S.Nonempty) (hα : α < 1) : 1 ≤ glrTime Q S α ω 
     (glrProcess_zero Q hS ω)
 
 /-- **The generalized likelihood ratio test of level `α` is a level-`α` sequential test** of the
-i.i.d. null of a set `S` of σ-finite measures [EVR26, Note 60], for an alternative
-`Q` of mass at most one, if its statistic is adapted. -/
-theorem isLevelStoppingTime_glrTime (hQ : Q univ ≤ 1) (hS : ∀ P ∈ S, SigmaFinite P)
+i.i.d. null of every set `S` of measures [EVR26, Note 60], for an alternative `Q` of mass at most
+one, if its statistic is adapted. -/
+theorem isLevelStoppingTime_glrTime (hQ : Q univ ≤ 1)
     (hG : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (glrProcess Q S)) (α : ℝ≥0∞) :
     IsLevelStoppingTime (glrTime Q S α) Filtration.piLT (iidNull S) α :=
-  (isEProcess_glrProcess hQ hS hG).isLevelStoppingTime_hittingAfter α
+  (isEProcess_glrProcess hQ hG).isLevelStoppingTime_hittingAfter α
 
-/-! ### Countable nulls: the comparison with the e-variables -/
+/-! ### The comparison with the e-variables -/
 
 /-- The inverse of the generalized likelihood ratio is at most the sum over the null of the inverses
 of the likelihood ratios. -/
@@ -254,14 +249,17 @@ lemma inv_glrProcess_le_tsum (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : �
 variable [IsProbabilityMeasure Q]
 
 /-- **The e-variables against the generalized likelihood ratio** [EVR26, Note 60, Lemma 0]. Let `S`
-be a countable null of probability measures. An e-variable for the i.i.d. null that is a function of
-the first `n` observations, divided by the generalized likelihood ratio of these observations, has a
-mean at most the number of members of `S` under the i.i.d. law of the probability measure `Q`. -/
-theorem IsEVar.lintegral_div_glrProcess_le (hS_count : S.Countable)
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) {Y : (ℕ → 𝓧) → ℝ≥0∞} (hY : IsEVar Y (iidNull S))
-    (hYn : Measurable[Filtration.piLT n] Y) :
+be a null of probability measures. An e-variable for the i.i.d. null that is a function of the first
+`n` observations, divided by the generalized likelihood ratio of these observations, has a mean at
+most the number of members of `S` under the i.i.d. law of the probability measure `Q`. The statement
+is trivial for an infinite null. -/
+theorem IsEVar.lintegral_div_glrProcess_le (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    {Y : (ℕ → 𝓧) → ℝ≥0∞} (hY : IsEVar Y (iidNull S)) (hYn : Measurable[Filtration.piLT n] Y) :
     ∫⁻ ω, Y ω / glrProcess Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤ S.encard := by
-  have := hS_count.to_subtype
+  obtain hfin | hinf := S.finite_or_infinite
+  swap
+  · simp [hinf.encard_eq]
+  have := hfin.countable.to_subtype
   have hL (P : Measure 𝓧) : Measurable fun ω : ℕ → 𝓧 ↦
       ∏ k ∈ Finset.range n, likelihoodRatio Q P (ω k) := by fun_prop
   calc ∫⁻ ω, Y ω / glrProcess Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
@@ -279,14 +277,13 @@ theorem IsEVar.lintegral_div_glrProcess_le (hS_count : S.Countable)
       (hY.lintegral_le_one (infinitePi_mem_iidNull P.property))
   _ = S.encard := ENNReal.tsum_set_one S
 
-/-- For a countable null `S` of probability measures, the inverse of the generalized likelihood
-ratio of `n` observations has a mean at most the number of members of `S` under the i.i.d. law of
-the probability measure `Q`. -/
-lemma lintegral_inv_glrProcess_le (hS_count : S.Countable) (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (n : ℕ) :
+/-- For a null `S` of probability measures, the inverse of the generalized likelihood ratio of `n`
+observations has a mean at most the number of members of `S` under the i.i.d. law of the probability
+measure `Q`. The statement is trivial for an infinite null. -/
+lemma lintegral_inv_glrProcess_le (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
     ∫⁻ ω, (glrProcess Q S n ω)⁻¹ ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤ S.encard := by
   have h1 : IsEVar 1 (iidNull S) := isEVar_one_iff.2 (measure_univ_le_one_of_mem_iidNull S)
-  simpa using h1.lintegral_div_glrProcess_le (Q := Q) (n := n) hS_count hS measurable_const
+  simpa using h1.lintegral_div_glrProcess_le (Q := Q) (n := n) hS measurable_const
 
 /-- The generalized likelihood ratios of a finite null of probability measures are all positive,
 almost surely under the i.i.d. law of the probability measure `Q`. -/
@@ -294,7 +291,7 @@ lemma ae_forall_glrProcess_ne_zero (hS_fin : S.Finite) (hS : ∀ P ∈ S, IsProb
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ n, glrProcess Q S n ω ≠ 0 := by
   refine ae_all_iff.2 fun n ↦ ?_
   have h := ne_top_of_le_ne_top (by simpa using hS_fin)
-    (lintegral_inv_glrProcess_le (Q := Q) hS_fin.countable hS n)
+    (lintegral_inv_glrProcess_le (Q := Q) hS n)
   filter_upwards [ae_lt_top (measurable_glrProcess Q hS_fin.countable n).inv h] with ω hω
   simpa using hω.ne
 

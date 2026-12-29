@@ -51,6 +51,8 @@ Ville's inequality, and the sums of the increments are eventually at least `-ε 
 * `ProbabilityTheory.IsEVar.isTestSupermartingale_prod_piLT`: the products of copies of an
   e-variable form a test supermartingale for the i.i.d. null.
 * `ProbabilityTheory.IsEVar.isEProcess_prod_piLT`: they form an e-process for the i.i.d. null.
+* `ProbabilityTheory.isEProcess_iidNull_iff`: the e-processes for the i.i.d. null of a set `S` of
+  measures are the adapted e-processes for the i.i.d. law of every probability measure of `S`.
 * `ProbabilityTheory.IsEProcess.iidNull`: on sequences, an e-process for the laws under which, for
   some `P ∈ S`, the conditional law of every observation given the strict past is `P`, is an
   e-process for the i.i.d. laws of the members of `S`.
@@ -98,6 +100,20 @@ theorem IsEVar.isEProcess_prod_piLT (hS : ∀ P ∈ S, IsProbabilityMeasure P) (
       (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S) :=
   (he.isTestSupermartingale_prod_piLT hS).isEProcess
 
+/-- The e-processes for the i.i.d. null of a set `S` of measures are the adapted processes that are
+e-processes for the i.i.d. law of every probability measure of `S`: the i.i.d. law of any other
+measure is `0`. -/
+theorem isEProcess_iidNull_iff {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞} {ℱ : Filtration ℕ MeasurableSpace.pi} :
+    IsEProcess E ℱ (iidNull S) ↔ Adapted ℱ E ∧ ∀ P ∈ S, IsProbabilityMeasure P →
+      IsEProcess E ℱ {Measure.infinitePi fun _ : ℕ ↦ P} := by
+  refine ⟨fun h ↦ ⟨h.adapted, fun P hP _ ↦
+    h.anti_set (Set.singleton_subset_iff.2 (infinitePi_mem_iidNull hP))⟩, fun ⟨hE, h⟩ ↦
+    isEProcess_iff_forall_singleton.2 ⟨hE, forall_mem_iidNull.2 fun P hP ↦ ?_⟩⟩
+  by_cases hPp : IsProbabilityMeasure P
+  · exact h P hP hPp
+  · rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ P) (i := 0) hPp]
+    exact .of_lintegral_le_one hE fun τ _ N _ μ hμ ↦ by simp [Set.mem_singleton_iff.1 hμ]
+
 /-- **From the sequential nulls to the i.i.d. null.** Let `E` be an e-process for the probability
 measures on `ℕ → 𝓧` under which, for some `P ∈ S`, the conditional law of every observation given
 the strict past is `P`. Then `E` is an e-process for the i.i.d. laws of the members of `S`, for
@@ -105,13 +121,10 @@ every set `S` of measures: the i.i.d. law of a measure that is not a probability
 theorem IsEProcess.iidNull {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
     (hE : IsEProcess E Filtration.piLT
       (⋃ P ∈ S, sequentialNull (fun _ _ ↦ {P}) (fun k ω ↦ ω k) Filtration.piLT)) :
-    IsEProcess E Filtration.piLT (iidNull S) := by
-  refine isEProcess_iff_forall_singleton.2 ⟨hE.adapted, forall_mem_iidNull.2 fun P hP ↦ ?_⟩
-  by_cases hPp : IsProbabilityMeasure P
-  · exact hE.anti_set (Set.singleton_subset_iff.2 (Set.mem_iUnion₂.2
-      ⟨P, hP, infinitePi_mem_sequentialNull fun _ ↦ .of_forall fun _ ↦ rfl⟩))
-  · rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ P) (i := 0) hPp]
-    exact .of_lintegral_le_one hE.adapted fun τ _ N _ μ hμ ↦ by simp [Set.mem_singleton_iff.1 hμ]
+    IsEProcess E Filtration.piLT (iidNull S) :=
+  isEProcess_iidNull_iff.2 ⟨hE.adapted, fun P hP _ ↦
+    hE.anti_set (Set.singleton_subset_iff.2 (Set.mem_iUnion₂.2
+      ⟨P, hP, infinitePi_mem_sequentialNull fun _ ↦ .of_forall fun _ ↦ rfl⟩))⟩
 
 /-- **Ville's inequality for products over blocks.** If a function `V` of `m` observations has
 expectation at most `1` under the `m`-fold product of `P`, then under the i.i.d. law of `P` the

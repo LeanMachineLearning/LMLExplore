@@ -54,9 +54,9 @@ number of observations of the generalized likelihood ratio test (`ProbabilityThe
 * `ProbabilityTheory.IsLevelStoppingTime.minRandSampleSize_le`,
   `ProbabilityTheory.le_minRandSampleSize_iff`,
   `ProbabilityTheory.exists_lintegral_le_minRandSampleSize_add`: the same for the second infimum,
-  which is a lower bound for the tests with any auxiliary variables, for a probability measure `Q`.
+  which is a lower bound for the tests with any auxiliary variables.
 * `ProbabilityTheory.minRandSampleSize_le_minSampleSize`: the second infimum is at most the first
-  one, for a probability measure `Q`.
+  one.
 * `ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_minRandSampleSize`,
   `ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_minSampleSize`: both are at least
   `log (1/α) / d`, for probability measures.
@@ -64,8 +64,7 @@ number of observations of the generalized likelihood ratio test (`ProbabilityThe
   `ProbabilityTheory.minRandSampleSize_ne_top`: the upper bound and the finiteness, for probability
   measures and a positive bipolar rate.
 * `ProbabilityTheory.minSampleSize_le_lintegral_glrTime`: the bound by the generalized likelihood
-  ratio test, for `Q` of mass at most one and σ-finite null measures, if the test statistic is
-  adapted.
+  ratio test, for `Q` of mass at most one, if the test statistic is adapted.
 
 ## Implementation notes
 
@@ -199,15 +198,14 @@ lemma le_minRandSampleSize_iff {c : ℝ≥0∞} :
   le_iInf₂_iff
 
 /-- **Every sequential test with auxiliary variables makes at least `minRandSampleSize Q S α`
-observations in expectation**: for a probability measure `Q`, this holds for the tests of level `α`
-that read auxiliary variables on any space, with any probability law `π`, revealed along any
-filtration `𝒢`. -/
+observations in expectation**: this holds for the tests of level `α` that read auxiliary variables
+on any space, with any probability law `π`, revealed along any filtration `𝒢`. -/
 theorem IsLevelStoppingTime.minRandSampleSize_le {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢}
     {𝒢 : Filtration ℕ m𝓢} {π : Measure 𝓢} [IsProbabilityMeasure π] {τ : 𝓢 × (ℕ → 𝓧) → WithTop ℕ}
     (hτ : IsLevelStoppingTime τ (𝒢.prod Filtration.piLT) (image2 Measure.prod {π} (iidNull S)) α)
-    (Q : Measure 𝓧) [IsProbabilityMeasure Q] :
-    minRandSampleSize Q S α ≤
+    (Q : Measure 𝓧) : minRandSampleSize Q S α ≤
       ∫⁻ ω, ENat.toENNReal (τ ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) := by
+  have := isFiniteMeasure_of_mem_iidNull {Q} _ (infinitePi_mem_iidNull (mem_singleton Q))
   obtain ⟨τ', hτ', hττ'⟩ := hτ.exists_unitInterval fun μ hμ ↦
     have := isFiniteMeasure_of_mem_iidNull S μ hμ
     inferInstance
@@ -247,9 +245,10 @@ lemma minRandSampleSize_mono_set (hST : S ⊆ T) :
     (hτ.anti_set (image2_subset_left (iidNull_mono hST)))
 
 /-- **A variable independent of the observations can only decrease the smallest expected number of
-observations**, under a probability measure `Q`. -/
-theorem minRandSampleSize_le_minSampleSize (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    (S : Set (Measure 𝓧)) (α : ℝ≥0∞) : minRandSampleSize Q S α ≤ minSampleSize Q S α := by
+observations.** -/
+theorem minRandSampleSize_le_minSampleSize (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (α : ℝ≥0∞) :
+    minRandSampleSize Q S α ≤ minSampleSize Q S α := by
+  have := isFiniteMeasure_of_mem_iidNull {Q} _ (infinitePi_mem_iidNull (mem_singleton Q))
   refine le_minSampleSize_iff.2 fun τ hτ ↦
     (le_minRandSampleSize_iff.1 le_rfl _ (hτ.comp_snd (S₀ := {volume}) (by simp)
       (fun μ hμ ↦ ?_) ⊤)).trans_eq ?_
@@ -260,16 +259,15 @@ theorem minRandSampleSize_le_minSampleSize (Q : Measure 𝓧) [IsProbabilityMeas
 
 /-- At a level at least one, a test that also reads a uniform variable may reject at once, without
 observations. -/
-lemma minRandSampleSize_eq_zero_of_one_le (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    (S : Set (Measure 𝓧)) (hα : 1 ≤ α) : minRandSampleSize Q S α = 0 :=
+lemma minRandSampleSize_eq_zero_of_one_le (Q : Measure 𝓧) (S : Set (Measure 𝓧))
+    (hα : 1 ≤ α) : minRandSampleSize Q S α = 0 :=
   nonpos_iff_eq_zero.1 <| (minRandSampleSize_le_minSampleSize Q S α).trans_eq
     (minSampleSize_eq_zero_of_one_le Q S hα)
 
 /-- For the empty null, a test that also reads a uniform variable may reject at once, without
 observations. -/
 @[simp]
-lemma minRandSampleSize_empty (Q : Measure 𝓧) [IsProbabilityMeasure Q] (α : ℝ≥0∞) :
-    minRandSampleSize Q ∅ α = 0 :=
+lemma minRandSampleSize_empty (Q : Measure 𝓧) (α : ℝ≥0∞) : minRandSampleSize Q ∅ α = 0 :=
   nonpos_iff_eq_zero.1 <|
     (minRandSampleSize_le_minSampleSize Q ∅ α).trans_eq (minSampleSize_empty Q α)
 
@@ -329,12 +327,12 @@ theorem minRandSampleSize_ne_top (hS : ∀ P ∈ S, IsProbabilityMeasure P) [IsP
   ne_top_of_le_ne_top (minSampleSize_ne_top hS hd hα) (minRandSampleSize_le_minSampleSize Q S α)
 
 /-- **The generalized likelihood ratio test** of level `α` makes at least `minSampleSize Q S α`
-observations in expectation, for `Q` of mass at most one and a set `S` of σ-finite measures, if its
+observations in expectation, for `Q` of mass at most one and every set `S` of measures, if its
 statistic is adapted. -/
-theorem minSampleSize_le_lintegral_glrTime (hQ : Q univ ≤ 1) (hS : ∀ P ∈ S, SigmaFinite P)
+theorem minSampleSize_le_lintegral_glrTime (hQ : Q univ ≤ 1)
     (hG : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (glrProcess Q S)) (α : ℝ≥0∞) :
     minSampleSize Q S α ≤
       ∫⁻ ω, ENat.toENNReal (glrTime Q S α ω) ∂Measure.infinitePi fun _ : ℕ ↦ Q :=
-  (isLevelStoppingTime_glrTime hQ hS hG α).minSampleSize_le Q
+  (isLevelStoppingTime_glrTime hQ hG α).minSampleSize_le Q
 
 end ProbabilityTheory

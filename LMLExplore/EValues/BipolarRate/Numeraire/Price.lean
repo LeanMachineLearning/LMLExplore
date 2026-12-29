@@ -341,7 +341,7 @@ theorem numeraireLoss_glrProcess_le [IsProbabilityMeasure Q]
   rw [InformationTheory.klDiv_self, EReal.coe_ennreal_zero, add_zero] at hJ
   exact hJ.trans <| ENNReal.log_le_log <|
     (isEVar_seqNumeraire Q (fun P hP ↦ (hS P hP).measure_univ.le) n).lintegral_div_glrProcess_le
-      hfin.countable hS (adapted_seqNumeraire Q S n)
+      hS (adapted_seqNumeraire Q S n)
 
 /-- **The growth of the e-variables and the generalized likelihood ratio** [EVR26, Note 60]: for a
 finite nonempty null of `k` probability measures, the largest expected logarithm of an e-variable of
@@ -359,7 +359,7 @@ theorem maxLogGrowth_le_eintegral_log_glrProcess_add [IsProbabilityMeasure Q] (h
     refine eintegral_ne_bot_iff_lintegral_ne_top.2 ?_
     simp_rw [← ENNReal.log_inv]
     refine ne_top_of_le_ne_top (b := (S.encard : ℝ≥0∞)) (by simpa using hfin) ?_
-    exact (lintegral_toENNReal_log_le _ _).trans (lintegral_inv_glrProcess_le hfin.countable hS n)
+    exact (lintegral_toENNReal_log_le _ _).trans (lintegral_inv_glrProcess_le hS n)
   have h := numeraireLoss_glrProcess_le (Q := Q) hS n
   simp_rw [numeraireLoss_def, ENNReal.log_div] at h
   rw [eintegral_sub' (measurable_seqNumeraire Q S n).ennreal_log.aemeasurable
@@ -375,17 +375,15 @@ theorem eintegral_log_glrProcess_le_maxLogGrowth [IsProbabilityMeasure Q]
     (hG : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (glrProcess Q S)) (n : ℕ) :
     ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
       maxLogGrowth Q S n :=
-  ((isEProcess_glrProcess prob_le_one (fun P hP ↦ have := hS P hP; inferInstance)
-    hG).isEVar n).eintegral_log_le_maxLogGrowth Q hS (hG n)
+  ((isEProcess_glrProcess prob_le_one hG).isEVar n).eintegral_log_le_maxLogGrowth Q hS (hG n)
 
 /-- **The price for a finite null** of `k` probability measures is at most `log k`, at every
 horizon. The statement is trivial for an infinite null. -/
 theorem anytimePrice_le_log_encard [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (T : ℕ) : anytimePrice Q S T ≤ ENNReal.log S.encard := by
   obtain hfin | hinf := S.finite_or_infinite
-  · exact (isEProcess_glrProcess prob_le_one (fun P hP ↦ have := hS P hP; inferInstance)
-      (adapted_glrProcess Q hfin.countable)).anytimePrice_le
-        fun t _ ↦ numeraireLoss_glrProcess_le hS t
+  · exact (isEProcess_glrProcess prob_le_one (adapted_glrProcess Q hfin.countable)).anytimePrice_le
+      fun t _ ↦ numeraireLoss_glrProcess_le hS t
   · simp [hinf.encard_eq]
 
 end ProbabilityTheory
