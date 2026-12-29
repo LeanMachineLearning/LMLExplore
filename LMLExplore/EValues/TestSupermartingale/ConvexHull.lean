@@ -22,8 +22,8 @@ import Mathlib.Probability.Independence.InfinitePi
 
 Let `S₁` be a set of probability measures on `𝓧`, each of which charges every point of `𝓧`, and
 let `M` be a test supermartingale for the i.i.d. null `iidNull S₁`, in the filtration
-`Filtration.piLT` of the past observations. Every past has positive probability under every
-member of the null, so `M` satisfies the one-step condition
+`Filtration.piLT` of the past observations. Every observation of every past is an atom of every
+member of `S₁`, so `M` satisfies the one-step condition
 `∫⁻ y, M (n + 1) (update ω n y) ∂P ≤ M n ω` at every past `ω` and for every `P ∈ S₁`
 (`ProbabilityTheory.IsENNSupermartingale.lintegral_update_le_of_infinitePi`). A bound on integrals
 that holds on `S₁` holds on its effective null `effectiveSet S₁`, the measures under which every
@@ -99,8 +99,6 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
   {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
 
 /-! ### Test supermartingales of a null of laws that charge every point -/
-
-variable [MeasurableSingletonClass 𝓧]
 
 /-- The one-step condition of a test supermartingale of the i.i.d. null of laws that charge every
 point, at every past, for every member of the effective null. -/
@@ -179,6 +177,7 @@ law of every probability measure `Q₁` whose masses `Q₁ {x}` are the limits, 
 those of mixtures of members of `S₁`: for the closure of the convex hull of `S₁` in the topology of
 pointwise convergence of the masses. -/
 theorem isTestSupermartingale_infinitePi_of_tendsto [Countable 𝓧]
+    [MeasurableSingletonClass 𝓧]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hpos : ∀ P ∈ S₁, ∀ x, P {x} ≠ 0)
     (hM : IsTestSupermartingale M Filtration.piLT (iidNull S₁))
     {ι : Type*} {l : Filter ι} [l.NeBot] {R : ι → Measure 𝓧}
@@ -200,6 +199,7 @@ hull** [EVR26, Note 32, Statement 1]. Under the hypotheses of
 `α⁻¹` rejects with probability at most `α` under the i.i.d. law of every probability measure
 `Q₁` whose masses are limits of those of mixtures of members of the null. -/
 theorem measure_hittingAfter_lt_top_le_of_tendsto [Countable 𝓧]
+    [MeasurableSingletonClass 𝓧]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hpos : ∀ P ∈ S₁, ∀ x, P {x} ≠ 0)
     (hM : IsTestSupermartingale M Filtration.piLT (iidNull S₁))
     {ι : Type*} {l : Filter ι} [l.NeBot] {R : ι → Measure 𝓧}
