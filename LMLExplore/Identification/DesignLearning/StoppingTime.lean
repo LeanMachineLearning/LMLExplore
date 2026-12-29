@@ -18,30 +18,34 @@ import LMLExplore.Order.Interval.Finset.Nat
 Let `expertBetting S c g dec hdec hg a₀ j u δ` (`LMLExplore.Identification.expertBetting`) be the
 algorithm that bets, at level `δ`, with the experts `(j e, S e, g e)` that the decision rule `dec`
 selects, for functions with `|g e| ≤ c e` and weights `u e` of the experts. This file bounds its
-stopping time `τ_δ` at a model `θ` from two properties of the decision rule:
+stopping time `τ_δ` at a model `θ` from properties of the decision rule, one on the values of the
+selected experts and one on their answers:
 
 * **the values** (`DesignLearning.SelectsGoodExpert`): in every large round `t`, if the rounds from
   `t / d` to `t` are good for the tolerance `η`, the selected expert has a value at least `w` at
   `θ`, and a weight that is not too small;
-* **the answers**: the probability that the experts selected in the rounds `t` and `t + 1` have
-  different answers tends to `0`.
+* **the answers**: for the bounds in expectation, the probability that the experts selected in the
+  rounds `t` and `t + 1` have different answers tends to `0`; for the almost sure bound, almost
+  surely, the selected experts have the same answer from some round on.
 
-The first property alone gives a finite expected stopping time: whatever the answers of the selected
-experts, on a window of good rounds the log-wealth of the answer of one of them grows at least at
-the rate `w / 5`, up to a multiple of `η`. With the second property, the log-wealth of a single
-answer grows at least at the rate `w`, up to a multiple of `η`, with high probability.
+The property of the values alone gives a finite expected stopping time: whatever the answers of the
+selected experts, on a window of good rounds the log-wealth of the answer of one of them grows at
+least at the rate `w / 5`, up to a multiple of `η`. If moreover the answer does not change in the
+last rounds, the log-wealth of this single answer grows at least at the rate `w`, up to a multiple
+of `η`.
 
 The bounds at the order `log (1/δ)` take their constant directly. Let `R ∈ [0, ∞]` be a rate such
-that, for every `w < R`, the first property holds for arbitrarily small tolerances `η`. Then they
-state that `τ_δ ≤ b log (1/δ)` for every `b > 1 / R` and every small enough `δ`, in expectation or
-almost surely.
+that, for every `w < R`, the property of the values holds for arbitrarily small tolerances `η`.
+Then, for every `b > 1 / R` and every small enough `δ`, `E_θ[τ_δ] ≤ b log (1/δ)` if the probability
+of a change of answer tends to `0`, and almost surely `τ_δ ≤ b log (1/δ)` if the answer almost
+surely changes finitely many times.
 
 The selected experts are not assumed to have a correct answer, nor `θ` to have a single one: the
 correctness of the algorithm is a different property
 (`LMLExplore.Identification.IdentTask.isDeltaCorrectOnStop_expertBetting`). Throughout, there are
 finitely many arms, and the functions `g e` are measurable. The answers form any measurable space.
 
-The selection of the largest estimate, with weights of the answers, has the first property
+The selection of the largest estimate, with weights of the answers, has the property of the values
 (`DesignLearning.eventually_selectsGoodExpert_sel`). The resulting bounds for the algorithm that
 learns the design are in `LMLExplore/Identification/DesignLearning/Guarantees.lean`.
 
@@ -59,7 +63,7 @@ In the namespace `LMLExplore.Identification.IdentTask`:
   good, the algorithm has stopped if `log (1/δ) ≤ (w - 11 η) / 5 * n`, and, if the answer has not
   changed in the last rounds, if `log (1/δ) ≤ (w - 6 η) n`.
 * `expectedStoppingTime_expertBetting_ne_top`: the expected stopping time is finite at every level
-  `δ > 0`, from the first property at one tolerance `η` with `0 < 11 η < w`.
+  `δ > 0`, from the property of the values at one tolerance `η` with `0 < 11 η < w`.
 * `eventually_expectedStoppingTime_expertBetting_le`: `E_θ[τ_δ] ≤ b log (1/δ)` for `b > 1 / R` and
   small `δ`, for decision rules that may depend on `δ`.
 * `eventually_expectedStoppingTime_expertBetting_le_of_tendsto`: the same bound for one decision

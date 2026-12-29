@@ -89,12 +89,23 @@ time of an identification algorithm.
   `𝔼[τ] (𝔼[N_a(τ)] / 𝔼[τ]) = 𝔼[N_a(τ)]`, and if moreover `𝔼[τ] ≠ 0`, the expected proportions of
   pulls sum to `1`.
 
+## Implementation notes
+
+`LMLExplore.Identification.eventually_expectedStoppingTime_le_mul_log` is adapted from
+`eventually_le_mul_log_of_forall_le_add_tsum` in
+`EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Expectation.lean` in the paper project
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where it is a step of the bound on the expected
+stopping time of [EVR26, Note 59, Section 5].
+
 ## References
 
 * E. Kaufmann, O. Cappé and A. Garivier, *On the complexity of best-arm identification in
   multi-armed bandit models*, JMLR 17 (2016).
 * [DKM19] R. Degenne, W. M. Koolen and P. Ménard, *Non-asymptotic pure exploration by solving
   games*, NeurIPS 2019, Lemma 1.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 59, *Identification with several correct answers*, Section 5.
 * T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press (2020),
   Chapter 33.
 -/
@@ -233,10 +244,14 @@ open Filter Topology
 variable {A : ℝ → IdentAlg 𝓞 𝓐 𝓨 𝓓} {x : ℝ≥0∞}
 
 /-- **Expected stopping times of order `log (1 / δ)` from tails.** Let `a, κ > 0` and let `φ` be
-summable. Assume that for all small enough `δ > 0`, for every `n ≥ n₀`, the algorithm `A δ` has not
-stopped after `n` rounds in the environment `env` with probability at most `φ n` if
-`log (1 / δ) ≤ κ n`, and at most `φ n + ε` if `κ n < log (1 / δ) ≤ a n`, for every `ε > 0`. Then
-for every `c > 1 / a`, `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ > 0`. -/
+summable. Let `p δ n` be the probability that the algorithm `A δ` has not stopped after `n` rounds
+in the environment `env`. Assume that
+
+* for all small enough `δ > 0`, `p δ n ≤ φ n` for every `n ≥ n₀` with `log (1 / δ) ≤ κ n`;
+* for every `ε > 0`, for all small enough `δ > 0` (depending on `ε`), `p δ n ≤ φ n + ε` for every
+  `n ≥ n₀` with `κ n < log (1 / δ) ≤ a n`.
+
+Then for every `c > 1 / a`, `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ > 0`. -/
 theorem eventually_expectedStoppingTime_le_mul_log {a κ c : ℝ≥0} (hκ : 0 < κ) (hc : 1 < a * c)
     {φ : ℕ → ℝ≥0∞} (hφ : ∑' n, φ n ≠ ∞) {n₀ : ℕ}
     (h_late : ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, Real.log (1 / δ) ≤ κ * n → trajMeasure (A δ).alg env
