@@ -98,6 +98,13 @@ lemma sum_typeCount [Fintype α] (x : κ → α) : ∑ a, typeCount x a = Fintyp
   simp_rw [typeCount_def]
   rw [← card_eq_sum_card_fiberwise fun k _ ↦ mem_univ (x k), card_univ]
 
+/-- A family read along an injective map of its indices, such as the first terms of a sequence, has
+at most as many occurrences of each letter. -/
+lemma typeCount_comp_le {κ' : Type*} [Fintype κ'] (x : κ → α) {g : κ' → κ}
+    (hg : Function.Injective g) : typeCount (x ∘ g) ≤ typeCount x := fun a ↦ by
+  rw [typeCount_def, typeCount_def]
+  exact card_le_card_of_injOn g (fun k hk ↦ by simpa using hk) hg.injOn
+
 /-- A product over the terms of a finite family only depends on its type:
 `∏ k, f (x k) = ∏ a, f a ^ typeCount x a`. -/
 lemma prod_comp_eq_prod_pow_typeCount [Fintype α] {M : Type*} [CommMonoid M] (f : α → M)

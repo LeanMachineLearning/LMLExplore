@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
+public import LMLExplore.Probability.Process.ConditionalLaws
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.Probability.Independence.InfinitePi
@@ -60,6 +61,8 @@ grows in expectation at least at the mean of the function per term.
   blocks is the exponential of the sum of `v` over these blocks;
   `MeasureTheory.le_seqBlockProd_ofReal_exp_iff`: it reaches `c` exactly when the sum reaches
   `log c`.
+* `MeasureTheory.measurable_seqBlock_comp`: the block `j` of a random sequence whose term `n` is
+  known at time `n + 1` of a filtration is known at time `(j + 1) * m`.
 * `MeasureTheory.measurable_piLT_seqBlock`, `MeasureTheory.measurable_piLT_seqBlockProd`: the block
   `j` is measurable at time `(j + 1) * m` of `Filtration.piLT`, and the product of a measurable
   function over the first `k` blocks at every time `n ≥ k * m`.
@@ -68,6 +71,9 @@ grows in expectation at least at the mean of the function per term.
 * `MeasureTheory.measurePreserving_seqBlock`: the law of one block;
   `MeasureTheory.integral_comp_seqBlock`: the integral of a function of one block.
 * `ProbabilityTheory.iIndepFun_seqBlock`: the blocks are independent.
+* `ProbabilityTheory.HasCondLaws.seqBlock_of_const`: for a sequence whose conditional laws `μ n`
+  given a filtration `ℱ` do not depend on the past, the conditional law of the `j`-th block given
+  `ℱ (j * m)` is the product of the laws of its terms.
 * `ProbabilityTheory.lintegral_seqBlockProd`: the expectation of a product over `k` blocks is the
   product of the expectations of its factors; `ProbabilityTheory.lintegral_seqBlockProd_const`:
   under an i.i.d. law, it is the `k`-th power of the expectation of one factor.
@@ -157,13 +163,23 @@ lemma measurable_seqBlock [MeasurableSpace 𝓧] (m j : ℕ) :
     Measurable (seqBlock (𝓧 := 𝓧) m j) :=
   Measurable.of_eval fun _ ↦ measurable_pi_apply _
 
+/-- If every term `X n` of a random sequence is known at time `n + 1` of a filtration `ℱ`, then its
+`j`-th block of `m` terms is known at the end `(j + 1) * m` of this block. -/
+lemma measurable_seqBlock_comp [MeasurableSpace 𝓧] {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → 𝓧} (hX : ∀ n, Measurable[ℱ (n + 1)] (X n)) (m j : ℕ) :
+    Measurable[ℱ ((j + 1) * m)] fun ω ↦ seqBlock m j fun n ↦ X n ω := by
+  refine @Measurable.of_eval _ _ _ (ℱ ((j + 1) * m)) _ _ fun i ↦ ?_
+  simp only [seqBlock_apply]
+  refine (hX (j * m + i)).mono (ℱ.mono ?_) le_rfl
+  rw [add_one_mul]
+  omega
+
 /-- The `j`-th block of `m` terms is a function of the first `(j + 1) * m` terms, measurable at that
 time of `Filtration.piLT`. -/
 lemma measurable_piLT_seqBlock [MeasurableSpace 𝓧] (m j : ℕ) :
-    Measurable[Filtration.piLT ((j + 1) * m)] (seqBlock (𝓧 := 𝓧) m j) := by
-  rw [funext (seqBlock_eq_initSeg_shift_iterate m j)]
-  exact (Filtration.measurable_piLT_initSeg le_rfl).comp
-    (measurable_piLT_shift_iterate (add_one_mul j m).ge)
+    Measurable[Filtration.piLT ((j + 1) * m)] (seqBlock (𝓧 := 𝓧) m j) :=
+  measurable_seqBlock_comp (X := fun n (ω : ℕ → 𝓧) ↦ ω n)
+    (fun n ↦ Filtration.measurable_piLT_apply n.lt_succ_self) m j
 
 /-! ### Products over blocks -/
 
@@ -286,6 +302,30 @@ theorem iIndepFun_seqBlock (μ : ℕ → Measure 𝓧) [∀ i, IsProbabilityMeas
   rw [iIndepFun_iff_map_fun_eq_infinitePi_map (measurable_seqBlock m),
     (measurePreserving_seqBlock_infinitePi μ m).map_eq]
   simp_rw [(measurePreserving_seqBlock μ m _).map_eq]
+
+/-- **The conditional laws of the blocks.** If the conditional law of `X n` given `ℱ n` is a measure
+`μ n` that does not depend on the past, then the conditional law of the `j`-th block of `m` terms
+given the observations before it, `ℱ (j * m)`, is `Measure.pi fun i : Fin m ↦ μ (j * m + i)`. -/
+theorem HasCondLaws.seqBlock_of_const {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+    {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → 𝓧} {μ : ℕ → Measure 𝓧}
+    (h : HasCondLaws X (fun n _ ↦ μ n) ℱ P) (m : ℕ) :
+    HasCondLaws (fun j ω ↦ seqBlock m j fun n ↦ X n ω)
+      (fun j _ ↦ Measure.pi fun i : Fin m ↦ μ (j * m + i)) (ℱ.comp (mul_left_mono (a := m))) P := by
+  have := h.isProbabilityMeasure
+  have (n : ℕ) : IsProbabilityMeasure (μ n) :=
+    (h.hasLaw_of_const n).isProbabilityMeasure_iff.1 this
+  refine hasCondLaws_of_indep
+    (fun j ↦ (Filtration.measurable_comp_iff ..).2 (measurable_seqBlock_comp h.measurable m j))
+    (fun j ↦ ?_) fun j ↦
+      (measurePreserving_seqBlock μ m j).hasLaw.comp h.hasLaw_infinitePi_of_const
+  -- the block `j` is a function of the terms after time `j * m`
+  rw [Filtration.comp_apply]
+  refine indep_of_indep_of_le_left (h.indep_const_add_of_const (j * m)) ?_
+  have h_eq : (fun ω ↦ seqBlock m j fun n ↦ X n ω) = initSeg m ∘ fun ω n ↦ X (j * m + n) ω := by
+    ext ω i
+    rw [seqBlock_apply, Function.comp_apply, initSeg_apply]
+  rw [h_eq, ← MeasurableSpace.comap_comp]
+  exact MeasurableSpace.comap_mono (measurable_initSeg m).comap_le
 
 /-- Under a product `Measure.infinitePi μ` of probability measures, the expectation of the
 product of `V` over `k` blocks of `m` terms is the product of the expectations of `V` under the
