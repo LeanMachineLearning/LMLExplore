@@ -44,10 +44,11 @@ outside a set of small mass.
 * `MeasureTheory.tendsto_measure_le_dist_comp_pi`: on such spaces, a function of finitely many
   coordinates that is continuous at the vector of their limits in measure converges in measure to
   its value there.
-* `MeasureTheory.mem_of_tendsto_measure_le_dist`: on probability spaces that change along a filter,
-  the constant limit in measure of functions with values in a closed set is in this set.
+* `IsClosed.mem_of_tendsto_measure_le_dist`: on probability spaces that change along a filter, the
+  constant limit in measure of functions with values almost surely in a closed set is in this set.
 * `MeasureTheory.tendsto_measure_exists_lt_le_norm_of_norm_le`: on such spaces, the largest norm
-  of `X i t`, `t < N i`, tends to `0` in measure if it is at most a constant `b i → 0`.
+  of `X i t`, `t < N i`, tends to `0` in measure if it is almost everywhere at most a constant
+  `b i → 0`.
 * `MeasureTheory.AEStronglyMeasurable.exists_simpleFunc_measureReal_lt`: under a finite measure, an
   almost everywhere strongly measurable function bounded by `C ≥ 0` almost everywhere is at distance
   less than `ε` of a simple function bounded by `C`, outside a set of mass less than `δ`, for all
@@ -147,34 +148,38 @@ lemma tendsto_measure_le_dist_comp_pi [PseudoMetricSpace E] {κ : Type*} [Finite
   exact tendsto_measure_le_dist_comp (fun _ hη ↦ tendsto_measure_le_dist_pi hX hη) (g := fun _ ↦ g)
     (hg.tendsto.comp tendsto_snd) hδ
 
-/-- On probability spaces that may depend on `i`, let `X i` be functions with values in a closed set
-`s`, for `i` eventually in a nontrivial filter. If the measure of `{δ ≤ dist (X i ω) x}` tends to
-`0` for every `δ > 0`, then `x ∈ s`. -/
-lemma mem_of_tendsto_measure_le_dist [PseudoMetricSpace E] [NeBot l] {Ω : ι → Type*}
+/-- On probability spaces that may depend on `i`, let `X i` be functions with values almost surely
+in a closed set `s`, for `i` eventually in a nontrivial filter. If the measure of
+`{δ ≤ dist (X i ω) x}` tends to `0` for every `δ > 0`, then `x ∈ s`. -/
+lemma _root_.IsClosed.mem_of_tendsto_measure_le_dist [PseudoMetricSpace E] [NeBot l] {Ω : ι → Type*}
     {mΩ : ∀ i, MeasurableSpace (Ω i)} {P : ∀ i, Measure (Ω i)} [∀ i, IsProbabilityMeasure (P i)]
-    {X : ∀ i, Ω i → E} {x : E} {s : Set E} (hs : IsClosed s) (hXs : ∀ᶠ i in l, ∀ ω, X i ω ∈ s)
+    {X : ∀ i, Ω i → E} {x : E} {s : Set E} (hs : IsClosed s)
+    (hXs : ∀ᶠ i in l, ∀ᵐ ω ∂(P i), X i ω ∈ s)
     (hX : ∀ δ > 0, Tendsto (fun i ↦ P i {ω | δ ≤ dist (X i ω) x}) l (𝓝 0)) : x ∈ s := by
   by_contra hx
   obtain ⟨δ, hδ, hball⟩ := Metric.isOpen_iff.1 hs.isOpen_compl x hx
-  -- the event `δ ≤ dist (X i ω) x` is certain
+  -- the event `δ ≤ dist (X i ω) x` is almost sure
   refine zero_ne_one (tendsto_nhds_unique (hX δ hδ) (tendsto_const_nhds.congr' ?_))
   filter_upwards [hXs] with i hi
-  have h (ω : Ω i) : δ ≤ dist (X i ω) x := not_lt.1 fun h ↦ hball h (hi ω)
-  simp only [h, Set.ofPred_true, measure_univ]
+  have h : ∀ᵐ ω ∂(P i), δ ≤ dist (X i ω) x := hi.mono fun ω hω ↦ not_lt.1 fun h ↦ hball h hω
+  rw [measure_congr (eventuallyEqSet_univ.2 h), measure_univ]
 
-/-- On spaces that may depend on `i`, let `X i t` be functions with `‖X i t ω‖ ≤ b i` for all
-`t < N i ω`, for `i` eventually in the filter, where the numbers `b i` tend to `0`. Then the measure
-of the event that `ε ≤ ‖X i t ω‖` for some `t < N i ω` tends to `0`, for every `ε > 0`. -/
+/-- On spaces that may depend on `i`, let `X i t` be functions such that, for almost every `ω`,
+`‖X i t ω‖ ≤ b i` for all `t < N i ω`, for `i` eventually in the filter, where the numbers `b i`
+tend to `0`. Then the measure of the event that `ε ≤ ‖X i t ω‖` for some `t < N i ω` tends to `0`,
+for every `ε > 0`. -/
 lemma tendsto_measure_exists_lt_le_norm_of_norm_le {F : Type*} [SeminormedAddCommGroup F]
     {Ω : ι → Type*} {mΩ : ∀ i, MeasurableSpace (Ω i)} {P : ∀ i, Measure (Ω i)}
     {N : ∀ i, Ω i → ℕ} {X : ∀ i, ℕ → Ω i → F} {b : ι → ℝ} (hb : Tendsto b l (𝓝 0))
-    (hX : ∀ᶠ i in l, ∀ ω, ∀ t < N i ω, ‖X i t ω‖ ≤ b i) {ε : ℝ} (hε : 0 < ε) :
+    (hX : ∀ᶠ i in l, ∀ᵐ ω ∂(P i), ∀ t < N i ω, ‖X i t ω‖ ≤ b i) {ε : ℝ} (hε : 0 < ε) :
     Tendsto (fun i ↦ P i {ω | ∃ t < N i ω, ε ≤ ‖X i t ω‖}) l (𝓝 0) := by
   refine tendsto_const_nhds.congr' ?_
   filter_upwards [hX, hb.eventually_lt_const hε] with i hi hbi
-  have h (ω : Ω i) : ¬ ∃ t < N i ω, ε ≤ ‖X i t ω‖ := fun ⟨t, ht, h⟩ ↦
-    (h.trans (hi ω t ht)).not_gt hbi
-  simp only [h, Set.ofPred_false, measure_empty]
+  -- the event is null
+  refine (measure_eq_zero_iff_ae_notMem.2 ?_).symm
+  filter_upwards [hi] with ω hω
+  rintro ⟨t, ht, h⟩
+  exact (h.trans (hω t ht)).not_gt hbi
 
 /-- Under a finite measure, an almost everywhere strongly measurable function bounded by `C ≥ 0`
 almost everywhere is at distance less than `ε` of a simple function bounded by `C`, outside a set of

@@ -63,13 +63,16 @@ implies it, by `MeasureTheory.tendsto_measure_le_norm_of_tendsto_lintegral_enorm
 A weight that depends on the arm of the round is a special case: for numbers `c n s a`, the weight
 `θ n s = c n s (A s)` is known when the action of round `s` is chosen.
 
-The two vector-valued theorems apply to the noises of the arms jointly: for real functions `g a` of
-the feedback, take the function `f (a, y) = g a y • e a`, or the function `f (a, y) = g a y` and the
-weights `e (A s)`, where `e` is the orthonormal basis of `EuclideanSpace ℝ 𝓐`. The coordinate `a` of
-the sum is the sum of the `g a (Y s)` over the rounds `s < τ n` at which `a` is played. The theorem
-then gives the convergence in distribution to any centered Gaussian vector `Z` whose coordinates are
-independent, with variances `w a Var(g a)`. The vector `Z` is a hypothesis of the theorem: its
-existence is not proved here.
+The two vector-valued theorems apply to the noises of the arms jointly. Let the real functions `g a`
+of the feedback be square integrable and centered under `ν a`, let `T n → ∞` and let the proportions
+`N_a(τ n) / T n` converge in probability to `w a`. Let `e` be the orthonormal basis of
+`EuclideanSpace ℝ 𝓐`. Take the function `f (a, y) = g a y • e a` in the theorem without weights, or
+the function `f (a, y) = g a y` and the weights `θ n s = (√(T n))⁻¹ • e (A s)` in the theorem with
+weights. In both cases, the coordinate `a` of the normalized sum is the sum of the `g a (Y s)` over
+the rounds `s < τ n` at which `a` is played, divided by `√(T n)`. The theorem then gives the
+convergence in distribution to any centered Gaussian vector `Z` whose coordinates are independent,
+with variances `w a Var(g a)`. The vector `Z` is a hypothesis of the theorem: its existence is not
+proved here.
 
 The proof applies the principle of conditioning,
 `ProbabilityTheory.tendsto_integral_prod_range_stoppingTime`: given the past and the action `a` of a
@@ -262,7 +265,7 @@ theorem tendsto_integral_exp_sum_range_mul_I_bandit [Fintype 𝓐] [DecidableEq 
   simpa only [Real.norm_eq_abs] using tendsto_measure_exists_lt_le_norm_of_norm_le (P := P)
     (N := fun i ω ↦ ENat.toNat (τ i ω)) (X := fun i _ _ ↦ (√(T i))⁻¹)
     (tendsto_inv_atTop_zero.comp (Real.tendsto_sqrt_atTop.comp hT))
-    (.of_forall fun i ω t _ ↦ (Real.norm_of_nonneg (by positivity)).le) hε
+    (.of_forall fun i ↦ .of_forall fun ω t _ ↦ (Real.norm_of_nonneg (by positivity)).le) hε
 
 end CharFun
 
@@ -367,9 +370,9 @@ theorem tendstoInDistribution_inv_sqrt_mul_sum_range_bandit [Fintype 𝓐] [Deci
     TendstoInDistribution (fun n ω ↦
       (√(T n))⁻¹ * ∑ t ∈ range (ENat.toNat (τ n ω)), f (A n t ω, Y n t ω)) atTop Z P P' := by
   have hw0 (a : 𝓐) : 0 ≤ w a :=
-    mem_of_tendsto_measure_le_dist (P := P) isClosed_Ici
+    isClosed_Ici.mem_of_tendsto_measure_le_dist (P := P)
       (X := fun n ω ↦ (pullCount (A n) a (ENat.toNat (τ n ω)) ω : ℝ) / T n)
-      ((hT.eventually_gt_atTop 0).mono fun n hn ω ↦ Set.mem_Ici.2 (by positivity))
+      ((hT.eventually_gt_atTop 0).mono fun n hn ↦ .of_forall fun ω ↦ Set.mem_Ici.2 (by positivity))
       (by simpa only [Real.dist_eq] using hw a)
   have hv : 0 ≤ ∑ a, w a * Var[fun y ↦ f (a, y); ν a] :=
     sum_nonneg fun a _ ↦ mul_nonneg (hw0 a) (variance_nonneg _ _)

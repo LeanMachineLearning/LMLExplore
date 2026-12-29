@@ -287,9 +287,7 @@ theorem IsAlgEnvSeq.condExp_comp_feedback_bandit [IsFiniteMeasure P]
       (ν.comap (A n) (h.adapted_action_filtrationAction n)) P :=
     (hasCondDistrib_id_iff_hasCondLaw hle (h.measurable_feedback n).aemeasurable).2
       (h.hasCondLaw_feedback_bandit n)
-  have h' := hcd.condExp_prod_ae_eq_integral (measurable_id'' hle)
-    ((hcd.integrable_comp_prodMk_iff hF.aestronglyMeasurable).1 hint)
-  simpa only [MeasurableSpace.comap_id, id, Function.uncurry, Kernel.comap_apply] using h'
+  simpa only [Kernel.comap_apply] using hcd.condExp_id_comp_ae_eq_integral hle hF hint
 
 /-- **Conditional mean of a function of the action and the feedback, on an event of the past.**
 Along a run against the stochastic bandit `Environment.bandit ν`, under a finite measure, let `F` be

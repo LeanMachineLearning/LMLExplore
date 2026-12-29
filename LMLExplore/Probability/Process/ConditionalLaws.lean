@@ -368,10 +368,8 @@ theorem HasCondLaws.condExp_comp_ae_eq_integral [CompleteSpace E] (h : HasCondLa
     P[fun ω ↦ F ω (X n ω) | ℱ n] =ᵐ[P] fun ω ↦ ∫ x, F ω x ∂(G n ω) := by
   have := h.isProbabilityMeasure
   obtain ⟨κ, _, hκ, hκG⟩ := h.exists_isMarkovKernel_hasCondDistrib n
-  have h' := hκ.condExp_prod_ae_eq_integral (measurable_id'' (ℱ.le n))
-    ((hκ.integrable_comp_prodMk_iff hF.aestronglyMeasurable).1 hint)
-  rw [MeasurableSpace.comap_id] at h'
-  exact h'.trans (hκG.mono fun ω hω ↦ by simp only [Function.uncurry, id, hω])
+  exact (hκ.condExp_id_comp_ae_eq_integral (ℱ.le n) hF hint).trans
+    (hκG.mono fun ω hω ↦ by simp only [hω])
 
 end Integrable
 
