@@ -21,7 +21,7 @@ of `log (μ {x} / ν {x})`, with the value `⊤` when `μ` charges a point of ma
 If the singletons are measurable, it is lower semicontinuous for the convergence of the masses of
 the points, in the following sense. Along a filter, let the masses of the points under `νs i` tend
 to those under `ν`, where the measures `νs i` have bounded masses, and let the masses of the points
-under `μs i` tend to those under `μ`, together with the total masses. Then
+under `μs i` tend to those under a finite measure `μ`, together with the total masses. Then
 `klIntegral μ ν ≤ liminf klIntegral (μs i) (νs i)`.
 The limit `ν` can have a smaller mass than the measures `νs i`: mass can escape to infinity. So the
 statement does not follow from the lower semicontinuity for the convergence of the measures of all
@@ -99,14 +99,14 @@ private lemma exists_finset_sub_lt_integral_ite [DecidableEq α] {f : α → ℝ
   exact ⟨F, L, hCL, hLδ, hF⟩
 
 /-- **The relative entropy is lower semicontinuous for the convergence of the masses of the
-points.** On a countable space with measurable singletons, let `μ` and the `μs i` be finite
-measures. Along a filter, let the masses of the points and the total masses of the measures `μs i`
-tend to those of `μ`, and let the masses `νs i {x}` of the points tend to `ν {x}`, for measures
-`νs i` whose masses are eventually at most a finite constant `c`. Then
+points.** On a countable space with measurable singletons, let `μ` be a finite measure. Along a
+filter, let the masses of the points and the total masses of the measures `μs i` tend to those of
+`μ`, and let the masses `νs i {x}` of the points tend to `ν {x}`, for measures `νs i` whose masses
+are eventually at most a finite constant `c`. Then
 `klIntegral μ ν ≤ liminf klIntegral (μs i) (νs i)`. The limit `ν` can have a smaller mass than the
 measures `νs i`. -/
 theorem klIntegral_le_liminf_of_tendsto_measure_singleton {ι : Type*} {l : Filter ι}
-    {μs νs : ι → Measure α} [∀ i, IsFiniteMeasure (μs i)] {c : ℝ≥0∞} (hc : c ≠ ∞)
+    {μs νs : ι → Measure α} {c : ℝ≥0∞} (hc : c ≠ ∞)
     (hμ : ∀ x, Tendsto (fun i ↦ μs i {x}) l (𝓝 (μ {x})))
     (hμ_univ : Tendsto (fun i ↦ μs i univ) l (𝓝 (μ univ))) (hνc : ∀ᶠ i in l, νs i univ ≤ c)
     (hν : ∀ x, Tendsto (fun i ↦ νs i {x}) l (𝓝 (ν {x}))) :
@@ -141,7 +141,9 @@ theorem klIntegral_le_liminf_of_tendsto_measure_singleton {ι : Type*} {l : Filt
     rw [← setIntegral_finset _ hint.integrableOn]
     exact setIntegral_le_integral hint (.of_forall fun x ↦ (Real.exp_pos _).le)
   refine le_liminf_of_le (by isBoundedDefault) ?_
-  filter_upwards [hνc, hlim.eventually_const_lt (by linarith : t < _)] with i hi hit
+  filter_upwards [hμ_univ.eventually_lt_const (measure_lt_top μ univ), hνc,
+    hlim.eventually_const_lt (by linarith : t < _)] with i hμi hi hit
+  have : IsFiniteMeasure (μs i) := ⟨hμi⟩
   have : IsFiniteMeasure (νs i) := ⟨hi.trans_lt hc.lt_top⟩
   have hg := abs_ite_mem_finset_le hC hCL F
   refine (EReal.coe_le_coe_iff.2 (hit.le.trans ?_)).trans
