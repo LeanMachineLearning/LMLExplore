@@ -11,7 +11,6 @@ public import LMLExplore.EValues.MixtureEstimate.WealthLimit
 public import Mathlib.Topology.UniformSpace.LocallyUniformConvergence
 import LMLExplore.Analysis.SpecialFunctions.Gaussian.Integral
 import LMLExplore.Analysis.SpecialFunctions.Log.ProdOneAdd
-import LMLExplore.MeasureTheory.Function.LocallyIntegrable
 import LMLExplore.MeasureTheory.Integral.Asymptotics
 
 /-!
@@ -211,9 +210,8 @@ theorem tendsto_mixtureBetWealth_sub_div_of_tendsto_sum [IsFiniteMeasure π]
   -- the wealth without the bet `0`, the functions of its limit, and their dominating functions
   set W : ι → ℝ → ℝ := fun k l ↦ constBetWealth (x k) (N k) l (θ k)
   set G : ℝ → ℝ → ℝ → ℝ := fun a c s ↦ Real.exp (a * s - c * s ^ 2)
-  have hWint (k : ι) : Integrable (W k) π := by
-    have hW : Continuous (W k) := by fun_prop
-    exact hW.continuousOn.integrable_of_ae_mem isCompact_Icc (hK.mono fun l hl ↦ abs_le.1 hl)
+  have hWint (k : ι) : Integrable (W k) π :=
+    integrable_constBetWealth (hK.mono fun _ hl ↦ abs_le.1 hl) (x k) (N k) (θ k)
   have hGint (a : ℝ) {c : ℝ} (hc : 0 < c) (k : ι) : Integrable (fun l ↦ G a c (l / r k)) π :=
     Real.integrable_exp_mul_sub_mul_sq (X := fun l ↦ l / r k) (by fun_prop) a hc
   have hlim (a : ℝ) {c : ℝ} (hc : 0 < c) := (h.tendsto_setIntegral_exp_div hβ a hc).comp hr

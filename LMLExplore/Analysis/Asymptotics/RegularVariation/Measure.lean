@@ -81,12 +81,13 @@ lemma IsRegularlyVaryingAtZero.neg (h : μ.IsRegularlyVaryingAtZero R β p) :
   tendsto_measureReal_Ico_div := by
     simpa [measureReal_def, neg_apply] using h.tendsto_measureReal_Ioc_div
 
-/-- The image of `μ` by `y ↦ -y` is regularly varying at `0` with the proportion `1 - p` exactly
-when `μ` is with the proportion `p`. -/
+/-- The image of `μ` by `y ↦ -y` is regularly varying at `0` with the proportion `p` exactly when
+`μ` is with the proportion `1 - p`. -/
 @[simp]
 lemma isRegularlyVaryingAtZero_neg_iff :
-    μ.neg.IsRegularlyVaryingAtZero R β (1 - p) ↔ μ.IsRegularlyVaryingAtZero R β p :=
-  ⟨fun h ↦ by simpa using h.neg, fun h ↦ h.neg⟩
+    μ.neg.IsRegularlyVaryingAtZero R β p ↔ μ.IsRegularlyVaryingAtZero R β (1 - p) :=
+  ⟨fun h ↦ by simpa only [Measure.neg_neg] using h.neg,
+    fun h ↦ by simpa only [sub_sub_cancel] using h.neg⟩
 
 /-- **The integrals of the Gaussian functions for a measure that is regularly varying at `0`.** Let
 `μ` be a finite measure on `ℝ`, regularly varying at `0` with the scale function `R`, the index

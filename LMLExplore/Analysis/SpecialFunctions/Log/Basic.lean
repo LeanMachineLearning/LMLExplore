@@ -29,8 +29,6 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.sub_sq_le_log_one_add_of_abs_le`: `x - b² ≤ log (1 + x)` for `|x| ≤ b ≤ 1 / 2`.
 * `Real.one_add_le_exp_sub_sq_div_two_mul_one_add`: the exponential form
   `1 + x ≤ exp (x - x² / (2 (1 + Y)))` of the upper bound, for every `x ≤ Y` with `0 ≤ Y`.
-* `Real.abs_log_one_add_sub_sub_sq_div_two_le`: the expansion of order two, `log (1 + x)` differs
-  from `x - x² / 2` by at most `2 |x|³` for `|x| ≤ 1 / 2`.
 * `Real.monotoneOn_log_one_add_mul_log_sq`: `x ↦ log (1 + x log² x)` is monotone on `[1, ∞)`.
 * `Real.log_natCast_le_log_natCast`: `log` is monotone on natural numbers.
 * `Real.one_le_log_natCast_of_three_le`: `1 ≤ log n` for a natural number `n ≥ 3`.
@@ -152,10 +150,8 @@ The two forms of [LRR25, (4.5)] are adapted from
 
 `Real.log_one_add_le_sub_sq_div_two_mul_one_add` and
 `Real.one_add_le_exp_sub_sq_div_two_mul_one_add` are adapted from
-`EValuesResearch/ForLMLExplore/Analysis/SpecialFunctions/Log/Basic.lean`, and
-`Real.abs_log_one_add_sub_sub_sq_div_two_le` from
-`EValuesResearch/Results/MixtureMeanEstimator/LocalLimit.lean`, in `RemyDegenne/evalues_research`
-at commit `6db2ef6`.
+`EValuesResearch/ForLMLExplore/Analysis/SpecialFunctions/Log/Basic.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 `Real.mul_max_sub_one_div_le_max_log` and `Real.max_neg_log_le_mul_max_one_sub_div` are adapted
 from `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/Duality.lean` in
@@ -289,17 +285,6 @@ theorem one_add_le_exp_sub_sq_div_two_mul_one_add {x Y : ℝ} (hY : 0 ≤ Y) (hx
   · exact (by linarith : 1 + x ≤ 0).trans (exp_pos _).le
   · exact (log_le_iff_le_exp (by linarith)).1
       (log_one_add_le_sub_sq_div_two_mul_one_add hY hx hxY)
-
-/-- **The expansion of order two of `log (1 + x)`**: for `|x| ≤ 1 / 2`, `log (1 + x)` differs from
-`x - x² / 2` by at most `2 |x|³`. -/
-theorem abs_log_one_add_sub_sub_sq_div_two_le {x : ℝ} (hx : |x| ≤ 1 / 2) :
-    |log (1 + x) - (x - x ^ 2 / 2)| ≤ 2 * |x| ^ 3 := by
-  have h := abs_log_sub_add_sum_range_le (x := -x) (by rw [abs_neg]; linarith) 2
-  norm_num [Finset.sum_range_succ] at h
-  have h' : log (1 + x) - (x - x ^ 2 / 2) = -x + x ^ 2 / 2 + log (1 + x) := by ring
-  rw [h']
-  refine h.trans ((div_le_iff₀ (by linarith)).2 ?_)
-  nlinarith [pow_nonneg (abs_nonneg x) 3]
 
 /-- The function `x ↦ log (1 + x log² x)` is monotone on `[1, ∞)`. It is the logarithm of the
 exploration function `f(x) = 1 + x log² x` of the asymptotically optimal UCB and KL-UCB

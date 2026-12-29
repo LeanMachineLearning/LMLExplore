@@ -10,6 +10,7 @@ public import Mathlib.Topology.UniformSpace.LocallyUniformConvergence
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Algebra.BigOperators.Field
 import Mathlib.Analysis.SpecialFunctions.Exp
+import TauCeti.Analysis.SpecialFunctions.Log.NegLogOneSub
 
 /-!
 # Finite products of factors close to `1`
@@ -52,8 +53,15 @@ theorem abs_log_prod_one_add_sub_le (hf : ∀ i ∈ s, |f i| ≤ 1 / 2) :
       2 * ∑ i ∈ s, |f i| ^ 3 := by
   rw [log_prod fun i hi ↦ by linarith [neg_le_of_abs_le (hf i hi)], Finset.sum_div,
     ← Finset.sum_sub_distrib, ← Finset.sum_sub_distrib, Finset.mul_sum]
-  exact (Finset.abs_sum_le_sum_abs _ _).trans
-    (Finset.sum_le_sum fun i hi ↦ abs_log_one_add_sub_sub_sq_div_two_le (hf i hi))
+  refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun i hi ↦ ?_)
+  -- the expansion of order two of `-log (1 - x)` at `x = -f i`
+  have h := abs_neg_log_one_sub_sub_sum_Icc_le ((abs_neg (f i)).trans_le (hf i hi)) 2
+  rw [abs_neg, ← abs_neg] at h
+  convert h using 2
+  simp only [Finset.sum_Icc_succ_top (Nat.le_add_left 1 _), Finset.Icc_self, Finset.sum_singleton,
+    sub_neg_eq_add]
+  push_cast
+  ring
 
 /-- For `f i ∈ [-1, Y]` and `0 ≤ Y`, the product `∏ i ∈ s, (1 + f i)` is at most
 `exp (∑ f i - (∑ f i ^ 2) / (2 (1 + Y)))`. -/
