@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
-import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Order.Filter.ENNReal
@@ -132,14 +131,9 @@ private lemma one_le_toReal_lintegral_of_measure_le_div (Q₁ : Measure 𝓧) [I
     1 ≤ (∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)).toReal := by
   obtain ⟨P, hP⟩ := hS₁ne
   have := hS₁ P hP
-  have hT1 (ω : ℕ → 𝓧) : (1 : ℝ≥0∞) ≤ ENat.toENNReal (T ω) := by
-    have h : 1 ≤ T ω := hT.one_le_of_measure_le_zero_lt Filtration.piLT_zero
-      ((hfix P hP 0).trans_lt (by simp)) ω
-    calc (1 : ℝ≥0∞) = ENat.toENNReal (1 : WithTop ℕ) := ENat.toENNReal_withTop_one.symm
-    _ ≤ ENat.toENNReal (T ω) := ENat.toENNReal_mono h
-  have h : (1 : ℝ≥0∞) ≤ ∫⁻ ω, ENat.toENNReal (T ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) := by
-    simpa using lintegral_mono hT1 (μ := Measure.infinitePi (fun _ : ℕ ↦ Q₁))
-  simpa using ENNReal.toReal_mono hμ h
+  have hT1 (ω : ℕ → 𝓧) : 1 ≤ T ω := hT.one_le_of_measure_le_zero_lt Filtration.piLT_zero
+    ((hfix P hP 0).trans_lt (by simp)) ω
+  simpa using ENNReal.toReal_mono hμ (one_le_lintegral_toENNReal (ae_of_all _ hT1))
 
 /-- **The finite-scale information lower bound** [Ram26, Proposition 4.7, (4.23)]. Let `T` be a
 stopping time of `Filtration.piLT` with `P^ℕ (T ≤ n) ≤ n / γ` for every `P` in a set `S₁` of
