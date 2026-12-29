@@ -64,7 +64,7 @@ import Statlib.ForMathlib.EReal
   `ENNReal.toENNReal_log_inv_prod`: the same for a finite product of factors at most `1`.
 * `ENNReal.mul_toENNReal_log_inv`: `x (log (1/x))⁺` is the positive part of `negMulLog x`, and
   `ENNReal.continuous_mul_toENNReal_log_inv`: it is a continuous function of `x : ℝ≥0∞`.
-* `ENNReal.toENNReal_log_inv_add_le`: `(log (1/x))⁺` is a convex function of `x : ℝ≥0∞`.
+* `ENNReal.toENNReal_log_inv_mul_add_mul_le`: `(log (1/x))⁺` is a convex function of `x : ℝ≥0∞`.
 * `ENNReal.tendsto_toReal_log_inv_nhdsGT_zero`: the level `log (1/α)` tends to `∞` as `α → 0`.
 * `ENNReal.tendsto_toENNReal_log_inv_nhdsGT_zero`: the same for the level in `ℝ≥0∞`.
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
@@ -350,7 +350,7 @@ lemma antitone_toENNReal_log_inv : Antitone fun x : ℝ≥0∞ ↦ (log x⁻¹).
 /-- **The positive part `(log (1/x))⁺` is a convex function** of `x : ℝ≥0∞`: for weights
 `s, t : ℝ≥0∞` of sum `1`, `(log (1/(s x + t y)))⁺ ≤ s (log (1/x))⁺ + t (log (1/y))⁺`, with
 `0 * ∞ = 0`. -/
-lemma toENNReal_log_inv_add_le {s t : ℝ≥0∞} (hst : s + t = 1) (x y : ℝ≥0∞) :
+lemma toENNReal_log_inv_mul_add_mul_le {s t : ℝ≥0∞} (hst : s + t = 1) (x y : ℝ≥0∞) :
     (log (s * x + t * y)⁻¹).toENNReal ≤ s * (log x⁻¹).toENNReal + t * (log y⁻¹).toENNReal := by
   lift s to ℝ≥0 using ne_top_of_le_ne_top one_ne_top (hst ▸ le_self_add)
   lift t to ℝ≥0 using ne_top_of_le_ne_top one_ne_top (hst ▸ le_add_self)

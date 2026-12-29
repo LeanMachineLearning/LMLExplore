@@ -9,13 +9,10 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EDetector.AuxiliaryVariables
 public import LMLExplore.EValues.EDetector.AverageRunLength
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
-import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Data.ENat.Basic
-import LMLExplore.EValues.BipolarRate.AlarmTime
+import LMLExplore.EValues.BipolarRate.Alarm.Time
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.Probability.Process.AuxiliaryVariables
-import LMLExplore.Probability.Process.Stopping
 import LeanMachineLearning.ForMathlib.Probability.ConditionalProbability
 
 /-!
@@ -27,11 +24,11 @@ sequential tests may read, next to the observations, a point of a measurable spa
 that is independent of the observations and revealed along a filtration `𝓖` of `𝓢`: they are
 stopping times of `𝓖.prod Filtration.piLT` on `𝓢 × (ℕ → 𝓧)`. The spaces `𝓢` and `𝓧` are arbitrary.
 This file proves that the auxiliary variables do not improve the lower bounds of
-`LMLExplore.EValues.BipolarRate.AlarmTime`, `LMLExplore.EValues.EDetector.OptimalDelay` and
+`LMLExplore.EValues.BipolarRate.Alarm.Time`, `LMLExplore.EValues.EDetector.OptimalDelay` and
 `LMLExplore.EValues.BipolarRate.StoppingTime` [EVR26, Note 61].
 
-**Alarms.** Let `T` be an alarm with `(π ⊗ P^ℕ) (T ≤ n) ≤ n / γ` for every `P ∈ S₁` and every `n`,
-and let `μ` be its mean under `π ⊗ Q^ℕ`. If `μ` and `d` are finite, then
+**Alarms.** Let `T` be a stopping time, such as an alarm, with `(π ⊗ P^ℕ) (T ≤ n) ≤ n / γ` for every
+`P ∈ S₁` and every `n`, and let `μ` be its mean under `π ⊗ Q^ℕ`. If `μ` and `d` are finite, then
 `log γ ≤ d μ + μ log μ - (μ - 1) log (μ - 1)`, hence `log γ ≤ d μ + log μ + 1`, and `μ ≥ γ / e` if
 `d = 0`. No family of such alarms has a `liminf_{γ → ∞}` of its means, of its delays of Pollak or of
 its delays of Lorden, divided by `log γ`, smaller than `1 / d`.
@@ -44,7 +41,7 @@ has level `exp (-k)` for every `k`, then `liminf_k τ k / k ≥ 1 / d` almost su
 ## Main statements
 
 * `ProbabilityTheory.log_le_mul_add_mul_log_sub_of_measure_prod_le_div`:
-  `log γ ≤ d μ + μ log μ - (μ - 1) log (μ - 1)` for an alarm with auxiliary variables, and
+  `log γ ≤ d μ + μ log μ - (μ - 1) log (μ - 1)` for the alarms with auxiliary variables, and
   `ProbabilityTheory.log_le_mul_add_log_add_one_of_measure_prod_le_div`: `log γ ≤ d μ + log μ + 1`.
 * `ProbabilityTheory.ofReal_div_exp_one_le_lintegral_prod_of_bipolarRate_eq_zero`: `μ ≥ γ / e` if
   `d = 0`.
@@ -68,7 +65,9 @@ has level `exp (-k)` for every `k`, then `liminf_k τ k / k ≥ 1 / d` almost su
 An alarm with auxiliary variables is an alarm without auxiliary variables of the pairs `(U_i, X_i)`
 of an independent variable of law `π` and of an observation, which reads its auxiliary variables in
 the first pair (`ProbabilityTheory.IsAlarm.comp_seedOfObs`), and the bipolar rate of the pairs is
-that of the observations (`ProbabilityTheory.bipolarRate_prod_left`).
+that of the observations (`ProbabilityTheory.bipolarRate_prod_left`). A stopping time `T` with the
+false-alarm bounds is almost surely not `0`, by the bound at `n = 0`, so that it has the mean of the
+alarm `max T 1` (`MeasureTheory.IsStoppingTime.isAlarm_max_one`).
 
 A sequential test `τ` with auxiliary variables can stop at the time `0`, when nothing is known of
 the pairs, and it is `max τ 1` that is a sequential test of the pairs. This gives
@@ -110,39 +109,56 @@ variable {𝓢 𝓧 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓧 : MeasurableS
 
 section Alarm
 
-/-- The false-alarm bounds of a random time with auxiliary variables of law `π`, for the i.i.d. laws
-of the members of `S₁`, are false-alarm bounds for the i.i.d. pairs of laws `π.prod P`, `P ∈ S₁`. -/
-private lemma measure_comp_seedOfObs_le_div (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+/-- Let `T` be a random time with auxiliary variables of law `π`, with the false-alarm bounds
+`(π ⊗ P^ℕ) (T ≤ n) ≤ n / γ` for `P ∈ S₁`. Then `max T 1`, reading the auxiliary variables in the
+first of i.i.d. pairs, has these false-alarm bounds for the laws `π.prod P` of the pairs. -/
+private lemma measure_max_one_comp_seedOfObs_le_div (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} (hT : Measurable T) {γ : ℝ}
     (hfix : ∀ P ∈ S₁, ∀ n : ℕ,
       π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ n / ENNReal.ofReal γ) :
     ∀ P ∈ image2 Measure.prod {π} S₁, ∀ n : ℕ,
-      Measure.infinitePi (fun _ : ℕ ↦ P) {ω | (T ∘ seedOfObs) ω ≤ n} ≤ n / ENNReal.ofReal γ := by
-  rintro _ ⟨_, rfl, P, hP, rfl⟩ n
+      Measure.infinitePi (fun _ : ℕ ↦ P) {ω | max (T (seedOfObs ω)) 1 ≤ n} ≤
+        n / ENNReal.ofReal γ := by
+  rintro _ ⟨π, rfl, P, hP, rfl⟩ n
   have := hS₁ P hP
-  exact ((measurePreserving_seedOfObs _ fun _ ↦ P).measure_preimage
-    (hT measurableSet_Iic).nullMeasurableSet).trans_le (hfix P hP n)
+  calc Measure.infinitePi (fun _ : ℕ ↦ π.prod P) {ω | max (T (seedOfObs ω)) 1 ≤ n}
+    _ ≤ Measure.infinitePi (fun _ : ℕ ↦ π.prod P) (seedOfObs ⁻¹' {ω | T ω ≤ n}) :=
+      measure_mono fun ω hω ↦ by
+        rw [mem_ofPred_eq, max_le_iff] at hω
+        exact hω.1
+    _ = π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | T ω ≤ n} :=
+      (measurePreserving_seedOfObs π fun _ ↦ P).measure_preimage
+        (hT measurableSet_Iic).nullMeasurableSet
+    _ ≤ n / ENNReal.ofReal γ := hfix P hP n
 
-/-- A random time with auxiliary variables has the same mean when it reads them in the first of
-i.i.d. pairs. -/
-private lemma lintegral_comp_seedOfObs (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} (hT : Measurable T) :
-    ∫⁻ ω, ENat.toENNReal ((T ∘ seedOfObs) ω) ∂Measure.infinitePi (fun _ : ℕ ↦ π.prod Q) =
-      ∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) :=
-  (measurePreserving_seedOfObs π fun _ ↦ Q).lintegral_comp
-    (f := fun ω ↦ ENat.toENNReal (T ω)) (Measurable.of_discrete.comp hT)
-
-/-- An alarm needs at least one observation, and so has a mean at least `1`. -/
-private lemma IsAlarm.one_le_toReal_lintegral {Ω : Type*} {mΩ : MeasurableSpace Ω}
-    {ℱ : Filtration ℕ mΩ} {T : Ω → WithTop ℕ} (hT : IsAlarm T ℱ) {ν : Measure Ω}
-    [IsProbabilityMeasure ν] (hμ : ∫⁻ ω, ENat.toENNReal (T ω) ∂ν ≠ ∞) :
-    1 ≤ (∫⁻ ω, ENat.toENNReal (T ω) ∂ν).toReal := by
-  have h : (1 : ℝ≥0∞) ≤ ∫⁻ ω, ENat.toENNReal (T ω) ∂ν := by
-    simpa using lintegral_mono (μ := ν) fun ω ↦ ENat.toENNReal_le.2 (hT.one_le ω)
-  simpa using ENNReal.toReal_mono hμ h
+/-- Let `T` be a stopping time with auxiliary variables of law `π`, with the false-alarm bounds
+`(π ⊗ P^ℕ) (T ≤ n) ≤ n / γ` for the members `P` of a nonempty set `S₁`. For every law `Q` of the
+observations, `T` has the same mean as `max T 1`, reading the auxiliary variables in the first of
+i.i.d. pairs of law `π.prod Q`. -/
+private lemma lintegral_max_one_comp_seedOfObs (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁ne : S₁.Nonempty)
+    {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) {γ : ℝ}
+    (hfix : ∀ P ∈ S₁, ∀ n : ℕ,
+      π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ n / ENNReal.ofReal γ) :
+    ∫⁻ ω, ENat.toENNReal (max (T (seedOfObs ω)) 1 : WithTop ℕ)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ π.prod Q) =
+      ∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) := by
+  obtain ⟨P, hP⟩ := hS₁ne
+  have := hS₁ P hP
+  rw [lintegral_comp_seedOfObs (T := fun ω ↦ max (T ω) 1) π (fun _ ↦ Q)
+    hT.isAlarm_max_one.isStoppingTime.measurable']
+  -- whether `T = 0` depends only on the auxiliary variables, whose law is the same for `P` and `Q`
+  obtain ⟨A, -, hA⟩ := hT.exists_setOf_le_zero_eq_prod_univ Filtration.piLT_zero
+  have hP0 : π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | T ω ≤ 0} = 0 := by
+    simpa using hfix P hP 0
+  have hQ : π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) {ω | T ω ≤ 0} = 0 := by
+    rw [hA, Measure.prod_prod, measure_univ] at hP0 ⊢
+    exact hP0
+  refine lintegral_congr_ae ((measure_eq_zero_iff_ae_notMem.1 hQ).mono fun ω hω ↦ ?_)
+  exact congrArg ENat.toENNReal (max_eq_left (WithTop.one_le_iff_ne_zero.2 fun h ↦ hω h.le))
 
 /-- **The finite-scale information lower bound with auxiliary variables** [EVR26, Note 61]. Let `T`
-be an alarm that reads auxiliary variables of law `π`, revealed along a filtration `𝓖`, with
+be a stopping time that reads auxiliary variables of law `π`, revealed along a filtration `𝓖`, with
 `(π ⊗ P^ℕ) (T ≤ n) ≤ n / γ` for every `P` in a set `S₁` of probability measures and every `n`, where
 `γ > 0`. Let its mean `μ` under `π ⊗ Q^ℕ` be finite, and let the bipolar rate `d` of `Q` against
 `S₁` be finite. Then `log γ ≤ d μ + μ log μ - (μ - 1) log (μ - 1)`, with `0 log 0 = 0`. This is the
@@ -150,7 +166,7 @@ bound of `log_le_mul_add_mul_log_sub_of_measure_le_div`, for alarms without auxi
 [Ram26, Proposition 4.7, (4.23)]. -/
 theorem log_le_mul_add_mul_log_sub_of_measure_prod_le_div (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {γ : ℝ} (hγ : 0 < γ) {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ}
-    (hT : IsAlarm T (𝓖.prod Filtration.piLT))
+    (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T)
     (hfix : ∀ P ∈ S₁, ∀ n : ℕ,
       π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ n / ENNReal.ofReal γ)
     (hμ : ∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) ≠ ∞)
@@ -163,21 +179,21 @@ theorem log_le_mul_add_mul_log_sub_of_measure_prod_le_div (Q : Measure 𝓧) [Is
         ((∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q)).toReal - 1) *
           Real.log ((∫⁻ ω, ENat.toENNReal (T ω)
             ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q)).toReal - 1)) := by
-  have hTm := hT.isStoppingTime.measurable'
+  rw [← lintegral_max_one_comp_seedOfObs Q hS₁ (nonempty_of_bipolarRate_ne_top hd) hT hfix] at hμ ⊢
   rw [← bipolarRate_prod_left π Q fun P hP ↦ (hS₁ P hP).measure_univ.le] at hd ⊢
-  rw [← lintegral_comp_seedOfObs Q hTm] at hμ ⊢
   exact log_le_mul_add_mul_log_sub_of_measure_le_div (π.prod Q)
-    (isProbabilityMeasure_of_mem_image2_prod (by simpa) hS₁) hγ hT.comp_seedOfObs.isStoppingTime
-    (measure_comp_seedOfObs_le_div hS₁ hTm hfix) hμ hd
+    (isProbabilityMeasure_of_mem_image2_prod (by simpa) hS₁) hγ
+    hT.isAlarm_max_one.comp_seedOfObs.isStoppingTime
+    (measure_max_one_comp_seedOfObs_le_div hS₁ hT.measurable' hfix) hμ hd
 
-/-- **The simple information lower bound with auxiliary variables** [EVR26, Note 61]. Let `T` be an
-alarm that reads auxiliary variables of law `π`, revealed along a filtration `𝓖`, with
+/-- **The simple information lower bound with auxiliary variables** [EVR26, Note 61]. Let `T` be a
+stopping time that reads auxiliary variables of law `π`, revealed along a filtration `𝓖`, with
 `(π ⊗ P^ℕ) (T ≤ n) ≤ n / γ` for every `P` in a set `S₁` of probability measures and every `n`, where
 `γ > 0`. Let its mean `μ` under `π ⊗ Q^ℕ` be finite, and let the bipolar rate `d` of `Q` against
 `S₁` be finite. Then `log γ ≤ d μ + log μ + 1`. -/
 theorem log_le_mul_add_log_add_one_of_measure_prod_le_div (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {γ : ℝ} (hγ : 0 < γ) {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ}
-    (hT : IsAlarm T (𝓖.prod Filtration.piLT))
+    (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T)
     (hfix : ∀ P ∈ S₁, ∀ n : ℕ,
       π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ n / ENNReal.ofReal γ)
     (hμ : ∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) ≠ ∞)
@@ -186,57 +202,60 @@ theorem log_le_mul_add_log_add_one_of_measure_prod_le_div (Q : Measure 𝓧) [Is
         ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q)).toReal +
       Real.log (∫⁻ ω, ENat.toENNReal (T ω)
         ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q)).toReal + 1 := by
-  have h := log_le_mul_add_mul_log_sub_of_measure_prod_le_div Q hS₁ hγ hT hfix hμ hd
-  have h1 := Real.mul_log_sub_mul_log_le_log_add_one (hT.one_le_toReal_lintegral hμ)
-  linarith
+  rw [← lintegral_max_one_comp_seedOfObs Q hS₁ (nonempty_of_bipolarRate_ne_top hd) hT hfix] at hμ ⊢
+  rw [← bipolarRate_prod_left π Q fun P hP ↦ (hS₁ P hP).measure_univ.le] at hd ⊢
+  exact log_le_mul_add_log_add_one_of_measure_le_div (π.prod Q)
+    (isProbabilityMeasure_of_mem_image2_prod (by simpa) hS₁) hγ
+    hT.isAlarm_max_one.comp_seedOfObs.isStoppingTime
+    (measure_max_one_comp_seedOfObs_le_div hS₁ hT.measurable' hfix) hμ hd
 
-/-- **Alarms with auxiliary variables against a null at rate zero.** Let `T` be an alarm that reads
-auxiliary variables of law `π`, revealed along a filtration `𝓖`, with
+/-- **Alarms with auxiliary variables against a null at rate zero.** Let `T` be a stopping time that
+reads auxiliary variables of law `π`, revealed along a filtration `𝓖`, with
 `(π ⊗ P^ℕ) (T ≤ n) ≤ n / γ` for every `P` in a set `S₁` of probability measures and every `n`. If
 the bipolar rate of `Q` against `S₁` is `0`, the mean of `T` under `π ⊗ Q^ℕ` is at least `γ / e`: it
 is linear in `γ`, and not logarithmic. -/
 theorem ofReal_div_exp_one_le_lintegral_prod_of_bipolarRate_eq_zero {Q : Measure 𝓧}
     [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hd : bipolarRate Q S₁ = 0)
-    {γ : ℝ} {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} (hT : IsAlarm T (𝓖.prod Filtration.piLT))
+    {γ : ℝ} {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T)
     (hfix : ∀ P ∈ S₁, ∀ n : ℕ,
       π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | T ω ≤ n} ≤ n / ENNReal.ofReal γ) :
     ENNReal.ofReal (γ / Real.exp 1) ≤
       ∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) := by
-  rcases le_or_gt γ 0 with hγ | hγ
-  · simp [ENNReal.ofReal_of_nonpos (div_nonpos_of_nonpos_of_nonneg hγ (Real.exp_pos 1).le)]
-  by_cases hμ : ∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) = ∞
-  · simp [hμ]
-  have h1 := hT.one_le_toReal_lintegral hμ
-  have h := log_le_mul_add_log_add_one_of_measure_prod_le_div Q hS₁ hγ hT hfix hμ (by simp [hd])
-  simp only [hd, EReal.toReal_zero, zero_mul, zero_add] at h
-  refine ENNReal.ofReal_le_of_le_toReal ((div_le_iff₀ (Real.exp_pos 1)).2 ?_)
-  rwa [← Real.log_le_log_iff hγ (by positivity), Real.log_mul (by positivity) (by positivity),
-    Real.log_exp]
+  have hd' : bipolarRate Q S₁ ≠ ⊤ := by simp [hd]
+  rw [← lintegral_max_one_comp_seedOfObs Q hS₁ (nonempty_of_bipolarRate_ne_top hd') hT hfix]
+  rw [← bipolarRate_prod_left π Q fun P hP ↦ (hS₁ P hP).measure_univ.le] at hd
+  exact ofReal_div_exp_one_le_lintegral_of_bipolarRate_eq_zero
+    (isProbabilityMeasure_of_mem_image2_prod (by simpa) hS₁) hd
+    hT.isAlarm_max_one.comp_seedOfObs.isStoppingTime
+    (measure_max_one_comp_seedOfObs_le_div hS₁ hT.measurable' hfix)
 
 /-- **The sharp lower bound on the means of alarms with auxiliary variables** [EVR26, Note 61]. Let
-`T γ`, for every large enough scale `γ`, be an alarm that reads auxiliary variables of law `π`,
-revealed along a filtration `𝓖`, with `(π ⊗ P^ℕ) (T γ ≤ n) ≤ n / γ` for every `P` in a set `S₁` of
-probability measures and every `n`. Then the means under `π ⊗ Q^ℕ` satisfy
+`T γ`, for every large enough scale `γ`, be a stopping time that reads auxiliary variables of law
+`π`, revealed along a filtration `𝓖`, with `(π ⊗ P^ℕ) (T γ ≤ n) ≤ n / γ` for every `P` in a set
+`S₁` of probability measures and every `n`. Then the means under `π ⊗ Q^ℕ` satisfy
 `liminf_{γ → ∞} 𝔼[T γ] / log γ ≥ 1 / d`, where `d` is the bipolar rate of `Q` against `S₁` (with
 `1 / 0 = ∞` and `1 / ∞ = 0`). -/
 theorem inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log_of_measure_prod_le_div
     (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     {T : ℝ → 𝓢 × (ℕ → 𝓧) → WithTop ℕ}
-    (hT : ∀ᶠ γ in atTop, IsAlarm (T γ) (𝓖.prod Filtration.piLT))
+    (hT : ∀ᶠ γ in atTop, IsStoppingTime (𝓖.prod Filtration.piLT) (T γ))
     (hfix : ∀ᶠ γ in atTop, ∀ P ∈ S₁, ∀ n : ℕ,
       π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | T γ ω ≤ n} ≤ n / ENNReal.ofReal γ) :
     (bipolarRate Q S₁).toENNReal⁻¹ ≤
       liminf (fun γ : ℝ ↦
         (∫⁻ ω, ENat.toENNReal (T γ ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q)) /
           ENNReal.ofReal (Real.log γ)) atTop := by
+  rcases S₁.eq_empty_or_nonempty with rfl | hS₁ne
+  · simp [bipolarRate_empty]
   have h := inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log_of_measure_le_div (π.prod Q)
-    (T := fun γ ↦ T γ ∘ seedOfObs) (isProbabilityMeasure_of_mem_image2_prod (by simpa) hS₁)
-    (hT.mono fun γ hγ ↦ hγ.comp_seedOfObs.isStoppingTime)
+    (T := fun γ ω ↦ max (T γ (seedOfObs ω)) 1)
+    (isProbabilityMeasure_of_mem_image2_prod (by simpa) hS₁)
+    (hT.mono fun γ hγ ↦ hγ.isAlarm_max_one.comp_seedOfObs.isStoppingTime)
     ((hT.and hfix).mono fun γ hγ ↦
-      measure_comp_seedOfObs_le_div hS₁ hγ.1.isStoppingTime.measurable' hγ.2)
+      measure_max_one_comp_seedOfObs_le_div hS₁ hγ.1.measurable' hγ.2)
   rw [bipolarRate_prod_left π Q fun P hP ↦ (hS₁ P hP).measure_univ.le] at h
-  refine h.trans_eq (liminf_congr (hT.mono fun γ hγ ↦ ?_))
-  rw [lintegral_comp_seedOfObs Q hγ.isStoppingTime.measurable']
+  refine h.trans_eq (liminf_congr ((hT.and hfix).mono fun γ hγ ↦ ?_))
+  rw [lintegral_max_one_comp_seedOfObs Q hS₁ hS₁ne hγ.1 hγ.2]
 
 /-- **The sharp lower bound on the delays of Pollak with auxiliary variables** [EVR26, Note 61]. Let
 `T γ`, for every large enough scale `γ`, be an alarm that reads auxiliary variables of law `π`,
@@ -253,7 +272,8 @@ theorem inv_toENNReal_bipolarRate_le_liminf_seededPollakDelay_div_log
   rcases S₁.eq_empty_or_nonempty with rfl | ⟨P₀, hP₀⟩
   · simp [bipolarRate_empty]
   refine (inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log_of_measure_prod_le_div Q hS₁
-    (hT.mono fun γ hγ ↦ hγ.isAlarm) (hT.mono fun γ hγ P hP ↦ hγ.measure_le_natCast_le_div
+    (hT.mono fun γ hγ ↦ hγ.isAlarm.isStoppingTime)
+    (hT.mono fun γ hγ P hP ↦ hγ.measure_le_natCast_le_div
       (mem_image2_of_mem rfl (infinitePi_mem_iidNull hP)))).trans (liminf_le_liminf ?_)
   exact .of_forall fun γ ↦ by
     gcongr
@@ -297,9 +317,7 @@ theorem IsLevelStoppingTime.max_one_comp_seedOfObs (hS₁ : ∀ P ∈ S₁, IsPr
     (hτ : IsLevelStoppingTime τ (𝓖.prod Filtration.piLT) (image2 Measure.prod {π} (iidNull S₁)) α) :
     IsLevelStoppingTime (fun ω ↦ max (τ (seedOfObs ω)) 1) Filtration.piLT
       (iidNull (image2 Measure.prod {π} S₁)) α := by
-  have hmax : IsAlarm (fun ω ↦ max (τ ω) 1) (𝓖.prod Filtration.piLT) :=
-    ⟨by simpa using hτ.isStoppingTime.max (isStoppingTime_natCast 1), fun ω ↦ le_max_right _ _⟩
-  refine ⟨hmax.comp_seedOfObs.isStoppingTime, forall_mem_iidNull.2 ?_⟩
+  refine ⟨hτ.isStoppingTime.isAlarm_max_one.comp_seedOfObs.isStoppingTime, forall_mem_iidNull.2 ?_⟩
   rintro _ ⟨_, rfl, P, hP, rfl⟩
   have := hS₁ P hP
   have h1 : (1 : WithTop ℕ) < ⊤ := WithTop.coe_lt_top 1
@@ -319,8 +337,8 @@ private lemma toENNReal_log_inv_div_bipolarRate_le_lintegral_max_one (Q : Measur
   have h := toENNReal_log_inv_div_bipolarRate_le_lintegral (π.prod Q)
     (isProbabilityMeasure_of_mem_image2_prod (by simpa) hS₁) (hτ.max_one_comp_seedOfObs hS₁)
   rw [bipolarRate_prod_left π Q fun P hP ↦ (hS₁ P hP).measure_univ.le] at h
-  exact h.trans_eq (lintegral_comp_seedOfObs (T := fun ω ↦ max (τ ω) 1) Q
-    (hτ.isStoppingTime.measurable'.max measurable_const))
+  exact h.trans_eq (lintegral_comp_seedOfObs (T := fun ω ↦ max (τ ω) 1) π (fun _ ↦ Q)
+    hτ.isStoppingTime.isAlarm_max_one.isStoppingTime.measurable')
 
 /-- Let `A` be an event of the auxiliary variables on which a sequential test of level `α` rejects
 the null. Given that `A` does not occur, the test has level `(α - π A) / π Aᶜ`. -/
@@ -388,12 +406,13 @@ theorem toENNReal_log_inv_div_bipolarRate_le_lintegral_prod (Q : Measure 𝓧)
     refine (setLIntegral_congr_fun (hA.compl.prod .univ) fun ω hω ↦ ?_).trans_le
       (setLIntegral_le_lintegral _ _)
     have h0 : ω ∉ {ω | τ ω ≤ 0} := hAτ ▸ fun h ↦ hω.1 h.1
-    have h1 : 1 ≤ τ ω := (Order.one_le_iff_ne_zero (α := ℕ∞)).2 fun h ↦ h0 h.le
+    have h1 : 1 ≤ τ ω := WithTop.one_le_iff_ne_zero.2 fun h ↦ h0 h.le
     exact congrArg ENat.toENNReal (max_eq_left h1)
   calc (ENNReal.log α⁻¹).toENNReal / (bipolarRate Q S₁).toENNReal
     _ ≤ π Aᶜ * (ENNReal.log β⁻¹).toENNReal / (bipolarRate Q S₁).toENNReal := by
       gcongr
-      simpa [hβ] using ENNReal.toENNReal_log_inv_add_le (prob_add_prob_compl (μ := π) hA) 1 β
+      simpa [hβ] using
+        ENNReal.toENNReal_log_inv_mul_add_mul_le (prob_add_prob_compl (μ := π) hA) 1 β
     _ ≤ π Aᶜ * ((π Aᶜ)⁻¹ * ∫⁻ ω, ENat.toENNReal (τ ω)
         ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q)) := by
       rw [mul_div_assoc]

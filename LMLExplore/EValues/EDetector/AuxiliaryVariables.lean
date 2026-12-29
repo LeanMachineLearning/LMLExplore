@@ -5,10 +5,9 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.EDetector.SeededDelay
+public import LMLExplore.EValues.EDetector.Seeded.Delay
 public import Mathlib.MeasureTheory.Constructions.UnitInterval
 import LMLExplore.Probability.Process.AuxiliaryVariables
-import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.IdentDistrib
 import Mathlib.Probability.Kernel.Representation
@@ -48,6 +47,8 @@ auxiliary variables that depends on the bipolar rate only holds with auxiliary v
   the auxiliary variables of an alarm.
 * `ProbabilityTheory.measurePreserving_seedOfObs`: the law of `seedOfObs` for independent pairs with
   first coordinates of law `π`, independent of the second ones.
+* `ProbabilityTheory.lintegral_comp_seedOfObs`: a random time with auxiliary variables has the same
+  mean when it reads them in the first of independent pairs.
 * `ProbabilityTheory.mapNull_seedOfObs_iidNull`: the image by `seedOfObs` of the null of the i.i.d.
   laws of the pairs is the null of the alarms with auxiliary variables.
 * `ProbabilityTheory.IsAlarm.comp_seedOfObs`: an alarm with auxiliary variables is, through
@@ -103,8 +104,7 @@ theorem IsAlarm.exists_unitInterval (hT : IsAlarm T (𝓖.prod Filtration.piLT))
   obtain ⟨q, A, hq, hA, hTA⟩ := hT.isStoppingTime.exists_eq_comp_prodMap_bool
   -- the maximum of `A` and `1` is an alarm, through which `T` reads `q u`
   have hB : IsAlarm (fun ω ↦ max (A ω) 1)
-      ((⊤ : Filtration ℕ MeasurableSpace.pi).prod Filtration.piLT) :=
-    ⟨by simpa using hA.max (isStoppingTime_natCast 1), fun ω ↦ le_max_right _ _⟩
+      ((⊤ : Filtration ℕ MeasurableSpace.pi).prod Filtration.piLT) := hA.isAlarm_max_one
   obtain rfl : T = (fun ω ↦ max (A ω) 1) ∘ Prod.map q id := funext fun ω ↦ by
     simpa [hTA] using hT.one_le ω
   set B : (ℕ → ℕ → Bool) × (ℕ → 𝓧) → WithTop ℕ := fun ω ↦ max (A ω) 1
@@ -153,6 +153,15 @@ theorem measurePreserving_seedOfObs (π : Measure 𝓢) [IsProbabilityMeasure π
       (π.prod (Measure.infinitePi μ)) :=
   ((measurePreserving_eval_infinitePi (fun _ : ℕ ↦ π) 0).prod (.id _)).comp
     (measurePreserving_arrowProdEquivProdArrow_infinitePi (fun _ ↦ π) μ)
+
+/-- A random time with auxiliary variables has the same mean when it reads them in the first of
+independent pairs. -/
+theorem lintegral_comp_seedOfObs (π : Measure 𝓢) [IsProbabilityMeasure π] (μ : ℕ → Measure 𝓧)
+    [∀ i, IsProbabilityMeasure (μ i)] (hT : Measurable T) :
+    ∫⁻ ω, ENat.toENNReal (T (seedOfObs ω)) ∂Measure.infinitePi (fun i ↦ π.prod (μ i)) =
+      ∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi μ) :=
+  (measurePreserving_seedOfObs π μ).lintegral_comp
+    (f := fun ω ↦ ENat.toENNReal (T ω)) (Measurable.of_discrete.comp hT)
 
 /-- For sets `S₀` and `S₁` of probability measures, the image by `seedOfObs` of the i.i.d. laws of
 the pairs of law `π.prod P`, for `π ∈ S₀` and `P ∈ S₁`, is the set of the laws of auxiliary
