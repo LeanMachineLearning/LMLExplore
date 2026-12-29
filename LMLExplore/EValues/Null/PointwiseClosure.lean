@@ -27,8 +27,9 @@ mass less than one.
 
 An instance is a family `ν : α → Measure 𝓧` of measures, one for each source `a : α`. The pointwise
 closure of a set `Λ` of instances is the set of the instances whose masses of points `ν a {x}` are
-in the closure of those of the members of `Λ`, for the product topology of `α → 𝓧 → ℝ≥0∞`: the
-masses of all the sources converge along one sequence.
+in the closure of those of the members of `Λ`, for the product topology of `α → 𝓧 → ℝ≥0∞`. With
+countably many sources and a countable space, these are the limits of sequences of members of `Λ`,
+where the masses of all the sources converge along the same sequence.
 
 ## Main definitions
 
@@ -260,11 +261,12 @@ variable {α : Type*} {Λ Λ' : Set (α → Measure 𝓧)} {ν : α → Measure 
 
 /-- The pointwise closure `Λ^v` of a set `Λ` of instances: the instances `ν` whose masses of points
 `(a, x) ↦ ν a {x}` are in the closure, for the product topology of `α → 𝓧 → ℝ≥0∞`, of the masses of
-points of the members of `Λ` [EVR26, Note 41, Section 8]. On a countable space it is the set of the
-limits of sequences of members of `Λ` for the convergence of the masses of the points of every
-source (`mem_instancePointwiseClosure_iff_exists_seq`). The source `a` of a member of `Λ^v` is in
-the pointwise closure of the laws of the source `a` in `Λ`, but the masses of all the sources
-converge along one sequence. -/
+points of the members of `Λ` [EVR26, Note 41, Section 8]. The source `a` of a member of `Λ^v` is in
+the pointwise closure of the laws of the source `a` in `Λ`
+(`apply_mem_pointwiseClosure_of_mem_instancePointwiseClosure`). With countably many sources and a
+countable space, `Λ^v` is the set of the limits of sequences of members of `Λ`, where the masses of
+the points of all the sources converge along the same sequence
+(`mem_instancePointwiseClosure_iff_exists_seq`). -/
 def instancePointwiseClosure (Λ : Set (α → Measure 𝓧)) : Set (α → Measure 𝓧) :=
   {ν | (fun a x ↦ ν a {x}) ∈ closure ((fun ν' a x ↦ ν' a {x}) '' Λ)}
 
