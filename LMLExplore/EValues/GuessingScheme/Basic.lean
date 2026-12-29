@@ -35,8 +35,9 @@ of these observations, with `h = (s, x)`, `x : Fin t → 𝓧`. All the bets hav
 
 A bet need not be an e-variable for all the laws of `S₁`: it is only asked to be valid for the law
 that produced the `t` observations, with probability at least `c`. The supremum of the rates of the
-guessing schemes, `0` if there is none, is the constant `Δ(Q, S₁)` of [EVR26, Note 61], here
-`ProbabilityTheory.guessRate Q S₁`. It is defined with seeds uniform on `[0, 1]`; a scheme with a
+guessing schemes, `0` if there is none or if it is negative, is the constant `Δ(Q, S₁)` of
+[EVR26, Note 61], here `ProbabilityTheory.guessRate Q S₁`. It is defined with seeds uniform on
+`[0, 1]`. If `Q` is a probability measure and the measures in `S₁` are σ-finite, a scheme with a
 seed of any law, in any measurable space, gives a scheme with a uniform seed and the same parameters
 (`ProbabilityTheory.IsGuessingScheme.exists_unitInterval`).
 
@@ -66,7 +67,7 @@ of rate, is in `LMLExplore.EValues.GuessingScheme.SeveralGuesses`.
 * `ProbabilityTheory.IsGuessingScheme.prod_blocks`: a bet on `m` observations can be replaced by the
   product of the same bet on `M` blocks of `m` observations.
 * `ProbabilityTheory.IsGuessingScheme.le_guessRate`: the rate of a scheme, with a seed of any law,
-  is at most `guessRate Q S₁`.
+  is at most `guessRate Q S₁`, for a probability measure `Q` and σ-finite measures in `S₁`.
 * `ProbabilityTheory.guessRate_le_iff`, `ProbabilityTheory.lt_guessRate_iff`: the comparisons of
   `guessRate Q S₁` with a nonnegative number.
 * `ProbabilityTheory.guessRate_anti`: `guessRate Q S₁` is antitone in `S₁`.
@@ -126,8 +127,9 @@ structure IsGuessingScheme (π : Measure 𝓢) (Q : Measure 𝓧) (S₁ : Set (M
 /-- The best rate of a bet chosen after a guess, `Δ(Q, S₁)` in [EVR26, Note 61, Definition 2]: the
 supremum of the rates `r` of the guessing schemes for `Q` against `S₁` with a seed uniform on
 `[0, 1]`, over all numbers of observations `t` and `m` and all confidences `c > 0`, or `0` if this
-supremum is negative. By `ProbabilityTheory.IsGuessingScheme.le_guessRate`, the seeds of other laws
-give the same value. -/
+supremum is negative. If `Q` is a probability measure and the measures in `S₁` are σ-finite, a
+guessing scheme with a seed of any other law does not have a larger rate
+(`ProbabilityTheory.IsGuessingScheme.le_guessRate`). -/
 noncomputable def guessRate (Q : Measure 𝓧) (S₁ : Set (Measure 𝓧)) : EReal :=
   0 ⊔ ⨆ (t : ℕ) (m : ℕ) (c : ℝ≥0∞) (r : ℝ) (E : I × (Fin t → 𝓧) → (Fin m → 𝓧) → ℝ≥0∞)
     (_ : IsGuessingScheme volume Q S₁ t m c r E), (r : EReal)
@@ -244,7 +246,7 @@ theorem exists_eq_ofReal_exp [IsFiniteMeasure Q] (hE : IsGuessingScheme π Q S�
 
 /-- **A seed that is a function of another seed.** If the seed `s` of a guessing scheme has the law
 of `φ s'`, for a seed `s'` of law `π'`, then reading `φ s'` gives a guessing scheme with the seed
-`s'` and the same parameters. -/
+`s'` and the same parameters. Here `π'` is s-finite and the measures in `S₁` are σ-finite. -/
 theorem comp_seed {𝓢' : Type*} {m𝓢' : MeasurableSpace 𝓢'} {π' : Measure 𝓢'} [SFinite π']
     (hS₁ : ∀ P ∈ S₁, SigmaFinite P) (hE : IsGuessingScheme π Q S₁ t m c r E) {φ : 𝓢' → 𝓢}
     (hφ : MeasurePreserving φ π' π) :
@@ -414,7 +416,7 @@ lemma guessRate_anti (hS : T₁ ⊆ S₁) : guessRate Q S₁ ≤ guessRate Q T�
     (guessRate_le_iff (guessRate_nonneg Q T₁)).1 le_rfl t m c r E
       (hE.mono hS hE.confidence_ne_zero le_rfl le_rfl)
 
-/-- Against the empty null every bet is valid, and the best rate of a bet is infinite. -/
+/-- For a probability measure `Q`, the best rate of a bet against the empty null is infinite. -/
 @[simp]
 lemma guessRate_empty (Q : Measure 𝓧) [IsProbabilityMeasure Q] : guessRate Q ∅ = ⊤ := by
   refine EReal.eq_top_iff_forall_lt _ |>.2 fun r ↦ ?_

@@ -34,8 +34,9 @@ of `m` observations with the smallest of the `K` products of the bets,
   least `M m r - (b - a) √(M log K / 2)`. The loss is of order `√M`, so the loss of rate tends to
   `0` when `M` tends to infinity.
 
-So the constant `ProbabilityTheory.guessRate Q S₁` is also the supremum of the rates of the guessing
-schemes of confidence `c`, for any fixed `c` with `0 < c < 1`.
+So, for probability measures, the constant `ProbabilityTheory.guessRate Q S₁` is also the supremum
+of `0` and of the rates of the guessing schemes of confidence `c`, for any fixed `c` with
+`0 < c < 1`.
 
 ## Main definitions
 
@@ -44,8 +45,9 @@ schemes of confidence `c`, for any fixed `c` with `0 < c < 1`.
 
 ## Main statements
 
-* `ProbabilityTheory.lintegral_guessesBet_le_one`: if one of the bets `E k` has mean at most `1`
-  under `μ`, then `guessesBet E` has mean at most `1` under the product of copies of `μ`.
+* `ProbabilityTheory.lintegral_guessesBet_le_one`: if one of the bets `E k` is measurable and has
+  mean at most `1` under a σ-finite measure `μ`, then `guessesBet E` has mean at most `1` under the
+  product of copies of `μ`.
 * `ProbabilityTheory.le_eintegral_log_guessesBet`: a lower bound on the expected logarithm of
   `guessesBet E` under a product of copies of `μ`.
 * `ProbabilityTheory.IsGuessingScheme.guessesBet`: the scheme that makes `K` guesses and bets on `M`
@@ -106,8 +108,8 @@ lemma measurable_guessesBet [Countable κ] {𝓩 : Type*} {m𝓩 : MeasurableSpa
   Measurable.iInf fun k ↦ Finset.measurable_fun_prod _ fun i _ ↦
     (hF k).comp (measurable_id.prodMk ((measurable_pi_apply i).comp hy))
 
-/-- If all the bets on one block have values in `[δ, B]`, the bet of several guesses on `n` blocks
-has values in `[δ ^ n, B ^ n]`. -/
+/-- For at least one guess, if all the bets on one block have values in `[δ, B]`, the bet of several
+guesses on `n` blocks has values in `[δ ^ n, B ^ n]`. -/
 lemma guessesBet_mem_Icc [Nonempty κ] {δ B : ℝ≥0∞} (hE : ∀ k y, E k y ∈ Icc δ B) (y : ι → 𝓨) :
     guessesBet E y ∈ Icc (δ ^ Fintype.card ι) (B ^ Fintype.card ι) := by
   refine ⟨le_iInf fun k ↦ ?_, (guessesBet_le_prod E y (Classical.arbitrary κ)).trans ?_⟩
@@ -115,9 +117,9 @@ lemma guessesBet_mem_Icc [Nonempty κ] {δ B : ℝ≥0∞} (hE : ∀ k y, E k y 
   · simpa using Finset.prod_le_pow_card Finset.univ _ _ fun i _ ↦
       (hE (Classical.arbitrary κ) (y i)).2
 
-/-- **One valid guess is enough.** If the bet of one guess `k` has mean at most `1` under a σ-finite
-measure `μ`, then the bet of several guesses has mean at most `1` for independent blocks of law
-`μ`. -/
+/-- **One valid guess is enough.** If the bet of one guess `k` is measurable and has mean at most
+`1` under a σ-finite measure `μ`, then the bet of several guesses has mean at most `1` under the
+product of copies of `μ`, one for each block. -/
 lemma lintegral_guessesBet_le_one [SigmaFinite μ] {k : κ} (hE : Measurable (E k))
     (h : ∫⁻ y, E k y ∂μ ≤ 1) : ∫⁻ y, guessesBet E y ∂Measure.pi (fun _ : ι ↦ μ) ≤ 1 := by
   refine (lintegral_mono fun y ↦ guessesBet_le_prod E y k).trans ?_
@@ -137,9 +139,10 @@ lemma log_guessesBet_ofReal_exp [Finite κ] [Nonempty κ] (v : κ → 𝓨 → �
   simp_rw [ENNReal.log_ofReal_exp]
 
 /-- **The expected logarithm of the bet of several guesses.** Let the bets `exp (v k y)`, with
-finitely many guesses `k` and at least one, have logarithms that are almost everywhere in `[a, b]`,
-with means at least `m`, under a probability measure `μ`. For `n` independent blocks of law `μ`,
-the bet of the `K` guesses has expected logarithm at least `n m - (b - a) √(n log K / 2)`. -/
+finitely many guesses `k` and at least one, have logarithms `v k` that are almost everywhere
+measurable and in `[a, b]`, with means at least `m`, under a probability measure `μ`. For `n`
+independent blocks of law `μ`, the bet of the `K` guesses has expected logarithm at least
+`n m - (b - a) √(n log K / 2)`. -/
 theorem le_eintegral_log_guessesBet [Fintype κ] [Nonempty κ] [IsProbabilityMeasure μ]
     {v : κ → 𝓨 → ℝ} (hv : ∀ k, AEMeasurable (v k) μ) {a b m : ℝ}
     (hbd : ∀ k, ∀ᵐ y ∂μ, v k y ∈ Icc a b) (hm : ∀ k, m ≤ ∫ y, v k y ∂μ) :
