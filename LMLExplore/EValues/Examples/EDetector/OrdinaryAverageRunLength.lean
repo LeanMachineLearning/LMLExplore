@@ -17,6 +17,7 @@ import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Probability.ProductMeasure
+import LMLExplore.Probability.ProductMeasure.VisitAt
 import Mathlib.Probability.Distributions.Geometric
 import Mathlib.Probability.Kernel.Representation
 
@@ -165,24 +166,15 @@ private lemma infinitePi_setOf_eq_and_forall_mem (R : Measure 𝓧) [IsProbabili
       simp
     rw [h, (measurePreserving_eval_infinitePi (fun _ : ℕ ↦ R) 0).measure_preimage
       hJj.nullMeasurableSet, pow_zero, mul_one]
-  · -- a box over the first `n + 1` observations
-    have h : {ω : ℕ → 𝓧 | J (ω 0) = j ∧ ∀ i < n + 1, ω i ∈ F j} =
-        (Finset.range (n + 1) : Set ℕ).pi
-          fun i ↦ if i = 0 then J ⁻¹' {j} ∩ F j else F j := by
+  · have h : {ω : ℕ → 𝓧 | J (ω 0) = j ∧ ∀ i < n + 1, ω i ∈ F j} =
+        visitAt (J ⁻¹' {j} ∩ F j) (F j) 0 (n + 1) := by
       ext ω
-      simp only [mem_ofPred_eq, Set.mem_pi, Finset.coe_range, mem_Iio]
-      refine ⟨fun h i hi ↦ ?_, fun h ↦ ⟨?_, fun i hi ↦ ?_⟩⟩
-      · split_ifs with hi0
-        · exact ⟨hi0 ▸ h.1, h.2 i hi⟩
-        · exact h.2 i hi
-      · exact (by simpa using h 0 n.succ_pos : J (ω 0) = j ∧ ω 0 ∈ F j).1
-      · have := h i hi
-        split_ifs at this
-        exacts [this.2, this]
-    rw [h, Measure.infinitePi_pi _ fun i _ ↦ by split_ifs; exacts [hJj.inter (hF j), hF j],
-      Finset.prod_range_succ']
-    simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ite_false, ite_true, hJF,
-      Finset.prod_const, Finset.card_range]
+      simp only [mem_ofPred_eq, mem_visitAt, mem_inter_iff, mem_preimage, mem_singleton_iff]
+      refine ⟨fun h ↦ ⟨⟨h.1, h.2 0 n.succ_pos⟩, fun i hi _ ↦ h.2 i hi⟩,
+        fun h ↦ ⟨h.1.1, fun i hi ↦ ?_⟩⟩
+      rcases eq_or_ne i 0 with rfl | hi0
+      exacts [h.1.2, h.2 i hi hi0]
+    rw [h, infinitePi_visitAt R (hJj.inter (hF j)) (hF j) n.succ_pos, hJF, Nat.succ_sub_one]
     ring
 
 /-- Under the i.i.d. law of `R`, if `{J = j}` and `F j` are independent for every `j`, the alarm
