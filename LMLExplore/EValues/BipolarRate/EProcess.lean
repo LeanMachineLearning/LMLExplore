@@ -7,13 +7,16 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.BipolarRate.LowerRate
+public import LMLExplore.EValues.BipolarRate.Saturation
 public import LMLExplore.EValues.EProcess.Basic
+public import LMLExplore.EValues.Null.PointwiseClosure
 public import LMLExplore.Probability.Process.Filtration
 public import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.EVariable
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.HasLaw
+import TauCeti.Probability.Process.StoppedValue
 
 /-!
 # E-processes for an i.i.d. null grow at most at the bipolar rate, in expectation
@@ -30,6 +33,11 @@ rate, in expectation [RR26, Lemma 3.3]. Conversely, countably many bounded block
 independently of the alternative, reach the growth in expectation of an e-process at every
 alternative [Ram26, proof of Theorem 3.23, (iv) ⇒ (ii)].
 
+The e-processes for the i.i.d. laws of the members of `S₁` are also those for the i.i.d. laws of the
+probability measures of the i.i.d. saturation of `S₁`, since the value at a stopping time bounded
+by `N` is an `N`-sample e-variable. On a countable alphabet this covers the pointwise limits of
+members of `S₁`.
+
 The first `n` observations are `MeasureTheory.initSeg n`, whose law under an i.i.d. sequence is the
 product law (`MeasureTheory.measurePreserving_initSeg`), and time `n` of `Filtration.piLT` is the
 σ-algebra that `initSeg n` generates (`MeasureTheory.Filtration.piLT_eq_comap_initSeg`).
@@ -38,6 +46,10 @@ product law (`MeasureTheory.measurePreserving_initSeg`), and time `n` of `Filtra
 
 * `ProbabilityTheory.exists_isEVar_eq_comp_initSeg`: a function of the first `n` observations that
   is an e-variable for the i.i.d. null is an `n`-sample e-variable composed with `initSeg n`.
+* `ProbabilityTheory.isEProcess_iidNull_iidSaturation_iff`,
+  `ProbabilityTheory.isEProcess_iidNull_pointwiseClosure_iff`: a null, the probability measures of
+  its i.i.d. saturation and, on a countable alphabet, its pointwise closure when no mass escapes
+  have the same e-processes for their i.i.d. laws.
 * `ProbabilityTheory.IsEVar.eintegral_log_le_maxLogGrowth`: such a function has expected logarithm
   at most `maxLogGrowth Q₁ S₁ n` under the i.i.d. law of `Q₁`.
 * `ProbabilityTheory.IsEProcess.eintegral_log_le_maxLogGrowth`,
@@ -92,6 +104,43 @@ lemma exists_isEVar_eq_comp_initSeg (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasur
   obtain ⟨G, hG, rfl⟩ := hF.exists_eq_comp_initSeg_of_piLT
   refine ⟨G, ?_, rfl⟩
   rwa [← mapNull_initSeg_iidNull hS₁ n, isEVar_mapNull_iff (measurable_initSeg n) hG]
+
+/-- **The i.i.d. saturation has the e-processes of the null.** For a null `S₁` of probability
+measures, a process is an e-process, for the filtration of the observations, for the i.i.d. laws
+of the probability measures of the i.i.d. saturation of `S₁` exactly when it is one for the i.i.d.
+laws of the members of `S₁`. -/
+theorem isEProcess_iidNull_iidSaturation_iff (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞} :
+    IsEProcess E Filtration.piLT (iidNull {R ∈ iidSaturation S₁ | IsProbabilityMeasure R}) ↔
+      IsEProcess E Filtration.piLT (iidNull S₁) := by
+  have hST : S₁ ⊆ {R ∈ iidSaturation S₁ | IsProbabilityMeasure R} := fun P hP ↦
+    ⟨subset_iidSaturation (fun P hP ↦ have := hS₁ P hP; inferInstance) hP, hS₁ P hP⟩
+  refine ⟨fun h ↦ h.anti_set (iidNull_mono hST), fun h ↦ ⟨h.adapted, fun τ hτ N hτN ↦ ?_⟩⟩
+  -- the value at `τ ≤ N` is a function of the first `N` observations
+  obtain ⟨G, hG, hEG⟩ := exists_isEVar_eq_comp_initSeg hS₁ (n := N)
+    ((h.adapted.measurable_stoppedValue hτ).mono (hτ.measurableSpace_le_of_le_const hτN) le_rfl)
+    (h.isEVar_stoppedValue_of_le hτ hτN)
+  rw [← isEVar_sampleNull_iidSaturation_iff hS₁] at hG
+  rw [hEG]
+  refine ⟨hG.measurable.comp (measurable_initSeg N), forall_mem_iidNull.2 fun R hR ↦ ?_⟩
+  have := hR.2
+  exact ((measurePreserving_initSeg (fun _ ↦ R) N).lintegral_comp hG.measurable).trans_le
+    (hG.lintegral_le_one (pi_mem_sampleNull hR))
+
+/-- **The pointwise closure has the e-processes of the null.** On a countable alphabet, for a null
+`S₁` whose pointwise closure contains only probability measures, a process is an e-process, for the
+filtration of the observations, for the i.i.d. laws of the members of the closure exactly when it
+is one for the i.i.d. laws of the members of `S₁`. On a finite alphabet, the hypothesis holds for
+every null of probability measures (`isProbabilityMeasure_of_mem_pointwiseClosure`). -/
+theorem isEProcess_iidNull_pointwiseClosure_iff [Countable 𝓧] [MeasurableSingletonClass 𝓧]
+    (hcl : ∀ R ∈ pointwiseClosure S₁, IsProbabilityMeasure R) {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞} :
+    IsEProcess E Filtration.piLT (iidNull (pointwiseClosure S₁)) ↔
+      IsEProcess E Filtration.piLT (iidNull S₁) := by
+  have hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P := fun P hP ↦ hcl P (subset_pointwiseClosure hP)
+  refine ⟨fun h ↦ h.anti_set (iidNull_mono subset_pointwiseClosure), fun h ↦ ?_⟩
+  refine ((isEProcess_iidNull_iidSaturation_iff hS₁).2 h).anti_set (iidNull_mono fun R hR ↦ ?_)
+  exact ⟨pointwiseClosure_subset_iidSaturation (fun P hP ↦ (hS₁ P hP).measure_univ.le) hR,
+    hcl R hR⟩
 
 /-- A function of the first `n` observations (measurable at time `n` of `Filtration.piLT`) that is
 an e-variable for the i.i.d. laws of the members of `S₁` has expected logarithm, under the i.i.d.

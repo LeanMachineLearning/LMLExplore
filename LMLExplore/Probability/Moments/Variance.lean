@@ -46,7 +46,9 @@ Apache 2.0).
 A random variable whose second moment is at most the square of its mean is almost surely constant.
 The form for random variables with values in `ℝ≥0∞` is adapted from a step of
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/ProductMixture.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. Under the law of density proportional to a
+nonnegative function `f`, it says that `f` takes at most one value other than `0` when its first
+three moments satisfy `m₁ m₃ ≤ m₂ ^ 2`, the equality case of the Cauchy–Schwarz inequality.
 
 ## Main statements
 
@@ -54,6 +56,9 @@ The form for random variables with values in `ℝ≥0∞` is adapted from a step
 * `ProbabilityTheory.sq_integral_le_integral_sq`: Jensen's inequality `(∫ X dμ) ^ 2 ≤ ∫ X ^ 2 dμ`.
 * `ProbabilityTheory.ae_eq_lintegral_of_lintegral_sq_le`: a random variable with values in `ℝ≥0∞`,
   of finite mean `c` and of second moment at most `c ^ 2`, is almost surely equal to `c`.
+* `ProbabilityTheory.ae_eq_zero_or_eq_div_of_lintegral_mul_lintegral_pow_le`: for any measure, if
+  the moments of `f` satisfy `m₁ m₃ ≤ m₂ ^ 2`, with `m₁` and `m₂` finite, then `f` is almost
+  everywhere `0` or `m₂ / m₁`.
 * `ProbabilityTheory.integral_abs_le_sqrt_mul_integral_sq_of_le_smul`:
   `∫ |X| dμ ≤ √(c * ∫ X ^ 2 dν)` for a probability measure `μ ≤ c • ν`.
 * `ProbabilityTheory.variance_le_sq_of_abs_le`: `|X| ≤ B` almost surely gives `Var[X; μ] ≤ B ^ 2`.
@@ -194,6 +199,43 @@ theorem ae_eq_lintegral_of_lintegral_sq_le {f : β → ℝ≥0∞} (hf : AEMeasu
   filter_upwards [ae_eq_integral_of_variance_eq_zero hL2 hvar, hfin] with b hb hb_fin
   rw [hmean] at hb
   exact (ENNReal.toReal_eq_toReal_iff' hb_fin.ne hf_fin).1 hb
+
+/-- **Three moments of a function with one value other than `0`.** For a measure `ν`, if the
+integrals `m₁, m₂, m₃` of `f`, `f ^ 2` and `f ^ 3`, for `f` with values in `ℝ≥0∞`, satisfy
+`m₁ * m₃ ≤ m₂ ^ 2` with `m₁` and `m₂` finite, then `f` is almost everywhere `0` or `m₂ / m₁`. -/
+theorem ae_eq_zero_or_eq_div_of_lintegral_mul_lintegral_pow_le {ν : Measure β} {f : β → ℝ≥0∞}
+    (hf : AEMeasurable f ν) (h1 : ∫⁻ b, f b ∂ν ≠ ∞) (h2 : ∫⁻ b, f b ^ 2 ∂ν ≠ ∞)
+    (h : (∫⁻ b, f b ∂ν) * ∫⁻ b, f b ^ 3 ∂ν ≤ (∫⁻ b, f b ^ 2 ∂ν) ^ 2) :
+    ∀ᵐ b ∂ν, f b = 0 ∨ f b = (∫⁻ b, f b ^ 2 ∂ν) / ∫⁻ b, f b ∂ν := by
+  rcases eq_or_ne (∫⁻ b, f b ∂ν) 0 with h0 | h0
+  · exact ((lintegral_eq_zero_iff' hf).1 h0).mono fun b hb ↦ .inl hb
+  -- under the law of density `f / ∫ f`, the second moment of `f` is at most the square of its mean
+  set m := ∫⁻ b, f b ∂ν with hm
+  have hdens : AEMeasurable (fun b ↦ f b / m) ν := hf.div_const _
+  have : IsProbabilityMeasure (ν.withDensity fun b ↦ f b / m) := by
+    constructor
+    simp only [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ, div_eq_mul_inv]
+    rw [lintegral_mul_const'' _ hf, ← hm, ENNReal.mul_inv_cancel h0 h1]
+  have hpow (k : ℕ) : ∫⁻ b, f b ^ k ∂(ν.withDensity fun b ↦ f b / m) =
+      (∫⁻ b, f b ^ (k + 1) ∂ν) / m := by
+    rw [lintegral_withDensity_eq_lintegral_mul₀ hdens (hf.pow_const k)]
+    simp only [Pi.mul_apply, div_eq_mul_inv]
+    rw [← lintegral_mul_const'' _ (hf.pow_const _)]
+    exact lintegral_congr fun b ↦ by ring
+  have hmean : ∫⁻ b, f b ∂(ν.withDensity fun b ↦ f b / m) = (∫⁻ b, f b ^ 2 ∂ν) / m := by
+    simpa using hpow 1
+  have hsq : ∫⁻ b, f b ^ 2 ∂(ν.withDensity fun b ↦ f b / m) ≤
+      (∫⁻ b, f b ∂(ν.withDensity fun b ↦ f b / m)) ^ 2 := by
+    rw [hpow 2, hmean, div_eq_mul_inv, div_eq_mul_inv]
+    rw [mul_pow, sq m⁻¹, ← mul_assoc]
+    gcongr
+    rwa [← div_eq_mul_inv, ENNReal.le_div_iff_mul_le (.inl h0) (.inl h1), mul_comm]
+  have key := ae_eq_lintegral_of_lintegral_sq_le
+    (hf.mono_ac (withDensity_absolutelyContinuous _ _))
+    (hmean.trans_ne (ENNReal.div_ne_top h2 h0)) hsq
+  rw [hmean, ae_withDensity_iff' hdens] at key
+  filter_upwards [key] with b hb
+  exact or_iff_not_imp_left.2 fun hb0 ↦ hb (ENNReal.div_ne_zero.2 ⟨hb0, h1⟩)
 
 /-- **Change of measure at the cost of a bounded density**: if the probability measure `μ` is at
 most `c • ν`, then `∫ |X| dμ ≤ √(c * ∫ X ^ 2 dν)` for a real random variable `X` that is

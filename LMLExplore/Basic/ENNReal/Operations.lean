@@ -8,10 +8,12 @@ module
 public import Mathlib.Basic.ENNReal.Operations
 
 /-!
-# Approximate minimizers of functions with values in `ℝ≥0∞`
+# Products and approximate minimizers in `ℝ≥0∞`
 
 ## Main statements
 
+* `ENNReal.ne_zero_and_ne_top_of_mul`: the factors of a positive and finite product are positive and
+  finite.
 * `ENNReal.exists_forall_le_add`: a function on a nonempty type with values in `ℝ≥0∞` has a
   minimizer up to any `ε ≠ 0`.
 
@@ -27,6 +29,12 @@ public section
 open scoped ENNReal
 
 namespace ENNReal
+
+/-- If the product `a * b` in `ℝ≥0∞` is neither `0` nor `∞`, then the same holds for `a` and `b`. -/
+lemma ne_zero_and_ne_top_of_mul {a b : ℝ≥0∞} (h0 : a * b ≠ 0) (h_top : a * b ≠ ∞) :
+    (a ≠ 0 ∧ a ≠ ∞) ∧ b ≠ 0 ∧ b ≠ ∞ :=
+  have h := mul_ne_zero_iff.1 h0
+  ⟨⟨h.1, (lt_top_of_mul_ne_top_left h_top h.2).ne⟩, h.2, (lt_top_of_mul_ne_top_right h_top h.1).ne⟩
 
 /-- A function `f` on a nonempty type, with values in `ℝ≥0∞`, has a minimizer up to `ε`, for every
 `ε ≠ 0`: some `y` satisfies `f y ≤ f z + ε` for every `z`. The function may be infinite
