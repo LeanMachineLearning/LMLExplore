@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.BipolarRate.Design.Countable
+public import LMLExplore.EValues.Null.PointwiseClosure
 public import LMLExplore.InformationTheory.DivergenceRate.Basic
 import LMLExplore.InformationTheory.DivergenceRate.Countable
 import LMLExplore.Probability.Kernel.Basic
@@ -105,6 +105,14 @@ lemma pointwiseClosure_empty : pointwiseClosure (∅ : Set (Kernel α β)) = ∅
   ext κ
   simp [mem_pointwiseClosure_iff]
 
+/-- On a countable target, the pointwise closure of a set of kernels with a kernel added is the
+pointwise closure of the set with that kernel added. -/
+@[simp]
+lemma pointwiseClosure_insert [Countable β] (κ : Kernel α β) (K : Set (Kernel α β)) :
+    pointwiseClosure (insert κ K) = insert κ (pointwiseClosure K) := by
+  ext η
+  simp [mem_pointwiseClosure_iff_coe_mem, image_insert_eq]
+
 /-- On countable spaces, the pointwise closure of `K` is the set of the kernels whose entries are
 the limits of those of a sequence of members of `K`. -/
 theorem mem_pointwiseClosure_iff_exists_seq [Countable α] [Countable β] :
@@ -154,8 +162,9 @@ theorem image_pointwiseClosure :
   refine Subset.antisymm (image_subset_iff.2 fun κ hκ ↦ mem_pointwiseClosure_iff.1 hκ)
     fun r hr ↦ ?_
   have h : (fun a b ↦ ofFunOfCountable
-      (fun a ↦ Measure.sum fun b ↦ r a b • Measure.dirac b) a {b}) = r :=
-    funext₂ fun _ _ ↦ Measure.sum_smul_dirac_singleton
+      (fun a ↦ Measure.sum fun b ↦ r a b • Measure.dirac b) a {b}) = r := by
+    ext a b
+    rw [ofFunOfCountable_apply, Measure.sum_smul_dirac_singleton]
   exact ⟨_, mem_pointwiseClosure_iff.2 (by rwa [h]), h⟩
 
 /-- **Compactness of the pointwise closure**: for a countable source and spaces with measurable

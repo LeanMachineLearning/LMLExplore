@@ -88,8 +88,7 @@ theorem klStep_le_liminf_of_tendsto_measure_singleton {ι : Type*} {l : Filter �
   rcases l.eq_or_neBot with rfl | hl
   · simp
   have : IsFiniteKernel κ := ⟨c, hc.lt_top, fun x ↦
-    (measure_le_liminf_of_tendsto_measure_singleton (hκ x) univ).trans
-      (liminf_le_of_frequently_le' (hκc.mono fun i hi ↦ hi x).frequently)⟩
+    measure_le_of_tendsto_measure_singleton (hκ x) (hκc.mono fun i hi ↦ hi x).frequently⟩
   simp_rw [klStep_def]
   refine klIntegral_le_liminf_of_tendsto_measure_singleton (c := c * Q univ)
     (ENNReal.mul_ne_top hc (measure_ne_top Q _)) (fun _ ↦ tendsto_const_nhds) tendsto_const_nhds
