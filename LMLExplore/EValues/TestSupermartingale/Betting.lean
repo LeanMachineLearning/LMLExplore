@@ -29,10 +29,10 @@ A supermartingale under a law `P` satisfies the one-step condition for the condi
 next observation, at `P`-almost every past, on every measurable space. For independent observations
 of laws `μ i`, the condition for `μ n` then holds at almost every past of length `n` under the law
 of independent observations of laws `ν i ≪ μ i`. For the Dirac masses `ν i` at the `ω i`, this is
-the condition at a past `ω` whose observations are atoms of the `μ i`. Conversely, a process that
-satisfies the one-step condition at almost every past under a law `Q` is `Q`-almost surely equal to
-a test supermartingale: the process that is set to `0` from the first past at which the condition
-fails. The laws in the condition need not be related to `Q`.
+the condition at a past `ω` whose observations are atoms of the `μ i`. Conversely, an adapted
+process with `M 0 ≤ 1` that satisfies the one-step condition at almost every past under a measure
+`Q` is `Q`-almost surely equal to a test supermartingale. The laws in the condition need not be
+related to `Q`.
 
 The one-step condition is pointwise, at every past, and it makes `M` a supermartingale under every
 law under which each observation, given the past, has a conditional law in `S₁`: the sequential
@@ -40,10 +40,9 @@ null of `S₁` (`ProbabilityTheory.isENNSupermartingale_sequentialNull_of_linteg
 This null is much larger than the i.i.d. null `iidNull S₁`, and a supermartingale under the i.i.d.
 laws only sees the pasts that these laws charge. Still, for a convex `S₁` in which every point is
 an atom of some member, the two nulls have the same supermartingales [EVR26, Note 31, Theorem 1 and
-its corollary]: at a past `ω`, take `ρ ∈ S₁` charging the observations of `ω`, and the
-supermartingale inequality on the cylinder of `ω`, which has positive probability under the i.i.d.
-law of `(1 - a) • ρ + a • ν ∈ S₁`, gives the one-step condition for `(1 - a) • ρ + a • ν`, hence
-`a * ∫⁻ y, M (n + 1) (Function.update ω n y) ∂ν ≤ M n ω` for every `a < 1`. Compare the
+its corollary]: at a past `ω`, take `ρ ∈ S₁` charging the observations of `ω`. For `a < 1`, these
+observations are atoms of `(1 - a) • ρ + a • ν ∈ S₁`, so that the one-step condition holds at `ω`
+for this law, hence `a * ∫⁻ y, M (n + 1) (Function.update ω n y) ∂ν ≤ M n ω`. Compare the
 fork-convexity principle of [RRLK22, Theorem 13]
 (`ProbabilityTheory.isENNSupermartingale_closedForkConvexHull_iff`), which carries the
 supermartingales of a null to its closed fork-convex hull: here the convexity and atom hypotheses
@@ -79,9 +78,9 @@ supermartingale [EVR26, Note 31, Theorem 5 (3)].
   under the law of independent observations of laws `μ i` satisfies the one-step condition for `μ n`
   at every past of length `n` charged by the `μ i`.
 * `ProbabilityTheory.exists_isTestSupermartingale_ae_eq_of_ae_lintegral_update_le`,
-  `ProbabilityTheory.exists_isTestSupermartingale_infinitePi_ae_eq_of_ae_lintegral_update_le`: a
-  process with the one-step condition at almost every past is almost surely equal to a test
-  supermartingale.
+  `ProbabilityTheory.exists_isTestSupermartingale_infinitePi_ae_eq_of_ae_lintegral_update_le`: an
+  adapted process with `M 0 ≤ 1` and the one-step condition at almost every past is almost surely
+  equal to a test supermartingale.
 * `ProbabilityTheory.IsENNSupermartingale.lintegral_update_le_of_iidNull`: for a convex null in
   which every point is an atom of a member, a supermartingale for the i.i.d. null satisfies the
   one-step condition at every past.
@@ -104,7 +103,8 @@ supermartingale [EVR26, Note 31, Theorem 5 (3)].
 
 The one-step condition at almost every past, and the test supermartingale that it gives, are adapted
 from `EValuesResearch/ForLMLExplore/EValues/TestSupermartingale/OneStep.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`, where the observations have the same law.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the observations have the same law. This
+test supermartingale is the process set to `0` from the first past at which the condition fails.
 
 ## References
 
@@ -126,27 +126,6 @@ namespace ProbabilityTheory
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
   {P Q : Measure (ℕ → 𝓧)} {S₁ : Set (Measure 𝓧)}
 
-/-! ### The mean of the next value given the past -/
-
-/-- Let `κ` be a conditional law of the observation `n` given the past. The next value of an adapted
-process has the same integral over an event of the past as its mean over the next observation, drawn
-from `κ`. -/
-lemma _root_.MeasureTheory.Adapted.setLIntegral_succ_eq_of_hasCondLaw
-    (hM : Adapted Filtration.piLT M) {n : ℕ} {κ : (ℕ → 𝓧) → Measure 𝓧}
-    (hκ : HasCondLaw (fun ω ↦ ω n) κ (Filtration.piLT n) P) {s : Set (ℕ → 𝓧)}
-    (hs : MeasurableSet[Filtration.piLT n] s) :
-    ∫⁻ ω in s, M (n + 1) ω ∂P = ∫⁻ ω in s, ∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) ∂P := by
-  rw [← hκ.setLIntegral_comp (Filtration.le _ n) (hM.measurable_uncurry_update_piLT n) hs]
-  simp only [update_eq_self]
-
-/-- The mean of the next value of an adapted process over the next observation, whose law is a
-function of the past, is measurable for the past. -/
-lemma _root_.MeasureTheory.Adapted.measurable_lintegral_update_piLT
-    (hM : Adapted Filtration.piLT M) {n : ℕ} (κ : @Kernel (ℕ → 𝓧) 𝓧 (Filtration.piLT n) m𝓧)
-    [IsSFiniteKernel κ] :
-    Measurable[Filtration.piLT n] fun ω ↦ ∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) :=
-  (hM.measurable_uncurry_update_piLT n).lintegral_kernel_prod_right'
-
 /-! ### Sufficiency: the one-step condition -/
 
 /-- **Betting supermartingales are supermartingales for the sequential null.** Let `M` be
@@ -167,10 +146,11 @@ theorem isENNSupermartingale_sequentialNull_of_lintegral_update_le
 /-! ### Necessity at almost every past -/
 
 /-- **The one-step condition at almost every past.** Let `M` be a supermartingale for
-`Filtration.piLT` under `P`, and let `κ` be a conditional law of the observation `n` given the past.
-Then `∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) ≤ M n ω` for `P`-almost every `ω`. The condition is an
-event of the first `n` observations, so that it also holds for `Q`-almost every `ω`, for every law
-`Q` which is absolutely continuous with respect to `P` on these observations. -/
+`Filtration.piLT` under `P`, a measure that is σ-finite on the σ-algebra of the first `n`
+observations, as every probability measure is. Let the s-finite kernel `κ` from the past be a
+conditional law of the observation `n` given the past. Then
+`∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) ≤ M n ω` for `Q`-almost every `ω`, for every measure `Q`
+which is absolutely continuous with respect to `P` on the first `n` observations. -/
 theorem IsENNSupermartingale.ae_lintegral_update_le_of_hasCondLaw {S : Set (Measure (ℕ → 𝓧))}
     (hM : IsENNSupermartingale M Filtration.piLT S) (hP : P ∈ S) {n : ℕ}
     [SigmaFinite (P.trim (Filtration.piLT.le n))] {κ : @Kernel (ℕ → 𝓧) 𝓧 (Filtration.piLT n) m𝓧}
@@ -185,8 +165,10 @@ theorem IsENNSupermartingale.ae_lintegral_update_le_of_hasCondLaw {S : Set (Meas
   exact hM.setLIntegral_succ_le P hP n s hs
 
 /-- **The one-step equality at almost every past.** Let `M` be a test martingale for
-`Filtration.piLT` under `P`, and let `κ` be a conditional law of the observation `n` given the past.
-Then `∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) = M n ω` for `Q`-almost every `ω`, for every law `Q`
+`Filtration.piLT` under `P`, a measure that is σ-finite on the σ-algebra of the first `n`
+observations, as every probability measure is. Let the s-finite kernel `κ` from the past be a
+conditional law of the observation `n` given the past. Then
+`∫⁻ y, M (n + 1) (update ω n y) ∂(κ ω) = M n ω` for `Q`-almost every `ω`, for every measure `Q`
 which is absolutely continuous with respect to `P` on the first `n` observations. -/
 theorem IsTestMartingale.ae_lintegral_update_eq_of_hasCondLaw {S : Set (Measure (ℕ → 𝓧))}
     (hM : IsTestMartingale M Filtration.piLT S) (hP : P ∈ S) {n : ℕ}
@@ -254,12 +236,12 @@ end Product
 /-! ### A test supermartingale from the one-step condition at almost every past -/
 
 open Classical in
-/-- **A test supermartingale from the one-step condition at almost every past.** Let the law
-`κ n ω` of the observation `n` be a function of the past, and let `M` be an adapted process with
-`M 0 ≤ 1`, such that `∫⁻ y, M (n + 1) (update ω n y) ∂(κ n ω) ≤ M n ω` for every `n`, for
-`Q`-almost every `ω`. Then `M` is `Q`-almost surely equal to a test supermartingale for the laws
-under which the observations have the conditional laws `κ n`: the process set to `0` from the first
-past at which the condition fails. The law `Q` is any measure on the sequences. -/
+/-- **A test supermartingale from the one-step condition at almost every past.** Let `κ n` be
+s-finite kernels from the past of length `n`, and let `M` be an adapted process with `M 0 ≤ 1`, such
+that `∫⁻ y, M (n + 1) (update ω n y) ∂(κ n ω) ≤ M n ω` for every `n`, for `Q`-almost every `ω`. Then
+there is a test supermartingale for the laws under which the observations have the conditional laws
+`κ n` that is `Q`-almost surely equal to `M` at all times. Here `Q` is any measure on the
+sequences. -/
 theorem exists_isTestSupermartingale_ae_eq_of_ae_lintegral_update_le
     {κ : ∀ n, @Kernel (ℕ → 𝓧) 𝓧 (Filtration.piLT n) m𝓧} [∀ n, IsSFiniteKernel (κ n)]
     (hM : Adapted Filtration.piLT M) (h0 : ∀ ω, M 0 ω ≤ 1)
@@ -267,7 +249,8 @@ theorem exists_isTestSupermartingale_ae_eq_of_ae_lintegral_update_le
     ∃ M' : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsTestSupermartingale M' Filtration.piLT
       (sequentialNull (fun n ω ↦ {κ n ω}) (fun n ω ↦ ω n) Filtration.piLT) ∧
       ∀ᵐ ω ∂Q, ∀ n, M' n ω = M n ω := by
-  -- the pasts of length `k` at which the one-step condition holds
+  -- `M'` is `M` set to `0` from the first past at which the one-step condition fails, where `G k`
+  -- is the condition at the pasts of length `k`
   let G : ℕ → (ℕ → 𝓧) → Prop := fun k ω ↦ ∫⁻ y, M (k + 1) (update ω k y) ∂(κ k ω) ≤ M k ω
   have hG (k : ℕ) : MeasurableSet[Filtration.piLT k] {ω | G k ω} :=
     measurableSet_le (mδ := Filtration.piLT k) (hM.measurable_lintegral_update_piLT (κ k)) (hM k)
@@ -299,8 +282,8 @@ theorem exists_isTestSupermartingale_ae_eq_of_ae_lintegral_update_le
 /-- **A test supermartingale for independent observations from the one-step condition at almost
 every past.** Let `M` be an adapted process with `M 0 ≤ 1`, such that
 `∫⁻ y, M (n + 1) (update ω n y) ∂(ν n) ≤ M n ω` for every `n`, for `Q`-almost every `ω`. Then `M` is
-`Q`-almost surely equal to a test supermartingale for the law of independent observations of laws
-`ν n`. The laws `ν n` need not be related to `Q`. -/
+`Q`-almost surely equal, at all times, to a test supermartingale for the law of independent
+observations of laws `ν n`. The laws `ν n` need not be related to `Q`. -/
 theorem exists_isTestSupermartingale_infinitePi_ae_eq_of_ae_lintegral_update_le
     {ν : ℕ → Measure 𝓧} [∀ n, IsProbabilityMeasure (ν n)] (hM : Adapted Filtration.piLT M)
     (h0 : ∀ ω, M 0 ω ≤ 1) (h : ∀ n, ∀ᵐ ω ∂Q, ∫⁻ y, M (n + 1) (update ω n y) ∂(ν n) ≤ M n ω) :

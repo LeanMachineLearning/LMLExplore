@@ -22,8 +22,8 @@ import Mathlib.Probability.Independence.InfinitePi
 
 Let `S₁` be a set of probability measures on `𝓧`, each of which charges every point of `𝓧`, and
 let `M` be a test supermartingale for the i.i.d. null `iidNull S₁`, in the filtration
-`Filtration.piLT` of the past observations. Every past has positive probability under every
-member of the null, so `M` satisfies the one-step condition
+`Filtration.piLT` of the past observations. Every observation of every past is an atom of every
+member of `S₁`, so `M` satisfies the one-step condition
 `∫⁻ y, M (n + 1) (update ω n y) ∂P ≤ M n ω` at every past `ω` and for every `P ∈ S₁`
 (`ProbabilityTheory.IsENNSupermartingale.lintegral_update_le_of_infinitePi`). A bound on integrals
 that holds on `S₁` holds on its effective null `effectiveSet S₁`, the measures under which every

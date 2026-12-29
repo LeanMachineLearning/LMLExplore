@@ -57,6 +57,11 @@ other extreme, the conditional law of an observation that is known in advance is
   `ℱ n`-measurable and satisfy it are the conditional laws of `X`.
 * `ProbabilityTheory.HasCondLaws.ae_comp_iff`: a property of the past and of the observation holds
   almost surely if and only if it holds almost everywhere for almost every conditional law.
+* `MeasureTheory.Adapted.setLIntegral_succ_eq_of_hasCondLaw`,
+  `MeasureTheory.Adapted.measurable_lintegral_update_piLT`: for a process adapted to the strict past
+  `Filtration.piLT` of the coordinates, the mean of the next value over the next observation, drawn
+  from its conditional law, has the same integrals over the events of the past as the next value; it
+  is measurable for the past if the conditional law is an s-finite kernel.
 * `ProbabilityTheory.HasCondLaws.integral_comp`,
   `ProbabilityTheory.HasCondLaws.integrable_comp_iff`: the integration rule for integrable
   functions, and the characterization of their integrability through the conditional laws.
@@ -121,6 +126,7 @@ two possible values.
 public section
 
 open MeasureTheory
+open scoped ENNReal
 
 namespace ProbabilityTheory
 
@@ -312,6 +318,34 @@ theorem HasCondLaws.ae_eq [MeasurableSpace.CountablyGenerated 𝓧] (h : HasCond
   filter_upwards [hκG, hηH, ae_of_ae_map hκ.aemeasurable_fst
     (Kernel.ae_eq_of_compProd_eq (hκ.map_eq.symm.trans hη.map_eq))] with ω h₁ h₂ h₃
   exact h₁.symm.trans (h₃.trans h₂)
+
+/-! ### The next value of an adapted process of the past observations -/
+
+section Adapted
+
+variable {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
+
+/-- Let `κ` be a conditional law of the observation `n` given the past. The next value of an adapted
+process has the same integral over an event of the past as its mean over the next observation, drawn
+from `κ`. -/
+lemma _root_.MeasureTheory.Adapted.setLIntegral_succ_eq_of_hasCondLaw
+    {P : Measure (ℕ → 𝓧)} (hM : Adapted Filtration.piLT M) {κ : (ℕ → 𝓧) → Measure 𝓧}
+    (hκ : HasCondLaw (fun ω ↦ ω n) κ (Filtration.piLT n) P) {s : Set (ℕ → 𝓧)}
+    (hs : MeasurableSet[Filtration.piLT n] s) :
+    ∫⁻ ω in s, M (n + 1) ω ∂P =
+      ∫⁻ ω in s, ∫⁻ y, M (n + 1) (Function.update ω n y) ∂(κ ω) ∂P := by
+  rw [← hκ.setLIntegral_comp (Filtration.le _ n) (hM.measurable_uncurry_update_piLT n) hs]
+  simp only [Function.update_eq_self]
+
+/-- The mean of the next value of an adapted process over the next observation, whose law is an
+s-finite kernel from the past, is measurable for the past. -/
+lemma _root_.MeasureTheory.Adapted.measurable_lintegral_update_piLT
+    (hM : Adapted Filtration.piLT M) (κ : @Kernel (ℕ → 𝓧) 𝓧 (Filtration.piLT n) m𝓧)
+    [IsSFiniteKernel κ] :
+    Measurable[Filtration.piLT n] fun ω ↦ ∫⁻ y, M (n + 1) (Function.update ω n y) ∂(κ ω) :=
+  (hM.measurable_uncurry_update_piLT n).lintegral_kernel_prod_right'
+
+end Adapted
 
 /-! ### Integrable functions of the past and of the observation -/
 
