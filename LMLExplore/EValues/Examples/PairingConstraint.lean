@@ -64,7 +64,7 @@ point, and `μ` is carried by `T b`.
 * `ProbabilityTheory.IsPairing.maxEPower_constraintNull`,
   `ProbabilityTheory.IsPairing.bipolarRate_constraintNull`,
   `ProbabilityTheory.IsPairing.klInf_constraintNull`: the values for these constraints, for
-  `q ≤ 1 / 2`.
+  `q ≤ 1 / 2` and a probability measure `Q`.
 * `ProbabilityTheory.exists_isPairing`: such points and sets exist on every uncountable standard
   Borel space.
 * `ProbabilityTheory.exists_countable_isPairing`: with countably many sets, they exist on a set of
@@ -156,7 +156,7 @@ theorem abs_pairingConstraint_le_one (hq : q ≤ 1) (i : Option Γ) (y : 𝓧) :
     exact (sub_le_self _ (indicator_nonneg (by simp) y)).trans (mod_cast hq)
   | some γ => by_cases h1 : y ∈ T γ <;> by_cases h2 : y ∈ C γ <;> norm_num [h1, h2]
 
-/-- The mean of the first constraint. -/
+/-- The mean of the first constraint under a probability measure, when `V` is measurable. -/
 theorem integral_pairingConstraint_none [IsProbabilityMeasure P] (hV : MeasurableSet V) :
     ∫ y, pairingConstraint q V C T none y ∂P = q - P.real V := by
   have hi : Integrable (V.indicator (1 : 𝓧 → ℝ)) P := (integrable_const 1).indicator hV
@@ -164,7 +164,8 @@ theorem integral_pairingConstraint_none [IsProbabilityMeasure P] (hV : Measurabl
   rw [integral_sub (integrable_const _) hi, integral_indicator_one hV]
   simp
 
-/-- The mean of the constraint of index `γ`. -/
+/-- The mean of the constraint of index `γ` under a finite measure, when `C γ` and `T γ` are
+measurable. -/
 theorem integral_pairingConstraint_some [IsFiniteMeasure P] {γ : Γ} (hC : MeasurableSet (C γ))
     (hT : MeasurableSet (T γ)) :
     ∫ y, pairingConstraint q V C T (some γ) y ∂P = P.real (T γ) - P.real (C γ) := by
@@ -173,8 +174,8 @@ theorem integral_pairingConstraint_some [IsFiniteMeasure P] {γ : Γ} (hC : Meas
   simp only [pairingConstraint_some]
   rw [integral_sub hi hj, integral_indicator_one hT, integral_indicator_one hC]
 
-/-- **The null of the constraints**: the probability measures `P` with `P V ≥ q` and
-`P (T γ) ≤ P (C γ)` for every `γ`. -/
+/-- **The null of the constraints**, when the sets are measurable: the probability measures `P` with
+`P V ≥ q` and `P (T γ) ≤ P (C γ)` for every `γ`. -/
 theorem mem_constraintNull_range_pairingConstraint_iff (hV : MeasurableSet V)
     (hC : ∀ γ, MeasurableSet (C γ)) (hT : ∀ γ, MeasurableSet (T γ)) :
     P ∈ constraintNull (range (pairingConstraint q V C T)) ↔
@@ -248,7 +249,8 @@ theorem exists_measure_le (h : IsPairing Q V C T x v)
   gcongr
   exact hPV.trans hPN
 
-/-- **The largest e-power** is `log (1 / (1 - q))`, for `q ≤ 1 / 2`. -/
+/-- **The largest e-power** is `log (1 / (1 - q))`, for `q ≤ 1 / 2` and an alternative that is a
+probability measure. -/
 theorem maxEPower_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C T x v)
     (hq : 2 * q ≤ 1) :
     maxEPower Q (constraintNull (range (pairingConstraint q V C T))) =
@@ -271,7 +273,8 @@ theorem maxEPower_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C T
     rw [inv_inv, prob_compl_eq_one_sub h.measurableSet]
     gcongr
 
-/-- **The bipolar rate** is `log (1 / (1 - q))`, for `q ≤ 1 / 2`. -/
+/-- **The bipolar rate** is `log (1 / (1 - q))`, for `q ≤ 1 / 2` and an alternative that is a
+probability measure. -/
 theorem bipolarRate_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C T x v)
     (hq : 2 * q ≤ 1) :
     bipolarRate Q (constraintNull (range (pairingConstraint q V C T))) =
@@ -280,8 +283,8 @@ theorem bipolarRate_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C
     (fun P hP ↦ (isProbabilityMeasure_of_mem_constraintNull hP).measure_univ.le)
     (convex_constraintNull _), h.maxEPower_constraintNull hq]
 
-/-- **The smallest relative entropy** is `log (1 / (1 - 2 * q))`, for `q ≤ 1 / 2`. It is infinite
-for `q = 1 / 2`. -/
+/-- **The smallest relative entropy** is `log (1 / (1 - 2 * q))`, for `q ≤ 1 / 2` and an alternative
+that is a probability measure. It is infinite for `q = 1 / 2`. -/
 theorem klInf_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C T x v)
     (hq : 2 * q ≤ 1) :
     klInf Q (constraintNull (range (pairingConstraint q V C T))) =
@@ -318,8 +321,8 @@ theorem mutuallySingular_bind (h : IsPairing Q V C T x v) (hq : 1 ≤ 2 * q) {S 
       h.measurableSet_right)) (forall_mem_range.2 fun i ↦ ?_) hκP)
   exact ⟨-1, forall_mem_range.2 (neg_one_le_pairingConstraint i)⟩
 
-/-- If one of the points `x a` is in all the sets `C γ`, the constraints have means at most
-`-(1 - 2 * q) / 4` under one law. -/
+/-- For `q ≤ 1 / 2`, if one of the points `x a` is in all the sets `C γ`, the constraints have means
+at most `-(1 - 2 * q) / 4` under one law of their null. -/
 theorem exists_mem_constraintNull_integral_le (h : IsPairing Q V C T x v) (hq : 2 * q ≤ 1) {a : A}
     (ha : ∀ γ, x a ∈ C γ) :
     ∃ P ∈ constraintNull (range (pairingConstraint q V C T)),
@@ -544,8 +547,9 @@ theorem exists_countable_isPairing (𝓧 : Type*) [MeasurableSpace 𝓧] [Standa
 /-- **The dual formula fails for uncountably many constraints** [EVR26, Note 72, Counterexample 7].
 For `q ≤ 1 / 2`, on every uncountable standard Borel space, there are a probability measure `Q` and
 a set of measurable constraints, bounded by `1` and with means at most `-(1 - 2 * q) / 4` under one
-law, for which the largest e-power and the bipolar rate are `log (1 / (1 - q))` while the smallest
-relative entropy is `log (1 / (1 - 2 * q))`. The two values differ exactly when `0 < q`.
+law of their null, for which the largest e-power and the bipolar rate are `log (1 / (1 - q))` while
+the smallest relative entropy is `log (1 / (1 - 2 * q))`. The two values differ exactly when
+`0 < q`.
 
 For `q = 1 / 4` the two values are `log (4 / 3)` and `log 2`, and the means are at most `-1 / 8`.
 For `q = 1 / 2` they are `log 2` and `∞`. -/
