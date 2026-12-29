@@ -7,7 +7,7 @@ module
 
 public import Mathlib.Data.EReal.Operations
 public import TauCeti.MeasureTheory.Constructions.Polish.Capacitability
-import LMLExplore.Topology.Instances.EReal.Lemmas
+import Statlib.ForMathlib.EReal
 
 /-!
 # Choquet capacities from antitone set functions
@@ -59,10 +59,8 @@ theorem isChoquetCapacity_toENNReal_sub (hv : Antitone v)
   set φ : EReal → ℝ≥0∞ := fun x ↦ ((L : EReal) - x).toENNReal with hφ
   have hanti : Antitone φ := fun x y hxy ↦
     EReal.toENNReal_le_toENNReal (EReal.sub_le_sub le_rfl hxy)
-  have hcont : Continuous φ := by
-    refine EReal.continuous_toENNReal.comp (continuous_iff_continuousAt.2 fun x ↦ ?_)
-    exact EReal.Tendsto.add tendsto_const_nhds (continuous_neg.tendsto x)
-      (.inl (EReal.coe_ne_top L)) (.inl (EReal.coe_ne_bot L))
+  have hcont : Continuous φ := EReal.continuous_toENNReal.comp <|
+    continuous_iff_continuousAt.2 fun _ ↦ EReal.continuousAt_const_sub (.inr (EReal.coe_ne_top L))
   refine .of_compactSpace (hanti.comp hv) (fun A hA ↦ ?_) (fun K hK hKanti ↦ ?_)
   · calc φ (v (⋃ n, A n)) = φ (⨅ n, v (A n)) := by rw [hU A hA]
       _ = ⨆ n, φ (v (A n)) := hanti.map_iInf_of_continuousAt hcont.continuousAt (by simp [hφ])
