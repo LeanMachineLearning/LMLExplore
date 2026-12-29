@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.MultipleTesting.EBH
+public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 public import LMLExplore.Data.Finset.Card
 import LMLExplore.EValues.EVariable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
@@ -231,7 +231,7 @@ private lemma isMeanConsistent_div_singleton (h : i₀ ≠ i₁) (hα₀ : α �
     IsMeanConsistent (fun i ↦ x i / α) α {i₀} := fun S ↦ by
   have hhalf : (2 : ℝ≥0∞)⁻¹ ≤ 1 := ENNReal.inv_le_one.2 one_le_two
   by_cases hS : i₀ ∈ S
-  · have hfdp : fdp S {i₀} = 1 := by simp [fdp_def, hS]
+  · have hfdp : fdp S {i₀} = 1 := by simp [hS]
     rw [hfdp, ← ENNReal.sum_div, ← mul_div_assoc, ENNReal.mul_div_cancel hα₀ hα,
       ENNReal.le_div_iff_mul_le (Or.inl (Nat.cast_ne_zero.2 (card_ne_zero_of_mem hS)))
         (Or.inl (ENNReal.natCast_ne_top _)), one_mul]

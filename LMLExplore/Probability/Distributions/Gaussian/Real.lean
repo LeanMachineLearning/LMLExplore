@@ -19,10 +19,15 @@ import TauCeti.Probability.Distributions.Tilted
 
 Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
 
+* `LMLExplore.gaussianPDFReal_comm`: the density of `𝒩(μ, v)` at `x` is the density of `𝒩(x, v)`
+  at `μ`.
 * `LMLExplore.log_gaussianPDFReal`: the logarithm of the Gaussian density is a quadratic
   polynomial.
 * `LMLExplore.tendsto_gaussianPDFReal_atTop`: the Gaussian density tends to `0` at `+∞`.
 * `LMLExplore.integrable_sub_mul_gaussianPDFReal`: `x ↦ (x - μ) φ x` is integrable.
+* `LMLExplore.prod_gaussianPDFReal_mul_gaussianPDFReal_expect`: the likelihood ratio of two means,
+  for a finite sample of a Gaussian law of variance `v`, is the ratio of the densities of the laws
+  of the sample mean.
 * `MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal`: a function integrable for
   `𝒩(μ, v)`, with `v ≠ 0`, is locally integrable for the Lebesgue measure.
 * `LMLExplore.isNegInvariant_gaussianReal`: a centered Gaussian law is invariant under `x ↦ -x`.
@@ -93,11 +98,16 @@ public section
 
 open MeasureTheory ProbabilityTheory Real Filter Topology
 
-open scoped NNReal
+open scoped BigOperators NNReal
 
 namespace LMLExplore
 
 variable {μ : ℝ} {v : ℝ≥0}
+
+/-- The mean and the point play symmetric roles in the Gaussian density. -/
+lemma gaussianPDFReal_comm (μ : ℝ) (v : ℝ≥0) (x : ℝ) :
+    gaussianPDFReal μ v x = gaussianPDFReal x v μ := by
+  simp only [gaussianPDFReal_def, sub_sq_comm]
 
 /-- The logarithm of the density of `𝒩(μ, v)` is `-log (2πv) / 2 - (x - μ) ^ 2 / (2v)`. -/
 lemma log_gaussianPDFReal (hv : v ≠ 0) (x : ℝ) :
@@ -135,6 +145,35 @@ lemma integrable_sub_mul_gaussianPDFReal (μ : ℝ) (v : ℝ≥0) :
     ring
   rw [this]
   exact ((integrable_mul_exp_neg_mul_sq (by positivity)).comp_sub_right μ).const_mul _
+
+/-- **Sufficiency of the sample mean.** For a sample `x` of size `n` and two means `μ` and `ν`, the
+ratio of the likelihoods `∏ i, gaussianPDFReal μ v (x i)` and `∏ i, gaussianPDFReal ν v (x i)` is
+the ratio at the sample mean of the densities of `𝒩(μ, v / n)` and `𝒩(ν, v / n)`. The equality is
+stated without quotients. It holds for `v = 0` and for the empty sample, where both sides are `0`.
+-/
+lemma prod_gaussianPDFReal_mul_gaussianPDFReal_expect {ι : Type*} [Fintype ι] (v : ℝ≥0)
+    (x : ι → ℝ) (μ ν : ℝ) :
+    (∏ i, gaussianPDFReal μ v (x i)) * gaussianPDFReal ν (v / Fintype.card ι) (𝔼 i, x i) =
+      (∏ i, gaussianPDFReal ν v (x i)) * gaussianPDFReal μ (v / Fintype.card ι) (𝔼 i, x i) := by
+  rcases eq_or_ne v 0 with rfl | hv
+  · simp
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · simp
+  have h : ∑ i, (x i - μ) ^ 2 + Fintype.card ι * (𝔼 i, x i - ν) ^ 2 =
+      ∑ i, (x i - ν) ^ 2 + Fintype.card ι * (𝔼 i, x i - μ) ^ 2 := by
+    have h1 : ∑ i, (x i - μ) ^ 2 - ∑ i, (x i - ν) ^ 2 =
+        ∑ i, (2 * (ν - μ) * x i + (μ ^ 2 - ν ^ 2)) := by
+      rw [← Finset.sum_sub_distrib]
+      exact Finset.sum_congr rfl fun i _ ↦ by ring
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Fintype.card_mul_expect x] at h1
+    simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at h1
+    linear_combination h1
+  simp only [gaussianPDFReal_def, Finset.prod_mul_distrib, ← exp_sum, ← Finset.sum_div,
+    Finset.sum_neg_distrib, mul_mul_mul_comm _ (rexp _), ← exp_add]
+  congr 2
+  push_cast
+  field_simp
+  linear_combination -h
 
 /-- A function that is integrable for a real Gaussian law of nonzero variance is locally integrable
 for the Lebesgue measure. -/

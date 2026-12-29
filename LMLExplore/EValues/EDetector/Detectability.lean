@@ -137,7 +137,8 @@ e-variables for the `m i`-sample nulls of a null `S₁`, with `m i ≠ 0`, `g i`
 `0`, whose threshold family is calibrated with slack `η`, such that, for every `i` and `a > 0`, the
 threshold rule at every `γ ≥ 1` has robust Lorden delay at most
 `m i * (log γ + C i + log (1 + η⁻¹) + (i + 1) * log 2) / a` under every probability measure `Q` with
-`a ≤ ∫ g i ∂Q ^ m i`. -/
+`a ≤ ∫ g i ∂Q ^ m i`. The bound on the delay holds after every past, so for every class `T₁` of
+pre-change laws, contained in the null or not. -/
 theorem exists_isEDetector_lordenDelay_le_of_bets {m : ℕ → ℕ} (hm : ∀ i, m i ≠ 0)
     {g : (i : ℕ) → (Fin (m i) → 𝓧) → ℝ} (hg : ∀ i, Measurable (g i))
     {C : ℕ → ℝ} (hgC : ∀ i x, g i x ≤ C i)
@@ -148,11 +149,12 @@ theorem exists_isEDetector_lordenDelay_le_of_bets {m : ℕ → ℕ} (hm : ∀ i,
         (iidNull S₁) η ∧
       ∀ (i : ℕ) (a : ℝ), 0 < a → ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         a ≤ ∫ x, g i x ∂Measure.pi (fun _ : Fin (m i) ↦ Q) → ∀ γ : ℝ, 1 ≤ γ →
-          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
-            ENNReal.ofReal
-              (m i * (Real.log γ + C i + Real.log (1 + η⁻¹) + (i + 1) * Real.log 2) / a) := by
+          ∀ T₁ : Set (Measure 𝓧),
+            lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
+              ENNReal.ofReal
+                (m i * (Real.log γ + C i + Real.log (1 + η⁻¹) + (i + 1) * Real.log 2) / a) := by
   obtain ⟨hD, hD0, hcal⟩ := isEDetector_and_isCalibratedAlarmFamily hm hge hη.le
-  refine ⟨_, hD, hD0, hcal, fun i a ha Q _ haQ γ hγ ↦ ?_⟩
+  refine ⟨_, hD, hD0, hcal, fun i a ha Q _ haQ γ hγ T₁ ↦ ?_⟩
   -- the threshold is reached when the product of the bets reaches `γ / κ`, with `κ < 1 ≤ γ`
   set κ : ℝ := η / (1 + η) * 2⁻¹ ^ (i + 1)
   have hκ : 0 < κ := by positivity
@@ -161,7 +163,7 @@ theorem exists_isEDetector_lordenDelay_le_of_bets {m : ℕ → ℕ} (hm : ∀ i,
       ((div_lt_one (by positivity)).2 (by linarith))
     exact pow_le_one₀ (by norm_num) (by norm_num)
   refine (lordenDelay_hittingAfter_calibrateDetector_le_log (hm i) (hg i) (fun _ ↦ rfl) (hgC i) hκ
-    (hκ1.trans_le hγ) (one_sub_inv_ofReal_mul_inv_two_pow hη i).ge S₁ Q ha haQ).trans_eq ?_
+    (hκ1.trans_le hγ) (one_sub_inv_ofReal_mul_inv_two_pow hη i).ge T₁ Q ha haQ).trans_eq ?_
   have hlogκ : Real.log κ = -(Real.log (1 + η⁻¹) + (i + 1) * Real.log 2) := by
     have h : κ = ((1 + η⁻¹) * 2 ^ (i + 1))⁻¹ := by
       simp only [κ, inv_pow]
@@ -311,7 +313,7 @@ theorem exists_isEDetector_lordenDelay_le_of_scores (hS₁ : ∀ P ∈ S₁, IsP
   have hA (γ : ℝ) (hγ : 1 ≤ γ) :
       lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
         ENNReal.ofReal (len (i Q) * K / a + len (i Q) / a * Real.log γ) :=
-    (hdelay (i Q) a (hi Q hQ hj) Q le_rfl γ hγ).trans_eq (by congr 1; ring)
+    (hdelay (i Q) a (hi Q hQ hj) Q le_rfl γ hγ S₁).trans_eq (by congr 1; ring)
   exact ⟨⟨_, hA⟩, hcal.eventually_lt_robustARL (isProbabilityMeasure_of_mem_iidNull hS₁)
     (ENNReal.tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log
       ((eventually_ge_atTop 1).mono hA))⟩
@@ -457,7 +459,7 @@ theorem exists_isEDetector_lordenDelay_le_of_add_le_integral
       (hQ : q + δ ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q)) :
       lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
         ENNReal.ofReal (C * (1 + Real.log γ)) := by
-    refine (hdelay 0 a ha Q (hvQ Q hQ) γ hγ).trans (ENNReal.ofReal_le_ofReal ?_)
+    refine (hdelay 0 a ha Q (hvQ Q hQ) γ hγ S₁).trans (ENNReal.ofReal_le_ofReal ?_)
     calc n * (Real.log γ + 1 + Real.log (1 + η⁻¹) + ((0 : ℕ) + 1) * Real.log 2) / a
     _ = n * (Real.log γ + K) / a := by simp only [K, Nat.cast_zero]; ring
     _ ≤ n * ((1 + K) * (1 + Real.log γ)) / a := by

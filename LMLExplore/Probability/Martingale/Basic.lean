@@ -8,7 +8,10 @@ module
 public import Mathlib.Probability.Martingale.Basic
 
 /-!
-# A supermartingale criterion for nonnegative processes
+# Criteria for martingales and supermartingales in discrete time
+
+The partial sums of integrable increments `ζ t`, measurable for `ℱ (t + 1)` with
+`E[ζ t | ℱ t] = 0`, are a martingale.
 
 Mathlib's `MeasureTheory.supermartingale_of_setIntegral_succ_le` asks for the integrability of
 every `f n`. For an almost surely nonnegative process, the comparison of the set integrals can be
@@ -16,24 +19,41 @@ made in `ℝ≥0∞`, where it needs no integrability, and integrability then pr
 
 ## Main statements
 
+* `LMLExplore.martingale_sum_range_of_condExp_eq_zero`: the partial sums of integrable martingale
+  increments with values in a Banach space are a martingale.
 * `LMLExplore.supermartingale_of_setLIntegral_succ_le`: an adapted, a.s. nonnegative process with
   `f 0` integrable whose lower Lebesgue set integrals over `s ∈ ℱ n` do not increase from `n` to
   `n + 1` is a supermartingale.
 
 ## References
 
-* The proof is adapted from the formalization in the LMLPapers project
-  (`LMLPapers/LeanMachineLearning/ForMathlib/Probability/Martingale/IndepIncrements.lean`).
+* The proof of the supermartingale criterion is adapted from the formalization in the LMLPapers
+  project (`LMLPapers/LeanMachineLearning/ForMathlib/Probability/Martingale/IndepIncrements.lean`).
 -/
 
 public section
 
-open MeasureTheory
+open MeasureTheory Finset
 open scoped ENNReal
 
 namespace LMLExplore
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω}
+
+/-- **The partial sums of martingale increments are a martingale.** Let `ζ t`, with values in a
+Banach space, be strongly measurable for `ℱ (t + 1)` and integrable, with `E[ζ t | ℱ t] = 0`, under
+a finite measure. Then the sums `∑ t < m, ζ t` are a martingale. -/
+theorem martingale_sum_range_of_condExp_eq_zero {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] [CompleteSpace E] [IsFiniteMeasure μ] {ℱ : Filtration ℕ mΩ} {ζ : ℕ → Ω → E}
+    (hζ : ∀ t, StronglyMeasurable[ℱ (t + 1)] (ζ t)) (hζ_int : ∀ t, Integrable (ζ t) μ)
+    (hζ_mean : ∀ t, μ[ζ t | ℱ t] =ᵐ[μ] 0) :
+    Martingale (fun m ω ↦ ∑ t ∈ range m, ζ t ω) ℱ μ := by
+  refine martingale_of_condExp_sub_eq_zero_nat (fun m ↦ ?_) (fun m ↦ ?_) fun m ↦ ?_
+  · exact stronglyMeasurable_fun_sum _ fun t ht ↦
+      (hζ t).mono (ℱ.mono (Nat.succ_le_of_lt (mem_range.1 ht)))
+  · exact integrable_finsetSum _ fun t _ ↦ hζ_int t
+  · refine (condExp_congr_ae (.of_forall fun ω ↦ ?_)).trans (hζ_mean m)
+    simp [sum_range_succ]
 
 /-- An adapted, almost surely nonnegative process `f` with `f 0` integrable, such that
 `∫⁻ ω in s, f (n + 1) ω ∂μ ≤ ∫⁻ ω in s, f n ω ∂μ` for every `s ∈ ℱ n`, is a supermartingale. -/

@@ -10,14 +10,17 @@ public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Defs
 public import Mathlib.MeasureTheory.MeasurableSpace.Invariants
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.Data.EReal.Operations
+import LMLExplore.Dynamics.BirkhoffSum.Average
 import LMLExplore.Dynamics.BirkhoffSum.Integrable
 import LMLExplore.Dynamics.BirkhoffSum.Pointwise
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Integral.Scheffe
 import LMLExplore.Topology.Instances.EReal.Lemmas
+import LMLExplore.Analysis.Subadditive
 import Mathlib.Dynamics.BirkhoffSum.Integrable
 import Mathlib.Dynamics.Ergodic.Function
 import Statlib.ForMathlib.EReal
@@ -50,6 +53,9 @@ measure.
 
 * `MeasureTheory.MeasurePreserving.exists_ae_tendsto_div_of_subadditive`: Kingman's theorem
   [Kin68; Ste89], for a map that preserves the measure and need not be ergodic.
+* `MeasureTheory.MeasurePreserving.tendsto_eintegral_div_of_subadditive`: the convergence of the
+  `(∫ g n) / n` to their infimum, for a map that preserves the measure, with no condition on the
+  measure.
 * `MeasureTheory.MeasurePreserving.tendsto_eLpNorm_div_sub_of_subadditive`: the convergence in `L¹`,
   for a finite measure, when the infimum of the `(∫ g n) / n` is not `-∞`.
 * `Ergodic.ae_tendsto_div_of_subadditive`: Kingman's theorem for a map ergodic for a probability
@@ -416,15 +422,10 @@ private lemma ae_condLExp_div_le_liminf (hT : MeasurePreserving T μ μ)
     (hm : m ≠ 0) :
     ∀ᵐ x ∂μ, μ⁻[k m | MeasurableSpace.invariants T] x / m ≤
       liminf (fun n : ℕ ↦ k n x / n) atTop := by
-  have hratio : Tendsto (fun n : ℕ ↦ (n : ℝ≥0∞) / (n + 2 * m : ℕ)) atTop (𝓝 1) := by
-    have h := ENNReal.tendsto_ofReal (tendsto_natCast_div_add_atTop ((2 * m : ℕ) : ℝ))
-    rw [ENNReal.ofReal_one] at h
-    refine h.congr fun n ↦ ?_
-    rw [ENNReal.ofReal_div_of_pos (by positivity)]
-    norm_cast
   filter_upwards [hT.ae_superadditive_orbit hsup, hT.ae_tendsto_birkhoffAverage_condLExp (hk m hm)]
     with x hx1 hx2
-  have h := ENNReal.Tendsto.div_const (ENNReal.Tendsto.mul hratio (.inl one_ne_zero) hx2
+  have h := ENNReal.Tendsto.div_const (ENNReal.Tendsto.mul
+    (ENNReal.tendsto_natCast_div_natCast_add_atTop (2 * m)) (.inl one_ne_zero) hx2
     (.inr ENNReal.one_ne_top)) (b := (m : ℝ≥0∞)) (.inr (by exact_mod_cast hm))
   rw [one_mul] at h
   rw [← liminf_nat_add _ (2 * m), ← h.liminf_eq]
@@ -436,8 +437,7 @@ private lemma ae_condLExp_div_le_liminf (hT : MeasurePreserving T μ μ)
   calc (n : ℝ≥0∞) / (n + 2 * m : ℕ) * birkhoffAverage ℝ≥0 T (k m) n x / m
       = (n * (n : ℝ≥0∞)⁻¹) * ((∑ i ∈ Finset.range n, k m (T^[i] x)) / m) /
           (n + 2 * m : ℕ) := by
-        rw [birkhoffAverage, ENNReal.smul_def, ENNReal.coe_inv (by exact_mod_cast hn)]
-        simp only [birkhoffSum, smul_eq_mul, ENNReal.coe_natCast, div_eq_mul_inv]
+        simp only [LMLExplore.birkhoffAverage_nnreal_eq_div, birkhoffSum, div_eq_mul_inv]
         ring
     _ = (∑ i ∈ Finset.range n, k m (T^[i] x)) / m / (n + 2 * m : ℕ) := by
         rw [ENNReal.mul_inv_cancel hn0 (ENNReal.natCast_ne_top n), one_mul]
@@ -575,6 +575,23 @@ private lemma birkhoffSum_sub_div_natCast (f : α → ℝ) (x : α) (a : ℝ≥0
   rw [inv_mul_eq_div, EReal.coe_div]
   simp
 
+/-- The mean of `g n` divided by `n`, for the difference `g` of the Birkhoff sums of an integrable
+function `f` and of functions `k n` with values in `[0, ∞]`. -/
+private lemma eintegral_div_eq (hT : MeasurePreserving T μ μ) {f : α → ℝ} {k : ℕ → α → ℝ≥0∞}
+    (hf : Integrable f μ) (hk : ∀ n ≠ 0, AEMeasurable (k n) μ)
+    (hgk : ∀ᵐ x ∂μ, ∀ n ≠ 0, g n x = (birkhoffSum T f n x : ℝ) - (k n x : EReal)) {n : ℕ}
+    (hn : n ≠ 0) :
+    (∫ᵉ x, g n x ∂μ) / n = (∫ x, f x ∂μ : ℝ) - (((∫⁻ x, k n x ∂μ) / n : ℝ≥0∞) : EReal) := by
+  have hint : ∫ᵉ x, g n x ∂μ = (n * ∫ x, f x ∂μ : ℝ) - ((∫⁻ x, k n x ∂μ : ℝ≥0∞) : EReal) := by
+    rw [eintegral_congr_ae (hgk.mono fun x hx ↦ hx _ hn),
+      eintegral_coe_sub_coe_ennreal (integrable_birkhoffSum hT hf) (hk _ hn),
+      hT.integral_birkhoffSum hf, nsmul_eq_mul]
+  rw [hint, EReal.sub_div_of_nonneg_right (Nat.cast_nonneg' _),
+    EReal.coe_ennreal_div (by exact_mod_cast hn)]
+  rw [← EReal.coe_natCast, ← EReal.coe_div]
+  rw [mul_div_cancel_left₀ _ (by exact_mod_cast hn)]
+  simp
+
 /-- The infimum of the `(∫ g n) / n` for the difference `g` of the Birkhoff sums of an integrable
 function `f` and of functions `k n` with values in `[0, ∞]`. -/
 private lemma iInf_eintegral_div_eq (hT : MeasurePreserving T μ μ) {f : α → ℝ}
@@ -583,19 +600,29 @@ private lemma iInf_eintegral_div_eq (hT : MeasurePreserving T μ μ) {f : α →
     ⨅ n : ℕ, (∫ᵉ x, g (n + 1) x ∂μ) / ((n + 1 : ℕ) : EReal) =
       (∫ x, f x ∂μ : ℝ) - ((⨆ n : ℕ, (∫⁻ x, k (n + 1) x ∂μ) / (n + 1 : ℕ) : ℝ≥0∞) : EReal) := by
   rw [EReal.coe_ennreal_iSup, EReal.coe_sub_iSup]
-  refine iInf_congr fun n ↦ ?_
-  have hS := integrable_birkhoffSum (n := n + 1) hT hf
-  have hint : ∫ᵉ x, g (n + 1) x ∂μ =
-      ((n + 1 : ℕ) * ∫ x, f x ∂μ : ℝ) - ((∫⁻ x, k (n + 1) x ∂μ : ℝ≥0∞) : EReal) := by
-    rw [eintegral_congr_ae (hgk.mono fun x hx ↦ hx _ n.succ_ne_zero),
-      eintegral_coe_sub_coe_ennreal hS (hk _ n.succ_ne_zero), hT.integral_birkhoffSum hf,
-      nsmul_eq_mul]
-  have hn : (0 : ℝ) < (n + 1 : ℕ) := by positivity
-  rw [hint, EReal.sub_div_of_nonneg_right (Nat.cast_nonneg' _),
-    EReal.coe_ennreal_div (by exact_mod_cast n.succ_ne_zero)]
-  rw [← EReal.coe_natCast, ← EReal.coe_div]
-  rw [mul_div_cancel_left₀ _ hn.ne']
-  simp
+  exact iInf_congr fun n ↦ hT.eintegral_div_eq hf hk hgk n.succ_ne_zero
+
+/-- **The convergence of the means in Kingman's theorem.** Let `T` preserve a measure `μ`, with no
+condition of finiteness, and let `g n`, `n ≥ 1`, be almost everywhere measurable functions with
+values in `[-∞, ∞]` such that the positive part of `g 1` has a finite integral and, for all
+`m, n ≥ 1`, `g (m + n) x ≤ g m x + g n (T^m x)` for almost every `x`. Then `(∫ g n) / n` converges
+to its infimum over `n ≥ 1`. -/
+theorem tendsto_eintegral_div_of_subadditive (hT : MeasurePreserving T μ μ)
+    (hg : ∀ n ≠ 0, AEMeasurable (g n) μ) (hg1 : ∫⁻ x, (g 1 x).toENNReal ∂μ ≠ ∞)
+    (hsub : ∀ m ≠ 0, ∀ n ≠ 0, ∀ᵐ x ∂μ, g (m + n) x ≤ g m x + g n (T^[m] x)) :
+    Tendsto (fun n : ℕ ↦ (∫ᵉ x, g n x ∂μ) / n) atTop
+      (𝓝 (⨅ n : ℕ, (∫ᵉ x, g (n + 1) x ∂μ) / ((n + 1 : ℕ) : EReal))) := by
+  obtain ⟨f, k, hf, hk, hsup, hgk⟩ := hT.exists_superadditive_of_subadditive hg hg1 hsub
+  have h_add (m : ℕ) (hm : m ≠ 0) (n : ℕ) (hn : n ≠ 0) :
+      ∫⁻ x, k m x ∂μ + ∫⁻ x, k n x ∂μ ≤ ∫⁻ x, k (m + n) x ∂μ := by
+    rw [← (hT.iterate m).lintegral_comp' (hk n hn), ← lintegral_add_left' (hk m hm)]
+    exact lintegral_mono_ae (hsup m hm n hn)
+  have h := EReal.Tendsto.add tendsto_const_nhds
+    (EReal.tendsto_coe_ennreal.2 (ENNReal.tendsto_div_iSup_of_superadditive h_add)).neg
+    (.inl (EReal.coe_ne_top (∫ x, f x ∂μ))) (.inl (EReal.coe_ne_bot _))
+  rw [hT.iInf_eintegral_div_eq hf hk hgk, sub_eq_add_neg]
+  exact h.congr' ((eventually_ne_atTop 0).mono fun n hn ↦
+    ((hT.eintegral_div_eq hf hk hgk hn).trans (sub_eq_add_neg _ _)).symm)
 
 section SigmaFinite
 

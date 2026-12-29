@@ -63,6 +63,15 @@ observations before the change.
 * `ProbabilityTheory.lintegral_le_seededPollakDelay`,
   `ProbabilityTheory.lintegral_le_seededLordenDelay`: the delays are at least the expected alarm
   time when all the observations have law `Q`.
+* `ProbabilityTheory.seededLordenDelay_le_iff_ae`: the delay of Lorden is at most `c` exactly when
+  the conditional expected delays, given the auxiliary variables and the observations before the
+  change, are almost surely at most `c`, if they are known at the time of the change;
+  `ProbabilityTheory.seededLordenDelay_top_le_iff`: this holds for the auxiliary variables that are
+  known at the start.
+* `ProbabilityTheory.seededPollakDelay_comp_prodMap`,
+  `ProbabilityTheory.seededLordenDelay_top_comp_prodMap`: the delay of Pollak, and that of Lorden
+  for auxiliary variables known at the start, only depend on the law of what the alarm reads of the
+  auxiliary variables.
 * `ProbabilityTheory.seededLordenDelay_comp_snd`: for an alarm that does not read the auxiliary
   variables, the delay of Lorden is `ProbabilityTheory.lordenDelay`.
 
@@ -77,7 +86,8 @@ measures.
 
 The definitions and proofs are adapted from
 `EValuesResearch/ForLMLExplore/EValues/EDetector/Seeded.lean` in `RemyDegenne/evalues_research` at
-commit `6db2ef6`.
+commit `6db2ef6`, and `ProbabilityTheory.seededPollakDelay_comp_prodMap` from a step of a proof of
+`SeedReduction.lean` in the same folder.
 
 ## References
 
@@ -322,6 +332,111 @@ theorem lintegral_le_seededLordenDelay [IsProbabilityMeasure π] [IsProbabilityM
   refine le_iSup₂_of_le P hP (le_iSup_of_le 0 (le_iSup₂_of_le univ .univ ?_))
   simp
 
+/-- **The delay of Lorden as an almost everywhere bound.** For `k` observations before the change,
+the conditional expected delay given the auxiliary variables `u` and the first `k` observations `x`
+is the mean of `(T (u, appendSeq x y) - k)⁺` over an i.i.d. sequence `y` of law `Q`. Suppose that,
+for every `k`, it is a measurable function of what `𝓖 k` reveals of `u` and of `x`. Then the delay
+of Lorden of a measurable time `T` is at most `c` exactly when, for every pre-change law `P ∈ S₁`
+and every `k`, the conditional expected delay is at most `c` for almost all `u` and `x`. -/
+theorem seededLordenDelay_le_iff_ae [IsFiniteMeasure π] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    [IsProbabilityMeasure Q] (hT : Measurable T)
+    (hTk : ∀ k : ℕ, Measurable[(𝓖 k).prod MeasurableSpace.pi] fun p : 𝓢 × (Fin k → 𝓧) ↦
+      ∫⁻ y, (ENat.toENNReal (T (p.1, appendSeq p.2 y)) - k) ∂Measure.infinitePi fun _ : ℕ ↦ Q) :
+    seededLordenDelay T 𝓖 π S₁ Q ≤ c ↔ ∀ P ∈ S₁, ∀ k : ℕ,
+      ∀ᵐ p ∂π.prod (Measure.pi fun _ : Fin k ↦ P),
+        ∫⁻ y, (ENat.toENNReal (T (p.1, appendSeq p.2 y)) - k) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+          c := by
+  rw [seededLordenDelay_le_iff hS₁]
+  refine forall₂_congr fun P hP ↦ forall_congr' fun k ↦ ?_
+  have := hS₁ P hP
+  set g : 𝓢 × (Fin k → 𝓧) → ℝ≥0∞ := fun p ↦
+    ∫⁻ y, (ENat.toENNReal (T (p.1, appendSeq p.2 y)) - k) ∂Measure.infinitePi fun _ : ℕ ↦ Q
+  have hle : (𝓖 k).prod MeasurableSpace.pi ≤
+      m𝓢.prod (MeasurableSpace.pi (X := fun _ : Fin k ↦ 𝓧)) :=
+    MeasurableSpace.prod_mono (𝓖.le k) le_rfl
+  have hmp : MeasurePreserving (Prod.map id (initSeg k)) (π.prod (Measure.infinitePi fun _ : ℕ ↦ P))
+      (π.prod (Measure.pi fun _ : Fin k ↦ P)) :=
+    (MeasurePreserving.id π).prod (measurePreserving_initSeg (fun _ : ℕ ↦ P) k)
+  -- the events of the time `k` are the events `D` of what `𝓖 k` reveals and of `k` observations
+  have hD_iff {D : Set (𝓢 × (Fin k → 𝓧))}
+      (hD : MeasurableSet[(𝓖 k).prod MeasurableSpace.pi] D)
+      (hB : MeasurableSet[𝓖.prod Filtration.piLT k] (Prod.map id (initSeg k) ⁻¹' D)) :
+      ∫⁻ ω in Prod.map id (initSeg k) ⁻¹' D, (ENat.toENNReal (T ω) - k) ∂π.prod (changeLaw P Q k) ≤
+          c * π.prod (changeLaw P Q k) (Prod.map id (initSeg k) ⁻¹' D) ↔
+        ∫⁻ p in D, g p ∂π.prod (Measure.pi fun _ : Fin k ↦ P) ≤
+          ∫⁻ p in D, c ∂π.prod (Measure.pi fun _ : Fin k ↦ P) := by
+    rw [setLIntegral_prod_changeLaw hB (by fun_prop), prod_changeLaw_apply_eq_prod_infinitePi hB,
+      hmp.measure_preimage (hle _ hD).nullMeasurableSet, setLIntegral_const,
+      ← hmp.setLIntegral_comp_preimage (hle _ hD) ((hTk k).mono hle le_rfl)]
+    simp only [Prod.map_fst, Prod.map_snd, id_eq]
+  refine ⟨fun h ↦ ?_, fun h B hB ↦ ?_⟩
+  · -- bounds on the integrals over the events of a σ-algebra give a bound almost everywhere
+    refine ae_of_ae_trim hle
+      (ae_le_of_forall_setLIntegral_le_of_sigmaFinite (hTk k) fun D hD _ ↦ ?_)
+    rw [setLIntegral_trim hle (hTk k) hD, setLIntegral_trim hle measurable_const hD]
+    have hB : MeasurableSet[𝓖.prod Filtration.piLT k] (Prod.map id (initSeg k) ⁻¹' D) := by
+      rw [Filtration.prod_apply, Filtration.prod_piLT_eq_comap]
+      exact ⟨D, hD, rfl⟩
+    exact (hD_iff hD hB).1 (h _ hB)
+  · have hB' := hB
+    rw [Filtration.prod_apply, Filtration.prod_piLT_eq_comap] at hB'
+    obtain ⟨D, hD, rfl⟩ := hB'
+    exact (hD_iff hD hB).2 (lintegral_mono_ae (ae_restrict_of_ae h))
+
+/-- **The delay of Lorden when the auxiliary variables are known at the start.** For a measurable
+time `T` whose auxiliary variables are all revealed at the time `0`, the delay of Lorden is at most
+`c` exactly when, for every pre-change law `P ∈ S₁`, every number `k` of observations before the
+change and almost all auxiliary variables `u` and first `k` observations `x`, the conditional
+expected delay given `u` and `x` is at most `c`. -/
+theorem seededLordenDelay_top_le_iff [IsFiniteMeasure π] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    [IsProbabilityMeasure Q] (hT : Measurable T) :
+    seededLordenDelay T ⊤ π S₁ Q ≤ c ↔ ∀ P ∈ S₁, ∀ k : ℕ,
+      ∀ᵐ p ∂π.prod (Measure.pi fun _ : Fin k ↦ P),
+        ∫⁻ y, (ENat.toENNReal (T (p.1, appendSeq p.2 y)) - k) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+          c :=
+  seededLordenDelay_le_iff_ae hS₁ hT fun k ↦ by
+    rw [Filtration.top_apply]
+    fun_prop
+
+section Map
+
+variable {𝓢' : Type*} {m𝓢' : MeasurableSpace 𝓢'} {q : 𝓢 → 𝓢'} {T : 𝓢' × (ℕ → 𝓧) → WithTop ℕ}
+
+/-- **The delay of Pollak depends only on the law of what the alarm reads.** If a measurable time
+`T` reads the image `q u` of the auxiliary variables `u` by a measurable map `q`, its delay of
+Pollak is that for auxiliary variables of the law of `q u`. -/
+theorem seededPollakDelay_comp_prodMap [SFinite π] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    [IsProbabilityMeasure Q] (hT : Measurable T) (hq : Measurable q) :
+    seededPollakDelay (T ∘ Prod.map q id) π S₁ Q = seededPollakDelay T (π.map q) S₁ Q := by
+  simp only [seededPollakDelay_def]
+  refine iSup_congr fun P ↦ iSup_congr fun hP ↦ iSup_congr fun k ↦ ?_
+  have := hS₁ P hP
+  have h := (hq.measurePreserving π).prod (.id (changeLaw P Q k))
+  rw [← h.map_eq, cond_map (by fun_prop) (measurableSet_lt measurable_const hT),
+    lintegral_map (by fun_prop) (by fun_prop)]
+  simp only [Function.comp_apply, preimage_ofPred_eq]
+
+/-- **The delay of Lorden depends only on the law of what the alarm reads**, for auxiliary variables
+that are known at the start: if a measurable time `T` reads the image `q u` of the auxiliary
+variables `u` by a measurable map `q`, its delay of Lorden is that for auxiliary variables of the
+law of `q u`. -/
+theorem seededLordenDelay_top_comp_prodMap [IsFiniteMeasure π]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) [IsProbabilityMeasure Q] (hT : Measurable T)
+    (hq : Measurable q) :
+    seededLordenDelay (T ∘ Prod.map q id) ⊤ π S₁ Q = seededLordenDelay T ⊤ (π.map q) S₁ Q := by
+  refine eq_of_forall_ge_iff fun c ↦ ?_
+  rw [seededLordenDelay_top_le_iff hS₁ hT, seededLordenDelay_top_le_iff hS₁ (by fun_prop)]
+  refine forall₂_congr fun P hP ↦ forall_congr' fun k ↦ ?_
+  have := hS₁ P hP
+  have hg : Measurable fun p : 𝓢' × (Fin k → 𝓧) ↦
+      ∫⁻ y, (ENat.toENNReal (T (p.1, appendSeq p.2 y)) - k) ∂Measure.infinitePi fun _ : ℕ ↦ Q := by
+    fun_prop
+  have h := (hq.measurePreserving π).prod (.id (Measure.pi fun _ : Fin k ↦ P))
+  rw [← h.map_eq, ae_map_iff (by fun_prop) (measurableSet_le hg measurable_const)]
+  simp only [Function.comp_apply, Prod.map_apply, Prod.map_fst, Prod.map_snd, id_eq]
+
+end Map
+
 /-- **Without auxiliary variables, the delay of Lorden is the robust Lorden delay.** For a time `A`
 of the observations only, the supremum over the events of the time `k` is the essential supremum of
 the conditional expected delay given the first `k` observations, whatever the auxiliary variables
@@ -330,36 +445,19 @@ theorem seededLordenDelay_comp_snd {A : (ℕ → 𝓧) → WithTop ℕ} (hA : Me
     (𝓖 : Filtration ℕ m𝓢) (π : Measure 𝓢) [IsProbabilityMeasure π]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) [IsProbabilityMeasure Q] :
     seededLordenDelay (fun ω : 𝓢 × (ℕ → 𝓧) ↦ A ω.2) 𝓖 π S₁ Q = lordenDelay A S₁ Q := by
+  have hg (k : ℕ) : Measurable fun x : Fin k → 𝓧 ↦
+      ∫⁻ y, (ENat.toENNReal (A (appendSeq x y)) - k) ∂Measure.infinitePi fun _ : ℕ ↦ Q := by
+    fun_prop
   refine eq_of_forall_ge_iff fun c ↦ ?_
-  rw [seededLordenDelay_le_iff hS₁, lordenDelay_le_iff]
+  rw [seededLordenDelay_le_iff_ae (T := fun ω ↦ A ω.2) hS₁ (hA.comp measurable_snd)
+    fun k ↦ (hg k).comp measurable_snd, lordenDelay_le_iff]
   refine forall₂_congr fun P hP ↦ forall_congr' fun k ↦ ?_
   have := hS₁ P hP
-  have hAm : Measurable fun x ↦ ENat.toENNReal (A x) - k := by fun_prop
-  -- the conditional expected delay `g x` given the first `k` observations `x`
-  set g : (Fin k → 𝓧) → ℝ≥0∞ := fun x ↦
-    ∫⁻ y, (ENat.toENNReal (A (appendSeq x y)) - k) ∂Measure.infinitePi fun _ : ℕ ↦ Q
-  have hg : Measurable g := (hAm.comp (measurable_appendSeq k)).lintegral_prod_right'
-  have hmp : MeasurePreserving (fun ω : 𝓢 × (ℕ → 𝓧) ↦ initSeg k ω.2)
-      (π.prod (Measure.infinitePi fun _ : ℕ ↦ P)) (Measure.pi fun _ : Fin k ↦ P) :=
-    (measurePreserving_initSeg (fun _ : ℕ ↦ P) k).comp measurePreserving_snd
-  have hB_iff {B : Set (𝓢 × (ℕ → 𝓧))} (hB : MeasurableSet[𝓖.prod Filtration.piLT k] B) :
-      ∫⁻ ω in B, (ENat.toENNReal (A ω.2) - k) ∂π.prod (changeLaw P Q k) ≤
-          c * π.prod (changeLaw P Q k) B ↔
-        ∫⁻ ω in B, g (initSeg k ω.2) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ P) ≤
-          c * π.prod (Measure.infinitePi fun _ : ℕ ↦ P) B := by
-    rw [setLIntegral_prod_changeLaw (f := fun ω ↦ ENat.toENNReal (A ω.2) - k) hB
-      (hAm.comp measurable_snd), prod_changeLaw_apply_eq_prod_infinitePi hB]
-  refine ⟨fun h ↦ ?_, fun h B hB ↦ ?_⟩
-  · refine essSup_le_of_ae_le _ (ae_le_of_forall_setLIntegral_le_of_sigmaFinite hg fun D hD _ ↦ ?_)
-    -- the event that the first `k` observations are in `D`
-    have hB : MeasurableSet[𝓖.prod Filtration.piLT k]
-        ((fun ω : 𝓢 × (ℕ → 𝓧) ↦ initSeg k ω.2) ⁻¹' D) :=
-      𝓖.measurable_prod_snd Filtration.piLT k (Filtration.measurable_piLT_initSeg le_rfl hD)
-    have h1 := (hB_iff hB).1 (h _ hB)
-    rwa [hmp.setLIntegral_comp_preimage hD hg, hmp.measure_preimage hD.nullMeasurableSet,
-      ← setLIntegral_const] at h1
-  · rw [hB_iff hB, ← setLIntegral_const]
-    refine lintegral_mono_ae (ae_restrict_of_ae ?_)
-    exact (hmp.quasiMeasurePreserving.ae (ENNReal.ae_le_essSup g)).mono fun ω hω ↦ hω.trans h
+  -- the conditional expected delay does not depend on the auxiliary variables
+  have h := ae_map_iff (μ := π.prod (Measure.pi fun _ : Fin k ↦ P)) measurable_snd.aemeasurable
+    (measurableSet_le (hg k) (measurable_const (a := c)))
+  rw [measurePreserving_snd.map_eq] at h
+  exact h.symm.trans ⟨essSup_le_of_ae_le c, fun hc ↦
+    (ENNReal.ae_le_essSup _).mono fun x hx ↦ hx.trans hc⟩
 
 end ProbabilityTheory

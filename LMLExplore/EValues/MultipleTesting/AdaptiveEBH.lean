@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.MultipleTesting.EBH
+public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.Probability.Independence.InverseSum

@@ -61,6 +61,7 @@ family of bandits with arms `ν μ c = 𝒩(μ c, v c)`.
   `LMLExplore.Identification.analyticAt_gaussianBaiValue`,
   `LMLExplore.Identification.analyticAt_gaussianBaiAlloc`: the root, the value and the allocation
   are analytic at every `μ` with `μ b ≠ μ a` for all `b ≠ a`.
+* `LMLExplore.Identification.hasFDerivAt_gaussianBaiRoot`: the derivative of the root at such a `μ`.
 * `LMLExplore.Identification.hasFDerivAt_gaussianBaiValue`: the derivative of the value at such a
   `μ`, in the direction `x`, is `∑_{b ≠ a} (w*_b² / v b) (μ a - μ b) (x a - x b)`.
 * `LMLExplore.Identification.exists_lipschitzOnWith_of_mem_optAlloc_baiTask_gaussianReal`,
@@ -83,7 +84,8 @@ under this hypothesis.
 
 Adapted from `EValuesResearch/Results/SecondOrderIdentification/FirstOrder.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the arms have variance one and the
-optimality is proved without the characterization.
+optimality is proved without the characterization. The derivative of the root is adapted from
+`AltChart.lean` in the same directory, where it is computed in one direction.
 
 ## References
 
@@ -161,16 +163,22 @@ theorem IsGaussianBaiRoot.sqrt_add_sqrt_mul_le (h : IsGaussianBaiRoot v μ a r) 
     div_le_iff₀ hlt] at h_sqrt
   linarith
 
+/-- If `v a ≠ 0` and `v a ≤ v b` for an arm `b ≠ a`, then a root `r` of the scalar equation is at
+most `e_b / 2`, with `e_b = (μ a - μ b)² / 2`. -/
+theorem IsGaussianBaiRoot.le_div_two (h : IsGaussianBaiRoot v μ a r) (hva : v a ≠ 0)
+    (hb : b ≠ a) (hvb : v a ≤ v b) : r ≤ (μ a - μ b) ^ 2 / 2 / 2 := by
+  have h_pos : 0 < √(v a) := Real.sqrt_pos.2 (NNReal.coe_pos.2 (pos_iff_ne_zero.2 hva))
+  have h_sqrt : √(v a) ≤ √(v b) := Real.sqrt_le_sqrt hvb
+  refine le_of_mul_le_mul_left ?_ h_pos
+  linarith [h.sqrt_add_sqrt_mul_le hb, mul_le_mul_of_nonneg_right h_sqrt h.pos.le]
+
 /-- For arms of variance one, `r` is a root of the scalar equation if and only if `0 < r ≤ e_b / 2`
 for all `b ≠ a`, with `e_b = (μ a - μ b)² / 2`, and `∑_{b ≠ a} (r / (e_b - r))² = 1`. -/
 theorem isGaussianBaiRoot_one_iff :
     IsGaussianBaiRoot 1 μ a r ↔ 0 < r ∧ (∀ b ≠ a, r ≤ (μ a - μ b) ^ 2 / 2 / 2) ∧
-      ∑ b ∈ Finset.univ.erase a, (r / ((μ a - μ b) ^ 2 / 2 - r)) ^ 2 = 1 := by
-  refine ⟨fun h ↦ ⟨h.pos, fun b hb ↦ ?_, by simpa using h.sum_eq⟩, fun ⟨h0, hle, h_sum⟩ ↦
-    ⟨h0, fun b hb ↦ by linarith [hle b hb], by simpa using h_sum⟩⟩
-  have := h.sqrt_add_sqrt_mul_le hb
-  simp only [Pi.one_apply, NNReal.coe_one, Real.sqrt_one] at this
-  linarith
+      ∑ b ∈ Finset.univ.erase a, (r / ((μ a - μ b) ^ 2 / 2 - r)) ^ 2 = 1 :=
+  ⟨fun h ↦ ⟨h.pos, fun b hb ↦ h.le_div_two one_ne_zero hb le_rfl, by simpa using h.sum_eq⟩,
+    fun ⟨h0, hle, h_sum⟩ ↦ ⟨h0, fun b hb ↦ by linarith [hle b hb], by simpa using h_sum⟩⟩
 
 /-- For `c ≠ 0`, the variances `c v` and `v` have the same scalar equation. -/
 @[simp]
@@ -452,6 +460,70 @@ theorem analyticAt_gaussianBaiRoot (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, �
   filter_upwards [hg0, h_pos, h_lt] with μ' h0 h1 h2
   exact (IsGaussianBaiRoot.mk h1 h2 (sub_eq_zero.1 h0)).eq_gaussianBaiRoot (hv a)
 
+omit [Fintype α] [DecidableEq α] [Nontrivial α] in
+/-- The derivative at `t = 0` of `(μ' a - μ' b)² / 2`, for `μ' = μ + t x`, is
+`(μ a - μ b) (x a - x b)`. -/
+private lemma hasDerivAt_sq_sub_div_two (μ x : α → ℝ) (a b : α) :
+    HasDerivAt (fun t : ℝ ↦ ((μ + t • x) a - (μ + t • x) b) ^ 2 / 2)
+      ((μ a - μ b) * (x a - x b)) 0 := by
+  have h_apply (c : α) : HasDerivAt (fun t : ℝ ↦ (μ + t • x) c) (x c) 0 := by
+    simpa using ((hasDerivAt_id' (0 : ℝ)).mul_const (x c)).const_add (μ c)
+  refine ((((h_apply a).fun_sub (h_apply b)).fun_pow 2).div_const 2).congr_deriv ?_
+  simp only [zero_smul, add_zero]
+  ring
+
+/-- **The derivative of the root.** With at least two arms and variances `v c ≠ 0`, at every `μ`
+with `μ b ≠ μ a` for all `b ≠ a`, the derivative of the root `r` of the scalar equation in the
+direction `x` is `r (∑_{b ≠ a} q_b (μ a - μ b) (x a - x b)) / ∑_{b ≠ a} q_b e_b`, with
+`e_b = (μ a - μ b)² / 2` and `q_b = v b / (e_b - r)³`. -/
+theorem hasFDerivAt_gaussianBaiRoot (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ b ≠ μ a) :
+    HasFDerivAt (fun μ ↦ gaussianBaiRoot v μ a)
+      ((gaussianBaiRoot v μ a / ∑ b ∈ Finset.univ.erase a,
+          v b / ((μ a - μ b) ^ 2 / 2 - gaussianBaiRoot v μ a) ^ 3 * ((μ a - μ b) ^ 2 / 2)) •
+        ∑ b ∈ Finset.univ.erase a,
+          (v b / ((μ a - μ b) ^ 2 / 2 - gaussianBaiRoot v μ a) ^ 3 * (μ a - μ b)) •
+            (.proj a - .proj b : (α → ℝ) →L[ℝ] ℝ)) μ := by
+  have h := isGaussianBaiRoot_gaussianBaiRoot hv hμ
+  have hr := (analyticAt_gaussianBaiRoot hv hμ).differentiableAt.hasFDerivAt
+  refine hr.congr_fderiv (ContinuousLinearMap.ext fun x ↦ ?_)
+  have h_root := hr.hasLineDerivAt x
+  have h_sub (b : α) (hb : b ∈ Finset.univ.erase a) :=
+    sub_pos.2 (h.lt b (Finset.ne_of_mem_erase hb))
+  set r := gaussianBaiRoot v μ a with hr_def
+  set ρ := fderiv ℝ (fun μ ↦ gaussianBaiRoot v μ a) μ x
+  -- The left-hand side of the scalar equation is constant along `t ↦ μ + t • x`, near `0`.
+  have h_sum := HasDerivAt.fun_sum fun b (hb : b ∈ Finset.univ.erase a) ↦
+    ((h_root.fun_div ((hasDerivAt_sq_sub_div_two μ x a b).fun_sub h_root)
+      (by simpa using (h_sub b hb).ne')).fun_pow 2).const_mul (v b : ℝ)
+  have h_ne : ∀ᶠ t in 𝓝 (0 : ℝ), ∀ b ≠ a, (μ + t • x) b ≠ (μ + t • x) a :=
+    eventually_all.2 fun b ↦ eventually_imp_distrib_left.2 fun hb ↦
+      (ContinuousAt.ne_iff_eventually_ne (by fun_prop) (by fun_prop)).1 (by simpa using hμ b hb)
+  have h_zero := (h_sum.congr_of_eventuallyEq (h_ne.mono fun t ht ↦
+    (isGaussianBaiRoot_gaussianBaiRoot hv ht).sum_eq.symm)).unique (hasDerivAt_const _ _)
+  -- So the derivative of the left-hand side is zero: this is a linear equation for `ρ`.
+  have h_term (b : α) (hb : b ∈ Finset.univ.erase a) :
+      v b * (2 * (r / ((μ a - μ b) ^ 2 / 2 - r)) *
+        ((ρ * ((μ a - μ b) ^ 2 / 2 - r) - r * ((μ a - μ b) * (x a - x b) - ρ)) /
+          ((μ a - μ b) ^ 2 / 2 - r) ^ 2)) =
+      2 * r * (v b / ((μ a - μ b) ^ 2 / 2 - r) ^ 3 * ((μ a - μ b) ^ 2 / 2) * ρ -
+        r * (v b / ((μ a - μ b) ^ 2 / 2 - r) ^ 3 * (μ a - μ b) * (x a - x b))) := by
+    obtain ⟨s, hs⟩ : ∃ s, s = (μ a - μ b) ^ 2 / 2 - r := ⟨_, rfl⟩
+    have hs0 : s ≠ 0 := hs.trans_ne (h_sub b hb).ne'
+    rw [← hs, show (μ a - μ b) ^ 2 / 2 = r + s by rw [hs]; ring]
+    field_simp
+    ring
+  have h_pos : 0 < ∑ b ∈ Finset.univ.erase a,
+      v b / ((μ a - μ b) ^ 2 / 2 - r) ^ 3 * ((μ a - μ b) ^ 2 / 2) :=
+    Finset.sum_pos (fun b hb ↦ mul_pos
+      (div_pos (NNReal.coe_pos.2 (pos_iff_ne_zero.2 (hv b))) (pow_pos (h_sub b hb) 3))
+      (h.pos.trans (h.lt b (Finset.ne_of_mem_erase hb)))) Finset.univ_nontrivial.erase_nonempty
+  simp only [zero_smul, add_zero, ← hr_def, Nat.cast_ofNat, Nat.add_one_sub_one, pow_one] at h_zero
+  rw [Finset.sum_congr rfl h_term, ← Finset.mul_sum, Finset.sum_sub_distrib, ← Finset.sum_mul,
+    ← Finset.mul_sum] at h_zero
+  simp only [smul_apply, sum_apply, sub_apply, ContinuousLinearMap.proj_apply, smul_eq_mul]
+  rw [div_mul_eq_mul_div, eq_div_iff h_pos.ne']
+  linarith [(mul_eq_zero.1 h_zero).resolve_left (mul_pos two_pos h.pos).ne']
+
 /-- **Analyticity of the value.** With at least two arms and variances `v c ≠ 0`, the value
 `gaussianBaiValue v μ a` is an analytic function of the vector of means at every `μ` with
 `μ b ≠ μ a` for all `b ≠ a`. -/
@@ -496,16 +568,10 @@ theorem hasFDerivAt_gaussianBaiValue (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a,
   -- Compare the derivatives at `0` of `t ↦ gaussianBaiValue v (μ + t • x) a`.
   have h_root := (analyticAt_gaussianBaiRoot hv hμ).differentiableAt.hasFDerivAt.hasLineDerivAt x
   set ρ := fderiv ℝ (fun μ ↦ gaussianBaiRoot v μ a) μ x
-  have h_apply (c : α) : HasDerivAt (fun t : ℝ ↦ (μ + t • x) c) (x c) 0 := by
-    simpa using ((hasDerivAt_id' (0 : ℝ)).mul_const (x c)).const_add (μ c)
-  have h_sq (b : α) : HasDerivAt (fun t : ℝ ↦ ((μ + t • x) a - (μ + t • x) b) ^ 2 / 2)
-      ((μ a - μ b) * (x a - x b)) 0 := by
-    refine ((((h_apply a).fun_sub (h_apply b)).fun_pow 2).div_const 2).congr_deriv ?_
-    simp only [zero_smul, add_zero]
-    ring
   have h_sum := ((hasDerivAt_const (0 : ℝ) (v a : ℝ)).fun_div h_root
     (by simpa using h.pos.ne')).fun_add (HasDerivAt.fun_sum fun b (hb : b ∈ Finset.univ.erase a) ↦
-      (hasDerivAt_const (0 : ℝ) (v b : ℝ)).fun_div ((h_sq b).fun_sub h_root)
+      (hasDerivAt_const (0 : ℝ) (v b : ℝ)).fun_div
+        ((hasDerivAt_sq_sub_div_two μ x a b).fun_sub h_root)
         (by simpa using (sub_pos.2 (h.lt b (Finset.ne_of_mem_erase hb))).ne'))
   refine (hD.hasLineDerivAt x).unique ((h_sum.fun_inv ?_).congr_deriv ?_)
   · simpa using (inv_gaussianBaiValue_pos hv hμ).ne'

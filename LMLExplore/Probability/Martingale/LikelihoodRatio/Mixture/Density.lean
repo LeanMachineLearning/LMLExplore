@@ -37,6 +37,9 @@ likelihood of one parameter.
 
 * `ProbabilityTheory.mixtureLikelihoodRatio_eq_lintegral`: where the likelihood of `θ₀` does not
   vanish, the ratio is the mixture of the likelihood ratios `∏ i, f θ (y i) / f θ₀ (y i)`.
+* `ProbabilityTheory.mixtureLikelihoodRatio_map`: the ratio does not change under a measurable
+  embedding of the parameters and a map of the observations that multiply the densities at the
+  points of the sample by a factor in `(0, ∞)` that does not depend on the parameter.
 * `ProbabilityTheory.logConcave_inv_mixtureLikelihoodRatio`: if the densities at the points of the
   sample are finite and log-concave functions of the parameter, then the inverse of the ratio is a
   log-concave function of `θ₀`.
@@ -95,6 +98,22 @@ theorem mixtureLikelihoodRatio_eq_lintegral (π : Measure Θ) {y : ι → 𝓨}
   rw [mixtureLikelihoodRatio_def,
     ← lintegral_div_const _ (Finset.prod_ne_zero_iff.2 fun i _ ↦ hy i)]
   exact lintegral_congr fun θ ↦ (ENNReal.prod_div_distrib_of_ne_zero fun i _ ↦ hy i).symm
+
+/-- **Equivariance of the mixture likelihood ratio.** Let `e` be a measurable embedding of the
+parameters and `g` a map of the observations such that `f' (e θ) (g z) = J z * f θ z` at the points
+`z` of the sample `y`, for a factor `J` that is neither `0` nor `∞` at these points. The mixture
+likelihood ratio of the sample `g ∘ y` against `e θ₀`, for the densities `f'` and the image by `e`
+of the prior, is the mixture likelihood ratio of `y` against `θ₀`. -/
+theorem mixtureLikelihoodRatio_map {Θ' 𝓨' : Type*} {mΘ' : MeasurableSpace Θ'}
+    {f' : Θ' → 𝓨' → ℝ≥0∞} {e : Θ → Θ'} {g : 𝓨 → 𝓨'} {J : 𝓨 → ℝ≥0∞} (he : MeasurableEmbedding e)
+    {y : ι → 𝓨} (hJ0 : ∀ i, J (y i) ≠ 0) (hJ : ∀ i, J (y i) ≠ ∞)
+    (hf : ∀ θ i, f' (e θ) (g (y i)) = J (y i) * f θ (y i)) (π : Measure Θ) (θ₀ : Θ) :
+    mixtureLikelihoodRatio f' (π.map e) (fun i ↦ g (y i)) (e θ₀) =
+      mixtureLikelihoodRatio f π y θ₀ := by
+  have h0 : ∏ i, J (y i) ≠ 0 := Finset.prod_ne_zero_iff.2 fun i _ ↦ hJ0 i
+  have h1 : ∏ i, J (y i) ≠ ∞ := ENNReal.prod_ne_top fun i _ ↦ hJ i
+  simp only [mixtureLikelihoodRatio_def, he.lintegral_map, hf, Finset.prod_mul_distrib,
+    lintegral_const_mul' _ _ h1, ENNReal.mul_div_mul_left _ _ h0 h1]
 
 /-- For densities that are jointly measurable in the parameter and the observation and an s-finite
 prior, the mixture likelihood ratio is a measurable function of the sample. -/

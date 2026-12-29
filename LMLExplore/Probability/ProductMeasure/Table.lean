@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Probability.ProductMeasure
 public import Mathlib.Probability.Moments.Variance
+import LeanMachineLearning.ForMathlib.Probability.HasLaw
 import LMLExplore.Probability.Moments.Variance
 import Mathlib.Probability.Independence.Integration
 
@@ -55,6 +56,8 @@ Chebyshev's inequality (`ProbabilityTheory.measureReal_not_restartShape_snd_le`)
 
 ## Main statements
 
+* `ProbabilityTheory.hasLaw_row_arrayLaw`: under `arrayLaw ρ ν`, the observations of the source `a`
+  are i.i.d. with law `ν a`.
 * `ProbabilityTheory.lintegral_mul_comp_shiftArray`: under `arrayLaw ρ ν`, a function of the
   entries below a shape `s` is independent of the entries after `s`, which have the law
   `arrayLaw ρ ν`.
@@ -292,6 +295,21 @@ instance (ρ : Measure 𝓤) [IsProbabilityMeasure ρ] (ν : α → Measure 𝓧
     [∀ a, IsProbabilityMeasure (ν a)] : IsProbabilityMeasure (arrayLaw ρ ν) := by
   rw [arrayLaw_def]
   infer_instance
+
+/-- **The law of a row.** Under `arrayLaw ρ ν`, the observations `ω.2 i a` of the source `a` are
+i.i.d. with law `ν a`. -/
+lemma hasLaw_row_arrayLaw (ρ : Measure 𝓤) [IsProbabilityMeasure ρ] (ν : α → Measure 𝓧)
+    [∀ a, IsProbabilityMeasure (ν a)] (a : α) :
+    HasLaw (fun ω : (ℕ → 𝓤) × (ℕ → α → 𝓧) ↦ fun i ↦ ω.2 i a)
+      (Measure.infinitePi fun _ : ℕ ↦ ν a) (arrayLaw ρ ν) := by
+  have h : HasLaw (fun x : ℕ → α → 𝓧 ↦ fun i ↦ x i a) (Measure.infinitePi fun _ : ℕ ↦ ν a)
+      (Measure.infinitePi fun _ : ℕ ↦ Measure.infinitePi ν) := by
+    refine ⟨(measurable_pi_iff.2 fun i ↦
+      (measurable_pi_apply a).comp (measurable_pi_apply i)).aemeasurable, ?_⟩
+    rw [Measure.infinitePi_map_pi _ fun _ ↦ measurable_pi_apply a]
+    simp only [Measure.infinitePi_map_eval]
+  rw [arrayLaw_def]
+  exact h.comp (hasLaw_snd_prod _ _)
 
 /-- The seeds and the table after a shape `s`: the seeds after the first `s.1` ones and, for each
 source `a`, the observations after the first `s.2 a` ones. -/
