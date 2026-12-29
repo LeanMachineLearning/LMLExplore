@@ -61,6 +61,8 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
   `μ.rnDeriv ξ / ν.rnDeriv ξ`.
 * `MeasureTheory.Measure.rnDeriv_div_ae_le_rnDeriv`: for the same measures and
   `ν.rnDeriv ξ ≤ f` `ξ`-a.e., `μ.rnDeriv ξ / f` is `ν`-a.e. at most `μ.rnDeriv ν`.
+* `MeasureTheory.Measure.restrict_setOf_rnDeriv_le_le_smul`: for `μ ≪ ν` with a Lebesgue
+  decomposition, the restriction of `μ` to `{x | μ.rnDeriv ν x ≤ c}` is at most `c • ν`.
 * `MeasureTheory.Measure.rnDeriv_le_of_le_withDensity`: for a σ-finite `ν` and
   `μ ≤ ν.withDensity f`, `μ.rnDeriv ν` is `ν`-a.e. at most `f`.
 * `MeasureTheory.Measure.le_rnDeriv_of_withDensity_le`: for a σ-finite `ν` and a `ν`-a.e.
@@ -243,6 +245,23 @@ theorem rnDeriv_add_right_of_mutuallySingular_left {ν' : Measure α} [SFinite �
   rw [hμ] at h
   filter_upwards [(hμν.add_right ν').ae_le h, hμs] with x hx hxs
   rw [hx, Set.indicator_of_mem hxs]
+
+/-- **Change of measure where the density is bounded.** If `μ ≪ ν` and `μ` has a Lebesgue
+decomposition with respect to `ν` (always, for an s-finite `μ` and a σ-finite `ν`), the restriction
+of `μ` to the set where its density with respect to `ν` is at most `c` is at most `c • ν`. -/
+theorem restrict_setOf_rnDeriv_le_le_smul [μ.HaveLebesgueDecomposition ν] (hμν : μ ≪ ν)
+    (c : ℝ≥0∞) : μ.restrict {x | μ.rnDeriv ν x ≤ c} ≤ c • ν := by
+  have hs : MeasurableSet {x | μ.rnDeriv ν x ≤ c} :=
+    measurableSet_le (measurable_rnDeriv μ ν) measurable_const
+  calc μ.restrict {x | μ.rnDeriv ν x ≤ c}
+  _ = (ν.restrict {x | μ.rnDeriv ν x ≤ c}).withDensity (μ.rnDeriv ν) := by
+    rw [← restrict_withDensity hs, withDensity_rnDeriv_eq μ ν hμν]
+  _ ≤ (ν.restrict {x | μ.rnDeriv ν x ≤ c}).withDensity fun _ ↦ c :=
+    withDensity_mono (ae_restrict_of_forall_mem hs fun _ hx ↦ hx)
+  _ ≤ c • ν := by
+    rw [withDensity_const]
+    gcongr
+    exact restrict_le_self
 
 /-- A measure below `ν.withDensity f` has a Radon–Nikodym derivative with respect to `ν` that is
 `ν`-almost everywhere at most `f`. Mathlib's `MeasureTheory.Measure.rnDeriv_le_one_of_le` is the
