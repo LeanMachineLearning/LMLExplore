@@ -151,19 +151,13 @@ theorem maxEPower_smoothedNull_le_add (Q : Measure Ω) [IsProbabilityMeasure Q] 
   have h1 : 1 - t ≠ 0 := (tsub_pos_of_lt ht).ne'
   have h2 : 1 - t ≠ ∞ := by finiteness
   refine maxEPower_le_iff.2 fun E hE ↦ ?_
-  have hE' : IsEVar (fun ω ↦ (1 - t) * E ω) S := by
-    refine ⟨hE.measurable.const_mul _, fun P hP ↦ ?_⟩
-    have h := hE.lintegral_le_one (smul_add_smul_mem_smoothedNull (t := t) (Q := Q) hP)
-    rw [lintegral_add_measure, lintegral_smul_measure, smul_eq_mul] at h
-    rw [lintegral_const_mul _ hE.measurable]
-    exact le_self_add.trans h
-  calc ∫ᵉ ω, ENNReal.log (E ω) ∂Q
-      = ∫ᵉ ω, ENNReal.log ((1 - t)⁻¹ * ((1 - t) * E ω)) ∂Q := by
-        simp_rw [← mul_assoc, ENNReal.inv_mul_cancel h1 h2, one_mul]
-    _ = ∫ᵉ ω, ENNReal.log ((1 - t) * E ω) ∂Q + ENNReal.log (1 - t)⁻¹ :=
-        eintegral_log_const_mul (ENNReal.inv_ne_zero.2 h2) (ENNReal.inv_ne_top.2 h1)
-          hE'.measurable.aemeasurable
-    _ ≤ _ := by gcongr; exact hE'.eintegral_log_le_maxEPower Q
+  rw [add_comm]
+  refine eintegral_log_le_log_add_maxEPower hE.measurable (ENNReal.inv_ne_zero.2 h2)
+    (ENNReal.inv_ne_top.2 h1) fun P hP ↦ ?_
+  have h := hE.lintegral_le_one (smul_add_smul_mem_smoothedNull (t := t) (Q := Q) hP)
+  rw [lintegral_add_measure, lintegral_smul_measure, smul_eq_mul] at h
+  rw [ENNReal.le_inv_iff_mul_le, mul_comm]
+  exact le_self_add.trans h
 
 end Basic
 

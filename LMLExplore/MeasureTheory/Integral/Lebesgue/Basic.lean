@@ -8,7 +8,7 @@ module
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
 
 /-!
-# Lebesgue integrals of products, of positive functions and of functions of an indicator
+# Lebesgue integrals of products, positive functions, functions of an indicator, bounded functions
 
 A function `f : α → ℝ≥0∞` with `∫⁻ f ∂μ = 0` vanishes almost everywhere, so the integral of
 `f * g` vanishes for every `g`, with no measurability of `g`. This is the degenerate case of
@@ -19,6 +19,9 @@ A function `g` of the indicator `s.indicator (fun _ ↦ c)` of a measurable set 
 `g c` on `s` and `g 0` outside `s`, so that its integral is `g c * μ s + g 0 * μ sᶜ`, for example
 for the exponential of a multiple of an indicator.
 
+A function `f ≤ b` with `f ≤ a` on a set `s` has integral at most `a * μ s + b * μ sᶜ`. Under a
+measure of mass at most `1`, this is at most `a + (1 - c) * b` if `s` has measure at least `c`.
+
 ## Main statements
 
 * `MeasureTheory.lintegral_mul_eq_zero_of_lintegral_eq_zero`: if `∫⁻ f ∂μ = 0`, then
@@ -27,6 +30,8 @@ for the exponential of a multiple of an indicator.
   `∫⁻ f ∂μ ≠ 0`.
 * `MeasureTheory.lintegral_comp_indicator_const`: for a measurable set `s`,
   `∫⁻ g (s.indicator (fun _ ↦ c)) ∂μ = g c * μ s + g 0 * μ sᶜ`.
+* `MeasureTheory.lintegral_le_add_one_sub_mul`: for `μ` of mass at most `1` and a measurable set `s`
+  with `c ≤ μ s`, if `f ≤ b`, and `f ≤ a` on `s`, then `∫⁻ f ∂μ ≤ a + (1 - c) * b`.
 
 ## Implementation notes
 
@@ -68,5 +73,23 @@ theorem lintegral_comp_indicator_const {β : Type*} [Zero β] (g : β → ℝ≥
   rw [← lintegral_add_compl _ hs, ← setLIntegral_const, ← setLIntegral_const]
   rw [setLIntegral_congr_fun hs fun a ha ↦ by rw [Set.indicator_of_mem ha],
     setLIntegral_congr_fun hs.compl fun a ha ↦ by rw [Set.indicator_of_notMem ha]]
+
+/-- Under a measure of mass at most `1`, a function at most `b`, and at most `a` on a measurable set
+`s` of measure at least `c`, has integral at most `a + (1 - c) * b`. The function need not be
+measurable. -/
+theorem lintegral_le_add_one_sub_mul (hμ : μ Set.univ ≤ 1) {s : Set α} (hs : MeasurableSet s)
+    {a b c : ℝ≥0∞} (ha : ∀ x ∈ s, f x ≤ a) (hb : ∀ x, f x ≤ b) (hc : c ≤ μ s) :
+    ∫⁻ x, f x ∂μ ≤ a + (1 - c) * b := by
+  have hs1 : μ s ≤ 1 := (measure_mono (Set.subset_univ s)).trans hμ
+  have hsc : μ sᶜ ≤ 1 - c :=
+    ENNReal.le_sub_of_add_le_left ((hc.trans hs1).trans_lt ENNReal.one_lt_top).ne
+      ((add_le_add_left hc _).trans ((measure_add_measure_compl hs).trans_le hμ))
+  calc ∫⁻ x, f x ∂μ
+  _ = ∫⁻ x in s, f x ∂μ + ∫⁻ x in sᶜ, f x ∂μ := (lintegral_add_compl f hs).symm
+  _ ≤ ∫⁻ _ in s, a ∂μ + ∫⁻ _ in sᶜ, b ∂μ :=
+    add_le_add (setLIntegral_mono' hs ha) (lintegral_mono hb)
+  _ = a * μ s + μ sᶜ * b := by rw [setLIntegral_const, setLIntegral_const, mul_comm b]
+  _ ≤ a * 1 + (1 - c) * b := by gcongr
+  _ = a + (1 - c) * b := by rw [mul_one]
 
 end MeasureTheory

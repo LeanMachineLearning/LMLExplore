@@ -115,25 +115,21 @@ theorem seqLogGrowth_le_log_add_lintegral {ι : Type*} [Preorder ι] {ℱ : Filt
     simp only [h0, ENNReal.inv_zero, ENNReal.log_top] at hω
     exact hω'.ne (EReal.coe_ennreal_eq_top_iff.1 hω.symm)
   have hc : Measurable c := measurable_const.min hr.measurable_mk
-  -- `E / C` is an e-variable for the measure of density `c` with respect to `Q`
-  have hEC : IsEVar (fun ω ↦ C⁻¹ * E ω) {Q.withDensity c} := by
-    refine ⟨hE.measurable.const_mul _, fun P hP ↦ ?_⟩
-    rw [Set.mem_singleton_iff.1 hP, lintegral_const_mul _ hE.measurable,
-      lintegral_withDensity_eq_lintegral_mul _ hc hE.measurable]
-    refine (mul_le_mul_right ?_ _).trans_eq (ENNReal.inv_mul_cancel hC hC_top)
+  -- the mean of `E` for the measure of density `c` with respect to `Q`
+  have hEC : ∀ P ∈ ({Q.withDensity c} : Set (Measure Ω)), ∫⁻ ω, E ω ∂P ≤ C := by
+    rintro _ rfl
+    rw [lintegral_withDensity_eq_lintegral_mul _ hc hE.measurable]
     refine (lintegral_mono_ae ?_).trans (h E hE hEi)
     filter_upwards [hr.ae_eq_mk] with ω hω
     rw [Pi.mul_apply, mul_comm, hω]
     gcongr
     exact min_le_right _ _
-  have key := (hEC.eintegral_log_le_maxEPower Q).trans <|
-    maxEPower_singleton_le_add_eintegral_log_inv hc (fun ω ↦ min_le_left _ _) hc_ne le_rfl
-      (by simpa [hc_int] using h_top)
-  rw [eintegral_log_const_mul (by simpa using hC_top) (by simpa using hC)
-    hE.measurable.aemeasurable, hc_int, ENNReal.log_inv, ← sub_eq_add_neg,
-    maxEPower_singleton_eq_klDiv, InformationTheory.klDiv_self] at key
-  rw [add_comm]
-  simpa using (EReal.sub_le_iff_le_add (by simp [hC]) (by simp [hC_top])).1 key
+  have key := maxEPower_singleton_le_add_eintegral_log_inv (ν := Q) hc (fun ω ↦ min_le_left _ _)
+    hc_ne le_rfl (by simpa [hc_int] using h_top)
+  rw [hc_int, maxEPower_singleton_eq_klDiv Q Q, InformationTheory.klDiv_self,
+    EReal.coe_ennreal_zero, zero_add] at key
+  exact (eintegral_log_le_log_add_maxEPower hE.measurable hC hC_top hEC).trans
+    (add_le_add_right key _)
 
 /-- **Weights bound the growth from above.** Let `Q` be a probability measure and `r n` almost
 everywhere measurable weights such that, for all large `n`, `∫⁻ ω, E ω * r n ω ∂Q ≤ C n` for every
