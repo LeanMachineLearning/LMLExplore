@@ -56,6 +56,8 @@ order in question. This covers the bounded random variables, which are in all th
 * `ProbabilityTheory.empiricalCentralMoment_succ_le_mul`: for an even `k` and terms at most `b` with
   empirical mean `m`, the empirical central moment of order `k + 1` is at most `b - m` times the one
   of order `k`.
+* `ProbabilityTheory.empiricalCentralMoment_succ_le_self`: for an even `k` and terms in `[0, 1]`,
+  the empirical central moment of order `k + 1` is at most the one of order `k`.
 * `ProbabilityTheory.empiricalCentralMoment_two_le_sub_mul_sub`: for `n ≠ 0` terms in `[a, b]` with
   empirical mean `m`, the empirical variance is at most `(b - m) (m - a)`.
 * `ProbabilityTheory.empiricalCentralMoment_two_le_sq`: the empirical variance of terms in `[a, b]`
@@ -294,6 +296,16 @@ lemma empiricalCentralMoment_succ_le_mul (hk : Even k) (hx : ∀ i < n, x i ≤ 
   refine expect_le_expect fun i hi ↦ ?_
   rw [pow_succ']
   exact mul_le_mul_of_nonneg_right (sub_le_sub_right (hx i (mem_range.1 hi)) _) (hk.pow_nonneg _)
+
+/-- For an even `k` and terms in `[0, 1]`, the empirical central moment of order `k + 1` is at most
+the one of order `k`. -/
+lemma empiricalCentralMoment_succ_le_self (hk : Even k) (hx : ∀ i < n, x i ∈ Set.Icc 0 1) :
+    empiricalCentralMoment x (k + 1) n ≤ empiricalCentralMoment x k n := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  · exact (empiricalCentralMoment_succ_le_mul hk fun i hi ↦ (hx i hi).2).trans
+      (mul_le_of_le_one_left (empiricalCentralMoment_nonneg hk x n)
+        (by linarith [(empiricalMean_mem_Icc hn hx).1]))
 
 /-- For `n ≠ 0` terms in `[a, b]` with empirical mean `m`, the empirical variance is at most
 `(b - m) (m - a)`: the **inequality of Bhatia and Davis** for the empirical measure. -/
