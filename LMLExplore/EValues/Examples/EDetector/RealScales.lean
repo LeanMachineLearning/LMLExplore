@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EDetector.SureCertificate
+import LMLExplore.Analysis.Real.Cardinality
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Card
 import LMLExplore.MeasureTheory.Measure.MutuallySingular
@@ -115,11 +116,14 @@ theorem exists_isOptionallyARLValid_frequently_lordenDelay_eq_one
     · exact ⟨∅, .empty, fun _ _ ↦ measure_empty, fun N hN hN0 hQ ↦ absurd hQ (h N hN hN0)⟩
   choose M hMm hM0 hMQ using hM
   -- the alarm of the scale `γ` is made for the measure `f γ`
-  obtain ⟨f, -, hf⟩ := exists_forall_isFiniteMeasure_frequently_eq (α := 𝓧)
+  have : Nonempty {μ : Measure 𝓧 | IsFiniteMeasure μ} := ⟨0, isFiniteMeasureZero⟩
+  obtain ⟨f, hf⟩ := Cardinal.exists_forall_frequently_eq_of_mk_le_continuum
+    (mk_setOf_isFiniteMeasure_le_continuum (α := 𝓧))
   choose! T hT hTQ using fun γ (hγ : (1 : ℝ) ≤ γ) ↦
     exists_isOptionallyARLValid_lordenDelay_eq_one hne hS₁ (hMm (f γ)) (hM0 (f γ)) hγ
   refine ⟨T, hT, fun Q _ N hNm hN0 hQN ↦ ?_⟩
-  refine ((hf Q).and_eventually (eventually_ge_atTop 1)).mono fun γ hγ ↦ hTQ γ hγ.2 Q ?_
+  refine ((hf ⟨Q, inferInstance⟩).and_eventually (eventually_ge_atTop 1)).mono fun γ hγ ↦
+    hTQ γ hγ.2 Q ?_
   rw [hγ.1]
   exact hMQ Q N hNm hN0 hQN
 
