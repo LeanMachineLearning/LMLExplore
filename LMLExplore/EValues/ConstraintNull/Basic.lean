@@ -43,8 +43,8 @@ almost surely under every member of the null.
   the set of all probability measures without constraints, and does not change when the zero
   constraint is removed.
 * `ProbabilityTheory.convex_constraintNull`: the null is convex.
-* `ProbabilityTheory.bind_mem_constraintNull`: for constraints bounded below, the null is closed
-  under the mixtures of measurable families of measures.
+* `ProbabilityTheory.bind_mem_constraintNull`: for measurable constraints bounded below, the null
+  is closed under the mixtures of measurable families of measures.
 * `ProbabilityTheory.sum_smul_dirac_mem_constraintNull_iff`,
   `ProbabilityTheory.dirac_mem_constraintNull_iff`: the finitely supported members of the null,
   for measurable constraints.

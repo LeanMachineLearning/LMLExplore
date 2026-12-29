@@ -63,7 +63,8 @@ point, and `μ` is carried by `T b`.
 
 * `ProbabilityTheory.IsPairing.maxEPower_constraintNull`,
   `ProbabilityTheory.IsPairing.bipolarRate_constraintNull`,
-  `ProbabilityTheory.IsPairing.klInf_constraintNull`: the values for these constraints.
+  `ProbabilityTheory.IsPairing.klInf_constraintNull`: the values for these constraints, for
+  `q ≤ 1 / 2`.
 * `ProbabilityTheory.exists_isPairing`: such points and sets exist on every uncountable standard
   Borel space.
 * `ProbabilityTheory.exists_countable_isPairing`: with countably many sets, they exist on a set of
@@ -74,8 +75,9 @@ point, and `μ` is carried by `T b`.
   rate are `log (1 / (1 - q))` and `klInf Q` is `log (1 / (1 - 2 * q))`.
 * `ProbabilityTheory.exists_countable_constraintNull_maxEPower_eq_and_klInf_eq`: the same values for
   countably many measurable constraints bounded by `1`, on a set of reals.
-* `ProbabilityTheory.exists_maxEPower_eq_log_two_forall_mutuallySingular_bind`: a null of largest
-  e-power `log 2` whose mixtures are all singular to the alternative.
+* `ProbabilityTheory.exists_maxEPower_eq_log_two_forall_mutuallySingular_bind`: on every
+  uncountable standard Borel space, a null of largest e-power `log 2` whose mixtures are all
+  singular to the alternative.
 
 ## Implementation notes
 
@@ -246,7 +248,7 @@ theorem exists_measure_le (h : IsPairing Q V C T x v)
   gcongr
   exact hPV.trans hPN
 
-/-- **The largest e-power** is `log (1 / (1 - q))`. -/
+/-- **The largest e-power** is `log (1 / (1 - q))`, for `q ≤ 1 / 2`. -/
 theorem maxEPower_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C T x v)
     (hq : 2 * q ≤ 1) :
     maxEPower Q (constraintNull (range (pairingConstraint q V C T))) =
@@ -269,7 +271,7 @@ theorem maxEPower_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C T
     rw [inv_inv, prob_compl_eq_one_sub h.measurableSet]
     gcongr
 
-/-- **The bipolar rate** is `log (1 / (1 - q))`. -/
+/-- **The bipolar rate** is `log (1 / (1 - q))`, for `q ≤ 1 / 2`. -/
 theorem bipolarRate_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C T x v)
     (hq : 2 * q ≤ 1) :
     bipolarRate Q (constraintNull (range (pairingConstraint q V C T))) =
@@ -278,7 +280,8 @@ theorem bipolarRate_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C
     (fun P hP ↦ (isProbabilityMeasure_of_mem_constraintNull hP).measure_univ.le)
     (convex_constraintNull _), h.maxEPower_constraintNull hq]
 
-/-- **The smallest relative entropy** is `log (1 / (1 - 2 * q))`. It is infinite for `q = 1 / 2`. -/
+/-- **The smallest relative entropy** is `log (1 / (1 - 2 * q))`, for `q ≤ 1 / 2`. It is infinite
+for `q = 1 / 2`. -/
 theorem klInf_constraintNull [IsProbabilityMeasure Q] (h : IsPairing Q V C T x v)
     (hq : 2 * q ≤ 1) :
     klInf Q (constraintNull (range (pairingConstraint q V C T))) =
@@ -406,18 +409,15 @@ private lemma exists_pairing_real :
       · exact mem_insert _ _
       · exact mem_insert_of_mem _ ⟨b, h, rfl⟩
     exact subset_toMeasurable _ _ (mem_insert_of_mem _ ⟨a, hba, rfl⟩)
-  · -- Fubini's theorem for the pairs `(c, y)` with `y` in the null set coded by `c`
-    have hH1 : ∀ᵐ y : ℝ, μ ((Prod.mk · y) ⁻¹' H) = 0 := by
-      have h0 : (μ.prod volume) H = 0 := by
-        rw [Measure.measure_prod_null hH]
-        exact ae_of_all _ hH0
-      rw [← Measure.prod_swap, Measure.map_apply measurable_swap hH,
-        Measure.measure_prod_null (measurable_swap hH)] at h0
-      exact h0
+  · -- Fubini's theorem: almost every `y` is outside of the null set coded by almost every `c`
+    have hH1 : ∀ᵐ y : ℝ, ∀ᵐ c ∂μ, (c, y) ∉ H :=
+      (Measure.ae_ae_comm (p := fun c y ↦ (c, y) ∉ H) hH.compl).1
+        (ae_of_all _ fun c ↦ measure_eq_zero_iff_ae_notMem.1 (hH0 c))
     by_contra! h
-    refine hx0 (measure_mono_null ?_ hH1)
-    rintro _ ⟨a, rfl⟩
-    simpa using h a
+    refine hx0 (measure_eq_zero_iff_ae_notMem.2 ?_)
+    filter_upwards [hH1] with y hy
+    rintro ⟨a, rfl⟩
+    exact h a (by simpa [measure_eq_zero_iff_ae_notMem] using hy)
   · rw [cond_apply hB₀] at hQB
     have h := right_ne_zero_of_mul hQB
     rw [Measure.measure_toMeasurable_inter hB hxtop] at h
