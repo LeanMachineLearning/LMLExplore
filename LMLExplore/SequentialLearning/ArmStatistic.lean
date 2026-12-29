@@ -9,7 +9,7 @@ public import LeanMachineLearning.SequentialLearning.Comap
 public import LeanMachineLearning.SequentialLearning.SumRewards
 public import LMLExplore.SequentialLearning.Algorithm
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Real
-import LMLExplore.SequentialLearning.SumRewards
+import LMLExplore.SequentialLearning.Comap
 
 /-!
 # Statistics of the arms along a run
@@ -89,7 +89,7 @@ noncomputable def statMean (T : (a : α) → 𝓨 → E a) (A : ℕ → Ω → �
 /-- The empirical means of the statistics `T a` of the arms in a history of `n` rounds. The
 coordinate of an arm that is not pulled is `0`. -/
 noncomputable def statMean' (T : (a : α) → 𝓨 → E a) (n : ℕ) (h : Hist 𝓞 α 𝓨 n) (a : α) : E a :=
-  (pullCount' n h a : ℝ)⁻¹ • ∑ t with (h t).action = a, T a (h t).feedback
+  (pullCount' n h a : ℝ)⁻¹ • sumRewards' n (Hist.mapFeedback (T a) h) a
 
 /-- The empirical mean of a statistic is the inverse of the number of pulls times the sum over the
 pulls. -/
@@ -99,10 +99,9 @@ lemma statMean_apply (T : (a : α) → 𝓨 → E a) (A : ℕ → Ω → α) (Y 
   (rfl)
 
 /-- The empirical mean of a statistic in a history is the inverse of the number of pulls times the
-sum over the pulls. -/
+sum over the pulls, LML's `sumRewards'` in the history with the feedbacks transformed by `T a`. -/
 lemma statMean'_apply (T : (a : α) → 𝓨 → E a) (n : ℕ) (h : Hist 𝓞 α 𝓨 n) (a : α) :
-    statMean' T n h a =
-      (pullCount' n h a : ℝ)⁻¹ • ∑ t with (h t).action = a, T a (h t).feedback :=
+    statMean' T n h a = (pullCount' n h a : ℝ)⁻¹ • sumRewards' n (Hist.mapFeedback (T a) h) a :=
   (rfl)
 
 @[simp]
@@ -115,19 +114,16 @@ lemma statMean_eq_comp_history (O : ℕ → Ω → 𝓞) (n : ℕ) :
     statMean T A Y n = statMean' T n ∘ history O A Y n := by
   ext ω a
   rw [Function.comp_apply, statMean, statMean', pullCount_eq_pullCount' (O := O) (R' := Y),
-    LMLExplore.sumRewards_eq_sum_filter_fin]
-  refine congrArg _ (sum_congr (filter_congr fun i _ ↦ ?_) fun i _ ↦ ?_)
-  · rw [history_apply, Round.action_mk]
-  · rw [history_apply, Round.feedback_mk]
+    Hist.mapFeedback_history, sumRewards_eq_sumRewards']
 
 /-- The empirical mean of the statistic of an arm times the number of its pulls is the sum of the
 statistics of its feedbacks. -/
 lemma pullCount'_smul_statMean' (h : Hist 𝓞 α 𝓨 n) (a : α) :
-    (pullCount' n h a : ℝ) • statMean' T n h a = ∑ t with (h t).action = a, T a (h t).feedback := by
+    (pullCount' n h a : ℝ) • statMean' T n h a = sumRewards' n (Hist.mapFeedback (T a) h) a := by
   rcases eq_or_ne (pullCount' n h a) 0 with h0 | h0
   · rw [h0, Nat.cast_zero, zero_smul]
-    rw [pullCount', card_eq_zero] at h0
-    rw [h0, sum_empty]
+    rw [pullCount', card_eq_zero, filter_eq_empty_iff] at h0
+    exact (sum_eq_zero fun t ht ↦ ite_eq_right (by simpa using h0 ht)).symm
   · rw [statMean', smul_inv_smul₀ (Nat.cast_ne_zero.2 h0)]
 
 /-- The empirical mean of the statistic of an arm times the number of its pulls is the sum of the
@@ -151,10 +147,7 @@ lemma statMean_eq_empMean {T : α → 𝓨 → ℝ} (a : α) :
 empirical mean of `a` in the history with the feedbacks transformed by `T a`. -/
 lemma statMean'_eq_empMean' {T : α → 𝓨 → ℝ} (h : Hist 𝓞 α 𝓨 n) (a : α) :
     statMean' T n h a = empMean' n (Hist.mapFeedback (T a) h) a := by
-  simp only [statMean', empMean', sumRewards', pullCount', Hist.map_apply, Round.action_map,
-    Round.feedback_map, id_eq, sum_filter, smul_eq_mul, div_eq_inv_mul]
-  -- the two sides differ only in the instances that decide `(h t).action = a`
-  congr!
+  rw [statMean', empMean', pullCount'_map, smul_eq_mul, div_eq_inv_mul]
 
 end Mean
 
@@ -234,11 +227,10 @@ lemma measurable_statMean' [∀ a, AddCommMonoid (E a)] [∀ a, Module ℝ (E a)
     [∀ a, MeasurableAdd₂ (E a)] [∀ a, MeasurableSMul₂ ℝ (E a)] (hT : ∀ a, Measurable (T a))
     (n : ℕ) : Measurable (statMean' (𝓞 := 𝓞) T n) := by
   refine .of_eval fun a ↦ ?_
-  simp only [statMean'_apply, sum_filter]
-  refine (measurable_from_top.comp (measurable_pullCount' n a)).inv.smul
-    (Finset.measurable_fun_sum _ fun t _ ↦ ?_)
-  exact .ite ((measurableSet_singleton a).preimage (by fun_prop)) ((hT a).comp (by fun_prop))
-    measurable_const
+  simp only [statMean'_apply]
+  exact (measurable_from_top.comp (measurable_pullCount' n a)).inv.smul
+    ((measurable_sumRewards' n a).comp
+      (Hist.measurable_map measurable_id measurable_id (hT a) n))
 
 /-- Along a run of an algorithm, the empirical means of measurable statistics in the first `n`
 rounds are known when the action of round `n` is chosen. -/

@@ -9,6 +9,7 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.SpecialFunctions.Exp
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
 public import Mathlib.Probability.Process.Filtration
+import LMLExplore.Analysis.InnerProductSpace.Orthonormal.Basis
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Integral.Layercake
 
@@ -203,22 +204,16 @@ theorem of_forall_inner {α : Type*} [Fintype α] {ι : α → Type*} [∀ a, Fi
   -- the process of all the coordinates
   have hJ := pi (M := fun n ω (j : (a : α) × ι a) ↦ ⟪b j.1 j.2, M n ω j.1⟫) fun j ↦ h j.1 j.2
   rw [Fintype.card_sigma, ← hd] at hJ
-  have hnorm (x : (a : α) → E a) : ‖x‖ ≤ √D * ‖fun j : (a : α) × ι a ↦ ⟪b j.1 j.2, x j.1⟫‖ := by
-    refine (pi_norm_le_iff_of_nonneg (by positivity)).2 fun a ↦ ?_
-    have hda : Fintype.card (ι a) ≤ d :=
-      Finset.single_le_sum (f := fun a ↦ Fintype.card (ι a)) (fun _ _ ↦ zero_le) (Finset.mem_univ a)
-    refine ((b a).norm_le_card_mul_iSup_norm_inner (x a)).trans ?_
-    gcongr
-    · exact Real.iSup_nonneg fun _ ↦ norm_nonneg _
-    · exact (Nat.cast_le.2 hda).trans hdD
-    · exact Real.iSup_le (fun i ↦ norm_le_pi_norm
-        (fun j : (a : α) × ι a ↦ ⟪b j.1 j.2, x j.1⟫) ⟨a, i⟩) (norm_nonneg _)
   refine (hJ.of_norm_sub_le hc (by positivity : 0 < √D) fun u t ω ↦ ?_).mono
     (max_le (one_le_mul_of_one_le_of_one_le hD1 hA) (by gcongr)) (le_of_eq ?_)
-  · refine (hnorm _).trans_eq ?_
-    congr 2
-    ext j
-    simp [inner_sub_right]
+  · calc ‖M t ω - M u ω‖
+    _ ≤ √d * ‖fun j : (a : α) × ι a ↦ ⟪b j.1 j.2, (M t ω - M u ω) j.1⟫‖ :=
+      OrthonormalBasis.pi_norm_le_sqrt_card_mul_norm_inner b _
+    _ ≤ √D * ‖fun j : (a : α) × ι a ↦ ⟪b j.1 j.2, (M t ω - M u ω) j.1⟫‖ := by gcongr
+    _ = _ := by
+      congr 2
+      ext j
+      simp [inner_sub_right]
   · have h1 : (√D)⁻¹ ≤ 1 := inv_le_one_of_one_le₀ (Real.one_le_sqrt.2 hD1)
     rw [min_eq_right (pow_le_of_le_one (by positivity) h1 two_ne_zero), inv_pow,
       Real.sq_sqrt (by positivity), div_eq_mul_inv]
