@@ -9,7 +9,6 @@ public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import LMLExplore.Probability.ProductMeasure.Restart
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Bets on the first observations of an i.i.d. sequence
@@ -237,20 +236,11 @@ theorem isEVar_indicator_restartPayoff {σ : (ℕ → 𝓧) → ℕ} {V : (ℕ �
     have hTm := measurable_restartTime hσm j
     have hf := dependsOnBefore_restartPayoff hσ hV j
     have hfm := measurable_restartPayoff hσm hVm j
-    calc ∫⁻ ω, {ω | restartTime σ (j + 1) ω ≤ N}.indicator (restartPayoff σ V (j + 1)) ω ∂μ
-    _ = ∑ t ∈ Finset.range (N + 1),
-          (∫⁻ ω, {ω | restartTime σ j ω = t}.indicator (restartPayoff σ V j) ω ∂μ) *
-            ∫⁻ ω, {ω | σ ω ≤ N - t}.indicator V ω ∂μ := by
-      simp_rw [indicator_restartTime_succ_le]
-      exact hT.lintegral_indicator_mul_comp_shift_iterate hTm hf hfm
-        (g := fun t ↦ {ω | σ ω ≤ N - t}.indicator V) (fun t ↦ (hVσ (N - t)).measurable) P N
-    _ ≤ ∑ t ∈ Finset.range (N + 1),
-          ∫⁻ ω, {ω | restartTime σ j ω = t}.indicator (restartPayoff σ V j) ω ∂μ :=
-      Finset.sum_le_sum fun t _ ↦ mul_le_of_le_one_right'
-        ((hVσ (N - t)).lintegral_le_one (infinitePi_mem_iidNull hP))
-    _ = ∫⁻ ω, {ω | restartTime σ j ω ≤ N}.indicator (restartPayoff σ V j) ω ∂μ :=
-      sum_range_lintegral_indicator_setOf_eq hTm.aemeasurable hfm.aemeasurable N
-    _ ≤ 1 := ih N
+    simp_rw [indicator_restartTime_succ_le]
+    refine (hT.lintegral_indicator_mul_comp_shift_iterate_le_mul hTm hf hfm
+      (g := fun t ↦ {ω | σ ω ≤ N - t}.indicator V) (fun t ↦ (hVσ (N - t)).measurable) P
+      fun t _ ↦ (hVσ (N - t)).lintegral_le_one (infinitePi_mem_iidNull hP)).trans ?_
+    exact (mul_one _).trans_le (ih N)
 
 /-- **The bet on the completed rounds.** Let every round, of duration a stopping time `σ ≥ 1`,
 pay `c ρ ^ σ`, an e-variable for the i.i.d. null, with `ρ ≤ 1`. Then

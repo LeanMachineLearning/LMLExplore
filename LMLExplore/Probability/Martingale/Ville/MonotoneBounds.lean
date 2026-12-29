@@ -453,7 +453,7 @@ private lemma martingale_floorHugger (hf : Monotone f) (hg : Monotone g) (h0 : 0
   rw [hsucc, integral_add (hint n).integrableOn hφint.integrableOn, setIntegral_indicator hL,
     setIntegral_comp_eval_succ_infinitePi (coinLaw f g m)
       Measurable.of_discrete.aestronglyMeasurable
-      (hA.inter (measurableSet_piLE_forall_eq_false n)), hφ, mul_zero, add_zero]
+      (hA.inter (measurableSet_piLE_forall_eq_false n)), hφ, smul_zero, add_zero]
 
 /-- The floor-hugging martingale starts with mean `m`. -/
 private lemma integral_floorHugger_zero (hf : Monotone f) (hg : Monotone g) (h0 : 0 < g 0 + f 0)

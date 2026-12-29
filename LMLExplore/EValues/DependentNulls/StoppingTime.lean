@@ -9,9 +9,9 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.Probability.Process.WordProb
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
+import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.MeasureTheory.Measure.SigmaConvex
 import LMLExplore.Probability.Process.StoppingTimeRate
-import Mathlib.Analysis.Asymptotics.ExpGrowth
 
 /-!
 # Stopping times of tests of a null of laws of sequences
@@ -98,16 +98,10 @@ private lemma exists_law [IsFiniteMeasure Q] (hS : S.Countable) (hSN : S ⊆ N)
   have hPL : ∀ᵐ ω ∂Q, limsup (fun n : ℕ ↦
       ENNReal.log (wordProb Q n ω / wordProb P n ω) / (n : EReal)) atTop ≤ L ω := by
     filter_upwards [hL] with ω ⟨P', hP', hω⟩
-    obtain ⟨w, hw0, hwt, hw⟩ := hPS P' hP'
-    refine le_trans ?_ hω
-    refine ExpGrowth.expGrowthSup_le_of_eventually_le (ENNReal.inv_ne_top.2 hw0)
-      (.of_forall fun n ↦ ?_)
-    calc wordProb Q n ω / wordProb P n ω
-    _ ≤ wordProb Q n ω / (w * wordProb P' n ω) := by
-      gcongr
-      simpa [wordProb_def] using hw {η | ∀ i < n, η i = ω i}
-    _ = w⁻¹ * (wordProb Q n ω / wordProb P' n ω) := by
-      rw [div_eq_mul_inv, ENNReal.mul_inv (.inl hw0) (.inl hwt), mul_left_comm, div_eq_mul_inv]
+    obtain ⟨w, hw0, -, hw⟩ := hPS P' hP'
+    refine (ExpGrowth.expGrowthSup_div_le_of_eventually_mul_le hw0 (.of_forall fun n ↦ ?_) _).trans
+      hω
+    simpa [wordProb_def] using hw {η | ∀ i < n, η i = ω i}
   refine ⟨P, fun τ α hτ ↦ ?_, hPL, ?_⟩
   · rw [one_mul]
     refine (setLIntegral_inv_stoppedValue_wordProb_div_le P Q hτ.isStoppingTime).trans ?_

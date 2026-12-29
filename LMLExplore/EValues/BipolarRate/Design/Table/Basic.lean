@@ -10,6 +10,7 @@ public import LMLExplore.Probability.ProductMeasure.Table
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Independence.InfinitePi
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # The laws of the tables of a design
@@ -30,8 +31,8 @@ other entries.
 
 An infinite table `x : ℕ → α → 𝓧` contains the tables of all designs. For probability measures, the
 blocks of a design `r` read in one infinite table at distinct entries are independent, with the law
-`designLaw μ r`. The first `m` blocks form the table of the design `m • r`, so `m` independent
-tables of `r` have the law of the table of `m • r`.
+`designLaw μ r`, and the first `m` blocks form the table of the design `m • r`. For σ-finite
+measures, `m` independent tables of `r` have the law of the table of `m • r`.
 
 ## Main definitions
 
@@ -69,8 +70,8 @@ tables of `r` have the law of the table of `m • r`.
 * `ProbabilityTheory.map_infinitePi_designLaw_of_inj`: tables of a design read at distinct entries
   of one infinite table are independent, with law `designLaw μ r`;
   `ProbabilityTheory.map_blocksOfArray` is the case of the consecutive blocks.
-* `ProbabilityTheory.measurePreserving_designBlockEquiv`: `m` independent tables of the design `r`
-  have the law of the table of the design `m • r`.
+* `ProbabilityTheory.measurePreserving_designBlockEquiv`: for σ-finite measures, `m` independent
+  tables of the design `r` have the law of the table of the design `m • r`.
 
 ## Implementation notes
 
@@ -453,20 +454,16 @@ theorem map_blocksOfArray (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasur
     ((Nat.divModEquiv (r a)).symm.injective (a₁ := (k, i)) (a₂ := (l, j)) h1)
   rfl
 
-/-- `m` independent tables of the design `r` have the law of the table of the design `m • r`. -/
-theorem measurePreserving_designBlockEquiv (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
+/-- For σ-finite measures of the sources, `m` independent tables of the design `r` have the law of
+the table of the design `m • r`. -/
+theorem measurePreserving_designBlockEquiv (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)]
     (r : α → ℕ) (m : ℕ) :
     MeasurePreserving (designBlockEquiv (m𝓧 := m𝓧) r m)
       (Measure.pi fun _ : Fin m ↦ designLaw μ r) (designLaw μ (m • r)) := by
-  -- both are read in one infinite table, as its first `m` blocks and as its table of `m • r`
-  refine MeasurePreserving.symm (designBlockEquiv r m).symm
-    ⟨(designBlockEquiv r m).symm.measurable, ?_⟩
-  have h : (designBlockEquiv r m).symm ∘ tableOfArray (m • r) =
-      initSeg m ∘ blocksOfArray (𝓧 := 𝓧) r :=
-    funext fun x ↦ (initSeg_blocksOfArray r m x).symm
-  rw [designLaw_def μ (m • r), ← map_tableOfArray μ (m • r),
-    Measure.map_map (MeasurableEquiv.measurable _) (measurable_tableOfArray _), h,
-    ← Measure.map_map (measurable_initSeg m) (measurable_blocksOfArray r), map_blocksOfArray,
-    (measurePreserving_initSeg (fun _ ↦ designLaw μ r) m).map_eq]
+  simp only [designLaw_def, designBlockEquiv]
+  -- concatenate the `m` tables, then reindex the entries by `designBlockIndexEquiv`
+  exact (TauCeti.measurePreserving_curry fun (_ : Fin m) (p : Σ a, Fin (r a)) ↦ μ p.1).symm.trans
+    (measurePreserving_piCongrLeft (fun q : Σ a, Fin ((m • r) a) ↦ μ q.1)
+      (designBlockIndexEquiv r m))
 
 end ProbabilityTheory
