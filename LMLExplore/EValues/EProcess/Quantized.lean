@@ -42,9 +42,9 @@ common dominating measure, no compactness, no convexity [EVR26, Note 71].
   to the regret of the Krichevsky–Trofimov mixture
   (`LMLExplore.log_prod_div_krichevskyTrofimovMixture_mem_Icc`), which is at most
   `((r - 1) / 2) log (n + r / 2) + log 2`.
-* **Rate.** Under every law `Q` of the observations, `log (M n) / n` tends almost surely to the
-  smallest relative entropy `cellRate Q S₁ f` from the law of the cell under `Q` to its laws under
-  the null, infinite values included. The bipolar rate is at least this rate
+* **Rate.** For independent observations with any law `Q`, `log (M n) / n` tends almost surely to
+  the smallest relative entropy `cellRate Q S₁ f` from the law of the cell under `Q` to its laws
+  under the null, infinite values included. The bipolar rate is at least this rate
   (`ProbabilityTheory.cellRate_le_bipolarRate`).
 
 ## Main definitions
@@ -56,15 +56,16 @@ common dominating measure, no compactness, no convexity [EVR26, Note 71].
 
 * `ProbabilityTheory.isEProcess_quantizedEProcess`: it is an e-process for the i.i.d. laws of the
   members of `S₁`. `ProbabilityTheory.isEProcess_quantizedEProcess_sequentialNull` is the same, for
-  any filtration, for the laws under which, for some `P ∈ S₁`, the conditional law of every
-  observation given the past is `P`, and
+  any filtration `ℱ` and observations `X t` that are `ℱ (t + 1)`-measurable, for the laws under
+  which, for some `P ∈ S₁`, the conditional law of every `X t` given `ℱ t` is `P`, and
   `ProbabilityTheory.isEProcess_quantizedEProcess_sequentialNull_map` for those under which the
   conditional law of every cell is `P.map f`.
 * `ProbabilityTheory.log_quantizedEProcess_mem_Icc`: for `n ≥ 1`, on every path, its logarithm is
   between `n * klInf û (mapNull f S₁) - krichevskyTrofimovRegret r n` and
   `n * klInf û (mapNull f S₁)`.
-* `ProbabilityTheory.tendsto_log_quantizedEProcess_div`: its rate along a path on which the
-  frequencies of the cells converge.
+* `ProbabilityTheory.tendsto_log_quantizedEProcess_div`: its rate is `klInf U (mapNull f S₁)` along
+  a path on which the frequencies of the cells converge to their masses under a finite measure `U`
+  that charges the cell of every observation.
 * `ProbabilityTheory.ae_tendsto_log_quantizedEProcess_div`,
   `ProbabilityTheory.ae_tendsto_log_quantizedEProcess_div_infinitePi`: for observations with the
   law `Q`, pairwise independent, its rate is almost surely `cellRate Q S₁ f`.
