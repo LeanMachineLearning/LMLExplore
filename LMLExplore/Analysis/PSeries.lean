@@ -13,6 +13,7 @@ public import Mathlib.Analysis.SumIntegralComparisons
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.NumberTheory.ZetaValues
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SumIntegralComparisons
 import LMLExplore.Data.Fintype.BigOperators
@@ -146,11 +147,7 @@ theorem sum_range_log_div_nat_rpow_le (hp : 1 < p) (N : ℕ) :
       rw [rpow_def_of_pos (by norm_num)]
       ring_nf
     have h_exp : exp (-((p - 1) * log 3)) * (1 + (p - 1) * log 3) ≤ 1 := by
-      calc exp (-((p - 1) * log 3)) * (1 + (p - 1) * log 3)
-      _ ≤ exp (-((p - 1) * log 3)) * exp ((p - 1) * log 3) := by
-        gcongr
-        linarith [add_one_le_exp ((p - 1) * log 3)]
-      _ = 1 := by rw [← exp_add, neg_add_cancel, exp_zero]
+      linarith [exp_sub_one_le_mul_exp (-((p - 1) * log 3))]
     have h_eq : -G 3 = exp (-((p - 1) * log 3)) * (1 + (p - 1) * log 3) / (p - 1) ^ 2 := by
       simp only [G, h_rpow]
       field_simp

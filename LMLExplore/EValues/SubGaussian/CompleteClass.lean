@@ -309,9 +309,7 @@ theorem subgaussianCompensatedExp_zero_right_le (l : EReal) :
     · norm_num
     have ht2 : 0 < t ^ 2 := by positivity
     set s := t ^ 2 / 2 with hs
-    have hE : exp (-s) * (1 + s) ≤ 1 := by
-      rw [exp_neg, inv_mul_le_iff₀ (exp_pos s)]
-      linarith [add_one_le_exp s]
+    have hE : exp (-s) * (1 + s) ≤ 1 := by linarith [exp_sub_one_le_mul_exp (-s)]
     have hE1 : exp (-s) ≤ 1 := exp_le_one_iff.2 (by linarith [show 0 ≤ s by positivity])
     rw [subgaussianCompensatedExp_coe ht]
     simp only [mul_zero, zero_sub, zero_div, sub_zero]

@@ -10,6 +10,7 @@ public import LMLExplore.Probability.Process.QuantileTree
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Algebra.BigOperators.Intervals
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Probability.Martingale.ConditionalLaws
 
 /-!
@@ -137,10 +138,7 @@ lemma countDeviationBound_nonneg (hlam : 0 < lam) (hℓ : 0 ≤ ℓ) (hN : 0 ≤
 Note 66, Lemma 1]. -/
 lemma countDeviationBound_le (hlam : 0 < lam) (hℓ : 0 ≤ ℓ) (hN : 0 ≤ N) :
     countDeviationBound lam ℓ N ≤ lam * N + ℓ / lam + ℓ := by
-  have h1 : lam ≤ (1 - exp (-lam)) * (1 + lam) := by
-    have h := mul_le_mul_of_nonneg_left (add_one_le_exp lam) (exp_pos (-lam)).le
-    rw [← exp_add, neg_add_cancel, exp_zero] at h
-    linarith
+  have h1 : lam ≤ (1 - exp (-lam)) * (1 + lam) := by linarith [exp_sub_one_le_mul_exp (-lam)]
   rw [countDeviationBound_le_iff hlam]
   calc lam * N + ℓ
     _ = lam * (N + ℓ / lam) := by field_simp
@@ -231,8 +229,7 @@ lemma quantileChainBound_def (x : ℕ → α) (n r J : ℕ) (lam ℓ : ℕ → �
           countDeviationBound lam' ℓ' (∑ s ∈ Finset.Ico n t,
             (quantileCell x n J (quantileIndex x n J v)).indicator 1 (x s))) := (rfl)
 
-variable [TopologicalSpace α] [OrderClosedTopology α] [SecondCountableTopology α]
-  [MeasurableSpace α] [OpensMeasurableSpace α]
+variable [TopologicalSpace α] [OrderClosedTopology α] [MeasurableSpace α] [OpensMeasurableSpace α]
 
 /-- **The bound for a point holds if the bounds of its links and of its cell do**, a step of the
 proof of [EVR26, Note 66, Proposition 4]. Let `x` be a sequence and let `ν s` be finite measures.
@@ -332,8 +329,8 @@ private lemma exists_link_or_exists_cell_of_quantileChainBound_lt {ν : ℕ → 
   rw [hi]
   exact (hL j hj k (Finset.mem_range.2 hk) t ht).le
 
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {X : ℕ → Ω → α} {G : ℕ → Ω → Measure α}
-  {ℱ : Filtration ℕ mΩ} {P : Measure Ω} {S : Set Ω}
+variable [SecondCountableTopology α] {Ω : Type*} {mΩ : MeasurableSpace Ω} {X : ℕ → Ω → α}
+  {G : ℕ → Ω → Measure α} {ℱ : Filtration ℕ mΩ} {P : Measure Ω} {S : Set Ω}
 
 /-- **Chaining over the quantiles of the past.** Let `X` be an adapted sequence of observations in a
 linear order, with conditional laws `G` and an arbitrary dependence on the past. In the tree of the

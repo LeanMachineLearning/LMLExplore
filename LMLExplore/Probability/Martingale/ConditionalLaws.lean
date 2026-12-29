@@ -9,7 +9,7 @@ public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Process.ConditionalLaws
 import LMLExplore.Algebra.Order.BigOperators.Expect
 import LMLExplore.Algebra.Order.Group.Indicator
-import LMLExplore.Analysis.SpecialFunctions.Hyperbolic
+import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Probability.Martingale.ExactVille
 import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 import LMLExplore.Probability.Moments.KLChernoff
@@ -61,8 +61,9 @@ In the namespace `ProbabilityTheory.HasCondLaws`:
   `measure_inter_exists_add_mul_sum_le_mul_indicator_sub_le`,
   `measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_indicator_sub_le`,
   `measure_inter_exists_add_mul_sum_le_mul_sum_indicator_le`,
-  `measure_inter_exists_mul_sum_indicator_add_le_mul_add_abs_sub_le`: the last five inequalities
-  for the number of observations in predictable random sets.
+  `measure_inter_exists_mul_sum_indicator_add_le_mul_add_abs_sub_le`: the exponential inequality at
+  a parameter `t`, the two forms of Freedman's inequality, the inequality of the Poisson laws and
+  the two-sided bound, for the number of observations in predictable random sets.
 
 ## Implementation notes
 

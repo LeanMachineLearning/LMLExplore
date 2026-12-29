@@ -8,6 +8,7 @@ module
 public import LMLExplore.Data.Fin.Tuple.OrderStatistic
 public import Mathlib.MeasureTheory.Measure.Real
 import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
 
 /-!
 # The tree of the quantiles of a sample
@@ -73,9 +74,9 @@ The index `quantileIndex x n j v` gives the link and the cell of a value `v`.
   `ProbabilityTheory.measurableSet_mem_quantileCell`: for random variables with values in a second
   countable space with a closed order, these are measurable for every σ-algebra for which the value
   and the first `n` observations are.
-* `ProbabilityTheory.measureReal_quantileRemainder_eq_sum_add`: in such a space, if `2 ^ J` divides
-  `n` and `r ≤ J`, the measure of `(v_r, v]` for a finite measure is the sum of those of the links
-  of `v` of the levels `r + 1, …, J` and of `(v_J, v]`.
+* `ProbabilityTheory.measureReal_quantileRemainder_eq_sum_add`: in a space with a closed order, if
+  `2 ^ J` divides `n` and `r ≤ J`, the measure of `(v_r, v]` for a finite measure is the sum of
+  those of the links of `v` of the levels `r + 1, …, J` and of `(v_J, v]`.
 
 ## Implementation notes
 
@@ -570,27 +571,19 @@ lemma measurableSet_mem_quantileCell (hX : ∀ s < n, Measurable (X s)) (hY : Me
   exact (measurableSet_quantilePoint_lt hX hY j i).inter
     (measurableSet_quantilePoint_le hX hY j (i + 1)).compl
 
-/-! For a sequence that is not random, the links and the intervals `(v_j, v]` are measurable sets,
-and the partition below a value gives a sum of measures. -/
+end Measurability
 
-/-- The links are measurable sets. -/
-@[measurability]
-lemma measurableSet_quantileLink (x : ℕ → α) (n j i : ℕ) : MeasurableSet (quantileLink x n j i) :=
-  measurableSet_mem_quantileLink (X := fun s _ ↦ x s) (fun _ _ ↦ measurable_const) measurable_id j i
+/-! ### The measure of the partition below a value
 
-/-- The intervals `(v_j, v]`, where `v_j` is the largest point of the level `j` that is at most `v`,
-are measurable sets. -/
-@[measurability]
-lemma measurableSet_quantileRemainder (x : ℕ → α) (n j : ℕ) (v : α) :
-    MeasurableSet (quantileRemainder x n j v) :=
-  (measurableSet_quantilePoint_lt (X := fun s _ ↦ x s) (fun _ _ ↦ measurable_const) measurable_id j
-    (quantileIndex x n j v)).inter measurableSet_Iic
+For a sequence that is not random, the links and the intervals `(v_j, v]` are intervals, hence
+measurable sets, and the partition below a value gives a sum of measures. -/
 
 /-- **The measure of the partition below a value**: if `2 ^ J` divides `n` and `r ≤ J`, the measure
 of `(v_r, v]` for a finite measure is the sum of the measures of the links `(v_{j-1}, v_j]` of the
 levels `r + 1, …, J` and of `(v_J, v]`, where `v_j` is the largest point of the level `j` that is at
 most `v`. -/
-lemma measureReal_quantileRemainder_eq_sum_add (x : ℕ → α) (hJ : 2 ^ J ∣ n) (hrJ : r ≤ J) (v : α)
+lemma measureReal_quantileRemainder_eq_sum_add [TopologicalSpace α] [OrderClosedTopology α]
+    [MeasurableSpace α] [OpensMeasurableSpace α] (x : ℕ → α) (hJ : 2 ^ J ∣ n) (hrJ : r ≤ J) (v : α)
     (ν : Measure α) [IsFiniteMeasure ν] :
     ν.real (quantileRemainder x n r v) =
       ∑ j ∈ Finset.Ico r J, ν.real (quantileLink x n (j + 1) (quantileIndex x n (j + 1) v)) +
@@ -600,9 +593,8 @@ lemma measureReal_quantileRemainder_eq_sum_add (x : ℕ → α) (hJ : 2 ^ J ∣ 
   have hpair := (pairwiseDisjoint_quantileLink x hJ v).subset
     fun j (hj : j ∈ Finset.Ico r J) ↦ (Finset.mem_Ico.1 hj).2
   rw [← biUnion_quantileLink_union_quantileRemainder hJ hrJ,
-    measureReal_union hdisj (measurableSet_quantileRemainder x n J v) (measure_ne_top ν _),
-    measureReal_biUnion_finset hpair fun j _ ↦ measurableSet_quantileLink x n _ _]
-
-end Measurability
+    measureReal_union hdisj (ordConnected_quantileRemainder x n J v).measurableSet
+      (measure_ne_top ν _),
+    measureReal_biUnion_finset hpair fun j _ ↦ (ordConnected_quantileLink x n _ _).measurableSet]
 
 end ProbabilityTheory
