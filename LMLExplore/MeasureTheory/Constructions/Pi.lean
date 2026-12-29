@@ -1077,14 +1077,6 @@ lemma lintegral_lintegral_pi_update_dirac (ν : Measure (Ω i)) [IsFiniteMeasure
     dirac_apply' _ (hs i)]
   rw [lintegral_mul_const _ (measurable_one.indicator (hs i)), lintegral_indicator_one (hs i)]
 
-omit [Fintype ι] in
-/-- For a measurable map `g`, replacing the coordinate `x i` of `x` by `g (x i, y)` is measurable in
-`(x, y)`. -/
-lemma _root_.Measurable.update_prodMk {𝓩 : Type*} [MeasurableSpace 𝓩] {g : Ω i × 𝓩 → Ω i}
-    (hg : Measurable g) :
-    Measurable fun q : (∀ j, Ω j) × 𝓩 ↦ Function.update q.1 i (g (q.1 i, q.2)) :=
-  measurable_update'.comp (measurable_fst.prodMk (hg.comp (by fun_prop)))
-
 end Update
 
 /-- **Transforming one coordinate with an independent variable.** For σ-finite measures

@@ -8,7 +8,9 @@ module
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.HasLaw
+import LMLExplore.Algebra.Group.Pi.Lemmas
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Probability.Distributions.Gaussian.Real
 import TauCeti.Probability.Distributions.Gaussian.Affine
 import TauCeti.Probability.Distributions.Gaussian.Symmetry
@@ -99,13 +101,6 @@ theorem hasLaw_sum_mul_pi_gaussianReal (m : ι → ℝ) (v : ι → ℝ≥0) (c 
   exact hind.hasLaw_sum_gaussianReal (fun i ↦ gaussianReal_const_mul
     (measurePreserving_eval (fun i ↦ gaussianReal (m i) (v i)) i).hasLaw (c i)) Finset.univ
 
-omit [Fintype ι] in
-/-- Adding `y` to the coordinate `a` of `x` replaces this coordinate by `x a + y`. -/
-private lemma add_single_eq_update [DecidableEq ι] (x : ι → ℝ) (a : ι) (y : ℝ) :
-    x + Pi.single a y = Function.update x a (x a + y) := by
-  ext i
-  rcases eq_or_ne i a with rfl | hi <;> simp [*]
-
 /-- **One step of a Gaussian random walk along a coordinate.** If the variables `x i` are
 independent with laws `𝒩(m i, v i)`, then adding to the coordinate `a` of `x` an independent
 variable of law `𝒩(m', w)` gives a vector with independent Gaussian coordinates, with the same
@@ -120,7 +115,7 @@ theorem map_add_single_pi_gaussianReal [DecidableEq ι] (m : ι → ℝ) (v : ι
       gaussianReal (m a + m') (v a + w) := by
     simpa [Measure.conv] using
       gaussianReal_conv_gaussianReal (m₁ := m a) (m₂ := m') (v₁ := v a) (v₂ := w)
-  simp_rw [add_single_eq_update]
+  simp_rw [Pi.add_single_eq_update]
   rw [Measure.map_update_prod_pi (fun i ↦ gaussianReal (m i) (v i)) a (gaussianReal m' w)
     (g := fun p ↦ p.1 + p.2) (by fun_prop), h_sum]
   congr with i : 1
@@ -141,7 +136,7 @@ theorem lintegral_pi_gaussianReal_add_single [DecidableEq ι] (v : ι → ℝ≥
         ∫⁻ x, F x ∂Measure.pi fun i ↦ gaussianReal 0 (u i) := by
     rw [← map_sqrt_mul_pi_gaussianReal u, lintegral_map hF (by fun_prop)]
   have hm : Measurable fun q : (ι → ℝ) × ℝ ↦ q.1 + Pi.single a q.2 := by
-    simp_rw [add_single_eq_update]
+    simp_rw [Pi.add_single_eq_update]
     exact Measurable.update_prodMk a (g := fun p ↦ p.1 + p.2) (by fun_prop)
   have hG : Measurable fun x : ι → ℝ ↦ ∫⁻ y, f (x + Pi.single a y) ∂gaussianReal 0 w :=
     (hf.comp hm).lintegral_prod_right'
