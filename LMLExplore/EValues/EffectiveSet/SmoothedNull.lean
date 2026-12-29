@@ -105,8 +105,9 @@ lemma smul_add_smul_mem_smoothedNull {P : Measure Ω} (hP : P ∈ S) :
 lemma smoothedNull_mono {T : Set (Measure Ω)} (h : S ⊆ T) :
     smoothedNull t Q S ⊆ smoothedNull t Q T := insert_subset_insert (image_mono h)
 
-/-- The smoothed null of a union is the union of the smoothed nulls. -/
-lemma smoothedNull_iUnion {ι : Type*} [Nonempty ι] (T : ι → Set (Measure Ω)) :
+/-- The smoothed null of the union of a nonempty family of nulls is the union of their smoothed
+nulls. -/
+lemma smoothedNull_iUnion {ι : Sort*} [Nonempty ι] (T : ι → Set (Measure Ω)) :
     smoothedNull t Q (⋃ i, T i) = ⋃ i, smoothedNull t Q (T i) := by
   simp only [smoothedNull, image_iUnion, insert_iUnion]
 
@@ -223,12 +224,13 @@ theorem maxEPower_smoothedNull_image_eq_iInf_klIntegral (hp : Continuous p) (ht 
     (ht0 : t ≠ 0) {N : Set Y} (hN : AnalyticSet N) (hNne : N.Nonempty) :
     maxEPower Q (smoothedNull t Q ((fun y ↦ (p y : Measure X)) '' N)) =
       ⨅ π ∈ {π : ProbabilityMeasure Y | ∃ K ⊆ N, IsCompact K ∧ (π : Measure Y) Kᶜ = 0},
-        klIntegral Q ((1 - t) • (mixture p hp π : Measure X) + t • Q) := by
+        klIntegral Q ((1 - t) •
+          (mixture p hp.measurable_probabilityMeasure_toMeasure π : Measure X) + t • Q) := by
   rw [maxEPower_smoothedNull_of_nonempty (hNne.image _), image_image]
   have h1 : 1 - t + t = 1 := tsub_add_cancel_of_le ht
   have hq := hp.probabilityMeasure_convexComb h1 (continuous_const (y := Q.toProbabilityMeasure))
-  simpa only [mixture_convexComb _ hp continuous_const, mixture_const, toMeasure_convexComb,
-    Measure.coe_toProbabilityMeasure] using
+  simpa only [mixture_convexComb _ hp.measurable_probabilityMeasure_toMeasure measurable_const,
+    mixture_const, toMeasure_convexComb, Measure.coe_toProbabilityMeasure] using
     maxEPower_image_eq_iInf_klIntegral_mixture (Q := Q) hq ht0
       (fun y ↦ by simpa using Measure.le_add_left le_rfl) hN
 
