@@ -122,15 +122,17 @@ lemma sleepingRegret_single [DecidableEq ι] (a : ℕ → ι →₀ ℝ) (y : �
 
 /-- **Combining the plays of sleeping experts under convex losses.** Expert `j` proposes at each
 round `t` a point `xs j t` of a real vector space, and the learner plays the average
-`∑ j, p t j • xs j t` of these points for the distribution `p t`. If the losses `ℓ t` are convex on
-a set `V` that contains the points of positive weight, then for every weighting `w ≥ 0` of the
-experts, the regret of the averages against comparators `v t`, summed over the active experts with
-the weights `w i * a t i`, is at most the sleeping regret of `p` against `w`, for the losses
-`ℓ t (xs j t)` of the experts, plus the same sum for the regret of the points `xs i t`. Nothing is
-required of the rounds `t` without an active expert (`a t = 0`). -/
+`∑ j, p t j • xs j t` of these points for the distribution `p t`, which has sum `1` at the rounds
+with an active expert (`a t ≠ 0`). Let `w ≥ 0` be a weighting of the experts, and let `V` be a set
+that contains the points of positive weight. If the loss `ℓ t` is convex on `V` at each round `t`
+with an active expert `i` such that `w i ≠ 0`, then the regret of the averages against comparators
+`v t`, summed over the active experts with the weights `w i * a t i`, is at most the sleeping regret
+of `p` against `w`, for the losses `ℓ t (xs j t)` of the experts, plus the same sum for the regret
+of the points `xs i t`. -/
 theorem sum_mul_apply_sum_sub_le_sleepingRegret_add {E : Type*} [AddCommGroup E] [Module ℝ E]
     {V : Set E} {ℓ : ℕ → E → ℝ} {a p : ℕ → ι →₀ ℝ} {xs : ι → ℕ → E} {w : ι → ℝ} {n : ℕ}
-    (hℓ : ∀ t < n, a t ≠ 0 → ConvexOn ℝ V (ℓ t)) (ha : ∀ t < n, ∀ i, 0 ≤ a t i)
+    (hℓ : ∀ t < n, ∀ i ∈ (a t).support, w i ≠ 0 → ConvexOn ℝ V (ℓ t))
+    (ha : ∀ t < n, ∀ i, 0 ≤ a t i)
     (hp : ∀ t < n, ∀ i, 0 ≤ p t i) (hp₁ : ∀ t < n, a t ≠ 0 → ∑ j ∈ (p t).support, p t j = 1)
     (hxs : ∀ t < n, ∀ j ∈ (p t).support, xs j t ∈ V) (hw : ∀ i, 0 ≤ w i) (v : ℕ → E) :
     ∑ t ∈ range n, ∑ i ∈ (a t).support,
@@ -142,10 +144,12 @@ theorem sum_mul_apply_sum_sub_le_sleepingRegret_add {E : Type*} [AddCommGroup E]
   have ht := mem_range.mp ht
   rw [← sum_add_distrib]
   refine sum_le_sum fun i hi ↦ ?_
+  rcases eq_or_ne (w i) 0 with hwi | hwi
+  · simp [hwi]
   have ha₀ : a t ≠ 0 := Finsupp.support_nonempty_iff.mp ⟨i, hi⟩
   have hJ : ℓ t (∑ j ∈ (p t).support, p t j • xs j t) ≤
       ∑ j ∈ (p t).support, p t j * ℓ t (xs j t) :=
-    (hℓ t ht ha₀).map_sum_le (fun j _ ↦ hp t ht j) (hp₁ t ht ha₀) (hxs t ht)
+    (hℓ t ht i hi hwi).map_sum_le (fun j _ ↦ hp t ht j) (hp₁ t ht ha₀) (hxs t ht)
   rw [← mul_add]
   gcongr
   · exact mul_nonneg (hw i) (ha t ht i)

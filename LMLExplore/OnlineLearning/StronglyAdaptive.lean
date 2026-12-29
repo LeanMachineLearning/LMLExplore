@@ -9,8 +9,10 @@ public import LMLExplore.OnlineLearning.GeometricCovering
 public import LMLExplore.OnlineLearning.Reduction.Combination
 public import LMLExplore.OnlineLearning.SleepingExperts
 public import LMLExplore.OnlineLearning.SubgradientDescent
+import LMLExplore.Analysis.Normed.Operator.Basic
 import LMLExplore.Analysis.SpecialFunctions.Pow.Real
 import LMLExplore.Analysis.SpecificLimits.Basic
+import LMLExplore.Data.Finsupp.Indicator
 
 /-!
 # Strongly adaptive online learning: coin betting for changing environments
@@ -26,9 +28,10 @@ sleeping experts, in which the experts are the copies.
 The learner `OnlineLearner.cbce B L R act start ε` is this construction for an arbitrary type `ι` of
 copies: the copy `i` is `B` restarted at round `start i`, the copies `act t` are active at round
 `t`, and `ε i` is the initial wealth of the copy `i` in the sleeping-experts algorithm
-`OnlineLearner.sleepingKrichevskyTrofimov R ε`. The losses `L g` of the feedback `g` are convex on a
-set `V` that contains the plays of `B`, and differ by at most `R` on `V`: for `D` the diameter of
-`V` and losses that are `G`-Lipschitz on `V`, one can take `R = D G`.
+`OnlineLearner.sleepingKrichevskyTrofimov R ε`. On a set `V` that contains the plays of `B`,
+the losses `L g` of the feedback `g` differ by at most `R` at all rounds, and are convex at the
+rounds of the interval on which the regret is bounded: for `D` the diameter of `V` and losses that
+are `G`-Lipschitz on `V`, one can take `R = D G`.
 
 If the rounds `[s, s + τ)` are the disjoint union of the intervals of activity of finitely many
 copies `i ∈ S`, of lengths `len i`, then the regret of CBCE on `[s, s + τ)` is at most the sum of
@@ -197,13 +200,6 @@ variable {B : OnlineLearner C G E} {L : G → E → ℝ} {R : ℝ} {act : ℕ �
 
 section Indicator
 
-/-- The activity weights of CBCE are in `[0, 1]`. -/
-private lemma indicator_one_mem_Icc (S : Finset ι) (i : ι) :
-    Finsupp.indicator S (fun _ _ ↦ (1 : ℝ)) i ∈ Set.Icc 0 1 := by
-  classical
-  rw [Finsupp.indicator_apply]
-  split_ifs <;> simp
-
 variable {S : Finset ι} {len : ι → ℕ} {n : ℕ}
 
 /-- If each copy `i ∈ S` is active, among the rounds `t < n`, exactly on the interval
@@ -260,8 +256,9 @@ lemma run_cbce_mem (hV : Convex ℝ V) (hBV : ∀ c g t, B.run c g t ∈ V) {t :
   obtain ⟨i, hi⟩ := hact
   rw [run_cbce, Finsupp.sum]
   refine hV.sum_mem (fun j _ ↦ run_sleepingKrichevskyTrofimov_nonneg R ε _
-    (fun k ↦ (indicator_one_mem_Icc _ k).1) j)
-    (sum_support_run_sleepingKrichevskyTrofimov R ε _ (fun k ↦ (indicator_one_mem_Icc _ k).1) ?_)
+    (fun k ↦ (Finsupp.indicator_one_mem_Icc _ k).1) j)
+    (sum_support_run_sleepingKrichevskyTrofimov R ε _
+      (fun k ↦ (Finsupp.indicator_one_mem_Icc _ k).1) ?_)
     fun j _ ↦ B.run_restart_mem hBV _ _ _ _
   exact fun h ↦ one_ne_zero ((Finsupp.indicator_of_mem hi _).symm.trans (DFunLike.congr_fun h i))
 
@@ -274,7 +271,7 @@ private lemma intervalRegret_run_cbce_le_sleepingRegret_add (hBV : ∀ c g t, B.
     (hact : ∀ i ∈ S, ∀ t < s + τ, i ∈ act t ↔ t ∈ Ico (start i) (start i + len i))
     (hdisj : (S : Set ι).PairwiseDisjoint fun i ↦ Ico (start i) (start i + len i))
     (hunion : S.biUnion (fun i ↦ Ico (start i) (start i + len i)) = Ico s (s + τ))
-    (hconv : ∀ t < s + τ, ConvexOn ℝ V (L (g t))) (u : E) :
+    (hconv : ∀ t ∈ Ico s (s + τ), ConvexOn ℝ V (L (g t))) (u : E) :
     intervalRegret (fun t ↦ L (g t)) ((B.cbce L R act start ε).run c g) u s τ ≤
       sleepingRegret (fun t ↦ Finsupp.indicator (act t) fun _ _ ↦ 1)
         (fun t i ↦ L (g t) ((B.restart (start i)).run c g t))
@@ -285,17 +282,24 @@ private lemma intervalRegret_run_cbce_le_sleepingRegret_add (hBV : ∀ c g t, B.
         (len i) := by
   have hsub : ∀ i ∈ S, Ico (start i) (start i + len i) ⊆ range (s + τ) := fun i hi t ht ↦
     mem_range.2 (mem_Ico.1 (hunion.subset (mem_biUnion.2 ⟨i, hi, ht⟩))).2
+  -- the rounds with an active copy of `S` are in the interval `[s, s + τ)`
+  have hconv' : ∀ t < s + τ, ∀ i ∈ (Finsupp.indicator (act t) fun _ _ ↦ (1 : ℝ)).support,
+      Finsupp.indicator S (fun _ _ ↦ (1 : ℝ)) i ≠ 0 → ConvexOn ℝ V (L (g t)) := by
+    intro t ht i hi hiS
+    have hiS : i ∈ S := by_contra fun h ↦ hiS (Finsupp.indicator_of_notMem h _)
+    exact hconv t (hunion.subset (mem_biUnion.2
+      ⟨i, hiS, (hact i hiS t ht).1 (Finsupp.support_indicator_subset _ _ hi)⟩))
   have h := sum_mul_apply_sum_sub_le_sleepingRegret_add (n := s + τ)
     (a := fun t ↦ Finsupp.indicator (act t) fun _ _ ↦ 1)
     (p := (sleepingKrichevskyTrofimov R ε).run (fun t ↦ Finsupp.indicator (act t) fun _ _ ↦ 1)
       fun t i ↦ L (g t) ((B.restart (start i)).run c g t))
     (xs := fun i ↦ (B.restart (start i)).run c g) (w := Finsupp.indicator S fun _ _ ↦ 1)
-    (fun t ht _ ↦ hconv t ht) (fun t _ i ↦ (indicator_one_mem_Icc _ i).1)
+    hconv' (fun t _ i ↦ (Finsupp.indicator_one_mem_Icc _ i).1)
     (fun t _ ↦ run_sleepingKrichevskyTrofimov_nonneg R ε _
-      fun i ↦ (indicator_one_mem_Icc _ i).1)
+      fun i ↦ (Finsupp.indicator_one_mem_Icc _ i).1)
     (fun t _ ha ↦ sum_support_run_sleepingKrichevskyTrofimov R ε _
-      (fun i ↦ (indicator_one_mem_Icc _ i).1) ha)
-    (fun t _ i _ ↦ B.run_restart_mem hBV _ _ _ _) (fun i ↦ (indicator_one_mem_Icc _ i).1)
+      (fun i ↦ (Finsupp.indicator_one_mem_Icc _ i).1) ha)
+    (fun t _ i _ ↦ B.run_restart_mem hBV _ _ _ _) (fun i ↦ (Finsupp.indicator_one_mem_Icc _ i).1)
     fun _ ↦ u
   -- the sums over the active copies of `S` are sums over their intervals of activity
   rw [sum_sum_indicator_mul hact hsub fun t _ ↦ _, sum_sum_indicator_mul hact hsub,
@@ -305,17 +309,18 @@ private lemma intervalRegret_run_cbce_le_sleepingRegret_add (hBV : ∀ c g t, B.
 /-- **The regret of CBCE on an interval of rounds.** Let the rounds `[s, s + τ)` be the disjoint
 union of the intervals `[start i, start i + len i)`, `i ∈ S`, for finitely many copies `i ∈ S` that
 are active, among the rounds `t < s + τ`, exactly on their interval. Let `b` be a regret bound of
-`B` against the comparators of `U`, let `V` contain the plays of `B`, and let the losses of the
-rounds `t < s + τ` be convex on `V` with differences at most `R > 0` on `V`. For summable initial
-wealths `ε i > 0`, the regret of CBCE on `[s, s + τ)` against every `u ∈ U` is at most the sum over
-`i ∈ S` of the bounds `b` of `len i` rounds started at round `start i`, plus
+`B` against the comparators of `U`, and let `V` contain the plays of `B`. Let the losses of the
+rounds `t ∈ [s, s + τ)` be convex on `V`, and let the losses of all the rounds `t < s + τ` have
+differences at most `R > 0` on `V`. For summable initial wealths `ε i > 0`, the regret of CBCE on
+`[s, s + τ)` against every `u ∈ U` is at most the sum over `i ∈ S` of the bounds `b` of `len i`
+rounds started at round `start i`, plus
 `R ∑ i ∈ S, √(2 len i log (e len i / ε i + 1)) + R ∑ i, ε i`. -/
 theorem intervalRegret_run_cbce_le (hB : B.HasRegretBound L adm U b)
     (hBV : ∀ c g t, B.run c g t ∈ V) (hR : 0 < R) (hε : ∀ i, 0 < ε i) (hε_sum : Summable ε)
     (hact : ∀ i ∈ S, ∀ t < s + τ, i ∈ act t ↔ t ∈ Ico (start i) (start i + len i))
     (hdisj : (S : Set ι).PairwiseDisjoint fun i ↦ Ico (start i) (start i + len i))
     (hunion : S.biUnion (fun i ↦ Ico (start i) (start i + len i)) = Ico s (s + τ))
-    (hconv : ∀ t < s + τ, ConvexOn ℝ V (L (g t)))
+    (hconv : ∀ t ∈ Ico s (s + τ), ConvexOn ℝ V (L (g t)))
     (hrange : ∀ t < s + τ, ∀ x ∈ V, ∀ x' ∈ V, L (g t) x - L (g t) x' ≤ R)
     (hg : ∀ t ∈ Ico s (s + τ), adm (c t) (g t)) (hu : u ∈ U) :
     intervalRegret (fun t ↦ L (g t)) ((B.cbce L R act start ε).run c g) u s τ ≤
@@ -326,9 +331,9 @@ theorem intervalRegret_run_cbce_le (hB : B.HasRegretBound L adm U b)
   have hxsV (i : ι) (t : ℕ) : (B.restart (start i)).run c g t ∈ V := B.run_restart_mem hBV _ _ _ _
   -- the sleeping regret against the copies of `S`, all at once
   have hsleep := sleepingRegret_run_sleepingKrichevskyTrofimov_le (n := s + τ) hR hε hε_sum
-    (fun t _ ↦ indicator_one_mem_Icc (act t))
+    (fun t _ ↦ Finsupp.indicator_one_mem_Icc (act t))
     (fun t ht i _ j _ ↦ hrange t ht _ (hxsV i t) _ (hxsV j t))
-    (u := Finsupp.indicator S fun _ _ ↦ 1) fun i ↦ (indicator_one_mem_Icc S i).1
+    (u := Finsupp.indicator S fun _ _ ↦ 1) fun i ↦ (Finsupp.indicator_one_mem_Icc S i).1
   rw [sum_subset (Finsupp.support_indicator_subset _ _) fun i _ hi ↦ by
     rw [Finsupp.notMem_support_iff.1 hi, zero_mul], sum_congr rfl fun i hi ↦ by
       rw [sum_range_indicator_one (hact i hi) fun t ht ↦
@@ -364,14 +369,15 @@ lemma run_everyRoundCBCE_mem (hV : Convex ℝ V) (hBV : ∀ c g t, B.run c g t �
   rw [everyRoundCBCE_def]
   exact run_cbce_mem (act := fun t ↦ range (t + 1)) hV hBV nonempty_range_add_one c g
 
-/-- **The regret of CBCE on every interval, with a copy at every round**. Let
-`b` be a regret bound of `B` against the comparators of `U`, let `V` contain the plays of `B`, and
-let the losses of the rounds `t < s + τ` be convex on `V` with differences at most `R > 0` on `V`.
-The regret on the rounds `[s, s + τ)` against every `u ∈ U` is at most the bound `b` of `τ` rounds
-started at round `s`, plus `R (√(2 τ log (e τ (s + 1) (s + 2) + 1)) + 1)`. -/
+/-- **The regret of CBCE on every interval, with a copy at every round**. Let `b` be a regret bound
+of `B` against the comparators of `U`, let `V` contain the plays of `B`, and let the losses of the
+rounds `t ∈ [s, s + τ)` be convex on `V`, and those of all the rounds `t < s + τ` have differences
+at most `R > 0` on `V`. The regret on the rounds `[s, s + τ)` against every `u ∈ U` is at most the
+bound `b` of `τ` rounds started at round `s`, plus `R (√(2 τ log (e τ (s + 1) (s + 2) + 1)) + 1)`.
+-/
 theorem intervalRegret_run_everyRoundCBCE_le (hB : B.HasRegretBound L adm U b)
     (hBV : ∀ c g t, B.run c g t ∈ V) (hR : 0 < R)
-    (hconv : ∀ t < s + τ, ConvexOn ℝ V (L (g t)))
+    (hconv : ∀ t ∈ Ico s (s + τ), ConvexOn ℝ V (L (g t)))
     (hrange : ∀ t < s + τ, ∀ x ∈ V, ∀ x' ∈ V, L (g t) x - L (g t) x' ≤ R)
     (hg : ∀ t ∈ Ico s (s + τ), adm (c t) (g t)) (hu : u ∈ U) :
     intervalRegret (fun t ↦ L (g t)) ((B.everyRoundCBCE L R).run c g) u s τ ≤
@@ -458,14 +464,14 @@ private lemma sum_sqrt_coveringPrior_le {S : Finset (ℕ × ℕ)} {N : ℕ} (hτ
 
 /-- **The regret of CBCE on every interval, with the geometric covering intervals**, for a learner
 `B` whose regret against the comparators of `U` is at most `f n` after `n` rounds, with
-`f (2 ^ k) ≥ 0`. Let `V` contain the plays of `B`, and let the losses of the rounds `t < s + τ` be
-convex on `V` with differences at most `R > 0` on `V`. The regret on the rounds `[s, s + τ)` against
-every `u ∈ U` is at most `2 ∑ f (2 ^ k)`, over the levels `k ≤ Nat.log 2 τ`, plus
-`R + 10 R √(τ log (3 e (s + τ + 1) ^ 2 + 1))`. -/
+`f (2 ^ k) ≥ 0`. Let `V` contain the plays of `B`, let the losses of the rounds `t ∈ [s, s + τ)` be
+convex on `V`, and let those of all the rounds `t < s + τ` have differences at most `R > 0` on `V`.
+The regret on the rounds `[s, s + τ)` against every `u ∈ U` is at most `2 ∑ f (2 ^ k)`, over the
+levels `k ≤ Nat.log 2 τ`, plus `R + 10 R √(τ log (3 e (s + τ + 1) ^ 2 + 1))`. -/
 theorem intervalRegret_run_coveringCBCE_le_sum {f : ℕ → ℝ}
     (hB : B.HasRegretBound L adm U fun n _ _ _ ↦ f n) (hf : ∀ k, 0 ≤ f (2 ^ k))
     (hBV : ∀ c g t, B.run c g t ∈ V) (hR : 0 < R)
-    (hconv : ∀ t < s + τ, ConvexOn ℝ V (L (g t)))
+    (hconv : ∀ t ∈ Ico s (s + τ), ConvexOn ℝ V (L (g t)))
     (hrange : ∀ t < s + τ, ∀ x ∈ V, ∀ x' ∈ V, L (g t) x - L (g t) x' ≤ R)
     (hg : ∀ t ∈ Ico s (s + τ), adm (c t) (g t)) (hu : u ∈ U) :
     intervalRegret (fun t ↦ L (g t)) ((B.coveringCBCE L R).run c g) u s τ ≤
@@ -502,16 +508,16 @@ theorem intervalRegret_run_coveringCBCE_le_sum {f : ℕ → ℝ}
   rw [coveringCBCE_def]
   linarith
 
-/-- **The regret of CBCE on every interval, with the geometric covering intervals**, for
-a learner `B` whose regret against the comparators of `U` is at most `K n ^ α` after `n` rounds,
-with `K ≥ 0` and `α > 0`. Let `V` contain the plays of `B`, and let the losses of the rounds
-`t < s + τ` be convex on `V` with differences at most `R > 0` on `V`. For
-`τ ≠ 0`, the regret on the rounds `[s, s + τ)` against every `u ∈ U` is at most
+/-- **The regret of CBCE on every interval, with the geometric covering intervals**, for a learner
+`B` whose regret against the comparators of `U` is at most `K n ^ α` after `n` rounds, with `K ≥ 0`
+and `α > 0`. Let `V` contain the plays of `B`, let the losses of the rounds `t ∈ [s, s + τ)` be
+convex on `V`, and let those of all the rounds `t < s + τ` have differences at most `R > 0` on `V`.
+For `τ ≠ 0`, the regret on the rounds `[s, s + τ)` against every `u ∈ U` is at most
 `2 K ((2 τ) ^ α - 1) / (2 ^ α - 1) + R + 10 R √(τ log (3 e (s + τ + 1) ^ 2 + 1))`. -/
 theorem intervalRegret_run_coveringCBCE_le {K α : ℝ}
     (hB : B.HasRegretBound L adm U fun n _ _ _ ↦ K * (n : ℝ) ^ α) (hK : 0 ≤ K) (hα : 0 < α)
     (hBV : ∀ c g t, B.run c g t ∈ V) (hR : 0 < R)
-    (hconv : ∀ t < s + τ, ConvexOn ℝ V (L (g t)))
+    (hconv : ∀ t ∈ Ico s (s + τ), ConvexOn ℝ V (L (g t)))
     (hrange : ∀ t < s + τ, ∀ x ∈ V, ∀ x' ∈ V, L (g t) x - L (g t) x' ≤ R)
     (hg : ∀ t ∈ Ico s (s + τ), adm (c t) (g t)) (hu : u ∈ U) (hτ : τ ≠ 0) :
     intervalRegret (fun t ↦ L (g t)) ((B.coveringCBCE L R).run c g) u s τ ≤
@@ -540,7 +546,8 @@ theorem stronglyAdaptiveRegret_run_coveringCBCE_le {K α : ℝ} {n : ℕ}
       ((2 * K * (((2 * τ : ℝ) ^ α - 1) / (2 ^ α - 1)) + R +
         10 * R * √(τ * log (3 * exp 1 * (n + 1) ^ 2 + 1)) : ℝ) : EReal) := by
   refine stronglyAdaptiveRegret_le_iff.2 fun s hs u hu ↦ EReal.coe_le_coe_iff.2 ?_
-  refine (intervalRegret_run_coveringCBCE_le hB hK hα hBV hR (fun t ht ↦ hconv t (by omega))
+  refine (intervalRegret_run_coveringCBCE_le hB hK hα hBV hR
+    (fun t ht ↦ hconv t ((mem_Ico.1 ht).2.trans_le hs))
     (fun t ht ↦ hrange t (by omega)) (fun t ht ↦ hg t ((mem_Ico.1 ht).2.trans_le hs)) hu
     hτ).trans ?_
   have hs : (s : ℝ) + τ ≤ n := mod_cast hs
@@ -553,13 +560,6 @@ section Linearized
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   {B : OnlineLearner C (E →L[ℝ] ℝ) E} {V : Set E} {u : E} {D G : ℝ} {ℓ : ℕ → E → ℝ}
   {y : ℕ → E →L[ℝ] ℝ}
-
-/-- The values of a linear loss of dual norm at most `G` differ by at most `D * G` on a set whose
-points are at distance at most `D`. -/
-private lemma apply_sub_apply_le_mul {y : E →L[ℝ] ℝ} (hD : ∀ x ∈ V, ∀ x' ∈ V, ‖x - x'‖ ≤ D)
-    (hy : ‖y‖ ≤ G) {x x' : E} (hx : x ∈ V) (hx' : x' ∈ V) : y x - y x' ≤ D * G := by
-  rw [← map_sub, mul_comm]
-  exact (le_abs_self _).trans (y.le_of_opNorm_le_of_le hy (hD x hx x' hx'))
 
 /-- **The regret of CBCE on every interval for linearized convex losses, with a copy at every
 round** [Ora, Theorem 14.9]. Let `V` be a convex set that contains the plays of `B` and whose points
@@ -582,7 +582,8 @@ theorem intervalRegret_run_everyRoundCBCE_le_of_hasSubgradientWithinAt
   (intervalRegret_le_intervalRegret_of_hasSubgradientWithinAt hℓ hu).trans <|
     intervalRegret_run_everyRoundCBCE_le hB hBV (mul_pos hD₀ hG)
       (fun t _ ↦ (y t).toLinearMap.convexOn hV)
-      (fun t ht _ hx _ hx' ↦ apply_sub_apply_le_mul hD (hy t ht) hx hx')
+      (fun t ht _ hx _ hx' ↦ (ContinuousLinearMap.apply_sub_apply_le_of_opNorm_le_of_norm_sub_le
+        (hy t ht) (hD _ hx _ hx')).trans_eq (mul_comm G D))
       (fun t ht ↦ hy t (mem_Ico.1 ht).2) hu
 
 /-- **The regret of CBCE on every interval for linearized convex losses, with the geometric covering
@@ -605,7 +606,8 @@ theorem intervalRegret_run_coveringCBCE_le_of_hasSubgradientWithinAt {K α : ℝ
   (intervalRegret_le_intervalRegret_of_hasSubgradientWithinAt hℓ hu).trans <|
     intervalRegret_run_coveringCBCE_le hB hK hα hBV (mul_pos hD₀ hG)
       (fun t _ ↦ (y t).toLinearMap.convexOn hV)
-      (fun t ht _ hx _ hx' ↦ apply_sub_apply_le_mul hD (hy t ht) hx hx')
+      (fun t ht _ hx _ hx' ↦ (ContinuousLinearMap.apply_sub_apply_le_of_opNorm_le_of_norm_sub_le
+        (hy t ht) (hD _ hx _ hx')).trans_eq (mul_comm G D))
       (fun t ht ↦ hy t (mem_Ico.1 ht).2) hu hτ
 
 end Linearized

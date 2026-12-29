@@ -24,6 +24,8 @@ enters the lower bounds of online linear optimization.
 
 * `ContinuousLinearMap.apply_le_opNorm_mul_norm`: `f x ≤ ‖f‖ * ‖x‖` for `f : E →L[ℝ] ℝ`, and
   `ContinuousLinearMap.max_apply_zero_le_opNorm_mul_norm`: the same bound for the positive part.
+* `ContinuousLinearMap.apply_sub_apply_le_of_opNorm_le_of_norm_sub_le`: if `‖f‖ ≤ G` and
+  `‖x - x'‖ ≤ D`, then `f x - f x' ≤ G * D`.
 * `ContinuousLinearMap.apply_sub_le_apply_sub_one_sub_smul_add_smul_add`: replacing `u` by the
   mixture `(1 - γ) • u + γ • c`, with `γ ≥ 0`, changes `f (a - u)` by at most
   `γ * ‖f‖ * ‖c - u‖`.
@@ -59,6 +61,13 @@ theorem apply_le_opNorm_mul_norm (f : E →L[ℝ] ℝ) (x : E) : f x ≤ ‖f‖
 the norm of its argument: `max (f x) 0 ≤ ‖f‖ * ‖x‖`. -/
 theorem max_apply_zero_le_opNorm_mul_norm (f : E →L[ℝ] ℝ) (x : E) : max (f x) 0 ≤ ‖f‖ * ‖x‖ :=
   max_le (f.apply_le_opNorm_mul_norm x) (by positivity)
+
+/-- The values of a real continuous linear functional of operator norm at most `G` at two points at
+distance at most `D` differ by at most `G * D`. -/
+theorem apply_sub_apply_le_of_opNorm_le_of_norm_sub_le {f : E →L[ℝ] ℝ} {x x' : E} {G D : ℝ}
+    (hf : ‖f‖ ≤ G) (hx : ‖x - x'‖ ≤ D) : f x - f x' ≤ G * D := by
+  rw [← map_sub]
+  exact (Real.le_norm_self _).trans (f.le_of_opNorm_le_of_le hf hx)
 
 /-- **Mixing a comparator costs little against a linear loss.** For a real continuous linear
 functional `f` and `γ ≥ 0`, replacing `u` by the mixture `(1 - γ) • u + γ • c` changes `f (a - u)`
