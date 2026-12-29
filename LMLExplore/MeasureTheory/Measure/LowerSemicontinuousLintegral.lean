@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import TauCeti.MeasureTheory.Measure.LowerSemicontinuousLintegral
 
 /-!
@@ -76,26 +77,8 @@ theorem isClosed_setOfPred_integrable_integral_le_probabilityMeasure {g : Ω →
       {μ : ProbabilityMeasure Ω |
         ∫⁻ x, ENNReal.ofReal (g x + c) ∂(μ : Measure Ω) ≤ ENNReal.ofReal (a + c)} := by
     ext μ
-    simp only [mem_ofPred_eq]
-    have hm : AEStronglyMeasurable (fun x ↦ g x + c) (μ : Measure Ω) :=
-      (hg.measurable.add_const c).aestronglyMeasurable
-    constructor
-    · rintro ⟨hi, hle⟩
-      rw [← ofReal_integral_eq_lintegral_ofReal (integrable_add_const_iff.2 hi) (ae_of_all _ hgc),
-        integral_add hi (integrable_const c)]
-      refine ENNReal.ofReal_le_ofReal ?_
-      simp only [integral_const, probReal_univ, one_smul]
-      linarith
-    · intro hle
-      have hi : Integrable (fun x ↦ g x + c) (μ : Measure Ω) :=
-        ⟨hm, (hasFiniteIntegral_iff_ofReal (ae_of_all _ hgc)).2
-          (hle.trans_lt ENNReal.ofReal_lt_top)⟩
-      have hgi : Integrable g (μ : Measure Ω) := integrable_add_const_iff.1 hi
-      refine ⟨hgi, ?_⟩
-      have h1 := integral_eq_lintegral_of_nonneg_ae (ae_of_all _ hgc) hm
-      rw [integral_add hgi (integrable_const c)] at h1
-      simp only [integral_const, probReal_univ, one_smul] at h1
-      linarith [ENNReal.toReal_le_of_le_ofReal hac hle]
+    exact integrable_and_integral_le_iff_lintegral_ofReal_add_le
+      hg.measurable.aestronglyMeasurable (ae_of_all _ hgc) hac
   rw [heq]
   exact TauCeti.isClosed_setOfPred_lintegral_le_probabilityMeasure
     (ENNReal.continuous_ofReal.comp_lowerSemicontinuous (hg.add lowerSemicontinuous_const)
