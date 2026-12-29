@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Order.Filter.AtTopBot.Basic
 import Mathlib.Order.Filter.Finite
+import Mathlib.Order.Interval.Finset.Nat
 
 /-!
 # Diagonal selection along a filter, and terms chosen one after the other
@@ -98,17 +99,15 @@ theorem exists_seq_forall_lt_of_forall_eventually {β : Type*} {l : Filter β} [
     {V : ℕ → β → Prop} {P : ℕ → β → β → Prop} (hV : ∀ n, ∀ᶠ y in l, V n y)
     (hP : ∀ n x, ∀ᶠ y in l, P n x y) :
     ∃ x : ℕ → β, (∀ n, V n (x n)) ∧ ∀ m n, m < n → P m (x m) (x n) := by
-  -- a choice of the term `n` for all values `z` of the previous terms
-  have h (n : ℕ) (z : ∀ m < n, β) : ∃ y, V n y ∧ ∀ m (hm : m < n), P m (z m hm) y := by
-    have h' : ∀ᶠ y in l, ∀ m : Fin n, P m (z m m.isLt) y :=
-      eventually_all.2 fun m ↦ hP m (z m m.isLt)
-    obtain ⟨y, hy, hy'⟩ := ((hV n).and h').exists
-    exact ⟨y, hy, fun m hm ↦ hy' ⟨m, hm⟩⟩
-  choose F hF hFP using h
-  let x : ℕ → β := fun n ↦ Nat.strongRec F n
-  have hx (n : ℕ) : x n = F n fun m _ ↦ x m := Nat.strongRec_eq F n
-  refine ⟨x, fun n ↦ hx n ▸ hF n _, fun m n hmn ↦ ?_⟩
-  rw [hx n]
-  exact hFP n (fun m _ ↦ x m) m hmn
+  -- choose functions `F k` one after the other, where `F k n` is a candidate for the term `n`,
+  -- far enough for the terms `m < n` of the previous functions, and take the diagonal
+  obtain ⟨F, hF, hFP⟩ := exists_seq_of_forall_finset_exists (fun f : ℕ → β ↦ ∀ n, V n (f n))
+    (fun f g ↦ ∀ m n, m < n → P m (f m) (g n)) fun s _ ↦ by
+      have h (n : ℕ) : ∃ y, V n y ∧ ∀ f ∈ s, ∀ m ∈ Set.Iio n, P m (f m) y :=
+        ((hV n).and <| (eventually_all_finset s).2 fun f _ ↦
+          (eventually_all_finite (Set.finite_Iio n)).2 fun m _ ↦ hP m (f m)).exists
+      choose g hg hgP using h
+      exact ⟨g, hg, fun f hf m n hmn ↦ hgP n f hf m (Set.mem_Iio.2 hmn)⟩
+  exact ⟨fun n ↦ F n n, fun n ↦ hF n n, fun m n hmn ↦ hFP m n hmn m n hmn⟩
 
 end Filter
