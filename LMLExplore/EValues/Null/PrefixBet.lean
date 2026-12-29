@@ -27,6 +27,10 @@ which this file shows produce bets again:
   the two are independent under an i.i.d. law;
 * **mixtures** `∑ i, w i * f i`, countable or finite, with weights of sum at most `1`
   (`ProbabilityTheory.isEVar_tsum_mul`, `ProbabilityTheory.isEVar_finsetSum_mul`, for any null);
+* **weighted shift-prefix mixtures** `shiftPrefixMixture w M n`, summing over shifts `s < n` the
+  weight `w s` times the bet `M (n - s)` read after skipping the first `s` observations; when the
+  underlying bets `M` are adapted to `Filtration.piLT`, the mixture is a function of the first
+  `n` observations;
 * **skipping or betting**: a mixture of a skip and of finitely many bets on the first observations,
   each followed by a bet on the next ones;
 * **parsing into blocks**: the product `seqBlockProd m V k` of a bet `V` on `m` observations over
@@ -58,8 +62,19 @@ depending on the first `n` coordinates only (`Filtration.measurable_piLT_of_depe
 `Measurable.dependsOn_of_piLT`), which is how the payoffs of the restarted rounds are described
 (`ProbabilityTheory.DependsOnBefore.dependsOn_indicator_le`).
 
+## Main definitions
+
+* `shiftPrefixMixture w M n`: the weighted shift-prefix mixture, summing over `s ∈ Finset.range n`
+  the weight `w s` times the bet `M (n - s)` read after shifting `s` observations.
+
 ## Main statements
 
+* `shiftPrefixMixture_apply`: the defining finite-sum equality for `shiftPrefixMixture`.
+* `adapted_shiftPrefixMixture`: if `M` is adapted to the first-observation filtration, then
+  `shiftPrefixMixture w M` is adapted to it.
+* `isEVar_shiftPrefixMixture`: if each `M n` is an e-variable for the i.i.d. null and the weights
+  `w s` for `s < n` sum to at most `1`, then `shiftPrefixMixture w M n` is an e-variable for the
+  i.i.d. null.
 * `ProbabilityTheory.IsEVar.comp_shift_iterate`: a bet read after the first `n` observations is a
   bet.
 * `ProbabilityTheory.IsEVar.mul_comp_shift_iterate`: the concatenation of a bet on the first `n`
@@ -115,6 +130,39 @@ theorem IsEVar.comp_shift_iterate (hg : IsEVar g (iidNull S₁)) (n : ℕ) :
     IsEVar (fun ω ↦ g ((shift 𝓧)^[n] ω)) (iidNull S₁) :=
   (isEVar_mapNull_iff (measurable_shift_iterate n) hg.measurable).1
     (by rwa [mapNull_shift_iterate_iidNull])
+
+/-- **Weighted shift-prefix mixture.** With weights `w` indexed by the skipped prefix, a family
+`M` of bets, and time `n`, the mixture `shiftPrefixMixture w M n` sums, over `s ∈ Finset.range n`,
+`w s` times the bet `M (n - s)` read after shifting `s` observations. -/
+noncomputable def shiftPrefixMixture (w : ℕ → ℝ≥0∞) (M : ℕ → (ℕ → 𝓧) → ℝ≥0∞) (n : ℕ)
+    (ω : ℕ → 𝓧) : ℝ≥0∞ :=
+  ∑ s ∈ Finset.range n, w s * M (n - s) ((shift 𝓧)^[s] ω)
+
+/-- The defining equality for the weighted shift-prefix mixture, for arbitrary weights `w`,
+a family `M` of bets, time `n`, and observation sequence `ω`. -/
+@[simp]
+theorem shiftPrefixMixture_apply (w : ℕ → ℝ≥0∞) (M : ℕ → (ℕ → 𝓧) → ℝ≥0∞) (n : ℕ)
+    (ω : ℕ → 𝓧) :
+    shiftPrefixMixture w M n ω = ∑ s ∈ Finset.range n, w s * M (n - s) ((shift 𝓧)^[s] ω) :=
+  (rfl)
+
+/-- The weighted shift-prefix mixture is adapted to the first-observation filtration
+whenever the underlying bets are adapted. -/
+theorem adapted_shiftPrefixMixture {w : ℕ → ℝ≥0∞} {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
+    (hM : Adapted Filtration.piLT M) :
+    Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (shiftPrefixMixture w M) := fun n ↦ by
+  refine Finset.measurable_sum _ fun s hs ↦ ((hM (n - s)).comp ?_).const_mul _
+  exact measurable_piLT_shift_iterate (Nat.add_sub_cancel' (Finset.mem_range.1 hs).le).le
+
+/-- The shift-prefix mixture of e-variables for the i.i.d. null is an e-variable for it, when
+the weights in the finite sum total at most one: a mixture of bets read after skipping
+observations. -/
+theorem isEVar_shiftPrefixMixture {w : ℕ → ℝ≥0∞} {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
+    (hM : ∀ n, IsEVar (M n) (iidNull S₁)) (n : ℕ)
+    (hw : ∑ s ∈ Finset.range n, w s ≤ 1) :
+    IsEVar (shiftPrefixMixture w M n) (iidNull S₁) := by
+  unfold shiftPrefixMixture
+  exact isEVar_finsetSum_mul _ (fun s _ ↦ (hM (n - s)).comp_shift_iterate s) hw
 
 /-- **A bet on fresh observations is a conditional e-variable.** An e-variable for the i.i.d. null,
 read on the observations after the first `t`, is a conditional e-variable for the i.i.d. null given

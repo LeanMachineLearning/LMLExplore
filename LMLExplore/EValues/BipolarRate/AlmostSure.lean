@@ -558,34 +558,12 @@ private lemma coe_le_bipolarRate_of_ae_frequently (Q : Measure 𝓧) [IsProbabil
 
 /-! ### The mixture over shifts -/
 
-variable (M) in
-/-- The mixture over `s < n` of the functions `M (n - s)` of the observations after the first
-`s`, with weights `2⁻¹ ^ (s + 1)`. -/
-private noncomputable def shiftMixture (n : ℕ) (ω : ℕ → 𝓧) : ℝ≥0∞ :=
-  ∑ s ∈ Finset.range n, 2⁻¹ ^ (s + 1) * M (n - s) ((shift 𝓧)^[s] ω)
-
-/-- The shift mixture of functions of the first observations is a function of the first `n`
-observations. -/
-private lemma adapted_shiftMixture (hM : Adapted Filtration.piLT M) :
-    Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (shiftMixture M) := fun n ↦ by
-  refine Finset.measurable_sum _ fun s hs ↦ ((hM (n - s)).comp ?_).const_mul _
-  exact measurable_piLT_shift_iterate (Nat.add_sub_cancel' (Finset.mem_range.1 hs).le).le
-
-/-- The shift mixture of e-variables for the i.i.d. null is an e-variable for it: a mixture of
-bets read after skipping observations. -/
-private lemma isEVar_shiftMixture {S : Set (Measure 𝓧)} (hM : ∀ n, IsEVar (M n) (iidNull S))
-    (n : ℕ) : IsEVar (shiftMixture M n) (iidNull S) := by
-  unfold shiftMixture
-  refine isEVar_finsetSum_mul _ (fun s _ ↦ (hM (n - s)).comp_shift_iterate s) ?_
-  calc ∑ s ∈ Finset.range n, (2⁻¹ : ℝ≥0∞) ^ (s + 1)
-  _ ≤ ∑' s, (2⁻¹ : ℝ≥0∞) ^ (s + 1) := sum_le_tsum _
-  _ = 1 := ENNReal.tsum_geometric_two_add_one
-
 /-- If `M m ≥ exp (m L)` for infinitely many `m` along the shifted sequence, then the shift
 mixture exceeds `exp (n L')` for infinitely many `n`, for every `L' < L`. -/
 private lemma frequently_le_shiftMixture {L L' : ℝ} (hLL' : L' < L) {s : ℕ} {ω : ℕ → 𝓧}
     (h : ∃ᶠ m : ℕ in atTop, ENNReal.ofReal (Real.exp (m * L)) ≤ M m ((shift 𝓧)^[s] ω)) :
-    ∃ᶠ n : ℕ in atTop, ENNReal.ofReal (Real.exp (n * L')) ≤ shiftMixture M n ω := by
+    ∃ᶠ n : ℕ in atTop, ENNReal.ofReal (Real.exp (n * L')) ≤
+      shiftPrefixMixture (fun s ↦ (2⁻¹ : ℝ≥0∞) ^ (s + 1)) M n ω := by
   obtain ⟨m₀, hm₀⟩ := exists_nat_gt ((s * L' + (s + 1) * Real.log 2) / (L - L'))
   rw [frequently_atTop] at h ⊢
   intro a
@@ -606,8 +584,10 @@ private lemma frequently_le_shiftMixture {L L' : ℝ} (hLL' : L' < L) {s : ℕ} 
       ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
   _ ≤ 2⁻¹ ^ (s + 1) * M m ((shift 𝓧)^[s] ω) := by gcongr
   _ = 2⁻¹ ^ (s + 1) * M (m + s - s) ((shift 𝓧)^[s] ω) := by rw [Nat.add_sub_cancel]
-  _ ≤ shiftMixture M (m + s) ω :=
-    Finset.single_le_sum (f := fun s' ↦ 2⁻¹ ^ (s' + 1) * M (m + s - s') ((shift 𝓧)^[s'] ω))
+  _ ≤ shiftPrefixMixture (fun s ↦ (2⁻¹ : ℝ≥0∞) ^ (s + 1)) M (m + s) ω := by
+    rw [shiftPrefixMixture_apply]
+    exact Finset.single_le_sum
+      (f := fun t ↦ (2⁻¹ : ℝ≥0∞) ^ (t + 1) * M (m + s - t) ((shift 𝓧)^[t] ω))
       (fun _ _ ↦ bot_le) (Finset.mem_range.2 (by omega))
 
 /-! ### The almost sure growth bound -/
@@ -663,13 +643,20 @@ theorem ae_limsup_log_div_le_bipolarRate_of_adapted (Q₁ : Measure 𝓧) [IsPro
     have hUae : ∀ᵐ ω ∂μ, ω ∈ U := by
       rw [ae_iff]
       exact ae_eq_univ.1 hU
+    let w : ℕ → ℝ≥0∞ := fun s => (2⁻¹ : ℝ≥0∞) ^ (s + 1)
+    have hw_sum : ∀ n : ℕ, ∑ s ∈ Finset.range n, w s ≤ 1 := by
+      intro n
+      calc ∑ s ∈ Finset.range n, w s ≤ ∑' s, w s :=
+            sum_le_tsum _
+        _ = 1 := ENNReal.tsum_geometric_two_add_one
     have hae : ∀ᵐ ω ∂μ, ∃ᶠ n : ℕ in atTop,
-        ENNReal.ofReal (Real.exp (n * ((d + L) / 2))) ≤ shiftMixture F n ω := by
+        ENNReal.ofReal (Real.exp (n * ((d + L) / 2))) ≤ shiftPrefixMixture w F n ω := by
       filter_upwards [hUae] with ω hω
       obtain ⟨s, hs⟩ := Set.mem_iUnion.1 hω
-      exact frequently_le_shiftMixture (by linarith) hs
-    have h := coe_le_bipolarRate_of_ae_frequently Q₁ hS₁ (isEVar_shiftMixture hFe)
-      (adapted_shiftMixture hF) hae
+      exact frequently_le_shiftMixture (M := F) (L := L) (L' := (d + L) / 2) (by linarith) hs
+    have h := coe_le_bipolarRate_of_ae_frequently Q₁ hS₁
+      (fun n => isEVar_shiftPrefixMixture (w := w) hFe n (hw_sum n))
+      (adapted_shiftPrefixMixture (w := w) hF) hae
     rw [← hdeq, EReal.coe_le_coe_iff] at h
     linarith
   -- the upper limit is `expGrowthSup (F · ω)` by definition
