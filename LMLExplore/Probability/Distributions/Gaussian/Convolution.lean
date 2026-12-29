@@ -156,7 +156,8 @@ lemma gaussianConvPDFReal_dirac (θ : ℝ) (v : ℝ≥0) (x : ℝ) :
     gaussianConvPDFReal (Measure.dirac θ) v x = gaussianPDFReal θ v x := by
   rw [gaussianConvPDFReal_def, integral_dirac]
 
-/-- For a scalar multiple of a measure, `gaussianConvPDFReal` is multiplied by the scalar. -/
+/-- For the multiple of a measure by `c : ℝ≥0∞`, `gaussianConvPDFReal` is multiplied by `c.toReal`,
+which is `0` for `c = ∞`. -/
 @[simp]
 lemma gaussianConvPDFReal_smul_measure (c : ℝ≥0∞) (π : Measure ℝ) (v : ℝ≥0) (x : ℝ) :
     gaussianConvPDFReal (c • π) v x = c.toReal * gaussianConvPDFReal π v x := by

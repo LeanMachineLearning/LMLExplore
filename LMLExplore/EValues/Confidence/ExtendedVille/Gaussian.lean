@@ -11,6 +11,7 @@ public import Mathlib.Probability.Distributions.Gaussian.Real
 public import TauCeti.Analysis.Convex.LogConcave
 
 import LMLExplore.EValues.Confidence.ExtendedVille.Convex
+import LMLExplore.EValues.Confidence.ExtendedVille.SampleMean
 import LMLExplore.Probability.Distributions.Gaussian.LogConcave
 
 /-!
@@ -52,7 +53,7 @@ commit `6db2ef6`.
 public section
 
 open MeasureTheory Function Set
-open scoped ENNReal NNReal
+open scoped BigOperators ENNReal NNReal
 
 namespace ProbabilityTheory
 
@@ -121,13 +122,15 @@ theorem extendedVilleCalibration_mixtureLikelihoodRatio_gaussianPDF [NeZero π] 
     (integrable_gaussianPDFReal θ₀ v).mono' (by fun_prop) (ae_of_all _ fun z ↦ by
       rw [Real.norm_of_nonneg (h0 z)]
       exact min_le_left _ _)
-  rw [extendedVilleCalibration_eq_lintegral_min (f := fun θ ↦ gaussianPDF θ v) (by fun_prop)
-    (ae_of_all _ fun _ ↦ gaussianPDF_ne_top), mixtureLikelihoodRatio_unique,
+  -- a sample of one observation is equal to its mean
+  have hy : 𝔼 i, y i = y default := by simp [Finset.expect]
+  have hv1 : v / Fintype.card ι = v := by simp
+  rw [extendedVilleCalibration_gaussianPDF_eq_lintegral_min hv, hy, hv1,
     ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ h0)]
   refine lintegral_congr fun z ↦ ?_
-  rw [ENNReal.ofReal_min, ← ofReal_gaussianConvPDFReal (hπ z),
-    ← ofReal_gaussianConvPDFReal (hπ (y default)), gaussianPDF,
-    gaussianPDF, ENNReal.inv_div (.inl ENNReal.ofReal_ne_top) (.inl (by simpa using hg _)),
-    ← ENNReal.ofReal_div_of_pos (hm _), ← ENNReal.ofReal_mul (div_pos (hg _) (hm _)).le]
+  rw [ENNReal.ofReal_min, ENNReal.ofReal_mul (div_pos (hg _) (hm _)).le,
+    ENNReal.ofReal_div_of_pos (hm _), ofReal_gaussianConvPDFReal (hπ z),
+    ofReal_gaussianConvPDFReal (hπ (y default))]
+  simp only [gaussianPDF_def]
 
 end ProbabilityTheory

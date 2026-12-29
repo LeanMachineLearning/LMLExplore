@@ -24,8 +24,7 @@ observation is log-concave (`ProbabilityTheory.ordConnected_extendedVilleSet_gau
 not enough that the prior is symmetric and unimodal. The prior
 `(1 - 10⁻⁸) 𝒩(0, 10⁻⁴) + 10⁻⁸ 𝒩(0, 100)` has a smooth density, even and strictly decreasing on
 `[0, ∞)`. For one observation `10.3` of variance `1`, the extended Ville set at level `1 / 5`
-contains `5.6`, close to the mode of the prior, and the observation `10.3`, but not `7`
-[EVR26, Note 65].
+contains `5.6` and the observation `10.3`, but not `7` [EVR26, Note 65].
 
 ## Main definitions
 
@@ -99,8 +98,9 @@ instance isProbabilityMeasure_twoGaussiansPrior : IsProbabilityMeasure twoGaussi
     norm_num
 
 /-- The density of `twoGaussiansPrior` is positive. -/
-lemma twoGaussiansPDFReal_pos (x : ℝ) : 0 < twoGaussiansPDFReal x :=
-  add_pos (mul_pos (by norm_num) (gaussianPDFReal_pos _ _ _ (by positivity)))
+lemma twoGaussiansPDFReal_pos (x : ℝ) : 0 < twoGaussiansPDFReal x := by
+  rw [twoGaussiansPDFReal_def]
+  exact add_pos (mul_pos (by norm_num) (gaussianPDFReal_pos _ _ _ (by positivity)))
     (mul_pos (by positivity) (gaussianPDFReal_pos _ _ _ (by positivity)))
 
 /-- The density of `twoGaussiansPrior` is smooth. -/
@@ -108,7 +108,8 @@ lemma twoGaussiansPDFReal_pos (x : ℝ) : 0 < twoGaussiansPDFReal x :=
 lemma contDiff_twoGaussiansPDFReal {n : WithTop ℕ∞} : ContDiff ℝ n twoGaussiansPDFReal := by
   have h (u : ℝ≥0) : ContDiff ℝ n (gaussianPDFReal 0 u) :=
     TauCeti.Probability.contDiff_gaussianPDFReal 0 u
-  exact ((h _).const_smul (1 - 1 / 10 ^ 8 : ℝ)).add ((h _).const_smul (1 / 10 ^ 8 : ℝ))
+  rw [funext twoGaussiansPDFReal_def]
+  exact (contDiff_const.mul (h _)).add (contDiff_const.mul (h _))
 
 /-- `twoGaussiansPrior` has the density `twoGaussiansPDFReal`. -/
 theorem twoGaussiansPrior_eq_withDensity :
@@ -129,8 +130,10 @@ lemma twoGaussiansPDFReal_neg (x : ℝ) : twoGaussiansPDFReal (-x) = twoGaussian
   simp [twoGaussiansPDFReal_def, TauCeti.Probability.gaussianPDFReal_zero_neg]
 
 /-- **The prior is unimodal**: its density is strictly decreasing on `[0, ∞)`. -/
-theorem strictAntiOn_twoGaussiansPDFReal : StrictAntiOn twoGaussiansPDFReal (Ici 0) :=
-  fun x hx y hy hxy ↦ add_lt_add
+theorem strictAntiOn_twoGaussiansPDFReal : StrictAntiOn twoGaussiansPDFReal (Ici 0) := by
+  intro x hx y hy hxy
+  rw [twoGaussiansPDFReal_def, twoGaussiansPDFReal_def]
+  exact add_lt_add
     (mul_lt_mul_of_pos_left (strictAntiOn_gaussianPDFReal 0 (by positivity) hx hy hxy)
       (by norm_num))
     (mul_lt_mul_of_pos_left (strictAntiOn_gaussianPDFReal 0 (by positivity) hx hy hxy)
@@ -214,7 +217,7 @@ private lemma gaussianPDFReal_marginal_snd (x : ℝ) : gaussianPDFReal 0 (100 + 
   rw [gaussianPDFReal_zero_eq, h]
   norm_num
 
-/-- The marginal density at the observation is bounded from below by its second component. -/
+/-- A lower bound of the marginal density at the observation. -/
 private lemma le_marginal :
     (√(2 * Real.pi))⁻¹ * 5.8e-10 ≤ gaussianConvPDFReal twoGaussiansPrior 1 10.3 := by
   have h1 : 0.099 ≤ (√101)⁻¹ := by
@@ -266,17 +269,35 @@ private noncomputable def calibrationIntegrand (θ x : ℝ) : ℝ :=
 private lemma marginal_pos (x : ℝ) : 0 < gaussianConvPDFReal twoGaussiansPrior 1 x :=
   gaussianConvPDFReal_pos one_ne_zero (lintegral_gaussianPDF_mean_ne_top _ 1 x)
 
-private lemma calibrationIntegrand_nonneg (θ x : ℝ) : 0 ≤ calibrationIntegrand θ x :=
-  le_min (gaussianPDFReal_nonneg _ _ _)
+private lemma calibrationIntegrand_def (θ x : ℝ) : calibrationIntegrand θ x =
+    min (gaussianPDFReal θ 1 x) (gaussianPDFReal θ 1 10.3 /
+      gaussianConvPDFReal twoGaussiansPrior 1 10.3 * gaussianConvPDFReal twoGaussiansPrior 1 x) :=
+  (rfl)
+
+private lemma calibrationIntegrand_le_gaussianPDFReal (θ x : ℝ) :
+    calibrationIntegrand θ x ≤ gaussianPDFReal θ 1 x := by
+  rw [calibrationIntegrand_def]
+  exact min_le_left _ _
+
+private lemma calibrationIntegrand_le_mul_marginal (θ x : ℝ) :
+    calibrationIntegrand θ x ≤ gaussianPDFReal θ 1 10.3 /
+      gaussianConvPDFReal twoGaussiansPrior 1 10.3 * gaussianConvPDFReal twoGaussiansPrior 1 x := by
+  rw [calibrationIntegrand_def]
+  exact min_le_right _ _
+
+private lemma calibrationIntegrand_nonneg (θ x : ℝ) : 0 ≤ calibrationIntegrand θ x := by
+  rw [calibrationIntegrand_def]
+  exact le_min (gaussianPDFReal_nonneg _ _ _)
     (mul_nonneg (div_nonneg (gaussianPDFReal_nonneg _ _ _) (marginal_pos _).le) (marginal_pos _).le)
 
 private lemma integrable_calibrationIntegrand (θ : ℝ) : Integrable (calibrationIntegrand θ) := by
   have h : Continuous (gaussianConvPDFReal twoGaussiansPrior 1) :=
     (contDiff_gaussianConvPDFReal (n := 0) (lintegral_gaussianPDF_mean_ne_top _ 1)).continuous
-  refine (integrable_gaussianPDFReal θ 1).mono' (by unfold calibrationIntegrand; fun_prop)
-    (ae_of_all _ fun x ↦ ?_)
+  refine (integrable_gaussianPDFReal θ 1).mono' (by
+    rw [funext (calibrationIntegrand_def θ)]
+    fun_prop) (ae_of_all _ fun x ↦ ?_)
   rw [Real.norm_of_nonneg (calibrationIntegrand_nonneg θ x)]
-  exact min_le_left _ _
+  exact calibrationIntegrand_le_gaussianPDFReal θ x
 
 private lemma mem_extendedVilleSet_twoGaussiansPrior_iff (θ : ℝ) :
     θ ∈ extendedVilleSet volume (fun θ ↦ gaussianPDF θ 1) twoGaussiansPrior (1 / 5) ![10.3] ↔
@@ -286,10 +307,10 @@ private lemma mem_extendedVilleSet_twoGaussiansPrior_iff (θ : ℝ) :
     simp
   rw [mem_extendedVilleSet_iff,
     extendedVilleCalibration_mixtureLikelihoodRatio_gaussianPDF one_ne_zero
-      (lintegral_gaussianPDF_mean_ne_top _ 1), h,
-    ENNReal.ofReal_le_ofReal_iff (integral_nonneg fun x ↦ ?_)]
-  · rfl
-  · exact calibrationIntegrand_nonneg θ x
+      (lintegral_gaussianPDF_mean_ne_top _ 1)]
+  -- the integral is the one of `calibrationIntegrand`, as the only observation is `10.3`
+  simp only [Matrix.cons_val_fin_one, ← calibrationIntegrand_def]
+  rw [h, ENNReal.ofReal_le_ofReal_iff (integral_nonneg (calibrationIntegrand_nonneg θ))]
 
 /-- At the observation, the integrand is the Gaussian density on `[9.3, 10.3]`: the marginal density
 is nonincreasing there. -/
@@ -303,6 +324,7 @@ private lemma le_integral_calibrationIntegrand_right :
         gaussianConvPDFReal twoGaussiansPrior 1 x :=
       antitoneOn_marginal (mem_Ici.2 (by linarith [hx.1])) (mem_Ici.2 (by norm_num)) hx.2
     have h3 : calibrationIntegrand 10.3 x = gaussianPDFReal 10.3 1 x := by
+      rw [calibrationIntegrand_def]
       refine min_eq_left (h1.trans ?_)
       rw [div_mul_eq_mul_div, le_div_iff₀ (marginal_pos _)]
       exact mul_le_mul_of_nonneg_left h2 (gaussianPDFReal_nonneg _ _ _)
@@ -320,7 +342,7 @@ private lemma le_integral_calibrationIntegrand_right :
         setIntegral_mono_on (integrableOn_const (by simp)) hint.integrableOn measurableSet_Ioc hle
     _ ≤ _ := setIntegral_le_integral hint (ae_of_all _ (calibrationIntegrand_nonneg _))
 
-/-- A lower bound of the marginal density by its first component. -/
+/-- The marginal density is at least `0.99` times the density of `𝒩(0, 1)`. -/
 private lemma mul_exp_le_marginal (x : ℝ) :
     (√(2 * Real.pi))⁻¹ * (0.99 * Real.exp (-(x ^ 2 / 2))) ≤
       gaussianConvPDFReal twoGaussiansPrior 1 x := by
@@ -360,9 +382,9 @@ private lemma exp_mul_le_exp_neg : Real.exp 10.08 * 6.3e-10 ≤ 0.99 * Real.exp 
         rw [mul_left_comm, ← Real.exp_add]
         norm_num
 
-/-- At `5.6`, the first component of the marginal density, multiplied by the ratio of the two
-densities at the observation, is at least the Gaussian density before `4.6`, and at least this
-density multiplied by an exponential factor after `4.6`. -/
+/-- At the parameter `5.6`, the marginal density multiplied by the ratio of the two densities at the
+observation is at least the density of `𝒩(5.6, 1)` multiplied by `exp (5.6 * (4.6 - x))`, a factor
+which is at least `1` for `x ≤ 4.6`. -/
 private lemma gaussianPDFReal_mul_exp_le (x : ℝ) :
     gaussianPDFReal 5.6 1 x * Real.exp (5.6 * (4.6 - x)) ≤ gaussianPDFReal 5.6 1 10.3 /
       gaussianConvPDFReal twoGaussiansPrior 1 10.3 * gaussianConvPDFReal twoGaussiansPrior 1 x := by
@@ -427,8 +449,9 @@ private lemma le_integral_calibrationIntegrand_left :
           measureReal_Iic_gaussianReal _ one_ne_zero _
       _ ≤ _ := by
           refine setIntegral_mono_on (integrable_gaussianPDFReal _ _).integrableOn
-            hint.integrableOn measurableSet_Iic fun x hx ↦ le_min le_rfl
-              (le_trans ?_ (gaussianPDFReal_mul_exp_le x))
+            hint.integrableOn measurableSet_Iic fun x hx ↦ ?_
+          rw [calibrationIntegrand_def]
+          refine le_min le_rfl (le_trans ?_ (gaussianPDFReal_mul_exp_le x))
           exact le_mul_of_one_le_right (hf0 x) (Real.one_le_exp (by linarith [mem_Iic.1 hx]))
   -- the half-line on the right
   have h4 : (√(2 * Real.pi))⁻¹ * 0.1245 ≤ ∫ x in Ioi (4.6 : ℝ), calibrationIntegrand 5.6 x := by
@@ -453,7 +476,9 @@ private lemma le_integral_calibrationIntegrand_left :
       _ ≤ _ := by
           refine setIntegral_mono_on (by
             simpa only [hf] using ((integrable_gaussianPDFReal 0 1).const_mul _).integrableOn)
-            hint.integrableOn measurableSet_Ioi fun x hx ↦ le_min ?_ (gaussianPDFReal_mul_exp_le x)
+            hint.integrableOn measurableSet_Ioi fun x hx ↦ ?_
+          rw [calibrationIntegrand_def]
+          refine le_min ?_ (gaussianPDFReal_mul_exp_le x)
           exact mul_le_of_le_one_right (hf0 x)
             (Real.exp_le_one_iff.2 (by linarith [mem_Ioi.1 hx]))
   rw [← integral_add_compl (measurableSet_Iic (a := (4.6 : ℝ))) hint, compl_Iic]
@@ -539,13 +564,13 @@ private lemma integral_calibrationIntegrand_middle_lt :
   -- the half-line on the left
   have h1 : ∫ x in Iic (5.8 : ℝ), calibrationIntegrand 7 x ≤ 0.117 := by
     refine (setIntegral_mono_on hint.integrableOn (integrable_gaussianPDFReal 7 1).integrableOn
-      measurableSet_Iic fun x _ ↦ min_le_left _ _).trans ?_
+      measurableSet_Iic fun x _ ↦ calibrationIntegrand_le_gaussianPDFReal 7 x).trans ?_
     rw [← measureReal_Iic_gaussianReal _ one_ne_zero]
     exact measureReal_Iic_le
   -- the half-line on the right
   have h6 : ∫ x in Ioi (5.8 : ℝ), calibrationIntegrand 7 x ≤ 8e6 * 9.1e-9 := by
     refine (setIntegral_mono_on hint.integrableOn (hm.const_mul _).integrableOn
-      measurableSet_Ioi fun x _ ↦ min_le_right _ _).trans ?_
+      measurableSet_Ioi fun x _ ↦ calibrationIntegrand_le_mul_marginal 7 x).trans ?_
     rw [integral_const_mul]
     exact mul_le_mul ratio_le setIntegral_marginal_le
       (setIntegral_nonneg measurableSet_Ioi fun x _ ↦ (marginal_pos x).le) (by norm_num)
@@ -559,11 +584,11 @@ not an interval. -/
 theorem not_ordConnected_extendedVilleSet_twoGaussiansPrior :
     ¬ (extendedVilleSet volume (fun θ ↦ gaussianPDF θ 1) twoGaussiansPrior (1 / 5)
       ![10.3]).OrdConnected := fun h ↦ by
+  have h7mem : (7 : ℝ) ∈ Icc 5.6 10.3 := mem_Icc.2 ⟨by norm_num, by norm_num⟩
   -- `5.6` and `10.3` are in the set, `7` is not
   have h7 := h.out ((mem_extendedVilleSet_twoGaussiansPrior_iff _).2
     le_integral_calibrationIntegrand_left) ((mem_extendedVilleSet_twoGaussiansPrior_iff _).2
-    le_integral_calibrationIntegrand_right) (show (7 : ℝ) ∈ Icc 5.6 10.3 from
-      ⟨by norm_num, by norm_num⟩)
+    le_integral_calibrationIntegrand_right) h7mem
   exact integral_calibrationIntegrand_middle_lt.not_ge
     ((mem_extendedVilleSet_twoGaussiansPrior_iff _).1 h7)
 

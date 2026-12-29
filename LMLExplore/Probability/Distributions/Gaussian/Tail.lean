@@ -43,10 +43,9 @@ the expected number of rounds at which an optimal arm is underestimated [LS, Exe
   `𝔼[1 / P(Z > U) - 1] ≤ exp (-a² / 4) / √2 + exp (-a² / 2) (1 / a + 1 / a²)`.
 
 Along the way: the tail probability as an integral of the density
-(`measureReal_Ici_gaussianReal`, `measureReal_Iic_gaussianReal`), `P(X ≥ μ) = P(X ≤ μ) = 1 / 2` for
-`X ~ N(μ, v)` with `v ≠ 0` (`measureReal_Ici_gaussianReal_self`,
-`measureReal_Iic_gaussianReal_self`), the lower tail as an integral of `exp (-u² / (2 v))` over a
-bounded interval (`measureReal_Iic_gaussianReal_eq_sub_integral`), and
+(`measureReal_Ici_gaussianReal`, `measureReal_Iic_gaussianReal`), `P(X ≥ μ) = 1 / 2` for
+`X ~ N(μ, v)` with `v ≠ 0` (`measureReal_Ici_gaussianReal_self`), the lower tail as an integral of
+`exp (-u² / (2 v))` over a bounded interval (`measureReal_Iic_gaussianReal_eq_sub_integral`), and
 `∫ x in Ioi t, (x - μ) φ x = v φ t` for the density `φ` of `N(μ, v)`
 (`integral_Ioi_sub_mul_gaussianPDFReal`).
 
@@ -55,10 +54,10 @@ bounded interval (`measureReal_Iic_gaussianReal_eq_sub_integral`), and
 The lower bound `div_mul_gaussianPDFReal_le_measureReal_Ici_gaussianReal_zero_one` and its private
 helpers are adapted from the LMLPapers project (Rémy Degenne),
 `LMLPapers/LeanMachineLearning/ForMathlib/Probability/Distributions/Gaussian/Real.lean` in
-<https://github.com/LeanMachineLearning/LMLPapers>. The two upper bounds,
-`integral_Ioi_sub_mul_gaussianPDFReal`, `measureReal_Ici_gaussianReal` and
-`measureReal_Ici_gaussianReal_self` are new here, as is the lower bound
-`gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one`, which follows the same
+<https://github.com/LeanMachineLearning/LMLPapers>. The upper bound
+`measureReal_Ici_gaussianReal_zero_one_le_exp`, `integral_Ioi_sub_mul_gaussianPDFReal`,
+`measureReal_Ici_gaussianReal` and `measureReal_Ici_gaussianReal_self` are new here, as is the lower
+bound `gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one`, which follows the same
 integration argument with the antiderivative `-φ(x) / (1 + x)`. The Chernoff bound
 `measureReal_Ici_gaussianReal_le_exp` is Mathlib's sub-Gaussian tail bound
 `HasSubgaussianMGF.measure_ge_le` applied to the Gaussian distribution.
@@ -117,15 +116,6 @@ lemma measureReal_Iic_gaussianReal (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) (t : 
   rw [measureReal_def, gaussianReal_apply_eq_integral μ hv,
     ENNReal.toReal_ofReal (integral_nonneg (gaussianPDFReal_nonneg μ v))]
 
-/-- A Gaussian distribution with nonzero variance puts mass `1 / 2` below its mean. -/
-@[simp]
-lemma measureReal_Iic_gaussianReal_self (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
-    (gaussianReal μ v).real (Iic μ) = 1 / 2 := by
-  have := nullSingletonClass_gaussianReal (μ := μ) hv
-  rw [← measureReal_congr Iio_ae_eq_Iic, ← compl_Ici, probReal_compl_eq_one_sub measurableSet_Ici,
-    measureReal_Ici_gaussianReal_self μ hv]
-  norm_num
-
 /-- For `v ≠ 0`, the lower tail probability of `N(μ, v)` at `t` is `1 / 2` minus the integral of
 `exp (-u² / (2 v)) / √(2 π v)` over `[0, μ - t]`, with the sign convention of interval integrals for
 `t > μ`. -/
@@ -148,7 +138,7 @@ lemma measureReal_Iic_gaussianReal_eq_sub_integral (μ : ℝ) {v : ℝ≥0} (hv 
   have h4 := intervalIntegral.integral_Iic_sub_Iic (hi.integrableOn (s := Iic t))
     (hi.integrableOn (s := Iic μ))
   rw [← measureReal_Iic_gaussianReal μ hv, ← measureReal_Iic_gaussianReal μ hv,
-    measureReal_Iic_gaussianReal_self μ hv, h] at h4
+    ← cdf_eq_real _ μ, TauCeti.Probability.cdf_gaussianReal_self μ hv, h] at h4
   linarith
 
 /-- `∫ x in Ioi t, (x - μ) φ x = v φ t` for the Gaussian density `φ = gaussianPDFReal μ v`. -/
