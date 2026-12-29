@@ -189,11 +189,11 @@ theorem IsNaturalConfBand.measure_lt_abs_empiricalCDF_sub_averageCDF_le
       (fun _ _ ↦ measurable_const) V isOpen_Ioi
   obtain ⟨τ, hτ, hτA⟩ := exists_isStoppingTime_stoppedEvent_eq_iUnion hA
   have hm (u : ℕ → ℝ) (n : ℕ) : Measurable fun x : ℕ → ℝ ↦ if n < τ x then x n else u n :=
-    .ite (Filtration.le _ n _ (hτ.measurableSet_gt n)) (measurable_pi_apply n) measurable_const
+    hτ.measurable_ite_lt n (measurable_pi_apply n) measurable_const
   -- the bound for the observations switched at `τ` to a fixed sequence `u`
   have hu (u : ℕ → ℝ) : Q (⋃ s, A s) ≤
       Q ((fun x (n : ℕ) ↦ if n < τ x then x n else u n) ⁻¹' toMeasurable Q B) + α := by
-    refine h.measure_le_add (hm u) (hasCondLaws_naturalLT_ite_lt_infinitePi hτ u (hm u))
+    refine h.measure_le_add (hm u) (hasCondLaws_naturalLT_ite_lt_infinitePi hτ u)
       fun x hx hcov ↦ subset_toMeasurable _ _ ?_
     rw [← hτA] at hx
     obtain ⟨r, hr⟩ : ∃ r : ℕ, τ x = r := by

@@ -39,6 +39,7 @@ are known in advance.
 
 ## Main statements
 
+* `MeasureTheory.IsStoppingTime.measurable_ite_lt`: the terms of a switched sequence are measurable.
 * `ProbabilityTheory.HasCondLaws.ite_lt_of_isStoppingTime`: the conditional laws of the switched
   sequence.
 * `ProbabilityTheory.hasLaw_piecewise_infinitePi`: the sequence that takes its term `n` in one of
@@ -70,6 +71,15 @@ namespace ProbabilityTheory
 
 variable {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} {m𝓧 : MeasurableSpace 𝓧} {P : Measure Ω}
   {X Y : ℕ → Ω → 𝓧}
+
+/-- **The terms of a switched sequence are measurable.** Let `τ` be a stopping time and `i` a time.
+If `f` and `g` are measurable, then so is the function that is equal to `f` where `i < τ` and to `g`
+where `τ ≤ i`. -/
+lemma _root_.MeasureTheory.IsStoppingTime.measurable_ite_lt {ι : Type*} [LinearOrder ι]
+    {ℱ : Filtration ι mΩ} {τ : Ω → WithTop ι} (hτ : IsStoppingTime ℱ τ) (i : ι) {f g : Ω → 𝓧}
+    (hf : Measurable f) (hg : Measurable g) :
+    Measurable fun ω ↦ if i < τ ω then f ω else g ω :=
+  .ite (ℱ.le i _ (hτ.measurableSet_gt i)) hf hg
 
 /-- **The conditional laws of a switched sequence.** Let `X` and `Y` have the conditional laws `G`
 and `H` for the filtration `ℱ`, and let `τ` be a stopping time of `ℱ`. The sequence that is equal to
@@ -137,10 +147,14 @@ past `Filtration.piLT` of the coordinates, and let `u` be a fixed sequence. The 
 equal to the coordinates before `τ` and to `u` from `τ` on has the conditional laws `μ n` for
 `n < τ` and `Measure.dirac (u n)` for `τ ≤ n`, for the filtration that it generates. -/
 theorem hasCondLaws_naturalLT_ite_lt_infinitePi (hτ : IsStoppingTime Filtration.piLT τ)
-    (u : ℕ → 𝓧) (hm : ∀ n : ℕ, Measurable fun x : ℕ → 𝓧 ↦ if n < τ x then x n else u n) :
+    (u : ℕ → 𝓧) :
     HasCondLaws (fun (n : ℕ) x ↦ if n < τ x then x n else u n)
       (fun (n : ℕ) x ↦ if n < τ x then μ n else Measure.dirac (u n))
-      (Filtration.naturalLT _ hm) (Measure.infinitePi μ) := by
+      (Filtration.naturalLT (fun (n : ℕ) x ↦ if n < τ x then x n else u n) fun n ↦
+        hτ.measurable_ite_lt n (measurable_pi_apply n) measurable_const)
+      (Measure.infinitePi μ) := by
+  have hm (n : ℕ) : Measurable fun x : ℕ → 𝓧 ↦ if n < τ x then x n else u n :=
+    hτ.measurable_ite_lt n (measurable_pi_apply n) measurable_const
   have h : HasCondLaws (fun (n : ℕ) (x : ℕ → 𝓧) ↦ if n < τ x then x n else u n)
       (fun (n : ℕ) x ↦ if n < τ x then μ n else Measure.dirac (u n)) Filtration.piLT
       (Measure.infinitePi μ) :=
@@ -171,14 +185,18 @@ theorem lintegral_infinitePi_preimage_ite_lt (hτ : IsStoppingTime Filtration.pi
   let Y (n : ℕ) (p : (ℕ → 𝓧) × (ℕ → 𝓧)) : 𝓧 := p.2 n
   have hX (n : ℕ) : Measurable (X n) := (measurable_pi_apply n).comp measurable_fst
   have hY (n : ℕ) : Measurable (Y n) := (measurable_pi_apply n).comp measurable_snd
+  have hfst (n : ℕ) : Measurable[Filtration.naturalLT X hX n, Filtration.piLT n]
+      (Prod.fst : (ℕ → 𝓧) × (ℕ → 𝓧) → ℕ → 𝓧) := by
+    rw [Filtration.naturalLT_eq_comap_piLT hX n]
+    -- the path `fun p n ↦ X n p` of `X` is `Prod.fst`, by the definition of `X`
+    exact comap_measurable _
   have hτ' : IsStoppingTime (Filtration.naturalLT X hX ⊔ Filtration.naturalLT Y hY)
       fun p ↦ τ p.1 :=
-    hτ.comp fun n ↦ Measurable.mono (Filtration.naturalLT_eq_comap_piLT hX n ▸
-      comap_measurable Prod.fst) le_sup_left le_rfl
+    hτ.comp fun n ↦ (hfst n).mono le_sup_left le_rfl
   have hlaw := hasLaw_ite_lt_infinitePi hX hY (hasLaw_fst_prod Q Q) (hasLaw_snd_prod Q Q)
     (indepFun_prod measurable_id measurable_id) hτ'
   have hm : Measurable fun p (n : ℕ) ↦ if n < τ p.1 then X n p else Y n p :=
-    .of_eval fun n ↦ .ite (Filtration.le _ n _ (hτ'.measurableSet_gt n)) (hX n) (hY n)
+    .of_eval fun n ↦ hτ'.measurable_ite_lt n (hX n) (hY n)
   calc ∫⁻ u, Q ((fun x (n : ℕ) ↦ if n < τ x then x n else u n) ⁻¹' s) ∂Q
       = (Q.prod Q) ((fun p (n : ℕ) ↦ if n < τ p.1 then X n p else Y n p) ⁻¹' s) :=
         (Measure.prod_apply_symm (hm hs)).symm

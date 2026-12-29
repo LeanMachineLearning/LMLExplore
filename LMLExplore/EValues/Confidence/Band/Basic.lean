@@ -223,8 +223,8 @@ section HalfWidth
 
 variable {x : ℕ → ℝ} {t : ℕ} {v w : ℝ}
 
-/-- The half-width is the larger of the distances between the empirical distribution function and
-the two bounds of the band. -/
+/-- The half-width is the larger of the differences `U x t v - empiricalCDF x t v` and
+`empiricalCDF x t v - L x t v`. -/
 lemma confBandHalfWidth_def (L U : (ℕ → ℝ) → ℕ → ℝ → ℝ) (x : ℕ → ℝ) (t : ℕ) (v : ℝ) :
     confBandHalfWidth L U x t v =
       max (U x t v - empiricalCDF x t v) (empiricalCDF x t v - L x t v) :=
