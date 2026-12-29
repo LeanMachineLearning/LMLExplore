@@ -583,8 +583,7 @@ theorem IsAlarm.one_le_lordenDelay {𝒢 : Filtration ℕ (MeasurableSpace.pi : 
     (hA : IsAlarm A 𝒢) (hS₁ : S₁.Nonempty) (Q : Measure 𝓧) [IsProbabilityMeasure Q] :
     1 ≤ lordenDelay A S₁ Q := by
   obtain ⟨P, hP⟩ := hS₁
-  exact measure_univ.symm.trans_le ((measure_univ_le_lintegral_toENNReal
-    (ae_of_all _ hA.one_le)).trans (lintegral_le_lordenDelay hP))
+  exact (one_le_lintegral_toENNReal (ae_of_all _ hA.one_le)).trans (lintegral_le_lordenDelay hP)
 
 /-- For a pre-change law `P ∈ S₁` and almost every tuple `x ∼ P^{⊗k}` of pre-change observations,
 the conditional expected delay given `x` is at most the robust Lorden delay. -/

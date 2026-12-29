@@ -31,7 +31,7 @@ An alarm with the fixed-horizon false-alarm bounds `P_ν (T ≤ n) ≤ n / γ` f
 [EVR26, Note 61, Theorem 13], for every adaptive choice of the streams.
 
 For one stream, `D*` is the bipolar rate (`ProbabilityTheory.designRate_unique`), and the sharp form
-of the bound is that of `LMLExplore.EValues.BipolarRate.AlarmTime` for i.i.d. observations
+of the bound is that of `LMLExplore.EValues.BipolarRate.Alarm.Time` for i.i.d. observations
 [Ram26, Proposition 4.7].
 
 The bound at `n = 0` says that `T ≥ 1`: an alarm needs at least one observation.
@@ -96,9 +96,8 @@ private lemma one_le_lintegral_hittingAfter_of_measure_le_div [IsProbabilityMeas
   -- if `S` contained the empty history, the alarm would always be raised at time `0`
   have hS0 : (⟨0, default⟩ : Σ n, Hist Unit α 𝓧 n) ∉ S := fun hS0 ↦ by
     simpa [hittingAfter_sigmaHistory_eq_zero_iff.2 hS0] using hfix ν hν 0
-  have hT (ω : Ω) : 1 ≤ hittingAfter (sigmaHistory O A R) S 0 ω :=
-    WithTop.one_le_iff_ne_zero.2 (hittingAfter_sigmaHistory_eq_zero_iff.not.2 hS0)
-  exact measure_univ.symm.trans_le (measure_univ_le_lintegral_toENNReal (ae_of_all _ hT))
+  exact one_le_lintegral_toENNReal (ae_of_all _ fun ω ↦
+    WithTop.one_le_iff_ne_zero.2 (hittingAfter_sigmaHistory_eq_zero_iff.not.2 hS0))
 
 /-- **The information bound for one bet.** For an alarm `T` with the false-alarm bounds
 `P_ν (T ≤ n) ≤ n / γ` for the instances `ν` of a nonempty set `Λ`, and with a finite expectation `E`

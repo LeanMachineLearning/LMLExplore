@@ -9,7 +9,7 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Algebra.Order.Group.Abs
 
 /-!
-# Absolute values of a family with zero sum
+# Absolute values of a family with zero sum, and averages of an antitone sequence
 
 If `∑ b ∈ s, u b = 0` in a linearly ordered additive group, the positive and the nonpositive
 entries of `u` have opposite sums, so `∑ b ∈ s, |u b|` is twice the sum of the positive entries.
@@ -21,12 +21,16 @@ If moreover the entries of `u` are at most `B`, each of them is minus the sum of
 hence at least `-(#s - 1) B`: an upper bound on every entry bounds the absolute values of the
 entries. For two probability vectors `p` and `q`, this turns `q ≤ p + B` into a bound on `|q - p|`.
 
+The averages of the first terms of an antitone sequence decrease with the number of terms. The
+statement here is without division, in an ordered additive commutative monoid.
+
 ## Main statements
 
 * `Finset.sum_abs_eq_two_nsmul_sum_filter_pos`: `∑ b ∈ s, |u b| = 2 • ∑ b ∈ s with 0 < u b, u b`
   when `∑ b ∈ s, u b = 0`.
 * `Finset.abs_le_card_sub_one_nsmul_of_sum_eq_zero`: `|u a| ≤ (#s - 1) • B` for `a ∈ s` when
   `∑ b ∈ s, u b = 0` and `u b ≤ B` for every `b ∈ s`.
+* `Antitone.nsmul_sum_range_le`: `m • ∑ i < n, u i ≤ n • ∑ i < m, u i` for `u` antitone and `m ≤ n`.
 -/
 
 public section
@@ -67,3 +71,22 @@ theorem abs_le_card_sub_one_nsmul_of_sum_eq_zero {s : Finset β} {u : β → M} 
       _ ≤ (#s - 1) • B := le_self_nsmul hB0 (by rw [← card_erase_of_mem ha]; exact h.card_ne_zero)
 
 end Finset
+
+/-- **The averages of an antitone sequence decrease**, without division: for `m ≤ n`, `m` times the
+sum of the first `n` terms is at most `n` times the sum of the first `m` terms. -/
+theorem Antitone.nsmul_sum_range_le {M : Type*} [AddCommMonoid M] [Preorder M]
+    [IsOrderedAddMonoid M] {u : ℕ → M} (hu : Antitone u) {m n : ℕ} (hmn : m ≤ n) :
+    m • ∑ i ∈ Finset.range n, u i ≤ n • ∑ i ∈ Finset.range m, u i := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hmn
+  -- a term after the first `m` ones is at most each of them
+  have h (j : ℕ) : m • u (m + j) ≤ ∑ i ∈ Finset.range m, u i := by
+    simpa using Finset.card_nsmul_le_sum (Finset.range m) u (u (m + j)) fun i hi ↦
+      hu ((Finset.mem_range.1 hi).le.trans (Nat.le_add_right m j))
+  calc m • ∑ i ∈ Finset.range (m + k), u i
+      = m • ∑ i ∈ Finset.range m, u i + ∑ j ∈ Finset.range k, m • u (m + j) := by
+        rw [Finset.sum_range_add, nsmul_add, Finset.sum_nsmul]
+    _ ≤ m • ∑ i ∈ Finset.range m, u i + ∑ _j ∈ Finset.range k, ∑ i ∈ Finset.range m, u i := by
+        gcongr with j
+        exact h j
+    _ = (m + k) • ∑ i ∈ Finset.range m, u i := by
+        rw [Finset.sum_const, Finset.card_range, add_nsmul]

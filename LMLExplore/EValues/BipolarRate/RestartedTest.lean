@@ -342,7 +342,7 @@ theorem exists_le_iSup_integral_div_of_measure_le_div
   refine le_trans ?_ (he.iSup_comp R).ge
   -- Step 2: `b > 0`, since the alarm times are at least `1`
   have hμ1 (k : ℕ) : 1 ≤ ∫⁻ ω, ENat.toENNReal (T k ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
-    measure_univ.symm.trans_le (measure_univ_le_lintegral_toENNReal (ae_of_all _ (hT1 k)))
+    one_le_lintegral_toENNReal (ae_of_all _ (hT1 k))
   have hb0 : 0 < b := by
     obtain ⟨k, hk, hk2⟩ := (hb.and (eventually_ge_atTop 2)).exists
     by_contra h

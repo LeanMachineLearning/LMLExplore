@@ -45,6 +45,8 @@ probability, and on a finite space the mean of a function of its first states is
   is the integral over the initial law of its integrals for the chains started at fixed states.
 * `MeasureTheory.Measure.hasCondDistrib_eval_succ_markovChainLaw`: given `X 0, …, X n`, the next
   state `X (n + 1)` has conditional law `κ (X n)`.
+  `MeasureTheory.Measure.hasCondDistrib_eval_succ_eval_markovChainLaw`: the same holds given `X n`
+  only.
 * `MeasureTheory.Measure.ae_forall_singleton_ne_zero_markovChainLaw`: on a countable space, the
   chain almost surely makes only transitions of nonzero probability.
 * `MeasureTheory.Measure.ae_forall_eq_imp_shift_iterate`: a property that holds almost surely for
@@ -146,15 +148,20 @@ theorem hasCondDistrib_eval_succ_markovChainLaw {ν : Measure α} [SFinite ν] (
   map_eq := by
     simpa only [initSeg_def] using markovChainLaw_map_prefix_succ_eq_compProd ν κ n
 
+/-- The next state of the chain has conditional law `κ` given the last state, for an s-finite
+initial measure: the conditional-distribution form of
+`TauCeti.Probability.markovChainLaw_map_pair_succ`. -/
+theorem hasCondDistrib_eval_succ_eval_markovChainLaw {ν : Measure α} [SFinite ν] (n : ℕ) :
+    HasCondDistrib (fun ω : ℕ → α ↦ ω (n + 1)) (fun ω ↦ ω n) κ (markovChainLaw ν κ) where
+  aemeasurable := by fun_prop
+  map_eq := markovChainLaw_map_pair_succ ν κ n
+
 /-- Almost surely, a Markov chain on a countable space only makes transitions of nonzero
 probability. -/
 theorem ae_forall_singleton_ne_zero_markovChainLaw {α : Type*} [MeasurableSpace α]
     [MeasurableSingletonClass α] [Countable α] (ν : Measure α) [SFinite ν] (κ : Kernel α α)
-    [IsMarkovKernel κ] : ∀ᵐ x ∂markovChainLaw ν κ, ∀ n, κ (x n) {x (n + 1)} ≠ 0 := by
-  refine ae_all_iff.2 fun n ↦ ?_
-  have h : HasCondDistrib (fun x : ℕ → α ↦ x (n + 1)) (fun x ↦ x n) κ (markovChainLaw ν κ) :=
-    ⟨by fun_prop, markovChainLaw_map_pair_succ ν κ n⟩
-  exact h.ae_apply_singleton_ne_zero
+    [IsMarkovKernel κ] : ∀ᵐ x ∂markovChainLaw ν κ, ∀ n, κ (x n) {x (n + 1)} ≠ 0 :=
+  ae_all_iff.2 fun n ↦ (hasCondDistrib_eval_succ_eval_markovChainLaw n).ae_apply_singleton_ne_zero
 
 /-- **The Markov property at the visits of a state**: a property of the path that is almost sure for
 the chain started at `z` holds almost surely, for every initial measure, for the path from any time

@@ -202,9 +202,7 @@ lemma ae_mem_Icc_bernoulliBandit (p : α → I) (a : α) :
 /-- The rewards of the Bernoulli bandit lie in `{0, 1}` almost surely. -/
 lemma ae_mem_zero_one_bernoulliBandit (p : α → I) (a : α) :
     ∀ᵐ x ∂(bernoulliBandit p a), x ∈ ({0, 1} : Set ℝ) := by
-  rw [bernoulliBandit_apply, ae_iff]
-  exact bernoulliMeasure_apply_of_notMem_of_notMem (p a) (Set.toFinite _).measurableSet.compl
-    (by simp) (by simp)
+  simpa [or_comm] using ae_eq_or_eq_bernoulliMeasure 1 0 (p a)
 
 /-- The arms of the Bernoulli bandit are integrable. -/
 lemma integrable_id_bernoulliBandit (p : α → I) (a : α) : Integrable id (bernoulliBandit p a) :=
