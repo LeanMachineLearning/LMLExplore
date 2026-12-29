@@ -31,8 +31,9 @@ finite measure `μ`, and its integral is bounded in absolute value by `‖f‖ *
   and `ε`, brings its integral of `f` closer to that of `Q`.
 * `LMLExplore.integrable_integral_kernel_of_abs_le`: for a Markov kernel `κ`, the integral
   `a ↦ ∫ f d(κ a)` of a measurable `f` with `|f| ≤ B` is integrable for every finite measure.
-* `LMLExplore.integral_comp_eq_sum`: the integral of a function of a finite measurable partition
-  `π : β → Fin k` is the sum over the cells of its values times their masses.
+* `LMLExplore.integral_comp_eq_sum`: the integral against a finite measure of a real function of a
+  measurable map `π` with values in a finite type is the sum over the values of `π` of the values of
+  the function times the masses of the cells `π ⁻¹' {j}`.
 * `LMLExplore.exists_measurable_fin_step_le`: a measurable `g` with `|g| ≤ N` is, within `δ > 0`,
   approximated from below by a step function on a finite measurable partition.
 -/
@@ -100,10 +101,11 @@ lemma integrable_integral_kernel_of_abs_le {α : Type*} [MeasurableSpace α] {f 
 
 /-! ### Finite measurable partitions -/
 
-/-- The integral of a function of a finite measurable partition `π` is the sum over the cells of
-its values times their masses. -/
-lemma integral_comp_eq_sum (μ : Measure β) [IsFiniteMeasure μ] {k : ℕ} {π : β → Fin k}
-    (hπ : Measurable π) (F : Fin k → ℝ) :
+/-- The integral against a finite measure of a real function `F` of a measurable map `π` with values
+in a finite type is the sum over the values `j` of `π` of the numbers `F j` times the masses of the
+cells `π ⁻¹' {j}`. -/
+lemma integral_comp_eq_sum (μ : Measure β) [IsFiniteMeasure μ] {κ : Type*} [Fintype κ]
+    [MeasurableSpace κ] [MeasurableSingletonClass κ] {π : β → κ} (hπ : Measurable π) (F : κ → ℝ) :
     ∫ x, F (π x) ∂μ = ∑ j, F j * μ.real (π ⁻¹' {j}) := by
   rw [← integral_map hπ.aemeasurable (measurable_of_finite F).aestronglyMeasurable,
     integral_fintype Integrable.of_finite]
