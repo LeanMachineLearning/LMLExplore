@@ -97,10 +97,13 @@ every member of the null is a probability measure.
 
 The definition and `ProbabilityTheory.IsEProcess.isLevelStoppingTime_hittingAfter` are adapted
 from `notes/book/Suggested.lean` (commit `88fb487`) in the paper project
-`RemyDegenne/evalues_research`. The statements on auxiliary variables are adapted from
+`RemyDegenne/evalues_research`. `ProbabilityTheory.IsLevelStoppingTime.comp_snd` and
+`ProbabilityTheory.IsLevelStoppingTime.exists_isTest` are adapted from
 `EValuesResearch/ForLMLExplore/EValues/EDetector/SeededTest.lean` in the same project at commit
-`6db2ef6`, where they are for i.i.d. observations and the second one is for one stopping time and
-does not mention the level.
+`6db2ef6`, where they are for i.i.d. observations and `exists_isTest` is for one stopping time and
+does not mention the level. `ProbabilityTheory.IsLevelStoppingTime.exists_unitInterval` is the
+version for sequential tests of `MeasureTheory.IsStoppingTime.exists_unitInterval`, which is adapted
+from `SeedReduction.lean` in the same directory, where it is for alarms.
 
 ## References
 

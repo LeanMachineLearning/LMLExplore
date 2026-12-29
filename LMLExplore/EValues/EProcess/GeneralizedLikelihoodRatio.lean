@@ -12,6 +12,7 @@ import LMLExplore.EValues.EProcess.UniversalInference
 import LMLExplore.EValues.Numeraire.LikelihoodRatio
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure.LikelihoodRatio
+import LeanMachineLearning.ForMathlib.Probability.Process.HittingTime
 
 /-!
 # The generalized likelihood ratio test of an i.i.d. null
@@ -58,9 +59,9 @@ loses at most a factor `m` against every e-variable for the i.i.d. null: under t
 
 ## Implementation notes
 
-`ProbabilityTheory.isEProcess_biInf_prod_rnDeriv` is about the products of the Radon–Nikodym
-derivatives `Q.rnDeriv P`. The likelihood ratios are used here because the comparison with the
-e-variables then holds without absolute continuity of `Q` with respect to the members of the null.
+The statistic is defined with the likelihood ratios `MeasureTheory.likelihoodRatio Q P`, not with
+the Radon–Nikodym derivatives `Q.rnDeriv P`, because the comparison with the e-variables then holds
+without absolute continuity of `Q` with respect to the members of the null.
 
 Adapted from `EValuesResearch/Results/SecondOrderRate/Basic.lean` and
 `EValuesResearch/Results/SecondOrderRate/Lemmas.lean` in `RemyDegenne/evalues_research` at commit
@@ -72,6 +73,8 @@ Adapted from `EValuesResearch/Results/SecondOrderRate/Basic.lean` and
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
   by AI agents: Note 60, *The second-order term of the rate: numeraires, stopping times, least
   favorable laws*.
+* [WRB20] L. Wasserman, A. Ramdas and S. Balakrishnan, *Universal inference*, PNAS 117 (2020),
+  arXiv:1912.11436.
 -/
 
 public section
@@ -146,6 +149,11 @@ lemma adapted_glrProcess (Q : Measure 𝓧) (hS : S.Countable) :
     Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (glrProcess Q S) := fun n ↦
   .biInf S hS fun P _ ↦ adapted_prod_likelihoodRatio (fun _ ↦ Q) (fun _ ↦ P) n
 
+/-- The generalized likelihood ratio of `n` observations against a countable null is measurable. -/
+lemma measurable_glrProcess (Q : Measure 𝓧) (hS : S.Countable) (n : ℕ) :
+    Measurable (glrProcess Q S n) :=
+  (adapted_glrProcess Q hS n).mono (Filtration.piLT.le n) le_rfl
+
 /-- On a countable space with measurable singletons, the generalized likelihood ratio against every
 null is an adapted process. -/
 lemma adapted_glrProcess_of_countable [Countable 𝓧] [MeasurableSingletonClass 𝓧] (Q : Measure 𝓧)
@@ -157,7 +165,8 @@ lemma adapted_glrProcess_of_countable [Countable 𝓧] [MeasurableSingletonClass
     rw [h k (Finset.mem_range.1 hk)]
 
 /-- **The generalized likelihood ratio is an e-process** for the i.i.d. null of a set `S` of
-σ-finite measures, for an alternative `Q` of mass at most one, if it is adapted. -/
+σ-finite measures, for an alternative `Q` of mass at most one, if it is adapted. This is universal
+inference [WRB20] with a simple alternative. -/
 theorem isEProcess_glrProcess (hQ : Q univ ≤ 1) (hS : ∀ P ∈ S, SigmaFinite P)
     (hG : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (glrProcess Q S)) :
     IsEProcess (glrProcess Q S) Filtration.piLT (iidNull S) := by
@@ -190,6 +199,11 @@ lemma glrTime_le_iff : glrTime Q S α ω ≤ n ↔ ∃ m ≤ n, α⁻¹ ≤ glrP
   rw [glrTime_def, Nat.cast_withTop, hittingAfter_le_iff]
   simp
 
+/-- The generalized likelihood ratio test of level `α` stops exactly when the statistic is at least
+`α⁻¹` at some time. -/
+lemma glrTime_lt_top_iff : glrTime Q S α ω < ⊤ ↔ ∃ n, α⁻¹ ≤ glrProcess Q S n ω := by
+  simp [glrTime_def, hittingAfter_lt_top_iff]
+
 /-- The generalized likelihood ratio test of level `α` stops at the latest at a time at which the
 statistic is at least `α⁻¹`. -/
 lemma glrTime_le (h : α⁻¹ ≤ glrProcess Q S n ω) : glrTime Q S α ω ≤ n :=
@@ -198,9 +212,8 @@ lemma glrTime_le (h : α⁻¹ ≤ glrProcess Q S n ω) : glrTime Q S α ω ≤ n
 /-- When the generalized likelihood ratio test of level `α` stops, the statistic is at least
 `α⁻¹`. -/
 lemma inv_le_glrProcess_of_glrTime_eq (h : glrTime Q S α ω = n) : α⁻¹ ≤ glrProcess Q S n ω := by
-  obtain ⟨m, hmn, hm⟩ := glrTime_le_iff.1 h.le
-  have hnm : n ≤ m := by exact_mod_cast h.symm.le.trans (glrTime_le hm)
-  rwa [hmn.antisymm hnm] at hm
+  rw [glrTime_def] at h
+  exact mem_Ici.1 (hittingAfter_eq_coe_iff.1 h).2.1
 
 /-- The generalized likelihood ratio test of a larger level stops earlier. -/
 @[gcongr]
@@ -280,10 +293,9 @@ almost surely under the i.i.d. law of the probability measure `Q`. -/
 lemma ae_forall_glrProcess_ne_zero (hS_fin : S.Finite) (hS : ∀ P ∈ S, IsProbabilityMeasure P) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ n, glrProcess Q S n ω ≠ 0 := by
   refine ae_all_iff.2 fun n ↦ ?_
-  have hm : Measurable (glrProcess Q S n) :=
-    (adapted_glrProcess Q hS_fin.countable n).mono (Filtration.piLT.le n) le_rfl
-  filter_upwards [ae_lt_top hm.inv ((lintegral_inv_glrProcess_le hS_fin.countable hS n).trans_lt
-    (by simpa using hS_fin)).ne] with ω hω
+  have h := ne_top_of_le_ne_top (by simpa using hS_fin)
+    (lintegral_inv_glrProcess_le (Q := Q) hS_fin.countable hS n)
+  filter_upwards [ae_lt_top (measurable_glrProcess Q hS_fin.countable n).inv h] with ω hω
   simpa using hω.ne
 
 end ProbabilityTheory

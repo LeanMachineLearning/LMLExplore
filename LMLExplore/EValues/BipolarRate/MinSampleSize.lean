@@ -10,7 +10,6 @@ public import LMLExplore.EValues.EProcess.GeneralizedLikelihoodRatio
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import Mathlib.MeasureTheory.Constructions.UnitInterval
 public import Mathlib.Probability.ProductMeasure
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.EDetector.Seeded.LowerBound
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
@@ -35,7 +34,8 @@ the test that never stops has every level.
 For a set `S` of probability measures and a probability measure `Q`, let `d` be the bipolar rate of
 `Q` against `S`. Both infima are at least `log (1/α) / d` at every level `α`, and at most
 `C + log (1/α) / d'` for every real `d' ∈ (0, d)`, with a constant `C` that depends on `d'` and not
-on `α`. They are finite at the levels `α ≠ 0` if `d > 0`. The first infimum is at most the expected
+on `α`. They are finite at the levels `α ≠ 0` if `d > 0`. If the generalized likelihood ratio
+statistic is adapted, for instance for a countable `S`, the first infimum is at most the expected
 number of observations of the generalized likelihood ratio test (`ProbabilityTheory.glrTime`).
 
 ## Main definitions
@@ -54,8 +54,7 @@ number of observations of the generalized likelihood ratio test (`ProbabilityThe
 * `ProbabilityTheory.IsLevelStoppingTime.minRandSampleSize_le`,
   `ProbabilityTheory.le_minRandSampleSize_iff`,
   `ProbabilityTheory.exists_lintegral_le_minRandSampleSize_add`: the same for the second infimum,
-  which is a lower bound for the tests with any auxiliary variables, for a null of probability
-  measures.
+  which is a lower bound for the tests with any auxiliary variables, for a probability measure `Q`.
 * `ProbabilityTheory.minRandSampleSize_le_minSampleSize`: the second infimum is at most the first
   one, for a probability measure `Q`.
 * `ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_minRandSampleSize`,
@@ -200,18 +199,17 @@ lemma le_minRandSampleSize_iff {c : ℝ≥0∞} :
   le_iInf₂_iff
 
 /-- **Every sequential test with auxiliary variables makes at least `minRandSampleSize Q S α`
-observations in expectation**: for a null `S` of probability measures and a probability measure `Q`,
-this holds for the tests of level `α` that read auxiliary variables on any space, with any
-probability law `π`, revealed along any filtration `𝒢`. -/
+observations in expectation**: for a probability measure `Q`, this holds for the tests of level `α`
+that read auxiliary variables on any space, with any probability law `π`, revealed along any
+filtration `𝒢`. -/
 theorem IsLevelStoppingTime.minRandSampleSize_le {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢}
     {𝒢 : Filtration ℕ m𝓢} {π : Measure 𝓢} [IsProbabilityMeasure π] {τ : 𝓢 × (ℕ → 𝓧) → WithTop ℕ}
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hτ : IsLevelStoppingTime τ (𝒢.prod Filtration.piLT) (image2 Measure.prod {π} (iidNull S)) α)
     (Q : Measure 𝓧) [IsProbabilityMeasure Q] :
     minRandSampleSize Q S α ≤
       ∫⁻ ω, ENat.toENNReal (τ ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) := by
   obtain ⟨τ', hτ', hττ'⟩ := hτ.exists_unitInterval fun μ hμ ↦
-    have := isProbabilityMeasure_of_mem_iidNull hS μ hμ
+    have := isFiniteMeasure_of_mem_iidNull S μ hμ
     inferInstance
   have hident : IdentDistrib τ' τ (volume.prod (Measure.infinitePi fun _ : ℕ ↦ Q))
       (π.prod (Measure.infinitePi fun _ : ℕ ↦ Q)) :=
@@ -255,8 +253,7 @@ theorem minRandSampleSize_le_minSampleSize (Q : Measure 𝓧) [IsProbabilityMeas
   refine le_minSampleSize_iff.2 fun τ hτ ↦
     (le_minRandSampleSize_iff.1 le_rfl _ (hτ.comp_snd (S₀ := {volume}) (by simp)
       (fun μ hμ ↦ ?_) ⊤)).trans_eq ?_
-  · have : IsFiniteMeasure μ :=
-      ⟨(measure_univ_le_one_of_mem_iidNull S μ hμ).trans_lt ENNReal.one_lt_top⟩
+  · have := isFiniteMeasure_of_mem_iidNull S μ hμ
     infer_instance
   · exact measurePreserving_snd.lintegral_comp (f := fun ω ↦ ENat.toENNReal (τ ω))
       (Measurable.of_discrete.comp hτ.isStoppingTime.measurable')
@@ -306,22 +303,13 @@ theorem exists_forall_minSampleSize_le (hS : ∀ P ∈ S, IsProbabilityMeasure P
     [IsProbabilityMeasure Q] {d' : ℝ} (hd' : 0 < d') (hd'd : (d' : EReal) < bipolarRate Q S) :
     ∃ C : ℝ≥0, ∀ α,
       minSampleSize Q S α ≤ C + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal d'⁻¹ := by
-  obtain ⟨m, hm, v, hv, ⟨C, hvC⟩, hvP, hmv⟩ := exists_bounded_bet Q hd'd
-  set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q
-  have hm0 : (0 : ℝ) < m := by exact_mod_cast Nat.pos_of_ne_zero hm
-  have ha : 0 < a := (mul_pos hm0 hd').trans hmv
-  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le hS hm hv
-    (fun x ↦ (le_abs_self _).trans (hvC x)) fun P hP ↦ hvP P hP (hS P hP)
-  refine ⟨(m * C / a).toNNReal, fun α ↦ ?_⟩
+  obtain ⟨C, τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le_add Q hS hd' hd'd
+  refine ⟨C, fun α ↦ ?_⟩
   rcases le_or_gt 1 α with hα1 | hα1
   · simp [minSampleSize_eq_zero_of_one_le Q S hα1]
   rcases eq_or_ne α 0 with rfl | hα0
   · simp [ENNReal.top_mul, hd']
-  refine ((hτ α).minSampleSize_le Q).trans ((hτQ α hα0.bot_lt hα1 Q ha).trans ?_)
-  gcongr
-  · exact le_rfl
-  · rw [inv_eq_one_div, div_le_div_iff₀ ha hd', one_mul]
-    exact hmv.le
+  exact ((hτ α).minSampleSize_le Q).trans (hτQ α hα0.bot_lt hα1)
 
 /-- For a positive bipolar rate of the probability measure `Q` against the set `S` of probability
 measures, some sequential test of level `α ≠ 0` has a finite expected number of observations. -/

@@ -62,10 +62,10 @@ likelihood ratio at the time `n` is then between `a n - log k` and `a n`.
   `ProbabilityTheory.anytimePrice_le_log_encard`: for `k` null laws, the bound `log k` on the loss
   of universal inference and on the price.
 * `ProbabilityTheory.eintegral_log_glrProcess_le_maxLogGrowth`,
-  `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add`: for a countable null, the
-  expected logarithm of the smallest likelihood ratio of `n` observations is at most
-  `maxLogGrowth Q S n`, and for a finite nonempty null of `k` laws, it is at least
-  `maxLogGrowth Q S n - log k`.
+  `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add`: the expected logarithm
+  of the smallest likelihood ratio of `n` observations is at most `maxLogGrowth Q S n` if this
+  statistic is adapted, for instance for a countable null, and for a finite nonempty null of `k`
+  laws, it is at least `maxLogGrowth Q S n - log k`.
 
 ## Implementation notes
 
@@ -334,12 +334,10 @@ theorem numeraireLoss_glrProcess_le [IsProbabilityMeasure Q]
   obtain hfin | hinf := S.finite_or_infinite
   swap
   · simp [hinf.encard_eq]
-  have hG : Measurable (glrProcess Q S n) :=
-    (adapted_glrProcess Q hfin.countable n).mono (Filtration.piLT.le n) le_rfl
   -- by Jensen's inequality, it is enough to bound the mean of the ratio
   have hJ := InformationTheory.eintegral_log_le_log_lintegral_add_klDiv
     (μ := Measure.infinitePi fun _ : ℕ ↦ Q) (ν := Measure.infinitePi fun _ : ℕ ↦ Q) .rfl
-    ((measurable_seqNumeraire Q S n).div hG).aemeasurable
+    ((measurable_seqNumeraire Q S n).div (measurable_glrProcess Q hfin.countable n)).aemeasurable
   rw [InformationTheory.klDiv_self, EReal.coe_ennreal_zero, add_zero] at hJ
   exact hJ.trans <| ENNReal.log_le_log <|
     (isEVar_seqNumeraire Q (fun P hP ↦ (hS P hP).measure_univ.le) n).lintegral_div_glrProcess_le
@@ -353,8 +351,6 @@ theorem maxLogGrowth_le_eintegral_log_glrProcess_add [IsProbabilityMeasure Q] (h
     (hne : S.Nonempty) (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
     maxLogGrowth Q S n ≤ ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω)
       ∂Measure.infinitePi (fun _ : ℕ ↦ Q) + ENNReal.log S.encard := by
-  have hG : Measurable (glrProcess Q S n) :=
-    (adapted_glrProcess Q hfin.countable n).mono (Filtration.piLT.le n) le_rfl
   have hk : ENNReal.log S.encard ≠ ⊥ := by simpa using hne.ne_empty
   by_cases htop : ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) = ⊤
   · simp [htop, EReal.top_add_of_ne_bot hk]
@@ -367,19 +363,20 @@ theorem maxLogGrowth_le_eintegral_log_glrProcess_add [IsProbabilityMeasure Q] (h
   have h := numeraireLoss_glrProcess_le (Q := Q) hS n
   simp_rw [numeraireLoss_def, ENNReal.log_div] at h
   rw [eintegral_sub' (measurable_seqNumeraire Q S n).ennreal_log.aemeasurable
-    hG.ennreal_log.aemeasurable htop hbot,
+    (measurable_glrProcess Q hfin.countable n).ennreal_log.aemeasurable htop hbot,
     eintegral_log_seqNumeraire (fun P hP ↦ (hS P hP).measure_univ.le) n] at h
   rwa [EReal.sub_le_iff_le_add (.inl hbot) (.inl htop), add_comm] at h
 
 /-- The expected logarithm of the generalized likelihood ratio of `n` observations is at most
-`maxLogGrowth Q S n`, for a countable null of probability measures. -/
-theorem eintegral_log_glrProcess_le_maxLogGrowth [IsProbabilityMeasure Q] (hS_count : S.Countable)
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
+`maxLogGrowth Q S n`, for a null of probability measures against which the generalized likelihood
+ratio is adapted. -/
+theorem eintegral_log_glrProcess_le_maxLogGrowth [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hG : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (glrProcess Q S)) (n : ℕ) :
     ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
       maxLogGrowth Q S n :=
   ((isEProcess_glrProcess prob_le_one (fun P hP ↦ have := hS P hP; inferInstance)
-    (adapted_glrProcess Q hS_count)).isEVar n).eintegral_log_le_maxLogGrowth Q hS
-      (adapted_glrProcess Q hS_count n)
+    hG).isEVar n).eintegral_log_le_maxLogGrowth Q hS (hG n)
 
 /-- **The price for a finite null** of `k` probability measures is at most `log k`, at every
 horizon. The statement is trivial for an infinite null. -/

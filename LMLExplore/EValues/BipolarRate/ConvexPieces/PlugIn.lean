@@ -29,8 +29,8 @@ the cube `[0, 1] ^ ι`. For every `φ` in the open cube, let `lam j φ ∈ C j`,
 minimizer of `θ ↦ KL(prodBernoulli φ ‖ prodBernoulli θ)` over `C j`: a projection of `φ` on the
 piece. When the alternative `prodBernoulli ψ` is known, the minimum over `j` of the likelihood
 ratio processes of `prodBernoulli ψ` against `prodBernoulli (lam j ψ)` is an e-process that grows
-at the rate `KL_inf` (`ProbabilityTheory.isEProcess_minLikelihoodRatio_prodBernoulli`,
-`ProbabilityTheory.ae_tendsto_log_minLikelihoodRatio_prodBernoulli_div`). When it is not, it is
+at the rate `KL_inf` (`ProbabilityTheory.isEProcess_glrProcess_prodBernoulli`,
+`ProbabilityTheory.ae_tendsto_log_glrProcess_prodBernoulli_div`). When it is not, it is
 estimated: let `ψhat k` be an estimate with values in the open cube that is a function
 of the observations before `k`. The plug-in likelihood ratio process against the piece `j` is
 `∏ k < n, prodBernoulli (ψhat k) {X k} / prodBernoulli (lam j (ψhat k)) {X k}`, and the plug-in
