@@ -10,7 +10,6 @@ public import LMLExplore.EValues.BipolarRate.LowerRate
 public import LMLExplore.EValues.BipolarRate.Numeraire.Price
 public import LMLExplore.EValues.EProcess.NumeraireAt
 public import LMLExplore.EValues.Null.PointwiseClosure
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.BipolarRate.Countable
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.Numeraire.Product
@@ -21,6 +20,7 @@ import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.Probability.ProductMeasure.Restart
+import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 
 /-!
 # Numeraires that are products, and e-processes that are optimal at every stopping time
@@ -49,7 +49,10 @@ all times [EVR26, e-values atlas]:
 On every measurable space and for a finite bipolar rate, each of the first four properties implies
 the next one, the second one implies the last one, and the third one holds exactly when `a 1 = d`
 and implies that a test supermartingale attains the rate. Some of these implications need less, and
-the statements have the hypotheses that they need.
+the statements have the hypotheses that they need. In particular, the first property implies the
+third one for an infinite rate too. The first property also says that the reverse information
+projection `ripr Q S` is the part, absolutely continuous with respect to `Q`, of a null law that
+dominates `Q`.
 
 On a countable alphabet, the first two properties are equivalent when `klInf Q S` is finite and the
 null contains all the pointwise limits of its members, those of mass less than one included. As the
@@ -57,11 +60,22 @@ null consists of probability measures, this says that it is closed and that no m
 its sequences. On a finite alphabet this is closedness; on an infinite one, closedness among the
 probability measures is not enough.
 
+For a null that is compact in total variation, two observations decide whether the numeraires are
+products (`LMLExplore/EValues/BipolarRate/Numeraire/TwoObservations.lean`).
+
 ## Main statements
 
 * `ProbabilityTheory.numeraireEqRnDeriv_iff_exists_klIntegral_le`,
   `ProbabilityTheory.NumeraireEqRnDeriv.maxLogGrowth_one_eq_klInf`: when the numeraire of one
   observation is the likelihood ratio of `Q` to a null law that dominates it.
+* `ProbabilityTheory.numeraireEqRnDeriv_iff_exists_ripr_eq`,
+  `ProbabilityTheory.numeraireEqRnDeriv_iff_ripr_mem`: the numeraire of one observation is a
+  likelihood ratio to a null law if and only if the projection `ripr Q S` is the part, absolutely
+  continuous with respect to `Q`, of a null law that dominates `Q`; and if and only if `ripr Q S` is
+  a null law, when the null laws are absolutely continuous with respect to `Q` and the numeraire is
+  `Q`-almost surely finite.
+* `ProbabilityTheory.NumeraireEqRnDeriv.numeraireEqProd`: if the numeraire of one observation is a
+  likelihood ratio to a null law, the numeraires are products.
 * `ProbabilityTheory.numeraireEqRnDeriv_iff_maxLogGrowth_one_eq_klInf`: on a countable alphabet, for
   a null that contains all the pointwise limits of its members, those of mass less than one
   included, the first two properties are equivalent when `klInf Q S` is finite.
@@ -91,7 +105,10 @@ not depend on it.
 The statements and proofs are adapted from `EValuesResearch/Results/Atlas/Basic.lean` and
 `Implications.lean` in the paper project `RemyDegenne/evalues_research`, with the hypothesis
 `klInf Q S ≠ ⊤` weakened to `bipolarRate Q S ≠ ⊤` or to `maxLogGrowth Q S 1 ≠ ⊤`, or removed, except
-in `numeraireEqRnDeriv_iff_maxLogGrowth_one_eq_klInf`, which keeps it.
+in `numeraireEqRnDeriv_iff_maxLogGrowth_one_eq_klInf`, which keeps it. Those on the projection and
+`NumeraireEqRnDeriv.numeraireEqProd` are adapted from `CompactNull.lean` and `TwoObservations.lean`
+in the same directory at commit `6db2ef6`, the former without the hypothesis that the null laws
+dominate `Q`.
 
 ## References
 
@@ -214,6 +231,38 @@ theorem NumeraireEqRnDeriv.maxLogGrowth_one_eq_klInf [IsProbabilityMeasure Q]
   obtain ⟨P, hP, hle⟩ := (numeraireEqRnDeriv_iff_exists_klIntegral_le hS h_top).1 h
   exact (klInf_le_klIntegral hP).trans hle
 
+/-- **The numeraire of one observation is a likelihood ratio to a null law exactly when the
+projection is the absolutely continuous part of this law**, for a probability measure `Q` and a null
+of measures of mass at most one: the numeraire is `dQ / dP` for some `P ∈ S` that dominates `Q` if
+and only if the reverse information projection `ripr Q S` is the part of such a `P` that is
+absolutely continuous with respect to `Q`. -/
+theorem numeraireEqRnDeriv_iff_exists_ripr_eq [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) :
+    NumeraireEqRnDeriv Q S ↔ ∃ P ∈ S, Q ≪ P ∧ ripr Q S = Q.withDensity (P.rnDeriv Q) := by
+  refine exists_congr fun P ↦ and_congr_right fun hP ↦ and_congr_right fun hQP ↦ ?_
+  have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
+  have hN := isNumeraire_numeraire Q hS
+  refine ⟨fun h ↦ hN.ripr_eq_withDensity_rnDeriv_of_ae_eq_rnDeriv hS h hQP, fun h ↦ ?_⟩
+  rw [hN.ripr_eq hS, withDensity_eq_iff_of_sigmaFinite
+    hN.measurable.fun_inv.aemeasurable (P.measurable_rnDeriv Q).aemeasurable] at h
+  filter_upwards [h, Measure.inv_rnDeriv hQP] with x hx hx'
+  rw [← inv_inj, hx, ← hx', Pi.inv_apply]
+
+/-- **When the null laws are absolutely continuous with respect to `Q`, the numeraire of one
+observation is a likelihood ratio to a null law exactly when the projection is a null law**, for a
+probability measure `Q`, a null of measures of mass at most one, and a numeraire that is `Q`-almost
+surely finite. -/
+theorem numeraireEqRnDeriv_iff_ripr_mem [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hSQ : ∀ P ∈ S, P ≪ Q) (hQ : ∀ᵐ x ∂Q, numeraire Q S x ≠ ∞) :
+    NumeraireEqRnDeriv Q S ↔ ripr Q S ∈ S := by
+  have h_eq (P : Measure 𝓧) (hP : P ∈ S) : Q.withDensity (P.rnDeriv Q) = P := by
+    have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
+    exact Measure.withDensity_rnDeriv_eq P Q (hSQ P hP)
+  rw [numeraireEqRnDeriv_iff_exists_ripr_eq hS]
+  refine ⟨fun ⟨P, hP, _, h⟩ ↦ ?_, fun h ↦
+    ⟨_, h, absolutelyContinuous_ripr_of_ae_ne_top hQ, (h_eq _ h).symm⟩⟩
+  rwa [h, h_eq P hP]
+
 /-- **On a countable alphabet, the numeraire of one observation is a likelihood ratio to a null law
 exactly when one observation attains the smallest relative entropy to the null**, when this one is
 finite, for a null of probability measures that contains all the pointwise limits of its members,
@@ -230,6 +279,27 @@ theorem numeraireEqRnDeriv_iff_maxLogGrowth_one_eq_klInf [Countable 𝓧] [Measu
   refine (numeraireEqRnDeriv_iff_exists_klIntegral_le hS1 (h ▸ hd)).2 ⟨P, hcl hP, ?_⟩
   rw [← hPd, h]
   exact bipolarRate_le_klInf Q hS
+
+/-- **If the numeraire of one observation is a likelihood ratio to a null law, the numeraires are
+products**, for a probability measure `Q` and a null of measures of mass at most one. The bipolar
+rate can be infinite. -/
+theorem NumeraireEqRnDeriv.numeraireEqProd [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (h : NumeraireEqRnDeriv Q S) : NumeraireEqProd Q S := by
+  obtain ⟨P, hP, hQP, hN⟩ := h
+  have hSf : ∀ P ∈ S, IsFiniteMeasure P := fun P hP ↦ ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
+  have := hSf P hP
+  intro n
+  have hSn := measure_univ_le_one_of_mem_sampleNull hS n
+  have hQPn : (Measure.pi fun _ : Fin n ↦ Q) ≪ Measure.pi fun _ ↦ P :=
+    Measure.AbsolutelyContinuous.pi' fun _ ↦ hQP
+  -- the product is the likelihood ratio of the laws of `n` observations
+  refine (isNumeraire_of_ae_eq_rnDeriv hSn ((isEVar_numeraire Q hS).prod_sampleNull
+    (fun P hP ↦ have := hSf P hP; inferInstance) n)
+    (subset_effectiveSet (pi_mem_sampleNull hP)) hQPn ?_).ae_eq_numeraire hSn |>.symm
+  filter_upwards [hQPn.ae_le (Measure.rnDeriv_pi (μ := fun _ : Fin n ↦ Q) (ν := fun _ ↦ P)),
+    Measure.ae_eq_pi fun _ : Fin n ↦ hN] with x hx hx'
+  rw [hx]
+  exact Finset.prod_congr rfl fun k _ ↦ congrFun hx' k
 
 /-- If the numeraires are products, the numeraire of the first `n` observations of a sequence is
 almost surely the product of the values of the numeraire of one observation. -/
@@ -248,11 +318,10 @@ theorem NumeraireEqProd.maxLogGrowth_eq_mul [IsProbabilityMeasure Q] (hS : ∀ P
     rw [maxLogGrowth_one, maxEPower_eq_eintegral_numeraire hS]
   rw [maxLogGrowth_def,
     maxEPower_eq_eintegral_numeraire (measure_univ_le_one_of_mem_sampleNull hS n),
-    eintegral_congr_ae ((h n).mono fun x hx ↦ by rw [hx])]
-  simp_rw [ENNReal.log_prod]
-  rw [eintegral_pi_finsetSum _ (fun _ ↦ (measurable_numeraire Q S).ennreal_log.aemeasurable)
-    fun _ ↦ h1.trans_ne (ne_bot_of_le_ne_bot EReal.zero_ne_bot (maxLogGrowth_nonneg Q hS 1))]
-  simp [h1, EReal.nsmul_eq_mul]
+    eintegral_congr_ae ((h n).mono fun x hx ↦ by rw [hx]),
+    eintegral_pi_const_log_prod _ _ (measurable_numeraire Q S).aemeasurable
+      (h1.trans_ne (ne_bot_of_le_ne_bot EReal.zero_ne_bot (maxLogGrowth_nonneg Q hS 1))),
+    h1, Fintype.card_fin]
 
 /-- If the numeraires are products, one observation attains the bipolar rate, finite or not. -/
 theorem NumeraireEqProd.maxLogGrowth_one_eq_bipolarRate [IsProbabilityMeasure Q]

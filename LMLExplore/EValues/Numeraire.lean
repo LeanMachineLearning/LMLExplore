@@ -144,6 +144,9 @@ almost surely positive.
   `Q(X < ∞) • effectiveSet S` (parts of [LRR25, Theorem 3.13, (3.6)]).
 * `ProbabilityTheory.IsNumeraire.ae_eq_of_ae_le`: an e-variable that is almost surely at least a
   numeraire is almost surely equal to it.
+* `ProbabilityTheory.IsNumeraire.ae_eq_of_lintegral_div_le`: an e-variable `Y` that satisfies the
+  defining inequality of a numeraire under a finite measure `Q` against a numeraire `X` alone,
+  `∫⁻ X / Y ∂Q ≤ Q Y.fsupport`, is almost surely equal to `X`.
 * `ProbabilityTheory.IsNumeraire.ae_ne_zero_of_isEVar_const`: a numeraire is almost surely
   positive as soon as some positive constant is an e-variable.
 * `ProbabilityTheory.eintegral_log_le_eintegral_log_numeraire_add`: **the regret of a numeraire
@@ -883,6 +886,26 @@ theorem isNumeraire_withDensity_of_mem_convexHull (hX : IsEVar X S)
   exact isNumeraire_withDensity hX h.1 h.2
 
 /-! ### E-variables above a numeraire -/
+
+/-- **One inequality characterizes the numeraire**: let `X` be a numeraire of `S` under a finite
+measure `Q`. An e-variable `Y` such that `∫⁻ X / Y ∂Q` is at most the mass of the set where `Y` is
+positive and finite is `Q`-almost surely equal to `X`. -/
+theorem IsNumeraire.ae_eq_of_lintegral_div_le [IsFiniteMeasure Q] {Y : Ω → ℝ≥0∞}
+    (hX : IsNumeraire X S Q) (hY : IsEVar Y S) (h : ∫⁻ ω, X ω / Y ω ∂Q ≤ Q Y.fsupport) :
+    Y =ᵐ[Q] X := by
+  -- `X` and `Y` are both numeraires of the class `{X, Y}`
+  have hXm := hX.measurable.aemeasurable (μ := Q)
+  have hYm := hY.measurable.aemeasurable (μ := Q)
+  have hXY : IsLogNumeraireFor X {X, Y} Q :=
+    hX.subset (insert_subset hX.isEVar (singleton_subset_iff.2 hY)) (mem_insert _ _)
+  have hYX : IsLogNumeraireFor Y {X, Y} Q := by
+    refine isLogNumeraireFor_of_lintegral_div_le (mem_insert_of_mem _ (mem_singleton Y)) ?_
+      (measure_ne_top _ _) ?_
+    · rintro _ (rfl | rfl)
+      exacts [hXm, hYm]
+    · rintro _ (rfl | rfl)
+      exacts [h, (lintegral_div_self_eq_measure_fsupport hYm).le]
+  exact hYX.ae_unique hXY strictAntiOn_deriv_logUtility hYm hXm
 
 /-- **An e-variable above a numeraire is equal to it.** Let `X` be a numeraire of `S` against `Q`,
 with `Q {0 < X < ∞} < ∞` (for instance `Q` finite). An e-variable `Y` for `S` that is `Q`-almost

@@ -21,6 +21,7 @@ import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
+import LMLExplore.Probability.Kernel.ProductMixture
 import Mathlib.MeasureTheory.Measure.Prokhorov
 import TauCeti.MeasureTheory.Measure.ProductKernel
 
@@ -79,6 +80,10 @@ functions so that the bounds give `μ ≤ P` for the measure `P` of parameter `t
   `MeasureTheory.IsTVCompact.mem_effectiveSet_sampleNull_iff_exists_le_bind`: for a nonempty null
   that is compact in total variation, the effective null, and that of the `n`-sample null when the
   members are probability measures, are the measures below a mixture.
+* `MeasureTheory.IsTVCompact.exists_restrict_support_eq_of_pi_mem_effectiveSet`: for a null of
+  probability measures that is compact in total variation, if the law of two independent
+  observations of law `m` is in the effective null of the two-sample null and an e-variable `N` has
+  mean `1` under `m`, then `m` agrees with a member of the null where `N` does not vanish.
 * `ProbabilityTheory.mem_effectiveSet_iff_exists_mem_pointwiseClosure_convexHull`,
   `ProbabilityTheory.mem_effectiveSet_iff_mem_pointwiseClosure_convexHull`: on a countable space
   with measurable singletons, the effective null of a nonempty null of bounded masses is the set of
@@ -94,8 +99,9 @@ The statements on convex nulls and on countable alphabets, stated there for weak
 for finite alphabets, are adapted from
 `EValuesResearch/ForLMLExplore/EValues/EffectiveSet/WeakCompact.lean` and
 `EValuesResearch/ForLMLExplore/EValues/KLInf/ConvexHull.lean`, and those on nulls compact in total
-variation from `EValuesResearch/ForLMLExplore/EValues/EffectiveSet/Compact.lean`, in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+variation from `EValuesResearch/ForLMLExplore/EValues/EffectiveSet/Compact.lean` and
+`EValuesResearch/Results/Atlas/CompactNull.lean`, in `RemyDegenne/evalues_research` at commit
+`6db2ef6`.
 
 ## References
 
@@ -108,6 +114,7 @@ variation from `EValuesResearch/ForLMLExplore/EValues/EffectiveSet/Compact.lean`
 public section
 
 open MeasureTheory Set Filter
+open Function (support)
 open scoped BoundedContinuousFunction ENNReal NNReal Topology
 
 namespace ProbabilityTheory
@@ -465,5 +472,50 @@ theorem mem_effectiveSet_sampleNull_iff_exists_le_bind (hS : IsTVCompact S)
   have := hprob P hP
   have := hprob P' hP'
   simpa using etvDist_pi_const_le_card_mul (ι := Fin n) P P'
+
+/-- **A law whose square is in the effective null of two observations agrees with a null law.** Let
+`S` be a null of probability measures that is compact in total variation and `m` a σ-finite measure
+such that the law `m ⊗ m` of two observations is in the effective null of `sampleNull S 2`. If an
+e-variable `N` for `S` has mean `1` under `m`, then some `P ∈ S` and `m` have the same restriction
+to the set where `N` does not vanish. -/
+theorem exists_restrict_support_eq_of_pi_mem_effectiveSet (hS : IsTVCompact S)
+    (hprob : ∀ P ∈ S, IsProbabilityMeasure P) {m : Measure 𝓧} [SigmaFinite m] {N : 𝓧 → ℝ≥0∞}
+    (hN : IsEVar N S) (hmN : ∫⁻ x, N x ∂m = 1)
+    (hm : (Measure.pi fun _ : Fin 2 ↦ m) ∈ effectiveSet (sampleNull S 2)) :
+    ∃ P ∈ S, P.restrict (support N) = m.restrict (support N) := by
+  have hm1 : (Measure.pi fun _ : Fin 2 ↦ m) univ ≤ 1 := measure_univ_le_one_of_mem_effectiveSet
+    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hprob P hP).measure_univ.le) 2) hm
+  have : IsFiniteMeasure m := by
+    refine ⟨lt_top_iff_ne_top.2 fun h ↦ ?_⟩
+    simp [Measure.pi_univ, h] at hm1
+  have hS_ne : S.Nonempty := by
+    by_contra! rfl
+    have h0 : (Measure.pi fun _ : Fin 2 ↦ m) univ = 0 := by simpa using hm
+    rw [Measure.pi_univ] at h0
+    have hm0 : m = 0 := by simpa using h0
+    simp [hm0] at hmN
+  -- `m ⊗ m` is below a mixture of the laws `P ⊗ P`
+  obtain ⟨π, hπ⟩ := (hS.mem_effectiveSet_sampleNull_iff_exists_le_bind hprob hS_ne).1 hm
+  let κ : Kernel S 𝓧 := ⟨Subtype.val, measurable_subtypeVal⟩
+  have : IsMarkovKernel κ := ⟨fun P ↦ hprob P P.property⟩
+  have hprod : m.prod m ≤ (κ ×ₖ κ) ∘ₘ (π : Measure S) := by
+    have hκ : Measurable fun P : S ↦ Measure.pi fun _ : Fin 2 ↦ (P : Measure 𝓧) :=
+      TauCeti.MeasureTheory.measurable_probabilityMeasure_pi_const_toMeasure
+        (fun P : S ↦ (⟨P, hprob P P.property⟩ : ProbabilityMeasure 𝓧))
+        measurable_subtypeVal.subtype_mk
+    rw [← (measurePreserving_finTwoArrow m).map_eq]
+    refine (Measure.map_mono hπ (MeasurableEquiv.measurable _)).trans_eq ?_
+    rw [Measure.map_bind hκ.aemeasurable (MeasurableEquiv.measurable _).aemeasurable]
+    refine Measure.bind_congr_right (ae_of_all _ fun P ↦ ?_)
+    have := hprob P P.property
+    rw [Kernel.prod_apply]
+    exact (measurePreserving_finTwoArrow (P : Measure 𝓧)).map_eq
+  -- the null is a compact space for a topology that makes the masses continuous
+  obtain ⟨_, hK, hmass⟩ := hS.isSetwiseCompact.exists_topologicalSpace
+  have := isCompact_iff_compactSpace.1 hK
+  obtain ⟨P, hP⟩ := Kernel.exists_restrict_support_eq_of_prod_le_comp_prod (κ := κ)
+    (fun s hs ↦ (hmass s hs).comp continuous_subtypeVal) hN.measurable
+    (ae_of_all _ fun P ↦ hN.lintegral_le_one P.property) hmN hprod
+  exact ⟨P, P.property, hP⟩
 
 end MeasureTheory.IsTVCompact
