@@ -25,10 +25,6 @@ and its integrals of the `g i` are within `δ * μ univ` of those of `μ`. This 
 basic neighbourhoods of a probability measure for the topology of the integrals of the bounded
 measurable functions.
 
-The cells of one function also control its integrals, without a choice of points: two measures that
-give the same mass to the cells `⌊f x / δ⌋ = k` of a function `f` with values in `[0, C]` give it
-integrals that differ by at most `δ` times their mass.
-
 ## Main statements
 
 * `MeasureTheory.exists_measurable_finite_range_forall_abs_comp_sub_lt`: the uniform
@@ -36,14 +32,11 @@ integrals that differ by at most `δ` times their mass.
   finite range.
 * `MeasureTheory.exists_measurable_finite_range_forall_abs_integral_map_sub_le`: the image of a
   finite measure `μ` by such a map has integrals of the `g i` within `δ * μ univ` of those of `μ`.
-* `MeasureTheory.exists_measurable_fin_forall_lintegral_le_add`: a finite partition whose masses
-  determine the integral of a bounded measurable function up to `δ` times the mass of the measure.
 -/
 
 public section
 
 open Set
-open scoped ENNReal NNReal
 
 namespace MeasureTheory
 
@@ -91,32 +84,5 @@ theorem exists_measurable_finite_range_forall_abs_integral_map_sub_le {ι : Type
       (fun x ↦ hC (s x)) μ) (LMLExplore.integrable_of_abs_le (hg i) hC μ), ← Real.norm_eq_abs]
   exact norm_integral_le_of_norm_le_const
     (.of_forall fun x ↦ (Real.norm_eq_abs _).trans_le (hsg i x).le)
-
-/-- **The integral of a bounded function from the masses of a finite partition.** For a measurable
-function `f` with values in `[0, C]` and `δ > 0`, some measurable map `g` to a finite type `Fin M`,
-that is, some finite partition, has the following property: if two measures `μ` and `ν` give the
-same law to `g`, then `∫ f dμ ≤ ∫ f dν + δ * μ univ`. -/
-theorem exists_measurable_fin_forall_lintegral_le_add {f : Ω → ℝ≥0} (hf : Measurable f)
-    {C : ℝ≥0} (hfC : ∀ ω, f ω ≤ C) {δ : ℝ≥0} (hδ : δ ≠ 0) :
-    ∃ (M : ℕ) (g : Ω → Fin M), Measurable g ∧ ∀ μ ν : Measure Ω, μ.map g = ν.map g →
-      ∫⁻ ω, f ω ∂μ ≤ ∫⁻ ω, f ω ∂ν + δ * μ univ := by
-  -- a step function `h ∘ g` with `f - δ ≤ h ∘ g ≤ f`
-  obtain ⟨M, g, h, hg, hgh, -⟩ := LMLExplore.exists_measurable_fin_step_le
-    (g := fun ω ↦ (f ω : ℝ)) (by fun_prop) (N := C) (fun ω ↦ by simpa using hfC ω)
-    (NNReal.coe_pos.2 (pos_iff_ne_zero.2 hδ))
-  refine ⟨M, g, hg, fun μ ν hμν ↦ ?_⟩
-  have hF (ρ : Measure Ω) :
-      ∫⁻ ω, (h (g ω)).toNNReal ∂ρ = ∫⁻ k, (h k).toNNReal ∂ρ.map g :=
-    (lintegral_map (f := fun k ↦ ((h k).toNNReal : ℝ≥0∞)) (measurable_of_countable _) hg).symm
-  calc ∫⁻ ω, f ω ∂μ
-  _ ≤ ∫⁻ ω, ((h (g ω)).toNNReal + δ : ℝ≥0∞) ∂μ := by
-    refine lintegral_mono fun ω ↦ ?_
-    rw [← ENNReal.coe_add, ENNReal.coe_le_coe, ← NNReal.coe_le_coe, NNReal.coe_add]
-    linarith [(hgh ω).1, Real.le_coe_toNNReal (h (g ω))]
-  _ = ∫⁻ ω, (h (g ω)).toNNReal ∂ν + δ * μ univ := by
-    rw [lintegral_add_right _ measurable_const, lintegral_const, hF, hF, hμν]
-  _ ≤ ∫⁻ ω, f ω ∂ν + δ * μ univ := by
-    gcongr with ω
-    exact Real.toNNReal_le_iff_le_coe.2 (hgh ω).2
 
 end MeasureTheory

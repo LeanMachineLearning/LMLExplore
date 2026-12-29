@@ -11,7 +11,6 @@ import LMLExplore.EValues.BipolarRate.Partition
 import LMLExplore.InformationTheory.KullbackLeibler.Exchangeable.CondLaw
 import LMLExplore.InformationTheory.KullbackLeibler.Projection
 import LMLExplore.MeasureTheory.Constructions.Pi
-import LMLExplore.MeasureTheory.Function.SimpleFunc.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.MeasureTheory.Integral.Pi
@@ -23,9 +22,10 @@ import TauCeti.MeasureTheory.Constructions.Pi
 Finitely many sources `a : α` produce observations, `μ` is an instance of probability measures and
 `Λ` a set of such instances. The growth `designGrowth μ Λ x` of the designs proportional to
 `x : α → ℝ≥0` is at most `∑ a, x a * klDiv (μ a) (ν a)` for every `ν ∈ Λ`, and can be smaller than
-all these values. This file proves that it is almost attained at instances `θ` close to `μ`: for
-finitely many events of tables of designs that observe only sources with `x a ≠ 0`, and `ε > 0`,
-there are `ν ∈ Λ` and an instance `θ` of probability measures with
+all these values. Suppose that the growth is finite, so that in particular `Λ` is nonempty. This
+file proves that the growth is almost attained at instances `θ` close to `μ`: for finitely many
+measurable events of tables of designs that observe only sources with `x a ≠ 0`, and `ε > 0`, there
+are `ν ∈ Λ` and an instance `θ` of probability measures with
 `∑ a, x a * klDiv (θ a) (ν a) ≤ designGrowth μ Λ x + ε` that gives each of these events its
 probability under `μ` up to `ε`. The measurable space of the observations is arbitrary, and no
 measure dominates the instances.
@@ -37,12 +37,17 @@ set, and the limits of the `ν a` give the family `S`.
 
 ## Main statements
 
-* `ProbabilityTheory.exists_sum_mul_klDiv_add_lintegral_le`: for a bounded measurable function `f`
-  of finitely many independent observations, some `ν ∈ Λ` and some `θ` have
-  `∑ a, x a * klDiv (θ a) (ν a) + ∫ f dθ ≤ designGrowth μ Λ x + ∫ f dμ + ε`, where `∫ f dθ` is the
-  mean of `f` when the source `a` has the law `θ a`.
-* `ProbabilityTheory.exists_sum_mul_klDiv_le_and_forall_abs_sub_le`: the probabilities of finitely
-  many events.
+Both statements assume that the growth `designGrowth μ Λ x` is at most a finite `D`, and `ε > 0`.
+
+* `ProbabilityTheory.exists_sum_mul_klDiv_add_lintegral_le`: for a measurable function `f` with
+  values in `[0, C]` of finitely many independent observations, from sources with `x a ≠ 0`, some
+  `ν ∈ Λ` and some instance `θ` of probability measures have
+  `∑ a, x a * klDiv (θ a) (ν a) + ∫ f dθ ≤ D + ∫ f dμ + ε`, where `∫ f dθ` is the mean of `f` when
+  the source `a` has the law `θ a`.
+* `ProbabilityTheory.exists_sum_mul_klDiv_le_and_forall_abs_sub_le`: for finitely many measurable
+  events of tables of designs that observe only sources with `x a ≠ 0`, some `ν ∈ Λ` and some
+  instance `θ` of probability measures have `∑ a, x a * klDiv (θ a) (ν a) ≤ D + ε`, and the
+  probabilities of each event under `θ` and under `μ` differ by at most `ε`.
 
 ## Implementation notes
 
@@ -140,6 +145,8 @@ private lemma exists_measure_map_eq_and_klDiv_le (μ : α → Measure 𝓧)
   -- the reindexings of the table that preserve the sources, and the values of `g` at all of them
   let H : Set (Equiv.Perm (Fin N × (Σ a, Fin (r a)))) :=
     {σ | (Sigma.fst ∘ Prod.snd) ∘ σ = Sigma.fst ∘ Prod.snd}
+  have hH {σ} : σ ∈ H ↔ (Sigma.fst ∘ Prod.snd) ∘ σ = Sigma.fst ∘ Prod.snd := by
+    simp only [H, Set.mem_ofPred_eq]
   let G : Set ((Fin N × (Σ a, Fin (r a)) → 𝓧) → Fin N × (Σ a, Fin (r a)) → 𝓧) :=
     (fun (σ : Equiv.Perm _) y ↦ y ∘ σ) '' H
   have hGm : ∀ t ∈ G, Measurable t := by
@@ -148,7 +155,7 @@ private lemma exists_measure_map_eq_and_klDiv_le (μ : α → Measure 𝓧)
   have hG {t} (ht : t ∈ G) {σ} (hσ : σ ∈ H) : t ∘ (fun y ↦ y ∘ σ) ∈ G := by
     obtain ⟨τ, hτ, rfl⟩ := ht
     refine ⟨σ * τ, ?_, rfl⟩
-    rw [Set.mem_ofPred_eq] at hσ hτ ⊢
+    rw [hH] at hσ hτ ⊢
     rw [Equiv.Perm.coe_mul, ← Function.comp_assoc, hσ, hτ]
   have : Finite G := (H.toFinite.image _).to_subtype
   set F : (Fin N × (Σ a, Fin (r a)) → 𝓧) → G → X := fun y t ↦ g (t.val y)
@@ -157,7 +164,7 @@ private lemma exists_measure_map_eq_and_klDiv_le (μ : α → Measure 𝓧)
       MeasurePreserving (fun y : Fin N × (Σ a, Fin (r a)) → 𝓧 ↦ y ∘ σ)
         (Measure.pi fun p ↦ ν p.2.1) (Measure.pi fun p ↦ ν p.2.1) := by
     have h := measurePreserving_pi_comp_equiv (fun p : Fin N × (Σ a, Fin (r a)) ↦ ν p.2.1) σ
-    have hc (p : Fin N × (Σ a, Fin (r a))) : (σ p).2.1 = p.2.1 := congrFun hσ p
+    have hc (p : Fin N × (Σ a, Fin (r a))) : (σ p).2.1 = p.2.1 := congrFun (hH.1 hσ) p
     simp only [hc] at h
     exact h
   -- the law closest to that of the table under `ν` for which `F` has the law under `μ`
@@ -167,12 +174,14 @@ private lemma exists_measure_map_eq_and_klDiv_le (μ : α → Measure 𝓧)
   have hρ := (Measure.isProbabilityMeasure_map_iff (μ := Measure.pi fun p : Fin N × (Σ a, Fin (r a))
     ↦ μ p.2.1) hF.aemeasurable).2 inferInstance
   have hV := Measure.map_fitLaw_of_absolutelyContinuous hF hac
-  refine ⟨ν, hν, _, (Measure.isProbabilityMeasure_map_iff hF.aemeasurable).1 (hV.symm ▸ hρ),
-    fun σ hσ ↦ (MeasurePreserving.fitLaw_of_forall_comp_mem hGm (fun t ht ↦ hG ht hσ)
-      (hpres ν this hσ) (hpres μ inferInstance hσ) hg).map_eq,
+  -- the image of this law by `F` is the law of `F` under `μ`, a probability measure
+  rw [← hV] at hρ
+  refine ⟨ν, hν, _, (Measure.isProbabilityMeasure_map_iff hF.aemeasurable).1 hρ,
+    fun σ hσ ↦ (MeasurePreserving.fitLaw_of_forall_comp_mem hGm (fun t ht ↦ hG ht (hH.2 hσ))
+      (hpres ν this (hH.2 hσ)) (hpres μ inferInstance (hH.2 hσ)) hg).map_eq,
     (TauCeti.klDiv_fitLaw hF hac).trans_le hνK.le, ?_⟩
   -- `g` is the coordinate of `F` at the identity
-  have hid : id ∈ G := ⟨1, rfl, rfl⟩
+  have hid : id ∈ G := ⟨1, hH.2 (by simp), rfl⟩
   have hgF (P : Measure (Fin N × (Σ a, Fin (r a)) → 𝓧)) :
       P.map g = (P.map F).map fun w ↦ w ⟨id, hid⟩ :=
     (Measure.map_map (g := fun w : G → X ↦ w ⟨id, hid⟩) (by fun_prop) hF).symm
@@ -248,7 +257,7 @@ private lemma exists_sum_natCast_mul_klDiv_add_lintegral_le (μ : α → Measure
     (half_pos (pos_iff_ne_zero.2 hε)).ne'
   set N := J + Fintype.card κ + L
   have hNc : Fintype.card κ ≤ N := by lia
-  obtain ⟨M, g, hg, hgf⟩ := exists_measurable_fin_forall_lintegral_le_add
+  obtain ⟨M, g, hg, hgf⟩ := LMLExplore.exists_measurable_fin_forall_lintegral_le_add
     (f := fun y : Fin N × (Σ a, Fin (r a)) → 𝓧 ↦ f fun k ↦ y ((e k).castLE hNc, b k))
     (by fun_prop) (fun y ↦ hfC _) (half_pos (pos_iff_ne_zero.2 hε)).ne'
   have hND : (N : EReal) * bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) <
@@ -304,7 +313,7 @@ theorem exists_sum_mul_klDiv_add_lintegral_le (μ : α → Measure 𝓧)
   have hr (a : α) : (q : ℝ≥0) * x a ≤ proportionalDesign x 0 q a :=
     mul_le_proportionalDesign x 0 q a
   obtain ⟨ν, hν, θ, hθ, h⟩ := exists_sum_natCast_mul_klDiv_add_lintegral_le μ hΛ
-    (D := q * (D + ε / 2)) (hq.le.trans_eq (by push_cast; rfl)) (c := c) (fun k h0 ↦ by
+    (D := q * (D + ε / 2)) (hq.le.trans_eq (by norm_cast)) (c := c) (fun k h0 ↦ by
       have h1 := hr (c k)
       simp_all)
     (f := fun y ↦ q * f y) (by fun_prop) (C := q * C) (fun y ↦ by gcongr; exact hfC y)
@@ -403,7 +412,11 @@ theorem exists_sum_mul_klDiv_le_and_forall_abs_sub_le (μ : α → Measure 𝓧)
     have h0 : 0 ≤ q i := measureReal_nonneg
     have h1 : q i ≤ 1 := measureReal_le_one
     rw [abs_le]
-    by_cases hz : z ∈ B i <;> simp [g, hz] <;> constructor <;> linarith
+    by_cases hz : z ∈ B i
+    · simp only [g, Set.indicator_of_mem hz, Pi.one_apply]
+      constructor <;> linarith
+    · simp only [g, Set.indicator_of_notMem hz]
+      constructor <;> linarith
   have hgint (θ : α → Measure 𝓧) (hθ : ∀ a, IsProbabilityMeasure (θ a)) (i : η) :
       ∫ z, g i z ∂designLaw θ (n i) = (designLaw θ (n i)).real (B i) - q i := by
     have h : Integrable ((B i).indicator (1 : ((Σ a, Fin (n i a)) → 𝓧) → ℝ)) (designLaw θ (n i)) :=
@@ -437,7 +450,9 @@ theorem exists_sum_mul_klDiv_le_and_forall_abs_sub_le (μ : α → Measure 𝓧)
     refine (ENNReal.add_le_add_iff_left (a := M * Fintype.card η) (by finiteness)).1 ?_
     convert h using 1
     · ring
-    · simp [q]; ring
+    · simp only [q, sub_self, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
+        ENNReal.ofReal_zero, Finset.sum_const_zero, mul_zero, add_zero]
+      ring
   refine ⟨ν, hν, θ, hθ, le_self_add.trans h1, fun i ↦ abs_le_of_div_mul_ofReal_sq_le hε
     (le_trans ?_ (le_add_self.trans h1))⟩
   gcongr
