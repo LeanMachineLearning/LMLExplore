@@ -98,6 +98,8 @@ does not read the auxiliary variables keeps its robust average run length and it
 * `ProbabilityTheory.lordenDelay_le_lintegral`, `ProbabilityTheory.lintegral_le_lordenDelay`: a
   pathwise bound on the robust Lorden delay, and the bound of the delay below by the expected alarm
   time under `Q^∞`.
+* `ProbabilityTheory.IsAlarm.one_le_lordenDelay`: for a nonempty null, the robust Lorden delay of an
+  alarm under a probability measure is at least `1`.
 * `ProbabilityTheory.lintegral_toENNReal_appendSeq_sub_le_div`: an alarm raised at the latest at the
   end of the first block of `m` post-change observations in `B` has conditional expected delay at
   most `m / Q ^ m (B)`.
@@ -574,6 +576,14 @@ theorem lintegral_le_lordenDelay (hP₁ : P₁ ∈ S₁) :
     funext fun x ↦ by simp
   refine le_of_eq_of_le ?_ (lordenDelay_le_iff.1 le_rfl P₁ hP₁ 0)
   rw [h0, Measure.pi_of_empty, essSup_const']
+
+/-- The robust Lorden delay of an alarm under a probability measure `Q` is at least `1`, for a
+nonempty null. -/
+theorem IsAlarm.one_le_lordenDelay {𝒢 : Filtration ℕ (MeasurableSpace.pi : MeasurableSpace (ℕ → 𝓧))}
+    (hA : IsAlarm A 𝒢) (hS₁ : S₁.Nonempty) (Q : Measure 𝓧) [IsProbabilityMeasure Q] :
+    1 ≤ lordenDelay A S₁ Q := by
+  obtain ⟨P, hP⟩ := hS₁
+  exact (one_le_lintegral_toENNReal (ae_of_all _ hA.one_le)).trans (lintegral_le_lordenDelay hP)
 
 /-- For a pre-change law `P ∈ S₁` and almost every tuple `x ∼ P^{⊗k}` of pre-change observations,
 the conditional expected delay given `x` is at most the robust Lorden delay. -/
