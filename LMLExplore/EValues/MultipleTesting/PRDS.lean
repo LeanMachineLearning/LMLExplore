@@ -60,6 +60,11 @@ hypotheses [WR22, Theorem 4]. When every term of this sum is at most `α`, as fo
 e-values boosted by the factors of [WR22, (8)], e-BH has false discovery rate at most
 `α * #N / K`. The Benjamini–Hochberg procedure, e-BH applied to `p⁻¹`, is the case of PRDS
 p-values: its false discovery rate is at most `α * #N / K` [BY01, Theorem 1.2; WR22, Theorem 1].
+Two new upper-tail results formalize the arbitrary-dependence and independence
+cases of the Blanchard–Roquain bound [WR22, Lemma 1 (i) and (iii)]: the
+unrestricted bound `lintegral_indicator_le_lintegral_sSup_inter_Iic`, and its
+localization to a measurable event in an independent variable,
+`IndepFun.setLIntegral_indicator_le_measure_mul_lintegral_sSup_inter_Iic`.
 
 ## Main definitions
 
@@ -94,6 +99,11 @@ p-values: its false discovery rate is at most `α * #N / K` [BY01, Theorem 1.2; 
   p-values are PRDS e-values [WR22, Fact 1].
 * `ProbabilityTheory.lintegral_indicator_le_le_iSup_mul`: the lemma of Blanchard and Roquain for
   upper tails, for two variables.
+* `ProbabilityTheory.lintegral_indicator_le_lintegral_sSup_inter_Iic`: the arbitrary-dependence
+  Blanchard–Roquain upper-tail bound [WR22, Lemma 1 (iii)].
+* `ProbabilityTheory.IndepFun.setLIntegral_indicator_le_measure_mul_lintegral_sSup_inter_Iic`:
+  the independence Blanchard–Roquain upper-tail bound, in integrated-event form
+  [WR22, Lemma 1 (i)].
 * `ProbabilityTheory.IsUpperPRDS.lintegral_indicator_le_le_iSup_mul`,
   `ProbabilityTheory.IsUpperPRDS.lintegral_indicator_le_le_biSup_mul`: the lemma of Blanchard and
   Roquain for upper tails [WR22, Lemma 1 (ii)], and its form for thresholds with finitely many
@@ -315,6 +325,76 @@ end TwoVariables
 section UpperTail
 
 variable {W : Ω → ℝ≥0∞}
+
+/-- Blanchard–Roquain upper-tail bound under arbitrary dependence, Lemma 1(iii) of
+[WR22]. The rounding cutoff is `sSup (G ∩ Set.Iic (W ω))`, and the only assumption on `V`
+is that `V ω ∈ G` for every `ω`. -/
+theorem lintegral_indicator_le_lintegral_sSup_inter_Iic
+    {G : Set ℝ≥0∞} (hV : ∀ ω, V ω ∈ G) :
+    ∫⁻ ω, Set.indicator {ω | V ω ≤ W ω} V ω ∂P ≤
+      ∫⁻ ω, sSup (G ∩ Set.Iic (W ω)) ∂P := by
+  apply lintegral_mono
+  intro ω
+  by_cases h : V ω ≤ W ω
+  · rw [Set.indicator_of_mem (by exact h)]
+    exact le_sSup ⟨hV ω, h⟩
+  · rw [Set.indicator_of_notMem (by exact h)]
+    exact bot_le
+
+/-- Blanchard–Roquain upper-tail bound under independence [WR22, Lemma 1 (i)].
+If `W` and `Y` are independent measurable variables and `s` is a measurable set
+in the codomain of `Y`, then for `V` taking values in `G` and possibly depending
+on both `W` and `Y`, the integral of `V` on `V ≤ W` restricted to `Y ⁻¹' s` is
+at most `P (Y ⁻¹' s)` times the unrestricted integral of the rounding
+`ω ↦ sSup (G ∩ Set.Iic (W ω))`. -/
+theorem IndepFun.setLIntegral_indicator_le_measure_mul_lintegral_sSup_inter_Iic
+    {β : Type*} [MeasurableSpace β] {Y : Ω → β} {s : Set β} {G : Set ℝ≥0∞}
+    (hWY : IndepFun W Y P) (hW : Measurable W) (hY : Measurable Y)
+    (hs : MeasurableSet s) (hV : ∀ ω, V ω ∈ G) :
+    ∫⁻ ω in Y ⁻¹' s, {ω | V ω ≤ W ω}.indicator V ω ∂P ≤
+      P (Y ⁻¹' s) * ∫⁻ ω, sSup (G ∩ Set.Iic (W ω)) ∂P := by
+  -- Step 1: the rounding map is monotone, hence measurable.
+  have hmono : Monotone (fun t : ℝ≥0∞ ↦ sSup (G ∩ Set.Iic t)) := by
+    intro a b hab
+    apply sSup_le
+    intro x hx
+    exact le_sSup ⟨hx.1, le_trans hx.2 hab⟩
+  have hRmeas : Measurable (fun ω ↦ sSup (G ∩ Set.Iic (W ω))) :=
+    hmono.measurable.comp hW
+  -- Step 2: apply the arbitrary-dependence bound under the restricted measure.
+  have hfirst := lintegral_indicator_le_lintegral_sSup_inter_Iic
+    (W := W) (V := V) (P := P.restrict (Y ⁻¹' s)) hV
+  -- Step 3: the restricted integral of the rounded variable factors by independence.
+  have hfact : ∫⁻ ω, sSup (G ∩ Set.Iic (W ω)) ∂(P.restrict (Y ⁻¹' s)) ≤
+      P (Y ⁻¹' s) * ∫⁻ ω, sSup (G ∩ Set.Iic (W ω)) ∂P := by
+    have hmeas_ind : Measurable (s.indicator fun _ : β ↦ (1 : ℝ≥0∞)) :=
+      measurable_const.indicator hs
+    have hcomp_meas : Measurable
+        (fun ω ↦ s.indicator (fun _ : β ↦ (1 : ℝ≥0∞)) (Y ω)) :=
+      hmeas_ind.comp hY
+    have hindep := hWY.comp hmono.measurable hmeas_ind
+    have hprod : ∫⁻ ω, sSup (G ∩ Set.Iic (W ω)) ∂(P.restrict (Y ⁻¹' s)) =
+        ∫⁻ ω, sSup (G ∩ Set.Iic (W ω)) *
+          s.indicator (fun _ : β ↦ (1 : ℝ≥0∞)) (Y ω) ∂P := by
+      rw [← lintegral_indicator (hY hs) (fun ω ↦ sSup (G ∩ Set.Iic (W ω)))]
+      apply lintegral_congr
+      intro ω
+      by_cases hω : Y ω ∈ s <;> simp [hω]
+    have hcomp_eq : ∀ ω, s.indicator (fun _ : β ↦ (1 : ℝ≥0∞)) (Y ω) =
+        (Y ⁻¹' s).indicator (fun _ : Ω ↦ (1 : ℝ≥0∞)) ω := by
+      intro ω
+      exact (Set.indicator_comp_right Y (s := s)
+        (g := fun _ : β ↦ (1 : ℝ≥0∞)) (x := ω)).symm
+    have hfact_eq : ∫⁻ ω, sSup (G ∩ Set.Iic (W ω)) *
+          s.indicator (fun _ : β ↦ (1 : ℝ≥0∞)) (Y ω) ∂P =
+        P (Y ⁻¹' s) * ∫⁻ ω, sSup (G ∩ Set.Iic (W ω)) ∂P := by
+      rw [lintegral_mul_eq_lintegral_mul_lintegral_of_indepFun''
+        hRmeas.aemeasurable hcomp_meas.aemeasurable hindep]
+      rw [lintegral_congr hcomp_eq, lintegral_indicator_const (hY hs),
+        one_mul, mul_comm]
+    rw [hprod]
+    exact hfact_eq.le
+  exact hfirst.trans hfact
 
 /-- **The lemma of Blanchard and Roquain for upper tails**, the form of [WR22, Lemma 1 (ii)] for
 a single variable `V` in place of `f X`: if `P (v ≤ V ∣ b ≤ W)` is nonincreasing in `b` for every
