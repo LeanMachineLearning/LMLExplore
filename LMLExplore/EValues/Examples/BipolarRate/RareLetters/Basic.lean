@@ -15,10 +15,10 @@ measurable, and let `P` be a probability measure at least `c • Q`. Let `a i` b
 rare under `Q`, and let `b i` be letters that `Q` does not charge. For a letter `u`, the law
 `rareLetterLaw P (a i) (b i) u` is `P` in which the mass of `a i` is moved to `b i`, and the mass of
 `b i` to `u`. If `a i` is neither `b i` nor `u`, this law never shows the letter `a i`. If `P` gives
-mass zero to `u`, and `b i ≠ u`, the mass of its atom at `u` is that of `b i` under `P`. The null
-`rareLetterNull P a b Y` is formed by `P` and by these laws, for all `i` and all `u` in a set `Y`.
-It is the null of an example of [EVR26, e-values atlas], which compares the test martingales with
-the e-processes.
+mass zero to `u`, and `b i` is neither `a i` nor `u`, the mass of its atom at `u` is that of `b i`
+under `P`. The null `rareLetterNull P a b Y` is formed by `P` and by these laws, for all `i` and all
+`u` in a set `Y`. It is the null of an example of [EVR26, e-values atlas], which compares the test
+martingales with the e-processes.
 
 In the first two results below, `K` is a set of indices such that `a i ≠ b i` and `a i ∉ Y` for
 `i ∈ K`.
@@ -34,7 +34,7 @@ In the first two results below, `K` is a set of indices such that `a i ≠ b i` 
 * **A random atom.** Let `a ≠ b` be letters such that `Q` does not charge `b`, and let `Q` give mass
   zero to the letters of a measurable set `Y`. Let `u` be drawn from `Q` on `Y`. The mixture over
   `u` of the i.i.d. laws of the `rareLetterLaw P a b u`, on the events that `u` is seen at the time
-  `s` and at no other time before `t`, is at least `P {b} * c ^ (t - 1)` times the i.i.d. law of
+  `s < t` and at no other time before `t`, is at least `P {b} * c ^ (t - 1)` times the i.i.d. law of
   `Q` on the event that the letter `s` is in `Y` and that the other letters before `t` are not
   `a`, for the events of the first `t` letters.
 
