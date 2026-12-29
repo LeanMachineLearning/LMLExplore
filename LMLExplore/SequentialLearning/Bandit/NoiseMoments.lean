@@ -282,8 +282,7 @@ theorem IsAlgEnvSeq.measure_exists_le_enorm_sum_range_le_bandit
   · gcongr
     -- its second moment is at most `v`, times the mass of `P`
     have h1 (t : ℕ) : ∫⁻ ω, ‖f (A t ω, Y t ω)‖ₑ ^ 2 ∂P ≤ v * P Set.univ := by
-      rw [← lintegral_condLExp (h.filtrationAction.le t), lintegral_congr_ae
-        (h.condLExp_comp_action_feedback_bandit t (hf.eNorm.pow_const 2)), ← lintegral_const]
+      rw [h.lintegral_comp_action_feedback_bandit t (hf.eNorm.pow_const 2), ← lintegral_const]
       exact lintegral_mono fun ω ↦ hv (A t ω)
     exact (sum_le_card_nsmul _ _ _ fun t _ ↦ h1 t).trans_eq (by simp [mul_assoc])
 
