@@ -24,6 +24,8 @@ fixed number of indices have a growth rate, then `u` has the same growth rate.
 
 * `EReal.continuous_of_continuous_coe_of_tendsto`: the continuity criterion above.
 * `EReal.Tendsto.add`: the limit of a sum is the sum of the limits, unless they are `⊤` and `⊥`.
+* `EReal.tendsto_add_coe_div_natCast`: adding a real constant to `u i` does not change the limit of
+  `u i / n i` when `n i → ∞`.
 * `EReal.le_liminf_div_natCast_of_le`: the lower bound on growth rates above.
 * `EReal.tendsto_div_natCast_of_tendsto_add`: if `u (m + s) / m → L`, then `u n / n → L`.
 
@@ -65,6 +67,17 @@ protected theorem Tendsto.add {α : Type*} {l : Filter α} {f g : α → EReal} 
     (hf : Tendsto f l (𝓝 a)) (hg : Tendsto g l (𝓝 b)) (h₁ : a ≠ ⊤ ∨ b ≠ ⊥)
     (h₂ : a ≠ ⊥ ∨ b ≠ ⊤) : Tendsto (fun x ↦ f x + g x) l (𝓝 (a + b)) :=
   (continuousAt_add h₁ h₂).tendsto.comp (hf.prodMk_nhds hg)
+
+/-- Adding a real constant `c` to extended reals `u i` does not change the limit of the quotients
+`u i / n i`, along a filter for which the natural numbers `n i` tend to infinity. -/
+theorem tendsto_add_coe_div_natCast {ι : Type*} {l : Filter ι} {u : ι → EReal} {n : ι → ℕ}
+    {L : EReal} (hn : Tendsto n l atTop) (h : Tendsto (fun i ↦ u i / n i) l (𝓝 L)) (c : ℝ) :
+    Tendsto (fun i ↦ (u i + c) / n i) l (𝓝 L) := by
+  have h0 : Tendsto (fun i ↦ (c : EReal) / n i) l (𝓝 0) :=
+    EReal.tendsto_coe.2 (tendsto_const_nhds.div_atTop (tendsto_natCast_atTop_atTop.comp hn))
+  have h1 := EReal.Tendsto.add h h0 (.inr zero_ne_bot) (.inr zero_ne_top)
+  rw [add_zero] at h1
+  exact h1.congr fun i ↦ (add_div_of_nonneg_right (Nat.cast_nonneg' _)).symm
 
 /-- If `r n / n → L` for real numbers `r n` that are eventually at most `f n`, then
 `L ≤ liminf (f n / n)`. -/
