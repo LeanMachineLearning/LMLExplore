@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.Order.Field.Basic
+public import Mathlib.Data.Nat.Log
 public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
@@ -47,6 +48,9 @@ the time-uniform deviation bounds of [LS, Lemma 33.8], thus spends at most `δ` 
   `n ≠ 0`, is that of the terms `f i` minus `c`.
 * `LMLExplore.sum_range_sum_Ico_sub_le_nsmul`: summing the windows `[t - τ, t)` of a nonnegative
   sequence over `t < T` counts each term at most `τ` times.
+* `LMLExplore.sum_range_eq_add_sum_Ico_pow`: for `b > 1` and `t ≠ 0`, the sum over the indices
+  `s < t` is the term of index `0` plus the sums over the blocks `b ^ m ≤ s < min t (b ^ (m + 1))`,
+  for `m < Nat.clog b t`.
 * `LMLExplore.apply_sum_range_congr`: a function `f t (∑ s < t, c s)` of the partial sum of `c`
   depends only on the values `c s` for `s < t`.
 
@@ -54,7 +58,8 @@ the time-uniform deviation bounds of [LS, Lemma 33.8], thus spends at most `δ` 
 
 `LMLExplore.sum_range_add_mod` and `LMLExplore.two_mul_sum_range_sub` are adapted from the helpers
 of the same names in `EValuesResearch/Results/RunningMaxima.lean` (commit `ffba78a`) of the paper
-project `RemyDegenne/evalues_research`.
+project `RemyDegenne/evalues_research`, and `LMLExplore.prod_range_eq_mul_prod_Ico_pow` from
+`EValuesResearch/Results/DistributionBands/Chaining.lean` there, at commit `6db2ef6`.
 
 ## References
 
@@ -151,6 +156,30 @@ theorem prod_range_add_mod {M : Type*} [CommMonoid M] (f : ℕ → M) (K z : ℕ
   rw [← Fin.prod_univ_eq_prod_range (fun x ↦ f ((z + x) % (K + 1))),
     ← Fin.prod_univ_eq_prod_range f]
   exact Fintype.prod_equiv (Equiv.addLeft (Fin.ofNat (K + 1) z)) _ _ fun x ↦ by simp [Fin.val_add]
+
+/-- **Blocks between the powers of `b`**: for `b > 1` and `t ≠ 0`, the product over the indices
+`s < t` is the factor of index `0` times the products over the blocks
+`b ^ m ≤ s < min t (b ^ (m + 1))`, for the integers `m` with `b ^ m < t`, that is,
+`m < Nat.clog b t`. -/
+@[to_additive sum_range_eq_add_sum_Ico_pow /-- **Blocks between the powers of `b`**: for `b > 1`
+and `t ≠ 0`, the sum over the indices `s < t` is the term of index `0` plus the sums over the blocks
+`b ^ m ≤ s < min t (b ^ (m + 1))`, for the integers `m` with `b ^ m < t`, that is,
+`m < Nat.clog b t`. -/]
+theorem prod_range_eq_mul_prod_Ico_pow {M : Type*} [CommMonoid M] (f : ℕ → M) {b t : ℕ}
+    (hb : 1 < b) (ht : t ≠ 0) :
+    ∏ s ∈ range t, f s =
+      f 0 * ∏ m ∈ range (Nat.clog b t), ∏ s ∈ Ico (b ^ m) (min t (b ^ (m + 1))), f s := by
+  have key (k : ℕ) (hk : k ≤ Nat.clog b t) : ∏ s ∈ range (min t (b ^ k)), f s =
+      f 0 * ∏ m ∈ range k, ∏ s ∈ Ico (b ^ m) (min t (b ^ (m + 1))), f s := by
+    induction k with
+    | zero => simp [min_eq_right (Nat.one_le_iff_ne_zero.2 ht)]
+    | succ k ih =>
+      have hkt : b ^ k < t := Nat.pow_lt_of_lt_clog hk
+      have hle : b ^ k ≤ min t (b ^ (k + 1)) :=
+        le_min hkt.le (Nat.pow_le_pow_right hb.le k.le_succ)
+      rw [prod_range_succ, ← mul_assoc, ← ih (by lia), min_eq_right hkt.le,
+        prod_range_mul_prod_Ico _ hle]
+  rw [← key _ le_rfl, min_eq_left (Nat.le_pow_clog hb t)]
 
 /-- Gauss' summation formula for the reflected indices `n - i`:
 `2 * ∑_{i < n} (n - i) = n * (n + 1)`. -/

@@ -11,19 +11,22 @@ public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Algebra.BigOperators.Intervals
 import LMLExplore.Analysis.SpecialFunctions.Exp
+import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
 import LMLExplore.Probability.Martingale.ConditionalLaws
 
 /-!
-# Chaining over the quantiles of the past observations, in one epoch
+# Chaining over the quantiles of the past observations
 
 Let `X` be a sequence of observations in a linear order, adapted to a filtration `ℱ`, with
 conditional laws `G` (`ProbabilityTheory.HasCondLaws`) and an arbitrary dependence on the past. For
 a set `B` and the observations of index `s ∈ [n, t)`, let `N` be the number of those in `B` and `A`
 the sum of their conditional probabilities `G s B`. This file bounds `|N - A|` for the half-lines
 `B = {y | y ≤ v}`, uniformly in the time `t ≥ n` and in the point `v`, by a quantity that is
-computed from the observations. This is a step of the construction of time-uniform confidence bands
-for distribution functions under arbitrary dependence: the times are cut into *epochs*, and the
-observations of index `s ≥ n` are those of one epoch.
+computed from the observations. The times are cut into *epochs*, and the observations of index
+`s ≥ n` are those of one epoch. The sum of the bounds of the dyadic epochs `2 ^ m ≤ s < 2 ^ (m + 1)`
+gives a bound for all the observations, uniformly in the time `t ≥ 0` and in the point. It is the
+half-width, multiplied by `t`, of time-uniform confidence bands for distribution functions under
+arbitrary dependence (`LMLExplore/EValues/Confidence/Band/Chaining.lean`).
 
 For one set that is known at the time `n`, the inequality of
 `ProbabilityTheory.HasCondLaws.measure_inter_exists_mul_sum_indicator_add_le_mul_add_abs_sub_le`
@@ -50,6 +53,9 @@ points `v`.
   probabilities of all the links and cells add up to at most `δ`.
 * `ProbabilityTheory.epochChainBound x n K r J δ t v`: the bound `quantileChainBound` with these
   exponents, and with the parameters `lam` tuned for an epoch of `K` observations.
+* `ProbabilityTheory.dyadicChainBound δ x t v`: the bound for the first `t` observations, `1` plus
+  the sum over the epochs `2 ^ m ≤ s < 2 ^ (m + 1)` that begin before `t` of the smaller of
+  `epochChainBound`, with the parameter `δ m`, and of the number of observations of the epoch.
 
 ## Main statements
 
@@ -66,9 +72,23 @@ In the namespace `ProbabilityTheory.HasCondLaws`, for an event `S` of the past a
   [EVR26, Note 66, Proposition 4]: for `K > 0` and `δ > 0`, the same with `epochChainBound`, except
   with probability at most `δ / (r + 1)`.
 
-The deterministic part is
-`ProbabilityTheory.abs_sum_indicator_sub_sum_measureReal_le_quantileChainBound`: the bound holds at
-`v` if the bounds of the links of `v` and of its cell do.
+In the same namespace, with `|N - A|` for the first `t` observations and the half-line below `v`:
+
+* `measure_exists_dyadicChainBound_lt_le` [EVR26, Note 66, Proposition 4]: for positive numbers
+  `δ m`, `|N - A| ≤ dyadicChainBound δ` for all the times `t` and all the points `v`, except with
+  probability at most `∑' m, δ m`.
+* `measure_exists_dyadicChainBound_lt_le_sum`: at one time `t`, the same for all the points, except
+  with probability at most the sum of the `δ m` over the epochs that begin before `t`.
+
+There are two deterministic parts. By
+`ProbabilityTheory.abs_sum_indicator_sub_sum_measureReal_le_quantileChainBound`, the bound of an
+epoch holds at `v` if the bounds of the links of `v` and of its cell do. By
+`ProbabilityTheory.abs_sum_indicator_sub_sum_measureReal_le_dyadicChainBound`, the bound for the
+first `t` observations holds at `v` if the bounds of the epochs do. The bound `dyadicChainBound`
+only depends on the order of the observations and of the point
+(`ProbabilityTheory.dyadicChainBound_congr`): it is invariant under strictly increasing maps
+(`ProbabilityTheory.dyadicChainBound_comp_strictMono`) and measurable
+(`ProbabilityTheory.measurable_dyadicChainBound`).
 
 ## Implementation notes
 
@@ -90,7 +110,7 @@ The deterministic part is
 public section
 
 open MeasureTheory Set Real
-open scoped ENNReal
+open scoped ENNReal Finset
 
 namespace ProbabilityTheory
 
@@ -509,5 +529,219 @@ theorem HasCondLaws.measure_inter_exists_epochChainBound_lt_le [TopologicalSpace
   · rw [sum_two_pow_mul_exp_neg_quantileLinkExponent_add hδ hrJ]
 
 end Epoch
+
+/-! ### The bound for all the times
+
+The times are cut into the *dyadic epochs* `2 ^ m ≤ s < 2 ^ (m + 1)`. The bound for the first `t`
+observations is the sum of the bounds of the epochs that begin before `t`, and of `1` for the
+observation of index `0`. -/
+
+section Dyadic
+
+variable {α : Type*} [LinearOrder α] {δ : ℕ → ℝ} {x : ℕ → α} {t : ℕ} {v : α}
+
+/-- **The bound for all the epochs** [EVR26, Note 66, Section 2]. For the first `t` terms of a
+sequence `x` and the half-line below `v`, it is `1` plus a sum over the epochs
+`2 ^ m ≤ s < 2 ^ (m + 1)` with `2 ^ m < t`, that is, `m < Nat.clog 2 t`. The term of the epoch `m`
+is the smaller of the number of its indices `s < t` and of the bound `epochChainBound`, for the tree
+of the quantiles of the first `2 ^ m` terms, with `⌈m / 2⌉` levels, and the parameter `δ m` for the
+error probability. -/
+noncomputable def dyadicChainBound (δ : ℕ → ℝ) (x : ℕ → α) (t : ℕ) (v : α) : ℝ :=
+  1 + ∑ m ∈ Finset.range (Nat.clog 2 t),
+    min (#(Finset.Ico (2 ^ m) (min t (2 ^ (m + 1)))) : ℝ)
+      (epochChainBound x (2 ^ m) (2 ^ m) 0 ((m + 1) / 2) (δ m) (min t (2 ^ (m + 1))) v)
+
+/-- The value of the bound `dyadicChainBound δ x t v`. -/
+lemma dyadicChainBound_def (δ : ℕ → ℝ) (x : ℕ → α) (t : ℕ) (v : α) :
+    dyadicChainBound δ x t v = 1 + ∑ m ∈ Finset.range (Nat.clog 2 t),
+      min (#(Finset.Ico (2 ^ m) (min t (2 ^ (m + 1)))) : ℝ)
+        (epochChainBound x (2 ^ m) (2 ^ m) 0 ((m + 1) / 2) (δ m) (min t (2 ^ (m + 1))) v) := (rfl)
+
+/-- The bound for the first `t` terms is at most `t`, for `t ≠ 0`. -/
+lemma dyadicChainBound_le_natCast (δ : ℕ → ℝ) (x : ℕ → α) (ht : t ≠ 0) (v : α) :
+    dyadicChainBound δ x t v ≤ t := by
+  have h := LMLExplore.sum_range_eq_add_sum_Ico_pow (fun _ ↦ (1 : ℝ)) one_lt_two ht
+  simp only [Finset.sum_const, Finset.card_range, nsmul_one] at h
+  rw [h, dyadicChainBound_def]
+  gcongr
+  exact min_le_left _ _
+
+variable [MeasurableSpace α]
+
+/-- **The deterministic part of the chaining over the epochs.** For the first `t` terms of `x` and
+probability measures `ν s`, let `N` be the number of the terms that are at most `v` and `A` the sum
+of the probabilities `ν s (Iic v)`. If `|N - A| ≤ epochChainBound` in every epoch that begins before
+`t`, then `|N - A| ≤ dyadicChainBound δ x t v` for the first `t` terms. -/
+lemma abs_sum_indicator_sub_sum_measureReal_le_dyadicChainBound {ν : ℕ → Measure α}
+    [∀ s, IsProbabilityMeasure (ν s)]
+    (h : ∀ m < Nat.clog 2 t, ∀ u ≥ 2 ^ m,
+      |∑ s ∈ Finset.Ico (2 ^ m) u, (Iic v).indicator 1 (x s) -
+        ∑ s ∈ Finset.Ico (2 ^ m) u, (ν s).real (Iic v)| ≤
+          epochChainBound x (2 ^ m) (2 ^ m) 0 ((m + 1) / 2) (δ m) u v) :
+    |∑ s ∈ Finset.range t, (Iic v).indicator 1 (x s) -
+      ∑ s ∈ Finset.range t, (ν s).real (Iic v)| ≤ dyadicChainBound δ x t v := by
+  rcases eq_or_ne t 0 with rfl | ht
+  · simp [dyadicChainBound_def]
+  -- each term of the difference is at most `1`
+  have hone (s : ℕ) : |(Iic v).indicator 1 (x s) - (ν s).real (Iic v)| ≤ 1 := by
+    have h0 : 0 ≤ (ν s).real (Iic v) := measureReal_nonneg
+    have h1 : (ν s).real (Iic v) ≤ 1 := measureReal_le_one
+    rcases indicator_eq_zero_or_self (Iic v) (1 : α → ℝ) (x s) with hx | hx <;>
+      rw [hx, abs_le] <;> constructor <;> simp <;> linarith
+  rw [← Finset.sum_sub_distrib, dyadicChainBound_def,
+    LMLExplore.sum_range_eq_add_sum_Ico_pow _ one_lt_two ht]
+  refine (abs_add_le _ _).trans (add_le_add (hone 0) ((Finset.abs_sum_le_sum_abs _ _).trans
+    (Finset.sum_le_sum fun m hm ↦ le_min ?_ ?_)))
+  · refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
+    simpa only [nsmul_one] using Finset.sum_le_card_nsmul _ _ 1 fun s _ ↦ hone s
+  · rw [Finset.sum_sub_distrib]
+    exact h m (Finset.mem_range.1 hm) _ (le_min
+      (Nat.pow_lt_of_lt_clog (Finset.mem_range.1 hm)).le (Nat.pow_le_pow_right two_pos m.le_succ))
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {X : ℕ → Ω → α} {G : ℕ → Ω → Measure α}
+  {ℱ : Filtration ℕ mΩ} {P : Measure Ω}
+
+/-- The union bound over the epochs that begin before some time of a set `T`. -/
+private lemma measure_exists_dyadicChainBound_lt_le_measure_iUnion (h : HasCondLaws X G ℱ P)
+    (δ : ℕ → ℝ) (T : Set ℕ) (M : Set ℕ) (hM : ∀ t ∈ T, ∀ m < Nat.clog 2 t, m ∈ M) :
+    P {ω | ∃ t ∈ T, ∃ v, dyadicChainBound δ (X · ω) t v <
+      |∑ s ∈ Finset.range t, (Iic v).indicator 1 (X s ω) -
+        ∑ s ∈ Finset.range t, (G s ω).real (Iic v)|} ≤
+      P (⋃ m ∈ M, {ω | ∃ u ≥ 2 ^ m, ∃ v,
+        epochChainBound (X · ω) (2 ^ m) (2 ^ m) 0 ((m + 1) / 2) (δ m) u v <
+          |∑ s ∈ Finset.Ico (2 ^ m) u, (Iic v).indicator 1 (X s ω) -
+            ∑ s ∈ Finset.Ico (2 ^ m) u, (G s ω).real (Iic v)|}) := by
+  refine measure_mono_ae ?_
+  filter_upwards [ae_all_iff.2 h.ae_isProbabilityMeasure] with ω hω ⟨t, ht, v, hlt⟩
+  by_contra hcon
+  refine hlt.not_ge (abs_sum_indicator_sub_sum_measureReal_le_dyadicChainBound fun m hm u hu ↦ ?_)
+  exact not_lt.1 fun hu' ↦ hcon (mem_iUnion₂.2 ⟨m, hM t ht m hm, u, hu, v, hu'⟩)
+
+variable [TopologicalSpace α] [OrderClosedTopology α] [SecondCountableTopology α]
+  [OpensMeasurableSpace α]
+
+/-- The bound of one dyadic epoch, for the half-lines. -/
+private lemma measure_exists_epochChainBound_lt_le (h : HasCondLaws X G ℱ P) (m : ℕ) {η : ℝ}
+    (hη : 0 < η) :
+    P {ω | ∃ u ≥ 2 ^ m, ∃ v,
+      epochChainBound (X · ω) (2 ^ m) (2 ^ m) 0 ((m + 1) / 2) η u v <
+        |∑ s ∈ Finset.Ico (2 ^ m) u, (Iic v).indicator 1 (X s ω) -
+          ∑ s ∈ Finset.Ico (2 ^ m) u, (G s ω).real (Iic v)|} ≤ ENNReal.ofReal η := by
+  have := h.isProbabilityMeasure
+  simpa using h.measure_inter_exists_epochChainBound_lt_le (n := 2 ^ m) (J := (m + 1) / 2)
+    (pow_dvd_pow 2 (by lia)) (Nat.zero_le _) (by positivity : (0 : ℝ) < 2 ^ m) hη .univ
+
+/-- **The chaining over all the epochs** [EVR26, Note 66, Proposition 4]. Let `X` be an adapted
+sequence of observations in a linear order, with conditional laws `G` and an arbitrary dependence on
+the past. For the first `t` observations, let `N` be the number of those that are at most `v` and
+`A` the sum of the conditional probabilities of this event. Then `|N - A| ≤ dyadicChainBound δ` for
+all the times `t` and all the points `v`, except with probability at most `∑' m, δ m`, for positive
+numbers `δ m`. -/
+theorem HasCondLaws.measure_exists_dyadicChainBound_lt_le (h : HasCondLaws X G ℱ P)
+    (hδ : ∀ m, 0 < δ m) :
+    P {ω | ∃ t v, dyadicChainBound δ (X · ω) t v <
+      |∑ s ∈ Finset.range t, (Iic v).indicator 1 (X s ω) -
+        ∑ s ∈ Finset.range t, (G s ω).real (Iic v)|} ≤ ∑' m, ENNReal.ofReal (δ m) := by
+  have h1 := measure_exists_dyadicChainBound_lt_le_measure_iUnion h δ univ univ (by simp)
+  simp only [mem_univ, true_and, iUnion_true] at h1
+  exact h1.trans ((measure_iUnion_le _).trans
+    (tsum_le_tsum fun m ↦ measure_exists_epochChainBound_lt_le h m (hδ m)))
+
+/-- **The chaining over the epochs, at one time** [EVR26, Note 66, Proposition 4]. With the
+notation of `ProbabilityTheory.HasCondLaws.measure_exists_dyadicChainBound_lt_le`, at a given time
+`t`, the bound `|N - A| ≤ dyadicChainBound δ` holds for all the points `v`, except with probability
+at most the sum of the `δ m` over the epochs with `2 ^ m < t`, that is, `m < Nat.clog 2 t`. -/
+theorem HasCondLaws.measure_exists_dyadicChainBound_lt_le_sum (h : HasCondLaws X G ℱ P) (t : ℕ)
+    (hδ : ∀ m < Nat.clog 2 t, 0 < δ m) :
+    P {ω | ∃ v, dyadicChainBound δ (X · ω) t v <
+      |∑ s ∈ Finset.range t, (Iic v).indicator 1 (X s ω) -
+        ∑ s ∈ Finset.range t, (G s ω).real (Iic v)|} ≤
+      ∑ m ∈ Finset.range (Nat.clog 2 t), ENNReal.ofReal (δ m) := by
+  have h1 := measure_exists_dyadicChainBound_lt_le_measure_iUnion h δ {t}
+    (Finset.range (Nat.clog 2 t)) (by simp)
+  simp only [mem_singleton_iff, exists_eq_left, Finset.mem_coe] at h1
+  exact h1.trans ((measure_biUnion_finset_le _ _).trans (Finset.sum_le_sum fun m hm ↦
+    measure_exists_epochChainBound_lt_le h m (hδ m (Finset.mem_range.1 hm))))
+
+end Dyadic
+
+/-! ### Dependence on the comparisons only
+
+The bounds for the first `t` terms and the point `v` only depend on the order of these terms and of
+`v`. So they are invariant under strictly increasing maps, and they are measurable functions of the
+first `t` observations. -/
+
+section Congr
+
+variable {α β : Type*} [LinearOrder α] [LinearOrder β] {x : ℕ → α} {y : ℕ → β} {n r J t : ℕ}
+  {v : α} {w : β}
+
+/-- The bound `quantileChainBound` is the same for two sequences whose first `t` terms are in the
+same order, possibly in two different linear orders, and two points that compare in the same way
+with these terms, if `2 ^ J` divides `n` and `n ≤ t`. -/
+lemma quantileChainBound_congr (hxy : ∀ i < t, ∀ k < t, x i ≤ x k ↔ y i ≤ y k)
+    (hv : ∀ i < t, x i ≤ v ↔ y i ≤ w) (hJ : 2 ^ J ∣ n) (hnt : n ≤ t) (r : ℕ) (lam ℓ : ℕ → ℝ)
+    (lam' ℓ' : ℝ) :
+    quantileChainBound x n r J lam ℓ lam' ℓ' t v =
+      quantileChainBound y n r J lam ℓ lam' ℓ' t w := by
+  have hlt (s : ℕ) (hs : s < t) (i : ℕ) (hi : i < n) : x i < x s ↔ y i < y s := by
+    rw [← not_le, ← not_le, hxy s hs i (hi.trans_le hnt)]
+  have hindex (j : ℕ) : quantileIndex x n j v = quantileIndex y n j w :=
+    quantileIndex_congr (fun i hi ↦ hv i (hi.trans_le hnt)) j
+  have hlink (j i s : ℕ) (hs : s < t) : x s ∈ quantileLink x n j i ↔ y s ∈ quantileLink y n j i :=
+    mem_quantileLink_congr (hlt s hs) j i
+  have hcell (i s : ℕ) (hs : s < t) : x s ∈ quantileCell x n J i ↔ y s ∈ quantileCell y n J i :=
+    mem_quantileCell_congr (hlt s hs) (fun i hi ↦ hxy i (hi.trans_le hnt) s hs) J i
+  have hfloor (j : ℕ) (hj : j ∈ Finset.Ico r J) :
+      quantileFloor x n j v < quantileFloor x n (j + 1) v ↔
+        quantileFloor y n j w < quantileFloor y n (j + 1) w := by
+    have hn : 2 ^ (j + 1) ∣ n := (pow_dvd_pow 2 (Finset.mem_Ico.1 hj).2).trans hJ
+    rw [← nonempty_quantileLink_quantileIndex_iff hn, ← nonempty_quantileLink_quantileIndex_iff hn,
+      nonempty_quantileLink_iff (quantileIndex_lt _ _ _ _),
+      nonempty_quantileLink_iff (quantileIndex_lt _ _ _ _), hindex]
+    exact exists_congr fun s ↦ and_congr_right fun hs ↦ hlink _ _ s (hs.trans_le hnt)
+  have hsum {A : Set α} {B : Set β} (hAB : ∀ s < t, x s ∈ A ↔ y s ∈ B) :
+      ∑ s ∈ Finset.Ico n t, A.indicator (1 : α → ℝ) (x s) =
+        ∑ s ∈ Finset.Ico n t, B.indicator (1 : β → ℝ) (y s) :=
+    Finset.sum_congr rfl fun s hs ↦ by
+      classical
+      simp only [indicator_apply, hAB s (Finset.mem_Ico.1 hs).2, Pi.one_apply]
+  rw [quantileChainBound_def, quantileChainBound_def, Finset.filter_congr hfloor, hindex J,
+    hsum (hcell _)]
+  congr 1
+  exact Finset.sum_congr rfl fun j _ ↦ by rw [hindex, hsum (hlink _ _)]
+
+/-- The bound `dyadicChainBound` is the same for two sequences whose first `t` terms are in the same
+order, possibly in two different linear orders, and two points that compare in the same way with
+these terms. -/
+lemma dyadicChainBound_congr (hxy : ∀ i < t, ∀ k < t, x i ≤ x k ↔ y i ≤ y k)
+    (hv : ∀ i < t, x i ≤ v ↔ y i ≤ w) (δ : ℕ → ℝ) :
+    dyadicChainBound δ x t v = dyadicChainBound δ y t w := by
+  rw [dyadicChainBound_def, dyadicChainBound_def]
+  congr 1
+  refine Finset.sum_congr rfl fun m hm ↦ ?_
+  have hmt : 2 ^ m ≤ min t (2 ^ (m + 1)) := le_min
+    (Nat.pow_lt_of_lt_clog (Finset.mem_range.1 hm)).le (Nat.pow_le_pow_right two_pos m.le_succ)
+  rw [epochChainBound_def, epochChainBound_def, quantileChainBound_congr
+    (fun i hi k hk ↦ hxy i (hi.trans_le (min_le_left _ _)) k (hk.trans_le (min_le_left _ _)))
+    (fun i hi ↦ hv i (hi.trans_le (min_le_left _ _))) (pow_dvd_pow 2 (by lia)) hmt]
+
+/-- **Invariance**: the bound `dyadicChainBound` is the same for the images of the sequence and of
+the point under a strictly increasing map. -/
+lemma dyadicChainBound_comp_strictMono {φ : α → β} (hφ : StrictMono φ) (δ : ℕ → ℝ) (x : ℕ → α)
+    (t : ℕ) (v : α) : dyadicChainBound δ (φ ∘ x) t (φ v) = dyadicChainBound δ x t v :=
+  dyadicChainBound_congr (fun _ _ _ _ ↦ hφ.le_iff_le) (fun _ _ ↦ hφ.le_iff_le) δ
+
+/-- The bound `dyadicChainBound` for `t` measurable observations, at a measurable random point, is
+measurable. -/
+lemma measurable_dyadicChainBound [TopologicalSpace α] [OrderClosedTopology α]
+    [SecondCountableTopology α] [MeasurableSpace α] [OpensMeasurableSpace α] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {X : ℕ → Ω → α} {Y : Ω → α} (hX : ∀ s < t, Measurable (X s))
+    (hY : Measurable Y) (δ : ℕ → ℝ) : Measurable fun ω ↦ dyadicChainBound δ (X · ω) t (Y ω) :=
+  measurable_of_forall_le_iff (X := fun i : Option (Fin t) ↦ i.elim Y fun s ↦ X s)
+    (fun | none => hY | some s => hX s s.isLt) fun _ _ h ↦ dyadicChainBound_congr
+      (fun i hi k hk ↦ h (some ⟨i, hi⟩) (some ⟨k, hk⟩)) (fun i hi ↦ h (some ⟨i, hi⟩) none) δ
+
+end Congr
 
 end ProbabilityTheory
