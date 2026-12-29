@@ -113,9 +113,8 @@ theorem isEProcess_iidNull_iidSaturation_iff (hS₁ : ∀ P ∈ S₁, IsProbabil
     {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞} :
     IsEProcess E Filtration.piLT (iidNull {R ∈ iidSaturation S₁ | IsProbabilityMeasure R}) ↔
       IsEProcess E Filtration.piLT (iidNull S₁) := by
-  have hST : S₁ ⊆ {R ∈ iidSaturation S₁ | IsProbabilityMeasure R} := fun P hP ↦
-    ⟨subset_iidSaturation (fun P hP ↦ have := hS₁ P hP; inferInstance) hP, hS₁ P hP⟩
-  refine ⟨fun h ↦ h.anti_set (iidNull_mono hST), fun h ↦ ⟨h.adapted, fun τ hτ N hτN ↦ ?_⟩⟩
+  refine ⟨fun h ↦ h.anti_set (iidNull_mono (subset_sep_iidSaturation hS₁)),
+    fun h ↦ ⟨h.adapted, fun τ hτ N hτN ↦ ?_⟩⟩
   -- the value at `τ ≤ N` is a function of the first `N` observations
   obtain ⟨G, hG, hEG⟩ := exists_isEVar_eq_comp_initSeg hS₁ (n := N)
     ((h.adapted.measurable_stoppedValue hτ).mono (hτ.measurableSpace_le_of_le_const hτN) le_rfl)

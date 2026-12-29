@@ -248,6 +248,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
 * `MeasureTheory.Measure.lintegral_lintegral_pi_update_dirac`: **Tonelli's theorem at one factor**:
   integrating over `x` under `ν` the integral of `f` under the product with factor `i` the point
   mass at `x` gives the integral of `f` under the product with factor `i` equal to `ν`.
+* `MeasureTheory.lintegral_pi_unique`: the integral of `f` under the product of one copy of `μ` is
+  `∫⁻ x, f (fun _ ↦ x) ∂μ`, for every function `f`.
 * `MeasureTheory.measurable_pi_comp_of_finite`: `fun e ↦ g fun i ↦ φ i (e i)` is measurable for
   measurable maps `φ i` to finite types.
 * `MeasureTheory.aemeasurable_prod_comp_eval`: `x ↦ ∏ i ∈ s, f i (x i)` is almost everywhere
@@ -1146,6 +1148,17 @@ lemma pi_setOf_ne_ne_zero_iff {α : Type*} {mα : MeasurableSpace α} [Measurabl
 end MeasureTheory.Measure
 
 namespace MeasureTheory
+
+/-- **One coordinate**: integrating a function of a tuple with one coordinate, under the product of
+one copy of `μ`, is integrating over `x` under `μ` its value at the constant tuple `x`. -/
+lemma lintegral_pi_unique {ι α : Type*} [Fintype ι] [Unique ι] {mα : MeasurableSpace α}
+    (μ : Measure α) (f : (ι → α) → ℝ≥0∞) :
+    ∫⁻ y, f y ∂(Measure.pi fun _ ↦ μ) = ∫⁻ x, f (fun _ ↦ x) ∂μ := by
+  obtain rfl : ‹Fintype ι› = Unique.fintype := Subsingleton.elim _ _
+  rw [← (measurePreserving_funUnique μ ι).lintegral_comp_emb
+    (MeasurableEquiv.measurableEmbedding _)]
+  refine lintegral_congr fun y ↦ congrArg f (funext fun i ↦ ?_)
+  rw [MeasurableEquiv.funUnique_apply, Unique.eq_default i]
 
 /-- A function `g fun i ↦ φ i (e i)` of the images of the coordinates under measurable maps `φ i`
 to finite types is measurable. -/

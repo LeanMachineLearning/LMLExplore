@@ -9,6 +9,7 @@ public import LMLExplore.EValues.BipolarRate.Numeraire.AnytimeOptimality
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import Statlib.EValues.RIPr
 import LMLExplore.Basic.ENNReal.Operations
+import LMLExplore.Data.Fin.Tuple.Basic
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.Numeraire.Basic
 import LMLExplore.EValues.EffectiveSet.Compact
@@ -16,6 +17,7 @@ import LMLExplore.EValues.EffectiveSet.CountableSample
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.EValues.EProcess.Exact
 import LMLExplore.EValues.Numeraire
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
 import LMLExplore.MeasureTheory.Measure.Decomposition.RNDeriv.Trim
 import LMLExplore.MeasureTheory.Measure.Singletons
@@ -134,12 +136,8 @@ private lemma exists_infinitePi_le_setLIntegral_seqNumeraire [IsProbabilityMeasu
     have := hcl R hR
     exact ((measurePreserving_initSeg (fun _ ↦ R) n).measure_preimage hB.nullMeasurableSet).symm
   -- the numeraire is the density of `Q ^ n` with respect to its projection
-  have hQX : (ripr Qn (sampleNull S n)).withDensity X = Qn := by
-    have h0 := (isNumeraire_numeraire Qn hSn).ae_ne_zero hSn
-    have h := withDensity_inv_same₀ (μ := Qn) (f := fun x ↦ (X x)⁻¹) hX.inv.aemeasurable
-      (h_top.mono fun x hx ↦ ENNReal.inv_ne_zero.2 hx) (h0.mono fun x hx ↦ ENNReal.inv_ne_top.2 hx)
-    simp only [inv_inv] at h
-    exact h
+  have hQX : (ripr Qn (sampleNull S n)).withDensity X = Qn :=
+    (isNumeraire_numeraire Qn hSn).withDensity_ripr hSn h_top
   refine ⟨π, hπ, hπS, fun A hA ↦ ?_⟩
   rw [Filtration.piLT_eq_comap_initSeg] at hA
   obtain ⟨B, hB, rfl⟩ := hA
@@ -346,8 +344,6 @@ private lemma ae_measure_singleton_eq_zero_or_eq [IsProbabilityMeasure Q] {π : 
       ∏ i, μ {(Fin.snoc (fun _ : Fin n ↦ y) x : Fin (n + 1) → 𝓧) i} = μ {y} ^ n * μ {x} := by
     rw [Fin.prod_univ_castSucc]
     simp only [Fin.snoc_castSucc, Fin.snoc_last, Finset.prod_const, Finset.card_fin]
-  have hsnoc (n : ℕ) : (Fin.snoc (fun _ : Fin n ↦ y) y : Fin (n + 1) → 𝓧) = fun _ ↦ y :=
-    funext (Fin.lastCases (Fin.snoc_last _ _) fun i ↦ Fin.snoc_castSucc _ _ i)
   have hpow (n : ℕ) (hn : n ≤ N) : G n (fun _ ↦ y) * ∫⁻ R, R {y} ^ n ∂π = Q {y} ^ n := by
     simpa using hw n hn fun _ ↦ y
   have h1 := hpow 1 (by lia)
@@ -355,7 +351,7 @@ private lemma ae_measure_singleton_eq_zero_or_eq [IsProbabilityMeasure Q] {π : 
   have h2 := hpow 2 (by lia)
   have h3 := hpow 3 hN
   have hsq : G 1 (fun _ ↦ y) * G 3 (fun _ ↦ y) = G 2 (fun _ ↦ y) ^ 2 := by
-    rw [← hsnoc 1, ← hsnoc 2]
+    rw [← Fin.snoc_const 1, ← Fin.snoc_const 2]
     refine mul_eq_sq_of_words (g₂ := fun x ↦ G 2 (Fin.snoc (fun _ : Fin 1 ↦ y) x))
       (g₃ := fun x ↦ G 3 (Fin.snoc (fun _ : Fin 2 ↦ y) x)) hπQ hy h1 (fun x ↦ ?_) (fun x ↦ ?_) ?_ ?_
     · simpa only [hprod, pow_one] using hw 2 (by lia) (Fin.snoc (fun _ : Fin 1 ↦ y) x)
@@ -364,7 +360,7 @@ private lemma ae_measure_singleton_eq_zero_or_eq [IsProbabilityMeasure Q] {π : 
     · filter_upwards [hsucc 2 (by lia) fun _ ↦ y, hπ] with R hR _
       rcases eq_or_ne (R {y}) 0 with h0 | h0
       · simp [h0]
-      · rw [hsnoc 1, (ENNReal.mul_right_inj (by simpa using h0)
+      · rw [Fin.snoc_const, (ENNReal.mul_right_inj (by simpa using h0)
           (ENNReal.prod_ne_top fun _ _ ↦ measure_ne_top _ _)).1 hR]
   -- the three moments of `R {y}` are in the equality case of the Cauchy–Schwarz inequality
   obtain ⟨⟨ha0, hat⟩, hm0, hmt⟩ := ENNReal.ne_zero_and_ne_top_of_mul (h1.trans_ne hy)
@@ -453,7 +449,7 @@ private lemma HasNumeraireEProcess.exists_withDensity_eq [IsProbabilityMeasure Q
   refine ⟨ν, hνS, fun x ↦ G 1 fun _ ↦ x, ⟨.of_discrete, fun P hP ↦ ?_⟩,
     Measure.ext_of_singleton fun y ↦ ?_⟩
   · have := hcl P (subset_pointwiseClosure hP)
-    exact ((measurePreserving_funUnique P (Fin 1)).symm.lintegral_comp (hG 1).measurable).trans_le
+    exact (lintegral_pi_unique P (G 1)).symm.trans_le
       ((hG 1).lintegral_le_one (pi_mem_sampleNull hP))
   · have hy := hw 1 (by simp) fun _ ↦ y
     rw [lintegral_congr_ae (g := fun _ ↦ ν {y}) (hπν.mono fun R hR ↦ by simp [hR])] at hy
