@@ -42,9 +42,9 @@ This file adds two properties of the projection.
   to any measurable space.
 * `MeasureTheory.MeasurePreserving.fitLaw_of_measure_preimage_singleton`: the symmetries for a
   countable measurable partition.
-* `MeasureTheory.MeasurePreserving.fitLaw_orbit`: the projection onto the joint law, under a measure
-  that `g` preserves, of the compositions of `f` with the maps of a set stable under the composition
-  with `g`.
+* `MeasureTheory.MeasurePreserving.fitLaw_of_forall_comp_mem`: the projection onto the joint law,
+  under a measure that `g` preserves, of the compositions of `f` with the maps of a set stable under
+  the composition with `g`.
 * `InformationTheory.tendsto_klDiv_fitLaw`: for a finite measurable partition, the relative
   entropies of the projections converge when the masses of the cells and the prescribed masses
   converge and every cell of mass `0` under the limit has eventually the prescribed mass `0`.
@@ -116,7 +116,7 @@ theorem fitLaw_of_measure_preimage_singleton [Countable X] [MeasurableSingletonC
 measurable maps `Ω → Ω` such that `t ∘ g ∈ G` for every `t ∈ G`, and `F` the map
 `ω ↦ (f (t ω))_{t ∈ G}`. If `g` preserves two finite measures `π` and `P`, then it preserves the
 projection of `π` onto the law of `F` under `P`. -/
-theorem fitLaw_orbit {P : Measure Ω} [IsFiniteMeasure P] {G : Set (Ω → Ω)}
+theorem fitLaw_of_forall_comp_mem {P : Measure Ω} [IsFiniteMeasure P] {G : Set (Ω → Ω)}
     (hG : ∀ t ∈ G, Measurable t) (hGg : ∀ t ∈ G, t ∘ g ∈ G) (hπ : MeasurePreserving g π π)
     (hP : MeasurePreserving g P P) (hf : Measurable f) :
     MeasurePreserving g

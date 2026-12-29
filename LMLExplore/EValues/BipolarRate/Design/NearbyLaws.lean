@@ -53,7 +53,7 @@ set, and the limits of the `ν a` give the family `S`.
   permutations of the observations of each source. The law `V` closest to the law of the table under
   `ν` with the masses of `μ` on this partition (`MeasureTheory.Measure.fitLaw`) has this relative
   entropy, gives `g` its law under `μ`, and is invariant under these permutations
-  (`MeasureTheory.MeasurePreserving.fitLaw_orbit`).
+  (`MeasureTheory.MeasurePreserving.fitLaw_of_forall_comp_mem`).
 * **One law for each source.** `InformationTheory.exists_sum_klDiv_add_lintegral_pi_le` gives the
   laws `θ a` from `V`, for `N` large, and designs `r` close to multiples of `x` give the
   growth (`ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw`).
@@ -168,7 +168,7 @@ private lemma exists_measure_map_eq_and_klDiv_le (μ : α → Measure 𝓧)
     ↦ μ p.2.1) hF.aemeasurable).2 inferInstance
   have hV := Measure.map_fitLaw_of_absolutelyContinuous hF hac
   refine ⟨ν, hν, _, (Measure.isProbabilityMeasure_map_iff hF.aemeasurable).1 (hV.symm ▸ hρ),
-    fun σ hσ ↦ (MeasurePreserving.fitLaw_orbit hGm (fun t ht ↦ hG ht hσ)
+    fun σ hσ ↦ (MeasurePreserving.fitLaw_of_forall_comp_mem hGm (fun t ht ↦ hG ht hσ)
       (hpres ν this hσ) (hpres μ inferInstance hσ) hg).map_eq,
     (TauCeti.klDiv_fitLaw hF hac).trans_le hνK.le, ?_⟩
   -- `g` is the coordinate of `F` at the identity

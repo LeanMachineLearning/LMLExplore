@@ -100,29 +100,23 @@ theorem exists_measurable_fin_forall_lintegral_le_add {f : Ω → ℝ≥0} (hf :
     {C : ℝ≥0} (hfC : ∀ ω, f ω ≤ C) {δ : ℝ≥0} (hδ : δ ≠ 0) :
     ∃ (M : ℕ) (g : Ω → Fin M), Measurable g ∧ ∀ μ ν : Measure Ω, μ.map g = ν.map g →
       ∫⁻ ω, f ω ∂μ ≤ ∫⁻ ω, f ω ∂ν + δ * μ univ := by
-  -- the cell of `ω` is the integer part of `f ω / δ`
-  let g : Ω → Fin (⌊C / δ⌋₊ + 1) := fun ω ↦ Fin.ofNat _ ⌊f ω / δ⌋₊
-  have hg : Measurable g :=
-    (measurable_of_countable (Fin.ofNat (⌊C / δ⌋₊ + 1))).comp (hf.div_const δ).nat_floor
-  have hgf (ω : Ω) : ((g ω : ℕ) : ℝ≥0) = ⌊f ω / δ⌋₊ := by
-    have : ⌊f ω / δ⌋₊ ≤ ⌊C / δ⌋₊ := Nat.floor_mono (by gcongr; exact hfC ω)
-    simp [g, Nat.mod_eq_of_lt (Nat.lt_succ_of_le this)]
-  refine ⟨_, g, hg, fun μ ν h ↦ ?_⟩
-  have hF (ρ : Measure Ω) : ∫⁻ ω, ((g ω : ℕ) * δ : ℝ≥0) ∂ρ =
-      ∫⁻ k : Fin _, ((k : ℕ) * δ : ℝ≥0) ∂ρ.map g :=
-    (lintegral_map (f := fun k : Fin _ ↦ (((k : ℕ) * δ : ℝ≥0) : ℝ≥0∞))
-      (measurable_of_countable _) hg).symm
+  -- a step function `h ∘ g` with `f - δ ≤ h ∘ g ≤ f`
+  obtain ⟨M, g, h, hg, hgh, -⟩ := LMLExplore.exists_measurable_fin_step_le
+    (g := fun ω ↦ (f ω : ℝ)) (by fun_prop) (N := C) (fun ω ↦ by simpa using hfC ω)
+    (NNReal.coe_pos.2 (pos_iff_ne_zero.2 hδ))
+  refine ⟨M, g, hg, fun μ ν hμν ↦ ?_⟩
+  have hF (ρ : Measure Ω) :
+      ∫⁻ ω, (h (g ω)).toNNReal ∂ρ = ∫⁻ k, (h k).toNNReal ∂ρ.map g :=
+    (lintegral_map (f := fun k ↦ ((h k).toNNReal : ℝ≥0∞)) (measurable_of_countable _) hg).symm
   calc ∫⁻ ω, f ω ∂μ
-  _ ≤ ∫⁻ ω, (((g ω : ℕ) * δ : ℝ≥0) + δ : ℝ≥0∞) ∂μ := by
+  _ ≤ ∫⁻ ω, ((h (g ω)).toNNReal + δ : ℝ≥0∞) ∂μ := by
     refine lintegral_mono fun ω ↦ ?_
-    rw [← ENNReal.coe_add, ENNReal.coe_le_coe, hgf, ← add_one_mul,
-      ← div_le_iff₀ (pos_iff_ne_zero.2 hδ)]
-    exact (Nat.lt_floor_add_one _).le
-  _ = ∫⁻ ω, ((g ω : ℕ) * δ : ℝ≥0) ∂ν + δ * μ univ := by
-    rw [lintegral_add_right _ measurable_const, lintegral_const, hF, hF, h]
+    rw [← ENNReal.coe_add, ENNReal.coe_le_coe, ← NNReal.coe_le_coe, NNReal.coe_add]
+    linarith [(hgh ω).1, Real.le_coe_toNNReal (h (g ω))]
+  _ = ∫⁻ ω, (h (g ω)).toNNReal ∂ν + δ * μ univ := by
+    rw [lintegral_add_right _ measurable_const, lintegral_const, hF, hF, hμν]
   _ ≤ ∫⁻ ω, f ω ∂ν + δ * μ univ := by
     gcongr with ω
-    rw [hgf, ← le_div_iff₀ (pos_iff_ne_zero.2 hδ)]
-    exact Nat.floor_le zero_le
+    exact Real.toNNReal_le_iff_le_coe.2 (hgh ω).2
 
 end MeasureTheory
