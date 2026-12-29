@@ -30,6 +30,7 @@ and the rate is lower semicontinuous.
 
 ## Main statements
 
+* `ProbabilityTheory.Kernel.pointwiseClosure_pointwiseClosure`: the pointwise closure is idempotent.
 * `ProbabilityTheory.Kernel.mem_pointwiseClosure_iff_exists_seq`: on countable spaces, the members
   of the closure are the limits, entry by entry, of the sequences of members of `K`.
 * `ProbabilityTheory.Kernel.image_pointwiseClosure`,
@@ -104,6 +105,16 @@ lemma pointwiseClosure_mono (h : K ⊆ K') : pointwiseClosure K ⊆ pointwiseClo
 lemma pointwiseClosure_empty : pointwiseClosure (∅ : Set (Kernel α β)) = ∅ := by
   ext κ
   simp [mem_pointwiseClosure_iff]
+
+/-- The pointwise closure of a set of kernels is closed for the pointwise closure. -/
+@[simp]
+lemma pointwiseClosure_pointwiseClosure :
+    pointwiseClosure (pointwiseClosure K) = pointwiseClosure K := by
+  refine Subset.antisymm (fun κ hκ ↦ mem_pointwiseClosure_iff_coe_mem.2 ?_) subset_pointwiseClosure
+  rw [← instancePointwiseClosure_instancePointwiseClosure]
+  exact instancePointwiseClosure_mono
+    (image_subset_iff.2 fun _ h ↦ mem_pointwiseClosure_iff_coe_mem.1 h)
+    (mem_pointwiseClosure_iff_coe_mem.1 hκ)
 
 /-- On a countable target, the pointwise closure of a set of kernels with a kernel added is the
 pointwise closure of the set with that kernel added. -/

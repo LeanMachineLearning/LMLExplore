@@ -61,6 +61,8 @@ masses of all the sources converge along one sequence.
   singletons, the pointwise closure is a measurable set of measures.
 * `ProbabilityTheory.pointwiseClosure_range_of_tendsto`: the pointwise closure of a sequence of
   measures whose masses of points converge to those of `R` adds `R` to the sequence.
+* `ProbabilityTheory.instancePointwiseClosure_instancePointwiseClosure`: the pointwise closure of a
+  set of instances is idempotent.
 * `ProbabilityTheory.mem_instancePointwiseClosure_iff_exists_seq`: for countably many sources and a
   countable space, the pointwise closure of `Λ` is the set of the limits of the masses of points of
   sequences of members of `Λ`.
@@ -289,6 +291,15 @@ theorem instancePointwiseClosure_empty :
     instancePointwiseClosure (∅ : Set (α → Measure 𝓧)) = ∅ := by
   ext ν
   simp [mem_instancePointwiseClosure_iff]
+
+/-- The pointwise closure of a set of instances is closed for the pointwise closure. -/
+@[simp]
+theorem instancePointwiseClosure_instancePointwiseClosure :
+    instancePointwiseClosure (instancePointwiseClosure Λ) = instancePointwiseClosure Λ := by
+  refine Subset.antisymm (fun ν hν ↦ mem_instancePointwiseClosure_iff.2 ?_)
+    subset_instancePointwiseClosure
+  refine closure_minimal ?_ isClosed_closure (mem_instancePointwiseClosure_iff.1 hν)
+  exact image_subset_iff.2 fun _ h ↦ mem_instancePointwiseClosure_iff.1 h
 
 /-- On a countable space, the pointwise closure of a set of instances with an instance added is the
 pointwise closure of the set with that instance added. -/
