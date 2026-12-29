@@ -8,6 +8,7 @@ module
 public import LMLExplore.Identification.Task.BestArm.Gaussian.Allocation
 public import LMLExplore.Identification.Task.BestArm.RivalNoise
 import LMLExplore.Analysis.Calculus.InverseFunctionTheorem.FDeriv
+import LMLExplore.Identification.Task.BestArm.Gaussian.ClosestAlternative
 import Mathlib.Analysis.Calculus.Deriv.Prod
 import Mathlib.Analysis.Calculus.LineDeriv.Basic
 
@@ -20,8 +21,8 @@ the scalar equation and `w = gaussianBaiAlloc v μ a` the optimal allocation whe
 arm. For a rival `j ≠ a`, let `x_j = μ a - 2 r / (μ a - μ j)`. This is the average of `μ a` and
 `μ j` with the weights `w a / v a` and `w j / v j`. When `a` is the unique best arm, the vector of
 means with the arms `a` and `j` at `x_j`, and the other arms as in `μ`, is the closest alternative
-of `j`: the vector with `j` at least as good as `a` that has the smallest cost for the allocation
-`w`. For arms of variance one, this is part of [EVR26, Note 67, Lemma 1].
+`gaussianBaiAlt v μ a j` of `j`: the vector with `j` at least as good as `a` that has the smallest
+cost for the allocation `w`. For arms of variance one, this is part of [EVR26, Note 67, Lemma 1].
 
 The closest alternative of `j` has one coordinate less than `μ`. Together with the gap `μ a - μ j`,
 it gives a map from `α → ℝ` to itself, which sends `μ` to the vector with coordinates `x_j` at `a`,
@@ -42,7 +43,7 @@ In all the statements, the variances are not zero and `μ b ≠ μ a` for all `b
 
 * `LMLExplore.Identification.analyticAt_gaussianBaiAltChart`: the coordinates are analytic functions
   of the vector of means.
-* `LMLExplore.Identification.injective_fderiv_gaussianBaiAltChart`: if `v a ≤ v c` for all `c`, then
+* `LMLExplore.Identification.fderiv_gaussianBaiAltChart_injective`: if `v a ≤ v c` for all `c`, then
   their derivative is injective.
 * `LMLExplore.Identification.exists_seq_lipschitzWith_leftInverse_gaussianBaiAltChart`: if
   `v a ≤ v c` for all `c`, then there is a sequence of Lipschitz functions such that, on every
@@ -196,7 +197,7 @@ private lemma eq_zero_of_two_mul_fderiv_gaussianBaiRoot_eq (hva : v a ≠ 0) (hl
 /-- **The derivative of the coordinates is injective.** Let `v a ≠ 0` and `v a ≤ v c` for all `c`.
 Then the derivative of the coordinates given by the closest alternative of `j` is injective at every
 `μ` with `μ b ≠ μ a` for all `b ≠ a`. -/
-theorem injective_fderiv_gaussianBaiAltChart (hva : v a ≠ 0) (hle : ∀ c, v a ≤ v c)
+theorem fderiv_gaussianBaiAltChart_injective (hva : v a ≠ 0) (hle : ∀ c, v a ≤ v c)
     (hμ : ∀ b ≠ a, μ b ≠ μ a) (j : α) :
     Injective (fderiv ℝ (fun μ ↦ gaussianBaiAltChart v μ a j) μ) := by
   rcases eq_or_ne j a with rfl | hj
@@ -243,7 +244,7 @@ theorem exists_seq_lipschitzWith_leftInverse_gaussianBaiAltChart (hva : v a ≠ 
   exists_seq_lipschitzWith_leftInverse
     (fun _ hμ ↦ (analyticAt_gaussianBaiAltChart
       (fun c ↦ ((pos_iff_ne_zero.2 hva).trans_le (hle c)).ne') hμ j).hasStrictFDerivAt)
-    fun _ hμ ↦ injective_fderiv_gaussianBaiAltChart hva hle hμ j
+    fun _ hμ ↦ fderiv_gaussianBaiAltChart_injective hva hle hμ j
 
 /-! ### The mean of the arms `a` and `j` in the closest alternative -/
 
@@ -256,19 +257,9 @@ lemma gaussianBaiAltChart_self_eq_sub_mul_rivalShare (hv : ∀ c, v c ≠ 0) (h�
       μ a - (μ a - μ j) * rivalShare (fun c ↦ gaussianBaiAlloc v μ a c / v c) a j := by
   rcases eq_or_ne j a with rfl | hj
   · simp
-  have := nontrivial_of_ne j a hj
-  have h := isGaussianBaiRoot_gaussianBaiRoot hv hμ
-  have hr := h.pos
-  have hD := gaussianBaiValue_pos hv hμ
-  have hs := sub_pos.2 (h.lt j hj)
-  have hva := NNReal.coe_ne_zero.2 (hv a)
-  have hvj := NNReal.coe_ne_zero.2 (hv j)
   have hΔ := sub_ne_zero.2 (hμ j hj).symm
-  rw [gaussianBaiAltChart_self, rivalShare_def, gaussianBaiAlloc_self, gaussianBaiAlloc_of_ne hj]
-  set s := (μ a - μ j) ^ 2 / 2 - gaussianBaiRoot v μ a with hs_def
+  rw [gaussianBaiAltChart_self, rivalShare_gaussianBaiAlloc_div hv hμ hj]
   field_simp
-  rw [hs_def]
-  ring
 
 /-- **The mean of the arms `a` and `j` in the closest alternative, and their average for other
 weights.** Let `v c ≠ 0` for all `c`, `μ b ≠ μ a` for all `b ≠ a` and `t > 0`, and let
