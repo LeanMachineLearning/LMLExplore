@@ -74,7 +74,8 @@ supermartingale [EVR26, Note 31, Theorem 5 (3)].
   martingale.
 * `ProbabilityTheory.IsENNSupermartingale.ae_lintegral_update_le_of_infinitePi`,
   `ProbabilityTheory.IsTestMartingale.ae_lintegral_update_eq_of_infinitePi`: the case of independent
-  observations.
+  observations, with `ProbabilityTheory.IsTestSupermartingale.ae_ne_top_of_infinitePi`: a test
+  supermartingale is finite at almost every past.
 * `ProbabilityTheory.IsENNSupermartingale.lintegral_update_le_of_infinitePi`: a supermartingale
   under the law of independent observations of laws `μ i` satisfies the one-step condition for `μ n`
   at every past of length `n` charged by the `μ i`.
@@ -96,6 +97,8 @@ supermartingale [EVR26, Note 31, Theorem 5 (3)].
   `ProbabilityTheory.IsTestSupermartingale.le_one_of_iidNull`: for a convex null containing the
   Dirac masses, the supermartingales of the i.i.d. null are nonincreasing, and its test
   supermartingales are at most `1`.
+* `ProbabilityTheory.IsTestSupermartingale.apply_zero_le_one`: the initial value of a test
+  supermartingale of a null that contains a probability measure is at most `1` everywhere.
 * `ProbabilityTheory.isEProcess_coinEProcess`,
   `ProbabilityTheory.not_isENNSupermartingale_coinEProcess`: an e-process for the i.i.d. coins
   that reaches `4`, and so is not a supermartingale.
@@ -126,6 +129,14 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
   {P Q : Measure (ℕ → 𝓧)} {S₁ : Set (Measure 𝓧)}
+
+/-- The initial value of a test supermartingale for `Filtration.piLT` and a null that contains a
+probability measure is at most `1` everywhere, and not only on average under that measure. -/
+lemma IsTestSupermartingale.apply_zero_le_one {S : Set (Measure (ℕ → 𝓧))}
+    [IsProbabilityMeasure P] (hM : IsTestSupermartingale M Filtration.piLT S) (hP : P ∈ S)
+    (ω : ℕ → 𝓧) : M 0 ω ≤ 1 := by
+  have h := hM.lintegral_zero_le P hP
+  simpa [fun ω' ↦ (hM.adapted 0).apply_eq_of_piLT_zero ω' ω] using h
 
 /-! ### Sufficiency: the one-step condition -/
 
@@ -214,6 +225,24 @@ theorem IsTestMartingale.ae_lintegral_update_eq_of_infinitePi
     (κ := @Kernel.const _ _ (Filtration.piLT n) _ (μ n))
     ((hasCondLaws_infinitePi μ).hasCondLaw n)
     (Measure.absolutelyContinuous_trim_piLT_infinitePi hν)
+
+/-- **Finiteness at almost every past, for independent observations.** Let `M` be a test
+supermartingale for `Filtration.piLT` under the law of independent observations of laws `μ i`. Then
+`M n` is finite almost surely under the law of independent observations of laws `ν i`, as soon as
+`ν i ≪ μ i` for every `i < n`. -/
+theorem IsTestSupermartingale.ae_ne_top_of_infinitePi
+    (hM : IsTestSupermartingale M Filtration.piLT {Measure.infinitePi μ})
+    (hν : ∀ i < n, ν i ≪ μ i) : ∀ᵐ ω ∂(Measure.infinitePi ν), M n ω ≠ ∞ := by
+  have hs : MeasurableSet[Filtration.piLT n] {ω | M n ω = ∞} :=
+    hM.adapted n (measurableSet_singleton ∞)
+  have h0 : (Measure.infinitePi μ) {ω | M n ω = ∞} = 0 :=
+    measure_eq_zero_iff_ae_notMem.2
+      ((hM.ae_lt_top (mem_singleton _)).mono fun ω hω ↦ (hω n).ne)
+  have h1 : (Measure.infinitePi ν) {ω | M n ω = ∞} = 0 :=
+    measure_eq_zero_of_trim_eq_zero (Filtration.piLT.le n)
+      (Measure.absolutelyContinuous_trim_piLT_infinitePi hν
+        ((trim_measurableSet_eq _ hs).trans h0))
+  exact measure_eq_zero_iff_ae_notMem.1 h1
 
 /-- **The one-step condition at a charged past.** A supermartingale for `Filtration.piLT` under the
 law of independent observations of laws `μ i` satisfies the one-step condition for `μ n` at every
@@ -377,11 +406,7 @@ theorem isTestSupermartingale_iidNull_iff_sequentialNull (hconv : Convex ℝ≥0
   obtain ⟨κ, -, hκS⟩ := exists_hasCondLaw_of_mem_sequentialNull hP 0
   obtain ⟨ω₀, hω₀⟩ := hκS.exists
   have hS₁' := hS₁ _ hω₀
-  have hconst : ∀ ω, M 0 ω = M 0 ω₀ := fun ω ↦
-    (h.adapted 0).apply_eq_of_piLT_zero ω ω₀
-  have h1 := h.lintegral_zero_le _ (infinitePi_mem_iidNull hω₀)
-  simp only [hconst, lintegral_const, measure_univ, mul_one] at h1 ⊢
-  exact h1
+  exact (lintegral_mono (h.apply_zero_le_one (infinitePi_mem_iidNull hω₀))).trans (by simp)
 
 /-- **The one-step ratios of a supermartingale of an i.i.d. null are e-variables**
 [EVR26, Note 31, corollary of Theorem 1]. For a convex set `S₁` of probability measures in which
@@ -429,12 +454,9 @@ of `S₁` is at most `1` everywhere: the sequential test that rejects when it re
 theorem IsTestSupermartingale.le_one_of_iidNull (hconv : Convex ℝ≥0∞ S₁)
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hdirac : ∀ x, Measure.dirac x ∈ S₁)
     (hM : IsTestSupermartingale M Filtration.piLT (iidNull S₁)) (n : ℕ) (ω : ℕ → 𝓧) :
-    M n ω ≤ 1 := by
-  refine (hM.antitone_of_iidNull hconv hS₁ hdirac (Nat.zero_le n) ω).trans ?_
-  have hconst : ∀ ω', M 0 ω' = M 0 ω := fun ω' ↦
-    (hM.adapted 0).apply_eq_of_piLT_zero ω' ω
-  have h1 := hM.lintegral_zero_le _ (infinitePi_mem_iidNull (hdirac (ω 0)))
-  simpa [hconst] using h1
+    M n ω ≤ 1 :=
+  (hM.antitone_of_iidNull hconv hS₁ hdirac (Nat.zero_le n) ω).trans
+    (hM.apply_zero_le_one (infinitePi_mem_iidNull (hdirac (ω 0))) ω)
 
 /-! ### An e-process for the i.i.d. coins -/
 

@@ -18,10 +18,15 @@ A measure `Q` is absolutely continuous with respect to a set of measures `S`,
 `Q`-null. For a singleton `{P}` this is `Q ≪ P`. This is the condition `Q ≪ S` under which the
 e-variables for a null `S` are `Q`-almost surely finite [LRR25, Theorem 2.6].
 
+The dominating laws `dominatingLaws Q S` are the members `P` of `S` with `Q ≪ P`. If `S` is finite,
+or if the space has finitely many measurable sets, then finitely many events charged by `Q` detect
+the other members of `S`: each of them gives mass zero to one of these events.
+
 ## Main definitions
 
 * `MeasureTheory.Measure.AbsolutelyContinuousSet Q S`: every measurable set that is null for every
   member of `S` is `Q`-null.
+* `MeasureTheory.Measure.dominatingLaws Q S`: the members `P` of `S` with `Q ≪ P`.
 
 ## Main statements
 
@@ -35,6 +40,14 @@ e-variables for a null `S` are `Q`-almost surely finite [LRR25, Theorem 2.6].
 * `MeasureTheory.Measure.exists_isFiniteMeasure_absolutelyContinuousSet`: a set of measures
   dominated by an s-finite measure has a finite measure `R`, absolutely continuous with respect to
   the set, that dominates every member: the null sets of `R` are those of the set.
+* `MeasureTheory.Measure.exists_finite_forall_absolutelyContinuous_or`: the finitely many events
+  that detect the members of `S` that do not dominate `Q`.
+
+## Implementation notes
+
+`dominatingLaws` and the events that detect the other laws are adapted from
+`EValuesResearch/Results/Atlas/ThreeHulls.lean` in `RemyDegenne/evalues_research` at commit
+`6db2ef6`.
 
 ## References
 
@@ -123,5 +136,42 @@ theorem exists_isFiniteMeasure_absolutelyContinuousSet [SFinite ν] (hS : ∀ P 
   exact ⟨M.toFinite, inferInstance, fun _ _ hs ↦ toFinite_absolutelyContinuous M <|
       TauCeti.countableMixture_apply_eq_zero_iff.2 fun n ↦ hs _ (Ps n).property,
     fun P hP ↦ (hPs ⟨P, hP⟩).trans (absolutelyContinuous_toFinite M)⟩
+
+/-! ### The members of a set that dominate a measure -/
+
+/-- The **dominating laws** of a set `S` of measures for `Q`: the members `P` of `S` with
+`Q ≪ P`. -/
+def dominatingLaws (Q : Measure Ω) (S : Set (Measure Ω)) : Set (Measure Ω) := {P ∈ S | Q ≪ P}
+
+lemma mem_dominatingLaws_iff : P ∈ dominatingLaws Q S ↔ P ∈ S ∧ Q ≪ P := Iff.rfl
+
+lemma dominatingLaws_subset : dominatingLaws Q S ⊆ S := fun _ hP ↦ hP.1
+
+@[gcongr]
+lemma dominatingLaws_mono (hST : S ⊆ T) : dominatingLaws Q S ⊆ dominatingLaws Q T :=
+  fun _ hP ↦ ⟨hST hP.1, hP.2⟩
+
+@[simp]
+lemma dominatingLaws_empty : dominatingLaws Q ∅ = ∅ := subset_empty_iff.1 dominatingLaws_subset
+
+/-- **Finitely many events detect the laws that do not dominate `Q`.** If the set `S` of measures is
+finite, or if the space has finitely many measurable sets, then there is a finite set `𝒩` of
+measurable sets that `Q` charges such that every `P ∈ S` satisfies `Q ≪ P` or gives mass zero to a
+member of `𝒩`. -/
+theorem exists_finite_forall_absolutelyContinuous_or (Q : Measure Ω)
+    (hS : S.Finite ∨ {s : Set Ω | MeasurableSet s}.Finite) :
+    ∃ 𝒩 : Set (Set Ω), 𝒩.Finite ∧ (∀ s ∈ 𝒩, MeasurableSet s ∧ Q s ≠ 0) ∧
+      ∀ P ∈ S, Q ≪ P ∨ ∃ s ∈ 𝒩, P s = 0 := by
+  have h (P : Measure Ω) (hP : ¬ Q ≪ P) : ∃ s, (MeasurableSet s ∧ Q s ≠ 0) ∧ P s = 0 := by
+    by_contra! h
+    exact hP (.mk fun s hs hPs ↦ by_contra fun hQs ↦ h s ⟨hs, hQs⟩ hPs)
+  rcases hS with hS | hΩ
+  · choose! N hN using h
+    refine ⟨N '' {P ∈ S | ¬ Q ≪ P}, (hS.subset (sep_subset _ _)).image N, ?_, fun P hP ↦
+      or_iff_not_imp_left.2 fun hQP ↦ ⟨N P, mem_image_of_mem N ⟨hP, hQP⟩, (hN P hQP).2⟩⟩
+    rintro _ ⟨P, hP, rfl⟩
+    exact (hN P hP.2).1
+  · exact ⟨{s | MeasurableSet s ∧ Q s ≠ 0}, hΩ.subset fun s hs ↦ hs.1, fun _ hs ↦ hs,
+      fun P _ ↦ or_iff_not_imp_left.2 (h P)⟩
 
 end MeasureTheory.Measure
