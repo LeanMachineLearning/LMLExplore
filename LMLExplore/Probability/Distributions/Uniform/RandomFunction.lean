@@ -15,6 +15,7 @@ import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Distributions.Uniform.Finite
+import Mathlib.MeasureTheory.Integral.Average
 import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import TauCeti.MeasureTheory.Integral.Bind
 import TauCeti.Probability.UniformSampling
@@ -48,8 +49,8 @@ distinct points is a bijection from `F` to the functions on these points
 ## Main statements
 
 `Q` is a probability measure, `S` and `K` are finite, and the law of `D : 𝓧 → S × K` under `Q` is
-uniform. In the last three statements, the values at any distinct points indexed by `ι` of a random
-function of law `μ` are independent and uniform. In the last two, `μ` is a probability measure.
+uniform. In the last four statements, the values at any distinct points indexed by `ι` of a random
+function of law `μ` are independent and uniform. In the last three, `μ` is a probability measure.
 
 * `MeasureTheory.MeasurePreserving.measure_pi_exists_forall_mem_graphOn_le`: the points of a sample
   of `Q` are on the graph of one function of `F` with probability at most
@@ -64,6 +65,9 @@ function of law `μ` are independent and uniform. In the last two, `μ` is a pro
   samples, the mean over `μ` of the differences between the probabilities of `A` for a sample of
   `Q.condGraph D f` and for a sample of `Q` is at most `(card ι).choose 2 / card S`, plus a sum that
   is `0` if `A` is independent of the points `D (x i)`.
+* `MeasureTheory.MeasurePreserving.exists_mem_sum_abs_measureReal_pi_condGraph_sub_le`: for finitely
+  many sets of samples and a set `F` that contains `μ`-almost every function, some `f ∈ F` satisfies
+  the sum over these sets of the inequalities of the previous statement, without the mean over `μ`.
 
 ## Implementation notes
 
@@ -101,25 +105,25 @@ lemma pi_condGraph [Fintype ι] (Q : Measure 𝓧) [IsFiniteMeasure Q] (D : 𝓧
   ext x
   simp
 
-/-- For a finite measure `Q` and a measurable map `D` with values in a product of two countable
-types, all the points `D (x i)` of a sample of `Q.condGraph D f` are almost surely on the graph of
-`f`. -/
+/-- For a finite measure `Q` and a measurable map `D` with values in a product `S × K` with `S`
+countable, all the points `D (x i)` of a sample of `Q.condGraph D f` are almost surely on the graph
+of `f`. -/
 lemma ae_pi_condGraph_forall_mem_graphOn [Countable S] [MeasurableSpace S]
-    [MeasurableSingletonClass S] [Countable K] [MeasurableSpace K] [MeasurableSingletonClass K]
+    [MeasurableSingletonClass S] [MeasurableSpace K] [MeasurableSingletonClass K]
     [Fintype ι] {Q : Measure 𝓧} [IsFiniteMeasure Q] {D : 𝓧 → S × K} (hD : Measurable D)
     (f : S → K) :
     ∀ᵐ x ∂Measure.pi (fun _ : ι ↦ Q.condGraph D f), ∀ i, D (x i) ∈ Set.univ.graphOn f := by
   rw [Measure.pi_condGraph]
   refine ae_cond_mem ?_
   simp only [Set.ofPred_forall]
-  exact .iInter fun i ↦ (hD.comp (measurable_pi_apply i)) (Set.to_countable _).measurableSet
+  exact .iInter fun i ↦ (hD.comp (measurable_pi_apply i)) (Set.countable_univ.image _).measurableSet
 
 end MeasureTheory.Measure
 
 /-- If the values at the points `s i` of a random function of law `μ` are independent and uniform on
 the finite type `K`, they are equal to given values `t i` with probability
 `(1 / card K) ^ card ι`. -/
-lemma ProbabilityTheory.measure_forall_eq_apply [Finite K] [MeasurableSpace K]
+lemma ProbabilityTheory.measure_forall_apply_eq_of_map_eq_uniformOn [Finite K] [MeasurableSpace K]
     [MeasurableSingletonClass K] [Fintype ι] {μ : Measure (S → K)} {s : ι → S}
     (hμ : μ.map (fun f i ↦ f (s i)) = uniformOn Set.univ) (t : ι → K) :
     μ {f | ∀ i, f (s i) = t i} = (Nat.card K : ℝ≥0∞)⁻¹ ^ Fintype.card ι := by
@@ -298,7 +302,8 @@ theorem restrict_bind_pi_condGraph (hD : MeasurePreserving D Q (uniformOn Set.un
     rw [Measure.prod_apply_symm hE, ← lintegral_indicator_const hB]
     refine lintegral_congr fun x ↦ ?_
     by_cases hx : x ∈ B
-    · rw [Set.indicator_of_mem hx, hq, ← measure_forall_eq_apply (hμ _ hx.2) fun i ↦ (D (x i)).2]
+    · rw [Set.indicator_of_mem hx, hq,
+        ← measure_forall_apply_eq_of_map_eq_uniformOn (hμ _ hx.2) fun i ↦ (D (x i)).2]
       congr 1
       ext f
       simp [E, hx]
@@ -405,6 +410,32 @@ theorem integral_abs_measureReal_pi_condGraph_sub_le
         refine Finset.sum_congr rfl fun y _ ↦ ?_
         rw [mul_comm]
         exact measureReal_mul_abs_cond_sub (hY (measurableSet_singleton y)) (measure_ne_top _ _) A _
+
+/-- **Some function hides that the points of a small sample are on its graph.** Let the law of `D`
+under `Q` be uniform on `S × K`, let `μ` be a probability measure on the functions `S → K` for which
+the values at any distinct points `s i` are independent and uniform, and let `F` be a set that
+contains `μ`-almost every function. Let `A a`, `a ∈ α`, be finitely many sets of samples. For some
+`f ∈ F`, the sum over `a` of the absolute differences between the probabilities of `A a` for a
+sample of `Q.condGraph D f` and for a sample of `Q` is at most the sum over `a` of the error
+`(card ι).choose 2 / card S` and of the absolute differences, summed over the values `y` of the
+family of the points `D (x i)`, between the probability of the intersection of `A a` and of the
+event that the family is `y`, and the product of their probabilities. -/
+theorem exists_mem_sum_abs_measureReal_pi_condGraph_sub_le
+    (hD : MeasurePreserving D Q (uniformOn Set.univ))
+    (hμ : ∀ s : ι → S, Injective s → μ.map (fun f i ↦ f (s i)) = uniformOn Set.univ)
+    {F : Set (S → K)} (hF : ∀ᵐ f ∂μ, f ∈ F) {α : Type*} [Fintype α] (A : α → Set (ι → 𝓧)) :
+    ∃ f ∈ F, ∑ a, |(Measure.pi fun _ : ι ↦ Q.condGraph D f).real (A a) -
+        (Measure.pi fun _ : ι ↦ Q).real (A a)| ≤
+      ∑ a, (∑ y : ι → S × K, |(Measure.pi fun _ : ι ↦ Q).real (A a ∩ (fun x i ↦ D (x i)) ⁻¹' {y}) -
+        (Measure.pi fun _ : ι ↦ Q).real (A a) *
+          (Measure.pi fun _ : ι ↦ Q).real ((fun x i ↦ D (x i)) ⁻¹' {y})| +
+        (Fintype.card ι).choose 2 / Nat.card S) := by
+  obtain ⟨f, hf, h⟩ := exists_notMem_null_le_integral .of_finite (ae_iff.1 hF)
+    (f := fun f ↦ ∑ a, |(Measure.pi fun _ : ι ↦ Q.condGraph D f).real (A a) -
+      (Measure.pi fun _ : ι ↦ Q).real (A a)|)
+  refine ⟨f, not_not.1 hf, h.trans ?_⟩
+  rw [integral_finsetSum _ fun a _ ↦ .of_finite]
+  exact Finset.sum_le_sum fun a _ ↦ hD.integral_abs_measureReal_pi_condGraph_sub_le hμ (A a)
 
 end Fintype
 

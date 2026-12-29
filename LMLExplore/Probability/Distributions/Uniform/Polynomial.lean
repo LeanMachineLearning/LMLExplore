@@ -8,7 +8,6 @@ module
 public import LMLExplore.Probability.Distributions.Uniform.RandomFunction
 public import LMLExplore.RingTheory.Polynomial.DegreeLT
 import LMLExplore.Probability.Distributions.Uniform.Finite
-import Mathlib.MeasureTheory.Integral.Average
 
 /-!
 # Samples on the graph of a random polynomial over a finite field
@@ -136,14 +135,10 @@ theorem exists_mem_degreeLT_sum_abs_measureReal_pi_condGraph_sub_le [Fintype K] 
   have hF : ∀ᵐ f ∂uniformOn (functionsDegreeLT K d : Set (K → K)), f ∈ functionsDegreeLT K d := by
     rw [uniformOn]
     exact ae_cond_mem (Set.toFinite (functionsDegreeLT K d : Set (K → K))).measurableSet
-  obtain ⟨f, hf, h⟩ := exists_notMem_null_le_integral .of_finite (ae_iff.1 hF)
-    (f := fun f ↦ ∑ a, |(Measure.pi fun _ : ι ↦ Q.condGraph D f).real (A a) -
-      (Measure.pi fun _ : ι ↦ Q).real (A a)|)
-  obtain ⟨p, hp, rfl⟩ := mem_functionsDegreeLT.1 (not_not.1 hf)
-  refine ⟨p, hp, h.trans ?_⟩
-  rw [integral_finsetSum _ fun a _ ↦ .of_finite]
-  exact Finset.sum_le_sum fun a _ ↦ hD.integral_abs_measureReal_pi_condGraph_sub_le
-    (fun s hs ↦ map_uniformOn_functionsDegreeLT hd hs) (A a)
+  obtain ⟨f, hf, h⟩ := hD.exists_mem_sum_abs_measureReal_pi_condGraph_sub_le
+    (fun s hs ↦ map_uniformOn_functionsDegreeLT hd hs) hF A
+  obtain ⟨p, hp, rfl⟩ := mem_functionsDegreeLT.1 hf
+  exact ⟨p, hp, h⟩
 
 /-- **More than `d` observations are seldom on the graph of a polynomial of degree less than `d`.**
 Let the law of `D` under `Q` be uniform on `K × K`, for a finite field `K`. If `d < card ι`, the
