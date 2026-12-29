@@ -505,7 +505,8 @@ theorem IsEVar.eintegral_eintegral_log_le_klDiv_bind {T : Type*} {mT : Measurabl
     _ = 1 := by simp
   -- the iterated integral is the expected logarithm under the mixture of the alternatives
   rw [← eintegral_bind hQ hX.measurable.ennreal_log.aemeasurable
-    (Or.inl (lintegral_toENNReal_log_ne_top_of_klDiv_ne_top hKL hX.measurable hX1))]
+    (Or.inl (lintegral_toENNReal_log_ne_top_of_klDiv_ne_top hKL hX.measurable.aemeasurable
+      (ne_top_of_le_ne_top ENNReal.one_ne_top hX1)))]
   calc ∫ᵉ x, ENNReal.log (X x) ∂(ρ.bind Q) ≤ maxEPower (ρ.bind Q) {ρ.bind P} :=
         IsEVar.eintegral_log_le_maxEPower ⟨hX.measurable, by rintro μ rfl; exact hX1⟩ _
   _ = klDiv (ρ.bind Q) (ρ.bind P) := maxEPower_singleton_eq_klDiv _ _

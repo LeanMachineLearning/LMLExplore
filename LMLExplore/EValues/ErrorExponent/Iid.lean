@@ -40,8 +40,8 @@ general facts about products of independent variables, applied at the threshold 
 
 ## Main statements
 
-* `ProbabilityTheory.iIndepFun.chernoffSteinExponent_prod`: the exponent of the product of the
-  first `t` variables is `t * Λ(E)`.
+* `ProbabilityTheory.iIndepFun.chernoffSteinExponent_prod`: the exponent of a product of `n`
+  of the variables is `n * Λ(E)`.
 * `ProbabilityTheory.iIndepFun.tendsto_neg_log_measure_prod_le_inv_div`,
   `ProbabilityTheory.iIndepFun.tendsto_neg_log_measure_forall_prod_le_inv_div`: the two type II
   errors have the exponent `Λ(E)`.
@@ -78,16 +78,16 @@ open scoped ENNReal NNReal Topology
 namespace ProbabilityTheory
 
 variable {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} {m𝓧 : MeasurableSpace 𝓧} {P : Measure Ω}
-  {Q : Measure 𝓧} {Y : ℕ → Ω → ℝ≥0∞} {E : 𝓧 → ℝ≥0∞} {α : ℝ≥0∞} {t : ℕ}
+  {Q : Measure 𝓧} {Y : ℕ → Ω → ℝ≥0∞} {E : 𝓧 → ℝ≥0∞} {α : ℝ≥0∞}
 
 /-- The **Chernoff–Stein exponent of a product of independent bets** with the law of `E` under `Q`
 is the number of bets times the exponent of `E` [For26]. -/
-theorem iIndepFun.chernoffSteinExponent_prod (hY : iIndepFun Y P)
-    (hident : ∀ i, IdentDistrib (Y i) E P Q) (t : ℕ) :
-    chernoffSteinExponent (fun ω ↦ ∏ i ∈ range t, Y i ω) P = t * chernoffSteinExponent E Q := by
-  simp_rw [chernoffSteinExponent_def, hY.lintegral_prod_rpow hident, card_range, ENNReal.log_pow,
+theorem iIndepFun.chernoffSteinExponent_prod {ι : Type*} {Y : ι → Ω → ℝ≥0∞} (hY : iIndepFun Y P)
+    (hident : ∀ i, IdentDistrib (Y i) E P Q) (s : Finset ι) :
+    chernoffSteinExponent (fun ω ↦ ∏ i ∈ s, Y i ω) P = #s * chernoffSteinExponent E Q := by
+  simp_rw [chernoffSteinExponent_def, hY.lintegral_prod_rpow hident, ENNReal.log_pow,
     ENNReal.mul_iSup]
-  refine iSup_congr fun s ↦ ?_
+  refine iSup_congr fun r ↦ ?_
   rw [← mul_neg, EReal.toENNReal_mul (by positivity), ← ENNReal.toEReal_natCast,
     EReal.toENNReal_coe]
 
