@@ -17,9 +17,9 @@ import TauCeti.Probability.Distributions.Gaussian.Symmetry
 # Products of real Gaussian laws
 
 A vector with independent real Gaussian coordinates has the law
-`Measure.pi fun i ↦ gaussianReal (m i) (v i)`. This file gives the laws of its images by the maps
-that act on the coordinates, of the linear combinations of the coordinates, and of the vector after
-one step of a random walk along a coordinate.
+`Measure.pi fun i ↦ gaussianReal (m i) (v i)`. This file gives the laws of its images by affine
+maps and changes of sign of the coordinates, of the linear combinations of the coordinates, and of
+the vector after one step of a random walk along a coordinate.
 
 ## Main statements
 
@@ -29,9 +29,13 @@ one step of a random walk along a coordinate.
 * `ProbabilityTheory.measurePreserving_mul_pi_gaussianReal`: changing the signs of some coordinates
   of a vector of independent centered Gaussian variables preserves its law.
 * `ProbabilityTheory.hasLaw_sum_mul_pi_gaussianReal`: the law of `∑ i, c i * x i`.
-* `ProbabilityTheory.lintegral_pi_gaussianReal_add_single`: **one step of a Gaussian random walk
-  along a coordinate**. Adding an independent centered Gaussian variable of variance `w` to the
-  coordinate `a` of `(√(v i) * x i)_i` adds `w` to the variance `v a`.
+* `ProbabilityTheory.map_add_single_pi_gaussianReal`: **one step of a Gaussian random walk along a
+  coordinate**. Adding an independent variable of law `𝒩(m', w)` to the coordinate `a` of a vector
+  with independent coordinates of laws `𝒩(m i, v i)` adds `m'` to the mean `m a` and `w` to the
+  variance `v a`.
+* `ProbabilityTheory.lintegral_pi_gaussianReal_add_single`: the same step for the integral of a
+  measurable function `f : (ι → ℝ) → ℝ≥0∞`, for centered variables written `√(v i) * x i` with
+  independent standard Gaussian variables `x i`.
 
 ## Implementation notes
 
@@ -95,39 +99,55 @@ theorem hasLaw_sum_mul_pi_gaussianReal (m : ι → ℝ) (v : ι → ℝ≥0) (c 
   exact hind.hasLaw_sum_gaussianReal (fun i ↦ gaussianReal_const_mul
     (measurePreserving_eval (fun i ↦ gaussianReal (m i) (v i)) i).hasLaw (c i)) Finset.univ
 
-/-- **One step of a Gaussian random walk along a coordinate.** Let the `x i` be independent standard
-Gaussian variables. Adding an independent centered Gaussian variable of variance `w` to the
-coordinate `a` of the vector `(√(v i) * x i)_i` gives the law of this vector for the variances
-`v` in which `v a` is replaced by `v a + w`. -/
+omit [Fintype ι] in
+/-- Adding `y` to the coordinate `a` of `x` replaces this coordinate by `x a + y`. -/
+private lemma add_single_eq_update [DecidableEq ι] (x : ι → ℝ) (a : ι) (y : ℝ) :
+    x + Pi.single a y = Function.update x a (x a + y) := by
+  ext i
+  rcases eq_or_ne i a with rfl | hi <;> simp [*]
+
+/-- **One step of a Gaussian random walk along a coordinate.** If the variables `x i` are
+independent with laws `𝒩(m i, v i)`, then adding to the coordinate `a` of `x` an independent
+variable of law `𝒩(m', w)` gives a vector with independent Gaussian coordinates, with the same
+means and variances except at `a`, where they are `m a + m'` and `v a + w`. -/
+theorem map_add_single_pi_gaussianReal [DecidableEq ι] (m : ι → ℝ) (v : ι → ℝ≥0) (a : ι) (m' : ℝ)
+    (w : ℝ≥0) :
+    ((Measure.pi fun i ↦ gaussianReal (m i) (v i)).prod (gaussianReal m' w)).map
+        (fun q ↦ q.1 + Pi.single a q.2) =
+      Measure.pi fun i ↦ gaussianReal (Function.update m a (m a + m') i)
+        (Function.update v a (v a + w) i) := by
+  have h_sum : ((gaussianReal (m a) (v a)).prod (gaussianReal m' w)).map (fun p ↦ p.1 + p.2) =
+      gaussianReal (m a + m') (v a + w) := by
+    simpa [Measure.conv] using
+      gaussianReal_conv_gaussianReal (m₁ := m a) (m₂ := m') (v₁ := v a) (v₂ := w)
+  simp_rw [add_single_eq_update]
+  rw [Measure.map_update_prod_pi (fun i ↦ gaussianReal (m i) (v i)) a (gaussianReal m' w)
+    (g := fun p ↦ p.1 + p.2) (by fun_prop), h_sum]
+  congr with i : 1
+  exact (Function.apply_update₂ (fun _ ↦ gaussianReal) m v a _ _ i).symm
+
+/-- **One step of a Gaussian random walk along a coordinate**, for the integral of a measurable
+function. Let the `x i` be independent standard Gaussian variables. Adding an independent centered
+Gaussian variable of variance `w` to the coordinate `a` of the vector `(√(v i) * x i)_i` gives the
+law of this vector for the variances `v` in which `v a` is replaced by `v a + w`. -/
 theorem lintegral_pi_gaussianReal_add_single [DecidableEq ι] (v : ι → ℝ≥0) (a : ι) (w : ℝ≥0)
     {f : (ι → ℝ) → ℝ≥0∞} (hf : Measurable f) :
     ∫⁻ x, ∫⁻ y, f ((fun i ↦ √(v i) * x i) + Pi.single a y) ∂gaussianReal 0 w
         ∂Measure.pi (fun _ : ι ↦ gaussianReal 0 1) =
       ∫⁻ x, f (fun i ↦ √(Function.update v a (v a + w) i) * x i)
         ∂Measure.pi fun _ : ι ↦ gaussianReal 0 1 := by
-  have h1 (u : ι → ℝ≥0) {F : (ι → ℝ) → ℝ≥0∞} (hF : Measurable F) :
+  have h_std (u : ι → ℝ≥0) {F : (ι → ℝ) → ℝ≥0∞} (hF : Measurable F) :
       ∫⁻ x, F (fun i ↦ √(u i) * x i) ∂Measure.pi (fun _ : ι ↦ gaussianReal 0 1) =
         ∫⁻ x, F x ∂Measure.pi fun i ↦ gaussianReal 0 (u i) := by
     rw [← map_sqrt_mul_pi_gaussianReal u, lintegral_map hF (by fun_prop)]
-  have h2 (x : ι → ℝ) (y : ℝ) : x + Pi.single a y = Function.update x a (x a + y) := by
-    ext i
-    rcases eq_or_ne i a with rfl | hi <;> simp [*]
-  have hm : Measurable fun q : (ι → ℝ) × ℝ ↦ Function.update q.1 a (q.1 a + q.2) :=
-    measurable_update'.comp (measurable_fst.prodMk (by fun_prop))
-  have h3 := Measure.map_update_prod_pi (fun i ↦ gaussianReal 0 (v i)) a (gaussianReal 0 w)
-    (g := fun p ↦ p.1 + p.2) (by fun_prop)
-  have h4 : ((gaussianReal 0 (v a)).prod (gaussianReal 0 w)).map (fun p ↦ p.1 + p.2) =
-      gaussianReal 0 (v a + w) := by
-    simpa [Measure.conv] using
-      gaussianReal_conv_gaussianReal (m₁ := 0) (m₂ := 0) (v₁ := v a) (v₂ := w)
-  have h5 : Function.update (fun i ↦ gaussianReal 0 (v i)) a (gaussianReal 0 (v a + w)) =
-      fun i ↦ gaussianReal 0 (Function.update v a (v a + w) i) := by
-    ext1 i
-    rcases eq_or_ne i a with rfl | hi <;> simp [*]
-  rw [h4, h5] at h3
-  simp only [h2]
-  rw [h1 _ hf, h1 v (F := fun x ↦ ∫⁻ y, f (Function.update x a (x a + y)) ∂gaussianReal 0 w)
-    (hf.comp hm).lintegral_prod_right', ← h3, lintegral_map hf hm]
+  have hm : Measurable fun q : (ι → ℝ) × ℝ ↦ q.1 + Pi.single a q.2 := by
+    simp_rw [add_single_eq_update]
+    exact Measurable.update_prodMk a (g := fun p ↦ p.1 + p.2) (by fun_prop)
+  have hG : Measurable fun x : ι → ℝ ↦ ∫⁻ y, f (x + Pi.single a y) ∂gaussianReal 0 w :=
+    (hf.comp hm).lintegral_prod_right'
+  have h_step := map_add_single_pi_gaussianReal 0 v a 0 w
+  simp only [Pi.zero_apply, add_zero, Function.update_zero] at h_step
+  rw [h_std _ hf, h_std v hG, ← h_step, lintegral_map hf hm]
   exact (lintegral_prod _ (hf.comp hm).aemeasurable).symm
 
 end ProbabilityTheory

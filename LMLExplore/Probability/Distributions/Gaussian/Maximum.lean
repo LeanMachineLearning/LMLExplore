@@ -61,7 +61,9 @@ functions with the same integral, are in `LMLExplore.MeasureTheory.Integral.Boch
 
 The results on variables that are at most a Gaussian variable are adapted from
 `EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/Majorant.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. `integral_max_zero_gaussianReal` is adapted from
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/Real.lean` of the same project at
+the same commit.
 -/
 
 public section

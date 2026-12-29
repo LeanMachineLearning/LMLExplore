@@ -63,7 +63,10 @@ integration argument with the antiderivative `-φ(x) / (1 + x)`. The Chernoff bo
 
 `eventually_exp_neg_mul_sq_lt_measureReal_Ioi_gaussianReal` is adapted from
 `EValuesResearch/ForLMLExplore/Probability/Independence/IteratedLogarithm.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. `measureReal_Iic_gaussianReal_self` is adapted
+from `gaussianReal_Iic_self` in
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/Real.lean` of the same project at
+the same commit.
 
 ## References
 

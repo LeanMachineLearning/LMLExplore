@@ -235,9 +235,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
   `x ↦ Measure.pi fun i ↦ G i (x i)` gives `Measure.pi fun i ↦ (μ i).bind (G i)`.
 * `MeasureTheory.Measure.measurable_pi_update_dirac`: the product in which the factor `i` is
   replaced by the point mass at `x` depends measurably on `x`.
-* `MeasureTheory.Measure.map_update_prod_pi`: replacing the coordinate `x i` of a sample of
-  `Measure.pi μ` by `g (x i, y)`, with an independent `y` of law `ν`, replaces the factor `μ i` by
-  the law of `g` under `(μ i).prod ν`.
+* `MeasureTheory.Measure.map_update_prod_pi`: for finite measures `μ j` and `ν` and a measurable
+  map `g`, replacing the coordinate `x i` of `x` by `g (x i, y)`, for `(x, y)` of law
+  `(Measure.pi μ).prod ν`, replaces the factor `μ i` by the law of `g` under `(μ i).prod ν`.
 * `MeasureTheory.Measure.lintegral_lintegral_pi_update_dirac`: **Tonelli's theorem at one factor**:
   integrating over `x` under `ν` the integral of `f` under the product with factor `i` the point
   mass at `x` gives the integral of `f` under the product with factor `i` equal to `ν`.
@@ -649,6 +649,15 @@ lemma lintegral_pi_sum_smul [DecidableEq ι] {α κ : Type*} {mα : MeasurableSp
   rw [pi_sum_smul (fun _ k ↦ (w k : ℝ≥0∞)) (fun _ ↦ R)]
   simp only [lintegral_finsetSum_measure, lintegral_smul_measure, smul_eq_mul]
 
+/-- The product of the masses `μ j (s j)`, with the measure `μ i` replaced by `ρ`, is the mass
+`ρ (s i)` times the product of the masses `μ j (s j)` for `j ≠ i`. -/
+lemma prod_update_apply [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) (i : ι) (ρ : Measure (Ω i))
+    (s : ∀ i, Set (Ω i)) :
+    ∏ j, Function.update μ i ρ j (s j) = ρ (s i) * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
+  rw [← Finset.sdiff_singleton_eq_erase, ← Finset.prod_update_of_mem (Finset.mem_univ i)]
+  exact Finset.prod_congr rfl fun j _ ↦
+    Function.apply_update (fun j (m : Measure (Ω j)) ↦ m (s j)) μ i ρ j
+
 /-- **Terms with at most one factor `ν i` of a product of sums.** The product of the measures
 `μ i + ν i` is at least the product of the `μ i` plus, for every `i`, the product of the `μ j` in
 which the factor `μ i` is replaced by `ν i`. The measures need not be σ-finite. -/
@@ -661,12 +670,7 @@ lemma pi_add_sum_pi_update_le [DecidableEq ι] (μ ν : ∀ i, Measure (Ω i)) :
   _ ≤ ∏ i, μ i (s i) + ∑ i, ∏ j, Function.update μ i (ν i) j (s j) := by
     gcongr <;> exact pi_pi_le _ hs
   _ = ∏ i, μ i (s i) + ∑ i, ν i (s i) * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
-    congr 1
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self]
-    congr 1
-    exact Finset.prod_congr rfl fun j hj ↦ by
-      rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
+    simp_rw [prod_update_apply]
   _ ≤ ∏ i, (μ i (s i) + ν i (s i)) := Finset.prod_add_sum_mul_prod_erase_le_prod_add _ _ _
 
 /-- **Terms with at most one factor `ν i` of a product of mixtures.** The product of the measures
@@ -1070,29 +1074,30 @@ lemma lintegral_lintegral_pi_update_dirac (ν : Measure (Ω i)) [IsFiniteMeasure
     {f : (∀ i, Ω i) → ℝ≥0∞} (hf : Measurable f) :
     ∫⁻ x, ∫⁻ y, f y ∂Measure.pi (Function.update μ i (dirac x)) ∂ν =
       ∫⁻ y, f y ∂Measure.pi (Function.update μ i ν) := by
-  -- the masses of the boxes under a product with the factor `i` replaced
-  have h_box (ρ : Measure (Ω i)) [IsFiniteMeasure ρ] (s : ∀ i, Set (Ω i)) :
-      ∏ j, Function.update μ i ρ j (s j) = ρ (s i) * ∏ j ∈ Finset.univ \ {i}, μ j (s j) := by
-    rw [← Finset.prod_update_of_mem (Finset.mem_univ i)]
-    exact Finset.prod_congr rfl fun j _ ↦
-      Function.apply_update (fun j (m : Measure (Ω j)) ↦ m (s j)) μ i ρ j
   have hm := measurable_pi_update_dirac μ i
   rw [← lintegral_bind hm.aemeasurable hf.aemeasurable]
   congr 1
   refine (Measure.pi_eq fun s hs ↦ ?_).symm
-  simp_rw [bind_apply (.univ_pi hs) hm.aemeasurable, Measure.pi_pi, h_box, dirac_apply' _ (hs i)]
+  simp_rw [bind_apply (.univ_pi hs) hm.aemeasurable, Measure.pi_pi, prod_update_apply,
+    dirac_apply' _ (hs i)]
   rw [lintegral_mul_const _ (measurable_one.indicator (hs i)), lintegral_indicator_one (hs i)]
 
-/-- **Transforming one coordinate with an independent variable.** For finite measures `μ j` and
-`ν`, replacing the coordinate `x i` of `x` by `g (x i, y)`, for `(x, y)` of law
+omit [Fintype ι] in
+/-- For a measurable map `g`, replacing the coordinate `x i` of `x` by `g (x i, y)` is measurable in
+`(x, y)`. -/
+lemma _root_.Measurable.update_prodMk {𝓩 : Type*} [MeasurableSpace 𝓩] {g : Ω i × 𝓩 → Ω i}
+    (hg : Measurable g) :
+    Measurable fun q : (∀ j, Ω j) × 𝓩 ↦ Function.update q.1 i (g (q.1 i, q.2)) :=
+  measurable_update'.comp (measurable_fst.prodMk (hg.comp (by fun_prop)))
+
+/-- **Transforming one coordinate with an independent variable.** For finite measures `μ j` and `ν`
+and a measurable map `g`, replacing the coordinate `x i` of `x` by `g (x i, y)`, for `(x, y)` of law
 `(Measure.pi μ).prod ν`, gives the product in which the factor `i` is the law of `g` under
 `(μ i).prod ν`. -/
 lemma map_update_prod_pi {𝓩 : Type*} [MeasurableSpace 𝓩] (ν : Measure 𝓩) [IsFiniteMeasure ν]
     {g : Ω i × 𝓩 → Ω i} (hg : Measurable g) :
     ((Measure.pi μ).prod ν).map (fun q ↦ Function.update q.1 i (g (q.1 i, q.2))) =
       Measure.pi (Function.update μ i (((μ i).prod ν).map g)) := by
-  have hm : Measurable fun q : (∀ j, Ω j) × 𝓩 ↦ Function.update q.1 i (g (q.1 i, q.2)) :=
-    measurable_update'.comp (measurable_fst.prodMk (hg.comp (by fun_prop)))
   refine (Measure.pi_eq fun s hs ↦ ?_).symm
   have h_pre (y : 𝓩) : (fun x ↦ (x, y)) ⁻¹' ((fun q : (∀ j, Ω j) × 𝓩 ↦
       Function.update q.1 i (g (q.1 i, q.2))) ⁻¹' Set.univ.pi s) =
@@ -1101,24 +1106,14 @@ lemma map_update_prod_pi {𝓩 : Type*} [MeasurableSpace 𝓩] (ν : Measure �
     simp only [Set.mem_preimage, Set.mem_univ_pi]
     refine forall_congr' fun j ↦ ?_
     rcases eq_or_ne j i with rfl | hj <;> simp [*]
-  -- the masses of the boxes, with the factor `i` apart
-  have h_box (ρ : Measure (Ω i)) (A : Set (Ω i)) :
-      ∏ j, Function.update μ i ρ j (Function.update s i A j) =
-        ρ A * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
-    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self, Function.update_self]
-    congr 1
-    refine Finset.prod_congr rfl fun j hj ↦ ?_
-    rw [Function.update_of_ne (Finset.ne_of_mem_erase hj),
-      Function.update_of_ne (Finset.ne_of_mem_erase hj)]
-  have h1 (A : Set (Ω i)) : ∏ j, μ j (Function.update s i A j) =
+  have h_box (A : Set (Ω i)) : ∏ j, μ j (Function.update s i A j) =
       μ i A * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
-    simpa using h_box (μ i) A
-  have h2 (ρ : Measure (Ω i)) : ∏ j, Function.update μ i ρ j (s j) =
-      ρ (s i) * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
-    simpa using h_box ρ (s i)
-  rw [map_apply hm (.univ_pi hs), prod_apply_symm (hm (.univ_pi hs)), h2, map_apply hg (hs i),
-    prod_apply_symm (hg (hs i))]
-  simp_rw [h_pre, Measure.pi_pi, h1]
+    rw [← Finset.sdiff_singleton_eq_erase, ← Finset.prod_update_of_mem (Finset.mem_univ i)]
+    exact Finset.prod_congr rfl fun j _ ↦ Function.apply_update (fun j ↦ μ j) s i A j
+  have hm := hg.update_prodMk i
+  rw [map_apply hm (.univ_pi hs), prod_apply_symm (hm (.univ_pi hs)), prod_update_apply,
+    map_apply hg (hs i), prod_apply_symm (hg (hs i))]
+  simp_rw [h_pre, Measure.pi_pi, h_box]
   exact lintegral_mul_const _ (measurable_measure_prodMk_right (hg (hs i)))
 
 end Update
