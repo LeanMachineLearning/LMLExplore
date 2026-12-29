@@ -12,6 +12,7 @@ public import Mathlib.Probability.Moments.Variance
 public import Mathlib.Probability.Process.Stopping
 import LMLExplore.MeasureTheory.Function.L2Space.Basic
 import LMLExplore.MeasureTheory.Integral.RandomSum
+import LMLExplore.Probability.Martingale.L2Convergence
 import LMLExplore.Probability.Martingale.StoppedSum
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.SequentialLearning.Bandit.Feedback
@@ -49,6 +50,10 @@ arms. These moments control the noise of a run in the second-order analysis of i
   `Learning.IsAlgEnvSeq.integral_sq_sum_range_stoppingTime_eq_sum_bandit`: for finitely many arms,
   square integrable functions `f a` and `E[τ] < ∞`, the second moment as a real number, which is
   `∑ a, E[N_a(τ)] Var(f a)` for real functions `f a`.
+* `Learning.IsAlgEnvSeq.measure_exists_le_enorm_sum_range_le_bandit`: *Kolmogorov's maximal
+  inequality* for the noise. If the second moments of the functions `f a` are at most `v`, the
+  probability that the norm of the noise is at least `x` after some number `m ≤ n` of rounds is at
+  most `n v / x ^ 2`. The number `m` can be the time at which any stopping rule stops.
 
 ## Implementation notes
 
@@ -58,9 +63,14 @@ arms and `E[τ] < ∞`, a common bound on the second moments of the functions `f
 expected sum of the second moments to be finite: this is
 `MeasureTheory.lintegral_sum_range_toNat_le_mul`.
 
+For a run in the bandit with seeds, the maximal inequality applies to the run without seeds given by
+`Learning.IsAlgEnvSeq.exists_bandit_of_seededBandit`.
+
 Adapted from `EValuesResearch/ForLMLExplore/SequentialLearning/BanditCentralLimit.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the functions are real, the stopping time
-is bounded and the second moment is bounded from above.
+is bounded and the second moment is bounded from above. The maximal inequality strengthens a bound
+in `EValuesResearch/ForLMLExplore/SequentialLearning/Environments/SeededBandit/Step.lean` of the
+same repository, for the noise at the time at which a stopping rule stops.
 
 ## References
 
@@ -251,6 +261,30 @@ theorem IsAlgEnvSeq.integral_norm_sq_sum_range_stoppingTime_eq_sum_bandit [Finty
     ← (hf2 a).aestronglyMeasurable.integral_norm_sq_eq_toReal_lintegral_enorm_sq,
     ← integral_toReal (hNm a).aemeasurable (by simp)]
   simp
+
+/-- **Kolmogorov's maximal inequality for the noise of a bandit run.** Along a run against the
+stochastic bandit `ν`, under a finite measure `P`, let `f`, with values in a real Hilbert space, be
+strongly measurable, with `f (a, ·)` centered under `ν a` and of second moment at most `v`, for
+every arm `a`. For `x ≠ 0`, the measure of the event that the norm of `∑ t < m, f (A t, Y t)` is at
+least `x` for some `m ≤ n` is at most `n v / x ^ 2`, times the mass of `P`. -/
+theorem IsAlgEnvSeq.measure_exists_le_enorm_sum_range_le_bandit
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (hf : StronglyMeasurable f)
+    (h0 : ∀ a, ∫ y, f (a, y) ∂(ν a) = 0) {v : ℝ≥0∞}
+    (hv : ∀ a, ∫⁻ y, ‖f (a, y)‖ₑ ^ 2 ∂(ν a) ≤ v) (n : ℕ) {x : ℝ≥0∞} (hx : x ≠ 0) :
+    P {ω | ∃ m ≤ n, x ≤ ‖∑ t ∈ range m, f (A t ω, Y t ω)‖ₑ} ≤ n * v * P Set.univ / x ^ 2 := by
+  refine (measure_exists_le_enorm_sum_range_le_of_condExp_eq_zero
+    (h.aestronglyMeasurable_comp_action_feedback_succ hf) (fun t ↦ ?_) n hx).trans ?_
+  · -- the noise of round `t` is centered given the past and the action
+    by_cases hint : Integrable (fun ω ↦ f (A t ω, Y t ω)) P
+    · exact (h.condExp_comp_action_feedback_bandit t hf hint).trans
+        (.of_forall fun ω ↦ by simp [h0])
+    · exact .of_eq (condExp_of_not_integrable hint)
+  · gcongr
+    -- its second moment is at most `v`, times the mass of `P`
+    have h1 (t : ℕ) : ∫⁻ ω, ‖f (A t ω, Y t ω)‖ₑ ^ 2 ∂P ≤ v * P Set.univ := by
+      rw [h.lintegral_comp_action_feedback_bandit t (hf.eNorm.pow_const 2), ← lintegral_const]
+      exact lintegral_mono fun ω ↦ hv (A t ω)
+    exact (sum_le_card_nsmul _ _ _ fun t _ ↦ h1 t).trans_eq (by simp [mul_assoc])
 
 end Hilbert
 

@@ -211,14 +211,6 @@ private lemma exists_integral_eq_one_and_eq_prod_div [IsProbabilityMeasure P]
     rw [hN]
     exact_mod_cast mem_range.1 hk
 
-/-- For a stopping time `τ` and measurable `u k`, the product `∏ k < τ, u k` is measurable. -/
-private lemma measurable_prod_range_toNat {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ)
-    {u : ℕ → Ω → ℂ} (hu : ∀ k, Measurable (u k)) :
-    Measurable fun ω ↦ ∏ k ∈ range (ENat.toNat (τ ω)), u k ω :=
-  measurable_apply_of_countable (u := fun n ω ↦ ∏ k ∈ range n, u k ω)
-    (fun _ ↦ Finset.measurable_fun_prod _ fun k _ ↦ hu k)
-    hτ.measurable_toNat
-
 /-- For complex numbers `S` of norm at most `1` and `M` at distance less than `δ` of `c`, the
 numbers `S` and `c * (S / M)` are at distance at most `δ / a`, if `0 < a ≤ ‖c‖ - δ`. -/
 private lemma norm_sub_mul_div_le {S M c : ℂ} {a δ : ℝ} (hS : ‖S‖ ≤ 1) (ha : 0 < a)
@@ -252,13 +244,13 @@ theorem norm_integral_prod_range_stoppingTime_sub_le [IsProbabilityMeasure P]
     rw [norm_prod]
     exact prod_le_one₀ (fun k _ ↦ norm_nonneg _) fun k _ ↦ h k
   have hSi : Integrable S P :=
-    .of_bound (measurable_prod_range_toNat hτ fun k ↦
-      ((he k).mono (ℱ.le _)).measurable).aestronglyMeasurable 1 hS1
+    .of_bound (measurable_prod_range_apply (fun k ↦ ((he k).mono (ℱ.le _)).measurable)
+      hτ.measurable_toNat).aestronglyMeasurable 1 hS1
   have hWi : Integrable W P := .of_bound hWm a⁻¹ hWa
   set B : Set Ω := {ω | δ ≤ ‖M ω - c‖}
   have hB : MeasurableSet B := measurableSet_le measurable_const
-    ((measurable_prod_range_toNat hτ fun k ↦
-      (stronglyMeasurable_condExp.mono (ℱ.le k)).measurable).sub_const c).norm
+    ((measurable_prod_range_apply (fun k ↦ (stronglyMeasurable_condExp.mono (ℱ.le k)).measurable)
+      hτ.measurable_toNat).sub_const c).norm
   -- `S - c W` is small where `M` is close to `c`, and bounded elsewhere
   have hle : ∀ᵐ ω ∂P, ‖S ω - c * W ω‖ ≤ δ / a + B.indicator (fun _ ↦ 1 + ‖c‖ / a) ω := by
     filter_upwards [hS1, hWa, hWeq] with ω h1 h2 h3

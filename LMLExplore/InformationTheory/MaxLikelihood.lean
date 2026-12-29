@@ -16,7 +16,8 @@ For a set `T` of measures on a finite type `ι` and exponents `v : ι → ℝ`, 
 is `maxRpowLikelihood T v = ⨆ P ∈ T, ∏ a, P {a} ^ v a`. For natural numbers `v a`, it is the largest
 probability, under independent draws from one law of `T`, of a word with `v a` occurrences of each
 letter `a`. `LMLExplore.iidMaxLikelihood` is the case of all the laws, where the supremum is
-attained at the empirical distribution of the word.
+attained at the empirical distribution of the word
+(`LMLExplore.maxRpowLikelihood_setOf_isProbabilityMeasure`).
 
 For measures of mass at most one, the largest likelihood is antitone in the exponents, and
 `maxRpowLikelihood T (t • v) = maxRpowLikelihood T v ^ t` for `t > 0`. So it is continuous along
