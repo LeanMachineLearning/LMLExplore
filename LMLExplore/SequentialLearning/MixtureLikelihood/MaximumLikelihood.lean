@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Mean
 public import LMLExplore.SequentialLearning.MixtureLikelihood.Basic
+import LMLExplore.Algebra.BigOperators.Group.Finset.Piecewise
 import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.KullbackLeibler
 
 /-!
@@ -133,12 +134,9 @@ theorem isExpFamilyMLE_iff_forall_sum_eq [Finite α]
         ⟪u, S b⟫ - pullCount' x.1 x.2 b * (ρ b).vecLogPartition (T b) u
       have h2 : ∑ b, g b (Function.update η a u b) ≤ ∑ b, g b (η b) := by
         simpa only [expFamilyLogLikelihood_eq_sum_arm] using h1
-      have h3 : ∑ b ∈ univ.erase a, g b (Function.update η a u b) =
-          ∑ b ∈ univ.erase a, g b (η b) :=
-        sum_congr rfl fun b hb ↦ by rw [Function.update_of_ne (ne_of_mem_erase hb)]
-      rw [← add_sum_erase _ _ (mem_univ a), ← add_sum_erase _ (fun b ↦ g b (η b)) (mem_univ a),
-        h3, add_le_add_iff_right] at h2
-      simpa only [g, real_inner_comm, Function.update_self] using h2
+      rw [sum_apply_update_of_mem (mem_univ a), ← add_sum_erase _ _ (mem_univ a),
+        add_le_add_iff_right] at h2
+      simpa only [g, real_inner_comm] using h2
     have h_zero := h_max.hasFDerivAt_eq_zero ((innerSL ℝ (S a)).hasFDerivAt.sub
       ((Measure.hasFDerivAt_vecLogPartition (hη a)).const_mul (pullCount' x.1 x.2 a : ℝ)))
     refine ext_inner_right ℝ fun u ↦ ?_

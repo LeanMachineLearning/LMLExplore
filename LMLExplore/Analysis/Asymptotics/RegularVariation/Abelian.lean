@@ -9,12 +9,15 @@ public import LMLExplore.Analysis.Asymptotics.RegularVariation.Basic
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 import LMLExplore.Analysis.Asymptotics.RegularVariation.UniformConvergence
 import LMLExplore.Analysis.Calculus.FDeriv.Measurable
+import LMLExplore.Analysis.SpecialFunctions.Gaussian.Integral
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
+import LMLExplore.Analysis.SpecialFunctions.Pow.Real
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.MeasureTheory.Integral.ExpDecay
 import LMLExplore.MeasureTheory.Integral.IntegralEqImproper
 import LMLExplore.MeasureTheory.Measure.Interval
 import LMLExplore.MeasureTheory.Measure.Real
+import Mathlib.Analysis.SpecialFunctions.Gaussian.PoissonSummation
 
 /-!
 # Abelian theorems for measures with a regularly varying mass
@@ -30,6 +33,9 @@ For `g s = exp (-s)` and `β > -1`, this is the direct (Abelian) half of Karamat
 Laplace–Stieltjes transforms [BGT87, §1.7]. At `0⁺`, the growth condition on `μ` is then replaced by
 the finiteness of the Laplace transform of `μ` at one point.
 
+For `g s = exp (a s - c s²)` with `c > 0`, and `β > 0`, an integration by parts gives the limit at
+`0⁺` as `q β ∫_0^∞ exp (a s - c s²) s ^ (β - 1) ds`.
+
 ## Main statements
 
 * `Asymptotics.IsRegularlyVarying.exists_eventually_comp_mul_div_le_atTop`,
@@ -43,6 +49,9 @@ the finiteness of the Laplace transform of `μ` at one point.
   `MeasureTheory.tendsto_setIntegral_exp_neg_mul_div_atTop`: **Karamata's theorem**, direct half:
   the Laplace transform of `μ` at `c`, divided by `R c⁻¹`, tends to `q Γ(β + 1)`, for `c → 0⁺` and
   for `c → ∞`.
+* `MeasureTheory.tendsto_setIntegral_exp_mul_sub_mul_sq_div_nhdsGT_zero`: the limit at `0⁺` of the
+  integrals of `exp (a (y / x) - c (y / x)²)`, for `c > 0`, `β > 0` and a measure such that
+  `μ (0, s]` grows at most like a power of `s`.
 
 ## Implementation notes
 
@@ -55,7 +64,8 @@ since the integrals are over `(0, ∞)`: for a measure on `[0, ∞)`, an atom at
 `g 0 * μ.real {0}` to the integral.
 
 The proofs are adapted from
-`EValuesResearch/ForLMLExplore/Analysis/Asymptotics/RegularVariation/Abelian.lean` in
+`EValuesResearch/ForLMLExplore/Analysis/Asymptotics/RegularVariation/Abelian.lean`, and for the
+Gaussian functions from `EValuesResearch/Results/MixtureMeanEstimator/LocalLimit.lean`, in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
@@ -266,12 +276,7 @@ private lemma integrableOn_neg_exp_neg_mul_max_rpow (hp : 0 ≤ p) :
   refine (h1.add h2).mono' (by fun_prop) ?_
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs
   have hs0 : 0 ≤ s ^ p := Real.rpow_nonneg (le_of_lt hs) p
-  have h3 : max 1 s ^ p ≤ 1 + s ^ p := by
-    rcases le_total s 1 with h | h
-    · rw [max_eq_left h, Real.one_rpow]
-      linarith
-    · rw [max_eq_right h]
-      linarith
+  have h3 := Real.max_one_rpow_le_one_add_rpow (le_of_lt hs) hp
   have h4 : 0 ≤ max 1 s ^ p := Real.rpow_nonneg (zero_le_one.trans (le_max_left _ _)) p
   simp only [Pi.add_apply, sub_self, Real.rpow_zero, add_sub_cancel_right, norm_mul, norm_neg,
     Real.norm_of_nonneg (Real.exp_pos _).le, Real.norm_of_nonneg h4, ← mul_add]
@@ -389,5 +394,82 @@ theorem tendsto_setIntegral_exp_neg_mul_div_atTop {c₀ : ℝ}
   refine h3.congr' ?_
   filter_upwards [hinv.eventually hR.eventually_pos] with c hc
   rw [Function.comp_apply, h2, div_mul_div_cancel₀ hc.ne']
+
+/-! ### Gaussian functions -/
+
+/-- The product of the derivative of `s ↦ exp (a s - c s²)` and of `max 1 s ^ p` is integrable. -/
+private lemma integrableOn_exp_mul_sub_mul_sq_mul_max_rpow (a : ℝ) {c : ℝ} (hc : 0 < c)
+    (hp : 0 ≤ p) : IntegrableOn (fun s : ℝ ↦
+      Real.exp (a * s - c * s ^ 2) * (a - 2 * c * s) * max 1 s ^ p) (Ioi 0) := by
+  have h1 := Real.integrable_exp_mul_sub_mul_sq_mul_abs_rpow a hc (r := 0) (by norm_num)
+  have h2 := Real.integrable_exp_mul_sub_mul_sq_mul_abs_rpow a hc (r := p + 1) (by linarith)
+  refine ((h1.add h2).const_mul (|a| + 2 * c)).integrableOn.mono' (by fun_prop) ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs
+  rw [mem_Ioi] at hs
+  have hm : 1 ≤ max 1 s := le_max_left 1 s
+  have h3 : |a - 2 * c * s| ≤ (|a| + 2 * c) * max 1 s := by
+    refine (abs_sub _ _).trans ?_
+    rw [abs_of_pos (by positivity : 0 < 2 * c * s), add_mul]
+    gcongr
+    exacts [le_mul_of_one_le_right (abs_nonneg a) hm, le_max_right 1 s]
+  have h4 := Real.max_one_rpow_le_one_add_rpow hs.le (by linarith : 0 ≤ p + 1)
+  have h5 : 0 ≤ max 1 s ^ p := Real.rpow_nonneg (by positivity) p
+  rw [norm_mul, norm_mul, Real.norm_of_nonneg (Real.exp_pos _).le, Real.norm_eq_abs,
+    Real.norm_of_nonneg h5]
+  calc Real.exp (a * s - c * s ^ 2) * |a - 2 * c * s| * max 1 s ^ p
+    _ ≤ Real.exp (a * s - c * s ^ 2) * ((|a| + 2 * c) * max 1 s) * max 1 s ^ p := by gcongr
+    _ = (|a| + 2 * c) * (Real.exp (a * s - c * s ^ 2) * max 1 s ^ (p + 1)) := by
+        rw [Real.rpow_add_one (by positivity)]
+        ring
+    _ ≤ (|a| + 2 * c) * (Real.exp (a * s - c * s ^ 2) * (1 + s ^ (p + 1))) := by gcongr
+    _ = _ := by
+        simp only [Pi.add_apply, abs_of_pos hs, Real.rpow_zero]
+        ring
+
+/-- **Abelian theorem for the Gaussian functions** `s ↦ exp (a s - c s²)`, with `c > 0`. Let `μ` be
+a measure on `ℝ` with `μ (0, s] < ∞` for every `s` and `μ (0, x] / R x → q` as `x → 0⁺`, where `R`
+is regularly varying of index `β > 0` at `0⁺`, and suppose that `μ (0, s]` grows at most like a
+power of `s` as `s → ∞`. Then `(∫_{(0, ∞)} exp (a (y / x) - c (y / x)²) dμ(y)) / R x` tends to
+`q β ∫_0^∞ exp (a s - c s²) s ^ (β - 1) ds` as `x → 0⁺`. -/
+theorem tendsto_setIntegral_exp_mul_sub_mul_sq_div_nhdsGT_zero (hμ : ∀ s, μ (Ioc 0 s) ≠ ∞)
+    (hR : Asymptotics.IsRegularlyVarying R β (𝓝[>] 0)) (hβ : 0 < β)
+    (hlim : Tendsto (fun x ↦ μ.real (Ioc 0 x) / R x) (𝓝[>] 0) (𝓝 q))
+    (hμp : (fun s ↦ μ.real (Ioc 0 s)) =O[atTop] fun s ↦ s ^ p) (a : ℝ) {c : ℝ} (hc : 0 < c) :
+    Tendsto (fun x ↦ (∫ y in Ioi 0, Real.exp (a * (y / x) - c * (y / x) ^ 2) ∂μ) / R x) (𝓝[>] 0)
+      (𝓝 (q * (β * ∫ s in Ioi 0, Real.exp (a * s - c * s ^ 2) * s ^ (β - 1)))) := by
+  have hg (s : ℝ) (_ : s ∈ Ioi (0 : ℝ)) : HasDerivAt (fun s ↦ Real.exp (a * s - c * s ^ 2))
+      (Real.exp (a * s - c * s ^ 2) * (a - 2 * c * s)) s := by
+    refine (((hasDerivAt_id s).const_mul a).sub
+      ((hasDerivAt_pow 2 s).const_mul c)).exp.congr_deriv ?_
+    simp only [id_eq, Pi.sub_apply]
+    push_cast
+    ring
+  have hg0 : Tendsto (fun s ↦ Real.exp (a * s - c * s ^ 2)) atTop (𝓝 0) := by
+    simpa [Asymptotics.isLittleO_one_iff, neg_add_eq_sub] using
+      rexp_neg_quadratic_isLittleO_rpow_atTop (neg_lt_zero.2 hc) a 0
+  -- the exponent `p` can be replaced by a larger one
+  have hp : β < max p (β + 1) := (lt_add_one β).trans_le (le_max_right _ _)
+  have hint := integrableOn_exp_mul_sub_mul_sq_mul_max_rpow a hc (hβ.trans hp).le
+  have hμp' : (fun s ↦ μ.real (Ioc 0 s)) =O[atTop] fun s ↦ s ^ max p (β + 1) := by
+    refine hμp.trans (.of_bound 1 ?_)
+    filter_upwards [eventually_ge_atTop 1] with s hs
+    have hs0 : 0 ≤ s := zero_le_one.trans hs
+    rw [one_mul, Real.norm_of_nonneg (Real.rpow_nonneg hs0 _),
+      Real.norm_of_nonneg (Real.rpow_nonneg hs0 _)]
+    exact Real.rpow_le_rpow_of_exponent_le hs (le_max_left _ _)
+  have h := tendsto_setIntegral_comp_div_div_nhdsGT_zero hμ hR hlim hp hμp' hg hg0 hint
+  -- the integral of the limit, after an integration by parts
+  have hparts := integral_Ioi_rpow_smul_neg_deriv hβ hg hg0 ?_
+  · simp only [smul_eq_mul, mul_comm (_ ^ _)] at hparts
+    rwa [hparts] at h
+  · refine Integrable.mono (integrableOn_exp_mul_sub_mul_sq_mul_max_rpow a hc hβ.le)
+      (Measurable.aestronglyMeasurable (by fun_prop)) ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs
+    have hs0 : 0 ≤ s := le_of_lt hs
+    have h1 : 0 ≤ max 1 s ^ β := Real.rpow_nonneg (zero_le_one.trans (le_max_left _ _)) β
+    rw [smul_eq_mul, mul_comm, norm_mul, norm_mul _ (max 1 s ^ β),
+      Real.norm_of_nonneg (Real.rpow_nonneg hs0 β), Real.norm_of_nonneg h1]
+    gcongr
+    exact le_max_right 1 s
 
 end MeasureTheory

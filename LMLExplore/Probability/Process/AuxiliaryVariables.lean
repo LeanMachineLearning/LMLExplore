@@ -32,6 +32,9 @@ functions of `u`, whose joint law is that of a function of one uniform variable 
 This gives a stopping time `T' : [0, 1] × Ω → WithTop ℕ` that reads `v` at the start and that has,
 for every fixed point `ω` of `Ω`, the same law as `T`.
 
+**At the start.** If nothing is known of the data at the time `0`, whether `T = 0` depends only on
+the auxiliary variables.
+
 **Given the observations.** If the data are a sequence of observations, the probability of `{T ≤ n}`
 given the observations is a function of the first `n` observations.
 
@@ -42,6 +45,9 @@ given the observations is a function of the first `n` observations.
   and with `q u` known at the start.
 * `MeasureTheory.IsStoppingTime.exists_unitInterval`: one uniform variable known at the start
   replaces the auxiliary variables of a stopping time.
+* `MeasureTheory.IsStoppingTime.exists_setOf_le_zero_eq_prod_univ`: if the data are unknown at the
+  time `0`, the event that a stopping time with auxiliary variables is `0` is an event of these
+  variables.
 * `MeasureTheory.IsStoppingTime.exists_measurable_lintegral_pi_eq_measure_le`: the probability given
   the observations that a stopping time with auxiliary variables is at most `n` is a function of the
   first `n` observations, whose mean is the probability that it is at most `n`, for every law of
@@ -108,6 +114,20 @@ theorem IsStoppingTime.exists_unitInterval {T : 𝓢 × Ω → WithTop ℕ}
     hT'.comp fun n ↦ Filtration.measurable_prod_prodMap hr measurable_id, fun ω ↦ ?_⟩
   have hident : IdentDistrib r q volume π := ⟨hr.aemeasurable, hq.aemeasurable, hrq⟩
   exact (hident.comp (hT'.measurable'.comp (measurable_prodMk_right (y := ω)))).map_eq
+
+/-- **Whether a stopping time with auxiliary variables stops at the time `0` depends only on the
+auxiliary variables**, if nothing is known of the data at the time `0`: the event `{T ≤ 0}` is
+`A ×ˢ univ`, for an event `A` of the time `0` of the filtration `𝒢` along which the auxiliary
+variables are revealed. -/
+theorem IsStoppingTime.exists_setOf_le_zero_eq_prod_univ {T : 𝓢 × Ω → WithTop ℕ}
+    (hT : IsStoppingTime (𝒢.prod ℱ) T) (hℱ : ℱ 0 = ⊥) :
+    ∃ A : Set 𝓢, MeasurableSet[𝒢 0] A ∧ {p | T p ≤ 0} = A ×ˢ univ := by
+  have h := hT.measurableSet_le_natCast 0
+  -- the σ-algebra of the time `0` is that of the first coordinate
+  rw [Filtration.prod_apply, hℱ, MeasurableSpace.prod] at h
+  rw [MeasurableSpace.comap_bot, sup_bot_eq, Nat.cast_zero] at h
+  obtain ⟨A, hA, hAT⟩ := h
+  exact ⟨A, hA, hAT.symm.trans prod_univ.symm⟩
 
 /-- **Given the observations, a stopping time with auxiliary variables is at most `n` with a
 probability that is a function of the first `n` observations.** Let `τ` be a stopping time of

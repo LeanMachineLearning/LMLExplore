@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.ConditionalProbability
 public import LMLExplore.Probability.Martingale.CondEVariable
 public import LMLExplore.Probability.Moments.SubGaussian.Conditional
+public import LMLExplore.Probability.Process.BernsteinIncrements
 public import LMLExplore.SequentialLearning.Algorithm
 public import Mathlib.MeasureTheory.Function.ConditionalLExpectation
 import LMLExplore.Probability.HasCondDistrib
@@ -51,13 +52,16 @@ pseudo-regret.
 **Maximal inequalities after a given round, on an event of the past.** Let `f a` be a function of
 the feedback of the arm `a`, and `F` an event known when the action of round `u` is chosen. Along a
 run of any algorithm, the sums `∑ k < n, f (A (u + k)) (Y (u + k))` over the rounds that follow `u`
-satisfy two maximal inequalities on `F`: one at all times if `exp (f a)` has mean at most `1` under
-`ν a` for every arm `a`, and one up to a number `N` of rounds if every `f a` is sub-Gaussian under
-`ν a`. The bounds are proportional to `P(F)`. As `F` is arbitrary, they bound the conditional
-probability given the past, and they can be summed over the values `u` of a stopping time. This
-controls the noise of a run between two times in the second-order analysis of identification
-[EVR26, Note 67]. The weighted noise `w (A k) (Y k - m (A k))` of real feedbacks with means `m a` is
-the case `f a y = w a * (y - m a)`.
+satisfy three maximal inequalities on `F`: one at all times if `exp (f a)` has mean at most `1`
+under `ν a` for every arm `a`, one up to a number `N` of rounds if every `f a` is sub-Gaussian under
+`ν a`, and one up to `N` rounds, for the absolute values of the sums, if every `f a` is
+sub-exponential with the same parameters `(V, b)` under `ν a`. The last one is stated as Bernstein
+tails of the increments of the sums (`LMLExplore.HasBernsteinIncrements`). The bounds are
+proportional to `P(F)`. As `F` is arbitrary, they bound the conditional probability given the past,
+and they can be summed over the values `u` of a stopping time. This controls the noise of a run
+between two times in the second-order analysis of identification [EVR26, Note 67]. The weighted
+noise `w (A k) (Y k - m (A k))` of real feedbacks with means `m a` is the case
+`f a y = w a * (y - m a)`.
 
 ## Main statements
 
@@ -75,8 +79,13 @@ the case `f a y = w a * (y - m a)`.
   `∫ y, g (A n, y) ∂(ν (A n))`. On an event `F` known when the action of round `n` is chosen, only
   `𝟙_F g (A n, Y n)` has to be integrable:
   `Learning.IsAlgEnvSeq.condExp_indicator_comp_action_feedback_bandit`.
+* `Learning.IsAlgEnvSeq.condExp_comp_feedback_bandit`: for a function `F ω y` whose dependence on
+  `ω` is known when the action of round `n` is chosen, the conditional expectation of `F ω (Y n ω)`
+  given the past and the action of round `n` is `∫ y, F ω y ∂(ν (A n ω))`.
 * `Learning.IsAlgEnvSeq.condLExp_comp_action_feedback_bandit`: for `g ≥ 0`, without integrability,
   the conditional expectation of `g (A n, Y n)` is `∫⁻ y, g (A n, y) ∂(ν (A n))`.
+* `Learning.IsAlgEnvSeq.lintegral_comp_action_feedback_bandit`: for `g ≥ 0`, the expectation of
+  `g (A n, Y n)` is that of `∫⁻ y, g (A n, y) ∂(ν (A n))`.
 * `Learning.IsAlgEnvSeq.measureReal_le_abs_sum_integral_sub_le_bandit`: for `g k` with values in
   `[a k, b k]`, the Azuma–Hoeffding bound
   `P(ε ≤ |∑ k < n, (∫ y, g k (A k, y) ∂(ν (A k)) - g k (A k, Y k))|)
@@ -87,6 +96,9 @@ the case `f a y = w a * (y - m a)`.
 * `Learning.IsAlgEnvSeq.isCondEVar_comp_action_feedback_bandit`: for `g ≥ 0` with
   `∫⁻ y, g (a, y) ∂(ν a) ≤ 1` for every arm `a`, `g (A n, Y n)` is a conditional e-variable given
   the past and the action of round `n`.
+* `Learning.IsAlgEnvSeq.isCondSubPsi_comp_action_feedback_bandit`: if the moment generating function
+  of `f a` under `ν a` is at most `exp ψ` on `Λ` for every arm `a`, then `f (A n) (Y n)` is
+  conditionally sub-`ψ` on `Λ` given the past and the action of round `n`.
 * `Learning.IsAlgEnvSeq.isCondSubgaussian_comp_action_feedback_bandit`: if `f a` is `c`-sub-Gaussian
   under `ν a` for every arm `a`, then `f (A n) (Y n)` is conditionally `c`-sub-Gaussian given the
   past and the action of round `n`.
@@ -96,17 +108,24 @@ the case `f a y = w a * (y - m a)`.
 * `Learning.IsAlgEnvSeq.measure_inter_exists_le_sum_le_of_hasSubgaussianMGF_bandit`: if `f a` is
   `c`-sub-Gaussian under `ν a` for every arm `a`, for the same events `F` and `ε ≥ 0`,
   `P(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, f (A (u + k)) (Y (u + k))}) ≤ exp (-ε ^ 2 / (2 N c)) P(F)`.
+* `Learning.IsAlgEnvSeq.hasBernsteinIncrements_sum_bandit`: if `f a` is sub-exponential with the
+  parameters `(V, b)` under `ν a` for every arm `a`, then the increments of the sums
+  `∑ k < n, f (A k) (Y k)` have Bernstein tails given the past, with the constants `2` and
+  `1 / (2 max V b)`.
 
 ## Implementation notes
 
-The maximal inequalities are adapted from
+The first two maximal inequalities are adapted from
 `EValuesResearch/ForLMLExplore/SequentialLearning/BanditNoise.lean` and
 `EValuesResearch/ForLMLExplore/SequentialLearning/BanditMaximal.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the sub-Gaussian one is stated for
-weighted real feedbacks. They are special cases of inequalities for any filtration,
-`LMLExplore.measure_inter_exists_le_sum_le_of_isCondEVar` and
-`LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubgaussian`, which also apply to functions that
-depend on the past.
+weighted real feedbacks. The sub-exponential one is adapted from
+`EValuesResearch/Results/SecondOrderIdentification/ExpFamilyNoise.lean` in the same repository, at
+the same commit, where it is stated for the statistics of the arms. The three are special cases of
+results for any filtration, `LMLExplore.measure_inter_exists_le_sum_le_of_isCondEVar`,
+`LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubgaussian` and
+`LMLExplore.hasBernsteinIncrements_of_isCondSubPsi`, which also apply to functions that depend on
+the past.
 
 ## References
 
@@ -268,6 +287,24 @@ lemma IsAlgEnvSeq.hasCondLaw_feedback_bandit [IsFiniteMeasure P]
     HasCondLaw (Y n) (fun ω ↦ ν (A n ω)) (h.filtrationAction n) P := by
   simpa only [Environment.feedbackKernel_bandit] using h.hasCondLaw_feedback n
 
+/-- **Conditional mean of a function of the past, of the action and of the feedback.** Along a run
+against the stochastic bandit `Environment.bandit ν`, under a finite measure, let `F ω y`, with
+values in a Banach space, be a function of the past and the action of round `n` and of a feedback
+`y`, jointly strongly measurable, such that `F ω (Y n ω)` is integrable. Then its conditional
+expectation given the past and the action of round `n` is `∫ y, F ω y ∂(ν (A n ω))`. -/
+theorem IsAlgEnvSeq.condExp_comp_feedback_bandit [IsFiniteMeasure P]
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {n : ℕ} {F : Ω → 𝓨 → E}
+    (hF : StronglyMeasurable[(h.filtrationAction n).prod m𝓨] (Function.uncurry F))
+    (hint : Integrable (fun ω ↦ F ω (Y n ω)) P) :
+    P[fun ω ↦ F ω (Y n ω) | h.filtrationAction n] =ᵐ[P] fun ω ↦ ∫ y, F ω y ∂(ν (A n ω)) := by
+  have hle := h.filtrationAction.le n
+  have hcd : HasCondDistrib (m𝓧 := h.filtrationAction n) (Y n) id
+      (ν.comap (A n) (h.adapted_action_filtrationAction n)) P :=
+    (hasCondDistrib_id_iff_hasCondLaw hle (h.measurable_feedback n).aemeasurable).2
+      (h.hasCondLaw_feedback_bandit n)
+  simpa only [Kernel.comap_apply] using hcd.condExp_id_comp_ae_eq_integral hle hF hint
+
 /-- **Conditional mean of a function of the action and the feedback, on an event of the past.**
 Along a run against the stochastic bandit `Environment.bandit ν`, under a finite measure, let `F` be
 an event known when the action of round `n` is chosen, and let `g`, with values in a Banach space,
@@ -281,23 +318,12 @@ theorem IsAlgEnvSeq.condExp_indicator_comp_action_feedback_bandit [IsFiniteMeasu
     (hint : Integrable (F.indicator fun ω ↦ g (A n ω, Y n ω)) P) :
     P[F.indicator fun ω ↦ g (A n ω, Y n ω) | h.filtrationAction n] =ᵐ[P]
       F.indicator fun ω ↦ ∫ y, g (A n ω, y) ∂(ν (A n ω)) := by
-  have hX : Measurable fun ω ↦ ((history O A Y n ω, O n ω), A n ω) :=
-    ((h.measurable_history n).prodMk (h.measurable_obs n)).prodMk (h.measurable_action n)
-  -- the feedback has conditional law `ν (A n)` given the past and the action
-  have hcd := h.hasCondDistrib_feedback n
-  rw [feedback_bandit] at hcd
-  rw [h.filtrationAction_eq_comap] at hF ⊢
-  obtain ⟨B, hB, rfl⟩ := hF
-  -- `𝟙_F g (A n, Y n)` is a function of the past, the action and the feedback
-  set G : ((Hist Unit 𝓐 𝓨 n × Unit) × 𝓐) × 𝓨 → E :=
-    (Prod.fst ⁻¹' B).indicator fun z ↦ g (z.1.2, z.2) with hG
-  have hGm : StronglyMeasurable G :=
-    (hg.comp_measurable (measurable_fst.snd.prodMk measurable_snd)).indicator (measurable_fst hB)
-  filter_upwards [hcd.condExp_prod_ae_eq_integral hX
-    ((hcd.integrable_comp_prodMk_iff hGm.aestronglyMeasurable).1 hint)] with ω hω
-  refine hω.trans ?_
-  by_cases hωB : ((history O A Y n ω, O n ω), A n ω) ∈ B <;>
-    simp [hG, Set.indicator, hωB, Kernel.prodMkLeft_apply]
+  have hm : StronglyMeasurable[(h.filtrationAction n).prod m𝓨]
+      (Function.uncurry fun ω y ↦ F.indicator (fun ω ↦ g (A n ω, y)) ω) :=
+    (hg.comp_measurable (((h.adapted_action_filtrationAction n).comp measurable_fst).prodMk
+      measurable_snd)).indicator (measurable_fst hF)
+  refine (h.condExp_comp_feedback_bandit hm hint).trans (ae_of_all _ fun ω ↦ ?_)
+  by_cases hω : ω ∈ F <;> simp [hω]
 
 /-- **Conditional mean of a function of the action and the feedback.** Along a run against the
 stochastic bandit `Environment.bandit ν`, under a finite measure, let `g`, with values in a Banach
@@ -328,6 +354,18 @@ theorem IsAlgEnvSeq.condLExp_comp_action_feedback_bandit [IsFiniteMeasure P]
     ((hg.lintegral_kernel_prod_right' (κ := ν)).comp hA) fun s hs ↦ ?_).symm
   exact ((h.hasCondLaw_feedback_bandit n).setLIntegral_comp (g := fun ω y ↦ g (A n ω, y))
     (h.filtrationAction.le n) (hg.comp ((hA.comp measurable_fst).prodMk measurable_snd)) hs).symm
+
+/-- **Mean of a nonnegative function of the action and the feedback.** Along a run against the
+stochastic bandit `Environment.bandit ν`, under an s-finite measure, let `g`, with values in
+`[0, ∞]`, be measurable. The expectation of the function `g (A n, Y n)` of the action and the
+feedback of round `n` is the expectation of `∫⁻ y, g (A n, y) ∂(ν (A n))`. -/
+theorem IsAlgEnvSeq.lintegral_comp_action_feedback_bandit [SFinite P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {g : 𝓐 × 𝓨 → ℝ≥0∞}
+    (hg : Measurable g) :
+    ∫⁻ ω, g (A n ω, Y n ω) ∂P = ∫⁻ ω, ∫⁻ y, g (A n ω, y) ∂(ν (A n ω)) ∂P := by
+  rw [(h.hasCondDistrib_feedback_bandit n).lintegral_comp hg.aemeasurable,
+    Measure.lintegral_compProd hg, lintegral_map (hg.lintegral_kernel_prod_right' (κ := ν))
+      (h.measurable_action n)]
 
 /-! ### Concentration around the conditional means -/
 
@@ -415,6 +453,20 @@ theorem IsAlgEnvSeq.isCondEVar_comp_action_feedback_bandit [IsFiniteMeasure P]
     (hg.comp (((h.adapted_action_filtrationAction n).comp measurable_fst).prodMk measurable_snd))
     (ae_of_all _ fun ω ↦ hg1 (A n ω))
 
+/-- **Functions of the action and the feedback of a bandit run are conditionally sub-`ψ`.** Along a
+run against the stochastic bandit `Environment.bandit ν`, let `f` be a measurable function of the
+action and the feedback such that the moment generating function of `f a` under `ν a` is at most
+`exp ψ` on `Λ`, for every arm `a`. Then `f (A n) (Y n)` is conditionally sub-`ψ` on `Λ` given the
+past and the action of round `n`. -/
+theorem IsAlgEnvSeq.isCondSubPsi_comp_action_feedback_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {f : 𝓐 → 𝓨 → ℝ}
+    (hf : Measurable (Function.uncurry f)) {ψ : ℝ → ℝ} {Λ : Set ℝ}
+    (hfψ : ∀ a, HasMGFBound (f a) ψ Λ (ν a)) :
+    IsCondSubPsi (h.filtrationAction n) (fun ω ↦ f (A n ω) (Y n ω)) ψ Λ P :=
+  isCondSubPsi_iff.2 fun t ht ↦ h.isCondEVar_comp_action_feedback_bandit n
+    ((hf.const_mul t).sub_const (ψ t)).exp.ennreal_ofReal fun a ↦
+      (hasMGFBound_iff_lintegral_exp_mul_sub_le_one hf.of_uncurry_left.aemeasurable).1 (hfψ a) t ht
+
 /-- **The noise of a bandit run is conditionally sub-Gaussian.** Along a run against the stochastic
 bandit `Environment.bandit ν`, let `f` be a measurable function of the action and the feedback such
 that `f a` is `c`-sub-Gaussian under `ν a` for every arm `a`. Then `f (A n) (Y n)` is conditionally
@@ -423,9 +475,8 @@ theorem IsAlgEnvSeq.isCondSubgaussian_comp_action_feedback_bandit [IsFiniteMeasu
     (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ) {f : 𝓐 → 𝓨 → ℝ}
     (hf : Measurable (Function.uncurry f)) {c : ℝ≥0} (hfc : ∀ a, HasSubgaussianMGF (f a) c (ν a)) :
     IsCondSubgaussian (h.filtrationAction n) (fun ω ↦ f (A n ω) (Y n ω)) c P :=
-  isCondSubgaussian_iff.2 fun t ↦ h.isCondEVar_comp_action_feedback_bandit n
-    ((hf.const_mul t).sub_const (c * t ^ 2 / 2)).exp.ennreal_ofReal
-    fun a ↦ (hfc a).lintegral_exp_mul_sub_le_one t
+  isCondSubPsi_iff_isCondSubgaussian.1 <| h.isCondSubPsi_comp_action_feedback_bandit n hf
+    fun a ↦ hasMGFBound_iff_hasSubgaussianMGF.2 (hfc a)
 
 /-- **Ville's inequality given the past, along a bandit run.** Along a run of any algorithm against
 the stochastic bandit `Environment.bandit ν`, let `f` be a measurable function of the action and
@@ -459,5 +510,23 @@ theorem IsAlgEnvSeq.measure_inter_exists_le_sum_le_of_hasSubgaussianMGF_bandit [
   measure_inter_exists_le_sum_le_of_isCondSubgaussian (Y := fun n ω ↦ f (A n ω) (Y n ω))
     (fun n _ ↦ hf.comp (h.measurable_action_feedback_filtrationAction_of_lt n.lt_succ_self))
     (fun n _ ↦ h.isCondSubgaussian_comp_action_feedback_bandit n hf hfc) hF hε N
+
+/-- **The increments of the sub-exponential noise of a bandit run have Bernstein tails given the
+past.** Along a run of any algorithm against the stochastic bandit `Environment.bandit ν`, let `f`
+be a measurable function of the action and the feedback such that `f a` is sub-exponential with the
+parameters `(V, b)` under `ν a` for every arm `a`. Then the increments of the process
+`n ↦ ∑ k < n, f (A k) (Y k)` have Bernstein tails given the past and the action of the current round
+(`HasBernsteinIncrements`), with the constants `2` and `1 / (2 max V b)`. -/
+theorem IsAlgEnvSeq.hasBernsteinIncrements_sum_bandit [IsFiniteMeasure P]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {f : 𝓐 → 𝓨 → ℝ}
+    (hf : Measurable (Function.uncurry f)) {V b : ℝ}
+    (hfV : ∀ a, HasSubexponentialMGF (f a) V b (ν a)) :
+    HasBernsteinIncrements h.filtrationAction (fun n ω ↦ ∑ k ∈ range n, f (A k ω) (Y k ω)) 2
+      (2 * max V b)⁻¹ P := by
+  refine hasBernsteinIncrements_of_isCondSubPsi (fun n ↦ ?_) fun n ↦ ?_ <;>
+    simp only [sum_range_succ, add_sub_cancel_left]
+  · exact hf.comp (h.measurable_action_feedback_filtrationAction_of_lt n.lt_succ_self)
+  · exact h.isCondSubPsi_comp_action_feedback_bandit n hf fun a ↦
+      hasMGFBound_iff_hasSubexponentialMGF.2 (hfV a)
 
 end Learning

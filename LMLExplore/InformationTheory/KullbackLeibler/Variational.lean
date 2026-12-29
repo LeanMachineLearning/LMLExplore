@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Mixture
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
@@ -49,7 +50,9 @@ by the contribution of these atoms: `∑_{j ∈ F} Q {j} log (Q {j} / P {j}) - l
 
 As a supremum of weakly continuous functions, the relative entropy is jointly lower semicontinuous
 for the convergence in distribution (`TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure`), and so
-are the weighted sums of relative entropies of families of probability measures.
+are the weighted sums of relative entropies of families of probability measures. The relative
+entropy from a fixed law to the mixture of a weakly continuous family of laws is a lower
+semicontinuous function of the mixing law.
 
 On an arbitrary measurable space, Statlib's `klIntegral` is in the same way a supremum of functions
 that are continuous for the setwise convergence of finite measures, since the integrals of bounded
@@ -77,6 +80,9 @@ the total variation distance, on finite measures of any masses.
   with `μ` and `ν` finite, then `klIntegral μ ν ≤ liminf klIntegral (μs i) (νs i)`.
 * `ProbabilityTheory.klIntegral_le_liminf_of_tendsto_etvDist`: the same for the convergence in total
   variation, with no hypothesis on the measures.
+* `ProbabilityTheory.lowerSemicontinuous_klIntegral_mixture`: for a weakly continuous family `p` of
+  laws, the relative entropy from a law `Q` to the mixture `∫ p y ∂π(y)` is a lower semicontinuous
+  function of the mixing law `π`.
 
 ## Implementation notes
 
@@ -92,7 +98,9 @@ The lower semicontinuity of `klIntegral` in total variation is adapted from
 `ProbabilityTheory.klIntegral_le_of_tendsto_etvDist` of
 `EValuesResearch/ForLMLExplore/EValues/KLInf/Compact.lean` (commit `6db2ef6`) of the same project,
 where the first measure is fixed; here it is deduced from the joint lower semicontinuity for setwise
-convergence.
+convergence. The lower semicontinuity `lowerSemicontinuous_klIntegral_mixture` is adapted from
+`EValuesResearch/ForLMLExplore/EValues/EffectiveSet/SmoothedNull.lean` (commit `6db2ef6`) of the
+same project.
 
 ## References
 
@@ -357,5 +365,22 @@ theorem klIntegral_le_liminf_of_tendsto_etvDist
   exact klIntegral_le_liminf_of_tendsto_measure
     (fun _ hs ↦ tendsto_measure_of_tendsto_etvDist hμ hs)
     fun _ hs ↦ tendsto_measure_of_tendsto_etvDist hν hs
+
+/-- The relative entropy from a probability measure `Q` to the mixture of a weakly continuous family
+of laws on a pseudo-metrizable space is a lower semicontinuous function of the mixing law. -/
+theorem lowerSemicontinuous_klIntegral_mixture {X Y : Type*} [TopologicalSpace X]
+    [TopologicalSpace.PseudoMetrizableSpace X] [MeasurableSpace X] [BorelSpace X]
+    [TopologicalSpace Y] [MeasurableSpace Y] [OpensMeasurableSpace Y] {p : Y → ProbabilityMeasure X}
+    {Q : Measure X} [IsProbabilityMeasure Q] (hp : Continuous p) :
+    LowerSemicontinuous fun π ↦ klIntegral Q
+      (ProbabilityMeasure.mixture p hp.measurable_probabilityMeasure_toMeasure π : Measure X) := by
+  have h (P : ProbabilityMeasure X) : klIntegral Q P = InformationTheory.klDiv Q P :=
+    klIntegral_eq_klDiv (by simp)
+  simp_rw [h]
+  exact continuous_coe_ennreal_ereal.comp_lowerSemicontinuous
+    (TauCeti.lowerSemicontinuous_klDiv_probabilityMeasure.comp
+      ((continuous_const (y := Q.toProbabilityMeasure)).prodMk
+        (ProbabilityMeasure.continuous_mixture hp)))
+    fun _ _ ↦ EReal.coe_ennreal_le_coe_ennreal_iff.2
 
 end ProbabilityTheory

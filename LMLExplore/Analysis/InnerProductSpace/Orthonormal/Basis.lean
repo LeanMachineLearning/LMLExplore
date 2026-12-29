@@ -9,7 +9,11 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.SpecialFunctions.Exp
 
 /-!
-# Exponential of the norm and of the coordinates in an orthonormal basis
+# Norm and coordinates in an orthonormal basis, and their exponentials
+
+Mathlib's `OrthonormalBasis.norm_le_card_mul_iSup_norm_inner` bounds the norm of a vector by `√n`
+times the largest norm of its `n` coordinates in an orthonormal basis. The same holds for a finite
+family of vectors, with the maximum of their norms and all their coordinates.
 
 The exponential `exp (c ‖y‖)` of a multiple of the norm of a vector of a finite-dimensional real
 inner product space is bounded by a sum of exponentials of its coordinates `⟪b i, y⟫` in an
@@ -21,6 +25,9 @@ vectors `x` control `exp (R ‖l‖)`.
 
 ## Main statements
 
+* `OrthonormalBasis.pi_norm_le_sqrt_card_mul_norm_inner`: the maximum of the norms of finitely many
+  vectors is at most `√d` times the largest norm of their coordinates, with `d` the number of
+  coordinates in total.
 * `OrthonormalBasis.exp_mul_norm_le`: for `c : ℝ`, with `n` the cardinality of the index type,
   `exp (c ‖y‖) ≤ 1 + ∑ i, (exp (c √n ⟪b i, y⟫) + exp (-(c √n ⟪b i, y⟫)))`.
 * `LMLExplore.tendsto_mul_norm_sub_atBot`: in finite dimension, if `⟪l, x⟫ - ψ l → -∞` along a
@@ -34,6 +41,24 @@ open Real
 open scoped RealInnerProductSpace
 
 namespace OrthonormalBasis
+
+/-- For a finite family `x` of vectors of inner product spaces `E a`, with `d` coordinates in total
+in the finite orthonormal bases `b a`, the maximum of the norms of the vectors `x a` is at most `√d`
+times the maximum of the norms of all the coordinates `⟪b a i, x a⟫`. -/
+lemma pi_norm_le_sqrt_card_mul_norm_inner {𝕜 α : Type*} [RCLike 𝕜] [Fintype α] {ι : α → Type*}
+    [∀ a, Fintype (ι a)] {E : α → Type*} [∀ a, NormedAddCommGroup (E a)]
+    [∀ a, InnerProductSpace 𝕜 (E a)] (b : (a : α) → OrthonormalBasis (ι a) 𝕜 (E a))
+    (x : (a : α) → E a) :
+    ‖x‖ ≤ √(∑ a, Fintype.card (ι a) : ℕ) *
+      ‖fun j : (a : α) × ι a ↦ inner 𝕜 (b j.1 j.2) (x j.1)‖ := by
+  refine (pi_norm_le_iff_of_nonneg (by positivity)).2 fun a ↦ ?_
+  refine ((b a).norm_le_card_mul_iSup_norm_inner (x a)).trans ?_
+  gcongr
+  · exact Real.iSup_nonneg fun _ ↦ norm_nonneg _
+  · exact Finset.single_le_sum (f := fun a ↦ Fintype.card (ι a)) (fun _ _ ↦ zero_le)
+      (Finset.mem_univ a)
+  · exact Real.iSup_le (fun i ↦ norm_le_pi_norm
+      (fun j : (a : α) × ι a ↦ inner 𝕜 (b j.1 j.2) (x j.1)) ⟨a, i⟩) (norm_nonneg _)
 
 variable {ι E : Type*} [Fintype ι] [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 

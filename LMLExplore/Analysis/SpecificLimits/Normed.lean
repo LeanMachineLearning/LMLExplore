@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.SpecificLimits.Normed
+import LMLExplore.Order.Filter.AtTopBot.Basic
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 import Mathlib.Analysis.Real.Sqrt
 
@@ -34,6 +35,11 @@ sequence in `ℝ≥0∞` that is multiplied by at most `r` from each multiple of
   algebra with summable geometric series, `∑ n, (-u) ^ n • a ^ (n + 1) = a * (1 + u • a)⁻¹` for
   `‖u‖ * ‖a‖ < 1`.
 * `ENNReal.tsum_coe_mul_geometric`: `∑ n, n * r ^ n = r / (1 - r) ^ 2` in `ℝ≥0∞`, for every `r`.
+* `ENNReal.tendsto_natCast_mul_pow_atTop_nhds_zero_of_lt_one`: `n * r ^ n` tends to `0` in
+  `ℝ≥0∞`, for `r < 1`.
+* `ENNReal.exists_seq_forall_lt_natCast_mul_one_sub_pow_le`: for nonzero `F i n` and `ε i` in
+  `ℝ≥0∞`, some sequence `T : ℕ → ℕ`, above any given one, satisfies
+  `t * (1 - F i (T i)) ^ t ≤ ε i` for all `i < j` and `t ≥ T j`.
 * `Antitone.tsum_le_mul_div_one_sub`: for `p` nonincreasing with values in `ℝ≥0∞` and `m ≠ 0`, if
   `p ((k + 1) * m) ≤ q * p (k * m)` for every `k`, then `∑ i, p i ≤ m * p 0 / (1 - q)`.
 
@@ -44,7 +50,9 @@ sequence in `ℝ≥0∞` that is multiplied by at most `r` from each multiple of
 `RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 `Antitone.tsum_le_mul_div_one_sub` is adapted from
 `EValuesResearch/ForLMLExplore/Topology/Algebra/InfiniteSum/ENNReal.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, and
+`ENNReal.exists_seq_forall_lt_natCast_mul_one_sub_pow_le` from
+`EValuesResearch/Results/Atlas/RareLetters/Constants.lean` in the same project at the same commit.
 -/
 
 public section
@@ -156,6 +164,29 @@ theorem tsum_coe_mul_geometric (r : ℝ≥0∞) : ∑' n : ℕ, (n : ℝ≥0∞)
       tsum_le_tsum fun n ↦ one_le_mul (by simp) (one_le_pow₀ hr)
     _ ≤ ∑' n : ℕ, (n : ℝ≥0∞) * r ^ n :=
       tsum_comp_le_tsum_of_injective (add_left_injective 1) (fun n : ℕ ↦ (n : ℝ≥0∞) * r ^ n)
+
+/-- `n * r ^ n` tends to `0` in `ℝ≥0∞` as `n` tends to infinity, for `r < 1`. This is
+`tendsto_self_mul_const_pow_of_lt_one` in `ℝ≥0∞`. -/
+theorem tendsto_natCast_mul_pow_atTop_nhds_zero_of_lt_one {r : ℝ≥0∞} (hr : r < 1) :
+    Tendsto (fun n : ℕ ↦ (n : ℝ≥0∞) * r ^ n) atTop (𝓝 0) := by
+  refine tendsto_atTop_zero_of_tsum_ne_top ?_
+  rw [tsum_coe_mul_geometric]
+  exact div_ne_top (hr.trans one_lt_top).ne (pow_ne_zero _ (tsub_pos_of_lt hr).ne')
+
+/-- Let `F i n` and `ε i` be nonzero in `ℝ≥0∞`, and let `g i` be natural numbers. There are natural
+numbers `T i ≥ g i` such that `t * (1 - F i (T i)) ^ t ≤ ε i` for all `i < j` and all `t ≥ T j`. If
+the `F i (T i)` are the masses of letters, then `(1 - F i (T i)) ^ t` is the probability that the
+letter `i` is absent from `t` independent letters. -/
+theorem exists_seq_forall_lt_natCast_mul_one_sub_pow_le {F : ℕ → ℕ → ℝ≥0∞}
+    (hF : ∀ i n, F i n ≠ 0) {ε : ℕ → ℝ≥0∞} (hε : ∀ i, ε i ≠ 0) (g : ℕ → ℕ) :
+    ∃ T : ℕ → ℕ, (∀ i, g i ≤ T i) ∧
+      ∀ i j, i < j → ∀ t ≥ T j, (t : ℝ≥0∞) * (1 - F i (T i)) ^ t ≤ ε i := by
+  refine exists_seq_forall_lt_of_forall_eventually (l := atTop)
+    (P := fun i (n m : ℕ) ↦ ∀ t ≥ m, (t : ℝ≥0∞) * (1 - F i n) ^ t ≤ ε i)
+    (fun i ↦ eventually_ge_atTop (g i)) fun i n ↦ eventually_forall_ge_atTop.2 ?_
+  have h : 1 - F i n < 1 := ENNReal.sub_lt_self (by simp) (by simp) (hF i n)
+  exact (tendsto_natCast_mul_pow_atTop_nhds_zero_of_lt_one h).eventually_le_const
+    (pos_iff_ne_zero.2 (hε i))
 
 end ENNReal
 

@@ -11,6 +11,7 @@ public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Algebra.BigOperators.Field
+import LMLExplore.Algebra.BigOperators.Group.Finset.Piecewise
 import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
@@ -200,8 +201,10 @@ with positive probability exactly when it is not a point mass; this is adapted f
   ∑ i, c i • P i`, two functions with equal integrals under the products of copies of every convex
   combination of the `P i`, finite for the first one, have equal integrals under the product of
   copies of `Q`.
-* `MeasureTheory.Measure.pi_eval_preimage_le`: for measures of mass at most `1`, the product
-  measure of the cylinder `{y | y i ∈ s}` is at most `μ i s`, for every set `s`.
+* `MeasureTheory.Measure.pi_eval_preimage`: for probability measures, the product measure of the
+  cylinder `{y | y i ∈ s}` is `μ i s`, for every set `s`;
+  `MeasureTheory.Measure.pi_eval_preimage_le`: for measures that are zero or probability measures,
+  it is at most `μ i s`.
 * `MeasureTheory.Measure.pi_setOf_forall_le`: for σ-finite measures, `{x | ∀ i, x i ≤ c i}` has
   product measure `∏ i, μ i (Iic (c i))`.
 * `MeasureTheory.Measure.pi_setOf_lt_and_forall_ne_le`: for σ-finite measures,
@@ -235,6 +238,10 @@ with positive probability exactly when it is not a point mass; this is adapted f
   `x ↦ Measure.pi fun i ↦ G i (x i)` gives `Measure.pi fun i ↦ (μ i).bind (G i)`.
 * `MeasureTheory.Measure.measurable_pi_update_dirac`: the product in which the factor `i` is
   replaced by the point mass at `x` depends measurably on `x`.
+* `MeasureTheory.Measure.map_update_prod_pi`: for σ-finite measures `μ j`, an s-finite measure `ν`
+  and a measurable map `g` whose law under `(μ i).prod ν` is σ-finite, replacing the coordinate
+  `x i` of `x` by `g (x i, y)`, for `(x, y)` of law `(Measure.pi μ).prod ν`, replaces the factor
+  `μ i` by the law of `g` under `(μ i).prod ν`.
 * `MeasureTheory.Measure.lintegral_lintegral_pi_update_dirac`: **Tonelli's theorem at one factor**:
   integrating over `x` under `ν` the integral of `f` under the product with factor `i` the point
   mass at `x` gives the integral of `f` under the product with factor `i` equal to `ν`.
@@ -269,6 +276,9 @@ measures only. The proof of `MeasureTheory.Measure.le_pi_iff` needs the definiti
 `MeasureTheory.ae_pi_map_apply_eq_zero` is adapted from `ae_pi_map_randomDyadicMap_eq_zero` in
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/RandomDyadicMap.lean` of the same project at
 the same commit, stated there for one random map of `ℝ` and the Lebesgue measure.
+`MeasureTheory.Measure.map_update_prod_pi` generalizes `Measure.map_add_single_prod_pi` in
+`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/Pi.lean` of the same project at
+the same commit, stated there for the sum with an independent variable.
 
 ## References
 
@@ -643,6 +653,13 @@ lemma lintegral_pi_sum_smul [DecidableEq ι] {α κ : Type*} {mα : MeasurableSp
   rw [pi_sum_smul (fun _ k ↦ (w k : ℝ≥0∞)) (fun _ ↦ R)]
   simp only [lintegral_finsetSum_measure, lintegral_smul_measure, smul_eq_mul]
 
+/-- The product of the masses `μ j (s j)`, with the measure `μ i` replaced by `ρ`, is the mass
+`ρ (s i)` times the product of the masses `μ j (s j)` for `j ≠ i`. -/
+lemma prod_update_apply [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) (i : ι) (ρ : Measure (Ω i))
+    (s : ∀ i, Set (Ω i)) :
+    ∏ j, Function.update μ i ρ j (s j) = ρ (s i) * ∏ j ∈ Finset.univ.erase i, μ j (s j) :=
+  Finset.prod_apply_update_of_mem (Finset.mem_univ i) (fun j (m : Measure (Ω j)) ↦ m (s j)) μ ρ
+
 /-- **Terms with at most one factor `ν i` of a product of sums.** The product of the measures
 `μ i + ν i` is at least the product of the `μ i` plus, for every `i`, the product of the `μ j` in
 which the factor `μ i` is replaced by `ν i`. The measures need not be σ-finite. -/
@@ -655,12 +672,7 @@ lemma pi_add_sum_pi_update_le [DecidableEq ι] (μ ν : ∀ i, Measure (Ω i)) :
   _ ≤ ∏ i, μ i (s i) + ∑ i, ∏ j, Function.update μ i (ν i) j (s j) := by
     gcongr <;> exact pi_pi_le _ hs
   _ = ∏ i, μ i (s i) + ∑ i, ν i (s i) * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
-    congr 1
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self]
-    congr 1
-    exact Finset.prod_congr rfl fun j hj ↦ by
-      rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
+    simp_rw [prod_update_apply]
   _ ≤ ∏ i, (μ i (s i) + ν i (s i)) := Finset.prod_add_sum_mul_prod_erase_le_prod_add _ _ _
 
 /-- **Terms with at most one factor `ν i` of a product of mixtures.** The product of the measures
@@ -817,8 +829,17 @@ lemma lintegral_pi_eq_of_add_sum_eq_sum {α κ : Type*} {mα : MeasurableSpace �
   rw [← hpoly, ← hpoly] at h0
   simpa only [zero_smul, add_zero] using h0
 
-/-- For measures of mass at most `1`, the product measure of the cylinder `eval i ⁻¹' s` of a set
-`s`, measurable or not, is at most `μ i s`. -/
+/-- For probability measures, the product measure of the cylinder `eval i ⁻¹' s` of a set `s`,
+measurable or not, is `μ i s`. -/
+@[simp]
+lemma pi_eval_preimage (μ : ∀ i, Measure (Ω i)) [∀ i, IsProbabilityMeasure (μ i)] (i : ι)
+    (s : Set (Ω i)) : Measure.pi μ (Function.eval i ⁻¹' s) = μ i s := by
+  classical
+  rw [← Set.univ_pi_update_univ, Measure.pi_pi,
+    Finset.prod_eq_single i (fun j _ hj ↦ by simp [hj]) (by simp), Function.update_self]
+
+/-- For measures that are zero or probability measures, the product measure of the cylinder
+`eval i ⁻¹' s` of a set `s`, measurable or not, is at most `μ i s`. -/
 lemma pi_eval_preimage_le {μ : ∀ i, Measure (Ω i)} [∀ i, IsZeroOrProbabilityMeasure (μ i)]
     (i : ι) (s : Set (Ω i)) :
     Measure.pi μ (Function.eval i ⁻¹' s) ≤ μ i s := by
@@ -852,10 +873,7 @@ lemma pi_setOf_lt_and_forall_ne_le [DecidableEq ι] [∀ i, Preorder (Ω i)] (μ
     rcases eq_or_ne i j with rfl | hi
     · simpa using hj
     · simpa [hi] using h i hi
-  rw [hset, Measure.pi_pi, ← Finset.mul_prod_erase _ _ (Finset.mem_univ j), Function.update_self]
-  congr 1
-  exact Finset.prod_congr rfl fun i hi ↦ by
-    rw [Function.update_of_ne (Finset.ne_of_mem_erase hi)]
+  rw [hset, Measure.pi_pi, Finset.prod_apply_update_of_mem (Finset.mem_univ j) fun i ↦ μ i]
 
 /-- **At most one coordinate in a given set.** Under a product of σ-finite measures, the set of the
 points `x` with `x i ∈ C i` for at most one `i` has mass at most
@@ -875,9 +893,7 @@ lemma pi_setOf_subsingleton_le [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) [�
       · simpa [hji] using fun hj ↦ hji (hx hj hi)
   refine (measure_mono hsub).trans ((measure_union_le _ _).trans (add_le_add (pi_pi _ _).le ?_))
   refine (measure_iUnion_fintype_le _ _).trans (Finset.sum_le_sum fun i _ ↦ ?_)
-  rw [pi_pi, ← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self]
-  gcongr with j hj
-  rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
+  rw [pi_pi, Finset.prod_apply_update_of_mem (Finset.mem_univ i) fun j ↦ μ j]
 
 /-- **Bounding a product measure by its lines.** Under a product of probability measures, a
 measurable set `E` whose lines `{t | update x i t ∈ E}` along one coordinate `i` all have
@@ -1064,20 +1080,40 @@ lemma lintegral_lintegral_pi_update_dirac (ν : Measure (Ω i)) [IsFiniteMeasure
     {f : (∀ i, Ω i) → ℝ≥0∞} (hf : Measurable f) :
     ∫⁻ x, ∫⁻ y, f y ∂Measure.pi (Function.update μ i (dirac x)) ∂ν =
       ∫⁻ y, f y ∂Measure.pi (Function.update μ i ν) := by
-  -- the masses of the boxes under a product with the factor `i` replaced
-  have h_box (ρ : Measure (Ω i)) [IsFiniteMeasure ρ] (s : ∀ i, Set (Ω i)) :
-      ∏ j, Function.update μ i ρ j (s j) = ρ (s i) * ∏ j ∈ Finset.univ \ {i}, μ j (s j) := by
-    rw [← Finset.prod_update_of_mem (Finset.mem_univ i)]
-    exact Finset.prod_congr rfl fun j _ ↦
-      Function.apply_update (fun j (m : Measure (Ω j)) ↦ m (s j)) μ i ρ j
   have hm := measurable_pi_update_dirac μ i
   rw [← lintegral_bind hm.aemeasurable hf.aemeasurable]
   congr 1
   refine (Measure.pi_eq fun s hs ↦ ?_).symm
-  simp_rw [bind_apply (.univ_pi hs) hm.aemeasurable, Measure.pi_pi, h_box, dirac_apply' _ (hs i)]
+  simp_rw [bind_apply (.univ_pi hs) hm.aemeasurable, Measure.pi_pi, prod_update_apply,
+    dirac_apply' _ (hs i)]
   rw [lintegral_mul_const _ (measurable_one.indicator (hs i)), lintegral_indicator_one (hs i)]
 
 end Update
+
+/-- **Transforming one coordinate with an independent variable.** For σ-finite measures
+`μ j`, an s-finite measure `ν` and a measurable map `g` whose law under `(μ i).prod ν` is σ-finite,
+replacing the coordinate `x i` of `x` by `g (x i, y)`, for `(x, y)` of law `(Measure.pi μ).prod ν`,
+gives the product in which the factor `i` is the law of `g` under `(μ i).prod ν`. -/
+lemma map_update_prod_pi [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (μ i)] (i : ι)
+    {𝓩 : Type*} [MeasurableSpace 𝓩] (ν : Measure 𝓩) [SFinite ν] {g : Ω i × 𝓩 → Ω i}
+    (hg : Measurable g) [SigmaFinite (((μ i).prod ν).map g)] :
+    ((Measure.pi μ).prod ν).map (fun q ↦ Function.update q.1 i (g (q.1 i, q.2))) =
+      Measure.pi (Function.update μ i (((μ i).prod ν).map g)) := by
+  have (j : ι) : SigmaFinite (Function.update μ i (((μ i).prod ν).map g) j) :=
+    (Function.forall_update_iff μ fun _ m ↦ SigmaFinite m).2 ⟨‹_›, fun _ _ ↦ inferInstance⟩ j
+  refine (Measure.pi_eq fun s hs ↦ ?_).symm
+  have h_pre (y : 𝓩) : (fun x ↦ (x, y)) ⁻¹' ((fun q : (∀ j, Ω j) × 𝓩 ↦
+      Function.update q.1 i (g (q.1 i, q.2))) ⁻¹' Set.univ.pi s) =
+        Set.univ.pi (Function.update s i ((fun x ↦ g (x, y)) ⁻¹' s i)) := by
+    ext x
+    simp only [Set.mem_preimage, Set.mem_univ_pi]
+    refine forall_congr' fun j ↦ ?_
+    rcases eq_or_ne j i with rfl | hj <;> simp [*]
+  have hm := hg.update_prodMk i
+  rw [map_apply hm (.univ_pi hs), prod_apply_symm (hm (.univ_pi hs)), prod_update_apply,
+    map_apply hg (hs i), prod_apply_symm (hg (hs i))]
+  simp_rw [h_pre, Measure.pi_pi, Finset.prod_apply_update_of_mem (Finset.mem_univ i) fun j ↦ μ j]
+  exact lintegral_mul_const _ (measurable_measure_prodMk_right (hg (hs i)))
 
 /-- On a space with measurable diagonal, two independent observations of a probability measure
 `μ` differ with positive probability exactly when `μ` is not a point mass. -/

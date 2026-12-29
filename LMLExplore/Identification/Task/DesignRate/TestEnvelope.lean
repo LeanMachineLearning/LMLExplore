@@ -15,7 +15,7 @@ import LMLExplore.Identification.Task.DesignRate.Basic
 At a model `θ` of an identification task, the rate `D*` of the designs of the laws of the arms at
 `θ` against the laws of the arms at the alternatives to an answer `i` is at most the value
 `D(θ, ¬i)` of the pure exploration game, and at most `1 / T*(θ)` when `i` is correct
-(`LMLExplore.Identification.IdentTask.designRate_le_answerValue`,
+(`LMLExplore.Identification.IdentTask.answerRate_le_answerValue`,
 `LMLExplore.Identification.IdentTask.designRate_le_inv_charTime`). Let `G a` be a set of
 measurable test functions of the arm `a`, integrable under the laws of the arm at the alternatives
 to `i`. At the allocation `w`, `D(θ, w, ¬i)` is `Ψ_w = ⨅ λ ∈ ¬i, ∑ a, w a KL(ν_a(θ), ν_a(λ))`

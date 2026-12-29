@@ -287,9 +287,9 @@ section Mixture
 
 variable [IsFiniteMeasure π]
 
-/-- For a finite mixing measure carried by `[-1, 1]`, the wealth of the constant bets is an
-integrable function of the bet. -/
-lemma integrable_constBetWealth (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1) (x : ℕ → ℝ) (n : ℕ) (θ : ℝ) :
+/-- For a finite mixing measure carried by a bounded interval `[a, b]`, the wealth of the constant
+bets is an integrable function of the bet. -/
+lemma integrable_constBetWealth {a b : ℝ} (hπ : ∀ᵐ l ∂π, l ∈ Icc a b) (x : ℕ → ℝ) (n : ℕ) (θ : ℝ) :
     Integrable (fun l ↦ constBetWealth x n l θ) π :=
   (show Continuous fun l ↦ constBetWealth x n l θ by fun_prop).continuousOn.integrable_of_ae_mem
     isCompact_Icc hπ

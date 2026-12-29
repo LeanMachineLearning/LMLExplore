@@ -48,6 +48,10 @@ that are close outside a small set, under combinations of measures and under Dir
   `∫⁻ r Z ≤ ∫⁻ r X`.
 * `MeasureTheory.integral_le_const`: under a probability measure, an integrable real function that
   is almost surely at most `c` has expectation at most `c`.
+* `MeasureTheory.integrable_and_integral_le_iff_lintegral_ofReal_add_le`: under a probability
+  measure, for an almost everywhere strongly measurable real function `f` with `f + c ≥ 0` almost
+  surely and `a + c ≥ 0`, `f` is integrable with expectation at most `a` if and only if
+  `∫⁻ (f + c) ≤ a + c`.
 * `MeasureTheory.ae_eq_const_of_ae_le_of_le_integral`: under a probability measure, an integrable
   real function that is almost surely at most `c` and has expectation at least `c` is almost surely
   equal to `c`.
@@ -286,6 +290,27 @@ lemma ae_eq_const_of_ae_le_of_le_integral {f : Ω → ℝ} {c : ℝ} (hf : Integ
     (h : ∀ᵐ ω ∂P, f ω ≤ c) (hc : c ≤ ∫ ω, f ω ∂P) : ∀ᵐ ω ∂P, f ω = c :=
   (integral_eq_iff_of_ae_le hf (integrable_const c) h).1 <| by
     simpa using (integral_le_const hf h).antisymm hc
+
+/-- Under a probability measure, let `f` be an almost everywhere strongly measurable real function
+with `0 ≤ f + c` almost surely, and let `0 ≤ a + c`. Then `f` is integrable with expectation at most
+`a` if and only if the lower Lebesgue integral of `f + c` is at most `a + c`. -/
+lemma integrable_and_integral_le_iff_lintegral_ofReal_add_le {f : Ω → ℝ} {a c : ℝ}
+    (hf : AEStronglyMeasurable f P) (hfc : ∀ᵐ ω ∂P, 0 ≤ f ω + c) (hac : 0 ≤ a + c) :
+    Integrable f P ∧ ∫ ω, f ω ∂P ≤ a ↔
+      ∫⁻ ω, ENNReal.ofReal (f ω + c) ∂P ≤ ENNReal.ofReal (a + c) := by
+  have h (hfi : Integrable f P) :
+      ∫⁻ ω, ENNReal.ofReal (f ω + c) ∂P = ENNReal.ofReal (∫ ω, f ω ∂P + c) := by
+    rw [← ofReal_integral_eq_lintegral_ofReal (integrable_add_const_iff.2 hfi) hfc,
+      integral_add hfi (integrable_const c)]
+    simp
+  refine ⟨fun ⟨hfi, hfa⟩ ↦ ?_, fun hle ↦ ?_⟩
+  · rw [h hfi]
+    gcongr
+  · have hfi : Integrable f P := integrable_add_const_iff.1 <|
+      (lintegral_ofReal_ne_top_iff_integrable (hf.add aestronglyMeasurable_const) hfc).1
+        (hle.trans_lt ENNReal.ofReal_lt_top).ne
+    rw [h hfi, ENNReal.ofReal_le_ofReal_iff hac] at hle
+    exact ⟨hfi, by linarith⟩
 
 section Const
 

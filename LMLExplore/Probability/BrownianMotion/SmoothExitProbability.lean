@@ -174,6 +174,18 @@ lemma smoothExitProb_mono (hK' : IsClosed K') (hK : K' ⊆ K) (hT : T ⊆ T') (m
     (integrable_normed_mul_exitProb ρ hK' T' m) (.of_forall fun y ↦ ?_)
   exact mul_le_mul_of_nonneg_left (exitProb_mono hK hT _) (ρ.nonneg_normed y)
 
+/-- The smoothed exit probability of a closed set at the times of a union is at most the sum of the
+smoothed exit probabilities. -/
+lemma smoothExitProb_union_le (hK : IsClosed K) (T T' : Set ℝ≥0) (m : ℝ) :
+    smoothExitProb ρ K (T ∪ T') m ≤ smoothExitProb ρ K T m + smoothExitProb ρ K T' m := by
+  have h1 := integrable_normed_mul_exitProb ρ hK T m
+  have h2 := integrable_normed_mul_exitProb ρ hK T' m
+  simp only [smoothExitProb_apply]
+  rw [← integral_add h1 h2]
+  refine integral_mono (integrable_normed_mul_exitProb ρ hK _ m) (h1.add h2) fun y ↦ ?_
+  simp only [← mul_add]
+  exact mul_le_mul_of_nonneg_left (exitProb_union_le K T T' _) (ρ.nonneg_normed y)
+
 /-- An upper bound of the exit probability of a closed set at the starting points near `m` is an
 upper bound of the smoothed exit probability at `m`. -/
 lemma smoothExitProb_le (hK : IsClosed K) (h : ∀ z ∈ ball m ρ.rOut, exitProb K T z ≤ a) :
@@ -187,6 +199,34 @@ lemma le_smoothExitProb (hK : IsClosed K) (h : ∀ z ∈ ball m ρ.rOut, a ≤ e
     a ≤ smoothExitProb ρ K T m :=
   le_convolution_lsmul_of_forall_le ρ.support_normed_eq.subset ρ.nonneg_normed ρ.integral_normed
     (convolutionExists_exitProb ρ hK T m) h
+
+/-- Let `K` be a closed set that contains the interval of radius `2 ρ.rOut` around `m`. The smoothed
+exit probability at `m` for the times `u ≤ s` is at most `3 s² / ρ.rOut⁴`. -/
+lemma smoothExitProb_Iic_le (hK : IsClosed K) (h : closedBall m (2 * ρ.rOut) ⊆ K) (s : ℝ≥0) :
+    smoothExitProb ρ K (Iic s) m ≤ 3 * s ^ 2 / ρ.rOut ^ 4 := by
+  refine smoothExitProb_le hK fun z hz ↦
+    exitProb_Iic_le_of_closedBall_subset ρ.rOut_pos (.trans ?_ h) s
+  exact closedBall_subset_closedBall' (by linarith [mem_ball.1 hz])
+
+/-- Let `K` be a closed set that contains the interval of radius `2 ρ.rOut` around `m`. The smoothed
+exit probability at `m` for the times `u ≤ s + r` is at most the one for the times `s + u`, `u ≤ r`,
+plus `3 s² / ρ.rOut⁴`. -/
+lemma smoothExitProb_Iic_add_le (hK : IsClosed K) (h : closedBall m (2 * ρ.rOut) ⊆ K) (s r : ℝ≥0) :
+    smoothExitProb ρ K (Iic (s + r)) m ≤
+      smoothExitProb ρ K ((s + ·) '' Iic r) m + 3 * s ^ 2 / ρ.rOut ^ 4 := by
+  have hsub : Iic (s + r) ⊆ (s + ·) '' Iic r ∪ Iic s := by
+    intro u hu
+    rcases le_total u s with hus | hus
+    · exact .inr hus
+    · exact .inl ⟨u - s, mem_Iic.2 (tsub_le_iff_left.2 (mem_Iic.1 hu)), add_tsub_cancel_of_le hus⟩
+  calc smoothExitProb ρ K (Iic (s + r)) m
+      ≤ smoothExitProb ρ K ((s + ·) '' Iic r ∪ Iic s) m :=
+        smoothExitProb_mono hK subset_rfl hsub m
+    _ ≤ smoothExitProb ρ K ((s + ·) '' Iic r) m + smoothExitProb ρ K (Iic s) m :=
+        smoothExitProb_union_le hK _ _ m
+    _ ≤ _ := by
+        gcongr
+        exact smoothExitProb_Iic_le hK h s
 
 /-! ### One step -/
 
@@ -303,11 +343,12 @@ theorem abs_condExp_smoothExitProb_add_sub_le {Ω : Type*} {mΩ : MeasurableSpac
       smoothExitProb ρ K (Iic (R q.1)) (X q.1 + q.2) :=
     (measurable_smoothExitProb_Iic hK).comp
       ((hR.comp measurable_fst).prodMk ((hX.comp measurable_fst).add measurable_snd))
-  have h3 := h.condExp_prod_ae_eq_integral (measurable_id'' hm)
-    (.of_bound hg.aestronglyMeasurable 1 (.of_forall fun q ↦ norm_smoothExitProb_le_one ρ K _ _))
-  rw [MeasurableSpace.comap_id] at h3
+  have h3 := h.condExp_id_comp_ae_eq_integral hm
+    (F := fun ω y ↦ smoothExitProb ρ K (Iic (R ω)) (X ω + y)) hg.stronglyMeasurable
+    ((h.integrable_comp_prodMk_iff hg.aestronglyMeasurable).2
+      (.of_bound hg.aestronglyMeasurable 1 (.of_forall fun q ↦ norm_smoothExitProb_le_one ρ K _ _)))
   filter_upwards [hc, h1, h2, h3, hY0, hV] with ω hc h1 h2 h3 hY0 hV
-  simp only [id] at h1 h2 h3
+  simp only [id] at h1 h2
   rw [h3]
   exact abs_integral_smoothExitProb_add_sub_le ρ hK hc (by rw [← h1, hY0, Pi.zero_apply])
     (by rw [← h2, hV]) (Iic (R ω)) (X ω)
