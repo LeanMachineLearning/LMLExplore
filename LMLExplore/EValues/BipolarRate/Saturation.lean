@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Basic
-public import LMLExplore.EValues.BipolarRate.Design.Saturation
+public import LMLExplore.EValues.BipolarRate.Design.Saturation.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Independence.Basic
@@ -48,7 +48,7 @@ geometric mean of its expectations under the products. Along geometric mixtures 
 `klIntegral Q` is affine, since the log-likelihood ratios are (`llr_withDensity_ae_eq`).
 
 The i.i.d. saturation is the design saturation `ProbabilityTheory.designSaturation` of
-`LMLExplore.EValues.BipolarRate.Design.Saturation` for one source
+`LMLExplore.EValues.BipolarRate.Design.Saturation.Basic` for one source
 (`ProbabilityTheory.mem_designSaturation_iff_of_unique`). Its properties that hold for several
 sources, such as the solidity and the case of the empty null, are deduced from the general case.
 

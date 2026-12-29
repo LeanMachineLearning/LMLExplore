@@ -93,9 +93,13 @@ does not read the auxiliary variables keeps its robust average run length and it
 * `ProbabilityTheory.robustARL_comp_snd`, `ProbabilityTheory.IsOptionallyARLValid.comp_snd`,
   `ProbabilityTheory.IsFixedHorizonARLValid.comp_snd`: the average run length and the validity of an
   alarm that does not read the auxiliary variables.
+* `ProbabilityTheory.robustARL_comp_prodMap`: the average run length only depends on the laws of
+  what the alarm reads of the auxiliary variables.
 * `ProbabilityTheory.lordenDelay_le_lintegral`, `ProbabilityTheory.lintegral_le_lordenDelay`: a
   pathwise bound on the robust Lorden delay, and the bound of the delay below by the expected alarm
   time under `Q^∞`.
+* `ProbabilityTheory.IsAlarm.one_le_lordenDelay`: for a nonempty null, the robust Lorden delay of an
+  alarm under a probability measure is at least `1`.
 * `ProbabilityTheory.lintegral_toENNReal_appendSeq_sub_le_div`: an alarm raised at the latest at the
   end of the first block of `m` post-change observations in `B` has conditional expected delay at
   most `m / Q ^ m (B)`.
@@ -327,6 +331,24 @@ theorem robustARL_comp_snd (hS₀ : ∀ π ∈ S₀, IsProbabilityMeasure π) (h
   · rintro _ ⟨π', hπ', P, hP, rfl⟩
     exact (robustARL_le hP).trans_eq (h hπ' hP).symm
 
+/-- **The average run length depends only on the law of what the time reads.** If a measurable time
+`T` reads the image `q u` of the auxiliary variables `u` by a measurable map `q`, its robust average
+run length is that for auxiliary variables of the laws of `q u`, for sets of s-finite measures. -/
+theorem robustARL_comp_prodMap {𝓢' : Type*} {m𝓢' : MeasurableSpace 𝓢'} {q : 𝓢 → 𝓢'}
+    {T : 𝓢' × Ω → WithTop ℕ} (hS₀ : ∀ π ∈ S₀, SFinite π) (hS : ∀ P ∈ S, SFinite P)
+    (hT : Measurable T) (hq : Measurable q) :
+    robustARL (T ∘ Prod.map q id) (image2 Measure.prod S₀ S) =
+      robustARL T (image2 Measure.prod (mapNull q S₀) S) := by
+  refine eq_of_forall_le_iff fun c ↦ ?_
+  simp only [le_robustARL_iff, forall_mem_image2, mem_mapNull, forall_exists_index, and_imp,
+    forall_apply_eq_imp_iff₂]
+  refine forall₂_congr fun π hπ ↦ forall₂_congr fun P hP ↦ ?_
+  have := hS₀ π hπ
+  have := hS P hP
+  have h := (hq.measurePreserving π).prod (.id P)
+  rw [← h.lintegral_comp (by fun_prop)]
+  simp only [Function.comp_apply]
+
 /-- **Auxiliary variables keep the optional-horizon validity.** An optional-horizon ARL-valid alarm
 that does not read the auxiliary variables is optional-horizon ARL-valid at the same scale for the
 horizons that may use them, for any set `S₀` of measures and a null of s-finite measures. -/
@@ -554,6 +576,14 @@ theorem lintegral_le_lordenDelay (hP₁ : P₁ ∈ S₁) :
     funext fun x ↦ by simp
   refine le_of_eq_of_le ?_ (lordenDelay_le_iff.1 le_rfl P₁ hP₁ 0)
   rw [h0, Measure.pi_of_empty, essSup_const']
+
+/-- The robust Lorden delay of an alarm under a probability measure `Q` is at least `1`, for a
+nonempty null. -/
+theorem IsAlarm.one_le_lordenDelay {𝒢 : Filtration ℕ (MeasurableSpace.pi : MeasurableSpace (ℕ → 𝓧))}
+    (hA : IsAlarm A 𝒢) (hS₁ : S₁.Nonempty) (Q : Measure 𝓧) [IsProbabilityMeasure Q] :
+    1 ≤ lordenDelay A S₁ Q := by
+  obtain ⟨P, hP⟩ := hS₁
+  exact (one_le_lintegral_toENNReal (ae_of_all _ hA.one_le)).trans (lintegral_le_lordenDelay hP)
 
 /-- For a pre-change law `P ∈ S₁` and almost every tuple `x ∼ P^{⊗k}` of pre-change observations,
 the conditional expected delay given `x` is at most the robust Lorden delay. -/

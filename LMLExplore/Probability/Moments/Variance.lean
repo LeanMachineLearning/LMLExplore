@@ -24,8 +24,11 @@ A real random variable with `|X| ≤ B` almost surely has variance at most `B ^ 
 case of Mathlib's `ProbabilityTheory.variance_le_sq_of_bounded`, and standard deviation at most
 `B`.
 
-The standard deviation `√Var[X; μ]` is a seminorm on square-integrable random variables: the
-Cauchy–Schwarz inequality `cov[X, Y] ^ 2 ≤ Var[X] Var[Y]` gives the triangle inequality
+The standard deviation `√Var[X; μ]` of a square-integrable random variable is the `L²` norm of the
+centered variable `X - E[X]`, and the `L²` norm of a centered sum of pairwise independent,
+square-integrable variables is the square root of the sum of their variances. The standard
+deviation is a seminorm on square-integrable random variables: the Cauchy–Schwarz inequality
+`cov[X, Y] ^ 2 ≤ Var[X] Var[Y]` gives the triangle inequality
 `√Var[X + Y] ≤ √Var[X] + √Var[Y]`. In particular, two random variables within `D` of each other
 almost surely have standard deviations within `D`, and, if both are bounded by `B`, variances
 within `4 B D`. This compares the variance of an unknown function, such as the optimal value of a
@@ -76,6 +79,10 @@ The form for random variables with values in `ℝ≥0∞` is adapted from a step
   `Var[X; μ] ≤ 2 Var[Y; μ] + 2 D 𝔼 |X - Y|`.
 * `ProbabilityTheory.variance_le_variance_add_mul_sum_abs_sub`: on a finite space, for `f` with
   values in `[c, d]`, `Var[f; ν] ≤ Var[f; μ] + (d - c) ^ 2 / 2 * ∑ x, |μ {x} - ν {x}|`.
+* `ProbabilityTheory.eLpNorm_two_sub_integral`: the `L²` norm of `X - E[X]` is `√Var[X; μ]`, for a
+  square integrable `X`, and `ProbabilityTheory.eLpNorm_two_sum_sub_integral`: that of a centered
+  sum of pairwise independent, square integrable variables is the square root of the sum of their
+  variances.
 
 ## References
 
@@ -131,6 +138,28 @@ theorem sqrt_variance_add_le (hX : MemLp X 2 μ) (hY : MemLp Y 2 μ) :
   rw [Real.sqrt_le_left (by positivity), variance_add hX hY, add_sq,
     Real.sq_sqrt (variance_nonneg X μ), Real.sq_sqrt (variance_nonneg Y μ)]
   linarith
+
+/-- The `L²` norm of a centered, square integrable random variable is its standard deviation. -/
+theorem eLpNorm_two_sub_integral (hX : MemLp X 2 μ) :
+    eLpNorm (fun b ↦ X b - μ[X]) 2 μ = ENNReal.ofReal √Var[X; μ] := by
+  have h : MemLp (fun b ↦ X b - μ[X]) 2 μ := hX.sub (memLp_const _)
+  rw [h.eLpNorm_eq_integral_rpow_norm two_ne_zero ENNReal.ofNat_ne_top,
+    variance_eq_integral hX.aemeasurable, Real.sqrt_eq_rpow, ENNReal.toReal_ofNat, one_div]
+  simp only [Real.rpow_ofNat, Real.norm_eq_abs, sq_abs]
+
+/-- The `L²` norm of a centered sum of pairwise independent, square integrable random variables is
+the square root of the sum of their variances. -/
+theorem eLpNorm_two_sum_sub_integral {ι : Type*} {s : Finset ι} {Y : ι → β → ℝ}
+    (hY : ∀ i ∈ s, MemLp (Y i) 2 μ)
+    (hindep : Set.Pairwise (s : Set ι) fun i j ↦ IndepFun (Y i) (Y j) μ) :
+    eLpNorm (fun b ↦ ∑ i ∈ s, (Y i b - μ[Y i])) 2 μ =
+      ENNReal.ofReal √(∑ i ∈ s, Var[Y i; μ]) := by
+  have h := eLpNorm_two_sub_integral (memLp_finsetSum' s hY)
+  rw [IndepFun.variance_sum hY hindep] at h
+  rw [← h]
+  congr with b
+  simp only [Finset.sum_apply, Finset.sum_sub_distrib]
+  rw [integral_finsetSum _ fun i hi ↦ (hY i hi).integrable one_le_two]
 
 end FiniteMeasure
 

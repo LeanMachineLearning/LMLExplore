@@ -12,6 +12,7 @@ import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.MeasureTheory.Integral.DominatedConvergence
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.Probability.ProductMeasure
+import LMLExplore.Probability.ProductMeasure.VisitAt
 import LMLExplore.Probability.StrongLaw
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
@@ -939,18 +940,12 @@ theorem measure_followTheLeader_bankrupt_pos (Q : Measure ℝ≥0) [IsProbabilit
       IsMaxOn (fun c : ℝ ↦ ENNReal.ofReal (1 + c * ((ω 0 : ℝ) - 1))) (Icc 0 1) (l 1) →
       ∏ k ∈ Finset.range 2, ENNReal.ofReal (1 + l k * ((ω k : ℝ) - 1)) = 0} := by
   -- the event `{1 < ω 0, ω 1 = 0}` has positive probability
-  set t : ℕ → Set ℝ≥0 := fun i ↦ if i = 0 then Ioi 1 else {0} with ht
-  have hpos :
-      0 < Measure.infinitePi (fun _ : ℕ ↦ Q) (Set.pi ((({0, 1} : Finset ℕ)) : Set ℕ) t) := by
-    rw [Measure.infinitePi_pi (μ := fun _ : ℕ ↦ Q) (fun i _ ↦ by
-      simp only [ht]
-      split_ifs
-      exacts [measurableSet_Ioi, measurableSet_singleton 0]), Finset.prod_pair zero_ne_one]
-    simp only [ht, ↓reduceIte, one_ne_zero]
-    exact ENNReal.mul_pos hQ1 hQ0
+  have hpos : 0 < Measure.infinitePi (fun _ : ℕ ↦ Q) (visitAt (Ioi 1) {0} 0 2) := by
+    rw [infinitePi_visitAt Q measurableSet_Ioi (measurableSet_singleton 0) zero_lt_two]
+    exact ENNReal.mul_pos hQ1 (pow_ne_zero _ hQ0)
   refine hpos.trans_le (measure_mono fun ω hω l hl hmax ↦ ?_)
-  have h0 : (1 : ℝ) < ω 0 := by exact_mod_cast (show 1 < ω 0 by simpa [t] using hω 0 (by simp))
-  have h1 : ω 1 = 0 := by simpa [t] using hω 1 (by simp)
+  have h0 : (1 : ℝ) < ω 0 := by exact_mod_cast mem_Ioi.1 (mem_visitAt.1 hω).1
+  have h1 : ω 1 = 0 := mem_singleton_iff.1 ((mem_visitAt.1 hω).2 1 one_lt_two one_ne_zero)
   -- on that event, the first factor is maximized by the fraction `1` only
   have hb : l 1 = 1 := by
     refine le_antisymm hl ?_

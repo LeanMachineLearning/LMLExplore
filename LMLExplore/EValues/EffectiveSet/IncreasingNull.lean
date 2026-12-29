@@ -20,7 +20,11 @@ of a capacity along increasing sets, for the opposite of the largest e-power.
 
 ## Main statements
 
-* `ProbabilityTheory.maxEPower_iUnion_eq_iInf`: continuity along increasing nulls.
+* `ProbabilityTheory.maxEPower_iUnion_eq_iInf`: continuity along increasing nulls, and
+  `ProbabilityTheory.maxEPower_iUnion_eq_iInf_of_forall_smul_le`: the case of nulls whose measures
+  are all at least `c • Q`.
+* `ProbabilityTheory.maxEPower_image_iUnion_eq_iInf`: continuity along increasing sets of
+  parameters, for a family of measures that are all at least `c • Q`.
 
 ## Implementation notes
 
@@ -90,5 +94,29 @@ theorem maxEPower_iUnion_eq_iInf {S : ℕ → Set (Measure Ω)} (hS : Monotone S
   exact (le_eintegral_log_liminf_of_mem_convexHull (fun n ↦ (hE n).measurable)
     (ENNReal.inv_ne_top.2 hc) hEc (fun n ↦ (hEa n).le) hF_mem hF_tendsto).trans
     (hG_evar.eintegral_log_le_maxEPower Q)
+
+/-- **The largest e-power is continuous along increasing nulls whose measures are all at least
+`c • Q`** for some `c > 0`. The nulls can be empty. -/
+theorem maxEPower_iUnion_eq_iInf_of_forall_smul_le {S : ℕ → Set (Measure Ω)} (hS : Monotone S)
+    {Q : Measure Ω} [IsFiniteMeasure Q] {c : ℝ≥0∞} (hc : c ≠ 0)
+    (hcQ : ∀ n, ∀ P ∈ S n, c • Q ≤ P) : maxEPower Q (⋃ n, S n) = ⨅ n, maxEPower Q (S n) := by
+  by_cases h : ∃ n, (S n).Nonempty
+  · obtain ⟨n₀, P, hP⟩ := h
+    have h1 : ⋃ n, S n = ⋃ n, S (n + n₀) := (hS.iSup_nat_add n₀).symm
+    have hanti : Antitone fun n ↦ maxEPower Q (S n) := fun _ _ h ↦ maxEPower_anti (hS h)
+    rw [h1, ← hanti.iInf_nat_add n₀]
+    refine maxEPower_iUnion_eq_iInf (fun _ _ h ↦ hS (by lia)) hc ?_
+    exact mem_effectiveSet_of_le (subset_effectiveSet (by simpa using hP)) (hcQ n₀ P hP)
+  · push Not at h
+    simp [h]
+
+/-- **The largest e-power is continuous along increasing sets of parameters**, for a family of
+measures `P y` that are all at least `c • Q` for some `c > 0`. The sets can be empty. -/
+theorem maxEPower_image_iUnion_eq_iInf {Y : Type*} {P : Y → Measure Ω} {Q : Measure Ω}
+    [IsFiniteMeasure Q] {c : ℝ≥0∞} (hc : c ≠ 0) (hcQ : ∀ y, c • Q ≤ P y) {A : ℕ → Set Y}
+    (hA : Monotone A) : maxEPower Q (P '' ⋃ n, A n) = ⨅ n, maxEPower Q (P '' A n) := by
+  rw [image_iUnion]
+  exact maxEPower_iUnion_eq_iInf_of_forall_smul_le (fun _ _ h ↦ image_mono (hA h)) hc
+    fun _ ↦ forall_mem_image.2 fun y _ ↦ hcQ y
 
 end ProbabilityTheory

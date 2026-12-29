@@ -29,6 +29,8 @@ the inverses of `x - a` and of `x` are equivalent as `x → ∞`.
 * `LMLExplore.tendsto_sqrt_sq_div_atTop`: `Nat.sqrt k ^ 2 / k → 1`.
 * `LMLExplore.tendsto_inv_sub_div_inv_atTop`: `(x - a)⁻¹ / x⁻¹ → 1` as `x → ∞`, in a linearly
   ordered field with the order topology.
+* `ENNReal.tendsto_natCast_div_natCast_add_atTop`: `n / (n + m) → 1` in `ℝ≥0∞`, for a natural
+  number `m`.
 * `ENNReal.tsum_geometric_two_add_one`: the weights `2⁻¹ ^ (n + 1)` sum to `1` in `ℝ≥0∞`, so
   they weight a countable mixture, for instance of e-variables.
 * `ENNReal.tsum_indicator_Ici_one_sub_mul_pow`: the tail `∑_{t ≥ s} (1 - r) r ^ t` of the
@@ -116,6 +118,17 @@ theorem tendsto_inv_sub_div_inv_atTop {𝕜 : Type*} [Field 𝕜] [LinearOrder �
 end LMLExplore
 
 namespace ENNReal
+
+/-- For a natural number `m`, `n / (n + m) → 1` in `ℝ≥0∞` as `n → ∞`. -/
+theorem tendsto_natCast_div_natCast_add_atTop (m : ℕ) :
+    Tendsto (fun n : ℕ ↦ (n : ℝ≥0∞) / (n + m : ℕ)) atTop (𝓝 1) := by
+  rw [← tendsto_add_atTop_iff_nat 1]
+  have h := ENNReal.tendsto_ofReal
+    ((tendsto_natCast_div_add_atTop (m : ℝ)).comp (tendsto_add_atTop_nat 1))
+  rw [ENNReal.ofReal_one] at h
+  refine h.congr fun n ↦ ?_
+  rw [Function.comp_apply, ENNReal.ofReal_div_of_pos (by positivity)]
+  norm_cast
 
 /-- The geometric weights `2⁻¹ ^ (n + 1)` sum to `1` in `ℝ≥0∞`. -/
 theorem tsum_geometric_two_add_one : ∑' n : ℕ, (2⁻¹ : ℝ≥0∞) ^ (n + 1) = 1 := by

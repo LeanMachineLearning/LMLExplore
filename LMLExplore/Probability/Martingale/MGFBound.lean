@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.Probability.Moments.MGF.Conditional
+public import LMLExplore.Probability.Process.BernsteinIncrements
 import LMLExplore.Probability.Martingale.ExactVille
 
 /-!
@@ -52,7 +53,11 @@ time-uniform Chernoff bounds of the observations of one arm along a run of any s
 For the bets of the rounds that follow a time `u`, on an event `F` known at time `u`, the bound is
 proportional to the measure of `F`:
 `μ(F ∩ {∃ n, x ≤ ∑ k < n, Z (u + k)}) ≤ exp (-x) μ(F)`. As `F` is arbitrary, this is a bound on the
-conditional probability given the past of `u`.
+conditional probability given the past of `u`. For variables that are conditionally sub-`ψ` with
+`ψ t = V t ^ 2 / 2` on the parameters `t` with `b |t| ≤ 1`, that is conditionally sub-exponential
+with the parameters `(V, b)`, the choice of `t` gives Bernstein's maximal inequality: a process
+with such increments has increments with Bernstein tails given the past
+(`LMLExplore.HasBernsteinIncrements`).
 
 ## Main statements
 
@@ -70,6 +75,18 @@ conditional probability given the past of `u`.
 * `LMLExplore.measure_inter_exists_le_sum_le_of_isCondEVar`: on any measurable space and under any
   measure, for bets `exp (Z n)` that are conditional e-variables for `n ≥ u`, and `F` in `ℱ u`,
   `μ(F ∩ {∃ n, x ≤ ∑ k < n, Z (u + k)}) ≤ exp (-x) μ(F)`.
+* `LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubPsi_of_mem`: on any measurable space and
+  under any measure, for `X n` conditionally sub-`ψ` on `Λ` for `n ≥ u`, `F` in `ℱ u` and `t ∈ Λ`
+  with `0 ≤ t` and `0 ≤ ψ t`,
+  `μ(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, X (u + k)}) ≤ exp (-(t ε - N ψ t)) μ(F)`.
+* `LMLExplore.measure_inter_exists_le_sum_le_of_isCondSubPsi`: on any measurable space and under any
+  measure, for `X n` conditionally sub-exponential with the parameters `(V, b)` for `n ≥ u`, `F` in
+  `ℱ u` and `ε ≥ 0`,
+  `μ(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, X (u + k)}) ≤ exp (-min (ε ^ 2 / N) ε / (2 max V b)) μ(F)`.
+* `LMLExplore.hasBernsteinIncrements_of_isCondSubPsi`: a real process whose increments
+  `M (n + 1) - M n` are `ℱ (n + 1)`-measurable and conditionally sub-exponential with the parameters
+  `(V, b)` given `ℱ n` has increments with Bernstein tails given the past, with the constants `2`
+  and `1 / (2 max V b)`.
 * `LMLExplore.measure_exists_le_sum_mul_of_isCondEVar`: on any measurable space, for bets
   `exp (Z n)` that are conditional e-variables and adapted weights in `[0, 1]`,
   `P(∃ n, x ≤ ∑ k < n, w k * Z k) ≤ exp (-x)`.
@@ -78,7 +95,8 @@ conditional probability given the past of `u`.
 
 The bound after a time `u` generalizes, from the runs of a bandit to any filtration, a statement
 adapted from `EValuesResearch/ForLMLExplore/SequentialLearning/BanditMaximal.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. Bernstein's maximal inequality is adapted in the
+same way from `EValuesResearch/Results/SecondOrderIdentification/ExpFamilyNoise.lean`.
 
 ## References
 
@@ -98,7 +116,7 @@ open scoped ENNReal
 namespace LMLExplore
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω}
-  {ℱ : Filtration ℕ mΩ} {X w : ℕ → Ω → ℝ} {ψ : ℝ → ℝ} {Λ : Set ℝ} {t : ℝ}
+  {ℱ : Filtration ℕ mΩ} {X w : ℕ → Ω → ℝ} {ψ : ℝ → ℝ} {Λ : Set ℝ} {t V b : ℝ}
 
 /-- **Exponential supermartingale of weighted conditional bets.** On any measurable space, let
 `X n` be `ℱ (n + 1)`-measurable, the weights `w` adapted and `ψ (t * w n)` `ℱ n`-measurable. If,
@@ -203,6 +221,99 @@ theorem measure_inter_exists_le_sum_le_of_isCondEVar {Z : ℕ → Ω → ℝ} {u
     (by simp)
   simpa only [ge_iff_le, zero_le, true_and, ENNReal.ofReal_le_ofReal_iff (exp_pos _).le,
     exp_le_exp, one_div, ← ENNReal.ofReal_inv_of_pos (exp_pos x), ← exp_neg] using hville
+
+/-- **Maximal inequality for conditionally sub-`ψ` variables at a fixed parameter, after a time `u`,
+on an event of the past.** Under any measure `μ`, let each `X n` with `n ≥ u` be
+`ℱ (n + 1)`-measurable and conditionally sub-`ψ` on `Λ` given `ℱ n`, and let `t ∈ Λ` with `0 ≤ t`
+and `0 ≤ ψ t`. Then for every event `F` of `ℱ u`, every `ε : ℝ` and every number `N` of variables,
+`μ(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, X (u + k)}) ≤ exp (-(t ε - N ψ t)) μ(F)`. -/
+theorem measure_inter_exists_le_sum_le_of_isCondSubPsi_of_mem {u : ℕ}
+    (hX : ∀ n ≥ u, Measurable[ℱ (n + 1)] (X n)) (h : ∀ n ≥ u, IsCondSubPsi (ℱ n) (X n) ψ Λ μ)
+    (htΛ : t ∈ Λ) (ht : 0 ≤ t) (hψ : 0 ≤ ψ t) {F : Set Ω} (hF : MeasurableSet[ℱ u] F) (ε : ℝ)
+    (N : ℕ) :
+    μ (F ∩ {ω | ∃ n ≤ N, ε ≤ ∑ k ∈ range n, X (u + k) ω}) ≤
+      ENNReal.ofReal (exp (-(t * ε - N * ψ t))) * μ F := by
+  refine (measure_mono (Set.inter_subset_inter_right F ?_)).trans <|
+    measure_inter_exists_le_sum_le_of_isCondEVar
+      (fun n hn ↦ ((hX n hn).const_mul t).sub_const (ψ t))
+      (fun n hn ↦ isCondSubPsi_iff.1 (h n hn) t htΛ) hF (t * ε - N * ψ t)
+  rintro ω ⟨n, hn, hω⟩
+  refine ⟨n, ?_⟩
+  simp only [sum_sub_distrib, ← mul_sum, sum_const, card_range, nsmul_eq_mul]
+  gcongr
+
+/-- **Bernstein's maximal inequality for conditionally sub-exponential variables, after a time `u`,
+on an event of the past.** Under any measure `μ`, let each `X n` with `n ≥ u` be
+`ℱ (n + 1)`-measurable and conditionally sub-`ψ` given `ℱ n`, for `ψ t = V t ^ 2 / 2` on the
+parameters `t` with `b |t| ≤ 1`. Then for every event `F` of `ℱ u`, every `ε ≥ 0` and every number
+`N` of variables,
+`μ(F ∩ {∃ n ≤ N, ε ≤ ∑ k < n, X (u + k)}) ≤ exp (-min (ε ^ 2 / N) ε / (2 max V b)) μ(F)`. The
+constant `max V b` need not be positive: otherwise the bound is at least `μ(F)`. -/
+theorem measure_inter_exists_le_sum_le_of_isCondSubPsi {u : ℕ}
+    (hX : ∀ n ≥ u, Measurable[ℱ (n + 1)] (X n))
+    (h : ∀ n ≥ u, IsCondSubPsi (ℱ n) (X n) (fun t ↦ V * t ^ 2 / 2) {t | b * |t| ≤ 1} μ)
+    {F : Set Ω} (hF : MeasurableSet[ℱ u] F) {ε : ℝ} (hε : 0 ≤ ε) (N : ℕ) :
+    μ (F ∩ {ω | ∃ n ≤ N, ε ≤ ∑ k ∈ range n, X (u + k) ω}) ≤
+      ENNReal.ofReal (exp (-((2 * max V b)⁻¹ * min (ε ^ 2 / N) ε))) * μ F := by
+  set K := max V b with hK
+  rcases le_or_gt K 0 with hK0 | hK0
+  · -- the bound is at least `μ F`
+    refine (measure_mono Set.inter_subset_left).trans (le_mul_of_one_le_left' ?_)
+    rw [ENNReal.one_le_ofReal, one_le_exp_iff, neg_nonneg]
+    exact mul_nonpos_of_nonpos_of_nonneg (inv_nonpos.2 (by linarith)) (by positivity)
+  -- the exponential inequality at the parameter `t = min (ε / N) 1 / K`, with `V` replaced by `K`
+  set m := min (ε / N) 1
+  have hm0 : 0 ≤ m := by positivity
+  have hmN : m * N ≤ ε := by
+    rcases N.eq_zero_or_pos with rfl | hN
+    · simpa using hε
+    · exact (le_div_iff₀ (Nat.cast_pos.2 hN)).1 (min_le_left _ _)
+  have hmε : min (ε ^ 2 / N) ε = m * ε := by
+    rw [min_mul_of_nonneg _ _ hε]
+    congr 1 <;> ring
+  have ht : b * |m / K| ≤ 1 := by
+    rw [abs_of_nonneg (div_nonneg hm0 hK0.le), mul_div_assoc', div_le_one hK0]
+    exact (mul_le_mul (le_max_right V b) (min_le_right _ _) hm0 hK0.le).trans_eq (mul_one K)
+  have hsub (n : ℕ) (hn : n ≥ u) :
+      IsCondSubPsi (ℱ n) (X n) (fun t ↦ K * t ^ 2 / 2) {t | b * |t| ≤ 1} μ :=
+    (h n hn).mono subset_rfl fun t _ ↦ by gcongr; exact le_max_left V b
+  refine (measure_inter_exists_le_sum_le_of_isCondSubPsi_of_mem hX hsub (Set.mem_ofPred_eq.mpr ht)
+    (by positivity) (by positivity) hF ε N).trans ?_
+  gcongr ENNReal.ofReal (exp (-?_)) * _
+  calc (2 * K)⁻¹ * min (ε ^ 2 / N) ε
+  _ = m / K * ε - (2 * K)⁻¹ * (m * ε) := by
+    rw [hmε]
+    field_simp
+    ring
+  _ ≤ m / K * ε - (2 * K)⁻¹ * (m * (m * N)) := by gcongr
+  _ = m / K * ε - N * (K * (m / K) ^ 2 / 2) := by field_simp
+
+/-- **Conditionally sub-exponential increments have Bernstein tails given the past.** If the
+increments `M (n + 1) - M n` of a real process are `ℱ (n + 1)`-measurable and conditionally sub-`ψ`
+given `ℱ n`, for `ψ t = V t ^ 2 / 2` on the parameters `t` with `b |t| ≤ 1`, then the increments of
+`M` have Bernstein tails given the past (`HasBernsteinIncrements`), with the constants `2` and
+`1 / (2 max V b)`. For `b = 0` the increments are conditionally sub-Gaussian. -/
+theorem hasBernsteinIncrements_of_isCondSubPsi {M : ℕ → Ω → ℝ}
+    (hM : ∀ n, Measurable[ℱ (n + 1)] fun ω ↦ M (n + 1) ω - M n ω)
+    (h : ∀ n, IsCondSubPsi (ℱ n) (fun ω ↦ M (n + 1) ω - M n ω) (fun t ↦ V * t ^ 2 / 2)
+      {t | b * |t| ≤ 1} μ) :
+    HasBernsteinIncrements ℱ M 2 (2 * max V b)⁻¹ μ := by
+  refine hasBernsteinIncrements_iff.2 fun u N F hF ε hε ↦ ?_
+  have hsum (n : ℕ) (ω : Ω) :
+      ∑ k ∈ range n, (M (u + k + 1) ω - M (u + k) ω) = M (u + n) ω - M u ω :=
+    sum_range_sub (fun k ↦ M (u + k) ω) n
+  -- the maximal inequality for the increments and for their opposites
+  have h₁ := measure_inter_exists_le_sum_le_of_isCondSubPsi (fun n _ ↦ hM n) (fun n _ ↦ h n) hF hε N
+  have h₂ := measure_inter_exists_le_sum_le_of_isCondSubPsi (V := V) (b := b)
+    (fun n _ ↦ (hM n).neg) (fun n _ ↦ by simpa [Set.neg_ofPred] using (h n).neg) hF hε N
+  simp only [Pi.neg_apply, sum_neg_distrib, hsum] at h₁ h₂
+  calc μ (F ∩ {ω | ∃ n ≤ N, ε ≤ ‖M (u + n) ω - M u ω‖})
+  _ ≤ μ (F ∩ {ω | ∃ n ≤ N, ε ≤ M (u + n) ω - M u ω} ∪
+      F ∩ {ω | ∃ n ≤ N, ε ≤ -(M (u + n) ω - M u ω)}) := by
+    refine measure_mono fun ω ⟨hωF, n, hn, hω⟩ ↦ ?_
+    exact (le_abs.1 (hω.trans_eq (Real.norm_eq_abs _))).imp (⟨hωF, n, hn, ·⟩) (⟨hωF, n, hn, ·⟩)
+  _ ≤ _ := (measure_union_le _ _).trans ((add_le_add h₁ h₂).trans_eq (by
+    rw [← two_mul, ENNReal.ofReal_mul zero_le_two, ENNReal.ofReal_ofNat, mul_assoc]))
 
 /-- **Time-uniform Chernoff bound of weighted conditional bets.** Let each `Z n` be
 `ℱ (n + 1)`-measurable such that the bet `exp (Z n)` is a conditional e-variable given `ℱ n`, and

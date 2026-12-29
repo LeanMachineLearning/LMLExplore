@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.InformationTheory.MaxLikelihood
 public import LMLExplore.SequentialLearning.FiniteActions
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import LMLExplore.Analysis.SpecialFunctions.Log.NegMulLog
@@ -29,6 +30,8 @@ by `n` converges to minus the entropy of the limit.
 
 * `LMLExplore.prod_le_iidMaxLikelihood`: the likelihood of the independent draws from a
   sub-probability vector is at most `iidMaxLikelihood`.
+* `LMLExplore.maxRpowLikelihood_setOf_isProbabilityMeasure`: it is the largest likelihood
+  `LMLExplore.maxRpowLikelihood` of the set of all the laws on the alphabet.
 * `LMLExplore.measurable_iidMaxLikelihood`: the maximum likelihood of the first `n` letters is
   measurable as soon as these letters are.
 * `LMLExplore.tendsto_log_iidMaxLikelihood_div`: the exponential growth rate of the maximum
@@ -41,7 +44,7 @@ The counts are LML's `Learning.pullCount`.
 
 public section
 
-open MeasureTheory Finset Real Learning Filter Topology
+open MeasureTheory Finset Real Learning Filter Topology TauCeti.Probability
 
 namespace LMLExplore
 
@@ -70,6 +73,35 @@ lemma prod_le_iidMaxLikelihood {u : α → ℝ} (hu : ∀ a, 0 ≤ u a) (hsum : 
   have h := prod_apply_le_prod_typeCount_div_pow hu hsum fun k : Fin n ↦ ξ k ω
   simp_rw [typeCount_eq_pullCount] at h
   rwa [Fin.prod_univ_eq_prod_range (fun k ↦ u (ξ k ω))] at h
+
+/-- **The maximum likelihood of independent draws is the largest likelihood of all the laws**:
+`iidMaxLikelihood` is `maxRpowLikelihood` of the set of all the probability measures on the
+alphabet, for the counts of the first `n` letters. -/
+theorem maxRpowLikelihood_setOf_isProbabilityMeasure [MeasurableSpace α]
+    [MeasurableSingletonClass α] (n : ℕ) (ω : Ω) :
+    maxRpowLikelihood {P : Measure α | IsProbabilityMeasure P}
+      (fun a ↦ (pullCount ξ a n ω : ℝ)) = ENNReal.ofReal (iidMaxLikelihood ξ n ω) := by
+  have hprod (P : Measure α) [IsProbabilityMeasure P] :
+      ∏ a, P {a} ^ (pullCount ξ a n ω : ℝ) =
+        ENNReal.ofReal (∏ a, P.real {a} ^ pullCount ξ a n ω) := by
+    rw [ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ by positivity]
+    exact prod_congr rfl fun a _ ↦ by
+      rw [ENNReal.rpow_natCast, ENNReal.ofReal_pow measureReal_nonneg, ofReal_measureReal]
+  refine le_antisymm (maxRpowLikelihood_le_iff.2 fun P (hP : IsProbabilityMeasure P) ↦ ?_) ?_
+  · rw [hprod, prod_pow_pullCount]
+    exact ENNReal.ofReal_le_ofReal
+      (prod_le_iidMaxLikelihood (fun _ ↦ measureReal_nonneg) (by simp) n ω)
+  · rcases eq_or_ne n 0 with rfl | hn
+    · have hne : {P : Measure α | IsProbabilityMeasure P}.Nonempty :=
+        ⟨.dirac (ξ 0 ω), Measure.dirac.isProbabilityMeasure⟩
+      simp [maxRpowLikelihood_fun_zero hne]
+    · -- the empirical distribution of the first `n` letters attains the maximum
+      have : NeZero n := ⟨hn⟩
+      set P : Measure α := (empiricalFiniteMeasure fun k : Fin n ↦ ξ k ω : Measure α) with hPdef
+      have hP : IsProbabilityMeasure P := inferInstance
+      refine le_trans (le_of_eq ?_) (prod_rpow_le_maxRpowLikelihood hP _)
+      simp only [hprod, iidMaxLikelihood_def, hPdef, measureReal_empiricalFiniteMeasure_singleton,
+        typeCount_eq_pullCount]
 
 /-- The maximum likelihood of the first `n` observations is measurable as soon as these
 observations are. -/

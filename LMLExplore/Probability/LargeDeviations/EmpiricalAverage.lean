@@ -12,6 +12,7 @@ public import Mathlib.Probability.Moments.Variance
 public import Statlib.Divergence.KullbackLeibler.Basic
 public import Statlib.ForMathlib.MeasureTheory.Integral.Pi
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
@@ -254,8 +255,7 @@ theorem ofReal_exp_mul_measure_pi_le_one {ι : Type*} [Countable ι]
       simp [B]
     _ ≤ ∑ j, Pm ((fun x ↦ x j) ⁻¹' ((fun x i ↦ f i x) ⁻¹' Kᶜ)) := measure_iUnion_fintype_le _ _
     _ ≤ ∑ _j : Fin m, (η : ℝ≥0∞) / m := Finset.sum_le_sum fun j _ ↦
-      ((measurePreserving_eval (fun _ : Fin m ↦ P) j).measure_preimage
-        (hF hK.measurableSet.compl).nullMeasurableSet).trans_le hKP
+      (Measure.pi_eval_preimage (fun _ ↦ P) j _).trans_le hKP
     _ = η := by simp [ENNReal.mul_div_cancel hm' (ENNReal.natCast_ne_top m)]
   calc Pm A
   _ ≤ Pm (A ∩ B) + Pm Bᶜ := by

@@ -12,6 +12,7 @@ import LMLExplore.MeasureTheory.Measure.Convex
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.Probability.ProductMeasure
+import LMLExplore.Probability.ProductMeasure.VisitAt
 
 /-!
 # The supermartingales of an i.i.d. null are betting supermartingales
@@ -512,18 +513,17 @@ private lemma stoppedValue_coinEProcess_le {τ : (ℕ → Bool) → WithTop ℕ}
 `coinEProcess` at time `2` has expectation `4 * (μ {false} * μ {true})`. -/
 private lemma lintegral_coinEProcess_two (μ : Measure Bool) [IsProbabilityMeasure μ] :
     ∫⁻ ω, coinEProcess 2 ω ∂Measure.infinitePi (fun _ : ℕ ↦ μ) = 4 * (μ {false} * μ {true}) := by
-  have hA : {ω : ℕ → Bool | ω 0 = false ∧ ω 1 = true} =
-      Set.pi (({0, 1} : Finset ℕ) : Set ℕ) fun i ↦ if i = 0 then {false} else {true} := by
+  have hA : {ω : ℕ → Bool | ω 0 = false ∧ ω 1 = true} = visitAt {false} {true} 0 2 := by
     ext ω
-    simp
+    simp [Nat.le_one_iff_eq_zero_or_eq_one]
   have hF : coinEProcess 2 = {ω : ℕ → Bool | ω 0 = false ∧ ω 1 = true}.indicator fun _ ↦ 4 := by
     ext ω
     simp only [coinEProcess_add_two 0 ω, indicator, mem_ofPred_eq]
-  have ht : ∀ i ∈ (({0, 1} : Finset ℕ) : Set ℕ),
-      MeasurableSet (if i = 0 then {false} else ({true} : Set Bool)) := fun _ _ ↦ by
-    split_ifs <;> exact measurableSet_singleton _
-  rw [hF, hA, lintegral_indicator_const (.pi (Finset.countable_toSet _) ht),
-    Measure.infinitePi_pi _ ht, Finset.prod_pair zero_ne_one]
+  have hf := measurableSet_singleton false
+  have ht := measurableSet_singleton true
+  rw [hF, hA, lintegral_indicator_const
+      (Filtration.piLT.le 2 _ (measurableSet_visitAt hf ht zero_lt_two)),
+    infinitePi_visitAt μ hf ht zero_lt_two]
   simp
 
 /-- **An e-process for the i.i.d. coins that no test supermartingale matches**

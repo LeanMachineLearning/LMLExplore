@@ -9,6 +9,7 @@ public import LMLExplore.Analysis.Convex.Simplex
 public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.Dirac.Basic
+import LMLExplore.MeasureTheory.Measure.Singletons
 
 /-!
 # Weighted measures on a finite type
@@ -137,17 +138,9 @@ lemma isProbabilityMeasure_weightedMeasure (hp : p ∈ simplex ι) :
 lemma weightedMeasure_absolutelyContinuous [MeasurableSingletonClass ι]
     (hq : ∀ i, 0 < q i → 0 < p i) :
     weightedMeasure q ≪ weightedMeasure p := by
-  intro s hs
-  rw [weightedMeasure_apply q (s.toFinite.measurableSet)]
-  rw [weightedMeasure_apply p (s.toFinite.measurableSet)] at hs
-  rw [Finset.sum_eq_zero_iff] at hs ⊢
-  intro i _
-  have hi := hs i (Finset.mem_univ i)
-  by_cases his : i ∈ s
-  · simp only [Set.indicator_of_mem his, Pi.one_apply, mul_one, ENNReal.ofReal_eq_zero] at hi ⊢
-    by_contra h
-    exact absurd hi (not_le.2 (hq i (not_le.1 h)))
-  · simp [Set.indicator_of_notMem his]
+  refine Measure.absolutelyContinuous_iff_forall_singleton.2 fun i hi ↦ ?_
+  rw [weightedMeasure_singleton, ENNReal.ofReal_eq_zero] at hi ⊢
+  exact not_lt.1 fun h ↦ (hq i h).not_ge hi
 
 /-- The lower Lebesgue integral against `weightedMeasure p` is the weighted sum
 `∑ x, ENNReal.ofReal (p x) * f x` (negative weights count as `0`). -/

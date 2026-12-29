@@ -736,12 +736,11 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_measure_eq_zero
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q A ≠ 0 →
         ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), τ ω < ⊤ := by
   -- the event that the first of one observation lies in `A` has probability `P A` under `P`
-  have hpi (P : Measure 𝓧) [IsProbabilityMeasure P] :
-      Measure.pi (fun _ : Fin 1 ↦ P) (Function.eval 0 ⁻¹' A) = P A :=
-    (measurePreserving_eval (fun _ : Fin 1 ↦ P) 0).measure_preimage hA.nullMeasurableSet
-  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_ae_lt_top_of_pi_eq_zero hS₁
-    (measurable_pi_apply 0 hA) (fun P hP ↦ by have := hS₁ P hP; rw [hpi, hA₀ P hP]) hα
-  exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (by rwa [hpi])⟩
+  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_ae_lt_top_of_pi_eq_zero (n := 1) hS₁
+    (measurable_pi_apply 0 hA) (fun P hP ↦ by
+      have := hS₁ P hP
+      rw [Measure.pi_eval_preimage, hA₀ P hP]) hα
+  exact ⟨τ, hτ, fun Q _ hQ ↦ hτQ Q (by rwa [Measure.pi_eval_preimage])⟩
 
 /-- **Power one from centered scores.** Let `h m`, for `m` in a countable type `ι`, be measurable
 bounded functions of `n m` observations with mean zero under `P ^ n m` for every `P` of a null `S₁`
@@ -862,13 +861,10 @@ theorem exists_isLevelStoppingTime_ae_lt_top_singleton_tfae (P₀ : Measure 𝓧
       simpa only [h1, h2, ↓reduceIte] using hgt
   tfae_have 3 → 1 := fun ⟨A, hA, hAQ⟩ ↦ by
     -- the events `{x | x 0 ∈ A j}` of one observation
-    have hpi (R : Measure 𝓧) [IsProbabilityMeasure R] (j : ℕ) :
-        Measure.pi (fun _ : Fin 1 ↦ R) (Function.eval 0 ⁻¹' A j) = R (A j) :=
-      (measurePreserving_eval (fun _ : Fin 1 ↦ R) 0).measure_preimage (hA j).nullMeasurableSet
     refine h15.2 ⟨fun _ ↦ 1, fun j ↦ Function.eval 0 ⁻¹' A j,
       fun j ↦ measurable_pi_apply 0 (hA j), fun Q _ hQ ↦ ?_⟩
     obtain ⟨j, hj⟩ := hAQ Q hQ
-    exact ⟨j, by rwa [hpi, hpi]⟩
+    exact ⟨j, by rwa [Measure.pi_eval_preimage, Measure.pi_eval_preimage]⟩
   tfae_finish
 
 end ProbabilityTheory

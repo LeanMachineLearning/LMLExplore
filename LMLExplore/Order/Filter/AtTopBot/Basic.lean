@@ -6,9 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Order.Filter.AtTopBot.Basic
+import Mathlib.Order.Filter.Finite
+import Mathlib.Order.Interval.Finset.Nat
 
 /-!
-# Diagonal selection along a filter
+# Diagonal selection along a filter, and terms chosen one after the other
 
 Let `P 0, P 1, …` be countably many requirements, each of which can be met for all indices `i` far
 enough along a filter `l`. One choice meets them all, each of them eventually, if the number of
@@ -22,11 +24,17 @@ and stronger, and the choice `y i` also satisfies a constraint `V i` that has to
 index, and not only eventually: for instance, `y i` is a procedure that has to be valid at every
 scale `i`, and `P j i` bounds its cost.
 
+The terms of a sequence can also be chosen one after the other along a filter `l` other than `⊥`,
+each of them far enough along `l` for the previous ones: if, for all `n` and `x`, `P n x y` holds
+for every `y` far enough along `l`, then some sequence `x` satisfies `P m (x m) (x n)` for all
+`m < n`.
+
 ## Main statements
 
 * `Filter.Tendsto.exists_tendsto_atTop_of_forall_eventually`: diagonal indices.
 * `Filter.Tendsto.exists_forall_and_forall_eventually`: diagonal selection, with a constraint at
   every index.
+* `Filter.exists_seq_forall_lt_of_forall_eventually`: terms chosen one after the other.
 
 ## Implementation notes
 
@@ -34,8 +42,10 @@ The function `u` cannot be omitted. For the requirements `P j i y ↔ j ≤ y` o
 which can be met at every index, a choice that meets them all eventually is a function that tends to
 infinity along `l`, and there is none if, for instance, `l` is a principal filter.
 
-This file is adapted from `EValuesResearch/ForLMLExplore/Order/DiagonalSelection.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+The diagonal selection is adapted from
+`EValuesResearch/ForLMLExplore/Order/DiagonalSelection.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`, and the choice of the terms of a sequence from the proof of `exists_rareTimes` in
+`EValuesResearch/Results/Atlas/RareLetters/Constants.lean` in the same project at the same commit.
 -/
 
 public section
@@ -78,3 +88,26 @@ theorem exists_forall_and_forall_eventually (hu : Tendsto u l atTop) {V : ι →
   exact hanti i (y i) hj (hyP i hi)
 
 end Filter.Tendsto
+
+namespace Filter
+
+/-- **Terms chosen one after the other.** Let `l` be a filter other than `⊥`, and suppose that for
+every `n`, and for every `x`, the properties `V n y` and `P n x y` hold for every `y` far enough
+along `l`. Then some sequence `x` satisfies `V n (x n)` for every `n`, and `P m (x m) (x n)` for all
+`m < n`. -/
+theorem exists_seq_forall_lt_of_forall_eventually {β : Type*} {l : Filter β} [l.NeBot]
+    {V : ℕ → β → Prop} {P : ℕ → β → β → Prop} (hV : ∀ n, ∀ᶠ y in l, V n y)
+    (hP : ∀ n x, ∀ᶠ y in l, P n x y) :
+    ∃ x : ℕ → β, (∀ n, V n (x n)) ∧ ∀ m n, m < n → P m (x m) (x n) := by
+  -- choose functions `F k` one after the other, where `F k n` is a candidate for the term `n`,
+  -- far enough for the terms `m < n` of the previous functions, and take the diagonal
+  obtain ⟨F, hF, hFP⟩ := exists_seq_of_forall_finset_exists (fun f : ℕ → β ↦ ∀ n, V n (f n))
+    (fun f g ↦ ∀ m n, m < n → P m (f m) (g n)) fun s _ ↦ by
+      have h (n : ℕ) : ∃ y, V n y ∧ ∀ f ∈ s, ∀ m ∈ Set.Iio n, P m (f m) y :=
+        ((hV n).and <| (eventually_all_finset s).2 fun f _ ↦
+          (eventually_all_finite (Set.finite_Iio n)).2 fun m _ ↦ hP m (f m)).exists
+      choose g hg hgP using h
+      exact ⟨g, hg, fun f hf m n hmn ↦ hgP n f hf m (Set.mem_Iio.2 hmn)⟩
+  exact ⟨fun n ↦ F n n, fun n ↦ hF n n, fun m n hmn ↦ hFP m n hmn m n hmn⟩
+
+end Filter

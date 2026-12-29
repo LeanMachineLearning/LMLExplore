@@ -43,8 +43,6 @@ Koolen assume sub-Gaussian arms and apply the Hoeffding–Azuma inequality direc
 
 ## Main statements
 
-* `Learning.IsAlgEnvSeq.lintegral_comp_action_feedback_bandit`: the expectation of a function of
-  the action and the observation of a round is that of its integral against the arm law.
 * `Learning.IsAlgEnvSeq.measure_exists_le_mul_lt_sum_sub_integral_le`: the bound
   `exp (-ε² T / (8 M²)) + 4 / ε ∑_a E_{ν a}|z - z_M|` on the probability of a deviation `ε T` of
   the centred sums before the horizon `T`, for every level of truncation `M`.
@@ -73,17 +71,6 @@ variable {α 𝓨 Ω : Type*} {mα : MeasurableSpace α} {m𝓨 : MeasurableSpac
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P] {alg : Algorithm Unit α 𝓨}
   {ν : Kernel α 𝓨} [IsMarkovKernel ν] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {Y : ℕ → Ω → 𝓨}
 
-/-- Along a run against the stochastic bandit `ν`, the expectation of a function `f ≥ 0` of the
-action and the observation of round `t` is the expectation of its integral against the law of the
-observations of the action. -/
-lemma IsAlgEnvSeq.lintegral_comp_action_feedback_bandit
-    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {f : α × 𝓨 → ℝ≥0∞} (hf : Measurable f)
-    (t : ℕ) :
-    ∫⁻ ω, f (A t ω, Y t ω) ∂P = ∫⁻ ω, ∫⁻ y, f (A t ω, y) ∂ν (A t ω) ∂P := by
-  rw [(h.hasCondDistrib_feedback_bandit t).lintegral_comp hf.aemeasurable,
-    Measure.lintegral_compProd hf, lintegral_map (hf.lintegral_kernel_prod_right' (κ := ν))
-      (h.measurable_action t)]
-
 variable [Fintype α] [MeasurableSingletonClass α]
 
 omit [MeasurableSingletonClass α] in
@@ -100,8 +87,8 @@ private lemma IsAlgEnvSeq.lintegral_ofReal_add_ofReal_integral_le
   -- `E[d(A_t, Y_t)] = E[E_{ν(A_t)}[d]]`
   have hdA : ∫⁻ ω, ENNReal.ofReal (d (A t ω) (Y t ω)) ∂P =
       ∫⁻ ω, ENNReal.ofReal (∫ y, d (A t ω) y ∂ν (A t ω)) ∂P := by
-    rw [h.lintegral_comp_action_feedback_bandit
-      (f := fun p ↦ ENNReal.ofReal (d p.1 p.2)) (ENNReal.measurable_ofReal.comp hdm) t]
+    rw [h.lintegral_comp_action_feedback_bandit t
+      (g := fun p ↦ ENNReal.ofReal (d p.1 p.2)) (ENNReal.measurable_ofReal.comp hdm)]
     refine lintegral_congr fun ω ↦ ?_
     exact (ofReal_integral_eq_lintegral_ofReal (hdint _) (ae_of_all _ (hd0 _))).symm
   -- `E_{ν(A_t)}[d] ≤ ∑_a E_{ν a}[d]`

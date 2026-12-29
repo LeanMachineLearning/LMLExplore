@@ -16,6 +16,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.Data.ENat.Basic
+import LMLExplore.Probability.IdentDistrib
 import LMLExplore.Probability.Independence.FirstPassage
 import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Process.HittingTime
@@ -688,12 +689,12 @@ theorem iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log (hX : iIndepFun X 
   have hlogm : Measurable fun ω ↦ (-ENNReal.log (X 0 ω)).toENNReal :=
     ((hXm 0).ennreal_log.neg).ereal_toENNReal
   have hX0 : ∀ᵐ ω ∂μ, ∀ j, X j ω ≠ 0 := by
-    refine ae_all_iff.2 fun j ↦ (hident j).symm.ae_snd (measurableSet_singleton 0).compl ?_
+    refine ae_all_iff.2 fun j ↦ ((hident j).ae_ne_iff 0).2 ?_
     filter_upwards [ae_lt_top hlogm (hqp.trans_le le_top).ne] with ω hω (h0 : X 0 ω = 0)
     simp [h0] at hω
   by_cases htop : μ {ω | X 0 ω = ∞} = 0
   · refine hX.tendsto_lintegral_hittingAfter_prod_div_log_of_ae_ne_top hXm hident hX0
-      (ae_all_iff.2 fun j ↦ (hident j).symm.ae_snd (measurableSet_singleton ∞).compl ?_) hqp
+      (ae_all_iff.2 fun j ↦ ((hident j).ae_ne_iff ∞).2 ?_) hqp
     filter_upwards [measure_eq_zero_iff_ae_notMem.1 htop] with ω hω
     simpa using hω
   · -- the logarithm has an infinite positive part, and the limit is `0`

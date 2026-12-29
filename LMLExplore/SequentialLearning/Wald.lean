@@ -132,8 +132,7 @@ lemma lintegral_sum_add_sum_eq_tsum_pullCount [Countable 𝓐] [MeasurableSingle
       ∑' a, ((∫⁻ ω, (Learning.pullCount A a (g ω) ω : ℝ≥0∞) ∂P) * f a +
         (∫⁻ ω, (Learning.pullCount A a (g' ω) ω : ℝ≥0∞) ∂P) * f' a) := by
   have h_sum : Measurable fun ω ↦ ∑ s ∈ range (g ω), f (A s ω) :=
-    measurable_apply_of_countable (u := fun n ω ↦ ∑ s ∈ range n, f (A s ω))
-      (fun n ↦ Finset.measurable_fun_sum _ fun s _ ↦ (measurable_of_countable f).comp (hA s)) hg
+    measurable_sum_range_apply (fun s ↦ (measurable_of_countable f).comp (hA s)) hg
   rw [lintegral_add_left h_sum, ← tsum_lintegral_pullCount_mul hA hg,
     ← tsum_lintegral_pullCount_mul hA hg', tsum_add]
 

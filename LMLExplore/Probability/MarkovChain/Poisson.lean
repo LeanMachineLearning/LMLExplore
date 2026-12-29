@@ -18,6 +18,7 @@ import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Order.ConditionallyCompleteLattice.Group
 import LMLExplore.Probability.Kernel.Matrix
 import LMLExplore.Probability.MarkovChain.RecurrentClass
+import LMLExplore.Probability.Martingale.Basic
 import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
 import TauCeti.Probability.MarkovChain.Filtered.Path
 
@@ -381,12 +382,11 @@ variable {α : Type*} {mα : MeasurableSpace α} {κ : Kernel α α} [IsMarkovKe
 /-! ### The martingale -/
 
 /-- The increment `g (X (k + 1)) - κ g (X k)` of the martingale of the Poisson decomposition. -/
-private lemma measurable_increment (g : boundedMeasurable α) {k n : ℕ} (hkn : k + 1 ≤ n) :
-    Measurable[Filtration.piLE (X := fun _ : ℕ ↦ α) n] fun ω : ℕ → α ↦
+private lemma measurable_increment (g : boundedMeasurable α) (k : ℕ) :
+    Measurable[Filtration.piLE (X := fun _ : ℕ ↦ α) (k + 1)] fun ω : ℕ → α ↦
       (g : ℓ^∞(α, ℝ)) (ω (k + 1)) - (κ.integralCLM g : ℓ^∞(α, ℝ)) (ω k) :=
-  ((boundedMeasurable.measurable g).comp (Filtration.measurable_piLE_apply hkn)).sub
-    ((boundedMeasurable.measurable _).comp
-    (Filtration.measurable_piLE_apply (by omega)))
+  ((boundedMeasurable.measurable g).comp (Filtration.measurable_piLE_apply le_rfl)).sub
+    ((boundedMeasurable.measurable _).comp (Filtration.measurable_piLE_apply k.le_succ))
 
 private lemma integrable_increment (g : boundedMeasurable α) (k : ℕ) :
     Integrable (fun ω : ℕ → α ↦
@@ -401,20 +401,9 @@ theorem martingale_sum_sub_integralCLM (g : boundedMeasurable α) :
     Martingale (fun n ω ↦ ∑ k ∈ range n,
       ((g : ℓ^∞(α, ℝ)) (ω (k + 1)) - (κ.integralCLM g : ℓ^∞(α, ℝ)) (ω k)))
       (Filtration.piLE (X := fun _ : ℕ ↦ α)) (markovChainLaw ν κ) := by
-  refine martingale_of_condExp_sub_eq_zero_nat (fun n ↦ ?_)
-    (fun n ↦ integrable_finsetSum _ fun k _ ↦ integrable_increment g k) fun n ↦ ?_
-  · exact (Finset.measurable_sum _ fun k hk ↦
-      measurable_increment g (Nat.succ_le_of_lt (mem_range.1 hk))).stronglyMeasurable
-  -- the increment is `g (X (n + 1)) - κ g (X n)`, of conditional expectation zero
-  have hD : (fun ω : ℕ → α ↦ ∑ k ∈ range (n + 1),
-      ((g : ℓ^∞(α, ℝ)) (ω (k + 1)) - (κ.integralCLM g : ℓ^∞(α, ℝ)) (ω k))) -
-      (fun ω : ℕ → α ↦ ∑ k ∈ range n,
-        ((g : ℓ^∞(α, ℝ)) (ω (k + 1)) - (κ.integralCLM g : ℓ^∞(α, ℝ)) (ω k))) =
-      (fun ω : ℕ → α ↦ (g : ℓ^∞(α, ℝ)) (ω (n + 1))) -
-        fun ω : ℕ → α ↦ (κ.integralCLM g : ℓ^∞(α, ℝ)) (ω n) := by
-    funext ω
-    simp only [Pi.sub_apply, sum_range_succ, add_sub_cancel_left]
-  rw [hD]
+  refine martingale_sum_range_of_condExp_eq_zero
+    (fun n ↦ (measurable_increment g n).stronglyMeasurable) (integrable_increment g) fun n ↦ ?_
+  -- the increment `g (X (n + 1)) - κ g (X n)` has conditional expectation zero
   have hκg : StronglyMeasurable[Filtration.piLE n]
       fun ω : ℕ → α ↦ (κ.integralCLM g : ℓ^∞(α, ℝ)) (ω n) :=
     ((boundedMeasurable.measurable _).comp
@@ -427,7 +416,7 @@ theorem martingale_sum_sub_integralCLM (g : boundedMeasurable α) :
   filter_upwards [condExp_sub hgint hκint (Filtration.piLE n),
     (isMarkovChain_markovChainLaw ν κ).condExp_eq n _ (boundedMeasurable.measurable g)
       ⟨‖g‖, boundedMeasurable.abs_apply_le_norm g⟩] with ω h₁ h₂
-  rw [h₁, Pi.sub_apply, h₂, ← integralCLM_apply,
+  rw [← Pi.sub_def, h₁, Pi.sub_apply, h₂, ← integralCLM_apply,
     condExp_of_stronglyMeasurable (Filtration.le _ n) hκg hκint, sub_self, Pi.zero_apply]
 
 /-! ### Concentration -/

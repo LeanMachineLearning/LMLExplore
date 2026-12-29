@@ -7,6 +7,9 @@ module
 
 public import LMLExplore.EValues.Confidence.Sequence
 public import LMLExplore.EValues.Null.Basic
+public import LMLExplore.EValues.TestSupermartingale.SequentialNull
+public import LMLExplore.InformationTheory.MaxLikelihood
+public import LMLExplore.InformationTheory.MethodOfTypes
 public import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Basic
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
@@ -35,6 +38,12 @@ an envelope of these products suffices. For a countable i.i.d. null and a simple
 no reference measure is needed: the smallest over the null of the products of the likelihood ratios
 `Q₁.rnDeriv P` of the observations is an e-process.
 
+On a finite alphabet no reference measure is needed either, and the numerator is defined on every
+path: the likelihood `∏ t < n, q t (ξ t)` of a sequential predictor `q` of the letters `ξ t`,
+divided by the largest likelihood `⨆ P ∈ T, ∏ a, P {a} ^ N a` of the counts `N` of the first `n`
+letters under any set `T` of measures, is an e-process for the laws under which, for some `P ∈ T`,
+the conditional law of every letter given the past is `P`.
+
 The e-process gives the anytime-valid p-value of [WRB20, Theorem 10] and, inverted over
 parameters, the universal confidence sequence of [WRB20, Theorem 11]. Its fixed-time ancestor is
 the split likelihood ratio e-variable [RW, Theorem 5.1; WRB20, Theorem 1]: an alternative density
@@ -50,6 +59,9 @@ divided by an envelope of the null densities of the second block.
 * `ProbabilityTheory.isEProcess_biInf_prod_rnDeriv`: for a countable i.i.d. null of probability
   measures and a simple alternative of mass at most `1`, the smallest likelihood ratio against the
   null laws is an e-process.
+* `ProbabilityTheory.isEProcess_prod_div_maxRpowLikelihood`: on a finite alphabet, the likelihood of
+  a sequential predictor divided by the largest likelihood `LMLExplore.maxRpowLikelihood` of a set
+  of measures is an e-process [RRLK22, Section 2.7; WRB20, Theorem 9].
 * `ProbabilityTheory.isPProcess_inv_partialSups_rnDeriv_trim_div`: the anytime-valid p-value
   [WRB20, Theorem 10].
 * `ProbabilityTheory.isConfSeq_rnDeriv_trim_div`: the universal confidence sequence
@@ -65,7 +77,9 @@ the fitted alternative divided by the envelope is a sub-probability density agai
 
 `ProbabilityTheory.isEProcess_biInf_prod_rnDeriv` is adapted from
 `EValuesResearch/Results/Atlas/FiniteNull.lean` in the paper project
-`RemyDegenne/evalues_research`.
+`RemyDegenne/evalues_research`, and `ProbabilityTheory.isEProcess_prod_div_maxRpowLikelihood`
+generalizes steps of `EValuesResearch/Results/ExplicitEProcesses/Basic.lean` in the same project at
+commit `6db2ef6`.
 
 ## References
 
@@ -73,11 +87,13 @@ the fitted alternative divided by the envelope is a sub-probability density agai
   arXiv:1912.11436.
 * [RW] A. Ramdas and R. Wang, *Hypothesis Testing with E-values*, Foundations and Trends in
   Statistics 1 (2025), arXiv:2410.23614v6.
+* [RRLK22] A. Ramdas, J. Ruf, M. Larsson and W. M. Koolen, *Testing exchangeability: fork-convexity,
+  supermartingales and e-processes*, Int. J. Approx. Reason. 141 (2022), arXiv:2102.00630.
 -/
 
 public section
 
-open MeasureTheory Set Filtration
+open MeasureTheory Set Filtration LMLExplore
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -242,5 +258,59 @@ theorem isEVar_div_comp_of_indepFun [SigmaFinite ν] (hS : ∀ P ∈ S, IsProbab
     (by simp)).lintegral_le_one (mem_singleton P)
 
 end Split
+
+/-! ### Predictors on a finite alphabet -/
+
+section FiniteAlphabet
+
+variable {α : Type*} [Fintype α] [DecidableEq α] [MeasurableSpace α] [MeasurableSingletonClass α]
+  {ξ : ℕ → Ω → α} {q : ℕ → Ω → α → ℝ≥0∞}
+
+/-- **Sequential predictors against the largest likelihood of a set of laws on a finite alphabet**
+[RRLK22, Section 2.7; WRB20, Theorem 9]. Let `ξ t` be `ℱ (t + 1)`-measurable letters, and let `q t`
+be a prediction of `ξ t` which is `ℱ t`-measurable, of total mass at most `1`. For every set `T` of
+measures on the alphabet, the likelihood `∏ t < n, q t (ξ t)` of the predictor divided by the
+largest likelihood `⨆ P ∈ T, ∏ a, P {a} ^ N a` of the counts `N` of the first `n` letters is an
+e-process for the probability measures under which, for some `P ∈ T`, the conditional law of every
+`ξ t` given `ℱ t` is `P`. -/
+theorem isEProcess_prod_div_maxRpowLikelihood (T : Set (Measure α))
+    (hξ : ∀ t, Measurable[ℱ (t + 1)] (ξ t)) (hq : ∀ t a, Measurable[ℱ t] fun ω ↦ q t ω a)
+    (hq1 : ∀ t ω, ∑ a, q t ω a ≤ 1) :
+    IsEProcess (fun n ω ↦ (∏ t ∈ Finset.range n, q t ω (ξ t ω)) /
+        maxRpowLikelihood T fun a ↦ (typeCount (fun i : Fin n ↦ ξ i ω) a : ℝ))
+      ℱ (⋃ P ∈ T, sequentialNull (fun _ _ ↦ {P}) ξ ℱ) := by
+  have hξn {t n : ℕ} (ht : t < n) : Measurable[ℱ n] (ξ t) := (hξ t).mono (ℱ.mono ht) le_rfl
+  have hr (r : α → ℝ≥0∞) (t : ℕ) :
+      Measurable[(ℱ t).prod _] (Function.uncurry fun ω a ↦ q t ω a / r a) :=
+    @measurable_from_prod_countable_left _ _ _ (ℱ t) _ _ _ _ _ fun a ↦ (hq t a).div_const (r a)
+  refine .of_forall_exists_isTestSupermartingale (fun n ↦ ?_) fun μ hμ ↦ ?_
+  · refine Measurable.div (m := ℱ n) (Finset.measurable_prod (m := ℱ n) _ fun t ht ↦ ?_)
+      ((Measurable.of_discrete (f := fun k : α → ℕ ↦ maxRpowLikelihood T fun a ↦ (k a : ℝ))).comp
+        (measurable_typeCount (m := ℱ n) fun i : Fin n ↦ hξn i.isLt))
+    have ht := Finset.mem_range.1 ht
+    simpa using (hr 1 t).comp_prodMk_of_le (ℱ.mono ht.le) (hξn ht)
+  · -- under a member `P` of `T`, the process is dominated by the likelihood ratio against `P`
+    obtain ⟨P, hP, hμP⟩ := mem_iUnion₂.1 hμ
+    have hlaw := (mem_sequentialNull_singleton_iff (G := fun _ _ ↦ P) hξ).1 hμP
+    have := hlaw.isProbabilityMeasure
+    have : IsProbabilityMeasure P := (hlaw.ae_isProbabilityMeasure 0).exists.choose_spec
+    have hr1 (t : ℕ) (ω : Ω) : IsEVar (fun a ↦ q t ω a / P {a}) {P} := by
+      refine ⟨.of_discrete, fun _ h ↦ ?_⟩
+      rw [mem_singleton_iff.1 h, lintegral_fintype]
+      exact (Finset.sum_le_sum fun a _ ↦ ENNReal.mul_le_of_le_div le_rfl).trans (hq1 t ω)
+    refine ⟨_, (isTestSupermartingale_prod_sequentialNull hξ (hr fun a ↦ P {a}) hr1).anti_set
+      (singleton_subset_iff.2 hμP), fun n ↦ ae_of_all _ fun ω ↦ ?_⟩
+    have hle : ∏ t ∈ Finset.range n, P {ξ t ω} ≤
+        maxRpowLikelihood T fun a ↦ (typeCount (fun i : Fin n ↦ ξ i ω) a : ℝ) := by
+      refine le_trans (le_of_eq ?_) (prod_rpow_le_maxRpowLikelihood hP _)
+      rw [← Fin.prod_univ_eq_prod_range (fun t ↦ P {ξ t ω}),
+        prod_comp_eq_prod_pow_typeCount (fun a ↦ P {a})]
+      simp only [ENNReal.rpow_natCast]
+    simp_rw [div_eq_mul_inv, Finset.prod_mul_distrib]
+    gcongr
+    rw [← ENNReal.prod_inv_distrib fun _ _ _ _ _ ↦ .inr (measure_ne_top _ _)]
+    exact ENNReal.inv_le_inv.2 hle
+
+end FiniteAlphabet
 
 end ProbabilityTheory

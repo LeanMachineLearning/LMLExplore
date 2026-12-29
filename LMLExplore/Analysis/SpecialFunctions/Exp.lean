@@ -14,6 +14,7 @@ public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import LMLExplore.Analysis.SpecialFunctions.Integrals.Basic
+import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 import LMLExplore.Analysis.SumIntegralComparisons
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
@@ -43,7 +44,8 @@ geometric sum above, this bounds the sums over the sample sizes in the proof of 
 
 The tail `∑_{s ≥ m} exp (-s d)` of the geometric series is `exp (-m d) / (1 - exp (-d))`, a
 formula that holds from any real number in place of `m`. A sequence `exp (-f n)` is summable as
-soon as `f n` grows faster than `log n`, for then `exp (-f n) ≤ 1 / n²` eventually. With
+soon as `f n` grows faster than `log n`, for then `exp (-f n) ≤ 1 / n²` eventually, for instance
+`f n = c n ^ p` with `c, p > 0`. With
 `f n = c m n` for a number `m n` of samples, this sums tail bounds `exp (-c m n)` over a sequence
 of experiments whose sample sizes grow faster than logarithmically.
 
@@ -129,6 +131,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.exp_neg_mul_div_one_sub_exp_neg_nonneg`: the terms `exp (-x d) / (1 - exp (-d))` of these
   tail sums are nonnegative for `d ≥ 0`.
 * `Real.summable_exp_neg_of_tendsto_div_log`: `∑ n, exp (-f n) < ∞` if `f n / log n → ∞`.
+* `Real.summable_exp_neg_mul_rpow`: `∑ n, exp (-c n ^ p) < ∞` for `c, p > 0`.
 * `Real.summable_exp_neg_mul_sq_max_sub_div`: `∑ n, exp (-c (n ε - b)₊ ^ 2 / n) < ∞` for `c, ε > 0`.
 * `Real.exp_div_one_add_le_one_add`: `exp (x / (1 + l)) ≤ 1 + x` for `0 ≤ x ≤ 2 l`.
 * `Real.hasSum_pow_add_two_div_factorial`: `∑_j x ^ (j + 2) / (j + 2)! = exp x - 1 - x`.
@@ -143,6 +146,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.abs_le_exp_sub_add_exp_neg_sub_div_two_add`:
   `|x| ≤ (exp (x - y) + exp (-x - y)) / 2 + y`.
 * `Real.log_mul_exp_neg_mul_le`: `log x * exp (-(c x)) ≤ exp (-1) / c` for `x ≥ 0` and `c > 0`.
+* `Real.sqrt_mul_exp_neg_mul_le`: `√x * exp (-(c x)) ≤ exp (-1 / 2) / √(2 c)` for `c > 0`.
 * `Real.one_sub_exp_neg_ne_zero`: `1 - exp (-a) ≠ 0` for `a ≠ 0`.
 * `Real.uniformContinuousOn_exp_Iic`: the exponential is uniformly continuous on `(-∞, a]`.
 * `Real.sq_mul_expSubOneSubDivSq`, `Real.one_sub_mul_expSubOneSubDivSq_neg_pos`,
@@ -400,6 +404,12 @@ theorem summable_exp_neg_of_tendsto_div_log {f : ℕ → ℝ}
     ← exp_neg, Nat.cast_ofNat]
   exact exp_le_exp.2 (neg_le_neg hn)
 
+/-- For `c, p > 0`, the terms `exp (-c n ^ p)` are summable. -/
+theorem summable_exp_neg_mul_rpow {c p : ℝ} (hc : 0 < c) (hp : 0 < p) :
+    Summable fun n : ℕ ↦ exp (-(c * (n : ℝ) ^ p)) := by
+  refine summable_exp_neg_of_tendsto_div_log (Tendsto.congr (fun n ↦ (mul_div_assoc _ _ _).symm) ?_)
+  exact ((tendsto_rpow_div_log_atTop hp).comp tendsto_natCast_atTop_atTop).const_mul_atTop hc
+
 /-- For `c, ε > 0` and any real `b`, the terms `exp (-c (n ε - b)₊ ^ 2 / n)` are summable. Such
 terms bound the probabilities that the average of `n` terms deviates by `ε`, when their sum has
 sub-Gaussian tails after an offset `b`. -/
@@ -505,6 +515,16 @@ theorem log_mul_exp_neg_mul_le {x c : ℝ} (hx : 0 ≤ x) (hc : 0 < c) :
   _ ≤ x * exp (-(c * x)) := by gcongr; exact log_le_self hx
   _ = c * x * exp (-(c * x)) / c := by field_simp
   _ ≤ exp (-1) / c := by gcongr; exact mul_exp_neg_le_exp_neg_one _
+
+/-- For `c > 0` and every real `x`, `√x * exp (-(c * x)) ≤ exp (-1 / 2) / √(2 * c)`. -/
+theorem sqrt_mul_exp_neg_mul_le {c : ℝ} (hc : 0 < c) (x : ℝ) :
+    √x * exp (-(c * x)) ≤ exp (-1 / 2) / √(2 * c) := by
+  -- the square root of `y * exp (-y) ≤ exp (-1)` at `y = 2 * c * x`
+  have h := sqrt_le_sqrt (mul_exp_neg_le_exp_neg_one (2 * c * x))
+  rw [sqrt_mul' _ (exp_pos _).le, sqrt_mul (by positivity), ← exp_half, ← exp_half] at h
+  rw [le_div_iff₀ (by positivity)]
+  convert h using 1
+  ring_nf
 
 /-- `1 - exp (-a) ≠ 0` for `a ≠ 0`. -/
 theorem one_sub_exp_neg_ne_zero {a : ℝ} (ha : a ≠ 0) : 1 - exp (-a) ≠ 0 :=

@@ -9,6 +9,7 @@ public import LMLExplore.EValues.EProcess.ProductNumeraire
 import LMLExplore.EValues.Numeraire
 import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.Probability.Process.StoppedValue
+import LMLExplore.Probability.ProductMeasure.VisitAt
 
 /-!
 # Optimality at every stopping time against an alternative with a singular part
@@ -260,14 +261,11 @@ theorem not_isNumeraireAt_one_and_ite_of_null {P₁ Q₁ : Measure 𝓧} [IsProb
     _ = α + β * c := by
       rw [hv]
       congr 1
-      have h_pi : {ω : ℕ → 𝓧 | ω 0 ∈ Aᶜ \ N ∧ ω 1 ∈ Nᶜ} =
-          (({0, 1} : Finset ℕ) : Set ℕ).pi fun i ↦ if i = 0 then Aᶜ \ N else Nᶜ := by
+      have h_visit : {ω : ℕ → 𝓧 | ω 0 ∈ Aᶜ \ N ∧ ω 1 ∈ Nᶜ} = visitAt (Aᶜ \ N) Nᶜ 0 2 := by
         ext ω
-        simp
-      rw [h_pi, Measure.infinitePi_pi _ fun i _ ↦ by
-        split_ifs
-        exacts [hA.compl.diff hN, hN.compl], prod_pair zero_ne_one,
-        ite_eq_left (rfl : (0 : ℕ) = 0), ite_eq_right (one_ne_zero : (1 : ℕ) ≠ 0)]
+        simp [Nat.le_one_iff_eq_zero_or_eq_one]
+      rw [h_visit, infinitePi_visitAt Q₁ (hA.compl.diff hN) hN.compl zero_lt_two]
+      simp [hβ, hc]
   -- so `c ≤ α + β * c` with `c = α + β < 1` and `β > 0`: a contradiction
   have h_le : α + β ≤ α + β * c := hαβ ▸ h_lower.trans (h_ineq.trans h_upper)
   have h_le' : β * 1 ≤ β * c := by
