@@ -44,7 +44,8 @@ relative entropy of the null with respect to the alternative, and not the larges
 * `ProbabilityTheory.chernoffSteinExponent_eq_top_iff`: under a finite measure, the exponent is
   infinite if and only if `E > 1` almost everywhere.
 * `ProbabilityTheory.chernoffSteinExponent_of_ae_one_le`: under a finite measure, if `E ≥ 1`
-  almost everywhere, the exponent is `-log Q {E = 1}`.
+  almost everywhere, the exponent is the positive part of `-log Q {E = 1}`, which is
+  `-log Q {E = 1}` if `Q {E = 1} ≤ 1`, for instance for a probability measure.
 * `ProbabilityTheory.chernoffSteinExponent_eq_zero`: under a probability measure, if the mean
   of `log E` is nonpositive, the exponent is `0`.
 * `ProbabilityTheory.chernoffSteinExponent_le_klDiv_of_eintegral_log_nonpos`: for probability
@@ -251,7 +252,8 @@ theorem chernoffSteinExponent_eq_top_iff [IsFiniteMeasure Q] (hE : AEMeasurable 
     exact h.mono fun ω hω ↦ hω.ne'
 
 /-- If `E ≥ 1` almost everywhere under a finite measure `Q`, the Chernoff–Stein exponent of `E` is
-`-log Q {E = 1}` [EVR26, Note 65, Section 4]. -/
+the positive part of `-log Q {E = 1}`, which is `-log Q {E = 1}` if `Q {E = 1} ≤ 1`, for instance
+for a probability measure [EVR26, Note 65, Section 4]. -/
 theorem chernoffSteinExponent_of_ae_one_le [IsFiniteMeasure Q] (hE : AEMeasurable E Q)
     (h : ∀ᵐ ω ∂Q, 1 ≤ E ω) :
     chernoffSteinExponent E Q = (-ENNReal.log (Q {ω | E ω = 1})).toENNReal := by
