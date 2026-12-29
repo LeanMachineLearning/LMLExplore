@@ -7,22 +7,24 @@ module
 
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.Null.Basic
+public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.LogLinearDensity
 public import Mathlib.Analysis.Normed.Module.Normalize
-import LMLExplore.Analysis.SpecialFunctions.Exp
-import LMLExplore.EValues.TestSupermartingale.IID
+import LMLExplore.EValues.EProcess.UniversalInference
 import LMLExplore.Probability.Independence.BoundedVectors
 import Statlib.ForMathlib.Probability.ProductMeasure
 
 /-!
 # Universal inference for log-linear densities
 
-Let the laws of a null have the densities `x ↦ exp (⟪w, ζ x⟫ - a x)` with respect to a measure `Q`,
-for the parameters `w` in a set `K` of a real inner product space. Examples are the Gaussian laws
-with the identity covariance and a mean on the unit sphere, with respect to the standard Gaussian
-law, and the laws `P` with `KL(Q, P) = κ` on a finite alphabet (`InformationTheory.klSphereLaw`).
+Let the laws of a null have the densities `x ↦ exp (⟪w, ζ x⟫ - a x)`
+(`ProbabilityTheory.logLinearDensity`) with respect to a measure `Q`, for the parameters `w` in a
+set `K` of a real inner product space. Examples are the Gaussian laws with the identity covariance
+and a mean on the unit sphere, with respect to the standard Gaussian law, and the laws `P` with
+`KL(Q, P) = κ` on a finite alphabet (`InformationTheory.klSphereLaw`).
 The likelihood of `w` for `n` observations is `exp (⟪w, S⟫ - ∑ a (x i))`, where `S = ∑ ζ (x i)`.
 Universal inference [WRB20] against the simple alternative `Q` is the inverse of the largest
-likelihood on `K`. It is an e-process for the i.i.d. null, for every set `K`.
+likelihood on `K`. When `Q` has mass at most `1` and `a` and `ζ` are measurable, with `ζ` in a
+separable space, it is an e-process for the i.i.d. null, for every set `K`.
 
 Its product with the likelihood of a parameter `w₀` is the infimum over `w ∈ K` of
 `exp (-⟪w - w₀, S⟫)`. When the excess `sup_{w ∈ K} ⟪u, w - w₀⟫` over `w₀` in the unit direction `u`
@@ -35,14 +37,14 @@ bounds on the excess are `InformationTheory.IsCenteredCoord.exists_mul_sq_norm_s
 
 ## Main definitions
 
-* `ProbabilityTheory.logLinearDensity a ζ w`: the density `x ↦ exp (⟪w, ζ x⟫ - a x)`.
 * `ProbabilityTheory.logLinearInference a ζ K n`: universal inference for the parameters in `K` and
   the first `n` observations.
 
 ## Main statements
 
-* `ProbabilityTheory.isEProcess_logLinearInference`: universal inference is an e-process for the
-  i.i.d. null of the laws with the parameters in `K`.
+* `ProbabilityTheory.isEProcess_logLinearInference`: when `Q` has mass at most `1` and `a` and `ζ`
+  are measurable, with `ζ` in a separable space, universal inference is an e-process for the i.i.d.
+  null of the laws with the parameters in `K`.
 * `ProbabilityTheory.logLinearInference_mul_prod_eq`: the product of universal inference and of the
   likelihood of a parameter.
 * `ProbabilityTheory.le_logLinearInference_mul_prod`,
@@ -50,8 +52,12 @@ bounds on the excess are `InformationTheory.IsCenteredCoord.exists_mul_sq_norm_s
   for an excess of the order of `‖u - v‖ ^ 2`.
 * `ProbabilityTheory.logLinearInference_mul_prod_le_of_inner_eq_zero`: the upper bound with the
   component of `S` in a direction orthogonal to `v`.
-* `ProbabilityTheory.lintegral_logLinearInference_mul_prod_le`: when the observations have the law
-  `Q`, the mean of the product is at most a constant times `n ^ (-1/4) * (log n) ^ (3/4)`.
+* `ProbabilityTheory.lintegral_logLinearInference_mul_prod_le`: let the observations be independent
+  with the law `Q`, a probability measure for which `ζ`, measurable and with values in a separable
+  Hilbert space, is centered and almost surely bounded. If the excess in every unit direction `u` is
+  at least `c * ‖u - v‖ ^ 2` for some `w ∈ K`, with `c > 0`, and if `⟪e, ζ⟫` has a positive variance
+  for some `e` orthogonal to `v` with `‖e‖ ≤ 1`, then the mean of the product is at most a constant
+  times `n ^ (-1/4) * (log n) ^ (3/4)` for `n ≥ 3`.
 
 ## Implementation notes
 
@@ -87,35 +93,6 @@ namespace ProbabilityTheory
 variable {𝓧 E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] {a : 𝓧 → ℝ} {ζ : 𝓧 → E}
   {K L : Set E} {e v w w₀ : E} {c : ℝ}
 
-/-! ### Densities -/
-
-/-- The **log-linear density** `x ↦ exp (⟪w, ζ x⟫ - a x)`, with the parameter `w` in an inner
-product space, the statistic `ζ` and the function `a`, which does not depend on `w`. -/
-noncomputable def logLinearDensity (a : 𝓧 → ℝ) (ζ : 𝓧 → E) (w : E) (x : 𝓧) : ℝ≥0∞ :=
-  ENNReal.ofReal (exp (⟪w, ζ x⟫ - a x))
-
-/-- The value of the log-linear density at `x`. -/
-lemma logLinearDensity_apply (a : 𝓧 → ℝ) (ζ : 𝓧 → E) (w : E) (x : 𝓧) :
-    logLinearDensity a ζ w x = ENNReal.ofReal (exp (⟪w, ζ x⟫ - a x)) := (rfl)
-
-/-- A log-linear density does not vanish. -/
-@[simp]
-lemma logLinearDensity_ne_zero (a : 𝓧 → ℝ) (ζ : 𝓧 → E) (w : E) (x : 𝓧) :
-    logLinearDensity a ζ w x ≠ 0 := (ENNReal.ofReal_pos.2 (exp_pos _)).ne'
-
-/-- A log-linear density is finite. -/
-@[simp]
-lemma logLinearDensity_ne_top (a : 𝓧 → ℝ) (ζ : 𝓧 → E) (w : E) (x : 𝓧) :
-    logLinearDensity a ζ w x ≠ ∞ := ENNReal.ofReal_ne_top
-
-/-- **The likelihood of a parameter** `w` depends on the observations through the sums of `ζ` and of
-`a` only. -/
-lemma prod_logLinearDensity {ι : Type*} (a : 𝓧 → ℝ) (ζ : 𝓧 → E) (w : E) (s : Finset ι)
-    (x : ι → 𝓧) : ∏ i ∈ s, logLinearDensity a ζ w (x i) =
-      ENNReal.ofReal (exp (⟪w, ∑ i ∈ s, ζ (x i)⟫ - ∑ i ∈ s, a (x i))) := by
-  simp only [logLinearDensity_apply]
-  rw [← ENNReal.ofReal_exp_sum, sum_sub_distrib, inner_sum]
-
 /-! ### Universal inference -/
 
 /-- **Universal inference** for the log-linear densities with the parameters `w ∈ K`: the infimum
@@ -129,6 +106,18 @@ noncomputable def logLinearInference (a : 𝓧 → ℝ) (ζ : 𝓧 → E) (K : S
 lemma logLinearInference_def (a : 𝓧 → ℝ) (ζ : 𝓧 → E) (K : Set E) (n : ℕ) (ω : ℕ → 𝓧) :
     logLinearInference a ζ K n ω = ⨅ w ∈ K, (∏ l ∈ range n, logLinearDensity a ζ w (ω l))⁻¹ :=
   (rfl)
+
+/-- Universal inference is at most the inverse of the likelihood of every parameter in `K`. -/
+lemma logLinearInference_le (hw : w ∈ K) (n : ℕ) (ω : ℕ → 𝓧) :
+    logLinearInference a ζ K n ω ≤ (∏ l ∈ range n, logLinearDensity a ζ w (ω l))⁻¹ :=
+  biInf_le _ hw
+
+/-- A number is at most universal inference if and only if it is at most the inverse of the
+likelihood of every parameter in `K`. -/
+lemma le_logLinearInference_iff {r : ℝ≥0∞} {n : ℕ} {ω : ℕ → 𝓧} :
+    r ≤ logLinearInference a ζ K n ω ↔
+      ∀ w ∈ K, r ≤ (∏ l ∈ range n, logLinearDensity a ζ w (ω l))⁻¹ :=
+  le_iInf₂_iff
 
 /-- Universal inference depends on the observations through the sums of `ζ` and of `a` only. -/
 lemma logLinearInference_eq_iInf_exp (a : 𝓧 → ℝ) (ζ : 𝓧 → E) (K : Set E) (n : ℕ) (ω : ℕ → 𝓧) :
@@ -160,7 +149,8 @@ inverse of the likelihood of `w`. -/
 lemma logLinearInference_eq_of_isMaxOn {n : ℕ} {ω : ℕ → 𝓧} (hw : w ∈ K)
     (hmax : IsMaxOn (fun w ↦ ⟪w, ∑ l ∈ range n, ζ (ω l)⟫) K w) :
     logLinearInference a ζ K n ω = (∏ l ∈ range n, logLinearDensity a ζ w (ω l))⁻¹ := by
-  refine le_antisymm (biInf_le _ hw) (le_iInf₂ fun w' hw' ↦ ENNReal.inv_le_inv.2 ?_)
+  refine le_antisymm (logLinearInference_le hw n ω)
+    (le_logLinearInference_iff.2 fun w' hw' ↦ ENNReal.inv_le_inv.2 ?_)
   rw [prod_logLinearDensity, prod_logLinearDensity]
   exact ENNReal.ofReal_le_ofReal (exp_le_exp.2 (sub_le_sub_right (hmax hw') _))
 
@@ -258,15 +248,6 @@ theorem logLinearInference_mul_prod_le_of_inner_eq_zero (hc : 0 ≤ c) (hK : K.N
 
 variable {m𝓧 : MeasurableSpace 𝓧} [MeasurableSpace E]
 
-/-- A log-linear density is measurable when `a` and the statistic `ζ` are. -/
-@[fun_prop]
-lemma measurable_logLinearDensity [OpensMeasurableSpace E] (ha : Measurable a) (hζ : Measurable ζ)
-    (w : E) : Measurable (logLinearDensity a ζ w) := by
-  unfold logLinearDensity
-  have h : Measurable fun x ↦ ⟪w, ζ x⟫ :=
-    (continuous_const.inner continuous_id).measurable.comp hζ
-  fun_prop
-
 /-- For measurable `a` and `ζ`, with `ζ` in a separable space, universal inference at the time `n`
 is a measurable function of the first `n` observations. The set `K` of the parameters is
 arbitrary. -/
@@ -302,24 +283,21 @@ theorem isEProcess_logLinearInference [BorelSpace E] [SecondCountableTopology E]
     {Q : Measure 𝓧} (hQ : Q univ ≤ 1) (ha : Measurable a) (hζ : Measurable ζ) (K : Set E) :
     IsEProcess (logLinearInference a ζ K) (piLT (X := fun _ : ℕ ↦ 𝓧))
       (iidNull ((fun w ↦ Q.withDensity (logLinearDensity a ζ w)) '' K)) := by
-  have hE : Adapted (piLT (X := fun _ : ℕ ↦ 𝓧)) (logLinearInference a ζ K) :=
-    measurable_piLT_logLinearInference ha hζ K
-  refine isEProcess_iff_forall_singleton.2 ⟨hE, forall_mem_iidNull.2 (forall_mem_image.2 ?_)⟩
-  intro w hw
-  set P := Q.withDensity (logLinearDensity a ζ w) with hP
-  by_cases hPp : IsProbabilityMeasure P
-  · have hp := measurable_logLinearDensity ha hζ w
-    have he : IsEVar (fun x ↦ (logLinearDensity a ζ w x)⁻¹) {P} := by
-      refine ⟨hp.inv, fun P' hP' ↦ ?_⟩
-      rw [mem_singleton_iff.1 hP', hP, ← setLIntegral_univ, ← withDensity_apply _ .univ]
-      exact (withDensity_inv_same_le hp.aemeasurable univ).trans hQ
-    have h := he.isEProcess_prod_piLT (by simpa using hPp)
-    rw [iidNull_singleton] at h
-    refine h.mono hE fun n ω ↦ (biInf_le _ hw).trans_eq ?_
-    simp only [Fin.prod_univ_eq_prod_range (fun l ↦ (logLinearDensity a ζ w (ω l))⁻¹)]
+  -- the inverse of the likelihood is the product of the inverses of the densities
+  have hinf : logLinearInference a ζ K =
+      fun n ω ↦ ⨅ w ∈ K, ∏ l : Fin n, (logLinearDensity a ζ w (ω l))⁻¹ := by
+    ext n ω
+    rw [logLinearInference_def]
+    refine biInf_congr fun w _ ↦ ?_
+    rw [Fin.prod_univ_eq_prod_range (fun l ↦ (logLinearDensity a ζ w (ω l))⁻¹)]
     exact ENNReal.prod_inv_distrib fun l _ _ _ _ ↦ .inl (logLinearDensity_ne_zero a ζ w (ω l))
-  · rw [Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure (μ := fun _ : ℕ ↦ P) (i := 0) hPp]
-    exact .of_lintegral_le_one hE fun τ _ N _ μ hμ ↦ by simp [mem_singleton_iff.1 hμ]
+  have hE := measurable_piLT_logLinearInference ha hζ K
+  rw [hinf] at hE ⊢
+  refine isEProcess_biInf_prod (f := fun w x ↦ (logLinearDensity a ζ w x)⁻¹) (fun w _ ↦ ?_) hE
+  have hp := measurable_logLinearDensity ha hζ w
+  refine ⟨hp.inv, fun P hP ↦ ?_⟩
+  rw [mem_singleton_iff.1 hP, ← setLIntegral_univ, ← withDensity_apply _ .univ]
+  exact (withDensity_inv_same_le hp.aemeasurable univ).trans hQ
 
 /-- **The mean of universal inference times a likelihood.** Let the observations be independent with
 the law `Q`, a probability measure for which `ζ`, measurable and with values in a separable Hilbert
