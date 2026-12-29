@@ -21,9 +21,8 @@ Let `Q` be a probability measure on `ℕ` that charges every point and, for `j :
 rate of `Q` against the i.i.d. null of the laws `P_j` is `log 2`
 (`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic` and
 `LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure`). Consider identification
-tasks with countably many answers, and an admissible model `θ` with a single correct answer, such
-that the laws of the arms at `θ` and at the alternatives to its answer are one of the following
-[DS26, Examples 6.15 and 6.16]:
+tasks, and an admissible model `θ` with a single correct answer, such that the laws of the arms at
+`θ` and at the alternatives to its answer are one of the following [DS26, Examples 6.15 and 6.16]:
 
 * one arm, of law `Q` at `θ`, and of the laws `P_j` at the alternatives. Then the characteristic
   time is `T*(θ) = 0`;
@@ -118,11 +117,11 @@ theorem charTime_lt_liminf_of_cond_dirac_mixtures (hθ : θ ∈ task.M) (hi : ta
   simp
 
 /-- **Some algorithms attain `1 / log 2` with one arm** [EVR26, Note 55, Section 2]. In a task with
-one arm and countably many answers, let `θ` be an admissible model with the single correct answer
-`i`, at which the law of the arm is `Q`, which charges every point, and let the laws of the arm at
-the alternatives to `i` be the laws `P_j`, `j : ℕ`. There are algorithms `A δ`, `δ`-correct when
-they stop for every `δ ≥ 0`, with `E_θ[τ_δ] / log (1/δ) → 1 / log 2` as `δ → 0⁺`. -/
-theorem exists_identAlg_tendsto_of_cond_dirac_mixtures [Countable ℐ]
+one arm, let `θ` be an admissible model with the single correct answer `i`, at which the law of the
+arm is `Q`, which charges every point, and let the laws of the arm at the alternatives to `i` be the
+laws `P_j`, `j : ℕ`. There are algorithms `A δ`, `δ`-correct when they stop for every `δ ≥ 0`, with
+`E_θ[τ_δ] / log (1/δ) → 1 / log 2` as `δ → 0⁺`. -/
+theorem exists_identAlg_tendsto_of_cond_dirac_mixtures
     (hθ : θ ∈ task.M) (hi : task.correct θ = {i}) (hQ : ∀ x, Q {x} ≠ 0)
     (hν : (fun a ↦ task.ν θ a) = fun _ ↦ Q)
     (h_alt : (fun θ' a ↦ task.ν θ' a) '' task.alt i = range fun (j : ℕ) (_ : α) ↦
@@ -198,12 +197,12 @@ theorem charTime_lt_liminf_of_closedNullTwoSources (hθ : θ ∈ task.M)
   exact designRate_closedNullTwoSources_lt_iSup_weightedKLInf hQ hR
 
 /-- **Some algorithms attain `1 / log 2 + 1 / KL(R₁, R₂)` with the two arms** [EVR26, Note 55,
-Section 2]. In a task with two arms and countably many answers, let `θ` be an admissible model with
-the single correct answer `i`, at which the laws of the arms are `(Q, R₁)`, where `Q` charges every
-point, and let the laws of the arms at the alternatives to `i` be
-`{(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}`. There are algorithms `A δ`, `δ`-correct when they stop for every
-`δ ≥ 0`, with `E_θ[τ_δ] / log (1/δ) → 1 / log 2 + 1 / KL(R₁, R₂)` as `δ → 0⁺`. -/
-theorem exists_identAlg_tendsto_of_closedNullTwoSources [Countable ℐ] (hθ : θ ∈ task.M)
+Section 2]. In a task with two arms, let `θ` be an admissible model with the single correct answer
+`i`, at which the laws of the arms are `(Q, R₁)`, where `Q` charges every point, and let the laws of
+the arms at the alternatives to `i` be `{(Q, R₂)} ∪ {(P_j, R₁) | j : ℕ}`. There are algorithms
+`A δ`, `δ`-correct when they stop for every `δ ≥ 0`, with
+`E_θ[τ_δ] / log (1/δ) → 1 / log 2 + 1 / KL(R₁, R₂)` as `δ → 0⁺`. -/
+theorem exists_identAlg_tendsto_of_closedNullTwoSources (hθ : θ ∈ task.M)
     (hi : task.correct θ = {i}) (hQ : ∀ x, Q {x} ≠ 0) (hν : (fun a ↦ task.ν θ a) = ![Q, R₁])
     (h_alt : (fun θ' a ↦ task.ν θ' a) '' task.alt i = closedNullTwoSources Q R₁ R₂) :
     ∃ A : ℝ → IdentAlg Unit (Fin 2) ℕ ℐ, (∀ δ, 0 ≤ δ → task.IsDeltaCorrectOnStop (A δ) δ) ∧
