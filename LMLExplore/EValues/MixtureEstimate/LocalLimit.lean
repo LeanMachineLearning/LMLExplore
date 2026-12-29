@@ -29,9 +29,12 @@ gains tends to `-z` and `(r k)²` times the sum of their squares tends to `1`, t
 `(M (x k) (N k) (θ k) - π {0}) / R (r k) → β Ψ(z)`, where `Ψ` is the function
 `ProbabilityTheory.mixtureWealthLimit p β`.
 
-The motivation is the local limit of the wealth around the empirical means `m n` of a sequence in
-`[0, 1]` whose empirical variances tend to `V > 0` [EVR26, Note 65, proof of Theorem 3.2]. It is the
-case `N n = n`, `r n = 1 / √(V n)` and `θ n = m n + z √(V / n)`.
+Along a sequence in `[0, 1]` whose empirical variances tend to `V > 0`, this gives the limit of the
+wealth against the points at a distance of order `1 / √n` of the empirical mean `m n`
+[EVR26, Note 65, proof of Theorem 3.2]: for every `z`,
+`(M x n (m n + z √(V / n)) - π {0}) / R (1 / √(V n)) → β Ψ(z)`. The minimizer of `M x n` is the
+mixture estimate of the mean [WR26, Section 4.1], so this is the limit of the function that it
+minimizes.
 
 ## Main statements
 
@@ -40,6 +43,14 @@ case `N n = n`, `r n = 1 / √(V n)` and `θ n = m n + z √(V / n)`.
 * `ProbabilityTheory.tendsto_mixtureBetWealth_sub_div_of_tendsto_sum`: the limit of the wealth of
   the mixture along a filter, for a finite mixing measure carried by a bounded set and regularly
   varying at `0` with a positive index, and for uniformly bounded gains with nonnegative factors.
+* `ProbabilityTheory.tendsto_mixtureBetWealth_sub_div`: for a sequence in `[0, 1]` whose empirical
+  variance tends to `V > 0`, the limit of the wealth against the means `t n`, when
+  `√n (t n - m n) → √V z`.
+* `ProbabilityTheory.tendsto_mixtureBetWealth_empiricalMean_add_sub_div`: the case
+  `t n = m n + z √(V / n)`.
+* `ProbabilityTheory.eventually_mixtureBetWealth_lt_of_mixtureWealthLimit_lt`: if `Ψ(a) < Ψ(b)`,
+  then for large `n` the wealth is smaller against `m n + a √(V / n)` than against
+  `m n + b √(V / n)`.
 
 ## Implementation notes
 
@@ -58,6 +69,7 @@ Adapted from `EValuesResearch/Results/MixtureMeanEstimator/LocalLimit.lean` in
 
 ## References
 
+* [WR26] H. Wang and A. Ramdas, *M-estimation with e-statistics*, arXiv:2605.30485.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
   by AI agents: Note 65, Section 3.
@@ -72,7 +84,12 @@ open scoped Topology
 namespace ProbabilityTheory
 
 variable {π : Measure ℝ} {R : ℝ → ℝ} {β p z : ℝ}
-  {ι : Type*} {L : Filter ι} {x : ι → ℕ → ℝ} {N : ι → ℕ} {θ r : ι → ℝ} {a B K : ℝ}
+
+/-! ### The local limit along a filter -/
+
+section Family
+
+variable {ι : Type*} {L : Filter ι} {x : ι → ℕ → ℝ} {N : ι → ℕ} {θ r : ι → ℝ} {a B K : ℝ}
 
 /-- **The wealth of small bets.** For each `k`, let `x k i - θ k`, `i < N k`, be gains, with a
 common bound `B` eventually along the filter `L`, and let `r k → 0` be scales such that
@@ -241,5 +258,103 @@ theorem tendsto_mixtureBetWealth_sub_div_of_tendsto_sum [IsFiniteMeasure π]
     simp only [W, G, add_sub_cancel]
   · rw [mixtureWealthLimit_eq_add p hβ]
     simp only [neg_mul, neg_neg, one_div_mul_eq_div, add_zero]
+
+end Family
+
+/-! ### The local limit along a sequence in `[0, 1]` -/
+
+section Sequence
+
+variable {x t : ℕ → ℝ} {V : ℝ}
+
+/-- The scale `1 / √(V n)` tends to `0` from the right. -/
+private lemma tendsto_inv_sqrt_mul_natCast (hV : 0 < V) :
+    Tendsto (fun n : ℕ ↦ (√(V * n))⁻¹) atTop (𝓝[>] 0) :=
+  tendsto_inv_atTop_nhdsGT_zero.comp (Real.tendsto_sqrt_atTop.comp
+    (tendsto_natCast_atTop_atTop.const_mul_atTop hV))
+
+/-- **The local limit along a sequence in `[0, 1]`** [EVR26, Note 65, proof of Theorem 3.2]. Let `π`
+be a finite mixing measure carried by `[-1, 1]`, regularly varying at `0` with the scale function
+`R`, the index `β > 0` and the proportion `p` on the positive side. Let `x` be a sequence in
+`[0, 1]` whose empirical variance tends to `V > 0`, and `t` a sequence of means such that
+`√n * (t n - empiricalMean x n)` tends to `√V * z`. Then the wealth of the mixture against `t n`,
+minus the mass of `{0}` and divided by `R (1 / √(V * n))`, tends to
+`β * mixtureWealthLimit p β z`. -/
+theorem tendsto_mixtureBetWealth_sub_div [IsFiniteMeasure π]
+    (h : π.IsRegularlyVaryingAtZero R β p) (hβ : 0 < β) (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1)
+    (hx : ∀ i, x i ∈ Icc 0 1) (hV : 0 < V) (hxV : Tendsto (empiricalCentralMoment x 2) atTop (𝓝 V))
+    (ht : Tendsto (fun n : ℕ ↦ √n * (t n - empiricalMean x n)) atTop (𝓝 (√V * z))) :
+    Tendsto (fun n : ℕ ↦ (mixtureBetWealth π x n (t n) - π.real {0}) / R (√(V * n))⁻¹) atTop
+      (𝓝 (β * mixtureWealthLimit p β z)) := by
+  have hsV : 0 < √V := Real.sqrt_pos.2 hV
+  have hsq : Tendsto (fun n : ℕ ↦ √(n : ℝ)) atTop atTop :=
+    Real.tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop
+  have hd : Tendsto (fun n ↦ t n - empiricalMean x n) atTop (𝓝 0) := by
+    refine (ht.div_atTop hsq).congr' ?_
+    filter_upwards [hsq.eventually_gt_atTop 0] with n hn using mul_div_cancel_left₀ _ hn.ne'
+  have ht01 : ∀ᶠ n in atTop, t n ∈ Icc 0 1 :=
+    (eventually_mem_Ioo_of_tendsto_sub_empiricalMean hx hV hxV hd).mono
+      fun n hn ↦ Ioo_subset_Icc_self hn
+  refine tendsto_mixtureBetWealth_sub_div_of_tendsto_sum (B := 1) h hβ
+    (hπ.mono fun l hl ↦ abs_le.2 hl) ?_ ?_ (tendsto_inv_sqrt_mul_natCast hV) ?_ ?_
+  · filter_upwards [ht01] with n hn i _
+    exact abs_le.2 ⟨by linarith [(hx i).1, hn.2], by linarith [(hx i).2, hn.1]⟩
+  · filter_upwards [ht01] with n hn
+    filter_upwards [hπ] with l hl i _ using (one_add_mul_sub_mem_Icc (hx i) hn hl).1
+  · have h1 := (ht.div_const √V).neg
+    rw [mul_div_cancel_left₀ z hsV.ne'] at h1
+    refine h1.congr fun n ↦ ?_
+    rw [sum_sub_eq_mul_empiricalMean_sub, Real.sqrt_mul hV.le]
+    rcases eq_or_ne n 0 with rfl | hn
+    · simp
+    have hn' : 0 < √(n : ℝ) := by positivity
+    field_simp
+    rw [Real.sq_sqrt n.cast_nonneg]
+    ring
+  · have h2 := (hxV.add (hd.pow 2)).div_const V
+    rw [zero_pow two_ne_zero, add_zero, div_self hV.ne'] at h2
+    refine h2.congr' ?_
+    filter_upwards [eventually_ne_atTop 0] with n hn
+    have hn' : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.2 hn
+    rw [sum_sub_sq_eq_mul_empiricalCentralMoment_add, inv_pow, Real.sq_sqrt (by positivity)]
+    field_simp
+    ring
+
+/-- **The local limit around the empirical mean** [EVR26, Note 65, proof of Theorem 3.2]. Let `π` be
+a finite mixing measure carried by `[-1, 1]`, regularly varying at `0` with the scale function `R`,
+the index `β > 0` and the proportion `p` on the positive side. Along a sequence in `[0, 1]` whose
+empirical variance tends to `V > 0`, the wealth of the mixture against
+`empiricalMean x n + z * √(V / n)`, minus the mass of `{0}` and divided by `R (1 / √(V * n))`, tends
+to `β * mixtureWealthLimit p β z`, for every real `z`. -/
+theorem tendsto_mixtureBetWealth_empiricalMean_add_sub_div [IsFiniteMeasure π]
+    (h : π.IsRegularlyVaryingAtZero R β p) (hβ : 0 < β) (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1)
+    (hx : ∀ i, x i ∈ Icc 0 1) (hV : 0 < V) (hxV : Tendsto (empiricalCentralMoment x 2) atTop (𝓝 V))
+    (z : ℝ) :
+    Tendsto (fun n : ℕ ↦
+      (mixtureBetWealth π x n (empiricalMean x n + z * √(V / n)) - π.real {0}) / R (√(V * n))⁻¹)
+      atTop (𝓝 (β * mixtureWealthLimit p β z)) := by
+  refine tendsto_mixtureBetWealth_sub_div h hβ hπ hx hV hxV (tendsto_const_nhds.congr' ?_)
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  have hn' : 0 < √(n : ℝ) := by positivity
+  rw [add_sub_cancel_left, Real.sqrt_div hV.le]
+  field_simp
+
+/-- Let `π`, `R`, `β`, `p`, `x` and `V` be as in
+`ProbabilityTheory.tendsto_mixtureBetWealth_empiricalMean_add_sub_div`. If
+`mixtureWealthLimit p β a < mixtureWealthLimit p β b`, then for all large `n` the wealth of the
+mixture is smaller against the mean `empiricalMean x n + a * √(V / n)` than against
+`empiricalMean x n + b * √(V / n)`. -/
+lemma eventually_mixtureBetWealth_lt_of_mixtureWealthLimit_lt [IsFiniteMeasure π]
+    (h : π.IsRegularlyVaryingAtZero R β p) (hβ : 0 < β) (hπ : ∀ᵐ l ∂π, l ∈ Icc (-1) 1)
+    (hx : ∀ i, x i ∈ Icc 0 1) (hV : 0 < V) (hxV : Tendsto (empiricalCentralMoment x 2) atTop (𝓝 V))
+    {a b : ℝ} (hab : mixtureWealthLimit p β a < mixtureWealthLimit p β b) :
+    ∀ᶠ n : ℕ in atTop, mixtureBetWealth π x n (empiricalMean x n + a * √(V / n)) <
+      mixtureBetWealth π x n (empiricalMean x n + b * √(V / n)) := by
+  have hlim := tendsto_mixtureBetWealth_empiricalMean_add_sub_div h hβ hπ hx hV hxV
+  filter_upwards [(hlim a).eventually_lt (hlim b) (by gcongr),
+    (tendsto_inv_sqrt_mul_natCast hV).eventually h.isRegularlyVarying.eventually_pos] with n hlt hR
+  exact (sub_lt_sub_iff_right _).1 ((div_lt_div_iff_of_pos_right hR).1 hlt)
+
+end Sequence
 
 end ProbabilityTheory
