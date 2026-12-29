@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.GuessingScheme.Basic
+import LMLExplore.Analysis.Real.Sqrt
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import Mathlib.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
@@ -47,8 +48,8 @@ schemes of confidence `c`, for any fixed `c` with `0 < c < 1`.
   under `μ`, then `guessesBet E` has mean at most `1` under the product of copies of `μ`.
 * `ProbabilityTheory.le_eintegral_log_guessesBet`: a lower bound on the expected logarithm of
   `guessesBet E` under a product of copies of `μ`.
-* `ProbabilityTheory.IsGuessingScheme.severalGuesses`: the scheme that makes `K` guesses and bets on
-  `M` blocks, with its confidence and its rate.
+* `ProbabilityTheory.IsGuessingScheme.guessesBet`: the scheme that makes `K` guesses and bets on `M`
+  blocks, with its confidence and its rate.
 * `ProbabilityTheory.IsGuessingScheme.exists_confidence`: from a scheme of rate `r`, a scheme of any
   confidence below `1` and any rate below `r`.
 * `ProbabilityTheory.lt_guessRate_iff_of_lt_one`: every confidence in `(0, 1)` is available at every
@@ -60,7 +61,7 @@ The definition and the statements are adapted from `SeveralGuesses.lean` and `Gu
 `EValuesResearch/Results/DetectionDelay/` in `RemyDegenne/evalues_research` at commit `6db2ef6`.
 There, the logarithm of the bet of several guesses is bounded with Hoeffding's inequality for each
 guess and a union bound. The loss `(b - a) √(log K / (2 M)) / m` of
-`ProbabilityTheory.IsGuessingScheme.severalGuesses` comes instead from the mean of the maximum of
+`ProbabilityTheory.IsGuessingScheme.guessesBet` comes instead from the mean of the maximum of
 `K` sub-Gaussian variables, `ProbabilityTheory.iIndepFun.card_mul_sub_le_integral_iInf_sum`.
 
 ## References
@@ -110,8 +111,8 @@ has values in `[δ ^ n, B ^ n]`. -/
 lemma guessesBet_mem_Icc [Nonempty κ] {δ B : ℝ≥0∞} (hE : ∀ k y, E k y ∈ Icc δ B) (y : ι → 𝓨) :
     guessesBet E y ∈ Icc (δ ^ Fintype.card ι) (B ^ Fintype.card ι) := by
   refine ⟨le_iInf fun k ↦ ?_, (guessesBet_le_prod E y (Classical.arbitrary κ)).trans ?_⟩
-  · simpa using Finset.prod_le_prod fun i (_ : i ∈ Finset.univ) ↦ (hE k (y i)).1
-  · simpa using Finset.prod_le_prod fun i (_ : i ∈ Finset.univ) ↦
+  · simpa using Finset.pow_card_le_prod Finset.univ _ _ fun i _ ↦ (hE k (y i)).1
+  · simpa using Finset.prod_le_pow_card Finset.univ _ _ fun i _ ↦
       (hE (Classical.arbitrary κ) (y i)).2
 
 /-- **One valid guess is enough.** If the bet of one guess `k` has mean at most `1` under a σ-finite
@@ -136,25 +137,27 @@ lemma log_guessesBet_ofReal_exp [Finite κ] [Nonempty κ] (v : κ → 𝓨 → �
   simp_rw [ENNReal.log_ofReal_exp]
 
 /-- **The expected logarithm of the bet of several guesses.** Let the bets `exp (v k y)`, with
-finitely many guesses `k` and at least one, have logarithms in `[a, b]` with means at least `m`
-under a probability measure `μ`. For `n` independent blocks of law `μ`, the bet of the `K` guesses
-has expected logarithm at least `n m - (b - a) √(n log K / 2)`. -/
+finitely many guesses `k` and at least one, have logarithms that are almost everywhere in `[a, b]`,
+with means at least `m`, under a probability measure `μ`. For `n` independent blocks of law `μ`,
+the bet of the `K` guesses has expected logarithm at least `n m - (b - a) √(n log K / 2)`. -/
 theorem le_eintegral_log_guessesBet [Fintype κ] [Nonempty κ] [IsProbabilityMeasure μ]
-    {v : κ → 𝓨 → ℝ} (hv : ∀ k, Measurable (v k)) {a b m : ℝ} (hbd : ∀ k y, v k y ∈ Icc a b)
-    (hm : ∀ k, m ≤ ∫ y, v k y ∂μ) :
+    {v : κ → 𝓨 → ℝ} (hv : ∀ k, AEMeasurable (v k) μ) {a b m : ℝ}
+    (hbd : ∀ k, ∀ᵐ y ∂μ, v k y ∈ Icc a b) (hm : ∀ k, m ≤ ∫ y, v k y ∂μ) :
     ((Fintype.card ι * m - (b - a) *
         √(Fintype.card ι * Real.log (Fintype.card κ) / 2) : ℝ) : EReal) ≤
       ∫ᵉ y, ENNReal.log (guessesBet (fun k y ↦ ENNReal.ofReal (Real.exp (v k y))) y)
         ∂Measure.pi fun _ : ι ↦ μ := by
+  have h_eval (i : ι) := Measure.quasiMeasurePreserving_eval (fun _ : ι ↦ μ) i
+  have hbd' (k : κ) (i : ι) : ∀ᵐ y ∂(Measure.pi fun _ : ι ↦ μ), v k (y i) ∈ Icc a b :=
+    (h_eval i).ae (hbd k)
   have hint (k : κ) (i : ι) : Integrable (fun y : ι → 𝓨 ↦ v k (y i)) (Measure.pi fun _ ↦ μ) :=
-    .of_mem_Icc a b ((hv k).comp (measurable_pi_apply i)).aemeasurable
-      (ae_of_all _ fun y ↦ hbd k (y i))
+    .of_mem_Icc a b ((hv k).comp_quasiMeasurePreserving (h_eval i)) (hbd' k i)
   simp_rw [log_guessesBet_ofReal_exp]
   rw [eintegral_eq_integral (Integrable.iInf fun k ↦ integrable_finsetSum _ fun i _ ↦ hint k i)]
   exact_mod_cast iIndepFun.card_mul_sub_le_integral_iInf_sum (s := Finset.univ)
     (X := fun k i (y : ι → 𝓨) ↦ v k (y i))
-    (fun k ↦ iIndepFun_pi (X := fun _ ↦ v k) fun _ ↦ (hv k).aemeasurable)
-    (fun k i _ ↦ (hint k i).aemeasurable) (fun k i _ ↦ ae_of_all _ fun y ↦ hbd k (y i))
+    (fun k ↦ iIndepFun_pi (X := fun _ ↦ v k) fun _ ↦ hv k)
+    (fun k i _ ↦ (hint k i).aemeasurable) (fun k i _ ↦ hbd' k i)
     fun k i _ ↦ by
       rw [integral_comp_eval (μ := fun _ : ι ↦ μ) (hv k).aestronglyMeasurable]
       exact hm k
@@ -175,7 +178,7 @@ observations, and bet on `M ≠ 0` blocks of `m` observations with the smallest 
 bets. This is a guessing scheme with `K t` observations before the guess, bets on `M m`
 observations, confidence `1 - (1 - c) ^ K` and rate `r - (b - a) √(log K / (2 M)) / m`. Here `Q`,
 the law `π` of the seed and the measures in `S₁` are probability measures. -/
-theorem severalGuesses [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
+protected theorem guessesBet [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hE : IsGuessingScheme π Q S₁ t m c r E) {a b : ℝ}
     (hbd : ∀ h x, E h x ∈ Icc (ENNReal.ofReal (Real.exp a)) (ENNReal.ofReal (Real.exp b)))
     {K M : ℕ} (hK : K ≠ 0) (hM : M ≠ 0) :
@@ -226,14 +229,13 @@ theorem severalGuesses [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
         (fun k ↦ (hE.measurable_bet _).comp measurable_snd) measurable_id
     rw [(measurePreserving_piFinProdFin Q M m).symm.hasLaw.eintegral_comp
       h_bet.ennreal_log.aemeasurable, h_exp]
-    refine le_trans (le_of_eq ?_) (le_eintegral_log_guessesBet (fun k ↦ hv.of_uncurry_left)
-      (fun k ↦ hvbd _) fun k ↦ hrate _)
+    refine le_trans (le_of_eq ?_) (le_eintegral_log_guessesBet
+      (fun k ↦ hv.of_uncurry_left.aemeasurable) (fun k ↦ ae_of_all _ (hvbd _)) fun k ↦ hrate _)
     have hm : (m : ℝ) ≠ 0 := by exact_mod_cast hE.length_ne_zero
     have hM' : (0 : ℝ) < M := by exact_mod_cast Nat.pos_of_ne_zero hM
     have h_sqrt : (M : ℝ) * √(Real.log K / (2 * M)) = √(M * Real.log K / 2) := by
-      rw [← Real.sqrt_sq hM'.le, ← Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hM'.le]
-      congr 1
-      field_simp
+      rw [← div_div, Real.mul_sqrt_div_eq_sqrt_mul _ hM'.le]
+      ring_nf
     rw [Fintype.card_fin, Fintype.card_fin, ← h_sqrt]
     congr 1
     push_cast
@@ -291,7 +293,7 @@ theorem exists_confidence [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
     refine ENNReal.le_sub_of_add_le_left (hK.trans_le tsub_le_self).ne_top ?_
     exact (add_le_add_left hK.le c').trans_eq (tsub_add_cancel_of_le hc.le)
   have hS₁' (P) (hP : P ∈ S₁) : SigmaFinite P := have := hS₁ P hP; inferInstance
-  obtain ⟨E', hE'⟩ := ((hE.severalGuesses hS₁ hbd hK0 hM0).mono subset_rfl hc0 h_conf
+  obtain ⟨E', hE'⟩ := ((hE.guessesBet hS₁ hbd hK0 hM0).mono subset_rfl hc0 h_conf
     hM.le).exists_unitInterval hS₁'
   exact ⟨_, _, E', hE'⟩
 

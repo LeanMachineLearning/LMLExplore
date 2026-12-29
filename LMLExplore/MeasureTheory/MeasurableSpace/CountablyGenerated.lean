@@ -40,6 +40,9 @@ the finite measures, by the uniqueness of the extension from a π-system.
   spaces is countably generated.
 * `MeasurableSpace.exists_measurable_forall_eq_measurable_comp_piMap`: countably many measurable
   functions on powers of `α` factor through Boolean coordinates of each coordinate.
+* `Measurable.exists_eq_measurable_comp_prodMap_id_of_mem`: a measurable function of pairs, with
+  values in a nonempty measurable set `s` of a standard Borel space, reads the first coordinate
+  through countably many Boolean functions of it, by a measurable function with values in `s`.
 * `MeasurableSet.exists_eq_preimage_prodMap_bool`: a measurable set of pairs reads the first
   coordinate through countably many Boolean functions of it.
 * `MeasurableSpace.exists_seq_isPiSystem_generateFrom`: a countably generated space has a sequence
@@ -72,6 +75,24 @@ instance CountablyGenerated.pi {ι : Type*} [Countable ι] {α : ι → Type*}
   refine iSup_congr fun i ↦ ?_
   rw [← comap_generateFrom, generateFrom_countableGeneratingSet]
 
+/-- **A measurable function of pairs reads the first coordinate through Boolean coordinates.** Let
+`f` be a measurable function on `α × β` with values in a nonempty measurable set `s` of a standard
+Borel space. There are a measurable map `q : α → ℕ → Bool` and a measurable function `g` on
+`(ℕ → Bool) × β`, with values in `s` everywhere, such that `f (a, b) = g (q a, b)`. -/
+theorem _root_.Measurable.exists_eq_measurable_comp_prodMap_id_of_mem {α β γ : Type*}
+    {mα : MeasurableSpace α} {mβ : MeasurableSpace β} [MeasurableSpace γ] [StandardBorelSpace γ]
+    {f : α × β → γ} (hf : Measurable f) {s : Set γ} (hs : MeasurableSet s) (hs0 : s.Nonempty)
+    (hfs : ∀ p, f p ∈ s) :
+    ∃ (q : α → ℕ → Bool) (g : (ℕ → Bool) × β → γ), Measurable q ∧ Measurable g ∧
+      (∀ p, g p ∈ s) ∧ f = g ∘ Prod.map q id := by
+  have := hs.standardBorel
+  have := hs0.to_subtype
+  obtain ⟨q, r, g, hq, hr, hg, hqr⟩ :=
+    (hf.subtype_mk (h := hfs)).exists_eq_measurable_comp_prodMap
+  refine ⟨q, fun p ↦ g (p.1, r p.2), hq, by fun_prop, fun p ↦ (g _).property, ?_⟩
+  ext p
+  exact congrArg Subtype.val (congrFun hqr p)
+
 /-- **A measurable set of pairs reads the first coordinate through Boolean coordinates.** For every
 measurable set `s` of `α × β`, there are a measurable map `q : α → ℕ → Bool` and a measurable set
 `t` of `(ℕ → Bool) × β` such that `(a, b) ∈ s` exactly when `(q a, b) ∈ t`. -/
@@ -82,11 +103,11 @@ theorem _root_.MeasurableSet.exists_eq_preimage_prodMap_bool {α β : Type*} {m�
   classical
   have hf : Measurable fun p ↦ decide (p ∈ s) :=
     measurable_to_bool (by simpa [Set.preimage] using hs)
-  obtain ⟨q, r, g, hq, hr, hg, hqr⟩ := hf.exists_eq_measurable_comp_prodMap
-  refine ⟨q, (fun p ↦ g (p.1, r p.2)) ⁻¹' {true}, hq,
-    (hg.comp (measurable_fst.prodMk (hr.comp measurable_snd))) (measurableSet_singleton _), ?_⟩
+  obtain ⟨q, g, hq, hg, -, hqg⟩ := hf.exists_eq_measurable_comp_prodMap_id_of_mem .univ
+    Set.univ_nonempty fun _ ↦ Set.mem_univ _
+  refine ⟨q, g ⁻¹' {true}, hq, hg (measurableSet_singleton _), ?_⟩
   ext p
-  simpa [Prod.map] using congrArg (· = true) (congrFun hqr p)
+  simpa [Prod.map] using congrArg (· = true) (congrFun hqg p)
 
 /-- **Countably many measurable functions on powers factor through Boolean coordinates.** Let
 `f k : (ι k → α) → γ`, for `k` in a countable type, be measurable functions into a nonempty

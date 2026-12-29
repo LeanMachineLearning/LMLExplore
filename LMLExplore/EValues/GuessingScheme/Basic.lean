@@ -12,12 +12,12 @@ public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Constructions.UnitInterval
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.MeasureTheory.Integral.EReal
+import LMLExplore.MeasureTheory.Integral.Pi.Basic
+import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 import LMLExplore.Probability.HasLaw
 import Mathlib.Probability.Kernel.Representation
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import TauCeti.MeasureTheory.Integral.Pi
-import TauCeti.MeasureTheory.MeasurableSpace.CountablyGenerated
 
 /-!
 # Guessing schemes and the best rate of a bet chosen after a guess
@@ -147,8 +147,8 @@ theorem isGuessingScheme_ofReal_exp [IsFiniteMeasure Q]
   length_ne_zero := hm
   confidence_ne_zero := hc
   measurable := by
-    have : Measurable fun p ↦ ENNReal.ofReal (Real.exp (Function.uncurry v p)) := by fun_prop
-    exact this
+    simp only [Function.uncurry_def] at hv ⊢
+    fun_prop
   exists_bounds := ⟨ENNReal.ofReal (Real.exp a), ENNReal.ofReal (Real.exp b),
     by simp [Real.exp_pos], ENNReal.ofReal_ne_top, fun h x ↦ by
       constructor <;> gcongr
@@ -270,22 +270,18 @@ theorem exists_unitInterval [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
     ∃ E' : I × (Fin t → 𝓧) → (Fin m → 𝓧) → ℝ≥0∞, IsGuessingScheme volume Q S₁ t m c r E' := by
   classical
   -- Step 1: the logarithms of the bets read the seed through Boolean functions `q`, by a function
-  -- `w` with the same bounds
+  -- `g` with the same bounds
   obtain ⟨v, a, b, hab, hv, hbd, hEv, hrate⟩ := hE.exists_eq_ofReal_exp
   have hv' : Measurable fun p : 𝓢 × ((Fin t → 𝓧) × (Fin m → 𝓧)) ↦ v (p.1, p.2.1) p.2.2 :=
     hv.comp (g := Function.uncurry v) (by fun_prop :
       Measurable fun p : 𝓢 × ((Fin t → 𝓧) × (Fin m → 𝓧)) ↦ ((p.1, p.2.1), p.2.2))
-  obtain ⟨q, o, g, hq, ho, hg, hgv⟩ := hv'.exists_eq_measurable_comp_prodMap
-  have hgv' (s) (y) (x) : g (q s, o (y, x)) = v (s, y) x := (congrFun hgv (s, (y, x))).symm
-  set w : (ℕ → Bool) × (Fin t → 𝓧) → (Fin m → 𝓧) → ℝ :=
-    fun h x ↦ max a (min b (g (h.1, o (h.2, x))))
+  obtain ⟨q, g, hq, hg, hgbd, hgv⟩ := hv'.exists_eq_measurable_comp_prodMap_id_of_mem
+    measurableSet_Icc (nonempty_Icc.2 hab) fun p ↦ hbd (p.1, p.2.1) p.2.2
+  set w : (ℕ → Bool) × (Fin t → 𝓧) → (Fin m → 𝓧) → ℝ := fun h x ↦ g (h.1, (h.2, x))
   have hw : Measurable (Function.uncurry w) := by
-    have : Measurable fun p : ((ℕ → Bool) × (Fin t → 𝓧)) × (Fin m → 𝓧) ↦
-      max a (min b (g (p.1.1, o (p.1.2, p.2)))) := by fun_prop
-    exact this
-  have hwv (s) (y) (x) : w (q s, y) x = v (s, y) x := by
-    simp [w, hgv', (hbd (s, y) x).1, (hbd (s, y) x).2]
-  have hwbd (h) (x) : w h x ∈ Icc a b := ⟨le_max_left _ _, max_le hab (min_le_left _ _)⟩
+    simp only [w, Function.uncurry_def]
+    fun_prop
+  have hwv (s) (y) (x) : w (q s, y) x = v (s, y) x := (congrFun hgv (s, (y, x))).symm
   -- Step 2: `w` is replaced by the constant `m r` where its integral is less than `m r`
   set G : Set ((ℕ → Bool) × (Fin t → 𝓧)) :=
     {h | m * r ≤ ∫ x, w h x ∂Measure.pi fun _ : Fin m ↦ Q}
@@ -305,7 +301,7 @@ theorem exists_unitInterval [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
       (a := min a (m * r)) (b := max b (m * r)) (fun h x ↦ ?_) (fun h ↦ ?_) fun P hP ↦ ?_
     · simp only [w']
       split_ifs
-      · exact ⟨(min_le_left _ _).trans (hwbd h x).1, (hwbd h x).2.trans (le_max_left _ _)⟩
+      · exact ⟨(min_le_left _ _).trans (hgbd _).1, (hgbd _).2.trans (le_max_left _ _)⟩
       · exact ⟨min_le_right _ _, le_max_right _ _⟩
     · by_cases h' : h ∈ G
       · simp only [w', ite_eq_left h']
@@ -343,27 +339,21 @@ theorem prod_blocks [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, SigmaFinit
   exists_bounds := by
     obtain ⟨δ, B, hδ, hB, hbd⟩ := hE.exists_bounds
     refine ⟨δ ^ M, B ^ M, pow_ne_zero _ hδ, ENNReal.pow_ne_top hB, fun h x ↦ ⟨?_, ?_⟩⟩
-    · simpa using Finset.prod_le_prod fun l (_ : l ∈ Finset.univ) ↦
+    · simpa using Finset.pow_card_le_prod Finset.univ _ _ fun l _ ↦
         (hbd h ((MeasurableEquiv.piFinProdFin 𝓧 M m).symm x l)).1
-    · simpa using Finset.prod_le_prod fun l (_ : l ∈ Finset.univ) ↦
+    · simpa using Finset.prod_le_pow_card Finset.univ _ _ fun l _ ↦
         (hbd h ((MeasurableEquiv.piFinProdFin 𝓧 M m).symm x l)).2
   rate_le h := by
     have hlog := (hE.measurable_bet h).ennreal_log
     have hbot : ∫ᵉ x, ENNReal.log (E h x) ∂(Measure.pi fun _ : Fin m ↦ Q) ≠ ⊥ :=
       ne_bot_of_le_ne_bot (EReal.coe_ne_bot _) (hE.rate_le h)
-    have h_eval (l : Fin M) : ∫ᵉ y : Fin M → Fin m → 𝓧, ENNReal.log (E h (y l))
-        ∂(Measure.pi fun _ : Fin M ↦ Measure.pi fun _ : Fin m ↦ Q) =
-          ∫ᵉ x, ENNReal.log (E h x) ∂(Measure.pi fun _ : Fin m ↦ Q) :=
-      (measurePreserving_eval (fun _ : Fin M ↦ Measure.pi fun _ : Fin m ↦ Q)
-        l).hasLaw.eintegral_comp hlog.aemeasurable
     have h_prod : Measurable fun y : Fin M → Fin m → 𝓧 ↦ ENNReal.log (∏ l, E h (y l)) :=
       (Finset.measurable_fun_prod _ fun l _ ↦
         (hE.measurable_bet h).comp (measurable_pi_apply l)).ennreal_log
     rw [(measurePreserving_piFinProdFin Q M m).symm.hasLaw.eintegral_comp h_prod.aemeasurable]
     simp_rw [ENNReal.log_prod]
-    rw [eintegral_finsetSum (f := fun l (y : Fin M → Fin m → 𝓧) ↦ ENNReal.log (E h (y l))) _
-      (fun l _ ↦ (hlog.comp (measurable_pi_apply l)).aemeasurable) fun l _ ↦ h_eval l ▸ hbot]
-    simp only [h_eval, Finset.sum_const, Finset.card_univ, Fintype.card_fin, EReal.nsmul_eq_mul]
+    rw [eintegral_pi_finsetSum _ (fun _ ↦ hlog.aemeasurable) fun _ ↦ hbot]
+    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, EReal.nsmul_eq_mul]
     rw [show (((M * m : ℕ) * r : ℝ) : EReal) = (M : EReal) * ((m * r : ℝ) : EReal) by
       rw [Nat.cast_mul, mul_assoc, EReal.coe_mul, EReal.coe_natCast]]
     gcongr

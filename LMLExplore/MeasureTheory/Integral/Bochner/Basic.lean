@@ -154,14 +154,9 @@ lemma Integrable.iSup (hf : ∀ i, Integrable (f i) μ) : Integrable (fun ω ↦
 
 /-- The pointwise infimum of finitely many integrable real functions is integrable. -/
 lemma Integrable.iInf (hf : ∀ i, Integrable (f i) μ) : Integrable (fun ω ↦ ⨅ i, f i ω) μ := by
-  have := Fintype.ofFinite ι
-  refine Integrable.mono' (integrable_finsetSum univ fun i _ ↦ (hf i).abs)
-    (AEMeasurable.iInf fun i ↦ (hf i).aemeasurable).aestronglyMeasurable (ae_of_all _ fun ω ↦ ?_)
-  rcases isEmpty_or_nonempty ι with hι | hι
-  · simp
-  obtain ⟨j, hj⟩ := exists_eq_ciInf_of_finite (f := fun i ↦ f i ω)
-  rw [← hj, Real.norm_eq_abs]
-  exact single_le_sum (f := fun i ↦ |f i ω|) (fun i _ ↦ abs_nonneg _) (mem_univ j)
+  have h := (Integrable.iSup fun i ↦ (hf i).mul_const (-1)).mul_const (-1)
+  simp_rw [← Real.iInf_mul_of_nonpos (neg_one_lt_zero (R := ℝ)).le] at h
+  simpa using h
 
 /-- The supremum of the integrals of finitely many integrable real functions is at most the
 integral of their pointwise supremum. -/
