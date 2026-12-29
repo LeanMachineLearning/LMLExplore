@@ -13,6 +13,7 @@ public import TauCeti.Probability.Process.EmpiricalMeasure
 
 import LMLExplore.Analysis.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.Singletons
+import Mathlib.Probability.StrongLaw
 
 /-!
 # The method of types and Sanov's bound
@@ -36,6 +37,8 @@ Let `X : Fin n → Ω → α` be independent with law `ν`, and `p̂ₙ` be the 
   of [Ora, Lemma 10.3].
 * `LMLExplore.card_image_typeCount_le`: there are at most `(n + 1) ^ (m - 1)` types of sequences
   of length `n`, hence at most `(n + 1) ^ m`.
+* `LMLExplore.ae_tendsto_typeCount_div`: along pairwise independent letters with the same law,
+  almost surely the frequencies of the letters tend to their probabilities.
 * `LMLExplore.measure_typeCount_eq_le`: the type class of `x` has probability at most
   `exp (-n t)` whenever `t ≤ KL(p̂(x) ‖ ν)`, where `p̂(x)` is the empirical distribution of `x`.
 * `LMLExplore.measure_lt_klDiv_empiricalFiniteMeasure_le`: **Sanov's bound**
@@ -61,8 +64,8 @@ The method-of-types bounds are adapted from the formalization Essakine2026Tight
 
 public section
 
-open Finset MeasureTheory ProbabilityTheory Real InformationTheory TauCeti.Probability
-open scoped ENNReal
+open Finset MeasureTheory ProbabilityTheory Real InformationTheory TauCeti.Probability Filter
+open scoped ENNReal Topology
 
 namespace LMLExplore
 
@@ -102,6 +105,15 @@ lemma prod_comp_eq_prod_pow_typeCount [Fintype α] {M : Type*} [CommMonoid M] (f
   rw [← prod_fiberwise' univ x f]
   refine prod_congr rfl fun a _ ↦ ?_
   rw [prod_const, typeCount_def]
+
+/-- The type of a random family with measurable letters is measurable. -/
+lemma measurable_typeCount {Ω : Type*} {m : MeasurableSpace Ω} [MeasurableSpace α]
+    [MeasurableSingletonClass α] {X : κ → Ω → α} (hX : ∀ k, Measurable (X k)) :
+    Measurable fun ω ↦ typeCount fun k ↦ X k ω := by
+  refine .of_eval fun a ↦ ?_
+  simp only [typeCount_def, card_filter]
+  exact Finset.measurable_sum _ fun k _ ↦
+    Measurable.ite (hX k (measurableSet_singleton a)) measurable_const measurable_const
 
 end FiniteIndex
 
@@ -191,6 +203,32 @@ lemma prod_measureReal_pow_typeCount_eq_mul_exp [Fintype α] {ν : Measure α} [
     field_simp
   rw [← mul_assoc, hnQ, ← log_pow, ← log_inv, exp_log (by positivity), div_pow]
   field_simp
+
+/-- **The strong law of large numbers for the counts of the letters**: along pairwise independent
+random letters `X 0, X 1, …` with law `ν` in a countable alphabet, almost surely the frequency of
+every letter `a` among the first `n` ones tends to `ν {a}`. -/
+theorem ae_tendsto_typeCount_div [Countable α] {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {P : Measure Ω} {ν : Measure α} [IsFiniteMeasure ν] {X : ℕ → Ω → α}
+    (hX : Pairwise fun i j ↦ IndepFun (X i) (X j) P) (hlaw : ∀ i, HasLaw (X i) ν P) :
+    ∀ᵐ ω ∂P, ∀ a, Tendsto (fun n : ℕ ↦ (typeCount (fun i : Fin n ↦ X i ω) a : ℝ) / n) atTop
+      (𝓝 (ν.real {a})) := by
+  have := (hlaw 0).isFiniteMeasure
+  refine ae_all_iff.2 fun a ↦ ?_
+  have ha := measurableSet_singleton a
+  set g : α → ℝ := ({a} : Set α).indicator 1 with hgdef
+  have hg : Measurable g := measurable_one.indicator ha
+  have hint : Integrable (g ∘ X 0) P :=
+    (hlaw 0).integrable_comp ((integrable_const (1 : ℝ)).indicator ha)
+  have hmean : ∫ ω, (g ∘ X 0) ω ∂P = ν.real {a} := by
+    rw [(hlaw 0).integral_comp hg.aestronglyMeasurable, integral_indicator_one ha]
+  have h := strong_law_ae_real (fun i ↦ g ∘ X i) hint (fun i j hij ↦ (hX hij).comp hg hg)
+    fun i ↦ ((hlaw i).identDistrib (hlaw 0)).comp hg
+  rw [hmean] at h
+  filter_upwards [h] with ω hω
+  refine hω.congr fun n ↦ ?_
+  rw [typeCount_def, card_filter, Nat.cast_sum, ← Fin.sum_univ_eq_sum_range fun i ↦ (g ∘ X i) ω]
+  simp only [hgdef, Function.comp_apply, Set.indicator_apply, Set.mem_singleton_iff, Pi.one_apply,
+    Nat.cast_ite, Nat.cast_one, Nat.cast_zero]
 
 end Types
 

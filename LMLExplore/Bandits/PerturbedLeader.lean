@@ -153,12 +153,10 @@ lemma measurable_measure_pi_argmax_eq [MeasurableSingletonClass α]
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
 /-- The `argmax` of independent perturbations `θ b ∼ μ b` has the largest perturbation: for every
 arm `b` and every level `c`, `P(argmax θ = a) ≤ P(c ≤ θ a) + P(θ b < c)`. -/
-lemma measure_pi_argmax_eq_le_add [TopologicalSpace β] [OpensMeasurableSpace β]
-    [OrderClosedTopology β] (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] (a b : α)
-    (c : β) :
+lemma measure_pi_argmax_eq_le_add (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)]
+    (a b : α) (c : β) :
     Measure.pi μ {θ | argmax θ = a} ≤ μ a (Set.Ici c) + μ b (Set.Iio c) := by
-  rw [← (measurePreserving_eval μ a).measure_preimage measurableSet_Ici.nullMeasurableSet,
-    ← (measurePreserving_eval μ b).measure_preimage measurableSet_Iio.nullMeasurableSet]
+  rw [← Measure.pi_eval_preimage μ a, ← Measure.pi_eval_preimage μ b]
   have hsub : {θ : α → β | argmax θ = a} ⊆
       Function.eval a ⁻¹' Set.Ici c ∪ Function.eval b ⁻¹' Set.Iio c := by
     intro θ (hθ : argmax θ = a)
@@ -264,9 +262,8 @@ omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
 /-- For an arm `i`, a level `c`, a threshold `δ` and independent perturbations `θ b ∼ μ b`, with
 `G_i = P(θ i > c)`,
 `P(argmax θ = i) ≤ P(∀ a, θ a ≤ c) + 𝟙{δ < G_i} P(argmax θ = i) + δ`. -/
-lemma measure_pi_argmax_eq_le_forall_le_add_ite_add [TopologicalSpace β] [OrderClosedTopology β]
-    [OpensMeasurableSpace β] (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] (i : α) (c : β)
-    (δ : ℝ≥0∞) :
+lemma measure_pi_argmax_eq_le_forall_le_add_ite_add (μ : α → Measure β)
+    [∀ a, IsProbabilityMeasure (μ a)] (i : α) (c : β) (δ : ℝ≥0∞) :
     Measure.pi μ {θ | argmax θ = i} ≤ Measure.pi μ {θ | ∀ a, θ a ≤ c} +
       (if δ < μ i (Set.Ioi c) then Measure.pi μ {θ | argmax θ = i} else 0) + δ := by
   have hsplit : Measure.pi μ {θ | argmax θ = i} ≤ Measure.pi μ {θ | ∀ a, θ a ≤ c} +
@@ -283,8 +280,7 @@ lemma measure_pi_argmax_eq_le_forall_le_add_ite_add [TopologicalSpace β] [Order
   · exact le_add_right (measure_mono fun θ hθ ↦ hθ.1)
   · calc Measure.pi μ {θ | argmax θ = i ∧ c < θ i}
         ≤ Measure.pi μ (Function.eval i ⁻¹' Set.Ioi c) := measure_mono fun θ hθ ↦ hθ.2
-      _ = μ i (Set.Ioi c) :=
-        (measurePreserving_eval μ i).measure_preimage measurableSet_Ioi.nullMeasurableSet
+      _ = μ i (Set.Ioi c) := Measure.pi_eval_preimage μ i _
       _ ≤ 0 + δ := by rw [zero_add]; exact not_lt.mp hδ
 
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
@@ -293,9 +289,8 @@ omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
 `z`: for independent perturbations `θ a ∼ μ a` and every arm `a`,
 `P(argmax θ = b) ≤ G_b(c) + G_b(z) (P(argmax θ = b) + P(∀ a, θ a ≤ c)) + P(θ a ≤ z)`.
 The bound is useful for a small `z`, when `G_b(z)` is at most a constant times `G_b(c)`. -/
-lemma measure_pi_argmax_eq_le_add_mul_add [TopologicalSpace β] [OrderClosedTopology β]
-    [OpensMeasurableSpace β] (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)] (a b : α)
-    (z c : β) :
+lemma measure_pi_argmax_eq_le_add_mul_add (μ : α → Measure β) [∀ a, IsProbabilityMeasure (μ a)]
+    (a b : α) (z c : β) :
     Measure.pi μ {θ | argmax θ = b} ≤ μ b (Set.Ioi c) + μ b (Set.Ioi z) *
       (Measure.pi μ {θ | argmax θ = b} + Measure.pi μ {θ | ∀ a, θ a ≤ c}) + μ a (Set.Iic z) := by
   classical
@@ -311,10 +306,10 @@ lemma measure_pi_argmax_eq_le_add_mul_add [TopologicalSpace β] [OrderClosedTopo
   -- the others are at most `c` with probability at most `P(argmax θ = b) + P(∀ a, θ a ≤ c)`
   have hprod : ∏ a ∈ Finset.univ.erase b, μ a (Set.Iic c) ≤
       Measure.pi μ {θ | argmax θ = b} + Measure.pi μ {θ | ∀ a, θ a ≤ c} := by
-    have h1 : μ b (Set.Ioi c) + μ b (Set.Iic c) = 1 := by
-      rw [← Set.compl_Iic, add_comm, prob_add_prob_compl measurableSet_Iic]
-    calc _ = (μ b (Set.Ioi c) + μ b (Set.Iic c)) * ∏ a ∈ Finset.univ.erase b, μ a (Set.Iic c) := by
-          rw [h1, one_mul]
+    have h1 : 1 ≤ μ b (Set.Ioi c) + μ b (Set.Iic c) := by
+      simpa using measure_univ_le_add_compl (μ := μ b) (Set.Ioi c)
+    calc _ ≤ (μ b (Set.Ioi c) + μ b (Set.Iic c)) * ∏ a ∈ Finset.univ.erase b, μ a (Set.Iic c) :=
+          le_mul_of_one_le_left' h1
       _ ≤ _ := by
           rw [add_mul, Measure.pi_setOf_forall_le μ fun _ ↦ c,
             ← Finset.mul_prod_erase _ _ (Finset.mem_univ b)]
@@ -322,10 +317,10 @@ lemma measure_pi_argmax_eq_le_add_mul_add [TopologicalSpace β] [OrderClosedTopo
           exact mul_prod_erase_le_measure_pi_argmax_eq μ b c
   refine (measure_mono hsub).trans ((measure_union_le _ _).trans ?_)
   refine add_le_add ((measure_union_le _ _).trans (add_le_add ?_ ?_)) ?_
-  · exact ((measurePreserving_eval μ b).measure_preimage measurableSet_Ioi.nullMeasurableSet).le
+  · exact (Measure.pi_eval_preimage μ b _).le
   · rw [Measure.pi_setOf_lt_and_forall_ne_le μ b z fun _ ↦ c]
     gcongr
-  · exact ((measurePreserving_eval μ a).measure_preimage measurableSet_Iic.nullMeasurableSet).le
+  · exact (Measure.pi_eval_preimage μ a _).le
 
 variable {𝓞 𝓨 : Type*} [MeasurableSpace 𝓞] [MeasurableSpace 𝓨]
   {F : (n : ℕ) → Hist 𝓞 α 𝓨 n × 𝓞 → α → Measure β} {hF : ∀ n a, Measurable fun x ↦ F n x a}
@@ -377,9 +372,9 @@ lemma measure_action_eq (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP
 `s` of pasts of round `n` there is an arm `b` and a level `c` such that the perturbation of `a` is
 almost surely below `c` and that of `b` almost surely at least `c`, then `a` is almost surely not
 played at round `n` while the past is in `s`. -/
-lemma measure_preimage_inter_action_eq_zero [TopologicalSpace β] [OpensMeasurableSpace β]
-    [OrderClosedTopology β] (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P)
-    (n : ℕ) {s : Set (Hist 𝓞 α 𝓨 n × 𝓞)} (hs : MeasurableSet s) (a : α)
+lemma measure_preimage_inter_action_eq_zero
+    (h : IsAlgEnvSeq O A Y (perturbedLeaderAlgorithm F hF hP) env P) (n : ℕ)
+    {s : Set (Hist 𝓞 α 𝓨 n × 𝓞)} (hs : MeasurableSet s) (a : α)
     (hab : ∀ x ∈ s, ∃ b c, F n x a (Set.Ici c) = 0 ∧ F n x b (Set.Iio c) = 0) :
     P ((fun ω ↦ (history O A Y n ω, O n ω)) ⁻¹' s ∩ A n ⁻¹' {a}) = 0 := by
   have hX : Measurable fun ω ↦ (history O A Y n ω, O n ω) :=

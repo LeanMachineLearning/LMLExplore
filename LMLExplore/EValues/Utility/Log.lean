@@ -103,9 +103,8 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q : Measure Ω} {f : Ω → �
 /-- The logarithm of a function with a finite expectation has an integral in the extended reals,
 with no measurability assumption. -/
 lemma eintegrable_log_of_lintegral_ne_top (h : ∫⁻ ω, f ω ∂Q ≠ ∞) :
-    EIntegrable (fun ω ↦ ENNReal.log (f ω)) Q := by
-  refine .inl (ne_top_of_le_ne_top h (lintegral_mono fun ω ↦ ?_))
-  simpa using ENNReal.toENNReal_log_le_div_add (a := f ω) one_pos ENNReal.one_ne_top
+    EIntegrable (fun ω ↦ ENNReal.log (f ω)) Q :=
+  .inl (ne_top_of_le_ne_top h (lintegral_toENNReal_log_le f Q))
 
 /-- **Jensen's inequality for the logarithm**: a function whose expectation under a probability
 measure is at most `1` has a nonpositive expected logarithm. -/

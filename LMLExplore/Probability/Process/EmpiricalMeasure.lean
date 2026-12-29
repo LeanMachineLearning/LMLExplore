@@ -57,6 +57,8 @@ of the terms of the sample.
 
 ## Main statements
 
+* `TauCeti.Probability.ae_empiricalMeasureOfFintype_iff`: the properties that hold almost everywhere
+  for the empirical measure are those that hold for every point of the population.
 * `TauCeti.Probability.pi_empiricalMeasureOfFintype`: the i.i.d. law of the empirical measure is the
   empirical measure of the tuples of points of the population.
 * `TauCeti.Probability.lintegral_pi_empiricalMeasureOfFintype`,
@@ -121,6 +123,12 @@ variable {α ι κ E F : Type*} [MeasurableSpace α] [Fintype κ] [Nonempty κ]
 /-! ### V-statistics of a finite population -/
 
 section Population
+
+/-- A property holds almost everywhere for the empirical measure of a finite population exactly when
+it holds for every point of the population. -/
+theorem ae_empiricalMeasureOfFintype_iff [MeasurableSingletonClass α] {y : κ → α} {p : α → Prop} :
+    (∀ᵐ x ∂(empiricalMeasureOfFintype y : Measure α), p x) ↔ ∀ i, p (y i) := by
+  simp [ae_dirac_eq]
 
 variable [Fintype ι]
 

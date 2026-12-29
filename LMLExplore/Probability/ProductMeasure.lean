@@ -10,14 +10,19 @@ public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.Filtration
 public import Mathlib.Probability.UniformOn
+public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 public import TauCeti.Probability.Ergodic.BernoulliShift
+import LMLExplore.Algebra.BigOperators.Group.Finset.Piecewise
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import Mathlib.MeasureTheory.Integral.Indicator
 import LMLExplore.Probability.Independence.Integration
+import LMLExplore.Probability.Process.Stopping
+import LeanMachineLearning.ForMathlib.Probability.Independence.Basic
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
+import Statlib.ForMathlib.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.Independence.Map
@@ -69,7 +74,14 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   `MeasureTheory.tendsto_measure_pi_one_of_ae_eventually_mem` and
   `MeasureTheory.tendsto_measure_pi_zero_of_ae_eventually_notMem` have limits `1` and `0`.
 * `ProbabilityTheory.indepSet_eval_preimage_infinitePi`: under a product of probability measures,
-  events of two different coordinates are independent.
+  events of two different coordinates are independent;
+  `ProbabilityTheory.iIndepFun_comp_eval_infinitePi`: almost everywhere measurable functions of the
+  coordinates are independent.
+* `ProbabilityTheory.indepFun_fst_apply_of_dependsOn`,
+  `ProbabilityTheory.indepFun_snd_apply_of_dependsOn`: under the product of a product of
+  probability measures and of a probability measure, in this order or in the other one, a
+  coordinate of the first (second) component is independent of the measurable functions of the pair
+  that do not depend on this coordinate.
 * `ProbabilityTheory.infinitePi_uniformOn_setOf_eq_true`,
   `ProbabilityTheory.prod_infinitePi_uniformOn_setOf_snd_eq_true`: each of a family of independent
   fair bits is `1` with probability `1 / 2`, alone or next to a coordinate of law `ν`.
@@ -104,11 +116,17 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   `Filtration.piLT`, read after the shift by `a`, is measurable at time `n`.
 * `MeasureTheory.measurable_piLT_appendSeq`: the first `k + n` terms of `appendSeq x y`, for a tuple
   `x` of length `k`, are functions of `x` and of the first `n` terms of `y`.
+* `MeasureTheory.isStoppingTime_appendSeq_sub`: the time that a stopping time of the observations
+  and of auxiliary variables takes after a given past is a stopping time of the fresh observations.
 * `MeasureTheory.indepFun_initSeg_shift_iterate`: the first `t` terms are independent of the
   terms after them.
 * `MeasureTheory.lintegral_mul_comp_shift_iterate`, `MeasureTheory.integral_mul_comp_shift_iterate`:
   the expectation of the product of a function of the first `t` terms and a function of the terms
   after them is the product of the expectations.
+* `MeasureTheory.lintegral_prod_comp_shift_iterate_sum`,
+  `MeasureTheory.infinitePi_setOf_forall_shift_iterate_sum_mem`: under an i.i.d. law, the
+  expectation of a product of functions read on consecutive blocks of terms is the product of the
+  expectations, and events of consecutive blocks are independent.
 * `MeasureTheory.Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure`: the infinite product
   is `0` as soon as one factor is not a probability measure.
 * `MeasureTheory.Measure.absolutelyContinuous_trim_piLT_infinitePi`,
@@ -140,10 +158,16 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   in their linear span.
 * `ProbabilityTheory.indep_piLE_comap_eval_succ`: under a product of probability measures, the
   term `n + 1` is independent of `Filtration.piLE n`.
+* `ProbabilityTheory.setLIntegral_comp_eval_infinitePi`,
+  `ProbabilityTheory.setIntegral_comp_eval_infinitePi`,
+  `ProbabilityTheory.setEIntegral_comp_eval_infinitePi`: for an event `s` of `Filtration.piLT i`,
+  `∫⁻ ω in s, f (ω i) = (Π μ) s * ∫⁻ f ∂μ i` under a product of probability measures `μ`, and its
+  forms for the Bochner integral and for the extended integral of a function with values in
+  `[-∞, ∞]`.
 * `ProbabilityTheory.setLIntegral_comp_eval_succ_infinitePi`,
   `ProbabilityTheory.setIntegral_comp_eval_succ_infinitePi`: for an event `s` of
   `Filtration.piLE n`, `∫⁻ ω in s, f (ω (n + 1)) = (Π μ) s * ∫⁻ f ∂μ (n + 1)` under a product of
-  probability measures `μ`, and its real form.
+  probability measures `μ`, and its form for the Bochner integral.
 
 ## Implementation notes
 
@@ -161,7 +185,12 @@ at commit `6db2ef6`, where it is a step of a proof and a statement for stopping 
 `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
 `8021b21f454e6fbeca5799b3fe91e6641be177b9`. `MeasureTheory.measurePreserving_appendSeq` is adapted
 from `EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Append.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, and `MeasureTheory.isStoppingTime_appendSeq_sub`
+from `EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/Round.lean` in the same
+repository at the same commit.
+`ProbabilityTheory.setEIntegral_comp_eval_infinitePi` is adapted from a step of
+`EValuesResearch/ForLMLExplore/EValues/TestSupermartingale/BetAfterVisits.lean` in
+the same repository, at the same commit.
 
 ## References
 
@@ -371,6 +400,33 @@ lemma measurable_piLT_appendSeq (k n : ℕ) :
   · simp only [appendSeq_of_le _ _ (not_lt.1 hik)]
     exact (Filtration.measurable_piLT_apply (by omega)).comp measurable_snd
 
+section AppendSeq
+
+variable {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢} {𝓖 : Filtration ℕ m𝓢}
+  {T : 𝓢 × (ℕ → 𝓧) → WithTop ℕ} {k : ℕ}
+
+/-- Let `T` be a stopping time of the observations and of auxiliary variables revealed along the
+filtration `𝓖`. After the auxiliary variables `u` and the first `k` observations `x`, the number
+`T (u, appendSeq x y) - k` of the fresh observations `y` until `T` is a stopping time of these fresh
+observations. -/
+lemma isStoppingTime_appendSeq_sub (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) (u : 𝓢)
+    (x : Fin k → 𝓧) :
+    IsStoppingTime Filtration.piLT fun y : ℕ → 𝓧 ↦ T (u, appendSeq x y) - (k : WithTop ℕ) :=
+  hT.comp_sub_natCast (φ := fun y ↦ (u, appendSeq x y)) fun n ↦
+    (𝓖.measurable_prod_prodMk_left Filtration.piLT (k + n) u).comp
+      ((measurable_piLT_appendSeq k n).comp (measurable_const.prodMk measurable_id))
+
+/-- If a stopping time is larger than `k` after the auxiliary variables `u` and the first `k`
+observations `x`, for some fresh observations, it is so for all the fresh observations. -/
+lemma one_le_appendSeq_sub (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) {u : 𝓢}
+    {x : Fin k → 𝓧} {y₀ : ℕ → 𝓧} (h : (k : WithTop ℕ) < T (u, appendSeq x y₀)) (y : ℕ → 𝓧) :
+    1 ≤ T (u, appendSeq x y) - (k : WithTop ℕ) := by
+  refine ((isStoppingTime_appendSeq_sub hT u x).eq_zero_or_one_le
+    Filtration.piLT_zero).resolve_left (fun h0 ↦ ?_) y
+  exact h.not_ge (tsub_eq_zero_iff_le.1 (congrFun h0 y₀))
+
+end AppendSeq
+
 /-- Under an i.i.d. law, the first `t` terms are independent of the terms after them. -/
 lemma indepFun_initSeg_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure P] (t : ℕ) :
     IndepFun (initSeg t) ((shift 𝓧)^[t]) (Measure.infinitePi fun _ : ℕ ↦ P) := by
@@ -391,6 +447,60 @@ lemma lintegral_mul_comp_shift_iterate (P : Measure 𝓧) [IsProbabilityMeasure 
   rw [← (measurePreserving_shift_iterate P t).lintegral_comp hg]
   exact lintegral_mul_eq_lintegral_mul_lintegral_of_indepFun (hF.comp (measurable_initSeg t))
     (hg.comp (measurable_shift_iterate t)) ((indepFun_initSeg_shift_iterate P t).comp hF hg)
+
+open Finset in
+/-- **Products over consecutive blocks.** Let `g k`, for `k < n`, be a function of the first `m k`
+terms, and read `g 0, …, g (n - 1)` on consecutive blocks of `m 0, …, m (n - 1)` terms. Under an
+i.i.d. law, the expectation of their product is the product of their expectations. -/
+lemma lintegral_prod_comp_shift_iterate_sum (P : Measure 𝓧) [IsProbabilityMeasure P] {m : ℕ → ℕ}
+    {g : ℕ → (ℕ → 𝓧) → ℝ≥0∞} {n : ℕ} (hg : ∀ k < n, Measurable[Filtration.piLT (m k)] (g k)) :
+    ∫⁻ ω, ∏ k ∈ range n, g k ((shift 𝓧)^[∑ i ∈ range k, m i] ω)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
+      ∏ k ∈ range n, ∫⁻ ω, g k ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hprod : Measurable[Filtration.piLT (∑ i ∈ range n, m i)] fun ω ↦
+        ∏ k ∈ range n, g k ((shift 𝓧)^[∑ i ∈ range k, m i] ω) := by
+      refine Finset.measurable_fun_prod _ fun k hk ↦
+        (hg k ?_).comp (measurable_piLT_shift_iterate ?_)
+      · exact (mem_range.1 hk).trans n.lt_succ_self
+      · rw [← sum_range_succ]
+        exact sum_le_sum_of_subset (range_subset_range.2 (mem_range.1 hk))
+    simp_rw [prod_range_succ]
+    rw [lintegral_mul_comp_shift_iterate P hprod
+      ((hg n n.lt_succ_self).mono (Filtration.piLT.le _) le_rfl),
+      ih fun k hk ↦ hg k (hk.trans n.lt_succ_self)]
+
+open Finset in
+/-- **Events of consecutive blocks are independent.** Let `A k`, for `k < n`, be an event of the
+first `m k` terms, and read `A 0, …, A (n - 1)` on consecutive blocks of `m 0, …, m (n - 1)` terms.
+Under an i.i.d. law, the probability that they all occur is the product of their probabilities. -/
+lemma infinitePi_setOf_forall_shift_iterate_sum_mem (P : Measure 𝓧) [IsProbabilityMeasure P]
+    {m : ℕ → ℕ} {A : ℕ → Set (ℕ → 𝓧)} {n : ℕ}
+    (hA : ∀ k < n, MeasurableSet[Filtration.piLT (m k)] (A k)) :
+    Measure.infinitePi (fun _ : ℕ ↦ P)
+        {ω | ∀ k < n, (shift 𝓧)^[∑ i ∈ range k, m i] ω ∈ A k} =
+      ∏ k ∈ range n, Measure.infinitePi (fun _ : ℕ ↦ P) (A k) := by
+  have hA' (k : ℕ) (hk : k ∈ range n) : MeasurableSet (A k) :=
+    Filtration.piLT.le _ _ (hA k (mem_range.1 hk))
+  have hset : {ω | ∀ k < n, (shift 𝓧)^[∑ i ∈ range k, m i] ω ∈ A k} =
+      ⋂ k ∈ range n, (shift 𝓧)^[∑ i ∈ range k, m i] ⁻¹' A k := by
+    ext ω
+    simp
+  have hmeas : MeasurableSet {ω | ∀ k < n, (shift 𝓧)^[∑ i ∈ range k, m i] ω ∈ A k} := by
+    rw [hset]
+    exact Finset.measurableSet_biInter _ fun k hk ↦ measurable_shift_iterate _ (hA' k hk)
+  have h := lintegral_prod_comp_shift_iterate_sum P (g := fun k ↦ (A k).indicator 1)
+    fun k hk ↦ Measurable.indicator measurable_const (hA k hk)
+  rw [prod_congr rfl fun k hk ↦ lintegral_indicator_one (hA' k hk)] at h
+  rw [← h, ← lintegral_indicator_one hmeas, hset]
+  refine lintegral_congr fun ω ↦ ?_
+  have hprod := prod_indicator_const_apply (range n)
+    (fun k ↦ (shift 𝓧)^[∑ i ∈ range k, m i] ⁻¹' A k) (1 : (ℕ → 𝓧) → ℝ≥0∞) ω
+  rw [one_pow] at hprod
+  simp_rw [← Set.indicator_comp_right, Pi.one_comp]
+  exact hprod.symm
 
 /-- Under an i.i.d. law, the expectation of the product of a real function of the first `t` terms
 and a real function of the terms after them is the product of their expectations. -/
@@ -683,10 +793,8 @@ theorem infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure (X i))
       · simpa [Function.update_of_ne hij] using h.1 i ⟨hij, hi⟩
   rw [h_pre, prod_prod, infinitePi_pi _ fun i _ ↦ ht i]
   by_cases hj : j ∈ s
-  · rw [ite_eq_left hj, ← Finset.mul_prod_erase s _ hj, Function.update_self, mul_comm]
-    congr 1
-    exact Finset.prod_congr rfl fun i hi ↦ by
-      rw [Function.update_of_ne (Finset.ne_of_mem_erase hi)]
+  · rw [ite_eq_left hj, mul_comm]
+    exact (Finset.prod_apply_update_of_mem hj (fun i (m : Measure (X i)) ↦ m (t i)) μ ν).symm
   · rw [ite_eq_right hj, measure_univ, mul_one, Finset.erase_eq_of_notMem hj]
     exact Finset.prod_congr rfl fun i hi ↦ by
       rw [Function.update_of_ne (ne_of_mem_of_not_mem hi hj)]
@@ -794,6 +902,54 @@ theorem indepSet_eval_preimage_infinitePi {ι : Type*} {X : ι → Type*}
     (((iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).indepFun
       hij).measure_inter_preimage_eq_mul s t hs ht)
 
+/-- Under a product of probability measures, almost everywhere measurable functions of the
+coordinates are independent. Mathlib's `iIndepFun_infinitePi` is for measurable functions. -/
+lemma iIndepFun_comp_eval_infinitePi {ι : Type*} {X E : ι → Type*} [∀ i, MeasurableSpace (X i)]
+    [∀ i, MeasurableSpace (E i)] {μ : (i : ι) → Measure (X i)} [∀ i, IsProbabilityMeasure (μ i)]
+    {f : (i : ι) → X i → E i} (hf : ∀ i, AEMeasurable (f i) (μ i)) :
+    iIndepFun (fun i ω ↦ f i (ω i)) (Measure.infinitePi μ) :=
+  (TauCeti.Probability.iIndepFun_eval_infinitePi μ).comp₀ f
+    (fun i ↦ (measurable_pi_apply i).aemeasurable)
+    fun i ↦ by rw [(measurePreserving_eval_infinitePi μ i).map_eq]; exact hf i
+
+/-- Under the product of a product of probability measures and of a probability measure `ξ`, the
+coordinate `i` of the first component is independent of every measurable function `f` of the pair
+that depends on the first component through the coordinates in a set `s` only, for `i ∉ s`. -/
+theorem indepFun_fst_apply_of_dependsOn {ι 𝓣 β : Type*} {X : ι → Type*}
+    [∀ i, MeasurableSpace (X i)] [MeasurableSpace 𝓣] [MeasurableSpace β] (μ : ∀ i, Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] (ξ : Measure 𝓣) [IsProbabilityMeasure ξ] {s : Set ι} {i : ι}
+    (hi : i ∉ s) {f : (∀ i, X i) × 𝓣 → β} (hf : Measurable f)
+    (hfs : ∀ t, DependsOn (fun x ↦ f (x, t)) s) :
+    IndepFun (fun p ↦ p.1 i) f ((Measure.infinitePi μ).prod ξ) := by
+  classical
+  -- a product of probability measures charges some point
+  obtain ⟨x₀⟩ : Nonempty (∀ i, X i) := (Measure.infinitePi μ).nonempty_of_neZero
+  have hind : IndepFun (fun x ↦ x i) s.domRestrict (Measure.infinitePi μ) := by
+    refine ((indepFun_iff_map_prod_eq_prod_map_map (by fun_prop)
+      (measurable_pi_apply i).aemeasurable).2 ?_).symm
+    rw [Measure.infinitePi_map_domRestrict_prodMk_eval μ hi, Measure.infinitePi_map_eval,
+      Measure.infinitePi_map_restrict']
+  -- `f` is a function of the coordinates in `s` and of the second component
+  let e : (∀ j : s, X j) × 𝓣 → (∀ i, X i) × 𝓣 :=
+    fun p ↦ (fun j ↦ if hj : j ∈ s then p.1 ⟨j, hj⟩ else x₀ j, p.2)
+  have he : Measurable e := by fun_prop
+  have hfe : f = (f ∘ e) ∘ fun p ↦ (s.domRestrict p.1, p.2) :=
+    funext fun p ↦ hfs p.2 fun j hj ↦ by simp [hj]
+  rw [hfe]
+  exact (hind.fst_prod (by fun_prop) (by fun_prop)).comp measurable_id (hf.comp he)
+
+/-- Under the product of a probability measure `ξ` and of a product of probability measures, the
+coordinate `i` of the second component is independent of every measurable function `f` of the pair
+that depends on the second component through the coordinates in a set `s` only, for `i ∉ s`. -/
+theorem indepFun_snd_apply_of_dependsOn {ι 𝓣 β : Type*} {X : ι → Type*}
+    [∀ i, MeasurableSpace (X i)] [MeasurableSpace 𝓣] [MeasurableSpace β] (μ : ∀ i, Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] (ξ : Measure 𝓣) [IsProbabilityMeasure ξ] {s : Set ι} {i : ι}
+    (hi : i ∉ s) {f : 𝓣 × (∀ i, X i) → β} (hf : Measurable f)
+    (hfs : ∀ t, DependsOn (fun x ↦ f (t, x)) s) :
+    IndepFun (fun p ↦ p.2 i) f (ξ.prod (Measure.infinitePi μ)) := by
+  rw [← Measure.prod_swap, indepFun_map_iff (by fun_prop) (by fun_prop) hf.aemeasurable]
+  exact indepFun_fst_apply_of_dependsOn μ ξ hi (hf.comp measurable_swap) hfs
+
 /-! ### Independent fair bits -/
 
 section FairBits
@@ -850,6 +1006,54 @@ end FairBits
 
 /-! ### The next term of a sequence -/
 
+section StrictPast
+
+variable {ι : Type*} [Preorder ι] {X : ι → Type*} [∀ i, MeasurableSpace (X i)]
+
+/-- Under a product of probability measures `μ`, for an event `s` determined by the coordinates
+`j < i` and an almost everywhere measurable `f`, `∫⁻ ω in s, f (ω i) = (Π μ) s * ∫⁻ f ∂μ i`. -/
+lemma setLIntegral_comp_eval_infinitePi (μ : (i : ι) → Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] {i : ι} {f : X i → ℝ≥0∞} (hf : AEMeasurable f (μ i))
+    {s : Set (Π i, X i)} (hs : MeasurableSet[Filtration.piLT (X := X) i] s) :
+    ∫⁻ ω in s, f (ω i) ∂(Measure.infinitePi μ) =
+      (Measure.infinitePi μ) s * ∫⁻ x, f x ∂μ i := by
+  have hmap := (measurePreserving_eval_infinitePi μ i).map_eq
+  rw [Filtration.piLT_eq_naturalLT] at hs
+  rw [(Filtration.indep_naturalLT_infinitePi μ i).symm.setLIntegral_eq_mul (Filtration.le _ i)
+    (measurable_pi_apply _).aemeasurable hs (hmap ▸ hf), ← hmap,
+    lintegral_map' (hmap ▸ hf) (measurable_pi_apply _).aemeasurable]
+
+/-- Under a product of probability measures `μ`, for an event `s` determined by the coordinates
+`j < i` and an almost everywhere strongly measurable `f`,
+`∫ ω in s, f (ω i) = (Π μ).real s • ∫ f ∂μ i`. -/
+lemma setIntegral_comp_eval_infinitePi {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (μ : (i : ι) → Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)] {i : ι} {f : X i → E}
+    (hf : AEStronglyMeasurable f (μ i)) {s : Set (Π i, X i)}
+    (hs : MeasurableSet[Filtration.piLT (X := X) i] s) :
+    ∫ ω in s, f (ω i) ∂(Measure.infinitePi μ) =
+      (Measure.infinitePi μ).real s • ∫ x, f x ∂μ i := by
+  have hmap := (measurePreserving_eval_infinitePi μ i).map_eq
+  rw [Filtration.piLT_eq_naturalLT] at hs
+  rw [(Filtration.indep_naturalLT_infinitePi μ i).symm.setIntegral_eq_smul (Filtration.le _ i)
+    (measurable_pi_apply _).aemeasurable hs (hmap ▸ hf), integral_comp_eval_infinitePi hf]
+
+/-- Under a product of probability measures `μ`, for an event `s` determined by the coordinates
+`j < i` and an almost everywhere measurable `f` with values in `[-∞, ∞]`,
+`∫ᵉ ω in s, f (ω i) = (Π μ) s * ∫ᵉ f ∂μ i`. -/
+lemma setEIntegral_comp_eval_infinitePi (μ : (i : ι) → Measure (X i))
+    [∀ i, IsProbabilityMeasure (μ i)] {i : ι} {f : X i → EReal} (hf : AEMeasurable f (μ i))
+    {s : Set (Π i, X i)} (hs : MeasurableSet[Filtration.piLT (X := X) i] s) :
+    ∫ᵉ ω in s, f (ω i) ∂(Measure.infinitePi μ) =
+      ((Measure.infinitePi μ) s : EReal) * ∫ᵉ x, f x ∂μ i := by
+  rw [eintegral, setLIntegral_comp_eval_infinitePi μ (f := fun x ↦ (f x).toENNReal)
+      hf.ereal_toENNReal hs,
+    setLIntegral_comp_eval_infinitePi μ (f := fun x ↦ (-f x).toENNReal)
+      (measurable_neg.comp_aemeasurable hf).ereal_toENNReal hs, eintegral]
+  simp only [EReal.coe_ennreal_mul]
+  exact (EReal.mul_sub_of_nonneg_of_ne_top (EReal.coe_ennreal_nonneg _) (by simp)).symm
+
+end StrictPast
+
 variable {X : ℕ → Type*} [mX : ∀ n, MeasurableSpace (X n)]
 
 /-- Under a product of probability measures, the term `n + 1` of a sequence is independent of its
@@ -858,40 +1062,29 @@ lemma indep_piLE_comap_eval_succ (μ : (n : ℕ) → Measure (X n))
     [∀ n, IsProbabilityMeasure (μ n)] (n : ℕ) :
     Indep (Filtration.piLE (X := X) n) ((mX (n + 1)).comap fun ω : Π n, X n ↦ ω (n + 1))
       (Measure.infinitePi μ) := by
-  have h := (iIndepFun_infinitePi (P := μ) (X := fun _ ↦ id)
-    fun _ ↦ measurable_id).indepFun_finset (Finset.Iic n) {n + 1} (by simp)
-    fun i ↦ measurable_pi_apply i
-  have h' : (fun ω : Π n, X n ↦ Preorder.frestrictLe n ω)
-      ⟂ᵢ[Measure.infinitePi μ] fun ω ↦ ω (n + 1) := by
-    -- the second family is read off at the only point `n + 1` of `{n + 1}`
-    simpa [Function.comp_def, Preorder.frestrictLe, Finset.restrict_def] using
-      h.comp measurable_id (measurable_pi_apply ⟨n + 1, Finset.mem_singleton_self _⟩)
-  rw [Filtration.piLE_eq_comap_frestrictLe]
-  exact (IndepFun_iff_Indep _ _ _).mp h'
+  rw [← Filtration.piLT_add_one, Filtration.piLT_eq_naturalLT]
+  exact (Filtration.indep_naturalLT_infinitePi μ (n + 1)).symm
 
 /-- Under a product of probability measures `μ`, for an event `s` determined by the first `n + 1`
-terms of a sequence, `∫⁻ ω in s, f (ω (n + 1)) = (Π μ) s * ∫⁻ f ∂μ (n + 1)`. -/
+terms of a sequence and an almost everywhere measurable `f`,
+`∫⁻ ω in s, f (ω (n + 1)) = (Π μ) s * ∫⁻ f ∂μ (n + 1)`. -/
 lemma setLIntegral_comp_eval_succ_infinitePi (μ : (n : ℕ) → Measure (X n))
-    [∀ n, IsProbabilityMeasure (μ n)] {n : ℕ} {f : X (n + 1) → ℝ≥0∞} (hf : Measurable f)
+    [∀ n, IsProbabilityMeasure (μ n)] {n : ℕ} {f : X (n + 1) → ℝ≥0∞}
+    (hf : AEMeasurable f (μ (n + 1)))
     {s : Set (Π n, X n)} (hs : MeasurableSet[Filtration.piLE (X := X) n] s) :
     ∫⁻ ω in s, f (ω (n + 1)) ∂(Measure.infinitePi μ) =
-      (Measure.infinitePi μ) s * ∫⁻ x, f x ∂μ (n + 1) := by
-  rw [(indep_piLE_comap_eval_succ μ n).setLIntegral_eq_mul (Filtration.le _ n)
-    (measurable_pi_apply _).aemeasurable hs hf.aemeasurable,
-    (measurePreserving_eval_infinitePi μ (n + 1)).lintegral_comp hf]
+      (Measure.infinitePi μ) s * ∫⁻ x, f x ∂μ (n + 1) :=
+  setLIntegral_comp_eval_infinitePi μ hf (by rwa [Filtration.piLT_add_one])
 
 /-- Under a product of probability measures `μ`, for an event `s` determined by the first `n + 1`
 terms of a sequence and an almost everywhere strongly measurable `f`,
-`∫ ω in s, f (ω (n + 1)) = (Π μ).real s * ∫ f ∂μ (n + 1)`. -/
-lemma setIntegral_comp_eval_succ_infinitePi (μ : (n : ℕ) → Measure (X n))
-    [∀ n, IsProbabilityMeasure (μ n)] {n : ℕ} {f : X (n + 1) → ℝ}
+`∫ ω in s, f (ω (n + 1)) = (Π μ).real s • ∫ f ∂μ (n + 1)`. -/
+lemma setIntegral_comp_eval_succ_infinitePi {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (μ : (n : ℕ) → Measure (X n)) [∀ n, IsProbabilityMeasure (μ n)] {n : ℕ} {f : X (n + 1) → E}
     (hf : AEStronglyMeasurable f (μ (n + 1)))
     {s : Set (Π n, X n)} (hs : MeasurableSet[Filtration.piLE (X := X) n] s) :
     ∫ ω in s, f (ω (n + 1)) ∂(Measure.infinitePi μ) =
-      (Measure.infinitePi μ).real s * ∫ x, f x ∂μ (n + 1) := by
-  have hmap := (measurePreserving_eval_infinitePi μ (n + 1)).map_eq
-  rw [(indep_piLE_comap_eval_succ μ n).setIntegral_eq_mul (Filtration.le _ n)
-    (measurable_pi_apply _).aemeasurable hs (hmap ▸ hf), ← hmap,
-    integral_map (measurable_pi_apply _).aemeasurable (hmap ▸ hf)]
+      (Measure.infinitePi μ).real s • ∫ x, f x ∂μ (n + 1) :=
+  setIntegral_comp_eval_infinitePi μ hf (by rwa [Filtration.piLT_add_one])
 
 end ProbabilityTheory

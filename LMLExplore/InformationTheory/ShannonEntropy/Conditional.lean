@@ -10,13 +10,15 @@ public import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 public import Mathlib.Probability.IdentDistrib
 import LMLExplore.Probability.HasCondDistrib
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
+import TauCeti.InformationTheory.KullbackLeibler.ChainRule
 
 /-!
 # Conditional entropy
 
 The conditional entropy `H(Y | X)` of a random variable `Y` given a random variable `X` is the mean
 of the Shannon entropies of the conditional laws of `Y` given `X`. It is in `[0, ∞]`, and no result
-of this file assumes that an entropy is finite.
+of this file assumes that an entropy is finite, except the equality case of Gibbs' inequality,
+`InformationTheory.condEntropy_eq_lintegral_log_inv_iff`.
 
 ## Main definitions
 
@@ -34,12 +36,19 @@ measurable singletons.
   conditional entropy depends only on the almost everywhere equivalence classes of `X` and `Y`, and
   only on the joint law of `(X, Y)`, for `Y` with values in any nonempty standard Borel space.
 * `ProbabilityTheory.IndepFun.condEntropy_eq_shannonEntropy_map`: `H(Y | X) = H(Y)` if `X` and `Y`
-  are independent, and `InformationTheory.condEntropy_comp_self`: `H(g(X) | X) = 0`, for `Y` and
-  `g(X)` with values in any nonempty standard Borel space.
+  are independent, `InformationTheory.condEntropy_eq_shannonEntropy_map_of_subsingleton`: the same
+  if `X` has values in a space of at most one point, and
+  `InformationTheory.condEntropy_comp_self`: `H(g(X) | X) = 0`, for `Y` and `g(X)` with values in
+  any nonempty standard Borel space.
 * `InformationTheory.condEntropy_eq_lintegral_log_inv`: `H(Y | X)` is the mean of
   `log (1 / p(Y | X))`.
+* `InformationTheory.lintegral_klDiv_condDistrib_add_condEntropy`: for every Markov kernel `η`, the
+  mean of the relative entropies of the conditional laws of `Y` given `X` with respect to `η (X)`,
+  plus `H(Y | X)`, is the mean of `log (1 / η (X) {Y})`.
 * `InformationTheory.condEntropy_le_lintegral_log_inv`: Gibbs' inequality for conditional laws:
-  `H(Y | X)` is at most the mean of `log (1 / η (X) {Y})`, for every Markov kernel `η`.
+  `H(Y | X)` is at most the mean of `log (1 / η (X) {Y})`, for every Markov kernel `η`;
+  `InformationTheory.condEntropy_eq_lintegral_log_inv_iff`: if `H(Y | X) < ∞`, there is equality if
+  and only if `η` is a version of the conditional law of `Y` given `X`.
 * `InformationTheory.condEntropy_le_shannonEntropy_map`: `H(Y | X) ≤ H(Y)`, and
   `InformationTheory.condEntropy_le_condEntropy_comp`: `H(Y | X) ≤ H(Y | g(X))`, for a random
   variable `X` with values in any measurable space.
@@ -126,6 +135,16 @@ theorem _root_.ProbabilityTheory.IndepFun.condEntropy_eq_shannonEntropy_map {μ 
     condEntropy Y X μ = shannonEntropy (μ.map Y) := by
   simp [(h.hasCondDistrib_const hX (hasLaw_map hY)).condEntropy_eq]
 
+/-- A random variable `X` with values in a space of at most one point gives no information:
+`H(Y | X) = H(Y)`. -/
+theorem condEntropy_eq_shannonEntropy_map_of_subsingleton {μ : Measure Ω}
+    [IsProbabilityMeasure μ] [Subsingleton α] (hY : AEMeasurable Y μ) :
+    condEntropy Y X μ = shannonEntropy (μ.map Y) := by
+  obtain ⟨ω⟩ := μ.nonempty_of_neZero
+  have hX : X = fun _ ↦ X ω := funext fun _ ↦ Subsingleton.elim _ _
+  rw [hX]
+  exact (indepFun_const_left _ Y).condEntropy_eq_shannonEntropy_map aemeasurable_const hY
+
 /-- A measurable function of `X` has conditional entropy `0` given `X`: `H(g(X) | X) = 0`. -/
 theorem condEntropy_comp_self (hX : AEMeasurable X μ) {g : α → β} (hg : Measurable g) :
     condEntropy (fun ω ↦ g (X ω)) X μ = 0 := by
@@ -163,14 +182,43 @@ lemma condEntropy_eq_lintegral_log_inv [IsFiniteMeasure μ] (hX : AEMeasurable X
     condEntropy Y X μ = ∫⁻ ω, (ENNReal.log (condDistrib Y X μ (X ω) {Y ω})⁻¹).toENNReal ∂μ := by
   simpa [condEntropy_def] using lintegral_crossEntropy_condDistrib hX hY (condDistrib Y X μ)
 
+/-- **The conditional entropy plus the relative entropy is the conditional cross-entropy**: for a
+Markov kernel `η` and a random variable `Y` with values in a countable space with measurable
+singletons, the mean over `X` of the relative entropy of the conditional law of `Y` given `X` with
+respect to `η (X)`, plus `H(Y | X)`, is the mean of `log (1 / η (X) {Y})`, in `[0, ∞]`. -/
+theorem lintegral_klDiv_condDistrib_add_condEntropy [IsFiniteMeasure μ] (hX : AEMeasurable X μ)
+    (hY : AEMeasurable Y μ) (η : Kernel α β) [IsMarkovKernel η] :
+    ∫⁻ ω, klDiv (condDistrib Y X μ (X ω)) (η (X ω)) ∂μ + condEntropy Y X μ =
+      ∫⁻ ω, (ENNReal.log (η (X ω) {Y ω})⁻¹).toENNReal ∂μ := by
+  have hm : AEMeasurable (fun ω ↦ shannonEntropy (condDistrib Y X μ (X ω))) μ :=
+    (condDistrib Y X μ).measurable_shannonEntropy.comp_aemeasurable hX
+  rw [← lintegral_crossEntropy_condDistrib hX hY, condEntropy_def, ← lintegral_add_right' _ hm]
+  simp_rw [klDiv_add_shannonEntropy]
+
 /-- **Gibbs' inequality for conditional laws**: the conditional entropy of `Y` given `X` is at most
 the mean of `log (1 / η (X) {Y})`, for every Markov kernel `η` and every random variable `Y` with
 values in a countable space with measurable singletons. -/
 theorem condEntropy_le_lintegral_log_inv [IsFiniteMeasure μ] (hX : AEMeasurable X μ)
     (hY : AEMeasurable Y μ) (η : Kernel α β) [IsMarkovKernel η] :
     condEntropy Y X μ ≤ ∫⁻ ω, (ENNReal.log (η (X ω) {Y ω})⁻¹).toENNReal ∂μ := by
-  rw [← lintegral_crossEntropy_condDistrib hX hY, condEntropy_def]
-  exact lintegral_mono fun ω ↦ shannonEntropy_le_crossEntropy _ prob_le_one
+  rw [← lintegral_klDiv_condDistrib_add_condEntropy hX hY]
+  exact le_add_self
+
+/-- **The equality case of Gibbs' inequality for conditional laws**: if the conditional entropy of
+`Y` given `X` is finite, it is equal to the mean of `log (1 / η (X) {Y})`, for a Markov kernel `η`,
+if and only if `η` is a version of the conditional law of `Y` given `X`. Here `Y` has values in a
+countable space with measurable singletons. -/
+theorem condEntropy_eq_lintegral_log_inv_iff [IsFiniteMeasure μ] (hX : AEMeasurable X μ)
+    (hY : AEMeasurable Y μ) (h : condEntropy Y X μ ≠ ∞) (η : Kernel α β) [IsMarkovKernel η] :
+    condEntropy Y X μ = ∫⁻ ω, (ENNReal.log (η (X ω) {Y ω})⁻¹).toENNReal ∂μ ↔
+      HasCondDistrib Y X η μ := by
+  have hm := Kernel.measurable_klDiv (condDistrib Y X μ) η
+  have h_cancel (a : ℝ≥0∞) : condEntropy Y X μ = a + condEntropy Y X μ ↔ a = 0 := by
+    simpa [eq_comm] using ENNReal.add_left_inj h (b := 0) (c := a)
+  rw [← lintegral_klDiv_condDistrib_add_condEntropy hX hY, h_cancel,
+    ← lintegral_map' hm.aemeasurable hX, lintegral_eq_zero_iff hm]
+  simp only [Filter.EventuallyEq, Pi.zero_apply, klDiv_eq_zero_iff]
+  exact ⟨hasCondDistrib_of_condDistrib_ae_eq hX hY, fun h ↦ h.condDistrib_ae_eq⟩
 
 /-- **Conditioning on less information does not decrease the entropy**: `H(Y | X) ≤ H(Y | g(X))` for
 a measurable map `g`, a random variable `Y` with values in a countable space with measurable

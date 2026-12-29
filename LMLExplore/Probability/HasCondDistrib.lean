@@ -13,6 +13,7 @@ public import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 public import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.Kernel.Composition.KernelLemmas
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
+import LMLExplore.Probability.Independence.Basic
 
 /-!
 # Conditional distributions: joint masses, integrals and composition-products
@@ -81,6 +82,9 @@ given the past of a sequence of observations.
   conditioned on the event `X = x`, when this event has positive finite mass.
 * `ProbabilityTheory.HasCondDistrib.prodMkRight_of_indepFun`: if `Z` is independent of the pair
   `(X, Y)`, then the conditional distribution of `Y` given `X` and `Z` is the one given `X`.
+* `ProbabilityTheory.IndepFun.hasCondDistrib_comp_prodMk`: if `U`, of law `ρ`, is independent of
+  `X` under a finite measure, then the conditional distribution of `f (X, U)` given `X` is the
+  kernel whose value at `x` is the law of `f (x, u)` for `u` of law `ρ`.
 * `ProbabilityTheory.HasCondDistrib.prodMkLeft_of_comp`: if `Z` has conditional distribution
   `η ∘ₖ κ` given `X` and `f` reads off `Z` the point from which `η` draws it, then `Z` has
   conditional distribution `η (f Z)` given `X` and `f Z`.
@@ -114,8 +118,10 @@ given the past of a sequence of observations.
 * `ProbabilityTheory.hasCondDistrib_piLT_condDistrib`: on sequences in a standard Borel space,
   `condDistrib` of a coordinate given the previous ones is a conditional distribution given
   `Filtration.piLT`.
-* `ProbabilityTheory.HasCondDistrib.condExp_id_ae_eq_integral`: given a σ-algebra `m`,
-  `P[f (X) | m] = ∫ f dη` almost everywhere, for integrable `f (X)`.
+* `ProbabilityTheory.HasCondDistrib.condExp_id_comp_ae_eq_integral`: given a σ-algebra `m`, for a
+  function `F ω x` jointly strongly measurable for `m` and the σ-algebra of `x`,
+  `P[F ω (X ω) | m] = ∫ x, F ω x ∂(η ω)` almost everywhere, if `F ω (X ω)` is integrable. The case
+  of a function `f x` is `ProbabilityTheory.HasCondDistrib.condExp_id_ae_eq_integral`.
 
 `hasCondDistrib_snd_compProd_comap` is adapted from the LMLPapers project (same author). The
 characterization, the Bochner integral, the conditional expectation,
@@ -450,6 +456,29 @@ lemma HasCondDistrib.prodMkRight_of_indepFun {𝓩 : Type*} {m𝓩 : MeasurableS
         lintegral_map' hg₂.aemeasurable (hX.prodMk hZ)
 
 omit [SFinite P] [IsSFiniteKernel κ] in
+/-- **A function of a variable and of independent randomness.** Let `U` be independent of `X` under
+a finite measure, with law `ρ`. If for every `x` the law of `f (x, u)` for `u` of law `ρ` is `κ x`,
+then the conditional distribution of `f (X, U)` given `X` is `κ`. -/
+lemma IndepFun.hasCondDistrib_comp_prodMk [IsFiniteMeasure P] {𝓤 : Type*} {m𝓤 : MeasurableSpace 𝓤}
+    {U : Ω → 𝓤} {ρ : Measure 𝓤} (hind : IndepFun X U P) (hX : AEMeasurable X P)
+    (hU : HasLaw U ρ P) {f : 𝓧 × 𝓤 → 𝓨} (hf : Measurable f)
+    (hκ : ∀ x, ρ.map (fun u ↦ f (x, u)) = κ x) :
+    HasCondDistrib (fun ω ↦ f (X ω, U ω)) X κ P := by
+  -- the measures `κ x` are images of the finite measure `ρ`, so `κ` is a finite kernel
+  have hρ : IsFiniteMeasure ρ := by rw [← hU.map_eq]; infer_instance
+  have hκ_fin : IsFiniteKernel κ := ⟨ρ Set.univ, measure_lt_top ρ _, fun x ↦ by
+    rw [← hκ, Measure.map_apply (by fun_prop) .univ, Set.preimage_univ]⟩
+  refine (hasCondDistrib_iff_forall_lintegral_eq hX
+    (hf.comp_aemeasurable (hX.prodMk hU.aemeasurable))).2 fun g hg ↦ ?_
+  have h := hind.symm.lintegral_comp_prodMk_eq_lintegral hU.aemeasurable hX
+    (f := fun p ↦ g (p.2, f (p.2, p.1))) (by fun_prop)
+  simp only [Function.comp_apply] at h ⊢
+  rw [h]
+  refine lintegral_congr fun ω ↦ ?_
+  rw [← hκ, lintegral_map (by fun_prop) (by fun_prop),
+    ← hU.lintegral_comp (f := fun u ↦ g (X ω, f (X ω, u))) (by fun_prop)]
+
+omit [SFinite P] [IsSFiniteKernel κ] in
 /-- A conditional distribution under a nonzero measure is an s-finite kernel. -/
 lemma HasCondDistrib.isSFiniteKernel [NeZero P] (h : HasCondDistrib Y X κ P) :
     IsSFiniteKernel κ := by
@@ -707,19 +736,30 @@ lemma HasCondDistrib.ae_integrable_id [SFinite P] (h : HasCondDistrib (m𝓧 := 
     ∀ᵐ ω ∂P, Integrable f (η ω) :=
   ((h.integrable_comp_prodMk_iff_ae_integrable (hf.comp_measurable measurable_snd)).1 hint).1
 
+/-- **Conditional expectations given a σ-algebra, for a function that depends on the past.** Let the
+s-finite kernel `η` from `(Ω, m)` be a conditional distribution of `X` given `m` under the finite
+measure `P`, and let `F ω x` be jointly strongly measurable, for `m` in `ω`. If `F ω (X ω)` is
+integrable, its conditional expectation given `m` is `∫ x, F ω x ∂(η ω)` almost everywhere. This is
+the case of the identity of `Ω` into `(Ω, m)` of
+`HasCondDistrib.condExp_prod_ae_eq_integral`. -/
+lemma HasCondDistrib.condExp_id_comp_ae_eq_integral [NormedSpace ℝ E] [CompleteSpace E]
+    [IsFiniteMeasure P] (hm : m ≤ mΩ) (h : HasCondDistrib (m𝓧 := m) X id η P) {F : Ω → 𝓧 → E}
+    (hF : StronglyMeasurable[m.prod m𝓧] (Function.uncurry F))
+    (hint : Integrable (fun ω ↦ F ω (X ω)) P) :
+    P[fun ω ↦ F ω (X ω) | m] =ᵐ[P] fun ω ↦ ∫ x, F ω x ∂(η ω) := by
+  have := h.condExp_prod_ae_eq_integral (measurable_id'' hm)
+    ((h.integrable_comp_prodMk_iff hF.aestronglyMeasurable).1 hint)
+  simpa only [MeasurableSpace.comap_id, id, Function.uncurry] using this
+
 /-- **Conditional expectations given a σ-algebra.** If the s-finite kernel `η` from `(Ω, m)` is a
 conditional distribution of `X` given `m` under the finite measure `P` and `f (X)` is integrable,
-then `P[f (X) | m] = ∫ f dη ω` almost everywhere. This is the case of the identity of `Ω` into
-`(Ω, m)` and of a function of `X` alone of `HasCondDistrib.condExp_prod_ae_eq_integral`. -/
+then `P[f (X) | m] = ∫ f dη ω` almost everywhere. This is the case of a function of `X` alone of
+`HasCondDistrib.condExp_id_comp_ae_eq_integral`. -/
 lemma HasCondDistrib.condExp_id_ae_eq_integral [NormedSpace ℝ E] [CompleteSpace E]
     [IsFiniteMeasure P] (hm : m ≤ mΩ) (h : HasCondDistrib (m𝓧 := m) X id η P)
     (hf : StronglyMeasurable f) (hint : Integrable (fun ω ↦ f (X ω)) P) :
-    P[fun ω ↦ f (X ω) | m] =ᵐ[P] fun ω ↦ ∫ x, f x ∂(η ω) := by
-  have hg := (hf.comp_measurable (@measurable_snd Ω 𝓧 m m𝓧)).aestronglyMeasurable
-    (μ := @Measure.map Ω Ω mΩ m id P ⊗ₘ η)
-  have := h.condExp_prod_ae_eq_integral (measurable_id'' hm)
-    ((h.integrable_comp_prodMk_iff hg).1 hint)
-  simpa only [MeasurableSpace.comap_id, id, Function.comp_apply] using this
+    P[fun ω ↦ f (X ω) | m] =ᵐ[P] fun ω ↦ ∫ x, f x ∂(η ω) :=
+  h.condExp_id_comp_ae_eq_integral hm (F := fun _ ↦ f) (hf.comp_measurable measurable_snd) hint
 
 end Integral
 

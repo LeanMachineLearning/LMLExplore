@@ -23,6 +23,8 @@ them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
 
 * `ENat.natCast_toNat_min`: the minimum of `t : WithTop ℕ` and the cast `(n : WithTop ℕ)` is
   finite, so its value as a natural number casts back to it.
+* `ENat.natCast_toNat_min_le_toENNReal`: this natural number, cast to `ℝ≥0∞`, is at most
+  `ENat.toENNReal t`.
 * `ENat.one_le_toNat_min`: the minimum of `t ≥ 1` and `n ≥ 1`, as a natural number, is at
   least `1`.
 * `ENat.toENNReal_withTop_add`: `ENat.toENNReal (s + t) = ENat.toENNReal s + ENat.toENNReal t` for
@@ -96,6 +98,13 @@ natural number casts back to it. -/
 theorem natCast_toNat_min (t : WithTop ℕ) (n : ℕ) :
     ((ENat.toNat (min t n : WithTop ℕ) : ℕ) : WithTop ℕ) = min t n :=
   ENat.natCast_toNat (ne_top_of_le_ne_top (ENat.natCast_ne_top n) (min_le_right _ _))
+
+/-- The minimum of `t : WithTop ℕ` and the cast `(n : WithTop ℕ)`, read as a natural number and cast
+to `ℝ≥0∞`, is at most `ENat.toENNReal t`. -/
+theorem natCast_toNat_min_le_toENNReal (t : WithTop ℕ) (n : ℕ) :
+    ((ENat.toNat (min t n : WithTop ℕ) : ℕ) : ℝ≥0∞) ≤ ENat.toENNReal t := by
+  rw [← toENNReal_withTop_natCast, natCast_toNat_min]
+  exact ENat.toENNReal_mono (min_le_left _ _)
 
 /-- The minimum of `t ≥ 1` and a natural number `n ≥ 1`, as a natural number, is at least `1`. -/
 theorem one_le_toNat_min {t : WithTop ℕ} (ht : 1 ≤ t) {n : ℕ} (hn : 1 ≤ n) :

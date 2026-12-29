@@ -57,6 +57,7 @@ parameter-free and universal online algorithms use [Ora, Appendix A.2.2].
 * `Real.mul_Gamma_le_rpow_mul_Gamma_add`, `Real.Gamma_add_le_rpow_mul_Gamma`: Wendel's inequality.
 * `Real.Gamma_add_le_add_sub_half_rpow_mul_Gamma`: [Ora, Lemma A.11].
 * `Real.Gamma_add_le_add_rpow_mul_Gamma`: `Γ(x + s) ≤ (x + s) ^ s * Γ(x)` for every `s ≥ 0`.
+* `Real.sqrt_pi_le_two_mul_Gamma_natCast_div_two`: `√π ≤ 2 Γ(m / 2)` for every integer `m ≥ 1`.
 * `Real.mul_log_sub_add_le_log_Gamma_add_half`: Batir's lower bound at the half-integers.
 * `Real.convexOn_mul_log_sub_log_Gamma_add_half`: the convexity of `x log x - log Γ(x + 1 / 2)`.
 * `Real.sum_mul_log_sub_log_Gamma_add_half_le`: the vertex lemma, and
@@ -173,6 +174,26 @@ theorem Gamma_add_le_add_rpow_mul_Gamma (hx : 0 < x) (hs : 0 ≤ s) :
     · linarith
 
 end Wendel
+
+/-- At the positive half-integers, `Γ(m / 2)` is at least `√π / 2`, its value at `3 / 2`. -/
+theorem sqrt_pi_le_two_mul_Gamma_natCast_div_two {m : ℕ} (hm : m ≠ 0) :
+    √π ≤ 2 * Gamma (m / 2) := by
+  have hpi : √π ≤ 2 := by
+    rw [sqrt_le_left (by norm_num)]
+    linarith [pi_le_four]
+  obtain rfl | rfl | rfl | hm4 : m = 1 ∨ m = 2 ∨ m = 3 ∨ 4 ≤ m := by lia
+  · rw [Nat.cast_one, Gamma_one_half_eq]
+    linarith [sqrt_nonneg π]
+  · rwa [Nat.cast_ofNat, div_self two_ne_zero, Gamma_one, mul_one]
+  · rw [show ((3 : ℕ) : ℝ) / 2 = 1 / 2 + 1 by norm_num, Gamma_add_one (by norm_num),
+      Gamma_one_half_eq]
+    linarith
+  · have hm2 : (2 : ℝ) ≤ m / 2 := by
+      have : (4 : ℝ) ≤ m := by exact_mod_cast hm4
+      linarith
+    have h := Gamma_strictMonoOn_Ici.monotoneOn (Set.mem_Ici.2 le_rfl) (Set.mem_Ici.2 hm2) hm2
+    rw [Gamma_two] at h
+    linarith
 
 section Batir
 

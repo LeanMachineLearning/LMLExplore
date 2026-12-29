@@ -9,6 +9,7 @@ public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import Mathlib.Probability.HasCondDistrib
 public import Mathlib.Probability.Kernel.IonescuTulcea.Traj
 
+import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import LMLExplore.Probability.HasCondDistrib
 import TauCeti.Probability.Process.PathLaw.FiniteMarginals
 
@@ -86,9 +87,8 @@ theorem MeasureTheory.Measure.ext_of_hasCondDistrib_initSeg {P Q : Measure (ℕ 
     | base => exact h
     | succ n hn ih =>
       have h_snoc : initSeg (𝓧 := A) (n + 1) =
-          (MeasurableEquiv.finSuccProd A n).symm ∘ fun ω ↦ (initSeg n ω, ω n) := by
-        funext ω
-        simp [initSeg_succ]
+          (MeasurableEquiv.finSuccProd A n).symm ∘ fun ω ↦ (initSeg n ω, ω n) :=
+        funext fun ω ↦ (MeasurableEquiv.eq_symm_apply _).2 (MeasurableEquiv.finSuccProd_initSeg n ω)
       rw [h_snoc, ← Measure.map_map (by fun_prop) (by fun_prop), (hP n hn).map_eq, ih,
         ← (hQ n hn).map_eq, Measure.map_map (by fun_prop) (by fun_prop)]
   refine TauCeti.Probability.measure_eq_of_prefixProj_map_eq fun n ↦ ?_

@@ -190,20 +190,10 @@ theorem llr_withDensity_ae_eq [SigmaFinite μ] [SigmaFinite ν] {f : α → ℝ�
 theorem restrict_setOf_llr_le_le_smul [SigmaFinite μ] [μ.HaveLebesgueDecomposition ν]
     (hμν : μ ≪ ν) (a : ℝ) :
     μ.restrict {x | llr μ ν x ≤ a} ≤ ENNReal.ofReal (exp a) • ν := by
-  have hs : MeasurableSet {x | llr μ ν x ≤ a} :=
-    measurableSet_le (measurable_llr μ ν) measurable_const
-  calc μ.restrict {x | llr μ ν x ≤ a}
-  _ = (ν.restrict {x | llr μ ν x ≤ a}).withDensity (μ.rnDeriv ν) := by
-    rw [← restrict_withDensity hs, Measure.withDensity_rnDeriv_eq μ ν hμν]
-  _ ≤ (ν.restrict {x | llr μ ν x ≤ a}).withDensity fun _ ↦ ENNReal.ofReal (exp a) := by
-    refine withDensity_mono ((ae_restrict_iff' hs).2 ?_)
-    filter_upwards [Measure.rnDeriv_lt_top μ ν] with x hx hxs
-    rw [← ENNReal.ofReal_toReal hx.ne]
-    exact ENNReal.ofReal_le_ofReal ((le_exp_log _).trans (exp_le_exp.2 hxs))
-  _ ≤ ENNReal.ofReal (exp a) • ν := by
-    rw [withDensity_const]
-    gcongr
-    exact Measure.restrict_le_self
+  refine (Measure.restrict_mono_ae ?_).trans (Measure.restrict_setOf_rnDeriv_le_le_smul hμν _)
+  filter_upwards [hμν.ae_le (Measure.rnDeriv_ne_top μ ν)] with x hx hxs
+  rw [← ENNReal.ofReal_toReal hx]
+  exact ENNReal.ofReal_le_ofReal ((le_exp_log _).trans (exp_le_exp.2 hxs))
 
 /-- **The log-likelihood ratio of two products is the sum of the log-likelihood ratios of the
 factors**: for σ-finite measures `μ i ≪ ν i` indexed by a finite type,

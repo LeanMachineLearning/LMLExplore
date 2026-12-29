@@ -54,6 +54,9 @@ occur, where it is infinite [RRLK, Lemma 2]. This event is contained in the unio
 * `MeasureTheory.aemeasurable_stoppedValue_of_countable`: in countable time, the value of a process
   of almost everywhere measurable functions at an almost everywhere measurable random time is almost
   everywhere measurable.
+* `MeasureTheory.measurable_prod_range_apply`, `MeasureTheory.measurable_sum_range_apply`: products
+  and sums of measurable functions over the indices `k < N ω`, for a measurable random number `N`,
+  are measurable.
 * `MeasureTheory.stoppedValueLimsup_natCast`: at the cast of a random time with values in `ℕ` it
   reads the process at that time.
 * `MeasureTheory.stoppedValueLimsup_of_forall_ne_top`: at a random time that is finite
@@ -381,6 +384,17 @@ theorem measurable_apply_of_countable {ι : Type*} [Countable ι] [MeasurableSpa
     Measurable fun ω ↦ u (σ ω) ω :=
   (measurable_from_prod_countable_left (f := fun p : Ω × ι ↦ u p.2 p.1) hu).comp
     (measurable_id.prodMk hσ)
+
+/-- The product of the first `N` terms of a sequence of measurable functions, for a measurable
+random number `N` of terms, is measurable. -/
+@[to_additive /-- The sum of the first `N` terms of a sequence of measurable functions, for a
+measurable random number `N` of terms, is measurable. -/]
+theorem measurable_prod_range_apply {M : Type*} [CommMonoid M] [MeasurableSpace M]
+    [MeasurableMul₂ M] {mΩ : MeasurableSpace Ω} {u : ℕ → Ω → M} {N : Ω → ℕ}
+    (hu : ∀ k, Measurable (u k)) (hN : Measurable N) :
+    Measurable fun ω ↦ ∏ k ∈ Finset.range (N ω), u k ω :=
+  measurable_apply_of_countable (u := fun n ω ↦ ∏ k ∈ Finset.range n, u k ω)
+    (fun _ ↦ Finset.measurable_fun_prod _ fun k _ ↦ hu k) hN
 
 /-- **The largest expectation at a random time** [RRLK, Lemma 3]. The supremum, over the random
 times `τ` with values in `ℕ`, not necessarily stopping times, of the integral of an `ℝ≥0∞`-valued

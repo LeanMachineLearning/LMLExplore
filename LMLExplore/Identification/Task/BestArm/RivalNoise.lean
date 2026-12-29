@@ -43,6 +43,8 @@ is arbitrary, and each statement has the sign conditions that it needs.
 
 ## Main statements
 
+* `LMLExplore.Identification.abs_rivalShare_sub_rivalShare_le`: the shares of a rival in two vectors
+  are close if the coordinates of the two vectors are.
 * `LMLExplore.Identification.hasGaussianLaw_rivalNoise`,
   `LMLExplore.Identification.integral_rivalNoise`, `LMLExplore.Identification.variance_rivalNoise`
   and `LMLExplore.Identification.covariance_rivalNoise`: the vector `Y` is Gaussian and centered
@@ -64,7 +66,7 @@ The constant `κ₀` is `ProbabilityTheory.lowerExpectedMax` for the vector `Y` 
 The condition `∑_{j ≠ a} q_j x_j = 0` does not change when `q` is multiplied by a nonzero constant,
 so no statement needs the sum of the weights to be one.
 
-Adapted from the files `Basic.lean`, `MaxNoise.lean` and `Constants.lean` of
+Adapted from the files `Basic.lean`, `MaxNoise.lean`, `Constants.lean` and `AltChart.lean` of
 `EValuesResearch/Results/SecondOrderIdentification/` in `RemyDegenne/evalues_research` at commit
 `6db2ef6`.
 
@@ -99,6 +101,29 @@ lemma rivalShare_le_one (ha : 0 ≤ w a) (hj : 0 ≤ w j) : rivalShare w a j ≤
 
 lemma rivalShare_lt_one (ha : 0 < w a) (hj : 0 ≤ w j) : rivalShare w a j < 1 :=
   (div_lt_one (add_pos_of_pos_of_nonneg ha hj)).2 (lt_add_of_pos_left _ ha)
+
+/-- Let `w a + w j > 0`, and let `n` be a vector with `n a, n j ≥ 0` whose coordinates `a` and `j`
+differ from those of `w` by at most `R`. Then the shares of `j` in `n` and in `w` differ by at most
+`R / (w a + w j)`. -/
+lemma abs_rivalShare_sub_rivalShare_le {n : α → ℝ} {R : ℝ} (hw : 0 < w a + w j) (ha : 0 ≤ n a)
+    (hj : 0 ≤ n j) (haR : |n a - w a| ≤ R) (hjR : |n j - w j| ≤ R) :
+    |rivalShare n a j - rivalShare w a j| ≤ R / (w a + w j) := by
+  have hρ := rivalShare_nonneg ha hj
+  have hρ' := sub_nonneg.2 (rivalShare_le_one ha hj)
+  -- the difference is an average of `n j - w j` and `w a - n a`, divided by `w a + w j`
+  have h_eq : rivalShare n a j - rivalShare w a j = ((1 - rivalShare n a j) * (n j - w j) +
+      rivalShare n a j * (w a - n a)) / (w a + w j) := by
+    have h_mul : rivalShare n a j * (n a + n j) = n j := by
+      rcases (add_nonneg ha hj).eq_or_lt' with h0 | h_pos
+      · rw [h0, mul_zero]
+        linarith
+      · rw [rivalShare_def, div_mul_cancel₀ _ h_pos.ne']
+    rw [rivalShare_def w, eq_div_iff hw.ne', sub_mul, div_mul_cancel₀ _ hw.ne']
+    linear_combination h_mul
+  rw [h_eq, abs_div, abs_of_pos hw]
+  gcongr
+  rw [abs_le] at haR hjR ⊢
+  constructor <;> nlinarith
 
 /-- The weight `w j * (w a + w j) / w a` of the rival `j` of the arm `a` in the proportions `w`:
 the weight `q_j` of [EVR26, Note 67, Section 1], written as a function of the proportions. -/

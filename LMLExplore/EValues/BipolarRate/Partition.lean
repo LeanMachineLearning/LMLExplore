@@ -6,8 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.EValues.BipolarRate.Finite
-import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Constructions.Pi
@@ -43,7 +43,8 @@ for a weakly closed null on `ℕ` (`LMLExplore.EValues.Examples.BipolarRate.Clos
   each block to its cell of `π`. The rate of the blocks is `k d`
   (`ProbabilityTheory.bipolarRate_pi_sampleNull`), collapsing does not increase it
   (`ProbabilityTheory.bipolarRate_map_le`), and on the finite set of the cells the rate is the
-  smallest relative entropy (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`).
+  smallest relative entropy (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`). So the rate
+  `cellRate Q S₁ f` of one finite partition is at most the bipolar rate.
 
 For a fixed block length `n`, `blockPartitionDivergence Q₁ S₁ n` is the supremum over `π` alone,
 `⨆ π, ⨅ P ∈ S₁, H_π(Q₁ ^ n | P ^ n)`. Divided by `n`, it is the best rate of the partitions of the
@@ -54,12 +55,17 @@ these rates is less than the bipolar rate.
 
 ## Main definitions
 
+* `ProbabilityTheory.cellRate Q S₁ f`: the rate of a partition of the observation space, written as
+  a map `f` to its set of cells: the smallest relative entropy from the law of the cell under `Q` to
+  its laws under the members of `S₁`.
 * `ProbabilityTheory.blockPartitionDivergence Q₁ S₁ n`: the supremum, over the finite measurable
   partitions of the blocks of `n` observations, of the smallest relative entropy, on the cells, from
   the `n`-fold product of `Q₁` to the `n`-fold products of the laws in `S₁`.
 
 ## Main statements
 
+* `ProbabilityTheory.cellRate_le_bipolarRate`: the rate of a finite measurable partition is at most
+  the bipolar rate.
 * `ProbabilityTheory.bipolarRate_eq_iSup_iInf_klDiv_map`: the bipolar rate as a supremum over the
   finite measurable partitions of the blocks [DS26, Theorem 4.16].
 * `ProbabilityTheory.blockPartitionDivergence_div_le_bipolarRate`,
@@ -86,6 +92,9 @@ partition is the relative entropy `klDiv` of the images. The statement is writte
 from `EValuesResearch/Results/PartitionRate.lean` (commit `83205cb`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
 
+The rate `ProbabilityTheory.cellRate` is adapted from
+`EValuesResearch/Results/ExplicitEProcesses/Basic.lean` (commit `6db2ef6`) in the same project.
+
 The function `ProbabilityTheory.blockPartitionDivergence` is not divided by `n`, as `maxLogGrowth`
 is not. It is adapted from `EValuesResearch/Results/ExplicitEProcesses/Blocks.lean` (commit
 `6db2ef6`) in the same project, which defines the quotient by `n`. The lower bound by a set of
@@ -107,6 +116,9 @@ then at least `c (ε ^ n + n ε ^ (n - 1) (1 - ε))` times that under `Q₁ ^ n`
 
 * [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
   identification*, arXiv:2612.05673v1.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents.
 -/
 
 public section
@@ -118,20 +130,63 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ T₁ : Set (Measure 𝓧)} {n : ℕ}
 
-/-- On the cells of a finite partition `f` of the blocks of `n` observations, the smallest
-relative entropy from the image of `Q₁ ^ n` to the image of the `n`-sample null of a null of
-probability measures is the smallest relative entropy from the images of the `n`-fold products. -/
-private lemma klInf_map_sampleNull (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+/-! ### The rate of one partition -/
+
+section CellRate
+
+variable {ι : Type*} [MeasurableSpace ι] {Q : Measure 𝓧} {f : 𝓧 → ι}
+
+/-- The **rate of a partition** of the observation space, written as a map `f` to the set `ι` of its
+cells: the smallest relative entropy `klInf (Q.map f) (mapNull f S₁)` from the law of the cell of an
+observation under `Q` to its laws under the members of `S₁`. -/
+noncomputable def cellRate (Q : Measure 𝓧) (S₁ : Set (Measure 𝓧)) (f : 𝓧 → ι) : EReal :=
+  klInf (Q.map f) (mapNull f S₁)
+
+lemma cellRate_def (Q : Measure 𝓧) (S₁ : Set (Measure 𝓧)) (f : 𝓧 → ι) :
+    cellRate Q S₁ f = klInf (Q.map f) (mapNull f S₁) := (rfl)
+
+/-- The rate of a partition is antitone in the null. -/
+@[gcongr]
+lemma cellRate_anti (hST : S₁ ⊆ T₁) : cellRate Q T₁ f ≤ cellRate Q S₁ f :=
+  klInf_anti (mapNull_mono hST)
+
+/-- The rate of a partition is nonnegative, for a probability measure `Q` and a null of measures of
+mass at most one. -/
+lemma cellRate_nonneg [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) :
+    0 ≤ cellRate Q S₁ f :=
+  klInf_nonneg fun μ hμ ↦ by simpa using measure_univ_le_one_of_mem_mapNull hS₁ μ hμ
+
+/-- For probability measures, the rate of a partition is the smallest relative entropy `klDiv`
+between the laws of the cells. -/
+theorem cellRate_eq_iInf_klDiv [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+    cellRate Q S₁ f = ⨅ P ∈ S₁, (klDiv (Q.map f) (P.map f) : EReal) := by
+  rw [cellRate_def, klInf_eq_iInf_klDiv fun μ hμ ↦ by
+    have := isProbabilityMeasure_of_mem_mapNull hS₁ μ hμ
+    simp, mapNull_def]
+  exact iInf_image
+
+/-- **The rate of a finite measurable partition is at most the bipolar rate** [DS26, Theorem 4.16;
+EVR26, Note 71]: for a probability measure `Q`, a null `S₁` of probability measures and a measurable
+map `f` to a finite set of cells. Both sides may be infinite. -/
+theorem cellRate_le_bipolarRate [Finite ι] [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hf : Measurable f) :
+    cellRate Q S₁ f ≤ bipolarRate Q S₁ := by
+  rw [cellRate_def, ← bipolarRate_eq_klInf_of_finite _ _ (isProbabilityMeasure_of_mem_mapNull hS₁)]
+  exact bipolarRate_map_le Q (fun P hP ↦ have := hS₁ P hP; inferInstance) hf
+
+end CellRate
+
+/-! ### The bipolar rate as a supremum over partitions -/
+
+/-- On the cells of a finite partition `f` of the blocks of `n` observations, the smallest relative
+entropy from the image of `Q₁ ^ n` to the images of the `n`-fold products of the members of a null
+of probability measures is the rate of `f` for the `n`-sample null. -/
+private lemma cellRate_sampleNull (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n m : ℕ} (f : (Fin n → 𝓧) → Fin m) :
-    klInf ((Measure.pi fun _ ↦ Q₁).map f) (mapNull f (sampleNull S₁ n)) =
+    cellRate (Measure.pi fun _ ↦ Q₁) (sampleNull S₁ n) f =
       ⨅ P ∈ S₁, (klDiv ((Measure.pi fun _ ↦ Q₁).map f) ((Measure.pi fun _ ↦ P).map f) : EReal) := by
-  have h_null : mapNull f (sampleNull S₁ n) =
-      (fun P ↦ (Measure.pi fun _ : Fin n ↦ P).map f) '' S₁ := by
-    rw [sampleNull_def, mapNull_image fun _ _ ↦ rfl]
-  rw [klInf_eq_iInf_klDiv fun μ hμ ↦ by
-      have := isProbabilityMeasure_of_mem_mapNull
-        (isProbabilityMeasure_of_mem_sampleNull hS₁ n) μ hμ
-      simp, h_null, iInf_image]
+  rw [cellRate_eq_iInf_klDiv (isProbabilityMeasure_of_mem_sampleNull hS₁ n), sampleNull_def,
+    iInf_image]
 
 /-- **The bipolar rate through finite partitions of blocks** [DS26, Theorem 4.16]. On every
 measurable space, the bipolar rate of a probability measure `Q₁` against the i.i.d. null of a set
@@ -157,18 +212,13 @@ theorem bipolarRate_eq_iSup_iInf_klDiv_map (Q₁ : Measure 𝓧) [IsProbabilityM
     rw [← EReal.div_le_iff_le_mul (hk0 k) (hktop k)]
     refine le_iSup_of_le k (le_iSup_of_le m (le_iSup_of_le f (le_iSup_of_le hf ?_)))
     refine EReal.div_le_div_right_of_nonneg (hk0 k).le ?_
-    rw [← klInf_map_sampleNull Q₁ hS₁ f]
+    rw [← cellRate_sampleNull Q₁ hS₁ f, cellRate_def]
     exact maxEPower_le_klInf fun μ hμ ↦ ⟨(measure_univ_le_one_of_mem_mapNull
       (measure_univ_le_one_of_mem_sampleNull hS₁' _) μ hμ).trans_lt ENNReal.one_lt_top⟩
   · -- collapse the blocks of `k + 1` observations to the cells of the partition
-    have hcells := bipolarRate_eq_klInf_of_finite ((Measure.pi fun _ ↦ Q₁).map f)
-      (mapNull f (sampleNull S₁ (k + 1))) (isProbabilityMeasure_of_mem_mapNull
-        (isProbabilityMeasure_of_mem_sampleNull hS₁ _))
-    have hle := bipolarRate_map_le (Measure.pi fun _ ↦ Q₁) (fun μ hμ ↦
-      have := isProbabilityMeasure_of_mem_sampleNull hS₁ _ μ hμ
-      inferInstance) hf
-    rw [hcells, klInf_map_sampleNull Q₁ hS₁ f,
-      bipolarRate_pi_sampleNull Q₁ hS₁' k.succ_ne_zero] at hle
+    have hle := cellRate_le_bipolarRate (Q := Measure.pi fun _ ↦ Q₁)
+      (isProbabilityMeasure_of_mem_sampleNull hS₁ _) hf
+    rw [cellRate_sampleNull Q₁ hS₁ f, bipolarRate_pi_sampleNull Q₁ hS₁' k.succ_ne_zero] at hle
     exact (EReal.div_le_iff_le_mul (hk0 k) (hktop k)).2 hle
 
 /-! ### The best partitions of the blocks of a fixed length -/

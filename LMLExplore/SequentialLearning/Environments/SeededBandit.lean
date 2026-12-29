@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.SequentialLearning.Comap
+public import LMLExplore.SequentialLearning.Environments.KeyDetermined
 public import LeanMachineLearning.SequentialLearning.StationaryEnv
 import LMLExplore.Probability.HasCondDistrib
 import LMLExplore.Probability.Kernel.Composition.KernelLemmas
@@ -36,6 +37,10 @@ This file relates the bandits with seeds and the bandits without.
   of this round, `alg.comapDelayObs`, is the algorithm `alg` of the bandit without seeds whose
   feedbacks are the pairs of a feedback and a seed, of law `ν a ⊗ π` for the action `a`
   [EVR26, Note 59].
+* **Actions and feedbacks.** For any algorithm in the bandit with seeds, with actions in a standard
+  Borel space, the actions and the feedbacks alone are a run of some algorithm in the bandit without
+  seeds, whose policies integrate the past seeds out. So a statement on the actions and the
+  feedbacks of all the algorithms without seeds also holds for the algorithms with seeds.
 
 ## Main definitions
 
@@ -45,6 +50,8 @@ This file relates the bandits with seeds and the bandits without.
 ## Main statements
 
 * `Learning.Environment.seededBandit_unit`: with seeds in `Unit` this is `Environment.bandit ν`.
+* `Learning.Environment.isKeyDetermined_seededBandit`: the bandit with seeds is key-determined, the
+  key of a round being its action.
 * `Learning.IsAlgEnvSeq.seededBandit_of_comapObs`: a run of `alg.comapObs g` with seeds of law `π`
   is a run of `alg` with seeds of law `π'`, if `g` maps `π` to `π'`.
 * `Learning.IsAlgEnvSeq.bandit_of_comapObs`: a run of an algorithm that ignores the seeds is a run
@@ -55,6 +62,8 @@ This file relates the bandits with seeds and the bandits without.
 * `Learning.IsAlgEnvSeq.bandit_of_comapDelayObs`: a run of an algorithm that uses the seed of a
   round only after the action of this round is a run in the bandit without seeds whose feedbacks are
   the pairs of a feedback and a seed.
+* `Learning.IsAlgEnvSeq.exists_bandit_of_seededBandit`: the actions, in a standard Borel space, and
+  the feedbacks of a run in the bandit with seeds are a run in the bandit without seeds.
 
 ## Implementation notes
 
@@ -131,6 +140,15 @@ lemma stepKernel_seededBandit (alg : Algorithm 𝓢 𝓐 𝓨) (n : ℕ) :
     stepKernel alg (Environment.seededBandit π ν) n =
       Kernel.const _ π ⊗ₖ (alg.policy n ⊗ₖ ν.prodMkLeft _) := by
   rw [stepKernel_def, obs_seededBandit, feedback_seededBandit]
+
+/-- The bandit with seeds is key-determined: the key of a round is its action, the feedback kernel
+is `ν`, and the seeds have law `π` whatever the key is. -/
+lemma Environment.isKeyDetermined_seededBandit (π : Measure 𝓢) [IsProbabilityMeasure π]
+    (ν : Kernel 𝓐 𝓨) [IsMarkovKernel ν] :
+    (Environment.seededBandit π ν).IsKeyDetermined (fun _ p ↦ p.2) ν (Kernel.const 𝓐 π) where
+  measurable_key _ := measurable_snd
+  feedback_apply n p := by rw [feedback_seededBandit, Kernel.prodMkLeft_apply]
+  obs_add_one_apply n h := by rw [obs_seededBandit, Kernel.const_apply, Kernel.const_apply]
 
 end API
 
@@ -210,6 +228,19 @@ theorem bandit_of_comapDelayObs {alg : Algorithm Unit 𝓐 (𝓨 × 𝓢)}
       Kernel.comap_apply, Kernel.const_apply]
   rw [Kernel.compProd_prodMkRight_eq_prod, Kernel.map_prod_swap, obs_seededBandit, h_ker] at hYO
   simpa only [Function.comp_def, Hist.delayObs_history, Prod.swap_prod_mk] using hYO.comp_right
+
+/-- **The actions and the feedbacks of a run with seeds are a run without seeds.** Let the actions
+have values in a standard Borel space. For every run in the bandit with seeds, the actions and the
+feedbacks are a run of some algorithm in the bandit without seeds. This algorithm draws each action
+from its conditional law given the past actions and feedbacks, with the seeds integrated out. -/
+theorem exists_bandit_of_seededBandit [StandardBorelSpace 𝓐] {P : Measure Ω} [IsFiniteMeasure P]
+    {alg : Algorithm 𝓢 𝓐 𝓨} (h : IsAlgEnvSeq O A Y alg (Environment.seededBandit π ν) P) :
+    ∃ alg' : Algorithm Unit 𝓐 𝓨, IsAlgEnvSeq (noObs Ω) A Y alg' (Environment.bandit ν) P := by
+  have : Nonempty 𝓐 := by
+    obtain ⟨s⟩ := π.nonempty_of_neZero
+    exact (alg.policy 0 (default, s)).nonempty_of_neZero
+  simpa only [keyProcess_snd] using
+    (Environment.isKeyDetermined_seededBandit π ν).exists_isAlgEnvSeq_bandit_feedback h
 
 end IsAlgEnvSeq
 

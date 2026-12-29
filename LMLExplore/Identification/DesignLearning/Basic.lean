@@ -82,6 +82,8 @@ In the namespace `LMLExplore.Identification`:
 
 * `DesignLearning.two_pow_le_roundStart_add_one`, `DesignLearning.roundStart_le`: round `t` starts
   between the times `2 ^ t - 1` and `(t + 1) ^ 5 * 2 ^ t`.
+* `DesignLearning.tsum_sum_Icc_roundOf_le`: a bound on the sum over the times `n` of the sums of a
+  sequence over the rounds from `roundOf n / d` to `roundOf n`.
 * `DesignLearning.isDecisionRule_sel`: the selection of the largest estimate is a decision rule.
 * `DesignLearning.arm_recordStart_add`, `DesignLearning.arm_decisionTime_add`: the blocks of the
   exploration and of the exploitation pull the arms of a block of the shape of their expert.
@@ -108,7 +110,8 @@ schedule, from `EValuesResearch/Results/DesignLearningAux4.lean` (commit `cb8238
 project `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore. The decision rules and
 the algorithm `expertBetting` are adapted from
 `EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Basic.lean` in the same project at
-commit `6db2ef6`, which has the weights `u e = 2⁻¹ ^ (e + 1)`.
+commit `6db2ef6`, which has the weights `u e = 2⁻¹ ^ (e + 1)`, and the sum over the rounds near that
+of a time from `EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Expectation.lean`.
 
 A decision rule is a function `dec` with a proposition `IsDecisionRule S c dec`, so that the
 statements on the arms and on the log-wealth that use no property of the rule hold for every `dec`.
@@ -270,6 +273,27 @@ lemma roundOf_eq_of_le_of_lt {n t : ℕ} (h1 : roundStart t ≤ n) (h2 : n < rou
     roundOf n = t :=
   roundOf_eq_iff.2 ⟨h1, h2⟩
 
+/-- For `d ≠ 0`, the sum over the times `n` of the sums of `p` over the rounds from `roundOf n / d`
+to `roundOf n` is at most `∑ t, roundStart (d t + d) p t`. -/
+lemma tsum_sum_Icc_roundOf_le {d : ℕ} (hd : d ≠ 0) (p : ℕ → ℝ≥0∞) :
+    ∑' n, ∑ t ∈ Icc (roundOf n / d) (roundOf n), p t ≤ ∑' t, roundStart (d * t + d) * p t := by
+  -- a time `n` whose window contains `t` is before the start of round `d t + d`
+  have hlt {n t : ℕ} (ht : t ∈ Icc (roundOf n / d) (roundOf n)) : n < roundStart (d * t + d) := by
+    refine (lt_roundStart_roundOf_succ n).trans_le (strictMono_roundStart.monotone ?_)
+    exact (Nat.lt_mul_div_succ _ (Nat.pos_of_ne_zero hd)).trans_le
+      (Nat.mul_le_mul_left d (Nat.add_le_add_right (mem_Icc.1 ht).1 1))
+  calc ∑' n, ∑ t ∈ Icc (roundOf n / d) (roundOf n), p t
+  _ ≤ ∑' n, ∑' t, if n < roundStart (d * t + d) then p t else 0 := by
+      refine tsum_le_tsum fun n ↦ ?_
+      rw [← sum_congr rfl fun t ht ↦ ite_eq_left (hlt ht)]
+      exact sum_le_tsum _
+  _ = ∑' t, ∑' n, if n < roundStart (d * t + d) then p t else 0 := tsum_comm
+  _ = ∑' t, roundStart (d * t + d) * p t := by
+      refine tsum_congr fun t ↦ ?_
+      rw [tsum_eq_sum (s := range (roundStart (d * t + d))) fun n hn ↦
+        ite_eq_right (mt mem_range.2 hn), sum_congr rfl fun n hn ↦ ite_eq_left (mem_range.1 hn)]
+      rw [sum_const, card_range, nsmul_eq_mul]
+
 /-- The exploration of round `t` has length at most `(t + 1) ^ 4`. -/
 lemma explLen_le (t : ℕ) : explLen t ≤ (t + 1) ^ 4 := by
   have hL : Nat.log 2 t ≤ t := Nat.log_le_self 2 t
@@ -339,6 +363,11 @@ lemma mem_admittedSet {t e : ℕ} :
     e ∈ admittedSet S c t ↔ e + ∑ a, S e a + c e ≤ Nat.log 2 t := by
   simp only [admittedSet, mem_filter, mem_range, and_iff_right_iff_imp]
   omega
+
+/-- Every expert is admitted in all large enough rounds. -/
+lemma eventually_mem_admittedSet (e : ℕ) : ∀ᶠ t in Filter.atTop, e ∈ admittedSet S c t := by
+  filter_upwards [Filter.eventually_ge_atTop (2 ^ (e + ∑ a, S e a + c e))] with t ht
+  exact mem_admittedSet.2 (Nat.le_log_of_pow_le one_lt_two ht)
 
 variable {S c} in
 /-- The index, the size and the bound of an expert admitted in round `t` are at most `log₂ t`. -/

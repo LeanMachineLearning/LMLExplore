@@ -37,8 +37,11 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
 * `Measurable.finAppend`: the concatenation `Fin.append` of two measurable tuples is measurable.
 * `measurable_piSplitAt_symm`: reassembling a dependent tuple from its entry at `i` and its other
   entries, the inverse of `Equiv.piSplitAt i β`, is measurable.
+* `Measurable.update_prodMk`: for a measurable map `g`, replacing the entry `x i` of a dependent
+  tuple `x` by `g (x i, z)` is measurable in `(x, z)`.
 * `MeasureTheory.dependsOn_initSeg`: the initial segment `initSeg n` only depends on the first `n`
   terms of a sequence.
+* `MeasureTheory.initSeg_zero`: there is only one initial segment of length `0`.
 * `MeasureTheory.initSeg_succ`: the initial segment of `n + 1` terms is that of `n` terms followed
   by the term `n`.
 * `MeasureTheory.initSeg_succ_preimage_singleton_snoc`: a cylinder of the first `n + 1` terms is
@@ -134,6 +137,14 @@ lemma _root_.measurable_piSplitAt_symm {ι : Type*} [DecidableEq ι] {β : ι �
       simpa using measurable_fst
     · simp only [Equiv.piSplitAt_symm_apply, hj, dite_false]
       fun_prop
+
+/-- For a measurable map `g`, replacing the entry `x i` of a dependent tuple `x` by `g (x i, z)` is
+measurable in `(x, z)`. -/
+lemma _root_.Measurable.update_prodMk {ι : Type*} [DecidableEq ι] {β : ι → Type*}
+    [∀ j, MeasurableSpace (β j)] {γ : Type*} [MeasurableSpace γ] (i : ι) {g : β i × γ → β i}
+    (hg : Measurable g) :
+    Measurable fun q : (∀ j, β j) × γ ↦ Function.update q.1 i (g (q.1 i, q.2)) :=
+  measurable_update'.comp (measurable_fst.prodMk (hg.comp (by fun_prop)))
 
 /-- A function of a family of countable variables with measurable singletons that only depends on
 finitely many of them is measurable: it factors through the restriction to these variables, whose
@@ -262,6 +273,10 @@ lemma measurable_initSeg (n : ℕ) : Measurable (initSeg (𝓧 := 𝓧) n) :=
 /-- The initial segment of length `n` only depends on the first `n` terms of the sequence. -/
 lemma dependsOn_initSeg (n : ℕ) : DependsOn (initSeg (𝓧 := 𝓧) n) (Set.Iio n) :=
   fun _ _ h ↦ funext fun i ↦ h i i.isLt
+
+/-- The initial segment of length `0` of every sequence is the empty tuple. -/
+lemma initSeg_zero : initSeg (𝓧 := 𝓧) 0 = fun _ ↦ default :=
+  funext fun _ ↦ Subsingleton.elim _ _
 
 /-- The first `n + 1` terms of a sequence are its first `n` terms followed by its term `n`. -/
 lemma initSeg_succ (n : ℕ) (ω : ℕ → 𝓧) : initSeg (n + 1) ω = Fin.snoc (initSeg n ω) (ω n) :=
