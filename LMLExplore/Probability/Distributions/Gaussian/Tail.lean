@@ -43,10 +43,9 @@ the expected number of rounds at which an optimal arm is underestimated [LS, Exe
   `𝔼[1 / P(Z > U) - 1] ≤ exp (-a² / 4) / √2 + exp (-a² / 2) (1 / a + 1 / a²)`.
 
 Along the way: the tail probability as an integral of the density
-(`measureReal_Ici_gaussianReal`), `P(X ≥ μ) = P(X ≤ μ) = 1 / 2` for `X ~ N(μ, v)` with `v ≠ 0`
-(`measureReal_Ici_gaussianReal_self`, `measureReal_Iic_gaussianReal_self`), and
-`∫ x in Ioi t, (x - μ) φ x = v φ t` for the density `φ` of `N(μ, v)`
-(`integral_Ioi_sub_mul_gaussianPDFReal`).
+(`measureReal_Ici_gaussianReal`), `P(X ≥ μ) = 1 / 2` for `X ~ N(μ, v)` with `v ≠ 0`
+(`measureReal_Ici_gaussianReal_self`), and `∫ x in Ioi t, (x - μ) φ x = v φ t` for the density `φ`
+of `N(μ, v)` (`integral_Ioi_sub_mul_gaussianPDFReal`).
 
 ## Implementation notes
 
@@ -63,10 +62,7 @@ integration argument with the antiderivative `-φ(x) / (1 + x)`. The Chernoff bo
 
 `eventually_exp_neg_mul_sq_lt_measureReal_Ioi_gaussianReal` is adapted from
 `EValuesResearch/ForLMLExplore/Probability/Independence/IteratedLogarithm.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`. `measureReal_Iic_gaussianReal_self` is adapted
-from `gaussianReal_Iic_self` in
-`EValuesResearch/ForLMLExplore/Probability/Distributions/Gaussian/Real.lean` of the same project at
-the same commit.
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -105,16 +101,6 @@ lemma measureReal_Ici_gaussianReal_self (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) 
     rw [gaussianReal_map_add_const, zero_add]
   rw [hmap, map_measureReal_apply (measurable_add_const μ) measurableSet_Ici,
     show (· + μ) ⁻¹' Ici μ = Ici (0 : ℝ) by ext x; simp, h0]
-
-/-- A Gaussian distribution with nonzero variance puts mass `1 / 2` below its mean. -/
-@[simp]
-lemma measureReal_Iic_gaussianReal_self (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
-    (gaussianReal μ v).real (Iic μ) = 1 / 2 := by
-  have := nullSingletonClass_gaussianReal (μ := μ) hv
-  have h := probReal_compl_eq_one_sub (μ := gaussianReal μ v) (s := Ici μ) measurableSet_Ici
-  rw [compl_Ici, measureReal_Ici_gaussianReal_self μ hv] at h
-  rw [← measureReal_congr Iio_ae_eq_Iic, h]
-  norm_num
 
 /-- `∫ x in Ioi t, (x - μ) φ x = v φ t` for the Gaussian density `φ = gaussianPDFReal μ v`. -/
 lemma integral_Ioi_sub_mul_gaussianPDFReal (μ : ℝ) (v : ℝ≥0) (t : ℝ) :
