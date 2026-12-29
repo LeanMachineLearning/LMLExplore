@@ -14,6 +14,7 @@ public import LMLExplore.Probability.Martingale.Ville.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import LMLExplore.SequentialLearning.FiniteActions
 public import TauCeti.Probability.Process.EmpiricalMeasure
+import LMLExplore.Probability.HasLaw
 
 /-!
 # Time-uniform concentration of empirical distributions by the Laplace mixture
@@ -260,15 +261,7 @@ theorem measure_exists_le_mul_klDiv_empiricalFiniteMeasure_le {ℱ : Filtration 
     one_div_one_div] at h_ville
   refine (measure_mono_ae ?_).trans h_ville
   -- almost surely, `ν` charges every observation
-  have h_ae : ∀ᵐ ω ∂μ, ∀ k, ν {ξ k ω} ≠ 0 := by
-    rw [ae_all_iff]
-    intro k
-    have hν : ∀ᵐ a ∂ν, ν {a} ≠ 0 := by
-      rw [ae_iff, ← Set.biUnion_of_singleton {a | ¬ν {a} ≠ 0},
-        measure_biUnion_null_iff (Set.to_countable _)]
-      exact fun a ha ↦ not_not.1 ha
-    exact ae_of_ae_map (hlaw k).aemeasurable (by rw [(hlaw k).map_eq]; exact hν)
-  filter_upwards [h_ae] with ω hω ⟨n, hn, h⟩
+  filter_upwards [ae_all_iff.2 fun k ↦ (hlaw k).ae_apply_singleton_ne_zero] with ω hω ⟨n, hn, h⟩
   exact ⟨n, one_div_le_predictorLikelihoodRatio hn.ne' (fun k _ ↦ hω k) hδ h⟩
 
 omit [DecidableEq α] in

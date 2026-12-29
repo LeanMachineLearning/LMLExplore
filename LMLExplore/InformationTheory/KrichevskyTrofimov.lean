@@ -14,8 +14,10 @@ public import LMLExplore.Probability.Distributions.Dirichlet
 import LMLExplore.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Gamma.Inequalities
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.InformationTheory.Laplace.Mixture
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Real
+import LMLExplore.SequentialLearning.FiniteActions
 import Mathlib.Probability.Independence.InfinitePi
 
 /-!
@@ -39,8 +41,9 @@ parameters `1/2`: a word with `k a` occurrences of each letter `a` has the proba
 `(j + 1/2) / (i + m/2)` of the successive letters, where `i` is the number of previous letters and
 `j` the number of those equal to the new one, and it is at most the maximum likelihood
 `∏ a, (k a / n) ^ k a` of the word, of length `n`, and at least this maximum likelihood divided by
-`√π Γ(n + m/2) / (Γ(m/2) Γ(n + 1/2))`, which grows like `n ^ ((m - 1)/2)`. In particular the two
-have the same exponential growth rate.
+`√π Γ(n + m/2) / (Γ(m/2) Γ(n + 1/2))`, which grows like `n ^ ((m - 1)/2)`. The logarithm of this
+factor is the *regret* of the mixture, attained by the words with one letter only. In particular the
+mixture and the maximum likelihood have the same exponential growth rate.
 
 These are the probabilities of the words `z : κ → α` under one probability measure for each finite
 type `κ` of positions: the law of the words whose letters are drawn independently from a law `u`,
@@ -51,6 +54,8 @@ the law of the words on these positions.
 
 * `LMLExplore.krichevskyTrofimovMixture`: the Krichevsky–Trofimov mixture on a finite alphabet, as a
   function of the counts of the letters.
+* `LMLExplore.krichevskyTrofimovRegret m n`: the regret of the mixture on `m` letters for the words
+  of length `n`, `log (√π Γ(n + m/2) / (Γ(m/2) Γ(n + 1/2)))`.
 * `LMLExplore.krichevskyTrofimovMeasure κ α`: the Krichevsky–Trofimov law of the words `κ → α`.
 
 ## Main statements
@@ -60,6 +65,15 @@ the law of the words on these positions.
 * `LMLExplore.krichevskyTrofimovMixture_le`,
   `LMLExplore.prod_div_pow_le_mul_krichevskyTrofimovMixture`: it is at most the maximum likelihood,
   and at least the maximum likelihood divided by `√π Γ(n + m/2) / (Γ(m/2) Γ(n + 1/2))`.
+* `LMLExplore.prod_range_typeCount_add_half_div`: it is the likelihood of the sequential predictor
+  that gives a letter seen `j` times among the first `i` ones the probability
+  `(j + 1/2) / (i + m/2)`.
+* `LMLExplore.log_prod_div_krichevskyTrofimovMixture_mem_Icc`,
+  `LMLExplore.log_prod_div_krichevskyTrofimovMixture_single`: the logarithm of the ratio of the
+  maximum likelihood to the mixture is between `0` and the regret, which the words with one letter
+  only attain [KT81; EVR26, Note 71].
+* `LMLExplore.krichevskyTrofimovRegret_le`: on `m ≥ 1` letters, the regret is at most
+  `((m - 1)/2) log (n + m/2) + log 2` [KT81; EVR26, Note 71].
 * `LMLExplore.tendsto_log_krichevskyTrofimovMixture_div`: its exponential growth rate along counts
   whose frequencies converge.
 * `LMLExplore.measureReal_krichevskyTrofimovMeasure_singleton`,
@@ -94,10 +108,14 @@ the formalization in RemyDegenne/Garivier2016Optimal (commit 53ac67e4, directory
 The sum over the words and the bound with the constant `√π` are adapted from
 `EValuesResearch/ForLMLExplore/InformationTheory/KrichevskyTrofimovWords.lean` and
 `EValuesResearch/ForLMLExplore/InformationTheory/KrichevskyTrofimovBinary.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, and the regret from
+`EValuesResearch/Results/ExplicitEProcesses/Basic.lean` in the same project at the same commit.
 
 ## References
 
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents.
 * [GK16] A. Garivier and E. Kaufmann, *Optimal best arm identification with fixed confidence*,
   COLT 2016, arXiv:1602.04589v2.
 * [KT81] R. Krichevsky and V. Trofimov, *The performance of universal encoding*, IEEE Trans.
@@ -163,6 +181,43 @@ lemma krichevskyTrofimovMixture_pos [Nonempty α] (k : α → ℕ) :
   rw [krichevskyTrofimovMixture_eq_prod]
   positivity
 
+/-- **The Krichevsky–Trofimov rule** [KT81]: over an alphabet of `m` letters, adding a letter `a` to
+a word of length `n` with `k a` occurrences of `a` multiplies its Krichevsky–Trofimov probability by
+`(k a + 1 / 2) / (n + m / 2)`. -/
+theorem krichevskyTrofimovMixture_add_single [DecidableEq α] (k : α → ℕ) (a : α) :
+    krichevskyTrofimovMixture (k + Pi.single a 1) =
+      krichevskyTrofimovMixture k * ((k a + 1 / 2) / ((∑ b, k b : ℕ) + Fintype.card α / 2)) := by
+  have : Nonempty α := ⟨a⟩
+  have hsum : ∑ b, (k + Pi.single a 1 : α → ℕ) b = ∑ b, k b + 1 := by
+    simp [Finset.sum_add_distrib]
+  have hprod : ∏ b, ∏ j ∈ Finset.range ((k + Pi.single a 1 : α → ℕ) b), ((j : ℝ) + 1 / 2) =
+      (∏ b, ∏ j ∈ Finset.range (k b), ((j : ℝ) + 1 / 2)) * (k a + 1 / 2) := by
+    rw [← Fintype.prod_ite_eq' a fun b ↦ (k b : ℝ) + 1 / 2, ← Finset.prod_mul_distrib]
+    refine Finset.prod_congr rfl fun b _ ↦ ?_
+    by_cases hb : b = a
+    · simp [hb, Finset.prod_range_succ]
+    · simp [hb]
+  rw [krichevskyTrofimovMixture_eq_prod, krichevskyTrofimovMixture_eq_prod, hsum, hprod,
+    Finset.prod_range_succ, mul_div_mul_comm]
+
+/-- **The Krichevsky–Trofimov probability of a word is the likelihood of a sequential predictor**:
+over an alphabet of `m` letters, it is the product, over the letters `z t` of the word
+`z 0, …, z (n - 1)`, of the predictions `(N_t + 1 / 2) / (t + m / 2)`, where `N_t` is the number of
+occurrences of `z t` among the previous letters `z 0, …, z (t - 1)`. -/
+theorem prod_range_typeCount_add_half_div [DecidableEq α] (z : ℕ → α) (n : ℕ) :
+    ∏ t ∈ Finset.range n, ((typeCount (fun i : Fin t ↦ z i) (z t) : ℝ) + 1 / 2) /
+        (t + Fintype.card α / 2) =
+      krichevskyTrofimovMixture (typeCount fun i : Fin n ↦ z i) := by
+  have : Nonempty α := ⟨z 0⟩
+  -- the counts of the letters are the counts of the actions `z 0, z 1, …`
+  have hcount (t : ℕ) (a : α) : typeCount (fun i : Fin t ↦ z i) a =
+      Learning.pullCount (fun s (y : ℕ → α) ↦ y s) a t z :=
+    typeCount_eq_pullCount (ξ := fun s (y : ℕ → α) ↦ y s) t z a
+  rw [krichevskyTrofimovMixture_eq_prod, sum_typeCount, Fintype.card_fin, Finset.prod_div_distrib]
+  simp_rw [hcount]
+  congr 1
+  exact prod_comp_pullCount (A := fun s (y : ℕ → α) ↦ y s) (fun j ↦ (j : ℝ) + 1 / 2) n z
+
 /-- The Krichevsky–Trofimov probability of a word is at most its maximum likelihood
 `∏ a, (k a / n) ^ k a`, where `n` is the length of the word. -/
 theorem krichevskyTrofimovMixture_le (k : α → ℕ) :
@@ -199,6 +254,125 @@ theorem prod_div_pow_le_mul_krichevskyTrofimovMixture [Nonempty α] (k : α → 
     (by positivity : 0 < ((∑ a, k a : ℕ) : ℝ) + Fintype.card α / 2)).ne'
   field_simp
 
+/-! ### The regret of the mixture -/
+
+/-- The **regret of the Krichevsky–Trofimov mixture** on `m` letters, for the words of length `n`:
+`log (√π Γ(n + m / 2) / (Γ(m / 2) Γ(n + 1 / 2)))`. For `m ≥ 1`, it is the largest logarithm of the
+ratio of the maximum likelihood of a word of length `n` to its Krichevsky–Trofimov probability
+(`log_prod_div_krichevskyTrofimovMixture_mem_Icc`), attained by the words with one letter only
+(`log_prod_div_krichevskyTrofimovMixture_single`). -/
+noncomputable def krichevskyTrofimovRegret (m n : ℕ) : ℝ :=
+  log (√π * Gamma (n + m / 2) / (Gamma (m / 2) * Gamma (n + 1 / 2)))
+
+lemma krichevskyTrofimovRegret_def (m n : ℕ) : krichevskyTrofimovRegret m n =
+    log (√π * Gamma (n + m / 2) / (Gamma (m / 2) * Gamma (n + 1 / 2))) := (rfl)
+
+/-- The regret on an empty alphabet vanishes, by the convention `Γ 0 = 0`. -/
+@[simp]
+lemma krichevskyTrofimovRegret_zero_left (n : ℕ) : krichevskyTrofimovRegret 0 n = 0 := by
+  simp [krichevskyTrofimovRegret_def, Gamma_zero]
+
+/-- The regret for the empty word vanishes. -/
+@[simp]
+lemma krichevskyTrofimovRegret_zero_right (m : ℕ) : krichevskyTrofimovRegret m 0 = 0 := by
+  rcases Nat.eq_zero_or_pos m with rfl | hm
+  · simp
+  have hG : 0 < Gamma (m / 2) := Gamma_pos_of_pos (by positivity)
+  have hpi : 0 < √π := sqrt_pos.2 pi_pos
+  rw [krichevskyTrofimovRegret_def, Nat.cast_zero, zero_add, zero_add, Gamma_one_half_eq,
+    mul_comm √π, div_self (by positivity), log_one]
+
+/-- **The regret of the Krichevsky–Trofimov mixture on a word** [KT81; EVR26, Note 71]: for counts
+`k` on `m` letters, of sum `n`, the logarithm of the ratio of the maximum likelihood
+`∏ a, (k a / n) ^ k a` to the Krichevsky–Trofimov probability is between `0` and
+`krichevskyTrofimovRegret m n`. -/
+theorem log_prod_div_krichevskyTrofimovMixture_mem_Icc (k : α → ℕ) :
+    log ((∏ a, ((k a : ℝ) / (∑ b, k b : ℕ)) ^ k a) / krichevskyTrofimovMixture k) ∈
+      Icc 0 (krichevskyTrofimovRegret (Fintype.card α) (∑ a, k a)) := by
+  rcases isEmpty_or_nonempty α with _ | _
+  · simp [krichevskyTrofimovMixture_eq_Gamma]
+  have hpos := krichevskyTrofimovMixture_pos k
+  have hle := krichevskyTrofimovMixture_le k
+  exact ⟨log_nonneg ((one_le_div hpos).2 hle), log_le_log (div_pos (hpos.trans_le hle) hpos)
+    ((div_le_iff₀ hpos).2 (prod_div_pow_le_mul_krichevskyTrofimovMixture k))⟩
+
+/-- **The words with one letter only have the largest regret** [KT81; EVR26, Note 71]: for the word
+of length `n` whose letters are all equal to `a`, the logarithm of the ratio of the maximum
+likelihood to the Krichevsky–Trofimov probability is `krichevskyTrofimovRegret m n`, where `m` is
+the number of letters of the alphabet. -/
+theorem log_prod_div_krichevskyTrofimovMixture_single [DecidableEq α] (a : α) (n : ℕ) :
+    log ((∏ b, (((Pi.single a n : α → ℕ) b : ℝ) / n) ^ (Pi.single a n : α → ℕ) b) /
+      krichevskyTrofimovMixture (Pi.single a n : α → ℕ)) =
+        krichevskyTrofimovRegret (Fintype.card α) n := by
+  have : Nonempty α := ⟨a⟩
+  have hG {x : ℝ} (hx : 0 < x) : Gamma x ≠ 0 := (Gamma_pos_of_pos hx).ne'
+  have hmax : ∏ b, (((Pi.single a n : α → ℕ) b : ℝ) / n) ^ (Pi.single a n : α → ℕ) b = 1 := by
+    rw [Fintype.prod_eq_single a fun b hb ↦ by simp [hb]]
+    rcases eq_or_ne n 0 with rfl | hn <;> simp [*]
+  have hGamma : ∏ b, Gamma (1 / 2 + (Pi.single a n : α → ℕ) b) / Gamma (1 / 2) =
+      Gamma (1 / 2 + n) / Gamma (1 / 2) := by
+    rw [Fintype.prod_eq_single a fun b hb ↦ by
+      rw [Pi.single_eq_of_ne hb, Nat.cast_zero, add_zero, div_self (hG one_half_pos)],
+      Pi.single_eq_same]
+  rw [hmax, krichevskyTrofimovMixture_eq_Gamma, hGamma, krichevskyTrofimovRegret_def]
+  have h1 := hG (by positivity : (0 : ℝ) < Fintype.card α / 2)
+  have h2 := hG (by positivity : (0 : ℝ) < Fintype.card α / 2 + n)
+  have h3 := hG (by positivity : (0 : ℝ) < 1 / 2 + n)
+  simp only [Finset.sum_pi_single', Finset.mem_univ, ite_true, Gamma_one_half_eq,
+    add_comm (n : ℝ)]
+  field_simp
+
+/-- The regret of the Krichevsky–Trofimov mixture is nonnegative. -/
+lemma krichevskyTrofimovRegret_nonneg (m n : ℕ) : 0 ≤ krichevskyTrofimovRegret m n := by
+  cases m with
+  | zero => simp
+  | succ m =>
+    have h := log_prod_div_krichevskyTrofimovMixture_mem_Icc (Pi.single 0 n : Fin (m + 1) → ℕ)
+    simpa using h.1.trans h.2
+
+/-- **The regret of the Krichevsky–Trofimov mixture is logarithmic** [KT81; EVR26, Note 71]: on
+`m ≥ 1` letters, it is at most `((m - 1) / 2) log (n + m / 2) + log 2`. -/
+theorem krichevskyTrofimovRegret_le {m : ℕ} (hm : m ≠ 0) (n : ℕ) :
+    krichevskyTrofimovRegret m n ≤ ((m : ℝ) - 1) / 2 * log (n + m / 2) + log 2 := by
+  have hm1 : (1 : ℝ) ≤ m := by exact_mod_cast Nat.one_le_iff_ne_zero.2 hm
+  have hG1 : 0 < Gamma ((m : ℝ) / 2) := Gamma_pos_of_pos (by positivity)
+  have hG2 : 0 < Gamma ((n : ℝ) + m / 2) := Gamma_pos_of_pos (by positivity)
+  have hG3 : 0 < Gamma ((n : ℝ) + 1 / 2) := Gamma_pos_of_pos (by positivity)
+  have hbase : 0 < (n : ℝ) + m / 2 := by positivity
+  have h1 : Gamma (n + m / 2) ≤ ((n : ℝ) + m / 2) ^ (((m : ℝ) - 1) / 2) * Gamma (n + 1 / 2) := by
+    have h := Gamma_add_le_add_rpow_mul_Gamma (x := (n : ℝ) + 1 / 2) (s := ((m : ℝ) - 1) / 2)
+      (by positivity) (by linarith)
+    rwa [show (n : ℝ) + 1 / 2 + ((m : ℝ) - 1) / 2 = n + m / 2 by ring] at h
+  rw [krichevskyTrofimovRegret_def, ← log_rpow hbase, ← log_mul (by positivity) two_ne_zero]
+  refine log_le_log (by positivity) ((div_le_iff₀ (by positivity)).2 ?_)
+  calc √π * Gamma (n + m / 2)
+  _ ≤ 2 * Gamma (m / 2) * (((n : ℝ) + m / 2) ^ (((m : ℝ) - 1) / 2) * Gamma (n + 1 / 2)) := by
+    gcongr
+    exact sqrt_pi_le_two_mul_Gamma_natCast_div_two hm
+  _ = _ := by ring
+
+/-- **The regret of the Krichevsky–Trofimov mixture is sublinear**: if `s n / n` converges, then the
+regret for the words of length `s n`, divided by `n`, tends to `0`. -/
+theorem tendsto_krichevskyTrofimovRegret_div (m : ℕ) {s : ℕ → ℕ} {x : ℝ}
+    (hs : Tendsto (fun n : ℕ ↦ (s n : ℝ) / n) atTop (𝓝 x)) :
+    Tendsto (fun n : ℕ ↦ krichevskyTrofimovRegret m (s n) / n) atTop (𝓝 0) := by
+  rcases eq_or_ne m 0 with rfl | hm
+  · simp
+  have hm1 : (1 : ℝ) ≤ m := by exact_mod_cast Nat.one_le_iff_ne_zero.2 hm
+  have hlog := tendsto_log_add_one_div_natCast (u := fun n ↦ (s n : ℝ) + m / 2)
+    (fun n ↦ by positivity)
+    (by simpa [add_div] using hs.add (tendsto_const_div_atTop_nhds_zero_nat ((m : ℝ) / 2)))
+  have hup := (hlog.const_mul (((m : ℝ) - 1) / 2)).add
+    (tendsto_const_div_atTop_nhds_zero_nat (log 2))
+  rw [mul_zero, add_zero] at hup
+  refine squeeze_zero (fun n ↦ div_nonneg (krichevskyTrofimovRegret_nonneg _ _) n.cast_nonneg)
+    (fun n ↦ ?_) hup
+  rw [← mul_div_assoc, ← add_div]
+  gcongr
+  refine (krichevskyTrofimovRegret_le hm _).trans
+    (add_le_add_left (mul_le_mul_of_nonneg_left ?_ (by linarith)) _)
+  exact log_le_log (by positivity) (by linarith)
+
 /-- **The growth rate of the Krichevsky–Trofimov mixture**: if the frequencies `k n a / n` converge
 to `x a`, then `log KT(k n) / n` converges to `negMulLog (∑ a, x a) - ∑ a, negMulLog (x a)`, the
 growth rate of the maximum likelihood. -/
@@ -209,44 +383,19 @@ theorem tendsto_log_krichevskyTrofimovMixture_div {k : ℕ → α → ℕ} {x : 
   rcases isEmpty_or_nonempty α with _ | _
   · simp [krichevskyTrofimovMixture_eq_Gamma]
   have hmax := tendsto_log_prod_natCast_div_sum_pow_div Finset.univ fun a _ ↦ hk a
-  have hcard : 1 ≤ Fintype.card α := Fintype.card_pos
-  have hm1 : 0 ≤ ((Fintype.card α : ℝ) - 1) / 2 := by
-    have : (1 : ℝ) ≤ Fintype.card α := by exact_mod_cast hcard
-    linarith
-  set m : ℝ := (Fintype.card α : ℝ) with hm
-  set S : ℕ → ℕ := fun n ↦ ∑ a, k n a with hS
-  -- the logarithm of the ratio to the maximum likelihood is at most logarithmic in the length
-  have hfactor (n : ℕ) : log (√π * Gamma (S n + m / 2) / (Gamma (m / 2) * Gamma (S n + 1 / 2))) ≤
-      (m - 1) / 2 * log (S n / ((m - 1) / 2) + 1) + (m / 2 + log (π / 2) / 2) := by
-    rcases hcard.eq_or_lt with h | h
-    · have hm_one : m = 1 := by rw [hm, ← h, Nat.cast_one]
-      have hG := (Gamma_pos_of_pos (by positivity : 0 < (S n : ℝ) + 1 / 2)).ne'
-      have := log_nonneg (by linarith [two_le_pi] : 1 ≤ π / 2)
-      rw [hm_one, Gamma_one_half_eq, div_self (by positivity), log_one]
-      norm_num
-      linarith
-    · linarith [log_sqrt_pi_mul_Gamma_div_Gamma_mul_Gamma_le (S n).cast_nonneg h]
-  have hfactor_div : Tendsto (fun n : ℕ ↦ ((m - 1) / 2 * log (S n / ((m - 1) / 2) + 1) +
-      (m / 2 + log (π / 2) / 2)) / n) atTop (𝓝 0) := by
-    have hlog := tendsto_log_add_one_div_natCast (u := fun n ↦ S n / ((m - 1) / 2))
-      (x := (∑ a, x a) / ((m - 1) / 2)) (fun n ↦ by positivity) (by
-        simp_rw [div_right_comm _ ((m - 1) / 2), hS, Nat.cast_sum, Finset.sum_div _ _ (Nat.cast _)]
-        exact (tendsto_finsetSum _ fun a _ ↦ hk a).div_const _)
-    simpa [add_div, mul_div_assoc] using (hlog.const_mul ((m - 1) / 2)).add
-      (tendsto_const_nhds (x := m / 2 + log (π / 2) / 2) |>.div_atTop tendsto_natCast_atTop_atTop)
-  have hlow := hmax.sub hfactor_div
+  have hregret := tendsto_krichevskyTrofimovRegret_div (Fintype.card α)
+    (s := fun n ↦ ∑ a, k n a) (x := ∑ a, x a) (by
+      simp_rw [Nat.cast_sum, Finset.sum_div]
+      exact tendsto_finsetSum _ fun a _ ↦ hk a)
+  have hlow := hmax.sub hregret
   rw [sub_zero] at hlow
+  -- the logarithm of the mixture is that of the maximum likelihood up to the regret
+  have h (n : ℕ) := log_prod_div_krichevskyTrofimovMixture_mem_Icc (k n)
+  simp_rw [log_div (prod_natCast_div_sum_pow_pos Finset.univ (k _)).ne'
+    (krichevskyTrofimovMixture_pos (k _)).ne', mem_Icc, sub_nonneg, sub_le_comm] at h
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le hlow hmax (fun n ↦ ?_) fun n ↦ ?_
-  · have h := log_sub_log_le_log_of_le_mul (prod_natCast_div_sum_pow_pos Finset.univ (k n))
-      (by positivity) (prod_div_pow_le_mul_krichevskyTrofimovMixture (k n))
-    dsimp only
-    rw [← sub_div]
-    gcongr
-    linarith [hfactor n]
-  · dsimp only
-    gcongr
-    · exact krichevskyTrofimovMixture_pos _
-    · exact krichevskyTrofimovMixture_le _
+  · exact (sub_div _ _ _).symm.trans_le (div_le_div_of_nonneg_right (h n).2 n.cast_nonneg)
+  · exact div_le_div_of_nonneg_right (h n).1 n.cast_nonneg
 
 end FiniteAlphabet
 

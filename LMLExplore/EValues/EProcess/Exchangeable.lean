@@ -12,9 +12,10 @@ public import LMLExplore.Probability.Process.Filtration
 public import Statlib.EValues.RIPr
 public import TauCeti.Probability.Exchangeability.PathSpace.Law.Extreme
 import LMLExplore.EValues.EProcess.Closure
+import LMLExplore.EValues.EProcess.UniversalInference
 import LMLExplore.EValues.EffectiveSet.Basic
-import LMLExplore.Probability.Martingale.LikelihoodRatio.FiniteAlphabet
-import LMLExplore.Probability.ProductMeasure
+import LMLExplore.EValues.TestSupermartingale.IID
+import LMLExplore.InformationTheory.Laplace.Mixture
 import TauCeti.MeasureTheory.Measure.ProductKernel
 import TauCeti.Probability.DeFinetti.Barycenter
 
@@ -31,7 +32,8 @@ same e-variables, and the same e-processes for every filtration.
 On a finite alphabet, the likelihood of the first `n` observations under a sequential predictor,
 divided by their maximum likelihood among the i.i.d. laws, is an e-process for exchangeability:
 under the i.i.d. law of `P` it is at most the likelihood ratio of the predictor against `P`, a test
-supermartingale [RRLK22, Section 2.7].
+supermartingale [RRLK22, Section 2.7]. This is the case of all the laws on the alphabet in
+`ProbabilityTheory.isEProcess_prod_div_maxRpowLikelihood`.
 
 ## Main statements
 
@@ -128,34 +130,18 @@ theorem isEProcess_prod_div_iidMaxLikelihood
       Filtration.piLT (exchangeableProbabilityMeasures α) := by
   have hX (t : ℕ) : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ α) (t + 1)]
       fun x : ℕ → α ↦ x t := Filtration.measurable_piLT_apply t.lt_succ_self
-  -- the numerator is the likelihood ratio against the counting measure
-  have hnum (n : ℕ) : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ α) n]
-      fun x ↦ ∏ t ∈ Finset.range n, q t x (x t) := by
-    simpa [funext (predictorLikelihoodRatio_def _), measureReal_def] using
-      measurable_predictorLikelihoodRatio (ν := Measure.count) hX hq n
-  refine isEProcess_exchangeableProbabilityMeasures_iff.2
-    (.of_forall_exists_isTestSupermartingale (fun n ↦ ?_) (forall_mem_iidNull.2 fun P hP ↦ ?_))
-  · exact ((hnum n).div (measurable_iidMaxLikelihood (m := Filtration.piLT n)
-      (ξ := fun t (y : ℕ → α) ↦ y t) fun _ ht ↦
-        Filtration.measurable_piLT_apply ht)).ennreal_ofReal
-  have : IsProbabilityMeasure P := hP
-  refine ⟨_, (supermartingale_predictorLikelihoodRatio (ν := P) hX
-    (fun t ↦ by
-      rw [Filtration.piLT_eq_naturalLT]
-      exact Filtration.indep_naturalLT_infinitePi (fun _ ↦ P) t)
-    (fun t ↦ (measurePreserving_eval_infinitePi (fun _ ↦ P) t).hasLaw) hq hq0
-      hq1).isTestSupermartingale_ofReal
-    (fun n ↦ ae_of_all _ (predictorLikelihoodRatio_nonneg hq0 n)) (by simp), fun n ↦ ?_⟩
-  -- almost surely `P` charges every observation, and their likelihood is at most the maximum
-  filter_upwards [Measure.ae_forall_apply_infinitePi (fun _ : ℕ ↦ P)
-    (p := fun _ a ↦ P {a} ≠ 0) fun _ ↦ ae_iff_of_countable.2 fun _ h ↦ h] with x hx
-  have hpos : 0 < ∏ t ∈ Finset.range n, P.real {x t} :=
-    Finset.prod_pos fun t _ ↦ ENNReal.toReal_pos (hx t) (measure_ne_top _ _)
-  rw [predictorLikelihoodRatio_def, Finset.prod_div_distrib]
-  gcongr
-  · exact Finset.prod_nonneg fun t _ ↦ hq0 _ _ _
-  · exact prod_le_iidMaxLikelihood (ξ := fun t (y : ℕ → α) ↦ y t) (u := fun a ↦ P.real {a})
-      (fun _ ↦ measureReal_nonneg) (by simp) n x
+  have h := isEProcess_prod_div_maxRpowLikelihood {P : Measure α | IsProbabilityMeasure P} hX
+    (q := fun t x a ↦ ENNReal.ofReal (q t x a)) (fun t a ↦ (hq t a).ennreal_ofReal) fun t x ↦ by
+      rw [← ENNReal.ofReal_sum_of_nonneg fun a _ ↦ hq0 t x a]
+      exact ENNReal.ofReal_le_one.2 (hq1 t x)
+  convert isEProcess_exchangeableProbabilityMeasures_iff.2 h.iidNull using 3 with n x
+  have hcount (a : α) : typeCount (fun i : Fin n ↦ x i) a =
+      Learning.pullCount (fun t (y : ℕ → α) ↦ y t) a n x :=
+    typeCount_eq_pullCount (ξ := fun t (y : ℕ → α) ↦ y t) n x a
+  simp_rw [hcount]
+  rw [ENNReal.ofReal_div_of_pos (iidMaxLikelihood_pos n x),
+    ENNReal.ofReal_prod_of_nonneg fun t _ ↦ hq0 t x (x t),
+    maxRpowLikelihood_setOf_isProbabilityMeasure]
 
 end FiniteAlphabet
 

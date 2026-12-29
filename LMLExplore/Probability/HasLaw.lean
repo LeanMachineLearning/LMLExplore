@@ -16,7 +16,8 @@ For a random variable `Y` with law `ν` and a function `T` that is almost everyw
 `ν`, the random variable `T (Y)` has the law of `T` under `ν`, and the extended integral of `f (Y)`
 is that of `f` under `ν`. If `T` is a measurable embedding, the law of `T (Y)` determines that of
 `Y`. Applied to a family of independent random variables with law `ν`, the
-variables `T (X i)` are independent. In a space with at most one point, all laws agree.
+variables `T (X i)` are independent. In a countable space, `ν` almost surely charges the value of
+`Y`. In a space with at most one point, all laws agree.
 
 ## Main statements
 
@@ -26,6 +27,8 @@ variables `T (X i)` are independent. In a space with at most one point, all laws
   under `ν` if and only if `Y` has law `ν`.
 * `ProbabilityTheory.HasLaw.eintegral_comp`: if `Y` has law `ν`, the extended integral of
   `f (Y)` under `P` is that of `f` under `ν`.
+* `ProbabilityTheory.HasLaw.ae_apply_singleton_ne_zero`: if `Y` has law `ν` on a countable space
+  with measurable singletons, then almost surely `ν {Y ω} ≠ 0`.
 * `ProbabilityTheory.hasLaw_of_subsingleton_codomain`: with values in a space with at most one
   point, every variable has every probability measure as its law.
 * `ProbabilityTheory.iIndepFun.comp_subtype_of_hasLaw`: for independent random variables `X i` with
@@ -48,6 +51,12 @@ lemma HasLaw.eintegral_comp (hY : HasLaw Y ν P) {f : 𝓧 → EReal} (hf : AEMe
     ∫ᵉ ω, f (Y ω) ∂P = ∫ᵉ x, f x ∂ν := by
   rw [← hY.map_eq] at hf ⊢
   exact (eintegral_map' hf hY.aemeasurable).symm
+
+/-- If `Y` has law `ν` on a countable space with measurable singletons, then almost surely `ν`
+charges the observed value of `Y`. -/
+lemma HasLaw.ae_apply_singleton_ne_zero [Countable 𝓧] [MeasurableSingletonClass 𝓧]
+    (hY : HasLaw Y ν P) : ∀ᵐ ω ∂P, ν {Y ω} ≠ 0 :=
+  (hY.ae_iff (p := fun x ↦ ν {x} ≠ 0) .of_discrete).2 (ae_iff_of_countable.2 fun _ hx ↦ hx)
 
 /-- With values in a space with at most one point, every variable has every probability measure as
 its law. -/
