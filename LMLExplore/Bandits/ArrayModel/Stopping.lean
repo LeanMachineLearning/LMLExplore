@@ -14,49 +14,49 @@ import LMLExplore.Probability.Process.StoppedValue
 /-!
 # Stopping times in the array model
 
-In LML's array model (`Bandits.ArrayModel`), a point is a pair of seeds `ω.1 t`, from which the
-algorithm draws its actions, and of a table `ω.2 i a` of observations, the observation number `i`
-of the source `a`. A stopping time `τ` of the filtration of the run
-(`Bandits.ArrayModel.runFiltration`) reads the seeds and the observations that the algorithm has
-read so far. This file shows that the run stopped at `min τ k` is a bounded round of the table, in
-the sense of `ProbabilityTheory.DependsOnBelow`: its shape, the numbers of seeds and of
-observations of each source that it reads, and the variables known at time `τ` on `{τ ≤ k}`, with
-values in a space whose singletons are measurable, are determined by the entries below that shape.
+In the array model of a seed rule `R` (`LMLExplore.Bandits.SeedRule`), a point is a pair of seeds
+`ω.1 t`, from which the observation and the action of round `t` are drawn, and of a table `ω.2 i a`
+of feedbacks, the feedback number `i` of the action `a`. A stopping time `τ` of the filtration of
+the run (`LMLExplore.Bandits.SeedRule.runFiltration`) reads the seeds and the feedbacks that the
+rounds have read so far. This file shows that the run stopped at `min τ k` is a bounded round of the
+table, in the sense of `ProbabilityTheory.DependsOnBelow`: its shape, the numbers of seeds and of
+feedbacks of each action that it reads, its history, and the variables known at time `τ` on
+`{τ ≤ k}`, with values in a space whose singletons are measurable, are determined by the entries
+below that shape.
 
 The link between the filtration and the entries of the table is the pointwise notion of a stopped
-variable, `Bandits.ArrayModel.IsStoppedVar`: at two points with the same seeds and the same history
-up to the time `τ`, the time and the variable have the same values. For countably many sources, it
-is related to the filtration in two directions. A stopping time and a variable known at that time
-form a stopped variable if the variable has values in a space whose singletons are measurable.
-Conversely, if `τ` and `f` are measurable and form a stopped variable, then `τ` is a stopping time
-and `f`, replaced by `0` on `{τ = ⊤}`, is known at that time.
+variable, `LMLExplore.Bandits.SeedRule.IsStoppedVar`: at two points with the same seeds and the same
+history up to the time `τ`, the time and the variable have the same values. For countably many
+actions, it is related to the filtration in two directions. A stopping time and a variable known at
+that time form a stopped variable if the variable has values in a space whose singletons are
+measurable. Conversely, if `τ` and `f` are measurable and form a stopped variable, then `τ` is a
+stopping time and `f`, replaced by `0` on `{τ = ⊤}`, is known at that time.
 
-The filtration of the run is defined for countably many sources, and all statements about it assume
-`[Countable α]`.
+The filtration of the run is defined for countably many actions with measurable singletons, and all
+statements about it assume `[Countable α]` and `[MeasurableSingletonClass α]`.
 
 ## Main definitions
 
-* `Bandits.ArrayModel.IsStoppedVar alg τ f`: `τ` and `f` are determined, on the event `{τ = t}`,
-  by the seeds `ω.1 0, …, ω.1 t` and the history of the first `t` rounds of `alg`.
-* `Bandits.ArrayModel.stoppedShape alg τ k`: the seeds and the observations of each source that
-  the run of `alg` reads by the time `min τ k`.
+* `LMLExplore.Bandits.SeedRule.IsStoppedVar R τ f`: `τ` and `f` are determined, on the event
+  `{τ = t}`, by the seeds `ω.1 0, …, ω.1 t` and the history of the first `t` rounds of `R`.
+* `LMLExplore.Bandits.SeedRule.stoppedShape R τ k`: the seeds and the feedbacks of each action that
+  the run of `R` reads by the time `min τ k`.
 
 ## Main statements
 
 * `MeasureTheory.IsStoppingTime.isStoppedVar`: a stopping time of the filtration of the run and a
   variable known at that time, with values in a space whose singletons are measurable, form a
   stopped variable.
-* `Bandits.ArrayModel.IsStoppedVar.isStoppingTime`,
-  `Bandits.ArrayModel.IsStoppedVar.measurable_indicator_ne_top`: conversely, if `τ` and `f` form a
-  stopped variable and are measurable, `τ` is a stopping time of the filtration of the run and `f`,
-  replaced by `0` on `{τ = ⊤}`, is known at that time.
+* `LMLExplore.Bandits.SeedRule.IsStoppedVar.isStoppingTime`,
+  `LMLExplore.Bandits.SeedRule.IsStoppedVar.measurable_indicator_ne_top`: conversely, if `τ` and `f`
+  form a stopped variable and are measurable, `τ` is a stopping time of the filtration of the run
+  and `f`, replaced by `0` on `{τ = ⊤}`, is known at that time.
 * `MeasureTheory.IsStoppingTime.dependsOnBelow_stoppedShape`,
+  `MeasureTheory.IsStoppingTime.dependsOnBelow_stoppedValue_sigmaHistory`,
   `MeasureTheory.IsStoppingTime.dependsOnBelow_indicator`: for a stopping time `τ` of the
-  filtration of the run, the shape of the run stopped at `min τ k`, and, on `{τ ≤ k}`, a variable
-  known at the time `τ` with values in a space whose singletons are measurable, are determined by
-  the entries below that shape.
-* `Bandits.ArrayModel.arrayMeasure_eq_arrayLaw`: the array measure of LML is
-  `ProbabilityTheory.arrayLaw` for the uniform law of the seeds.
+  filtration of the run, the shape and the history of the run stopped at `min τ k`, and, on
+  `{τ ≤ k}`, a variable known at the time `τ` with values in a space whose singletons are
+  measurable, are determined by the entries below that shape.
 
 ## Implementation notes
 
@@ -76,35 +76,37 @@ public section
 
 open MeasureTheory ProbabilityTheory Learning
 
-namespace Bandits.ArrayModel
+namespace LMLExplore.Bandits.SeedRule
 
-variable {α 𝓧 β : Type*} [DecidableEq α] [Nonempty α] {mα : MeasurableSpace α}
-  [StandardBorelSpace α] {m𝓧 : MeasurableSpace 𝓧} {alg : Algorithm Unit α 𝓧}
-  {τ : ProbSpace α 𝓧 → WithTop ℕ}
+variable {𝓤 𝓢 α 𝓧 β : Type*} {m𝓤 : MeasurableSpace 𝓤} {m𝓢 : MeasurableSpace 𝓢}
+  {mα : MeasurableSpace α} {m𝓧 : MeasurableSpace 𝓧} [DecidableEq α] {R : SeedRule 𝓤 𝓢 α 𝓧}
+  {τ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → WithTop ℕ}
 
 /-! ### Stopping times and stopped variables in the array model -/
 
 /-- In the array model, `τ` and `f` are determined, on the event `{τ = t}`, by the seeds
-`ω.1 0, …, ω.1 t` and the history of the first `t` rounds of the algorithm `alg`. See
-`MeasureTheory.IsStoppingTime.isStoppedVar` and `Bandits.ArrayModel.IsStoppedVar.isStoppingTime`
-for the relation to the stopping times of the filtration of the run. -/
-def IsStoppedVar (alg : Algorithm Unit α 𝓧) (τ : ProbSpace α 𝓧 → WithTop ℕ)
-    (f : ProbSpace α 𝓧 → β) : Prop :=
-  ∀ (ω ω' : ProbSpace α 𝓧) (t : ℕ), τ ω = t → (∀ i ≤ t, ω.1 i = ω'.1 i) →
-    hist alg ω t = hist alg ω' t → τ ω' = t ∧ f ω' = f ω
+`ω.1 0, …, ω.1 t` and the history of the first `t` rounds of the rule `R`. See
+`MeasureTheory.IsStoppingTime.isStoppedVar` and
+`LMLExplore.Bandits.SeedRule.IsStoppedVar.isStoppingTime` for the relation to the stopping times of
+the filtration of the run. -/
+def IsStoppedVar (R : SeedRule 𝓤 𝓢 α 𝓧) (τ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → WithTop ℕ)
+    (f : (ℕ → 𝓤) × (ℕ → α → 𝓧) → β) : Prop :=
+  ∀ (ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧)) (t : ℕ), τ ω = t → (∀ i ≤ t, ω.1 i = ω'.1 i) →
+    R.hist ω t = R.hist ω' t → τ ω' = t ∧ f ω' = f ω
 
-lemma isStoppedVar_iff {f : ProbSpace α 𝓧 → β} :
-    IsStoppedVar alg τ f ↔ ∀ (ω ω' : ProbSpace α 𝓧) (t : ℕ), τ ω = t →
-      (∀ i ≤ t, ω.1 i = ω'.1 i) → hist alg ω t = hist alg ω' t → τ ω' = t ∧ f ω' = f ω :=
+lemma isStoppedVar_iff {f : (ℕ → 𝓤) × (ℕ → α → 𝓧) → β} :
+    R.IsStoppedVar τ f ↔ ∀ (ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧)) (t : ℕ), τ ω = t →
+      (∀ i ≤ t, ω.1 i = ω'.1 i) → R.hist ω t = R.hist ω' t → τ ω' = t ∧ f ω' = f ω :=
   Iff.rfl
 
 /-- A stopping time of the filtration of a run and a variable known at that time, with values in a
 space whose singletons are measurable, form a stopped variable: they are determined, on the event
 `{τ = t}`, by the seeds up to time `t` and the history of the first `t` rounds. -/
-lemma _root_.MeasureTheory.IsStoppingTime.isStoppedVar [Countable α] [MeasurableSpace β]
-    [MeasurableSingletonClass β] {f : ProbSpace α 𝓧 → β}
-    (hτ : IsStoppingTime (runFiltration alg) τ) (hf : Measurable[hτ.measurableSpace] f) :
-    IsStoppedVar alg τ f := by
+lemma _root_.MeasureTheory.IsStoppingTime.isStoppedVar [Countable α]
+    [MeasurableSingletonClass α] [MeasurableSpace β] [MeasurableSingletonClass β]
+    {f : (ℕ → 𝓤) × (ℕ → α → 𝓧) → β}
+    (hτ : IsStoppingTime R.runFiltration τ) (hf : Measurable[hτ.measurableSpace] f) :
+    R.IsStoppedVar τ f := by
   refine isStoppedVar_iff.2 fun ω ω' t ht hseed hhist ↦ ?_
   -- the event `{τ = t} ∩ {f = f ω}` is known at time `t` and contains `ω`
   have hA := (hτ.measurableSet_inter_eq_iff _ t).1
@@ -114,8 +116,9 @@ lemma _root_.MeasureTheory.IsStoppingTime.isStoppedVar [Countable α] [Measurabl
 
 /-- If a measurable random time `τ` and a variable form a stopped variable, then `τ` is a stopping
 time of the filtration of the run. -/
-lemma IsStoppedVar.isStoppingTime [Countable α] {f : ProbSpace α 𝓧 → β}
-    (h : IsStoppedVar alg τ f) (hτ : Measurable τ) : IsStoppingTime (runFiltration alg) τ := by
+lemma IsStoppedVar.isStoppingTime [Countable α] [MeasurableSingletonClass α]
+    {f : (ℕ → 𝓤) × (ℕ → α → 𝓧) → β}
+    (h : R.IsStoppedVar τ f) (hτ : Measurable τ) : IsStoppingTime R.runFiltration τ := by
   intro t
   rw [← Nat.cast_withTop]
   refine measurableSet_runFiltration_iff.2
@@ -127,14 +130,15 @@ lemma IsStoppedVar.isStoppingTime [Countable α] {f : ProbSpace α 𝓧 → β}
     exact_mod_cast hω
   -- the information at time `t` determines the information at the time `s = τ ω`
   have hs' := ((isStoppedVar_iff.1 h) ω ω' s hs (fun i hi ↦ hseed i (hi.trans hst))
-    (by rw [hist_eq_castLE alg hst, hist_eq_castLE alg hst, hhist])).1
+    (by rw [R.hist_eq_castLE hst, R.hist_eq_castLE hst, hhist])).1
   rwa [hs', ← hs]
 
 /-- If a measurable random time `τ` and a measurable variable `f` form a stopped variable, then
 `f`, replaced by `0` on the event `{τ = ⊤}`, is known at the stopping time `τ` of the filtration of
 the run. -/
-lemma IsStoppedVar.measurable_indicator_ne_top [Countable α] [Zero β] [MeasurableSpace β]
-    {f : ProbSpace α 𝓧 → β} (h : IsStoppedVar alg τ f) (hτ : Measurable τ) (hf : Measurable f) :
+lemma IsStoppedVar.measurable_indicator_ne_top [Countable α] [MeasurableSingletonClass α]
+    [Zero β] [MeasurableSpace β] {f : (ℕ → 𝓤) × (ℕ → α → 𝓧) → β} (h : R.IsStoppedVar τ f)
+    (hτ : Measurable τ) (hf : Measurable f) :
     Measurable[(h.isStoppingTime hτ).measurableSpace] ({ω | τ ω ≠ ⊤}.indicator f) := by
   have hτ' := h.isStoppingTime hτ
   intro B hB
@@ -154,45 +158,47 @@ lemma IsStoppedVar.measurable_indicator_ne_top [Countable α] [Zero β] [Measura
   obtain ⟨ht, hfω⟩ := (isStoppedVar_iff.1 h) ω ω' t hω.2 hseed hhist
   exact ⟨by simpa only [Set.mem_preimage, hfω] using hω.1, ht⟩
 
-/-- The shape of the run of `alg` stopped at the time `min τ k`: the seeds
-`ω.1 0, …, ω.1 (min τ k)` and, for each source, the observations read by that time. -/
-noncomputable def stoppedShape (alg : Algorithm Unit α 𝓧) (τ : ProbSpace α 𝓧 → WithTop ℕ) (k : ℕ)
-    (ω : ProbSpace α 𝓧) : ℕ × (α → ℕ) :=
-  ((min (τ ω) k).untopA + 1, fun a ↦ pullCount (action alg) a (min (τ ω) k).untopA ω)
+/-- The shape of the run of `R` stopped at the time `min τ k`: the seeds
+`ω.1 0, …, ω.1 (min τ k)` and, for each action, the feedbacks read by that time. -/
+noncomputable def stoppedShape (R : SeedRule 𝓤 𝓢 α 𝓧)
+    (τ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → WithTop ℕ) (k : ℕ) (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) : ℕ × (α → ℕ) :=
+  ((min (τ ω) k).untopA + 1, fun a ↦ pullCount R.action a (min (τ ω) k).untopA ω)
 
-lemma stoppedShape_def (alg : Algorithm Unit α 𝓧) (τ : ProbSpace α 𝓧 → WithTop ℕ) (k : ℕ)
-    (ω : ProbSpace α 𝓧) :
-    stoppedShape alg τ k ω =
-      ((min (τ ω) k).untopA + 1, fun a ↦ pullCount (action alg) a (min (τ ω) k).untopA ω) :=
+lemma stoppedShape_def (R : SeedRule 𝓤 𝓢 α 𝓧) (τ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → WithTop ℕ) (k : ℕ)
+    (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) :
+    R.stoppedShape τ k ω =
+      ((min (τ ω) k).untopA + 1, fun a ↦ pullCount R.action a (min (τ ω) k).untopA ω) :=
   (rfl)
 
-/-- The run stopped at `min τ k` reads at most `k` observations of each source. -/
-lemma stoppedShape_snd_le (alg : Algorithm Unit α 𝓧) (τ : ProbSpace α 𝓧 → WithTop ℕ) (k : ℕ)
-    (ω : ProbSpace α 𝓧) (a : α) : (stoppedShape alg τ k ω).2 a ≤ k :=
+/-- The run stopped at `min τ k` reads at most `k` feedbacks of each action. -/
+lemma stoppedShape_snd_le (R : SeedRule 𝓤 𝓢 α 𝓧) (τ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → WithTop ℕ) (k : ℕ)
+    (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) (a : α) : (R.stoppedShape τ k ω).2 a ≤ k :=
   (pullCount_le a _ ω).trans (WithTop.untopA_le (min_le_right _ _))
 
-/-- The run stopped at `min τ k` reads `min τ k` observations. -/
-lemma sum_stoppedShape_snd [Fintype α] (alg : Algorithm Unit α 𝓧) (τ : ProbSpace α 𝓧 → WithTop ℕ)
-    (k : ℕ) (ω : ProbSpace α 𝓧) : ∑ a, (stoppedShape alg τ k ω).2 a = (min (τ ω) k).untopA :=
+/-- The run stopped at `min τ k` reads `min τ k` feedbacks. -/
+lemma sum_stoppedShape_snd [Fintype α] (R : SeedRule 𝓤 𝓢 α 𝓧)
+    (τ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → WithTop ℕ) (k : ℕ) (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) :
+    ∑ a, (R.stoppedShape τ k ω).2 a = (min (τ ω) k).untopA :=
   sum_pullCount
 
-lemma measurable_stoppedShape [Countable α] (alg : Algorithm Unit α 𝓧) (hτ : Measurable τ) (k : ℕ) :
-    Measurable (stoppedShape alg τ k) := by
+lemma measurable_stoppedShape [Countable α] [MeasurableSingletonClass α] (R : SeedRule 𝓤 𝓢 α 𝓧)
+    (hτ : Measurable τ) (k : ℕ) :
+    Measurable (R.stoppedShape τ k) := by
   have ht : Measurable fun ω ↦ (min (τ ω) k).untopA :=
     (hτ.min measurable_const).untopA
   refine (ht.add measurable_const).prodMk (measurable_pi_iff.2 fun a ↦ ?_)
   exact measurable_apply_of_countable
-    (fun t ↦ measurable_pullCount (measurable_action alg) a t) ht
+    (fun t ↦ measurable_pullCount (R.measurable_action) a t) ht
 
 /-- Two points with the same entries below the shape of the run stopped at `min τ k` have the
 same time `min τ k`, the same histories up to that time, and the same stopped variable if
 `τ ≤ k`. -/
-private lemma IsStoppedVar.eq_of_agreeBelow {f : ProbSpace α 𝓧 → β}
-    (h : IsStoppedVar alg τ f) {k : ℕ} {ω ω' : ProbSpace α 𝓧}
-    (hag : AgreeBelow (stoppedShape alg τ k ω) ω ω') :
+private lemma IsStoppedVar.eq_of_agreeBelow {f : (ℕ → 𝓤) × (ℕ → α → 𝓧) → β}
+    (h : R.IsStoppedVar τ f) {k : ℕ} {ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧)}
+    (hag : AgreeBelow (R.stoppedShape τ k ω) ω ω') :
     (min (τ ω') k).untopA = (min (τ ω) k).untopA ∧ (τ ω' ≤ k ↔ τ ω ≤ k) ∧
       (τ ω ≤ k → f ω' = f ω) ∧
-      hist alg ω' (min (τ ω) k).untopA = hist alg ω (min (τ ω) k).untopA := by
+      R.hist ω' (min (τ ω) k).untopA = R.hist ω (min (τ ω) k).untopA := by
   rw [agreeBelow_iff] at hag
   set t := (min (τ ω) k).untopA with ht
   have hcoe : (t : WithTop ℕ) = min (τ ω) k :=
@@ -200,8 +206,8 @@ private lemma IsStoppedVar.eq_of_agreeBelow {f : ProbSpace α 𝓧 → β}
   have htk : t ≤ k := WithTop.untopA_le (min_le_right _ _)
   have hseed (i : ℕ) (hi : i ≤ t) : ω.1 i = ω'.1 i :=
     hag.1 i (by simp only [stoppedShape_def]; omega)
-  have hhist (j : ℕ) (hj : j ≤ t) : hist alg ω j = hist alg ω' j :=
-    hist_congr alg j (fun i hi ↦ hseed i (by omega))
+  have hhist (j : ℕ) (hj : j ≤ t) : R.hist ω j = R.hist ω' j :=
+    R.hist_congr j (fun i hi ↦ hseed i (by omega))
       fun i a hi ↦ hag.2 a i (hi.trans_le (pullCount_mono a hj ω))
   by_cases hle : τ ω ≤ k
   · have hτ : τ ω = t := by rw [hcoe, min_eq_left hle]
@@ -223,8 +229,8 @@ private lemma IsStoppedVar.eq_of_agreeBelow {f : ProbSpace α 𝓧 → β}
 /-- For a stopping time `τ` of the filtration of the run, the shape of the run stopped at
 `min τ k` is determined by the entries below itself. -/
 lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_stoppedShape [Countable α]
-    (hτ : IsStoppingTime (runFiltration alg) τ) (k : ℕ) :
-    DependsOnBelow (stoppedShape alg τ k) (stoppedShape alg τ k) := by
+    [MeasurableSingletonClass α] (hτ : IsStoppingTime R.runFiltration τ) (k : ℕ) :
+    DependsOnBelow (R.stoppedShape τ k) (R.stoppedShape τ k) := by
   refine dependsOnBelow_iff.2 fun ω ω' hag ↦ ?_
   obtain ⟨ht, -, -, hhist⟩ :=
     (hτ.isStoppedVar (f := fun _ ↦ ()) measurable_const).eq_of_agreeBelow hag
@@ -232,13 +238,25 @@ lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_stoppedShape [Countable
   funext a
   rw [pullCount_action_eq, pullCount_action_eq, hhist]
 
+/-- For a stopping time `τ` of the filtration of the run, the history of the run stopped at
+`min τ k` is determined by the entries below the shape of this stopped run. -/
+lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_stoppedValue_sigmaHistory [Countable α]
+    [MeasurableSingletonClass α] (hτ : IsStoppingTime R.runFiltration τ) (k : ℕ) :
+    DependsOnBelow (R.stoppedShape τ k)
+      (stoppedValue (sigmaHistory R.obs R.action R.feedback) fun ω ↦ min (τ ω) k) := by
+  refine dependsOnBelow_iff.2 fun ω ω' hag ↦ ?_
+  obtain ⟨ht, -, -, hhist⟩ :=
+    (hτ.isStoppedVar (f := fun _ ↦ ()) measurable_const).eq_of_agreeBelow hag
+  simp only [stoppedValue, ht, sigmaHistory_apply, ← hist_eq_history, hhist]
+
 /-- A variable known at a stopping time `τ` of the filtration of the run, with values in a space
 whose singletons are measurable, is determined, on the event `{τ ≤ k}`, by the entries below the
 shape of the run stopped at `min τ k`. -/
-lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_indicator [Countable α] [Zero β]
-    [MeasurableSpace β] [MeasurableSingletonClass β] {f : ProbSpace α 𝓧 → β}
-    (hτ : IsStoppingTime (runFiltration alg) τ) (hf : Measurable[hτ.measurableSpace] f) (k : ℕ) :
-    DependsOnBelow (stoppedShape alg τ k) ({ω | τ ω ≤ k}.indicator f) := by
+lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_indicator [Countable α]
+    [MeasurableSingletonClass α] [Zero β] [MeasurableSpace β] [MeasurableSingletonClass β]
+    {f : (ℕ → 𝓤) × (ℕ → α → 𝓧) → β}
+    (hτ : IsStoppingTime R.runFiltration τ) (hf : Measurable[hτ.measurableSpace] f) (k : ℕ) :
+    DependsOnBelow (R.stoppedShape τ k) ({ω | τ ω ≤ k}.indicator f) := by
   refine dependsOnBelow_iff.2 fun ω ω' hag ↦ ?_
   obtain ⟨-, hiff, hf, -⟩ := (hτ.isStoppedVar hf).eq_of_agreeBelow hag
   by_cases hle : τ ω ≤ k
@@ -247,10 +265,4 @@ lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_indicator [Countable α
   · rw [Set.indicator_of_notMem (s := {ω | τ ω ≤ k}) hle,
       Set.indicator_of_notMem (s := {ω | τ ω ≤ k}) (mt hiff.1 hle)]
 
-omit [DecidableEq α] [Nonempty α] [StandardBorelSpace α] in
-/-- The array measure of LML is the law of the uniform seeds and of the table. -/
-lemma arrayMeasure_eq_arrayLaw (ν : Kernel α 𝓧) :
-    arrayMeasure ν = arrayLaw volume fun a ↦ ν a := by
-  rw [arrayLaw_def, arrayMeasure, streamMeasure]
-
-end Bandits.ArrayModel
+end LMLExplore.Bandits.SeedRule

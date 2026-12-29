@@ -18,6 +18,7 @@ import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.Order.Filter.CountableInter
 import LMLExplore.Probability.BorelCantelli
+import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.MeasureTheory.Integral.Indicator
 import TauCeti.Probability.Independence.InfinitePi
@@ -25,7 +26,7 @@ import TauCeti.Probability.Moments.Variance
 import TauCeti.Probability.StrongLaw
 
 /-!
-# Strong laws: infinite means, the converse, normalized sums, and products of i.i.d. factors
+# Strong laws: infinite means, the converse, sums, and products of i.i.d. factors
 
 Under `Measure.infinitePi (fun _ : ℕ ↦ μ)`, the coordinates are i.i.d. of law `μ`, so Tau Ceti's
 strong laws `TauCeti.Probability.strong_law_ae_infinitePi` (finite mean) and
@@ -43,6 +44,11 @@ them occur (the second Borel–Cantelli lemma), while convergent averages force 
 variables `X i`, finite sets `s k` of indices and real numbers `b k`, the centered sums
 `∑ i ∈ s k, (X i - E[X i])` divided by `b k` tend to `0` almost surely if their variances
 `(∑ i ∈ s k, Var[X i]) / b k ^ 2` are summable. The variables need not be identically distributed.
+
+**Sums of identically distributed variables.** For pairwise independent, identically distributed
+random variables `X k`, the mean distance between `∑ k < n, X k` and `n • E[X 0]` is `o(n)` when
+they are integrable, with values in a Banach space, and the sums of real variables with
+`E[X⁺] < E[X⁻] ≤ ∞` tend almost surely to `-∞`.
 
 **Products of i.i.d. factors.** For pairwise independent, identically distributed factors
 `X k : Ω → ℝ≥0∞`, the strong law for their logarithms gives the almost sure growth rate of the
@@ -80,6 +86,10 @@ the limit of its truncations in `L¹`, at the rate `1 / A` when it is square-int
   `limsup (1/n) log (∏ k < n, X k) ≤ ∫ᵉ log (X 0)` when the logarithm of `X 0` is `EIntegrable`.
 * `ProbabilityTheory.ae_tendsto_log_prod_div_eintegral_log`: when the logarithm of `X 0` is
   `EIntegrable`, almost surely `(1/n) log (∏ k < n, X k) → ∫ᵉ log (X 0)`.
+* `ProbabilityTheory.ae_tendsto_log_prod_div_infinitePi`,
+  `ProbabilityTheory.ae_forall_tendsto_log_prod_add_div_infinitePi`: the same for the factors
+  `f (x k)` along the coordinates of `μ ^ ℕ`, and, almost surely for every `s`, for the factors
+  `f (x (s + k))` that follow time `s`.
 * `ProbabilityTheory.ae_tendsto_prod_top_of_eintegral_log_pos`,
   `ProbabilityTheory.tendsto_measure_lt_prod_of_eintegral_log_pos`: if `0 < ∫ᵉ log (X 0)`, the
   product tends to `∞` almost surely, and `P (c < ∏ k < n, X k) → 1` for every finite `c`
@@ -110,6 +120,10 @@ initial segments of `ℕ`. `ProbabilityTheory.tendsto_integral_norm_sum_sub_div`
 `ProbabilityTheory.ae_tendsto_sum_atBot` generalize two lemmas of
 `EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Sums.lean` in the same repository, for
 real functions of the coordinates of a product measure.
+`ProbabilityTheory.ae_tendsto_log_prod_div_infinitePi` and
+`ProbabilityTheory.ae_forall_tendsto_log_prod_add_div_infinitePi` are adapted from a private lemma
+of `EValuesResearch/ForLMLExplore/EValues/TestSupermartingale/BetAfterVisits.lean` in the same
+repository, at the same commit.
 
 ## References
 
@@ -137,8 +151,7 @@ theorem ae_tendsto_average_add_atTop_infinitePi {α : Type*} [MeasurableSpace α
   filter_upwards [TauCeti.Probability.strong_law_ae_infinitePi μ hψ,
     TauCeti.Probability.strong_law_ae_real_of_lintegral_eq_top
       (fun i (x : ℕ → α) ↦ χ (x i))
-      (fun i j hij ↦ ((TauCeti.Probability.iIndepFun_eval_infinitePi _).comp (fun _ ↦ χ)
-        (fun _ ↦ hχ)).indepFun hij)
+      (fun i j hij ↦ (iIndepFun_comp_eval_infinitePi fun _ ↦ hχ.aemeasurable).indepFun hij)
       (fun i ↦ (μ.identDistrib_eval_infinitePi i 0).comp hχ)
       (by simpa only [h0.lintegral_comp (f := fun e ↦ ENNReal.ofReal (-χ e)) (by fun_prop)]
         using hneg)
@@ -405,6 +418,47 @@ theorem ae_tendsto_log_prod_div_eintegral_log
   filter_upwards [ae_eintegral_log_le_liminf_log_prod_div hindep hident,
     ae_limsup_log_prod_div_le_eintegral_log hindep hident hX] with ω h1 h2
   exact tendsto_of_le_liminf_of_limsup_le h1 h2
+
+/-- **The strong law for products along the coordinates of `ν^ℕ`.** For an almost everywhere
+measurable `f : α → ℝ≥0∞` whose logarithm is `EIntegrable` for a probability measure `ν`, almost
+surely `(1/n) log (∏ k < n, f (x k))` tends to `∫ᵉ log f ∂ν`. -/
+theorem ae_tendsto_log_prod_div_infinitePi {α : Type*} [MeasurableSpace α] {ν : Measure α}
+    [IsProbabilityMeasure ν] {f : α → ℝ≥0∞} (hf : AEMeasurable f ν)
+    (hfν : EIntegrable (fun a ↦ ENNReal.log (f a)) ν) :
+    ∀ᵐ x ∂Measure.infinitePi (fun _ : ℕ ↦ ν),
+      Tendsto (fun n : ℕ ↦ ENNReal.log (∏ k ∈ Finset.range n, f (x k)) / (n : EReal)) atTop
+        (𝓝 (∫ᵉ a, ENNReal.log (f a) ∂ν)) := by
+  have hmap (i : ℕ) := (measurePreserving_eval_infinitePi (fun _ : ℕ ↦ ν) i).map_eq
+  have heval (i : ℕ) : AEMeasurable (fun x : ℕ → α ↦ x i) (Measure.infinitePi fun _ : ℕ ↦ ν) :=
+    (measurable_pi_apply i).aemeasurable
+  have hf' (i : ℕ) : AEMeasurable f ((Measure.infinitePi fun _ : ℕ ↦ ν).map fun x ↦ x i) := by
+    rwa [hmap i]
+  have hlog : AEMeasurable (fun a ↦ ENNReal.log (f a))
+      ((Measure.infinitePi fun _ : ℕ ↦ ν).map fun x ↦ x 0) :=
+    ENNReal.measurable_log.comp_aemeasurable (hf' 0)
+  have hint : EIntegrable (fun x : ℕ → α ↦ ENNReal.log (f (x 0)))
+      (Measure.infinitePi fun _ : ℕ ↦ ν) :=
+    (eintegrable_map (heval 0) hlog).1 (by rwa [hmap 0])
+  have h := ae_tendsto_log_prod_div_eintegral_log (X := fun i (x : ℕ → α) ↦ f (x i))
+    (fun i j hij ↦ (iIndepFun_comp_eval_infinitePi fun _ ↦ hf).indepFun hij)
+    (fun i ↦ (ν.identDistrib_eval_infinitePi i 0).comp_of_aemeasurable (hf' i)) hint
+  rwa [← eintegral_map' hlog (heval 0), hmap 0] at h
+
+/-- **The strong law for products after any time.** For an almost everywhere measurable
+`f : α → ℝ≥0∞` whose logarithm is `EIntegrable` for a probability measure `ν`, almost surely, for
+every `s`, `(1/n) log (∏ k < n, f (x (s + k)))` tends to `∫ᵉ log f ∂ν` as `n → ∞`, along the
+coordinates `x k` of `ν^ℕ`. -/
+theorem ae_forall_tendsto_log_prod_add_div_infinitePi {α : Type*} [MeasurableSpace α]
+    {ν : Measure α} [IsProbabilityMeasure ν] {f : α → ℝ≥0∞} (hf : AEMeasurable f ν)
+    (hfν : EIntegrable (fun a ↦ ENNReal.log (f a)) ν) :
+    ∀ᵐ x ∂Measure.infinitePi (fun _ : ℕ ↦ ν), ∀ s : ℕ,
+      Tendsto (fun n : ℕ ↦ ENNReal.log (∏ k ∈ Finset.range n, f (x (s + k))) / (n : EReal)) atTop
+        (𝓝 (∫ᵉ a, ENNReal.log (f a) ∂ν)) := by
+  refine ae_all_iff.2 fun s ↦ ?_
+  -- the shifts preserve the law of the sequence
+  filter_upwards [(measurePreserving_shift_iterate ν s).quasiMeasurePreserving.ae
+    (ae_tendsto_log_prod_div_infinitePi hf hfν)] with x hx
+  simpa [TauCeti.Probability.shift_iterate_apply, add_comm] using hx
 
 /-- **A positive e-power makes the product tend to `∞`** [RW, Proposition 3.12]. For pairwise
 independent, identically distributed `X k : Ω → ℝ≥0∞` with `0 < ∫ᵉ log (X 0)`, almost surely

@@ -24,8 +24,11 @@ A real random variable with `|X| ≤ B` almost surely has variance at most `B ^ 
 case of Mathlib's `ProbabilityTheory.variance_le_sq_of_bounded`, and standard deviation at most
 `B`.
 
-The standard deviation `√Var[X; μ]` is a seminorm on square-integrable random variables: the
-Cauchy–Schwarz inequality `cov[X, Y] ^ 2 ≤ Var[X] Var[Y]` gives the triangle inequality
+The standard deviation `√Var[X; μ]` of a square-integrable random variable is the `L²` norm of the
+centered variable `X - E[X]`, and the `L²` norm of a centered sum of pairwise independent,
+square-integrable variables is the square root of the sum of their variances. The standard
+deviation is a seminorm on square-integrable random variables: the Cauchy–Schwarz inequality
+`cov[X, Y] ^ 2 ≤ Var[X] Var[Y]` gives the triangle inequality
 `√Var[X + Y] ≤ √Var[X] + √Var[Y]`. In particular, two random variables within `D` of each other
 almost surely have standard deviations within `D`, and, if both are bounded by `B`, variances
 within `4 B D`. This compares the variance of an unknown function, such as the optimal value of a
