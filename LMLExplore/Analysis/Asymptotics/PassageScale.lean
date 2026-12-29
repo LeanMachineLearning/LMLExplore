@@ -89,13 +89,20 @@ structure IsNormalizingSequence (r : ℕ → ℝ) : Prop where
       Tendsto (fun k ↦ r (u k) / r (v k)) atTop (𝓝 1)
 
 /-- A normalizing sequence has asymptotically equal values at asymptotically equal integers, along
-any countably generated filter. -/
-lemma IsNormalizingSequence.tendsto_comp_div {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated]
+any filter. -/
+lemma IsNormalizingSequence.tendsto_comp_div {ι : Type*} {l : Filter ι}
     (hr : IsNormalizingSequence r) {u v : ι → ℕ} (hu : Tendsto u l atTop) (hv : Tendsto v l atTop)
     (huv : Tendsto (fun i ↦ (u i : ℝ) / v i) l (𝓝 1)) :
-    Tendsto (fun i ↦ r (u i) / r (v i)) l (𝓝 1) :=
-  tendsto_of_seq_tendsto fun _ hx ↦
-    hr.tendsto_ratio _ _ (hu.comp hx) (hv.comp hx) (huv.comp hx)
+    Tendsto (fun i ↦ r (u i) / r (v i)) l (𝓝 1) := by
+  -- It suffices to consider the filter of the pairs of large integers with a ratio close to `1`,
+  -- which is countably generated.
+  have h : Tendsto (fun p : ℕ × ℕ ↦ r p.1 / r p.2)
+      ((atTop ×ˢ atTop) ⊓ comap (fun p : ℕ × ℕ ↦ (p.1 : ℝ) / p.2) (𝓝 1)) (𝓝 1) := by
+    refine tendsto_of_seq_tendsto fun x hx ↦ ?_
+    obtain ⟨hx1, hx2⟩ := tendsto_inf.1 hx
+    exact hr.tendsto_ratio _ _ (tendsto_fst.comp hx1) (tendsto_snd.comp hx1)
+      (tendsto_comap_iff.1 hx2)
+  exact h.comp (tendsto_inf.2 ⟨hu.prodMk hv, tendsto_comap_iff.2 huv⟩)
 
 /-- The values at the integers of a function that is regularly varying of index `ρ ∈ (0, 1)` at
 infinity form a normalizing sequence, if they are nondecreasing and positive at the positive

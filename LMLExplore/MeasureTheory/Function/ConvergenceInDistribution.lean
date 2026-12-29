@@ -72,7 +72,7 @@ stated with a simpler equivalent of it. The same holds for one-sided bounds of t
   `MeasureTheory.TendstoInDistribution.div_of_isEquivalent`: if `T i / s i` converges in
   distribution and the scales `s` and `s'` are equivalent, then `T i / s' i` has the same limit, for
   variables with values in a separable normed space and for real variables.
-* `MeasureTheory.limsup_measure_le_add_mul_of_isEquivalent`: the one-sided bounds
+* `MeasureTheory.limsup_measure_le_add_mul_le_of_isEquivalent`: the one-sided bounds
   `limsup P(T i ≤ c i + y * s i) ≤ P(V ≤ y)` for every `y` remain true for a scale `s'` equivalent
   to `s` and eventually positive.
 
@@ -445,7 +445,7 @@ theorem TendstoInDistribution.div_of_isEquivalent {T : ∀ i, Ω i → ℝ} {V :
 /-- If the variables `T i` with values in `[-∞, ∞]` are asymptotically at least `c i + s i * V` in
 law, in the sense that `limsup P(T i ≤ c i + y * s i) ≤ P(V ≤ y)` for every `y`, then the same
 bounds hold for every scale `s'` equivalent to `s` and eventually positive. -/
-theorem limsup_measure_le_add_mul_of_isEquivalent {ι Ω' : Type*} {Ω : ι → Type*}
+theorem limsup_measure_le_add_mul_le_of_isEquivalent {ι Ω' : Type*} {Ω : ι → Type*}
     {m : ∀ i, MeasurableSpace (Ω i)} {mΩ' : MeasurableSpace Ω'} {μ : ∀ i, Measure (Ω i)}
     {μ' : Measure Ω'} [IsFiniteMeasure μ'] {l : Filter ι} {T : ∀ i, Ω i → EReal} {V : Ω' → ℝ}
     {c s s' : ι → ℝ} (hs : s ~[l] s') (hs' : ∀ᶠ i in l, 0 < s' i) (hV : AEMeasurable V μ')
