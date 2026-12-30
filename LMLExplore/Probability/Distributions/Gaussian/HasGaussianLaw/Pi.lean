@@ -10,6 +10,7 @@ public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.Distributions.Gaussian.Real
 public import Mathlib.Probability.HasLaw
 import LMLExplore.Probability.Distributions.Gaussian.Pi
+import Mathlib.MeasureTheory.SpecificCodomains.WithLp
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import TauCeti.Probability.Distributions.Gaussian.Pi
 
@@ -55,10 +56,8 @@ lemma HasLaw.integral_toLp_pi_gaussianReal
   ext i
   have hi : HasLaw (fun ω ↦ Z ω i) (gaussianReal (m i) (v i)) P :=
     (measurePreserving_eval _ i).fun_comp_hasLaw hZ
-  have h := ContinuousLinearMap.integral_comp_comm (EuclideanSpace.proj (𝕜 := ℝ) i)
-    hZ.hasGaussianLaw_toLp_pi_gaussianReal.integrable
-  simp only [PiLp.proj_apply] at h
-  rw [← h, hi.integral_eq, integral_id_gaussianReal]
+  rw [eval_integral_piLp hZ.hasGaussianLaw_toLp_pi_gaussianReal.integrable.eval_piLp]
+  rw [hi.integral_eq, integral_id_gaussianReal]
 
 /-- The variance of the inner product of `u` and of a random vector with finitely many independent
 real Gaussian coordinates of variances `v i` is `∑ i, u i ^ 2 * v i`. -/
