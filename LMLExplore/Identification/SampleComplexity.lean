@@ -8,6 +8,7 @@ module
 public import LMLExplore.Identification.Correctness.Basic
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 public import LMLExplore.SequentialLearning.Wald
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.SequentialLearning.StoppedHistory
 
@@ -56,6 +57,11 @@ time of an identification algorithm.
 * `LMLExplore.Identification.mul_one_sub_le_expectedStoppingTime`: Markov's inequality
   `(T + 1) (1 - P(τ ≤ T)) ≤ 𝔼[τ]`, with `P(τ ≤ T)` the probability that the algorithm stops after
   at most `T` rounds.
+* `LMLExplore.Identification.eventually_expectedStoppingTime_le_mul_log`: if, up to a summable
+  sequence, the probability that `A δ` has not stopped after `n` rounds vanishes when
+  `log (1 / δ) ≤ κ n` and tends to `0` as `δ → 0`, uniformly in `n`, when
+  `κ n < log (1 / δ) ≤ a n`, then `𝔼[τ_δ] ≤ c log (1 / δ)` for every `c > 1 / a` and all small
+  enough `δ > 0`.
 * `LMLExplore.Identification.limsup_expectedStoppingTime_div_log_le`,
   `LMLExplore.Identification.liminf_expectedStoppingTime_div_log_le`: if `𝔼[τ_δ] ≤ c log (1 / δ)`
   for every `c > x`, for all small enough `δ > 0`, respectively for arbitrarily small `δ > 0`, then
@@ -83,12 +89,23 @@ time of an identification algorithm.
   `𝔼[τ] (𝔼[N_a(τ)] / 𝔼[τ]) = 𝔼[N_a(τ)]`, and if moreover `𝔼[τ] ≠ 0`, the expected proportions of
   pulls sum to `1`.
 
+## Implementation notes
+
+`LMLExplore.Identification.eventually_expectedStoppingTime_le_mul_log` is adapted from
+`eventually_le_mul_log_of_forall_le_add_tsum` in
+`EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Expectation.lean` in the paper project
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where it is a step of the bound on the expected
+stopping time of [EVR26, Note 59, Section 5].
+
 ## References
 
 * E. Kaufmann, O. Cappé and A. Garivier, *On the complexity of best-arm identification in
   multi-armed bandit models*, JMLR 17 (2016).
 * [DKM19] R. Degenne, W. M. Koolen and P. Ménard, *Non-asymptotic pure exploration by solving
   games*, NeurIPS 2019, Lemma 1.
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 59, *Identification with several correct answers*, Section 5.
 * T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press (2020),
   Chapter 33.
 -/
@@ -225,6 +242,76 @@ section Asymptotic
 open Filter Topology
 
 variable {A : ℝ → IdentAlg 𝓞 𝓐 𝓨 𝓓} {x : ℝ≥0∞}
+
+/-- **Expected stopping times of order `log (1 / δ)` from tails.** Let `a, κ > 0` and let `φ` be
+summable. Let `p δ n` be the probability that the algorithm `A δ` has not stopped after `n` rounds
+in the environment `env`. Assume that
+
+* for all small enough `δ > 0`, `p δ n ≤ φ n` for every `n ≥ n₀` with `log (1 / δ) ≤ κ n`;
+* for every `ε > 0`, for all small enough `δ > 0` (depending on `ε`), `p δ n ≤ φ n + ε` for every
+  `n ≥ n₀` with `κ n < log (1 / δ) ≤ a n`.
+
+Then for every `c > 1 / a`, `𝔼[τ_δ] ≤ c log (1 / δ)` for all small enough `δ > 0`. -/
+theorem eventually_expectedStoppingTime_le_mul_log {a κ c : ℝ≥0} (hκ : 0 < κ) (hc : 1 < a * c)
+    {φ : ℕ → ℝ≥0∞} (hφ : ∑' n, φ n ≠ ∞) {n₀ : ℕ}
+    (h_late : ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, Real.log (1 / δ) ≤ κ * n → trajMeasure (A δ).alg env
+      {ω | (A δ).stoppingTime IT.obs IT.action IT.feedback ω ≤ n}ᶜ ≤ φ n)
+    (h_mid : ∀ ε : ℝ≥0, 0 < ε → ∀ᶠ δ in 𝓝[>] 0, ∀ n ≥ n₀, κ * n < Real.log (1 / δ) →
+      Real.log (1 / δ) ≤ a * n → trajMeasure (A δ).alg env
+        {ω | (A δ).stoppingTime IT.obs IT.action IT.feedback ω ≤ n}ᶜ ≤ φ n + ε) :
+    ∀ᶠ δ in 𝓝[>] 0,
+      expectedStoppingTime (A δ) env ≤ c * ENNReal.ofReal (Real.log (1 / δ)) := by
+  -- a constant `c'` with `1 / a < c' < c`, and the bound `ε` of order `κ (c - c')`
+  have ha : 0 < a := pos_of_mul_pos_left (one_pos.trans hc) zero_le
+  obtain ⟨c', hac', hc'c⟩ := exists_between ((inv_lt_iff_one_lt_mul₀' ha).2 hc)
+  have hac : 1 < a * c' := (inv_lt_iff_one_lt_mul₀' ha).1 hac'
+  obtain ⟨r, hr, rfl⟩ : ∃ r > 0, c = c' + r := ⟨c - c', tsub_pos_of_lt hc'c, by
+    rw [add_tsub_cancel_of_le hc'c.le]⟩
+  have hε : 0 < κ * r / 2 := by positivity
+  filter_upwards [h_late, h_mid _ hε, Real.eventually_exists_add_le_mul_and_forall_add_le_mul hac 0
+    n₀ hφ, Real.tendsto_log_one_div_nhdsGT_zero.eventually_ge_atTop (κ : ℝ)]
+    with δ hlate hmid ⟨N, hN, hNc, hNa⟩ hκδ
+  set L := Real.log (1 / δ)
+  have hL : 0 ≤ L := κ.coe_nonneg.trans hκδ
+  set f : ℕ → ℝ≥0∞ := fun n ↦ if n ∈ range ⌈L / κ⌉₊ then (κ * r / 2 : ℝ≥0) else 0 with hf
+  -- after the time `N`, the probability that the algorithm has not stopped is at most `φ + f`
+  have htail (n : ℕ) (hn : N ≤ n) : trajMeasure (A δ).alg env
+      {ω | (A δ).stoppingTime IT.obs IT.action IT.feedback ω ≤ n}ᶜ ≤ φ n + f n := by
+    rcases le_or_gt L (κ * n) with hκn | hκn
+    · exact (hlate n (hN.trans hn) hκn).trans le_self_add
+    · have hmem : n ∈ range ⌈L / κ⌉₊ := by
+        rwa [mem_range, Nat.lt_ceil, lt_div_iff₀' (by exact_mod_cast hκ)]
+      rw [hf]
+      simpa only [ite_eq_left hmem] using
+        hmid n (hN.trans hn) hκn (by simpa using hNa n hn)
+  have hsum : ∑' n, f n ≤ ENNReal.ofReal (r * L) := by
+    have hcard : ∑' n, f n = ⌈L / κ⌉₊ * (κ * r / 2 : ℝ≥0) := by
+      rw [tsum_eq_sum fun n hn ↦ ite_eq_right hn, sum_congr rfl fun n hn ↦ ite_eq_left hn]
+      simp
+    rw [hcard, ← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul
+      (by positivity)]
+    refine ENNReal.ofReal_le_ofReal ?_
+    push_cast
+    calc (⌈L / κ⌉₊ : ℝ) * (κ * r / 2) ≤ (L / κ + 1) * (κ * r / 2) := by
+          gcongr
+          exact (Nat.ceil_lt_add_one (by positivity)).le
+    _ = r * (L + κ) / 2 := by field_simp
+    _ ≤ r * L := by linarith [mul_le_mul_of_nonneg_left hκδ r.coe_nonneg]
+  calc expectedStoppingTime (A δ) env
+  _ ≤ N + ∑' n, (φ (n + N) + f (n + N)) :=
+      (expectedStoppingTime_le_add_tsum_measure_compl (IT.isAlgEnvSeq_trajMeasure _ _)
+        (E := fun n ↦ {ω | (A δ).stoppingTime IT.obs IT.action IT.feedback ω ≤ n})
+        fun _ _ _ hω ↦ hω).trans (by gcongr with n; exact htail _ (Nat.le_add_left N n))
+  _ ≤ N + (∑' n, φ n + ∑' n, f n) := by
+      rw [tsum_add]
+      exact add_le_add_right (add_le_add
+        (tsum_comp_le_tsum_of_injective (add_left_injective N) φ)
+        (tsum_comp_le_tsum_of_injective (add_left_injective N) f)) _
+  _ ≤ c' * ENNReal.ofReal L + r * ENNReal.ofReal L := by
+      rw [← add_assoc]
+      refine add_le_add hNc (hsum.trans_eq ?_)
+      rw [ENNReal.ofReal_mul r.coe_nonneg, ENNReal.ofReal_coe_nnreal]
+  _ = (c' + r : ℝ≥0) * ENNReal.ofReal L := by rw [ENNReal.coe_add, add_mul]
 
 /-- **Upper bound on the asymptotic sample complexity.** If, for every `c > x`, the algorithms
 `A δ` satisfy `𝔼[τ_δ] ≤ c log (1 / δ)` in the environment `env` for all small enough `δ > 0`, then

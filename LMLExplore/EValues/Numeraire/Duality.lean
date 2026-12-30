@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.Numeraire
 public import LMLExplore.EValues.Utility.Log
-import LMLExplore.Basic.ENNReal.Inv
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import LMLExplore.Probability.ConditionalProbability
 
@@ -134,15 +134,8 @@ lemma eq_ripr_of_lintegral_rnDeriv_ripr_left_le_one [IsProbabilityMeasure Q]
     refine (lintegral_congr_ae ?_).trans_le (lintegral_rnDeriv_ripr_le_one hS hQS hR)
     filter_upwards [hQP.ae_le (Measure.inv_rnDeriv (hPQ.trans hQR))] with ω hω
     rw [← hω, Pi.inv_apply]
-  -- so `g + g⁻¹`, which is at least `2`, has mean at most `2`: it is `2`, and `g = 1`
-  have h_two : (fun _ ↦ 2) =ᵐ[Q] fun ω ↦ (ripr Q S).rnDeriv R ω + ((ripr Q S).rnDeriv R ω)⁻¹ := by
-    refine ae_eq_of_ae_le_of_lintegral_le (ae_of_all _ fun ω ↦ ENNReal.two_le_add_inv _)
-      (by simp) (by fun_prop) ?_
-    rw [lintegral_add_left (by fun_prop), lintegral_const, measure_univ, mul_one,
-      ← one_add_one_eq_two]
-    exact add_le_add h h_inv
-  have h_one : (ripr Q S).rnDeriv R =ᵐ[R] 1 := by
-    filter_upwards [hRQ.ae_le h_two] with ω hω using ENNReal.add_inv_eq_two_iff.mp hω.symm
+  have h_one : (ripr Q S).rnDeriv R =ᵐ[R] 1 := hRQ.ae_le
+    (ae_eq_one_of_lintegral_le_one_of_lintegral_inv_le_one (by fun_prop) h h_inv)
   rw [← Measure.withDensity_rnDeriv_eq (ripr Q S) R (hPQ.trans hQR), withDensity_congr_ae h_one,
     withDensity_one]
 

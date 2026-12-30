@@ -19,6 +19,8 @@ likelihood ratio is infinite on such a set.
 
 ## Main statements
 
+* `ProbabilityTheory.isEVar_likelihoodRatio`: for a measure `Q` of mass at most one and a σ-finite
+  measure `P`, the likelihood ratio of `Q` against `P` is an e-variable for `{P}`.
 * `ProbabilityTheory.isNumeraire_likelihoodRatio_div`: the numeraire of a simple null [LRR25,
   Corollary 3.15].
 * `ProbabilityTheory.isNumeraire_likelihoodRatio`: for a probability measure `Q` and a σ-finite
@@ -40,6 +42,16 @@ open scoped ENNReal
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q P : Measure Ω}
+
+/-- The likelihood ratio of a measure `Q` of mass at most one against a σ-finite measure `P` is an
+e-variable for the simple null `{P}`. This is the statement of `isEVar_rnDeriv` for the likelihood
+ratio in place of the Radon–Nikodym derivative. -/
+theorem isEVar_likelihoodRatio (hQ : Q Set.univ ≤ 1) [SigmaFinite P] :
+    IsEVar (likelihoodRatio Q P) {P} := by
+  have : IsFiniteMeasure Q := ⟨hQ.trans_lt ENNReal.one_lt_top⟩
+  refine ⟨measurable_likelihoodRatio Q P, fun _ h ↦ ?_⟩
+  rw [Set.mem_singleton_iff.1 h, ← withDensity_apply_univ]
+  exact (withDensity_likelihoodRatio_le Q P _).trans hQ
 
 /-- **The numeraire of a simple null** [LRR25, Corollary 3.15], as a function of the likelihood
 ratio: for a finite measure `Q` and a σ-finite measure `P`, it is the likelihood ratio of `Q`

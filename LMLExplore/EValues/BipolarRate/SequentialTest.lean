@@ -61,6 +61,9 @@ complete blocks reaches `α⁻¹`.
   expectation at most `1` under the `m`-fold products of the members of the null, sequential tests
   `τ α` of every level `α` with, for `α ∈ (0, 1)`, `𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)`
   under the i.i.d. law of every probability measure under which `v` has mean `a > 0`.
+* `ProbabilityTheory.exists_isLevelStoppingTime_forall_lintegral_le_add`: for a null of probability
+  measures and every real `0 < d' < bipolarRate Q₁ S₁`, sequential tests `τ α` of every level `α`
+  with `𝔼[τ α] ≤ C + log (1/α) / d'` for `α ∈ (0, 1)`, for a finite `C` independent of `α`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_limsup_lintegral_div_log_le`: for every real
   `0 < d' < bipolarRate Q₁ S₁`, sequential tests `τ α` of every level `α` with
   `limsup_{α → 0} 𝔼[τ α] / log (1/α) ≤ 1 / d'`.
@@ -96,7 +99,7 @@ number of observations is Wald's.
 public section
 
 open MeasureTheory Filter
-open scoped ENNReal Topology
+open scoped ENNReal NNReal Topology
 
 namespace ProbabilityTheory
 
@@ -211,6 +214,32 @@ theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, 
     rw [EReal.toENNReal_of_ne_top hlog_top, ← ENNReal.ofReal_mul hb0.le]
     exact ENNReal.ofReal_add_le
 
+/-- **Sequential tests at every rate below the bipolar rate.** For every real `d' > 0` below the
+bipolar rate of `Q₁` against the set `S₁` of probability measures, there are a finite constant `C`
+and sequential tests `τ α` of every level `α` for the i.i.d. laws of the members of the null, with
+`𝔼[τ α] ≤ C + log (1/α) / d'` for `α ∈ (0, 1)`, under the i.i.d. law of `Q₁`. The bipolar rate may
+be infinite. -/
+theorem exists_isLevelStoppingTime_forall_lintegral_le_add (Q₁ : Measure 𝓧)
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {d' : ℝ} (hd' : 0 < d')
+    (hd'd : (d' : EReal) < bipolarRate Q₁ S₁) :
+    ∃ (C : ℝ≥0) (τ : ℝ≥0∞ → (ℕ → 𝓧) → WithTop ℕ),
+      (∀ α, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α) ∧
+      ∀ α, 0 < α → α < 1 →
+        ∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
+          C + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal d'⁻¹ := by
+  obtain ⟨m, hm, v, hv, ⟨C, hvC⟩, hvP, hmv⟩ := exists_bounded_bet Q₁ hd'd
+  set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁
+  have ha : 0 < a := (mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hm) hd').trans hmv
+  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le hS₁ hm hv
+    (fun x ↦ (le_abs_self _).trans (hvC x)) fun P hP ↦ hvP P hP (hS₁ P hP).measure_univ.le
+  -- `𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)`, and `m / a < 1 / d'`
+  have hma : m / a ≤ d'⁻¹ := by
+    rw [inv_eq_one_div, div_le_div_iff₀ ha hd', one_mul]
+    exact hmv.le
+  refine ⟨(m * C / a).toNNReal, τ, hτ, fun α hα0 hα1 ↦ (hτQ α hα0 hα1 Q₁ ha).trans ?_⟩
+  rw [ENNReal.ofNNReal_toNNReal]
+  gcongr
+
 /-- **Sequential tests attain the bipolar rate to first order.** For every real `d' > 0` below the
 bipolar rate of `Q₁` against `S₁`, there are sequential tests `τ α` of every level `α` for the
 i.i.d. laws of the members of the null, stopping times of `Filtration.piLT` with
@@ -228,15 +257,7 @@ theorem exists_isLevelStoppingTime_limsup_lintegral_div_log_le (Q₁ : Measure �
       (∀ α, IsLevelStoppingTime (τ α) Filtration.piLT (iidNull S₁) α) ∧
       limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (τ α ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)) /
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ ENNReal.ofReal d'⁻¹ := by
-  obtain ⟨m, hm, v, hv, ⟨C, hvC⟩, hvP, hmv⟩ := exists_bounded_bet Q₁ hd'd
-  set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁
-  have ha : 0 < a := (mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hm) hd').trans hmv
-  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le hS₁ hm hv
-    (fun x ↦ (le_abs_self _).trans (hvC x)) fun P hP ↦ hvP P hP (hS₁ P hP).measure_univ.le
-  -- `𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)`, and `m / a < 1 / d'`
-  refine ⟨τ, hτ, (ENNReal.limsup_div_toENNReal_log_inv_le ENNReal.ofReal_ne_top
-    fun α hα0 hα1 ↦ hτQ α hα0 hα1 Q₁ ha).trans (ENNReal.ofReal_le_ofReal ?_)⟩
-  rw [div_le_iff₀ ha, ← div_eq_inv_mul, le_div_iff₀ hd']
-  linarith
+  obtain ⟨C, τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le_add Q₁ hS₁ hd' hd'd
+  exact ⟨τ, hτ, ENNReal.limsup_div_toENNReal_log_inv_le ENNReal.coe_ne_top hτQ⟩
 
 end ProbabilityTheory
