@@ -8,10 +8,8 @@ module
 public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import LMLExplore.MeasureTheory.Measure.SingletonLLR
-import LMLExplore.InformationTheory.KullbackLeibler.Continuity
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Countable
-import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
@@ -29,7 +27,8 @@ closure of the null for the convergence of the masses of the points. The members
 are almost minimizers are close to a minimizer, in the following sense: on every finite set of
 points, their log-likelihood ratios `log (Q {x} / P {x})` are uniformly close to those of a least
 favorable law, which may depend on the member. If the space is finite, the smallest relative entropy
-to the closure is the smallest relative entropy to the null.
+to the closure is the smallest relative entropy to the null
+(`ProbabilityTheory.klInf_pointwiseClosure_of_finite`).
 
 ## Main definitions
 
@@ -40,10 +39,11 @@ to the closure is the smallest relative entropy to the null.
 * `ProbabilityTheory.mem_leastFavorable_iff`: they are the `P ∈ S` with
   `klIntegral Q P = klInf Q S`.
 * `ProbabilityTheory.integral_singletonLLR_of_mem_leastFavorable`,
-  `ProbabilityTheory.abs_singletonLLR_le_of_mem_leastFavorable`: if `klInf Q S < ∞`, for a finite
-  measure `Q` and a least favorable law `P` of finite mass, the log-likelihood ratios
-  `log (Q {x} / P {x})` have mean `klInf Q S` under `Q` on a countable space, and each of them is at
-  most `(klInf Q S + 2 P(univ)) / Q {x}` in absolute value.
+  `ProbabilityTheory.abs_singletonLLR_le_of_mem_leastFavorable`: if `klInf Q S < ∞`, the
+  log-likelihood ratios `log (Q {x} / P {x})` against a σ-finite least favorable law `P` have mean
+  `klInf Q S` under `Q` on a countable space. For a σ-finite `Q` and a `P` of finite mass, on a
+  space with measurable singletons, each of them is at most `(klInf Q S + 2 P(univ)) / Q {x}` in
+  absolute value.
 * `ProbabilityTheory.nonempty_leastFavorable_of_finite`: a nonempty finite null has a least
   favorable law.
 * `ProbabilityTheory.nonempty_leastFavorable_pointwiseClosure`: on a countable space with measurable
@@ -54,9 +54,6 @@ to the closure is the smallest relative entropy to the null.
   there is `η > 0` such that every `P` in the closure with
   `klIntegral Q P ≤ klInf Q (pointwiseClosure S) + η` has a least favorable law `P'` with
   `|log (Q {x} / P {x}) - log (Q {x} / P' {x})| ≤ ε` for every `x ∈ s`.
-* `ProbabilityTheory.klInf_pointwiseClosure_of_finite`: on a finite space with measurable
-  singletons, for a finite measure `Q` and a null `S` whose members have masses at most `c < ∞`,
-  `klInf Q (pointwiseClosure S) = klInf Q S`.
 
 ## Implementation notes
 
@@ -145,10 +142,9 @@ lemma integral_llr_of_mem_leastFavorable (hd : klInf Q S ≠ ⊤) (hP : P ∈ le
     (absolutelyContinuous_of_mem_leastFavorable hd hP) (integrable_llr_of_mem_leastFavorable hd hP),
     EReal.toReal_coe]
 
-/-- On a countable space, let `klInf Q S` be finite and let `P` be a least favorable law of `S` of
-finite mass. Then the log-likelihood ratios `log (Q {x} / P {x})` have mean `klInf Q S` under
-`Q`. -/
-lemma integral_singletonLLR_of_mem_leastFavorable [Countable Ω] [IsFiniteMeasure P]
+/-- On a countable space, let `klInf Q S` be finite and let `P` be a σ-finite least favorable law of
+`S`. Then the log-likelihood ratios `log (Q {x} / P {x})` have mean `klInf Q S` under `Q`. -/
+lemma integral_singletonLLR_of_mem_leastFavorable [Countable Ω] [SigmaFinite P]
     (hd : klInf Q S ≠ ⊤) (hP : P ∈ leastFavorable Q S) :
     ∫ x, singletonLLR Q P x ∂Q = (klInf Q S).toReal := by
   rw [← integral_llr_of_mem_leastFavorable hd hP]
@@ -156,10 +152,10 @@ lemma integral_singletonLLR_of_mem_leastFavorable [Countable Ω] [IsFiniteMeasur
     (llr_ae_eq_singletonLLR (absolutelyContinuous_of_mem_leastFavorable hd hP)).symm
 
 /-- On a space with measurable singletons, let `klInf Q S` be finite and let `P` be a least
-favorable law of `S`, with `Q` and `P` finite measures. Then
+favorable law of `S`, with `Q` σ-finite and `P` finite. Then
 `|log (Q {x} / P {x})| ≤ (klInf Q S + 2 P(univ)) / Q {x}` for every point `x`. At a point of mass
 zero under `Q`, both sides are `0`. -/
-lemma abs_singletonLLR_le_of_mem_leastFavorable [MeasurableSingletonClass Ω] [IsFiniteMeasure Q]
+lemma abs_singletonLLR_le_of_mem_leastFavorable [MeasurableSingletonClass Ω] [SigmaFinite Q]
     [IsFiniteMeasure P] (hd : klInf Q S ≠ ⊤) (hP : P ∈ leastFavorable Q S) (x : Ω) :
     |singletonLLR Q P x| ≤ ((klInf Q S).toReal + 2 * P.real univ) / Q.real {x} := by
   rw [← integral_llr_of_mem_leastFavorable hd hP]
@@ -234,29 +230,5 @@ theorem exists_forall_abs_singletonLLR_sub_le (hc : c ≠ ∞) (hS : ∀ P ∈ S
   obtain ⟨k, hk⟩ := h.exists
   obtain ⟨x, hx, hxε⟩ := hPne (φ k) R hRl
   exact hxε.not_ge (hk x hx)
-
-/-- **On a finite alphabet, the closure of a null is at the same relative entropy.** On a finite
-space with measurable singletons, let `Q` be a finite measure and `S` a null whose members have
-masses at most `c < ∞`. Then `klInf Q (pointwiseClosure S) = klInf Q S`. So the least favorable laws
-of the closure are the limits of the members of `S` whose relative entropies tend to `klInf Q S`. On
-an infinite space, `klInf Q (pointwiseClosure S)` may be smaller. -/
-theorem klInf_pointwiseClosure_of_finite {Ω : Type*} [Finite Ω] {mΩ : MeasurableSpace Ω}
-    [MeasurableSingletonClass Ω] {Q : Measure Ω} [IsFiniteMeasure Q] {S : Set (Measure Ω)}
-    {c : ℝ≥0∞} (hc : c ≠ ∞) (hS : ∀ P ∈ S, P univ ≤ c) :
-    klInf Q (pointwiseClosure S) = klInf Q S := by
-  refine le_antisymm (klInf_anti subset_pointwiseClosure) (le_klInf_iff.2 fun R hR ↦ ?_)
-  have := isFiniteMeasure_of_mem_pointwiseClosure hS hc hR
-  obtain ⟨P, hP, hlim⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
-  have (k : ℕ) : IsFiniteMeasure (P k) := ⟨(hS _ (hP k)).trans_lt hc.lt_top⟩
-  have hkl := InformationTheory.tendsto_klDiv_of_tendsto_measure_singleton (μ := Q)
-    (μs := fun _ ↦ Q) (fun _ ↦ tendsto_const_nhds) hlim fun x hx _ ↦ .of_forall fun _ ↦ hx
-  have hmass := (tendsto_measureReal_of_tendsto_measure (measure_ne_top R univ)
-    (tendsto_measure_of_tendsto_measure_singleton hlim univ)).neg.const_add (Q.real univ)
-  refine ge_of_tendsto' (f := fun k ↦ klIntegral Q (P k)) (x := atTop) ?_
-    fun k ↦ klInf_le_klIntegral (hP k)
-  simp only [klIntegral_eq_klDiv_add_sub, sub_eq_add_neg, add_assoc, ← EReal.coe_neg,
-    ← EReal.coe_add]
-  exact EReal.Tendsto.add (EReal.tendsto_coe_ennreal.2 hkl) (EReal.tendsto_coe.2 hmass)
-    (.inr (EReal.coe_ne_bot _)) (.inr (EReal.coe_ne_top _))
 
 end ProbabilityTheory
