@@ -35,7 +35,9 @@ which the process dominates its lift.
 
 * `MeasureTheory.IsStoppingTime.comp`, `MeasureTheory.IsStoppingTime.measurable_comp`: composed
   with a map that is measurable between two filtrations at every time, a stopping time is a stopping
-  time, and the map is measurable between the σ-algebras of the two stopping times.
+  time, and the map is measurable between the σ-algebras of the two stopping times;
+  `MeasureTheory.IsStoppingTime.measurableSpace_comp_eq_comap`: if a filtration indexed by `ℕ` is
+  the inverse image of the other one by the map, so is the σ-algebra of the composed stopping time.
 * `MeasureTheory.IsStoppingTime.measurableSet_le_natCast`,
   `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
@@ -138,6 +140,38 @@ theorem IsStoppingTime.measurable_comp (hτ : IsStoppingTime f τ)
   intro s hs
   have h := (hτ.measurableSet s).1 hs
   exact ((hτ.comp hφ).measurableSet _).2 ⟨hφ_iSup h.1, fun i ↦ hφ i (h.2 i)⟩
+
+/-- Let the filtration `𝒢` be the inverse image by `φ` of the filtration `ℱ`, both indexed by `ℕ`.
+The σ-algebra of the composition of a stopping time `σ` of `ℱ` with `φ` is the inverse image by `φ`
+of the σ-algebra of `σ`. -/
+theorem IsStoppingTime.measurableSpace_comp_eq_comap {ℱ : Filtration ℕ mΩ} {𝒢 : Filtration ℕ mΩ'}
+    {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime ℱ σ) (h𝒢 : ∀ n, 𝒢 n = (ℱ n).comap φ) :
+    (hσ.comp fun n ↦ measurable_iff_comap_le.2 (h𝒢 n).ge).measurableSpace =
+      hσ.measurableSpace.comap φ := by
+  have hφ (n : ℕ) : Measurable[𝒢 n, ℱ n] φ := measurable_iff_comap_le.2 (h𝒢 n).ge
+  refine le_antisymm (fun s hs ↦ ?_) (hσ.measurable_comp hφ).comap_le
+  -- the trace of `s` on each event `{σ ∘ φ = n}`, and `s` itself, are inverse images by `φ`
+  have hn (n : ℕ) : ∃ t, MeasurableSet[ℱ n] t ∧ φ ⁻¹' t = s ∩ {ω | σ (φ ω) = n} := by
+    rw [← MeasurableSpace.measurableSet_comap, ← h𝒢 n]
+    exact ((hσ.comp hφ).measurableSet_inter_eq_iff s n).1
+      (hs.inter ((hσ.comp hφ).measurableSet_eq' n))
+  obtain ⟨t, ht, htφ⟩ : ∃ t, MeasurableSet[⨆ n, ℱ n] t ∧ φ ⁻¹' t = s := by
+    rw [← MeasurableSpace.measurableSet_comap, MeasurableSpace.comap_iSup,
+      ← iSup_congr h𝒢]
+    exact (((hσ.comp hφ).measurableSet s).1 hs).1
+  choose u hu huφ using hn
+  refine MeasurableSpace.measurableSet_comap.2
+    ⟨(⋃ n : ℕ, u n ∩ {ω | σ ω = n}) ∪ t ∩ {ω | σ ω = ⊤}, ?_, ?_⟩
+  · refine (MeasurableSet.iUnion fun n ↦ (hσ.measurableSet_inter_eq_iff _ n).2
+      ((hu n).inter (hσ.measurableSet_eq n))).union ((hσ.measurableSet _).2
+        ⟨ht.inter hσ.measurableSet_eq_top', fun n ↦ ?_⟩)
+    convert MeasurableSet.empty using 1
+    ext ω
+    simp +contextual
+  · ext ω
+    have h (n : ℕ) : φ ω ∈ u n ↔ ω ∈ s ∧ σ (φ ω) = n := Set.ext_iff.1 (huφ n) ω
+    have h' : φ ω ∈ t ↔ ω ∈ s := Set.ext_iff.1 htφ ω
+    cases hω : σ (φ ω) <;> simp [h, h', hω]
 
 end Comp
 

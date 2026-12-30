@@ -27,7 +27,9 @@ product `LMLExplore.Bandits.SeedRule.runDensity R g t ω` of the `g a (ω.2 i a)
 
 * `LMLExplore.Bandits.SeedRule.runDensity_eq_prod_prod`: it is the product over the actions `a` of
   the products of `g a (ω.2 i a)` over the entries `i < N_a(t)` that the run has read, for a finite
-  set of actions that contains the actions played.
+  set of actions that contains the actions played;
+  `LMLExplore.Bandits.SeedRule.runDensity_eq_tableProd`: for finitely many actions, it is the
+  product `ProbabilityTheory.tableProd` over these entries.
 * `LMLExplore.Bandits.SeedRule.adapted_runDensity`: for countably many actions with measurable
   singletons and measurable `g a`, it is adapted to the filtration of the run
   (`LMLExplore.Bandits.SeedRule.runFiltration`).
@@ -91,6 +93,14 @@ lemma runDensity_eq_prod_prod (R : SeedRule 𝓤 𝓢 α 𝓧) (g : α → 𝓧 
     R.runDensity g t ω =
       ∏ a ∈ S, ∏ i ∈ range (pullCount R.action a t ω), g a (ω.2 i a) := by
   rw [runDensity_def, R.prod_range_action_feedback g hS]
+
+/-- For finitely many actions, the product `R.runDensity g t` is the product
+`ProbabilityTheory.tableProd` of `g` over the feedbacks of each action read in the first `t`
+rounds. -/
+lemma runDensity_eq_tableProd [Fintype α] (R : SeedRule 𝓤 𝓢 α 𝓧) (g : α → 𝓧 → ℝ≥0∞) (t : ℕ)
+    (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) :
+    R.runDensity g t ω = tableProd g (fun a ↦ pullCount R.action a t ω) ω.2 := by
+  rw [R.runDensity_eq_prod_prod g fun _ _ ↦ mem_univ _, tableProd_def]
 
 /-- The product `R.runDensity g t` is a function of the history of the first `t` rounds. -/
 lemma runDensity_eq_prod_hist (R : SeedRule 𝓤 𝓢 α 𝓧) (g : α → 𝓧 → ℝ≥0∞) (t : ℕ)

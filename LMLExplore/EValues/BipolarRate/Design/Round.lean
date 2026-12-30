@@ -51,6 +51,12 @@ larger expected logarithm, by Jensen's inequality.
   `ProbabilityTheory.eintegral_log_le_eintegral_log_lintegral_arrayOfTable`: a function of the seeds
   and of the first `n a` observations of each source `a` has the expectation, and at most the
   expected logarithm, of its mean over the seeds under the law of the table of the design `n`.
+* `ProbabilityTheory.lintegral_mul_comp_tableOfArray_arrayLaw`: the expectation of the product of
+  such a function and of a function `w` of the table of the design `n` is the expectation, under the
+  law of this table, of the product of its mean over the seeds and of `w`.
+* `ProbabilityTheory.isEVar_lintegral_arrayOfTable`: if such a function has expectation at most `1`
+  under the instances of `Λ`, this mean is an e-variable for the laws of the table of the design
+  `n`.
 * `ProbabilityTheory.eintegral_log_le_designValue`: such a function, with expectation at most `1`
   under the instances of `Λ`, has expected logarithm at most the value `designValue μ Λ n` of the
   design `n` under `μ`: the seeds have the same law under every instance, so they do not help.
@@ -144,6 +150,29 @@ theorem lintegral_arrayLaw_eq_lintegral_designLaw (ρ : Measure 𝓤) [IsProbabi
     rw [← map_arrayLaw_tableOfArray, lintegral_map hF (by fun_prop)]
   _ = _ := lintegral_prod _ hF.aemeasurable
 
+/-- **The seeds integrated out, against a weight on the table.** Under `arrayLaw ρ ν`, let `Z` be a
+measurable function of the seeds and of the first `n a` observations of each source `a`, and `w` a
+measurable function of the table of these observations. The expectation of the product of `Z` and
+`w` is the expectation, under the law of the table of the design `n`, of the product of `w` and of
+the mean of `Z` over the seeds at that table, completed by `x₀`. -/
+theorem lintegral_mul_comp_tableOfArray_arrayLaw (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
+    (ν : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (ν a)] {n : α → ℕ} (x₀ : ℕ → α → 𝓧)
+    {Z : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞} (hZ : Measurable Z)
+    (hZn : ∀ ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧), ω.1 = ω'.1 →
+      (∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) → Z ω = Z ω')
+    {w : ((Σ a, Fin (n a)) → 𝓧) → ℝ≥0∞} (hw : Measurable w) :
+    ∫⁻ ω, Z ω * w (tableOfArray n ω.2) ∂arrayLaw ρ ν =
+      ∫⁻ y, (∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Measure.infinitePi (fun _ : ℕ ↦ ρ)) * w y
+        ∂designLaw ν n := by
+  rw [lintegral_arrayLaw_eq_lintegral_designLaw ρ ν x₀ (by fun_prop) fun ω ω' h1 h2 ↦ ?_]
+  · refine lintegral_congr fun y ↦ ?_
+    simp only [tableOfArray_arrayOfTable]
+    exact lintegral_mul_const _ (hZ.comp (by fun_prop))
+  · have htable : tableOfArray n ω.2 = tableOfArray n ω'.2 := by
+      ext p
+      simp only [tableOfArray_apply, h2 p.1 _ p.2.isLt]
+    rw [hZn ω ω' h1 h2, htable]
+
 /-- **Jensen's inequality over the seeds.** Under `arrayLaw ρ ν`, the expected logarithm of a
 measurable function `Z` of the seeds and of the first `n a` observations of each source `a` is at
 most the expected logarithm, under the law of the table of the design `n`, of its mean over the
@@ -174,6 +203,24 @@ theorem eintegral_log_le_eintegral_log_lintegral_arrayOfTable (ρ : Measure 𝓤
   have hZy : Measurable fun u ↦ Z (u, arrayOfTable n x₀ y) := hZ.comp (by fun_prop)
   simpa only [F, logUtility_apply] using logUtility.eintegral_le_map hZy.aemeasurable
 
+/-- **An e-variable of the table.** Let `Z` be a measurable function of the seeds and of the first
+`n a` observations of each source `a`, with expectation at most `1` under the instances of `Λ`. Its
+mean over the seeds, as a function of the table of the design `n` completed by `x₀`, is an
+e-variable for the laws of this table under the instances of `Λ`. -/
+theorem isEVar_lintegral_arrayOfTable (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
+    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) {n : α → ℕ} (x₀ : ℕ → α → 𝓧)
+    {Z : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞} (hZ : Measurable Z)
+    (hZn : ∀ ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧), ω.1 = ω'.1 →
+      (∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) → Z ω = Z ω')
+    (h_null : ∀ ν ∈ Λ, ∫⁻ ω, Z ω ∂arrayLaw ρ ν ≤ 1) :
+    IsEVar (fun y ↦ ∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ ρ)
+      ((fun ν ↦ designLaw ν n) '' Λ) := by
+  refine ⟨hZ.lintegral_prodMk_arrayOfTable _ n x₀, ?_⟩
+  rintro _ ⟨ν, hν, rfl⟩
+  have := hΛ ν hν
+  rw [← lintegral_arrayLaw_eq_lintegral_designLaw ρ ν x₀ hZ hZn]
+  exact h_null ν hν
+
 /-- **The seeds do not help.** A function `Z` of the seeds and of the first `n a` observations of
 each source `a`, with expectation at most `1` under the instances of `Λ`, has expected logarithm
 under `μ` at most the value of the design `n`. -/
@@ -190,13 +237,7 @@ theorem eintegral_log_le_designValue (ρ : Measure 𝓤) [IsProbabilityMeasure �
   · rw [Measure.eq_zero_of_isEmpty (arrayLaw ρ μ), eintegral_zero_measure]
     exact designValue_nonneg μ (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) n
   -- the mean of `Z` over the seeds is an e-variable of the table of `n`
-  have hX : IsEVar (fun y ↦ ∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ ρ)
-      ((fun ν ↦ designLaw ν n) '' Λ) := by
-    refine ⟨hZ.lintegral_prodMk_arrayOfTable _ n x₀, ?_⟩
-    rintro _ ⟨ν, hν, rfl⟩
-    have := hΛ ν hν
-    rw [← lintegral_arrayLaw_eq_lintegral_designLaw ρ ν x₀ hZ hZn]
-    exact h_null ν hν
+  have hX := isEVar_lintegral_arrayOfTable ρ hΛ x₀ hZ hZn h_null
   rw [designValue_def]
   exact (eintegral_log_le_eintegral_log_lintegral_arrayOfTable ρ μ x₀ hZ hZn).trans
     (hX.eintegral_log_le_maxEPower _)
@@ -234,18 +275,8 @@ theorem exists_forall_lintegral_mul_pi_designLaw_eq (ρ : Measure 𝓤) [IsProba
     rw [← (measurePreserving_designBlockEquiv ν r m).lintegral_comp
       (f := fun y ↦ F y * w ((designBlockEquiv r m).symm y)) (hF.mul hw')]
     simp only [MeasurableEquiv.symm_apply_apply]
-  _ = ∫⁻ ω, Z ω * w ((designBlockEquiv r m).symm (tableOfArray (m • r) ω.2)) ∂arrayLaw ρ ν := by
-    rw [lintegral_arrayLaw_eq_lintegral_designLaw ρ ν x₀ (by fun_prop) fun ω ω' h1 h2 ↦ ?_]
-    · refine lintegral_congr fun y ↦ ?_
-      have htable : tableOfArray (m • r) (arrayOfTable (m • r) x₀ y) = y := by
-        ext p
-        simp
-      simp only [htable, F]
-      exact (lintegral_mul_const _ (hZ.comp (by fun_prop))).symm
-    · have htable : tableOfArray (m • r) ω.2 = tableOfArray (m • r) ω'.2 := by
-        ext p
-        rw [tableOfArray_apply, tableOfArray_apply, h2 p.1 _ p.2.isLt]
-      rw [hZr ω ω' h1 h2, htable]
+  _ = ∫⁻ ω, Z ω * w ((designBlockEquiv r m).symm (tableOfArray (m • r) ω.2)) ∂arrayLaw ρ ν :=
+    (lintegral_mul_comp_tableOfArray_arrayLaw ρ ν x₀ hZ hZr hw').symm
   _ = ∫⁻ ω, Z ω * w (initSeg m (blocksOfArray r ω.2)) ∂arrayLaw ρ ν := by
     simp only [initSeg_blocksOfArray]
 

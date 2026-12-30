@@ -11,6 +11,7 @@ import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.MeasureTheory.Constructions.Pi
+import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
 # The laws of the tables of a design
@@ -50,6 +51,8 @@ measures, `m` independent tables of `r` have the law of the table of `m • r`.
 * `ProbabilityTheory.designLaw_univ_pi` and `ProbabilityTheory.designLaw_eq`: the masses of the
   boxes, which characterize the law of the table.
 * `ProbabilityTheory.designLaw_mono`: the law of the table is monotone in the instance.
+* `ProbabilityTheory.designLaw_withDensity`: densities of the σ-finite measures of the sources give
+  their product over the entries as a density of the law of the table.
 * `ProbabilityTheory.designLaw_smul`: finite factors `c a` of the measures of the sources give the
   factor `∏ a, c a ^ n a`; `ProbabilityTheory.designLaw_const_smul` is the case of one factor `c`,
   which gives `c ^ (∑ a, n a)`.
@@ -179,6 +182,16 @@ lemma designLaw_eq_zero {a : α} (ha : n a ≠ 0) (h : μ a = 0) : designLaw μ 
 lemma designLaw_mono (h : ∀ a, μ a ≤ ν a) : designLaw μ n ≤ designLaw ν n := by
   rw [designLaw_def, designLaw_def]
   exact Measure.pi_mono fun p ↦ h p.1
+
+/-- If the measures of the sources have densities `g a`, the law of the table of the design `n` has
+the density `∏ p, g p.1 (y p)`, the product over the entries of the table. The measures without and
+with the densities are σ-finite. -/
+lemma designLaw_withDensity (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a)] {g : α → 𝓧 → ℝ≥0∞}
+    (hg : ∀ a, Measurable (g a)) [∀ a, SigmaFinite ((μ a).withDensity (g a))] (n : α → ℕ) :
+    designLaw (fun a ↦ (μ a).withDensity (g a)) n =
+      (designLaw μ n).withDensity fun y ↦ ∏ p, g p.1 (y p) := by
+  rw [designLaw_def, designLaw_def]
+  exact TauCeti.pi_withDensity (fun p : Σ a, Fin (n a) ↦ μ p.1) fun p ↦ hg p.1
 
 /-- Finite factors `c a` of the measures of the sources give the factor `∏ a, c a ^ n a` of the law
 of the table of the design `n`. -/
