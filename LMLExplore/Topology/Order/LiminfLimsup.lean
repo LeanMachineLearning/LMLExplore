@@ -13,10 +13,10 @@ import Mathlib.Topology.Order.LiminfLimsup
 # One threshold between two sets along a filter closed under countable intersections
 
 Let `l` be a filter closed under countable intersections, such as the almost everywhere filter of a
-measure, and let `f` be a function with values in a densely ordered complete linear order. Suppose
-that for every `r < r'`, eventually `r ≤ f` on a set `{p}`, or eventually `f ≤ r'` on a set `{q}`.
-Then one threshold `c` separates the values of `f` on the two sets: eventually `c ≤ f` on `{p}` and
-`f ≤ c` on `{q}`.
+measure, and let `f` be a function with values in a densely ordered complete linear order whose
+order topology is first-countable. Suppose that for every `r < r'`, eventually `r ≤ f` on a set
+`{p}`, or eventually `f ≤ r'` on a set `{q}`. Then one threshold `c` separates the values of `f` on
+the two sets: eventually `c ≤ f` on `{p}` and `f ≤ c` on `{q}`.
 
 ## Main statements
 

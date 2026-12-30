@@ -41,8 +41,8 @@ import LMLExplore.Topology.Semicontinuity.ENNReal
   supremum of the lower integrals of its truncations `min f n` over `n : ℕ`.
 * `MeasureTheory.lintegral_min_const_eq_add`: for a measurable `f`, the integral of `min f c` is
   the integral of `f` on `{f ≤ c}` plus `c * μ {c < f}`.
-* `MeasureTheory.lintegral_min_const_lt_of_add_eq`: if `g + u = f + v` with `∫⁻ u < ∫⁻ v`, for
-  almost everywhere measurable `u` and `v`, and `f + v ≤ c` where `v ≠ 0`, then
+* `MeasureTheory.lintegral_min_const_lt_of_add_eq`: if almost everywhere `g + u = f + v`, and
+  `f + v ≤ c` where `v ≠ 0`, with `∫⁻ u < ∫⁻ v` for an almost everywhere measurable `u`, then
   `∫⁻ min f c < ∫⁻ min g c` if the left-hand side is finite.
 * `MeasureTheory.lintegral_min_const_div`: for `c ≠ 0`, the integral of `min f c` divided by `c`
   is the integral of `min (f / c) 1`, with no measurability assumption.
@@ -195,23 +195,25 @@ lemma lintegral_min_const_eq_add {f : α → ℝ≥0∞} (hf : Measurable f) (c 
   · exact setLIntegral_congr_fun (measurableSet_lt measurable_const hf) fun x hx ↦
       min_eq_right (le_of_lt hx)
 
-/-- Let `g + u = f + v`, where `u` and `v` are almost everywhere measurable and the integral of `v`
-is larger than that of `u`. If the level `c` is at least `f + v` where `v ≠ 0`, and the integral of
-`min f c` is finite, then it is smaller than the integral of `min g c`. -/
+/-- Let `g + u = f + v` almost everywhere, where `u` is almost everywhere measurable and the
+integral of `v` is larger than that of `u`. If the level `c` is almost everywhere at least `f + v`
+where `v ≠ 0`, and the integral of `min f c` is finite, then it is smaller than the integral of
+`min g c`. -/
 lemma lintegral_min_const_lt_of_add_eq {f g u v : α → ℝ≥0∞} (hu : AEMeasurable u μ)
-    (hv : AEMeasurable v μ) (hfg : ∀ x, g x + u x = f x + v x) {c : ℝ≥0∞}
-    (hf : ∫⁻ x, min (f x) c ∂μ ≠ ∞) (hc : ∀ x, v x ≠ 0 → f x + v x ≤ c)
+    (hfg : ∀ᵐ x ∂μ, g x + u x = f x + v x) {c : ℝ≥0∞}
+    (hf : ∫⁻ x, min (f x) c ∂μ ≠ ∞) (hc : ∀ᵐ x ∂μ, v x ≠ 0 → f x + v x ≤ c)
     (huv : ∫⁻ x, u x ∂μ < ∫⁻ x, v x ∂μ) :
     ∫⁻ x, min (f x) c ∂μ < ∫⁻ x, min (g x) c ∂μ := by
-  have h1 (x : α) : min (f x) c + v x ≤ min (g x) c + u x := by
-    rw [min_add, min_add, hfg]
+  have h1 : ∀ᵐ x ∂μ, min (f x) c + v x ≤ min (g x) c + u x := by
+    filter_upwards [hfg, hc] with x hfgx hcx
+    rw [min_add, min_add, hfgx]
     refine le_min (min_le_left _ _) ?_
     rcases eq_or_ne (v x) 0 with h0 | h0
     · rw [h0, add_zero, add_zero]
       exact (min_le_right _ _).trans le_self_add
-    · exact (min_le_left _ _).trans ((hc x h0).trans le_self_add)
-  have h2 := lintegral_mono (μ := μ) h1
-  rw [lintegral_add_right' _ hv, lintegral_add_right' _ hu] at h2
+    · exact (min_le_left _ _).trans ((hcx h0).trans le_self_add)
+  have h2 := (le_lintegral_add _ _).trans (lintegral_mono_ae h1)
+  rw [lintegral_add_right' _ hu] at h2
   by_contra! h3
   exact huv.not_ge ((ENNReal.add_le_add_iff_left hf).1 (h2.trans (add_le_add_left h3 _)))
 

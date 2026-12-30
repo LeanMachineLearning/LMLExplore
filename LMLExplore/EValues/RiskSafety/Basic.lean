@@ -59,7 +59,8 @@ and the supremum over `𝓑` is not assumed to be measurable: its integral `∫�
 * `ProbabilityTheory.IsConstAdmissible.lintegral_le_of_transfer`: for losses in `(0, ∞)`, a finite
   alternative `Q` and an e-variable `E` whose family of tests is admissible, a transfer
   `E - u + v` that keeps an e-variable, with `u ≤ E`, does not increase the power, if each loss is
-  at most `E - u` where `u ≠ 0` or at least `E + v` where `v ≠ 0`, with one loss of the second kind.
+  `Q`-almost surely at most `E - u` where `u ≠ 0` or at least `E + v` where `v ≠ 0`, with one loss
+  of the second kind.
 * `ProbabilityTheory.isGap_insert_zero_range_iff`: the gaps (`Set.IsGap`) of the set of the losses
   and of `0` are the connected components `Ioo l u`, `l < u`, of `Ioo 0 (⨆ b, L b)` deprived of the
   closure of the set of losses.
@@ -393,14 +394,15 @@ theorem IsConstAdmissible.min_iSup_ae_eq [IsFiniteMeasure Q]
 /-- **A transfer does not increase the power.** For losses in `(0, ∞)` and a finite alternative `Q`,
 let `E` be an e-variable whose family of tests is `const`-admissible. Let `u ≤ E` and `v` be
 measurable, with `∫⁻ v ∂P ≤ ∫⁻ u ∂P` for every member `P` of the null, so that `E - u + v` is an
-e-variable. Suppose that each loss is at most `E - u` where `u ≠ 0`, or at least `E + v` where
-`v ≠ 0`, and that one loss is of the second kind. Then `∫⁻ v ∂Q ≤ ∫⁻ u ∂Q`. -/
+e-variable. Suppose that each loss is `Q`-almost surely at most `E - u` where `u ≠ 0`, or `Q`-almost
+surely at least `E + v` where `v ≠ 0`, and that one loss is of the second kind. Then
+`∫⁻ v ∂Q ≤ ∫⁻ u ∂Q`. -/
 theorem IsConstAdmissible.lintegral_le_of_transfer [IsFiniteMeasure Q]
     (h : IsConstAdmissible (postHocTest L E) S Q L) (hE : IsEVar E S) (hL₀ : ∀ b, L b ≠ 0)
     (hL : ∀ b, L b ≠ ∞) {u v : Ω → ℝ≥0∞} (hu : Measurable u) (hv : Measurable v) (huE : u ≤ E)
     (huv : ∀ P ∈ S, ∫⁻ ω, v ω ∂P ≤ ∫⁻ ω, u ω ∂P)
-    (hLuv : ∀ b, (∀ ω, u ω ≠ 0 → L b ≤ E ω - u ω) ∨ ∀ ω, v ω ≠ 0 → E ω + v ω ≤ L b)
-    (hLv : ∃ b, ∀ ω, v ω ≠ 0 → E ω + v ω ≤ L b) :
+    (hLuv : ∀ b, (∀ᵐ ω ∂Q, u ω ≠ 0 → L b ≤ E ω - u ω) ∨ ∀ᵐ ω ∂Q, v ω ≠ 0 → E ω + v ω ≤ L b)
+    (hLv : ∃ b, ∀ᵐ ω ∂Q, v ω ≠ 0 → E ω + v ω ≤ L b) :
     ∫⁻ ω, v ω ∂Q ≤ ∫⁻ ω, u ω ∂Q := by
   let F (ω : Ω) : ℝ≥0∞ := E ω - u ω + v ω
   have hFE (ω : Ω) : F ω + u ω = E ω + v ω := by
@@ -415,9 +417,9 @@ theorem IsConstAdmissible.lintegral_le_of_transfer [IsFiniteMeasure Q]
     exact add_le_add (hE.lintegral_le_one hP) (huv P hP)
   by_contra! hlt
   -- the powers increase at the losses above the values of `E + v`
-  have hgain (b : 𝓑) (hb : ∀ ω, v ω ≠ 0 → E ω + v ω ≤ L b) :
+  have hgain (b : 𝓑) (hb : ∀ᵐ ω ∂Q, v ω ≠ 0 → E ω + v ω ≤ L b) :
       ∫⁻ ω, min (E ω) (L b) ∂Q < ∫⁻ ω, min (F ω) (L b) ∂Q := by
-    refine lintegral_min_const_lt_of_add_eq hu.aemeasurable hv.aemeasurable hFE ?_ hb hlt
+    refine lintegral_min_const_lt_of_add_eq hu.aemeasurable (ae_of_all _ hFE) ?_ hb hlt
     refine ne_top_of_le_ne_top ?_ (lintegral_mono fun ω ↦ min_le_right _ _)
     rw [lintegral_const]
     exact ENNReal.mul_ne_top (hL b) (measure_ne_top _ _)
@@ -425,11 +427,11 @@ theorem IsConstAdmissible.lintegral_le_of_transfer [IsFiniteMeasure Q]
   refine (hgain b₀ hb₀).ne' ((isConstAdmissible_postHocTest_iff_forall_isEVar hE hL₀ hL).1 h F hF
     (fun b ↦ ?_) b₀)
   rcases hLuv b with hb | hb
-  · refine lintegral_mono fun ω ↦ ?_
+  · refine lintegral_mono_ae (hb.mono fun ω hω ↦ ?_)
     rcases eq_or_ne (u ω) 0 with h0 | h0
     · refine min_le_min ?_ le_rfl
       simp [F, h0]
-    · exact (min_le_right _ _).trans (le_min ((hb ω h0).trans le_self_add) le_rfl)
+    · exact (min_le_right _ _).trans (le_min ((hω h0).trans le_self_add) le_rfl)
   · exact (hgain b hb).le
 
 /-! ### The gaps of the set of losses -/

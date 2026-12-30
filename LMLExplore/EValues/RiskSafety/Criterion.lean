@@ -30,22 +30,23 @@ If the family of tests of `E` is `const`-admissible, `E` is a function of `LR` a
 
 ## Main definitions
 
-* `ProbabilityTheory.PostHocCriterion E P Q L`: the three conditions.
+* `ProbabilityTheory.SatisfiesPostHocCriterion E P Q L`: the three conditions.
 
 ## Main statements
 
 In the last three statements the losses are in `(0, ∞)`, `P` is σ-finite, `Q` is finite, `E` is an
 e-variable for `{P}`, and its family of tests is `const`-admissible.
 
-* `ProbabilityTheory.postHocCriterion_iff_ae_mem_Ioo`: for σ-finite `P` and `Q`, the conditions (M)
-  and (G) can be asked only where `0 < LR < ∞`.
+* `ProbabilityTheory.satisfiesPostHocCriterion_iff_ae_mem_Ioo`: for σ-finite `P` and `Q`, the
+  conditions (M) and (G) can be asked only where `0 < LR < ∞`.
 * `ProbabilityTheory.IsConstAdmissible.ae_iSup_le`: `E` is `Q`-almost surely at least `M` where
   `LR = ∞`.
 * `ProbabilityTheory.IsConstAdmissible.exists_threshold`: if no loss is in `(v, w)` and `E ≤ M`
   `P`-almost surely, then there is a threshold `κ` such that `P`-almost surely `LR ≥ κ` where
   `E > v`, and `LR ≤ κ` where `E < w`.
-* `ProbabilityTheory.IsConstAdmissible.postHocCriterion`: **the criterion is necessary**. If `E` is
-  `P`-almost surely a function of `LR` and `1 ≤ M * P {LR ≠ 0}`, then the three conditions hold.
+* `ProbabilityTheory.IsConstAdmissible.satisfiesPostHocCriterion`: **the criterion is necessary**.
+  If `E` is `P`-almost surely a function of `LR` and `1 ≤ M * P {LR ≠ 0}`, then the three conditions
+  hold.
 
 ## Implementation notes
 
@@ -83,9 +84,9 @@ variable {Ω 𝓑 : Type*} {mΩ : MeasurableSpace Ω} {P Q : Measure Ω} {L : �
 simple null `P`, the simple alternative `Q` and the losses `L`, with `LR` the likelihood ratio of
 `Q` against `P`. The first three fields are (S), the fourth one is (M) and the last two are (G). The
 conditions (M) and (G) are stated `P`-almost surely, without the restriction to `{0 < LR < ∞}`: see
-`postHocCriterion_iff_ae_mem_Ioo`. The gaps are those of the set of the losses and of `0`: see
-`isGap_insert_zero_range_iff`. -/
-structure PostHocCriterion (E : Ω → ℝ≥0∞) (P Q : Measure Ω) (L : 𝓑 → ℝ≥0∞) : Prop where
+`satisfiesPostHocCriterion_iff_ae_mem_Ioo`. The gaps are those of the set of the losses and of `0`:
+see `isGap_insert_zero_range_iff`. -/
+structure SatisfiesPostHocCriterion (E : Ω → ℝ≥0∞) (P Q : Measure Ω) (L : 𝓑 → ℝ≥0∞) : Prop where
   /-- The mean of `E` under the null is `1`. -/
   lintegral_eq_one : ∫⁻ ω, E ω ∂P = 1
   /-- `E` is `0` where the likelihood ratio is `0`. -/
@@ -98,13 +99,13 @@ structure PostHocCriterion (E : Ω → ℝ≥0∞) (P Q : Measure Ω) (L : 𝓑 
   ae_le_iSup : ∀ᵐ ω ∂P, E ω ≤ ⨆ b, L b
   /-- `E` is in a gap of the set of the losses and of `0` for at most one value of the likelihood
   ratio. -/
-  exists_gap : ∀ l u, (insert 0 (range L)).IsGap l u →
+  exists_ae_eq_of_isGap : ∀ l u, (insert 0 (range L)).IsGap l u →
     ∃ r, ∀ᵐ ω ∂P, E ω ∈ Ioo l u → likelihoodRatio Q P ω = r
 
-/-- For σ-finite measures, the conditions (M) and (G) of `PostHocCriterion` can be asked only where
-the likelihood ratio is in `(0, ∞)`. -/
-theorem postHocCriterion_iff_ae_mem_Ioo [SigmaFinite P] [SigmaFinite Q] :
-    PostHocCriterion E P Q L ↔
+/-- For σ-finite measures, the conditions (M) and (G) of `SatisfiesPostHocCriterion` can be asked
+only where the likelihood ratio is in `(0, ∞)`. -/
+theorem satisfiesPostHocCriterion_iff_ae_mem_Ioo [SigmaFinite P] [SigmaFinite Q] :
+    SatisfiesPostHocCriterion E P Q L ↔
       (∫⁻ ω, E ω ∂P = 1 ∧ (∀ᵐ ω ∂P, likelihoodRatio Q P ω = 0 → E ω = 0) ∧
         ∀ᵐ ω ∂Q, likelihoodRatio Q P ω = ∞ → ⨆ b, L b ≤ E ω) ∧
       (∃ g : ℝ≥0∞ → ℝ≥0∞, Monotone g ∧
@@ -217,7 +218,7 @@ theorem IsConstAdmissible.ae_eq_indicator (h : IsConstAdmissible (postHocTest L 
 /-- **The transfer argument.** Let `r < r'`, let `u ≤ E` be `0` outside of `{LR ≤ r}`, and let `v`,
 with mean at most `1` under `P`, be `0` outside of `{r' ≤ LR}`. If each loss is at most `E - u`
 where `u ≠ 0`, or at least `E + v` where `v ≠ 0`, with one loss of the second kind, then `u` or `v`
-has mean `0` under `P`: otherwise a transfer from `u` to `v` would increase the power. -/
+has mean `0` under `P`. -/
 private theorem IsConstAdmissible.lintegral_eq_zero_or_lintegral_eq_zero
     (h : IsConstAdmissible (postHocTest L E) {P} Q L) (hE : IsEVar E {P}) (hL₀ : ∀ b, L b ≠ 0)
     (hL : ∀ b, L b ≠ ∞) {u v : Ω → ℝ≥0∞} (hu : Measurable u) (hv : Measurable v) (huE : u ≤ E)
@@ -227,6 +228,7 @@ private theorem IsConstAdmissible.lintegral_eq_zero_or_lintegral_eq_zero
     (hLv : ∃ b, ∀ ω, v ω ≠ 0 → E ω + v ω ≤ L b) :
     ∫⁻ ω, u ω ∂P = 0 ∨ ∫⁻ ω, v ω ∂P = 0 := by
   have hu1 : ∫⁻ ω, u ω ∂P ≤ 1 := (lintegral_mono huE).trans (hE.lintegral_le_one rfl)
+  -- otherwise a transfer from `u` to `v` would increase the power
   by_contra! hne
   set a := ∫⁻ ω, u ω ∂P
   set c := ∫⁻ ω, v ω ∂P
@@ -238,8 +240,9 @@ private theorem IsConstAdmissible.lintegral_eq_zero_or_lintegral_eq_zero
   -- the transfer of `c u` to `a v` keeps the mean under `P`
   have key : ∫⁻ ω, a * v ω ∂Q ≤ ∫⁻ ω, c * u ω ∂Q := by
     refine h.lintegral_le_of_transfer hE hL₀ hL (hu.const_mul c) (hv.const_mul a)
-      (fun ω ↦ (hcu ω).trans (huE ω)) ?_ (fun b ↦ (hLuv b).imp (fun hb ω hω ↦ ?_) (hv' b))
-      (hLv.imp hv')
+      (fun ω ↦ (hcu ω).trans (huE ω)) ?_ (fun b ↦ (hLuv b).imp
+        (fun hb ↦ ae_of_all _ fun ω hω ↦ ?_) fun hb ↦ ae_of_all _ (hv' b hb))
+      (hLv.imp fun b hb ↦ ae_of_all _ (hv' b hb))
     · simp only [mem_singleton_iff, forall_eq]
       rw [lintegral_const_mul _ hv, lintegral_const_mul _ hu, mul_comm]
     · exact (hb ω (right_ne_zero_of_mul hω)).trans (tsub_le_tsub_left (hcu ω) _)
@@ -251,11 +254,11 @@ private theorem IsConstAdmissible.lintegral_eq_zero_or_lintegral_eq_zero
   calc r' * (a * c) = a * (r' * c) := by ring
   _ ≤ a * ∫⁻ ω, v ω ∂Q := by
     gcongr
-    exact mul_lintegral_le_of_le_likelihoodRatio hv.aemeasurable hvr
+    exact mul_lintegral_le_of_le_likelihoodRatio (ae_of_all _ hvr)
   _ ≤ c * ∫⁻ ω, u ω ∂Q := key
   _ ≤ c * (r * a) := by
     gcongr
-    exact lintegral_le_mul_of_likelihoodRatio_le hu.aemeasurable hr.ne_top hur
+    exact lintegral_le_mul_of_likelihoodRatio_le hr.ne_top (ae_of_all _ hur)
   _ = r * (a * c) := by ring
 
 /-- If no loss is in `(v, w)` and some loss is at least `w`, then for `r < r'` one of the events
@@ -351,11 +354,13 @@ private theorem IsConstAdmissible.exists_monotone
 in `(0, ∞)` with supremum `M`, a σ-finite null `P` and a finite alternative `Q`, with likelihood
 ratio `LR` of `Q` against `P`, such that `1 ≤ M * P {LR ≠ 0}`. If the family of tests
 `min 1 (E / L b)` of an e-variable `E` is `const`-admissible, and `E` is `P`-almost surely a
-function of `LR`, then `E` satisfies the conditions (S), (M) and (G) of `PostHocCriterion`. -/
-theorem IsConstAdmissible.postHocCriterion (h : IsConstAdmissible (postHocTest L E) {P} Q L)
-    (hE : IsEVar E {P}) (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞)
+function of `LR`, then `E` satisfies the conditions (S), (M) and (G) of
+`SatisfiesPostHocCriterion`. -/
+theorem IsConstAdmissible.satisfiesPostHocCriterion
+    (h : IsConstAdmissible (postHocTest L E) {P} Q L) (hE : IsEVar E {P})
+    (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞)
     (hM : 1 ≤ (⨆ b, L b) * P {ω | likelihoodRatio Q P ω ≠ 0}) {f : ℝ≥0∞ → ℝ≥0∞}
-    (hf : ∀ᵐ ω ∂P, E ω = f (likelihoodRatio Q P ω)) : PostHocCriterion E P Q L := by
+    (hf : ∀ᵐ ω ∂P, E ω = f (likelihoodRatio Q P ω)) : SatisfiesPostHocCriterion E P Q L := by
   have hEM : ∀ᵐ ω ∂P, E ω ≤ ⨆ b, L b := by
     filter_upwards [h.ae_eq_indicator hE hL₀ hL hM] with ω hω
     rw [hω]
