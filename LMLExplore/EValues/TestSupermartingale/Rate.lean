@@ -16,7 +16,8 @@ import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.KLInf.ConvexHull
 import LMLExplore.EValues.TestSupermartingale.BetAfterVisits
 import LMLExplore.EValues.TestSupermartingale.Betting
-import LMLExplore.Probability.ProductMeasure
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
+import LMLExplore.Order.Filter.CountableInter
 
 /-!
 # The rates of the test supermartingales and of the test martingales
@@ -31,8 +32,9 @@ span.
 
 So the logarithm of a test supermartingale grows at most at the rate `klInf Q (convexHull 𝒫)`, and
 that of a test martingale at most at the rate `klInf Q (signedHull 𝒫)`, in expectation and almost
-surely, on every space and for every null. The second rate is at most the first one. The first rate
-is attained if `S` is finite or if `𝓧` has finitely many measurable sets.
+surely, on every space and for every null. The second rate is at most the first one
+(`ProbabilityTheory.klInf_signedHull_le_klInf_convexHull`). The first rate is attained if `S` is
+finite or if `𝓧` has finitely many measurable sets.
 
 ## Main statements
 
@@ -45,15 +47,15 @@ is attained if `S` is finite or if `𝓧` has finitely many measurable sets.
 * `ProbabilityTheory.IsTestSupermartingale.ae_limsup_log_div_le_klInf_convexHull`,
   `ProbabilityTheory.IsTestMartingale.ae_limsup_log_div_le_klInf_signedHull`: almost surely,
   `limsup (1/n) log (M n)` is at most the rate.
-* `ProbabilityTheory.klInf_signedHull_le_klInf_convexHull`: the comparison of the two rates.
 * `ProbabilityTheory.exists_isTestSupermartingale_tendsto_log_div_klInf_convexHull`: some test
   supermartingale attains the rate almost surely and in expectation, if `S` is finite or `𝓧` has
   finitely many measurable sets.
 * `ProbabilityTheory.IsEVar.exists_isTestSupermartingale_tendsto_log_div`,
-  `ProbabilityTheory.IsExactEVar.exists_isTestMartingale_tendsto_log_div`: under the same
-  hypothesis, every e-variable for `𝒫` with a nonnegative expected logarithm, and every exact one
-  whose expected logarithm is not `-∞`, give a test supermartingale and a test martingale for all of
-  `S` with this expected logarithm as rate.
+  `ProbabilityTheory.IsExactEVar.exists_isTestMartingale_tendsto_log_div`: if only finitely many
+  laws of `S` do not dominate `Q`, or if `𝓧` has finitely many measurable sets, every e-variable for
+  `𝒫` with a nonnegative expected logarithm, and every exact one whose expected logarithm is not
+  `-∞`, give a test supermartingale and a test martingale for all of `S` with this expected
+  logarithm as rate.
 
 ## Implementation notes
 
@@ -183,32 +185,16 @@ theorem ae_limsup_log_div_le_klInf_of_ae_lintegral_update_le [IsProbabilityMeasu
       ∫⁻ y, M (n + 1) (update ω n y) ∂ν ≤ M n ω) :
     ∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q),
       limsup (fun n : ℕ ↦ ENNReal.log (M n ω) / (n : EReal)) atTop ≤ klInf Q T := by
-  have h1 (q : {q : ℚ // klInf Q T < ((q : ℝ) : EReal)}) :
-      ∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q),
-        limsup (fun n : ℕ ↦ ENNReal.log (M n ω) / (n : EReal)) atTop ≤ ((q : ℝ) : EReal) := by
-    obtain ⟨ν, hν, hq⟩ : ∃ ν ∈ T, klIntegral Q ν < ((q : ℝ) : EReal) := by
-      simpa [klInf_def, iInf_lt_iff] using q.property
-    have := hT ν hν
-    obtain ⟨E, hE, heq⟩ := exists_isEProcess_ae_eq hM (h0 ⟨ν, hν⟩) (h ν hν)
-    filter_upwards [heq, hE.ae_limsup_log_div_le_bipolarRate Q (by simpa)] with ω hω h1
-    simp only [hω] at h1
-    exact h1.trans (((bipolarRate_le_klInf Q (by simpa)).trans_eq klInf_singleton).trans hq.le)
-  filter_upwards [ae_all_iff.2 h1] with ω hω
-  exact EReal.le_of_forall_lt_ratCast_imp_le fun q hq ↦ hω ⟨q, hq⟩
+  refine EReal.eventually_le_of_forall_lt_coe fun r hr ↦ ?_
+  obtain ⟨ν, hν, hνr⟩ : ∃ ν ∈ T, klIntegral Q ν < r := by
+    simpa [klInf_def, iInf_lt_iff] using hr
+  have := hT ν hν
+  obtain ⟨E, hE, heq⟩ := exists_isEProcess_ae_eq hM (h0 ⟨ν, hν⟩) (h ν hν)
+  filter_upwards [heq, hE.ae_limsup_log_div_le_bipolarRate Q (by simpa)] with ω hω h1
+  simp only [hω] at h1
+  exact h1.trans (((bipolarRate_le_klInf Q (by simpa)).trans_eq klInf_singleton).trans hνr.le)
 
 /-! ### The upper bounds, on every space -/
-
-/-- The smallest relative entropy from `Q` to the signed hull of a set of probability measures is at
-most the one to its convex hull. -/
-lemma klInf_signedHull_le_klInf_convexHull (hT : ∀ P ∈ T, IsProbabilityMeasure P) :
-    klInf Q (signedHull T) ≤ klInf Q (convexHull ℝ≥0∞ T) :=
-  klInf_anti (convexHull_subset_signedHull hT)
-
-private lemma isProbabilityMeasure_of_mem_convexHull_dominatingLaws
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) {ν : Measure 𝓧}
-    (hν : ν ∈ convexHull ℝ≥0∞ (dominatingLaws Q S)) : IsProbabilityMeasure ν :=
-  isProbabilityMeasure_of_mem_signedHull
-    (convexHull_subset_signedHull (fun P hP ↦ hS P (dominatingLaws_subset hP)) hν)
 
 private lemma IsTestSupermartingale.apply_zero_le_one_of_nonempty
     (hS : ∀ P ∈ S, IsProbabilityMeasure P)
@@ -233,7 +219,8 @@ theorem IsTestSupermartingale.eintegral_log_le_mul_klInf_convexHull
     ∫ᵉ ω, ENNReal.log (M n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) ≤
       n * klInf Q (convexHull ℝ≥0∞ (dominatingLaws Q S)) :=
   eintegral_log_le_mul_klInf_of_ae_lintegral_update_le
-    (fun _ ↦ isProbabilityMeasure_of_mem_convexHull_dominatingLaws hS) hM.adapted
+    (fun _ ↦ isProbabilityMeasure_of_mem_convexHull fun P hP ↦ hS P (dominatingLaws_subset hP))
+    hM.adapted
     (fun h ↦ hM.apply_zero_le_one_of_nonempty hS (convexHull_nonempty_iff.1 h))
     (fun _ ↦ hM.ae_lintegral_update_le_of_mem_convexHull hS) hn
 
@@ -248,7 +235,8 @@ theorem IsTestSupermartingale.ae_limsup_log_div_le_klInf_convexHull
       limsup (fun n : ℕ ↦ ENNReal.log (M n ω) / (n : EReal)) atTop ≤
         klInf Q (convexHull ℝ≥0∞ (dominatingLaws Q S)) :=
   ae_limsup_log_div_le_klInf_of_ae_lintegral_update_le
-    (fun _ ↦ isProbabilityMeasure_of_mem_convexHull_dominatingLaws hS) hM.adapted
+    (fun _ ↦ isProbabilityMeasure_of_mem_convexHull fun P hP ↦ hS P (dominatingLaws_subset hP))
+    hM.adapted
     (fun h ↦ hM.apply_zero_le_one_of_nonempty hS (convexHull_nonempty_iff.1 h))
     fun _ ↦ hM.ae_lintegral_update_le_of_mem_convexHull hS
 
@@ -292,14 +280,15 @@ section Attainment
 variable [IsProbabilityMeasure Q]
 
 /-- **The rate of an e-variable for the dominating laws.** Let `S` be a set of probability measures
-which is finite, or on a space with finitely many measurable sets, and `E` an e-variable for the
-laws of `S` that dominate `Q`, with expected logarithm `L ≥ 0` under `Q`. Some test supermartingale
+of which only finitely many do not dominate `Q`, or on a space with finitely many measurable sets,
+and `E` an e-variable for the laws of `S` that dominate `Q`, with expected logarithm `L ≥ 0` under
+`Q`. Some test supermartingale
 `M` for the i.i.d. null of all of `S` has the rate `L` under independent observations with law `Q`:
 `(1/n) log (M n)` tends to `L` almost surely and in expectation, and the expected logarithm of `M n`
 is at least `(n - C) L`, for a real number `C` and every `n`. -/
 theorem IsEVar.exists_isTestSupermartingale_tendsto_log_div
     (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hfin : S.Finite ∨ {s : Set 𝓧 | MeasurableSet s}.Finite) {E : 𝓧 → ℝ≥0∞}
+    (hfin : (S \ dominatingLaws Q S).Finite ∨ {s : Set 𝓧 | MeasurableSet s}.Finite) {E : 𝓧 → ℝ≥0∞}
     (hE : IsEVar E (dominatingLaws Q S)) (h0 : 0 ≤ ∫ᵉ x, ENNReal.log (E x) ∂Q) :
     ∃ M : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsTestSupermartingale M Filtration.piLT (iidNull S) ∧
       (∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q),
@@ -308,9 +297,8 @@ theorem IsEVar.exists_isTestSupermartingale_tendsto_log_div
       Tendsto (fun n : ℕ ↦
           (∫ᵉ ω, ENNReal.log (M n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q)) / (n : EReal)) atTop
         (𝓝 (∫ᵉ x, ENNReal.log (E x) ∂Q)) ∧
-      ∃ C : ℝ, ∀ n : ℕ, n * ∫ᵉ x, ENNReal.log (E x) ∂Q ≤
-        ∫ᵉ ω, ENNReal.log (M n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) +
-          C * ∫ᵉ x, ENNReal.log (E x) ∂Q := by
+      ∃ C : ℝ, ∀ n : ℕ, ((n - C : ℝ) : EReal) * ∫ᵉ x, ENNReal.log (E x) ∂Q ≤
+        ∫ᵉ ω, ENNReal.log (M n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) := by
   obtain ⟨𝒩, h𝒩, hQ𝒩, hP𝒩⟩ := exists_finite_forall_absolutelyContinuous_or Q hfin
   have := h𝒩.fintype
   have hbot := (EReal.bot_lt_zero.trans_le h0).ne'
@@ -322,16 +310,17 @@ theorem IsEVar.exists_isTestSupermartingale_tendsto_log_div
       fun ⟨s, hs, hPs⟩ ↦ ⟨⟨s, hs⟩, hPs⟩,
     ae_tendsto_log_betAfterVisits_div hN hQN hE.measurable (eintegrable_of_eintegral_ne_bot hbot),
     tendsto_eintegral_log_betAfterVisits_div hN hQN hE.measurable hbot, _,
-    mul_le_eintegral_log_betAfterVisits_add hN hQN hE.measurable h0⟩
+    sub_sum_inv_mul_le_eintegral_log_betAfterVisits hN hQN hE.measurable h0⟩
 
 /-- **The rate of an exact e-variable for the dominating laws.** Let `S` be a set of probability
-measures which is finite, or on a space with finitely many measurable sets, and `E` an exact
-e-variable for the laws of `S` that dominate `Q`, with expected logarithm `L ≠ -∞` under `Q`. Some
-test martingale `M` for the i.i.d. null of all of `S` has the rate `L` under independent
-observations with law `Q`: `(1/n) log (M n)` tends to `L` almost surely and in expectation. -/
+measures of which only finitely many do not dominate `Q`, or on a space with finitely many
+measurable sets, and `E` an exact e-variable for the laws of `S` that dominate `Q`, with expected
+logarithm `L ≠ -∞` under `Q`. Some test martingale `M` for the i.i.d. null of all of `S` has the
+rate `L` under independent observations with law `Q`: `(1/n) log (M n)` tends to `L` almost surely
+and in expectation. -/
 theorem IsExactEVar.exists_isTestMartingale_tendsto_log_div
     (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hfin : S.Finite ∨ {s : Set 𝓧 | MeasurableSet s}.Finite) {E : 𝓧 → ℝ≥0∞}
+    (hfin : (S \ dominatingLaws Q S).Finite ∨ {s : Set 𝓧 | MeasurableSet s}.Finite) {E : 𝓧 → ℝ≥0∞}
     (hE : IsExactEVar E (dominatingLaws Q S)) (hbot : ∫ᵉ x, ENNReal.log (E x) ∂Q ≠ ⊥) :
     ∃ M : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsTestMartingale M Filtration.piLT (iidNull S) ∧
       (∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q),
@@ -370,9 +359,9 @@ theorem exists_isTestSupermartingale_tendsto_log_div_klInf_convexHull
       Tendsto (fun n : ℕ ↦
           (∫ᵉ ω, ENNReal.log (M n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q)) / (n : EReal)) atTop
         (𝓝 (klInf Q (convexHull ℝ≥0∞ (dominatingLaws Q S)))) ∧
-      ∃ C : ℝ, ∀ n : ℕ, n * klInf Q (convexHull ℝ≥0∞ (dominatingLaws Q S)) ≤
-        ∫ᵉ ω, ENNReal.log (M n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) +
-          C * klInf Q (convexHull ℝ≥0∞ (dominatingLaws Q S)) := by
+      ∃ C : ℝ, ∀ n : ℕ,
+        ((n - C : ℝ) : EReal) * klInf Q (convexHull ℝ≥0∞ (dominatingLaws Q S)) ≤
+          ∫ᵉ ω, ENNReal.log (M n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) := by
   have hT (P : Measure 𝓧) (hP : P ∈ dominatingLaws Q S) : IsProbabilityMeasure P :=
     hS P (dominatingLaws_subset hP)
   have hT1 (P : Measure 𝓧) (hP : P ∈ dominatingLaws Q S) : P univ ≤ 1 := (hT P hP).measure_univ.le
@@ -383,7 +372,8 @@ theorem exists_isTestSupermartingale_tendsto_log_div_klInf_convexHull
       (fun h ↦ maxEPower_eq_klInf_convexHull_of_finite (h.subset dominatingLaws_subset) hT1)
       (maxEPower_eq_klInf_convexHull_of_finite_measurableSet hT))
   rw [← hrate]
-  exact (isEVar_numeraire Q hT1).exists_isTestSupermartingale_tendsto_log_div hS hfin
+  exact (isEVar_numeraire Q hT1).exists_isTestSupermartingale_tendsto_log_div hS
+    (hfin.imp_left Set.Finite.sdiff)
     ((maxEPower_nonneg Q hT1).trans_eq (maxEPower_eq_eintegral_numeraire hT1))
 
 end Attainment

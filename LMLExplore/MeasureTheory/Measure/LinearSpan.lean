@@ -45,6 +45,7 @@ convex hull of `T` if the members of `T` are probability measures.
   combination of the ones of members of `T`.
 * `MeasureTheory.Measure.exists_finset_subset_mem_linearSpan`: a measure of the linear span of `T`
   is in the linear span of a finite subset of `T`.
+* `MeasureTheory.Measure.convex_signedHull`: the signed hull is convex over `ℝ≥0∞`.
 * `MeasureTheory.Measure.convexHull_subset_signedHull`: the signed hull of a set of probability
   measures contains its convex hull.
 * `MeasureTheory.lintegral_eq_mul_of_mem_linearSpan`: if `∫⁻ x, f x ∂P = c * P univ` for the members
@@ -237,6 +238,7 @@ theorem mem_linearSpan_iff_measureReal_mem_span (hT : ∀ P ∈ T, IsFiniteMeasu
 def signedHull (T : Set (Measure 𝓧)) : Set (Measure 𝓧) :=
   {R | R ∈ linearSpan T ∧ IsProbabilityMeasure R}
 
+@[simp]
 lemma mem_signedHull_iff : R ∈ signedHull T ↔ R ∈ linearSpan T ∧ IsProbabilityMeasure R := Iff.rfl
 
 lemma isProbabilityMeasure_of_mem_signedHull (hR : R ∈ signedHull T) : IsProbabilityMeasure R :=
@@ -263,14 +265,18 @@ lemma nonempty_of_mem_signedHull (hR : R ∈ signedHull T) : T.Nonempty := by
   rintro rfl
   simp at hR
 
-/-- The signed hull of a set of probability measures contains its convex hull. -/
-lemma convexHull_subset_signedHull (hT : ∀ P ∈ T, IsProbabilityMeasure P) :
-    convexHull ℝ≥0∞ T ⊆ signedHull T := by
-  refine convexHull_min (subset_signedHull hT) fun μ₁ h₁ μ₂ h₂ a b ha hb hab ↦
+/-- The signed hull of a set of measures is convex over `ℝ≥0∞`. -/
+lemma convex_signedHull : Convex ℝ≥0∞ (signedHull T) := by
+  refine fun μ₁ h₁ μ₂ h₂ a b ha hb hab ↦
     ⟨?_, convex_setOfPred_isProbabilityMeasure h₁.2 h₂.2 ha hb hab⟩
   lift a to ℝ≥0 using ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_self_add)
   lift b to ℝ≥0 using ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_add_self)
   exact add_mem (Submodule.smul_mem _ a h₁.1) (Submodule.smul_mem _ b h₂.1)
+
+/-- The signed hull of a set of probability measures contains its convex hull. -/
+lemma convexHull_subset_signedHull (hT : ∀ P ∈ T, IsProbabilityMeasure P) :
+    convexHull ℝ≥0∞ T ⊆ signedHull T :=
+  convexHull_min (subset_signedHull hT) convex_signedHull
 
 end Measure
 

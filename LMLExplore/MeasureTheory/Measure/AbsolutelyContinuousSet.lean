@@ -18,9 +18,10 @@ A measure `Q` is absolutely continuous with respect to a set of measures `S`,
 `Q`-null. For a singleton `{P}` this is `Q ≪ P`. This is the condition `Q ≪ S` under which the
 e-variables for a null `S` are `Q`-almost surely finite [LRR25, Theorem 2.6].
 
-The dominating laws `dominatingLaws Q S` are the members `P` of `S` with `Q ≪ P`. If `S` is finite,
-or if the space has finitely many measurable sets, then finitely many events charged by `Q` detect
-the other members of `S`: each of them gives mass zero to one of these events.
+The dominating laws `dominatingLaws Q S` are the members `P` of `S` with `Q ≪ P`. If the other
+members of `S` are finitely many, or if the space has finitely many measurable sets, then finitely
+many events charged by `Q` detect these other members: each of them gives mass zero to one of the
+events.
 
 ## Main definitions
 
@@ -143,6 +144,7 @@ theorem exists_isFiniteMeasure_absolutelyContinuousSet [SFinite ν] (hS : ∀ P 
 `Q ≪ P`. -/
 def dominatingLaws (Q : Measure Ω) (S : Set (Measure Ω)) : Set (Measure Ω) := {P ∈ S | Q ≪ P}
 
+@[simp]
 lemma mem_dominatingLaws_iff : P ∈ dominatingLaws Q S ↔ P ∈ S ∧ Q ≪ P := Iff.rfl
 
 lemma dominatingLaws_subset : dominatingLaws Q S ⊆ S := fun _ hP ↦ hP.1
@@ -154,12 +156,12 @@ lemma dominatingLaws_mono (hST : S ⊆ T) : dominatingLaws Q S ⊆ dominatingLaw
 @[simp]
 lemma dominatingLaws_empty : dominatingLaws Q ∅ = ∅ := subset_empty_iff.1 dominatingLaws_subset
 
-/-- **Finitely many events detect the laws that do not dominate `Q`.** If the set `S` of measures is
-finite, or if the space has finitely many measurable sets, then there is a finite set `𝒩` of
-measurable sets that `Q` charges such that every `P ∈ S` satisfies `Q ≪ P` or gives mass zero to a
-member of `𝒩`. -/
+/-- **Finitely many events detect the laws that do not dominate `Q`.** If only finitely many members
+of the set `S` of measures do not dominate `Q`, or if the space has finitely many measurable sets,
+then there is a finite set `𝒩` of measurable sets that `Q` charges such that every `P ∈ S` satisfies
+`Q ≪ P` or gives mass zero to a member of `𝒩`. -/
 theorem exists_finite_forall_absolutelyContinuous_or (Q : Measure Ω)
-    (hS : S.Finite ∨ {s : Set Ω | MeasurableSet s}.Finite) :
+    (hS : (S \ dominatingLaws Q S).Finite ∨ {s : Set Ω | MeasurableSet s}.Finite) :
     ∃ 𝒩 : Set (Set Ω), 𝒩.Finite ∧ (∀ s ∈ 𝒩, MeasurableSet s ∧ Q s ≠ 0) ∧
       ∀ P ∈ S, Q ≪ P ∨ ∃ s ∈ 𝒩, P s = 0 := by
   have h (P : Measure Ω) (hP : ¬ Q ≪ P) : ∃ s, (MeasurableSet s ∧ Q s ≠ 0) ∧ P s = 0 := by
@@ -167,10 +169,10 @@ theorem exists_finite_forall_absolutelyContinuous_or (Q : Measure Ω)
     exact hP (.mk fun s hs hPs ↦ by_contra fun hQs ↦ h s ⟨hs, hQs⟩ hPs)
   rcases hS with hS | hΩ
   · choose! N hN using h
-    refine ⟨N '' {P ∈ S | ¬ Q ≪ P}, (hS.subset (sep_subset _ _)).image N, ?_, fun P hP ↦
-      or_iff_not_imp_left.2 fun hQP ↦ ⟨N P, mem_image_of_mem N ⟨hP, hQP⟩, (hN P hQP).2⟩⟩
+    refine ⟨N '' (S \ dominatingLaws Q S), hS.image N, ?_, fun P hP ↦ or_iff_not_imp_left.2
+      fun hQP ↦ ⟨N P, mem_image_of_mem N ⟨hP, fun h ↦ hQP h.2⟩, (hN P hQP).2⟩⟩
     rintro _ ⟨P, hP, rfl⟩
-    exact (hN P hP.2).1
+    exact (hN P fun hQP ↦ hP.2 ⟨hP.1, hQP⟩).1
   · exact ⟨{s | MeasurableSet s ∧ Q s ≠ 0}, hΩ.subset fun s hs ↦ hs.1, fun _ hs ↦ hs,
       fun P _ ↦ or_iff_not_imp_left.2 (h P)⟩
 
