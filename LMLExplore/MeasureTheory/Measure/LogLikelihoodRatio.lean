@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import Mathlib.MeasureTheory.Measure.Decomposition.IntegralRNDeriv
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
@@ -207,7 +208,7 @@ theorem llr_pi_ae_eq {ι : Type*} [Fintype ι] {X : ι → Type*} [∀ i, Measur
     (Measure.ae_toReal_rnDeriv_pos .rfl (hμν i)).mono fun _ hx ↦ hx.ne'
   filter_upwards [
     (Measure.AbsolutelyContinuous.pi' hμν).ae_le (Measure.rnDeriv_pi (μ := μ) (ν := ν)),
-    ae_all_iff.2 fun i ↦ (Measure.quasiMeasurePreserving_eval (μ := μ) i).ae (hne i)] with x hx h0
+    Measure.ae_pi_of_forall_ae hne] with x hx h0
   simp only [llr_def]
   rw [hx, ENNReal.toReal_prod, log_prod fun i _ ↦ h0 i]
 

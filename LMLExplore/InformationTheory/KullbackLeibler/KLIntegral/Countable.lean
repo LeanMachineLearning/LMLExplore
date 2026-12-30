@@ -6,11 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import LMLExplore.InformationTheory.KullbackLeibler.Continuity
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.LikelihoodRatio
 import LMLExplore.MeasureTheory.Integral.Bochner.Set
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
+import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
 # The relative entropy `klIntegral` on a countable space
@@ -27,12 +29,19 @@ The limit `ν` can have a smaller mass than the measures `νs i`: mass can escap
 statement does not follow from the lower semicontinuity for the convergence of the measures of all
 the measurable sets (`ProbabilityTheory.klIntegral_le_liminf_of_tendsto_measure`).
 
+On a finite space no mass escapes, and `klIntegral (μs i) (νs i)` tends to `klIntegral μ ν` if every
+point of mass zero under both `μ` and `ν` has eventually mass zero under `μs i`.
+
 ## Main statements
 
 * `ProbabilityTheory.klIntegral_eq_eintegral_log_measure_singleton_div`: for finite measures on a
   countable space, `klIntegral μ ν = ∫ᵉ x, log (μ {x} / ν {x}) ∂μ`.
 * `ProbabilityTheory.klIntegral_le_liminf_of_tendsto_measure_singleton`: the lower semicontinuity
   for the convergence of the masses of the points, on a countable space with measurable singletons.
+* `ProbabilityTheory.tendsto_klIntegral_of_tendsto_measure_singleton`: on a finite space with
+  measurable singletons, the relative entropies converge, infinite values included, when the masses
+  of the points converge to those under finite measures and every point of mass `0` under both
+  limits has eventually mass `0` under the first measures.
 
 ## Implementation notes
 
@@ -155,5 +164,30 @@ theorem klIntegral_le_liminf_of_tendsto_measure_singleton {ι : Type*} {l : Filt
   gcongr
   · exact sub_le_self _ (Real.exp_pos _).le
   · exact ENNReal.toReal_mono hc hi
+
+omit [Countable α] in
+/-- **Continuity of the relative entropy on a finite space.** Let the masses of the points under
+`μs i` and `νs i` tend to those under finite measures `μ` and `ν`, on a finite space with measurable
+singletons. If every point of mass `0` under both `μ` and `ν` has eventually mass `0` under `μs i`,
+then `klIntegral (μs i) (νs i)` tends to `klIntegral μ ν`, which may be infinite. The last
+hypothesis holds if `μs i = μ` for every `i`. -/
+theorem tendsto_klIntegral_of_tendsto_measure_singleton [Finite α] [IsFiniteMeasure ν]
+    {ι : Type*} {l : Filter ι} {μs νs : ι → Measure α}
+    (hμ : ∀ x, Tendsto (fun i ↦ μs i {x}) l (𝓝 (μ {x})))
+    (hν : ∀ x, Tendsto (fun i ↦ νs i {x}) l (𝓝 (ν {x})))
+    (h : ∀ x, μ {x} = 0 → ν {x} = 0 → ∀ᶠ i in l, μs i {x} = 0) :
+    Tendsto (fun i ↦ klIntegral (μs i) (νs i)) l (𝓝 (klIntegral μ ν)) := by
+  have hμu := tendsto_measure_of_tendsto_measure_singleton hμ univ
+  have hνu := tendsto_measure_of_tendsto_measure_singleton hν univ
+  have hmass := (tendsto_measureReal_of_tendsto_measure (measure_ne_top μ univ) hμu).sub
+    (tendsto_measureReal_of_tendsto_measure (measure_ne_top ν univ) hνu)
+  have hlim := EReal.Tendsto.add
+    (EReal.tendsto_coe_ennreal.2 (tendsto_klDiv_of_tendsto_measure_singleton hμ hν h))
+    (EReal.tendsto_coe.2 hmass) (.inr (EReal.coe_ne_bot _)) (.inr (EReal.coe_ne_top _))
+  rw [← klIntegral_eq_klDiv_add_coe_sub] at hlim
+  refine hlim.congr' ?_
+  filter_upwards [eventually_isFiniteMeasure_of_tendsto_measure_univ hμu,
+    eventually_isFiniteMeasure_of_tendsto_measure_univ hνu] with i _ _
+    using klIntegral_eq_klDiv_add_coe_sub.symm
 
 end ProbabilityTheory

@@ -80,6 +80,8 @@ arbitrary, and p-processes are validated at the bounded stopping times, as e-pro
 * `ProbabilityTheory.IsPProcess.mono_filtration`,
   `ProbabilityTheory.IsSequentialTest.mono_filtration`: p-processes and sequential tests for a
   filtration `𝒢` are ones for every finer filtration [CR26, Theorem 1 and §3.1].
+  `ProbabilityTheory.IsPProcess.comp_of_le`: a p-process for `𝒢`, read at times `s n` such that
+  `𝒢 (s n) ≤ ℱ n`, is one for `ℱ`.
 * `ProbabilityTheory.isPProcess_iInf_iff`: an adapted process is a p-process exactly when its
   running infimum is one [RRLK, §4.1].
 * `ProbabilityTheory.IsEProcess.isPProcess_inv`,
@@ -248,12 +250,21 @@ theorem IsPProcess.isPVar_stoppedValue (hp : IsPProcess p ℱ S) {τ : Ω → Wi
   ⟨measurable_stoppedValue_of_countable hp.measurable hτ.measurable',
     fun _ hP α ↦ hp.measure_le_le τ hP α⟩
 
+/-- **p-lifting with a change of time.** A p-process `p` for a filtration `𝒢`, read at the times
+`s n`, is a p-process for every filtration `ℱ` such that `ℱ n` contains `𝒢 (s n)` for every `n`. The
+time map `s` need not be monotone. -/
+theorem IsPProcess.comp_of_le (hp : IsPProcess p 𝒢 S) {s : ℕ → ℕ} (h : ∀ n, 𝒢 (s n) ≤ ℱ n) :
+    IsPProcess (fun n ↦ p (s n)) ℱ S :=
+  isPProcess_iff_measure_exists_le_le.2 ⟨fun n ↦ (hp.adapted (s n)).mono (h n) le_rfl,
+    fun _ hP α ↦ le_trans (measure_mono fun _ ⟨n, hn⟩ ↦ by exact ⟨s n, hn⟩)
+      (hp.measure_exists_le_le hP α)⟩
+
 /-- **p-lifting** [CR26, Theorem 1]. A p-process for a filtration `𝒢` is a p-process for every
 finer filtration `ℱ`, with no calibration: time-uniform validity does not mention the
 filtration. -/
 theorem IsPProcess.mono_filtration (hp : IsPProcess p 𝒢 S) (h𝒢ℱ : 𝒢 ≤ ℱ) :
     IsPProcess p ℱ S :=
-  isPProcess_iff_forall_isTimeUniform.2 fun α ↦ (hp.isTimeUniform α).mono_filtration h𝒢ℱ
+  hp.comp_of_le (s := fun n ↦ n) h𝒢ℱ
 
 /-- **The running infimum of a p-process** [RRLK, §4.1]. The running infimum
 `fun n ω ↦ ⨅ k ≤ n, p k ω` of an adapted process is a p-process exactly when the process is one:

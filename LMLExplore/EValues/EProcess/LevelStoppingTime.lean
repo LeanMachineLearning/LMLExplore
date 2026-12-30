@@ -10,9 +10,11 @@ public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.MeasureTheory.Constructions.UnitInterval
 public import TauCeti.Probability.Process.Filtration.Comp
+public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.MeasureTheory.Measure.Prod
 import LMLExplore.Probability.Process.AuxiliaryVariables
 import LMLExplore.Probability.Process.Stopping
+import LMLExplore.Probability.ProductMeasure.MarkovProperty
 
 /-!
 # Sequential tests as stopping times
@@ -42,12 +44,22 @@ this form, with the e-process `α⁻¹ * 𝟙{τ ≤ n}` [RW, Proposition 7.8]. 
 is at most `α` is a level-`α` sequential test [RRLK, Proposition 11]. The minimum of two
 sequential tests for one null is a sequential test at the sum of their levels, and their maximum
 is a sequential test for the union of their nulls at the common level: these are Bonferroni's
-correction and the intersection-union principle for time-uniformly valid events.
+correction and the intersection-union principle for time-uniformly valid events. Bonferroni's
+correction also applies to countably many sequential tests.
 
-The filtration is arbitrary, and the null has no dominating measure. The null is an arbitrary set
-of measures in the definition, its order properties, its correspondence with `IsTimeUniform` and
-`IsSequentialTest` and the thresholding of p-processes; the results on e-processes assume that
-every member of the null is a probability measure.
+Two kinds of sequential tests look at the data in stages. A test that looks at the data once
+rejects at the time `n` if an e-variable known at this time is at least `α⁻¹`. For i.i.d.
+observations, a test may also wait for `n` observations, and then apply to the next ones a
+sequential test chosen from the first `n`: its level is any bound, over the null, on the mean of the
+level of the chosen test.
+
+The filtration is arbitrary and the null is an arbitrary set of measures, without a dominating
+measure, except in the following results. Those on auxiliary variables assume that the members of
+the null are s-finite and that the laws of the auxiliary variables have mass at most one. Those for
+i.i.d. observations, `IsLevelStoppingTime.exists_isTest` and
+`isLevelStoppingTime_natCast_add_shift_iterate_piLT`, are for the filtration `Filtration.piLT` of
+the past observations and the i.i.d. null `iidNull S₁` of a set `S₁` of probability measures. The
+other restrictions are stated with the results.
 
 ## Main definitions
 
@@ -63,6 +75,9 @@ every member of the null is a probability measure.
 * `ProbabilityTheory.isLevelStoppingTime_top`, `ProbabilityTheory.isLevelStoppingTime_zero`: the
   test that never rejects has every level, and the test that rejects at the time `0` has the level
   `α` for a null of measures of mass at most `α`.
+* `ProbabilityTheory.IsLevelStoppingTime.min`, `ProbabilityTheory.IsLevelStoppingTime.iInf`:
+  the first rejection of two sequential tests of levels `α` and `β` has level `α + β`, and that of
+  countably many sequential tests has the sum of their levels.
 * `ProbabilityTheory.isLevelStoppingTime_add_one_iff`: for filtrations with `𝒢 (n + 1) = ℱ n`,
   such as `Filtration.piLT` and `Filtration.piLE`, `τ + 1` is a level-`α` sequential test for `𝒢`
   exactly when `τ` is one for `ℱ`.
@@ -78,11 +93,19 @@ every member of the null is a probability measure.
   start replaces the auxiliary variables of a sequential test.
 * `ProbabilityTheory.IsLevelStoppingTime.exists_isTest`: at each time `n`, given the observations,
   the probability that a level-`α` sequential test with auxiliary variables has stopped is a
-  level-`α` test of the first `n` observations.
+  level-`α` test of the first `n` observations, for the i.i.d. null of a set of probability
+  measures.
+* `ProbabilityTheory.isLevelStoppingTime_natCast_add_shift_iterate_piLT`: for the i.i.d. null of a
+  set of probability measures, waiting for `n` observations and then applying to the next ones a
+  sequential test `σ z` of level `a z`, for a `z` in a countable space with measurable singletons
+  chosen measurably from the first `n`, is a sequential test of level `α` if the mean of `a z` is at
+  most `α` under every member of the null.
 * `ProbabilityTheory.isLevelStoppingTime_iff_isSequentialTest`: `τ` is a level-`α` sequential
   test exactly when the process `𝟙{τ ≤ n}` is one in the sense of `IsSequentialTest`.
 * `ProbabilityTheory.isSequentialTest_iff_isLevelStoppingTime_hittingAfter`: a `{0, 1}`-valued
   adapted process is a level-`α` sequential test exactly when its first rejection time is one.
+* `ProbabilityTheory.IsEVar.isLevelStoppingTime_ite`: rejecting at the time `n` if an e-variable
+  known at this time is at least `α⁻¹`, and never otherwise, is a level-`α` sequential test.
 * `ProbabilityTheory.IsEProcess.isLevelStoppingTime_hittingAfter`: the first time an e-process
   reaches `α⁻¹` is a level-`α` sequential test [RW, Fact 7.6].
 * `ProbabilityTheory.isLevelStoppingTime_iff_exists_isEProcess`: for `α ≠ ∞`, the level-`α`
@@ -104,6 +127,11 @@ from `notes/book/Suggested.lean` (commit `88fb487`) in the paper project
 does not mention the level. `ProbabilityTheory.IsLevelStoppingTime.exists_unitInterval` is the
 version for sequential tests of `MeasureTheory.IsStoppingTime.exists_unitInterval`, which is adapted
 from `SeedReduction.lean` in the same directory, where it is for alarms.
+`ProbabilityTheory.IsEVar.isLevelStoppingTime_ite` and
+`ProbabilityTheory.isLevelStoppingTime_natCast_add_shift_iterate_piLT` are adapted from
+`EValuesResearch/Results/SecondOrderRate/Bounds.lean` in the same project at the same commit, where
+the first one is for the numeraires, with several times `n`, and the second one for tests of levels
+`exp (-j)`.
 
 ## References
 
@@ -116,6 +144,7 @@ from `SeedReduction.lean` in the same directory, where it is for alarms.
 public section
 
 open MeasureTheory Set
+open TauCeti.Probability (shift)
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -208,6 +237,16 @@ protected theorem min (hτ : IsLevelStoppingTime τ ℱ S α) (hσ : IsLevelStop
   -- the minimum is at most `n` exactly when one of the two tests is
   simpa only [isLevelStoppingTime_iff_isTimeUniform, min_le_iff, ofPred_or, inter_self] using
     hτ.isTimeUniform.union hσ.isTimeUniform
+
+/-- **Bonferroni's correction for countably many sequential tests.** Rejecting as soon as one of the
+sequential tests `τ i`, of levels `α i`, rejects is a sequential test of level `∑' i, α i`. -/
+protected theorem iInf {ι : Type*} [Countable ι] {τ : ι → Ω → WithTop ℕ} {α : ι → ℝ≥0∞}
+    (hτ : ∀ i, IsLevelStoppingTime (τ i) ℱ S (α i)) :
+    IsLevelStoppingTime (fun ω ↦ ⨅ i, τ i ω) ℱ S (∑' i, α i) where
+  isStoppingTime := .iInf_nat fun i ↦ (hτ i).isStoppingTime
+  measure_lt_top_le P hP := by
+    simp only [iInf_lt_iff, ofPred_exists]
+    exact (measure_iUnion_le _).trans (tsum_le_tsum fun i ↦ (hτ i).measure_lt_top_le P hP)
 
 /-- **The intersection-union principle for sequential tests.** Rejecting once two level-`α`
 sequential tests, for the nulls `S` and `T`, have both rejected is a level-`α` sequential test for
@@ -335,6 +374,37 @@ theorem isLevelStoppingTime_add_one_iff (h : ∀ n, 𝒢 (n + 1) = ℱ n) :
   · exact h_set ▸ hτ.measure_lt_top_le
   · exact h_set ▸ hτ.measure_lt_top_le
 
+/-- **Waiting for `n` observations, and then applying to the next ones a sequential test chosen from
+the first `n`.** Let `S₁` be a set of probability measures on `𝓧`, and `σ z`, for `z` in a countable
+space with measurable singletons, a sequential test of level `a z` of the i.i.d. null of `S₁`. Let
+`Z` be a function of the first `n` observations with values in this space. If the mean of `a (Z ω)`
+is at most `α` under every law of the i.i.d. null, then `n + σ (Z ω) ((shift 𝓧)^[n] ω)` is a
+sequential test of level `α` of the i.i.d. null. -/
+theorem isLevelStoppingTime_natCast_add_shift_iterate_piLT {𝓧 ι : Type*} [MeasurableSpace 𝓧]
+    [MeasurableSpace ι] [Countable ι] [MeasurableSingletonClass ι] {S₁ : Set (Measure 𝓧)}
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {n : ℕ} {Z : (ℕ → 𝓧) → ι}
+    (hZ : Measurable[Filtration.piLT n] Z) {σ : ι → (ℕ → 𝓧) → WithTop ℕ} {a : ι → ℝ≥0∞}
+    (hσ : ∀ z, IsLevelStoppingTime (σ z) Filtration.piLT (iidNull S₁) (a z))
+    (ha : ∀ μ ∈ iidNull S₁, ∫⁻ ω, a (Z ω) ∂μ ≤ α) :
+    IsLevelStoppingTime (fun ω ↦ n + σ (Z ω) ((shift 𝓧)^[n] ω)) Filtration.piLT (iidNull S₁) α where
+  isStoppingTime := isStoppingTime_natCast_add_shift_iterate_piLT hZ fun z ↦ (hσ z).isStoppingTime
+  measure_lt_top_le := by
+    refine forall_mem_iidNull.2 fun P hP ↦ ?_
+    have := hS₁ P hP
+    have hs : MeasurableSet {p : ι × (ℕ → 𝓧) | σ p.1 p.2 < ⊤} :=
+      measurableSet_setOfPred.2 <| measurable_from_prod_countable_right fun z ↦
+        measurableSet_setOfPred.1 ((hσ z).isStoppingTime.measurable' measurableSet_Iio)
+    have h := infinitePi_inter_preimage_prodMk_comp_add_right (fun _ : ℕ ↦ P) .univ hZ hs
+    simp only [univ_inter, setLIntegral_univ] at h
+    calc Measure.infinitePi (fun _ : ℕ ↦ P) {ω | n + σ (Z ω) ((shift 𝓧)^[n] ω) < ⊤}
+    _ = ∫⁻ ω, Measure.infinitePi (fun _ : ℕ ↦ P) {ω' | σ (Z ω) ω' < ⊤}
+        ∂Measure.infinitePi (fun _ : ℕ ↦ P) := by
+      rw [TauCeti.Probability.shift_iterate_eq_reindex]
+      simpa [WithTop.add_lt_top] using h
+    _ ≤ ∫⁻ ω, a (Z ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) :=
+      lintegral_mono fun ω ↦ (hσ (Z ω)).measure_lt_top_le _ (infinitePi_mem_iidNull hP)
+    _ ≤ α := ha _ (infinitePi_mem_iidNull hP)
+
 /-! ### Stopping times and adapted sequential tests -/
 
 /-- **A stopping time as an adapted sequential test.** A random time `τ : Ω → WithTop ℕ` is a
@@ -370,7 +440,19 @@ theorem IsSequentialTest.isLevelStoppingTime_hittingAfter (hφ : IsSequentialTes
     IsLevelStoppingTime (hittingAfter φ {1} 0) ℱ S α :=
   (isSequentialTest_iff_isLevelStoppingTime_hittingAfter hφ.adapted hφ.eq_zero_or_eq_one).1 hφ
 
-/-! ### Sequential tests from e-processes and p-processes -/
+/-! ### Sequential tests from e-variables, e-processes and p-processes -/
+
+/-- **A sequential test that looks at the data once.** Let `X` be an e-variable known at the time
+`n`. Rejecting at this time if `α⁻¹ ≤ X`, and never otherwise, is a level-`α` sequential test. -/
+theorem IsEVar.isLevelStoppingTime_ite {X : Ω → ℝ≥0∞} (hX : IsEVar X S) {n : ℕ}
+    (hXn : Measurable[ℱ n] X) (α : ℝ≥0∞) :
+    IsLevelStoppingTime (fun ω ↦ if α⁻¹ ≤ X ω then (n : WithTop ℕ) else ⊤) ℱ S α where
+  isStoppingTime := (isStoppingTime_natCast n).piecewise_of_le (fun _ ↦ by simp)
+    (fun _ ↦ le_rfl) (fun _ ↦ le_top) (measurableSet_le measurable_const hXn)
+  measure_lt_top_le P hP := by
+    refine (measure_mono fun ω hω ↦ ?_).trans (hX.measure_inv_le_le hP α)
+    refine of_not_not fun h : ¬ α⁻¹ ≤ X ω ↦ ?_
+    simp [h] at hω
 
 /-- **Thresholding an e-process** [RW, Fact 7.6]. The first time an e-process reaches `α⁻¹` is a
 level-`α` sequential test, at every level `α`, `0` included: this is Ville's inequality for

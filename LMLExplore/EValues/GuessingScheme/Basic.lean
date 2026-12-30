@@ -16,6 +16,7 @@ import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 import LMLExplore.Probability.HasLaw
 import Mathlib.Probability.Kernel.Representation
+import Statlib.ForMathlib.MeasureTheory.Constructions.Pi
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import TauCeti.MeasureTheory.Integral.Pi
 
@@ -42,7 +43,10 @@ seed of any law, in any measurable space, gives a scheme with a uniform seed and
 (`ProbabilityTheory.IsGuessingScheme.exists_unitInterval`).
 
 That the confidence can be raised to any level below `1`, at the cost of an arbitrarily small loss
-of rate, is in `LMLExplore.EValues.GuessingScheme.SeveralGuesses`.
+of rate, is in `LMLExplore.EValues.GuessingScheme.SeveralGuesses`. The comparison of
+`guessRate Q S₁` with the bipolar rate and with the smallest relative entropy to `S₁` is in
+`LMLExplore.EValues.GuessingScheme.BipolarRate`, and its value for a union of two nulls in
+`LMLExplore.EValues.GuessingScheme.Union`.
 
 ## Main definitions
 
@@ -61,8 +65,13 @@ of rate, is in `LMLExplore.EValues.GuessingScheme.SeveralGuesses`.
 * `ProbabilityTheory.isGuessingScheme_ofReal_exp`,
   `ProbabilityTheory.IsGuessingScheme.exists_eq_ofReal_exp`: guessing schemes are the exponentials
   of bounded real functions, whose integrals under `Q ^ m` are at least `m r`.
+* `ProbabilityTheory.IsGuessingScheme.comp`: the seed and the `t` observations of a scheme can be
+  replaced by a function of another seed and of other observations, with the same law under every
+  member of the null, for a null of σ-finite measures.
 * `ProbabilityTheory.IsGuessingScheme.comp_seed`: a seed can be replaced by a seed of which it is a
   function.
+* `ProbabilityTheory.IsGuessingScheme.comp_observations`: a scheme that looks at `t` observations
+  can look at any `t` distinct observations among `t'`, for a null of probability measures.
 * `ProbabilityTheory.IsGuessingScheme.exists_unitInterval`: a seed uniform on `[0, 1]` is enough.
 * `ProbabilityTheory.IsGuessingScheme.prod_blocks`: a bet on `m` observations can be replaced by the
   product of the same bet on `M` blocks of `m` observations.
@@ -244,24 +253,54 @@ theorem exists_eq_ofReal_exp [IsFiniteMeasure Q] (hE : IsGuessingScheme π Q S�
   rw [eintegral_congr hlog, eintegral_eq_integral hint] at this
   exact_mod_cast this
 
-/-- **A seed that is a function of another seed.** If the seed `s` of a guessing scheme has the law
-of `φ s'`, for a seed `s'` of law `π'`, then reading `φ s'` gives a guessing scheme with the seed
-`s'` and the same parameters. Here `π'` is s-finite and the measures in `S₁` are σ-finite. -/
-theorem comp_seed {𝓢' : Type*} {m𝓢' : MeasurableSpace 𝓢'} {π' : Measure 𝓢'} [SFinite π']
-    (hS₁ : ∀ P ∈ S₁, SigmaFinite P) (hE : IsGuessingScheme π Q S₁ t m c r E) {φ : 𝓢' → 𝓢}
-    (hφ : MeasurePreserving φ π' π) :
-    IsGuessingScheme π' Q S₁ t m c r fun h ↦ E (Prod.map φ id h) where
+/-- **A guess from other data.** If, for every `P ∈ S₁`, a measurable function `φ` maps a seed of
+law `π'` and `t'` observations of law `P` to a pair with the law of the seed and of the `t`
+observations of a guessing scheme, then choosing the bets of the scheme from the values of `φ` gives
+a guessing scheme that looks at `t'` observations, with the same `m`, `c` and `r`. Here the measures
+in `S₁` are σ-finite. -/
+theorem comp {𝓢' : Type*} {m𝓢' : MeasurableSpace 𝓢'} {π' : Measure 𝓢'} {t' : ℕ}
+    (hS₁ : ∀ P ∈ S₁, SigmaFinite P) (hE : IsGuessingScheme π Q S₁ t m c r E)
+    {φ : 𝓢' × (Fin t' → 𝓧) → 𝓢 × (Fin t → 𝓧)} (hφ : Measurable φ)
+    (hφP : ∀ P ∈ S₁, (π'.prod (Measure.pi fun _ : Fin t' ↦ P)).map φ =
+      π.prod (Measure.pi fun _ : Fin t ↦ P)) :
+    IsGuessingScheme π' Q S₁ t' m c r fun h ↦ E (φ h) where
   length_ne_zero := hE.length_ne_zero
   confidence_ne_zero := hE.confidence_ne_zero
-  measurable := hE.measurable.comp ((hφ.measurable.prodMap measurable_id).prodMap measurable_id)
+  measurable := hE.measurable.comp (hφ.prodMap measurable_id)
   exists_bounds := by
     obtain ⟨δ, B, hδ, hB, hbd⟩ := hE.exists_bounds
     exact ⟨δ, B, hδ, hB, fun h ↦ hbd _⟩
   rate_le h := hE.rate_le _
   confidence_le P hP := by
     have := hS₁ P hP
-    exact (hE.confidence_le P hP).trans_eq ((hφ.prod (.id _)).measure_preimage
-      (hE.measurableSet_valid P).nullMeasurableSet).symm
+    have hφ' : MeasurePreserving φ (π'.prod (Measure.pi fun _ ↦ P))
+        (π.prod (Measure.pi fun _ ↦ P)) := ⟨hφ, hφP P hP⟩
+    exact (hE.confidence_le P hP).trans_eq
+      (hφ'.measure_preimage (hE.measurableSet_valid P).nullMeasurableSet).symm
+
+/-- **A seed that is a function of another seed.** If the seed `s` of a guessing scheme has the law
+of `φ s'`, for a seed `s'` of law `π'`, then reading `φ s'` gives a guessing scheme with the seed
+`s'` and the same parameters. Here `π'` is s-finite and the measures in `S₁` are σ-finite. -/
+theorem comp_seed {𝓢' : Type*} {m𝓢' : MeasurableSpace 𝓢'} {π' : Measure 𝓢'} [SFinite π']
+    (hS₁ : ∀ P ∈ S₁, SigmaFinite P) (hE : IsGuessingScheme π Q S₁ t m c r E) {φ : 𝓢' → 𝓢}
+    (hφ : MeasurePreserving φ π' π) :
+    IsGuessingScheme π' Q S₁ t m c r fun h ↦ E (Prod.map φ id h) :=
+  hE.comp hS₁ (hφ.measurable.prodMap measurable_id) fun P hP ↦
+    have := hS₁ P hP
+    (hφ.prod (.id _)).map_eq
+
+/-- **More observations than needed.** A guessing scheme that looks at `t` observations gives one
+that looks at `t'` observations and reads `t` of them, at the distinct places `f i`, with the same
+`m`, `c` and `r`. Here the measures in `S₁` are probability measures. -/
+theorem comp_observations (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (hE : IsGuessingScheme π Q S₁ t m c r E) {t' : ℕ} {f : Fin t → Fin t'}
+    (hf : Function.Injective f) :
+    IsGuessingScheme π Q S₁ t' m c r fun h ↦ E (h.1, fun i ↦ h.2 (f i)) :=
+  hE.comp (φ := Prod.map id fun x i ↦ x (f i)) (fun P hP ↦ have := hS₁ P hP; inferInstance)
+    (by fun_prop) fun P hP ↦ by
+      have := hS₁ P hP
+      rw [← Measure.map_prod_map _ _ measurable_id (by fun_prop), Measure.map_id,
+        Measure.pi_map_comp_of_injective (fun _ ↦ P) hf]
 
 /-- **One uniform seed is enough.** For a guessing scheme with a seed of law `π`, a probability
 measure on any measurable space, there is a guessing scheme with a seed uniform on `[0, 1]` and the
@@ -346,18 +385,15 @@ theorem prod_blocks [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, SigmaFinit
     · simpa using Finset.prod_le_pow_card Finset.univ _ _ fun l _ ↦
         (hbd h ((MeasurableEquiv.piFinProdFin 𝓧 M m).symm x l)).2
   rate_le h := by
-    have hlog := (hE.measurable_bet h).ennreal_log
     have hbot : ∫ᵉ x, ENNReal.log (E h x) ∂(Measure.pi fun _ : Fin m ↦ Q) ≠ ⊥ :=
       ne_bot_of_le_ne_bot (EReal.coe_ne_bot _) (hE.rate_le h)
     have h_prod : Measurable fun y : Fin M → Fin m → 𝓧 ↦ ENNReal.log (∏ l, E h (y l)) :=
       (Finset.measurable_fun_prod _ fun l _ ↦
         (hE.measurable_bet h).comp (measurable_pi_apply l)).ennreal_log
     rw [(measurePreserving_piFinProdFin Q M m).symm.hasLaw.eintegral_comp h_prod.aemeasurable]
-    simp_rw [ENNReal.log_prod]
-    rw [eintegral_pi_finsetSum _ (fun _ ↦ hlog.aemeasurable) fun _ ↦ hbot]
-    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, EReal.nsmul_eq_mul]
-    rw [show (((M * m : ℕ) * r : ℝ) : EReal) = (M : EReal) * ((m * r : ℝ) : EReal) by
-      rw [Nat.cast_mul, mul_assoc, EReal.coe_mul, EReal.coe_natCast]]
+    rw [eintegral_pi_const_log_prod _ _ (hE.measurable_bet h).aemeasurable hbot, Fintype.card_fin,
+      show (((M * m : ℕ) * r : ℝ) : EReal) = (M : EReal) * ((m * r : ℝ) : EReal) by
+        rw [Nat.cast_mul, mul_assoc, EReal.coe_mul, EReal.coe_natCast]]
     gcongr
     exact hE.rate_le h
   confidence_le P hP := by

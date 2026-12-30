@@ -419,7 +419,7 @@ theorem exists_integral_pullCount_le_mul_log_and_integral_sub_pullCount_le_of_iI
       integral_sub_pullCount_le_add_tsum IT.measurable_action hsum (fun t ↦ by positivity)
         (fun t ht ↦ ?_) n⟩
     have h := measure_action_preimage_compl_coverTest_le (x₀ := x₀) (b := b) hVm hL0
-      (hvP k (ν a) ⟨ν, hν, rfl⟩ inferInstance) (ht₀ t ht)
+      (hvP k (ν a) ⟨ν, hν, rfl⟩ prob_le_one) (ht₀ t ht)
       (hD := fun t s ↦ measurableSet_piLT_forcedTest g (measurableSet_piLT_coverTest hVm s) t)
     rw [hgL, ← ENNReal.ofReal_inv_of_pos (exp_pos _), ← log_rpow (by positivity),
       exp_log (by positivity)] at h

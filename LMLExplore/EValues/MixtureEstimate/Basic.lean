@@ -9,6 +9,7 @@ public import LMLExplore.MeasureTheory.Group.Measure
 public import LMLExplore.Probability.Moments.Empirical
 public import Mathlib.Analysis.Convex.Function
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.ProdOneAdd
 import LMLExplore.MeasureTheory.Function.LocallyIntegrable
 import Mathlib.Analysis.Convex.Mul
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
@@ -48,6 +49,8 @@ carried by `[-1, 1]`.
   mean is at most `1`, as soon as its factors are nonnegative.
 * `ProbabilityTheory.exp_le_constBetWealth`: for `|l| ≤ 1 / 2`, the wealth of the bet `l` is at
   least `exp (n * (l * δ - l ^ 2))`, where `δ` is the empirical mean minus `θ`.
+* `ProbabilityTheory.constBetWealth_le_exp`: for `|l| ≤ 1`, the wealth of the bet `l` is at most
+  `exp (n * (l * δ - l ^ 2 * (v + δ ^ 2) / 4))`, where `v` is the empirical variance.
 * `ProbabilityTheory.convexOn_constBetWealth`, `ProbabilityTheory.convexOn_mixtureBetWealth`: the
   wealth of a bet in `[-1, 1]`, and the wealth of the mixture, are convex functions of the mean on
   `[0, 1]`.
@@ -167,6 +170,22 @@ lemma exp_le_constBetWealth (hx : ∀ i < n, x i ∈ Icc 0 1) (hθ : θ ∈ Icc 
     exact mul_le_of_le_one_right (abs_nonneg l) h1
   rw [← Real.le_log_iff_exp_le (by linarith [(abs_le.1 h2).1]), ← sq_abs l]
   exact Real.sub_sq_le_log_one_add_of_abs_le h2 hl
+
+/-- **An upper bound of the wealth** [EVR26, Note 65, (3.3)]: for a bet `l ∈ [-1, 1]`, and for
+observations and a mean `θ` in `[0, 1]`, the wealth is at most
+`exp (n * (l * δ - l ^ 2 * (v + δ ^ 2) / 4))`, where `δ` is the empirical mean minus `θ` and `v` is
+the empirical variance. -/
+lemma constBetWealth_le_exp (hx : ∀ i < n, x i ∈ Icc 0 1) (hθ : θ ∈ Icc 0 1)
+    (hl : l ∈ Icc (-1) 1) :
+    constBetWealth x n l θ ≤ Real.exp (n * (l * (empiricalMean x n - θ) -
+      l ^ 2 * (empiricalCentralMoment x 2 n + (empiricalMean x n - θ) ^ 2) / 4)) := by
+  rw [constBetWealth_def]
+  refine (Real.prod_one_add_le_exp_sum_sub_sum_sq_div zero_le_one fun i hi ↦ ?_).trans_eq ?_
+  · have h := one_add_mul_sub_mem_Icc (hx i (Finset.mem_range.1 hi)) hθ hl
+    exact ⟨by linarith [h.1], by linarith [h.2]⟩
+  · simp only [mul_pow, ← Finset.mul_sum, sum_sub_eq_mul_empiricalMean_sub,
+      sum_sub_sq_eq_mul_empiricalCentralMoment_add]
+    ring_nf
 
 /-- **A smaller bet loses less**: for `s ∈ [0, 1]` and a bet `l` with nonnegative factors, the
 wealth of the bet `s * l` is at least the smaller of `1` and the wealth of the bet `l`. -/

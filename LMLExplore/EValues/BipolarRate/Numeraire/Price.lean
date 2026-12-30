@@ -47,6 +47,8 @@ likelihood ratio at the time `n` is then between `a n - log k` and `a n`.
 
 ## Main statements
 
+* `ProbabilityTheory.seqNumeraire_one_ae_eq`: `E* 1` is almost surely the numeraire of `S` against
+  `Q`, read at the first observation.
 * `ProbabilityTheory.eintegral_log_seqNumeraire`: the expected logarithm of `E* n` is
   `maxLogGrowth Q S n`.
 * `ProbabilityTheory.IsEVar.lintegral_div_seqNumeraire_le_one`: the numeraire property of `E* n`
@@ -126,6 +128,16 @@ of `S`. -/
 lemma isEVar_seqNumeraire (Q : Measure 𝓧) (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :
     IsEVar (seqNumeraire Q S n) (iidNull S) :=
   (isEVar_numeraire_sampleNull Q hS n).comp_initSeg
+
+/-- The numeraire `E* 1` of the first observation is almost surely the numeraire of `S` against `Q`,
+read at the first observation, for a null of measures of mass at most one. -/
+lemma seqNumeraire_one_ae_eq [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) :
+    seqNumeraire Q S 1 =ᵐ[Measure.infinitePi fun _ : ℕ ↦ Q] fun ω ↦ numeraire Q S (ω 0) := by
+  have h := isNumeraire_pi_numeraire (P := fun _ : Fin 1 ↦ Q) fun _ ↦ hS
+  rw [← piNull_def, ← sampleNull_one_eq_piNull] at h
+  filter_upwards [(measurePreserving_initSeg (fun _ ↦ Q) 1).quasiMeasurePreserving.ae
+    (h.ae_eq_numeraire (measure_univ_le_one_of_mem_sampleNull hS 1))] with ω hω
+  simpa [seqNumeraire_apply] using hω.symm
 
 /-- The numeraires of the first observations are almost surely positive. -/
 lemma ae_seqNumeraire_ne_zero [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :

@@ -33,6 +33,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
   has a nonpositive upper exponential growth.
 * `ExpGrowth.expGrowthSup_div_le_of_eventually_mul_le`: if `u n` is eventually at least a positive
   constant times `v n`, the upper exponential growth of `f n / u n` is at most that of `f n / v n`.
+* `ExpGrowth.iSup_expGrowthInf_le_expGrowthInf_tsum_mul`: the lower exponential growth of a mixture
+  `∑' i, w i * u i n` with nonzero weights is at least those of its terms.
 * `ExpGrowth.tendsto_log_div_iff`: `log (u n) / n` tends to `a` if and only if both families of
   exponential bounds hold.
 * `ExpGrowth.eventually_lt_of_expGrowthSup_lt_expGrowthInf`: if `expGrowthSup u < expGrowthInf v`,
@@ -129,6 +131,15 @@ lemma expGrowthSup_div_le_of_eventually_mul_le {w : ℝ≥0∞} (hw : w ≠ 0)
     exact le_trans (by gcongr; exact min_le_left _ _) hn
   _ = (min w 1)⁻¹ * (f n / v n) := by
     rw [div_eq_mul_inv, ENNReal.mul_inv (.inl h0) (.inl htop), mul_left_comm, div_eq_mul_inv]
+
+/-- **A mixture grows at least at the rate of each of its terms.** For weights `w i ≠ 0`, the lower
+exponential growth of `∑' i, w i * u i n` is at least the supremum of those of the sequences
+`u i`. -/
+lemma iSup_expGrowthInf_le_expGrowthInf_tsum_mul {ι : Type*} {w : ι → ℝ≥0∞} (hw : ∀ i, w i ≠ 0)
+    (u : ι → ℕ → ℝ≥0∞) :
+    ⨆ i, expGrowthInf (u i) ≤ expGrowthInf fun n ↦ ∑' i, w i * u i n :=
+  iSup_le fun i ↦ expGrowthInf_of_eventually_ge (hw i) (.of_forall fun n ↦
+    le_tsum (fun i ↦ w i * u i n) i)
 
 /-- **The limit of an exponential rate and exponential bounds.** For every `a`, finite or infinite,
 `log (u n) / n` tends to `a` if and only if `exp (n r) ≤ u n` eventually for every real `r < a`, and

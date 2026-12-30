@@ -7,7 +7,9 @@ module
 
 public import LMLExplore.InformationTheory.ShannonEntropy.Conditional
 public import LMLExplore.Probability.MarkovChain.MarkovOrder
+public import LMLExplore.Probability.Process.WordProb
 public import Mathlib.Probability.Kernel.Invariance
+public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.InformationTheory.ShannonEntropy.MarkovCrossEntropy
 import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
@@ -36,9 +38,12 @@ The word of the first `n` letters of a sequence `ω` is `initSeg n ω`.
 ## Main statements
 
 The alphabet is countable with measurable singletons, except in the last item, and the measure `Q`
-is a probability measure, except where a finite measure is mentioned. In the four items after the
-first one, `Q` is stationary: `MeasurePreserving (shift A) Q Q`.
+is a probability measure, except where a finite measure or any measure is mentioned. In the four
+items after the second one, `Q` is stationary: `MeasurePreserving (shift A) Q Q`.
 
+* `InformationTheory.coe_crossEntropy_map_initSeg`: the cross-entropy of the law of the first `n`
+  letters under any measure `Q` with respect to their law under a probability measure `P` is the
+  opposite of the mean under `Q` of `log P(X_0, …, X_{n-1})`.
 * `InformationTheory.shannonEntropy_map_initSeg_eq_sum`: the chain rule, `H(X_0, …, X_{n-1})` is the
   sum over `i < n` of the `H(X_i | X_0, …, X_{i-1})`.
 * `InformationTheory.antitoneOn_shannonEntropy_map_initSeg_div`,
@@ -121,6 +126,18 @@ lemma shannonEntropy_map_initSeg_one (Q : Measure (ℕ → A)) :
   rw [← (MeasurableEquiv.funUnique (Fin 1) A).measurableEmbedding.shannonEntropy_map,
     Measure.map_map (MeasurableEquiv.measurable _) (measurable_initSeg 1)]
   exact congrArg (fun f ↦ shannonEntropy (Q.map f)) (funext MeasurableEquiv.funUnique_initSeg)
+
+/-- The cross-entropy of the law of the first `n` letters under a measure `Q` with respect to their
+law under a probability measure `P`, or under the zero measure, is the opposite of the mean under
+`Q` of the logarithms of the probabilities of the words under `P`, on a countable alphabet with
+measurable singletons. -/
+lemma coe_crossEntropy_map_initSeg [Countable A] [MeasurableSingletonClass A]
+    (Q P : Measure (ℕ → A)) [IsZeroOrProbabilityMeasure P] (n : ℕ) :
+    (crossEntropy (Q.map (initSeg n)) (P.map (initSeg n)) : EReal) =
+      -∫ᵉ ω, ENNReal.log (wordProb P n ω) ∂Q := by
+  rw [eintegral_eq_neg_lintegral_of_nonpos fun ω ↦ by simpa using wordProb_le_one P n ω, neg_neg,
+    crossEntropy_def, lintegral_map .of_discrete (measurable_initSeg n)]
+  simp only [wordProb_eq_map, ENNReal.log_inv]
 
 /-- **The conditional entropy of a letter given the past decreases** for a finite measure on the
 sequences that is stationary, that is, preserved by the shift: `H(X_n | X_0, …, X_{n-1})` is

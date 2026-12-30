@@ -31,6 +31,8 @@ import Statlib.ForMathlib.EReal
   logarithm of `y` in `ℝ`.
 * `ENNReal.log_prod`: the logarithm of a finite product is the sum of the logarithms, with no
   hypothesis on the factors.
+* `ENNReal.log_add_log_le_log_tsum_mul`: the logarithm of a mixture `∑' j, w j * x j` is at least
+  `log (w i) + log (x i)` for every `i`.
 * `ENNReal.log_le_log_add_of_div_le`: if `x / y ≤ exp c`, then `log x ≤ log y + c`.
 * `ENNReal.log_eq_toENNReal_log_div_add`: `log x = (log (x / y))⁺ + log y` for `x ≥ y` with
   `y ≠ 0`, and `ENNReal.toENNReal_log_div_le_add`: the triangle inequality
@@ -138,6 +140,13 @@ lemma log_prod {ι : Type*} (s : Finset ι) (f : ι → ℝ≥0∞) :
   induction s using Finset.induction_on with
   | empty => simp
   | insert i s hi ih => rw [Finset.prod_insert hi, Finset.sum_insert hi, log_mul_add, ih]
+
+/-- **A mixture loses at most the logarithm of a weight.** The logarithm of `∑' j, w j * x j` is at
+least `log (w i) + log (x i)`, for every `i`. -/
+lemma log_add_log_le_log_tsum_mul {ι : Type*} (w x : ι → ℝ≥0∞) (i : ι) :
+    log (w i) + log (x i) ≤ log (∑' j, w j * x j) := by
+  rw [← log_mul_add]
+  exact log_monotone (le_tsum (fun j ↦ w j * x j) i)
 
 /-- If `x / y ≤ exp c`, then `log x ≤ log y + c`. -/
 lemma log_le_log_add_of_div_le {x y : ℝ≥0∞} {c : ℝ}
