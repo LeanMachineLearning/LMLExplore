@@ -54,6 +54,9 @@ admissible model with a single correct answer at which the sequence determines `
 * `LMLExplore.Identification.IdentTask.isExpert_toReal_log`: the logarithm of an e-variable of one
   table against the alternatives to `j`, bounded below by a positive constant and above by a
   finite one, is an expert of the answer `j`.
+* `LMLExplore.Identification.IdentTask.IsExpert.sub_const`,
+  `LMLExplore.Identification.IdentTask.IsExpert.expertValue_sub_const`: subtracting a constant
+  `s ≥ 0` from the function of an expert gives an expert, of value lower by `s / |S|`.
 * `LMLExplore.Identification.IdentTask.determinesDesignRate_iff_forall_lt`: a sequence of experts
   determines `D*` at `θ` for `i` exactly when every real below `D*(θ, ¬i)` is below the value at
   `θ` of one of its experts of the answer `i`.
@@ -126,6 +129,12 @@ theorem sum_mul_expertValue {S : α → ℕ} (hS : S ≠ 0) (g : ((Σ a, Fin (S 
     (∑ a, S a : ℕ) * task.expertValue S g θ = ∫ y, g y ∂designLaw (fun a ↦ task.ν θ a) S := by
   have hN : 0 < ∑ a, S a := Fintype.sum_pos (pos_iff_ne_zero.2 hS)
   rw [expertValue_def, mul_div_cancel₀ _ (by positivity)]
+
+/-- The value of the opposite of a function is the opposite of its value. -/
+@[simp]
+theorem expertValue_neg (S : α → ℕ) (g : ((Σ a, Fin (S a)) → 𝓨) → ℝ) (θ : Θ) :
+    task.expertValue S (-g) θ = -task.expertValue S g θ := by
+  simp only [expertValue_def, Pi.neg_apply, integral_neg, neg_div]
 
 /-- The sequence of experts `(j e, S e, g e)`, `e : ℕ`, *determines `D*` at the model `θ` for the
 answer `i`*: the values at `θ` of its experts of the answer `i` have supremum the rate of the
@@ -211,6 +220,27 @@ theorem isExpert_zero (task : IdentTask α Θ ℐ 𝓨) (j : ℐ) (hS : S ≠ 0)
   measurable := measurable_const
   bounded := ⟨0, fun _ ↦ by simp⟩
   lintegral_exp_le_one θ _ := by simp
+
+/-- Subtracting a constant `s ≥ 0` from the function of an expert gives an expert. -/
+theorem IsExpert.sub_const (hg : task.IsExpert j S g) {s : ℝ} (hs : 0 ≤ s) :
+    task.IsExpert j S fun y ↦ g y - s where
+  shape_ne_zero := hg.shape_ne_zero
+  measurable := hg.measurable.sub_const s
+  bounded := by
+    obtain ⟨C, hC⟩ := hg.bounded
+    exact ⟨C + |s|, fun y ↦ (abs_sub (g y) s).trans (by gcongr; exact hC y)⟩
+  lintegral_exp_le_one θ hθ := by
+    refine (lintegral_mono fun y ↦ ?_).trans (hg.lintegral_exp_le_one θ hθ)
+    gcongr
+    exact sub_le_self _ hs
+
+/-- Subtracting a constant `s` from the function of an expert of shape `S` subtracts `s / ∑ a, S a`
+from its value. -/
+theorem IsExpert.expertValue_sub_const (hg : task.IsExpert j S g) (s : ℝ) (θ : Θ) :
+    task.expertValue S (fun y ↦ g y - s) θ = task.expertValue S g θ - s / (∑ a, S a : ℕ) := by
+  rw [expertValue_def, expertValue_def, integral_sub (hg.integrable θ) (integrable_const s),
+    sub_div]
+  simp
 
 /-- **The logarithm of a bounded e-variable is an expert.** Let `X` be an e-variable of the tables
 of a design `S ≠ 0` for the laws of the tables at the alternatives to the answer `j`, with

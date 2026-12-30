@@ -60,6 +60,8 @@ decision of the round. The algorithm that learns the design is the case of the s
 * `DesignLearning.eventually_sel_of_isGoodRound`: in a large good round, the expert with the largest
   estimate has the answer `i` and a value close to the largest one, if the experts of the other
   answers have nonpositive values.
+* `DesignLearning.IsGoodRound.sel_eq`: in a good round, an admitted expert whose value exceeds those
+  of the other admitted experts by more than twice the tolerance has the largest estimate.
 * `Learning.IsAlgEnvSeq.measure_lt_abs_estimate_sub_le`: Hoeffding's inequality for the records.
 * `Learning.IsAlgEnvSeq.measure_dec_eq_and_exploitSum_lt_le`: the maximal inequality for the
   exploitation.
@@ -68,6 +70,9 @@ decision of the round. The algorithm that learns the design is the case of the s
   round, and of a bad round in a finite set of rounds.
 * `Learning.IsAlgEnvSeq.ae_forall_eventually_isGoodRound`: almost surely, for every `η > 0`, all
   large enough rounds are good.
+* `Learning.IsAlgEnvSeq.ae_eventually_forall_ge_isGoodRound`: almost surely, for every large enough
+  `k`, all the rounds from `T k` on are good for the tolerance `η k`, if the bounds on the
+  probabilities of the bad rounds are summable over `k` and these rounds.
 
 ## Implementation notes
 
@@ -78,7 +83,8 @@ LMLExplore: the deviations come from the i.i.d. law of consecutive blocks
 inequalities for independent variables. The case of any decision rule is adapted from
 `EValuesResearch/ForLMLExplore/Identification/ExpertBetting/GoodRounds.lean` and
 `EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Expectation.lean` in the same project at
-commit `6db2ef6`.
+commit `6db2ef6`, and `DesignLearning.IsGoodRound.sel_eq` from
+`EValuesResearch/Results/SeveralAnswers/SwitchingExperts.lean` at the same commit.
 
 ## References
 
@@ -163,6 +169,18 @@ lemma IsGoodRound.expertValue_sub_le_of_estimate_le [MeasurableSpace α]
   have h1 := abs_le.1 (h.abs_estimate_sub_le e he)
   have h2 := abs_le.1 (h.abs_estimate_sub_le e' he')
   linarith
+
+/-- In a good round for the tolerance `η`, an admitted expert whose value exceeds those of the other
+admitted experts by more than `2 η` is the admitted expert with the largest estimate. -/
+lemma IsGoodRound.sel_eq [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨} {θ : Θ} {η : ℝ} {t e : ℕ}
+    {y : ℕ → 𝓨} (h : IsGoodRound S c g dec task θ η t y) (he : e ∈ admittedSet S c t)
+    (hlt : ∀ e' ∈ admittedSet S c t, e' ≠ e →
+      task.expertValue (S e') (g e') θ + 2 * η < task.expertValue (S e) (g e) θ) :
+    sel S c g t y = e := by
+  by_contra hne
+  have hsel := sel_mem_admittedSet (g := g) ⟨e, he⟩ y
+  linarith [hlt _ hsel hne,
+    h.expertValue_sub_le_of_estimate_le he hsel (estimate_le_estimate_sel he y)]
 
 /-- **The selection of the largest estimate in a good round.** Let the expert `e₀` have a value
 above `2 η`, and let the experts of the answers other than `i` have nonpositive values. In every
@@ -255,6 +273,13 @@ lemma summable_badRoundBound {η : ℝ} (hη : 0 < η) : Summable (badRoundBound
   have h1 := two_pow_le_roundStart_add_one (1 * t + 1)
   have h2 : 2 ≤ 2 ^ (1 * t + 1) := Nat.le_self_pow (by omega) 2
   exact_mod_cast (by omega : 1 ≤ roundStart (1 * t + 1))
+
+/-- For `η > 0`, the sum of the bounds on the probabilities of the bad rounds from round `T` on is
+arbitrarily small for a large enough `T`. -/
+lemma eventually_tsum_badRoundBound_le {η : ℝ} (hη : 0 < η) {ε : ℝ≥0∞} (hε : 0 < ε) :
+    ∀ᶠ T in atTop, ∑' t, ENNReal.ofReal (badRoundBound η (t + T)) ≤ ε :=
+  (ENNReal.tendsto_sum_nat_add _ (summable_badRoundBound hη).tsum_ofReal_ne_top).eventually_le_const
+    hε
 
 /-- For `η > 0` and `d ≠ 0`, the bounds on the probabilities of a bad round between
 `roundOf n / d` and the round `roundOf n` of the time `n` are summable over `n`. -/
@@ -565,5 +590,22 @@ theorem ae_forall_eventually_isGoodRound
   filter_upwards [ae_all_iff.2 hm] with ω hω η hη
   obtain ⟨m, hmη⟩ := exists_nat_one_div_lt hη
   exact (hω m).mono fun t ht ↦ ht.mono hmη.le
+
+/-- **Almost surely, the rounds from some round on are good, for tolerances that decrease with this
+round.** Along a run of the sampling rule of a decision rule against the laws of the arms at `θ`,
+with `|g e| ≤ c e` for every expert, let the tolerances `η k ≥ 0` and the rounds `T k` be such that
+the sums of the bounds `badRoundBound (η k) t` over the rounds `t ≥ T k` are summable over `k`. Then
+almost surely, for every large enough `k`, every round `t ≥ T k` is good for the tolerance `η k`. -/
+theorem ae_eventually_forall_ge_isGoodRound
+    (h : IsAlgEnvSeq O X Y (samplingRule S c dec hdec a₀) (Environment.bandit (task.ν θ)) P)
+    (hg : ∀ e, Measurable (g e)) (hc : ∀ e y, |g e y| ≤ c e) {η : ℕ → ℝ} (hη : ∀ k, 0 ≤ η k)
+    {T : ℕ → ℕ} (hT : ∑' k, ∑' t, ENNReal.ofReal (badRoundBound (η k) (t + T k)) ≠ ∞) :
+    ∀ᵐ ω ∂P, ∀ᶠ k in atTop, ∀ t ≥ T k, IsGoodRound S c g dec task θ (η k) t fun n ↦ Y n ω := by
+  filter_upwards [ae_eventually_notMem (ne_top_of_le_ne_top hT (tsum_le_tsum fun k ↦
+    (measure_iUnion_le _).trans (tsum_le_tsum fun t ↦
+      h.measure_not_isGoodRound_le hg hc (hη k) (t + T k))))] with ω hω
+  filter_upwards [hω] with k hk t ht
+  simp only [Set.mem_iUnion, Set.mem_ofPred_eq, not_exists, not_not] at hk
+  simpa only [Nat.sub_add_cancel ht] using hk (t - T k)
 
 end Learning.IsAlgEnvSeq

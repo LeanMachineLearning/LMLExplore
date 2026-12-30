@@ -37,6 +37,8 @@ of experts by `LMLExplore.Identification.IdentTask.exists_isExpert_range_eq_inse
   sequence of experts determines `D*` at the pairs of a countable set.
 * `LMLExplore.Identification.IdentTask.exists_isExpert_determinesDesignRate`: one sequence of
   experts determines `D*` at one model for one answer.
+* `LMLExplore.Identification.IdentTask.exists_isExpert_expertValue_eq`: every real below
+  `D*(θ, ¬i)` is the value at `θ` of an expert of the answer `i`.
 
 ## Implementation notes
 
@@ -139,5 +141,20 @@ theorem exists_isExpert_determinesDesignRate [Nonempty α] (θ : Θ) (i : ℐ) :
   obtain ⟨j, S, g, hg, h⟩ :=
     task.exists_isExpert_determinesDesignRate_of_countable (Set.countable_singleton (θ, i))
   exact ⟨j, S, g, hg, h _ rfl⟩
+
+/-- **Every value below `D*` is the value of an expert.** For every model `θ`, every answer `i` and
+every real `t` below the rate `D*(θ, ¬i)` of the designs against the alternatives to `i`, some
+expert of the answer `i` has the value `t` at `θ`. -/
+theorem exists_isExpert_expertValue_eq [Nonempty α] {θ : Θ} {i : ℐ} {t : ℝ} (ht : (t : EReal) <
+      designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)) :
+    ∃ (S : α → ℕ) (g : ((Σ a, Fin (S a)) → 𝓨) → ℝ),
+      task.IsExpert i S g ∧ task.expertValue S g θ = t := by
+  obtain ⟨j, S, g, hg, hdet⟩ := task.exists_isExpert_determinesDesignRate θ i
+  obtain ⟨e, rfl, he⟩ := (determinesDesignRate_iff_forall_lt hg).1 hdet t ht
+  -- subtract a constant from an expert of value above `t`
+  have hN : (0 : ℝ) < (∑ a, S e a : ℕ) := by
+    exact_mod_cast Fintype.sum_pos (pos_iff_ne_zero.2 (hg e).shape_ne_zero)
+  refine ⟨S e, _, (hg e).sub_const (mul_nonneg hN.le (sub_nonneg.2 he.le)), ?_⟩
+  rw [(hg e).expertValue_sub_const, mul_div_cancel_left₀ _ hN.ne', sub_sub_cancel]
 
 end LMLExplore.Identification.IdentTask

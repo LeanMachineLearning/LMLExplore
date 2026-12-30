@@ -90,6 +90,9 @@ In the namespace `LMLExplore.Identification`:
   exploration and of the exploitation pull the arms of a block of the shape of their expert.
 * `DesignLearning.dependsOn_arm`, `DesignLearning.dependsOn_logWealth`: for a decision rule, the arm
   pulled at time `n` and the log-wealth after `n` rounds depend on the feedbacks before `n` only.
+* `DesignLearning.logWealth_neg`: the log-wealth for the opposite functions is the opposite.
+* `DesignLearning.logWealth_eq_logWealth_roundStart_of_forall_ne`: the log-wealth of an answer does
+  not change while the selected experts have other answers.
 * `DesignLearning.logWealth_eq_of_mem_block`: inside an exploitation block, the log-wealth is
   that of the start of the block.
 * `Learning.IsAlgEnvSeq.action_ae_all_eq_arm`: along every run of the sampling rule, the action
@@ -98,6 +101,9 @@ In the namespace `LMLExplore.Identification`:
   `stoppingTime_expertBetting_le`, `stoppingTime_expertBetting_le_of_le_logWealth`: the sampling
   rule, the stopping rule and the output of `expertBetting`, and its stopping time. The same
   statements for `designLearning` have its name in place of `expertBetting`.
+* `stoppingTime_expertBetting_le_iff`, `lt_stoppingTime_expertBetting_of_forall_logWealth_lt`:
+  `expertBetting` has stopped by the time `n` if and only if the wealth of the answer of some expert
+  has reached a threshold by then, and not if the log-wealths are below `log (1/δ)` until then.
 
 ## Implementation notes
 
@@ -112,7 +118,11 @@ project `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore. The 
 the algorithm `expertBetting` are adapted from
 `EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Basic.lean` in the same project at
 commit `6db2ef6`, which has the weights `u e = 2⁻¹ ^ (e + 1)`, and the sum over the rounds near that
-of a time from `EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Expectation.lean`.
+of a time from `EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Expectation.lean`. The
+log-wealth of the opposite functions and of an answer that is not used, and the lower bound on the
+stopping time, are adapted from
+`EValuesResearch/ForLMLExplore/Identification/ExpertBetting/UpperGrowth.lean` and
+`EValuesResearch/Results/SeveralAnswers/SwitchingExperts.lean` at the same commit.
 
 A decision rule is a function `dec` with a proposition `IsDecisionRule S c dec`, so that the
 statements on the arms and on the log-wealth that use no property of the rule hold for every `dec`.
@@ -742,6 +752,19 @@ lemma wealth_succ (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
       wealth S c g dec j i n y * ENNReal.ofReal (Real.exp (logWealthInc S c g dec j i n y)) := by
   rw [wealth_def, wealth_def, logWealth_succ, Real.exp_add, ENNReal.ofReal_mul (Real.exp_pos _).le]
 
+/-- The increment of the log-wealth for the opposite functions `-g e` is the opposite of the
+increment. -/
+lemma logWealthInc_neg (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
+    logWealthInc S c (-g) dec j i n y = -logWealthInc S c g dec j i n y := by
+  classical
+  rw [logWealthInc_def, logWealthInc_def]
+  split_ifs <;> simp
+
+/-- The log-wealth for the opposite functions `-g e` is the opposite of the log-wealth. -/
+lemma logWealth_neg (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
+    logWealth S c (-g) dec j i n y = -logWealth S c g dec j i n y := by
+  simp only [logWealth_def, logWealthInc_neg, sum_neg_distrib]
+
 /-- The wealth is finite. -/
 lemma wealth_ne_top (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) : wealth S c g dec j i n y ≠ ⊤ :=
   ENNReal.ofReal_ne_top
@@ -768,6 +791,19 @@ lemma logWealthInc_eq_zero {j : ℕ → ℐ} {i : ℐ} {e n : ℕ} {y : ℕ → 
     logWealthInc S c g dec j i n y = 0 := by
   rw [logWealthInc, incOf, hsel]
   exact ite_eq_right fun hc ↦ h hc.2
+
+/-- **The log-wealth of an answer that is not used does not change**: if the experts selected in the
+rounds from `q` on that start before time `n` have other answers than `i`, the log-wealth of `i`
+after `n` rounds is that of the start of round `q`. -/
+lemma logWealth_eq_logWealth_roundStart_of_forall_ne {j : ℕ → ℐ} {i : ℐ} {q n : ℕ} {y : ℕ → 𝓨}
+    (hn : roundStart q ≤ n) (hj : ∀ t, q ≤ t → roundStart t < n → j (dec t y) ≠ i) :
+    logWealth S c g dec j i n y = logWealth S c g dec j i (roundStart q) y := by
+  induction n, hn using Nat.le_induction with
+  | base => rfl
+  | succ n hn ih =>
+    rw [logWealth_succ, ih fun t hqt ht ↦ hj t hqt (by omega), logWealthInc_eq_zero rfl fun h ↦ ?_,
+      add_zero]
+    exact hj _ (le_roundOf_iff.2 hn) (Nat.lt_succ_of_le (roundStart_roundOf_le n)) h.1
 
 /-- Before the decision time of its round, or in a round with no admitted expert, the log-wealth
 does not change. -/
@@ -1035,6 +1071,36 @@ lemma stoppingTime_expertBetting_le {ω : Ω} {n e : ℕ}
     (expertBetting S c g dec hdec hg a₀ j u δ).stoppingTime O X Y ω ≤ n := by
   refine IdentAlg.stoppingTime_le_of_mem_stopSet ((mem_stopSet_expertBetting ..).2 ⟨e, ?_⟩)
   rwa [dependsOn_wealth hdec j (j e) n fun k hk ↦ feedbackSeq_history_of_lt O X Y hk ω]
+
+/-- `expertBetting` has stopped by the time `n` if and only if, at some time `m ≤ n`, the wealth of
+the answer of some expert has reached the threshold of this expert, on the feedbacks before `m`. -/
+lemma stoppingTime_expertBetting_le_iff {ω : Ω} {n : ℕ} :
+    (expertBetting S c g dec hdec hg a₀ j u δ).stoppingTime O X Y ω ≤ n ↔
+      ∃ m ≤ n, ∃ e, (ENNReal.ofReal δ * u e)⁻¹ ≤ wealth S c g dec j (j e) m fun k ↦ Y k ω := by
+  refine ⟨fun h ↦ ?_, fun ⟨m, hm, e, he⟩ ↦
+    (stoppingTime_expertBetting_le hdec hg a₀ he).trans (by exact_mod_cast hm)⟩
+  obtain ⟨m, hm⟩ := ENat.ne_top_iff_exists.1 (ne_top_of_le_ne_top (ENat.natCast_ne_top n) h)
+  obtain ⟨hstop, -⟩ := IdentAlg.stoppingTime_eq_coe_iff.1 hm.symm
+  obtain ⟨e, he⟩ := (mem_stopSet_expertBetting ..).1 hstop
+  refine ⟨m, (Nat.cast_le (α := ℕ∞)).1 (hm.trans_le h), e, ?_⟩
+  rwa [dependsOn_wealth hdec j (j e) m fun k hk ↦ feedbackSeq_history_of_lt O X Y hk ω] at he
+
+/-- With weights `u e ≤ 1`, `expertBetting` has not stopped by the time `n` if the log-wealths of
+all the answers are below `log (1 / δ)` up to the time `n`, for a level `δ > 0`. -/
+lemma lt_stoppingTime_expertBetting_of_forall_logWealth_lt (hδ : 0 < δ) (hu : ∀ e, u e ≤ 1)
+    {ω : Ω} {n : ℕ}
+    (h : ∀ m ≤ n, ∀ e, logWealth S c g dec j (j e) m (fun k ↦ Y k ω) < Real.log (1 / δ)) :
+    n < (expertBetting S c g dec hdec hg a₀ j u δ).stoppingTime O X Y ω := by
+  rw [← not_le, stoppingTime_expertBetting_le_iff]
+  rintro ⟨m, hm, e, he⟩
+  refine he.not_gt ?_
+  calc wealth S c g dec j (j e) m fun k ↦ Y k ω
+  _ < ENNReal.ofReal (1 / δ) := by
+    rw [wealth_def, ENNReal.ofReal_lt_ofReal_iff (by positivity),
+      ← Real.lt_log_iff_exp_lt (by positivity)]
+    exact h m hm e
+  _ = (ENNReal.ofReal δ)⁻¹ := by rw [one_div, ENNReal.ofReal_inv_of_pos hδ]
+  _ ≤ (ENNReal.ofReal δ * u e)⁻¹ := ENNReal.inv_le_inv.2 (mul_le_of_le_one_right' (hu e))
 
 /-- At level `δ > 0`, `expertBetting` has stopped by every time `n` at which the log-wealth of the
 answer of some expert `e` of weight `u e ≠ 0` is at least `log (1 / δ) + log (1 / u e)`. -/
