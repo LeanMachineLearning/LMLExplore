@@ -9,7 +9,7 @@ public import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
 import LMLExplore.MeasureTheory.OuterMeasure.Basic
 
 /-!
-# Measurability of semicontinuous and monotone functions on a set, and masses of intervals
+# Measurability of semicontinuous, monotone and rank functions, and masses of intervals
 
 A function `f` that is upper semicontinuous on a set `s` is measurable along every measurable map
 `g` with values in `s`: `f ∘ g` is measurable. This extends `UpperSemicontinuous.measurable` from
@@ -18,6 +18,9 @@ the whole space to a set, through the restriction of `f` to `s`.
 A function that is monotone, or antitone, on a measurable set, and equal to a measurable function
 outside of this set, is measurable. This extends `Monotone.measurable` and `Antitone.measurable`
 from the whole space to a set.
+
+A function of finitely many random variables with values in a partial order that only depends on
+the order of their values, such as a function of their ranks, is measurable.
 
 The lower tail `x ↦ μ (Iic x)` of a measure on a linear order with an order-closed topology whose
 open sets are measurable is monotone, hence measurable. If the topology is also second countable,
@@ -30,6 +33,9 @@ then the points `x > a` with `μ (a, x] = 0` form a null set.
 * `MonotoneOn.measurable_of_eqOn_compl`, `AntitoneOn.measurable_of_eqOn_compl`: a function that is
   monotone, or antitone, on a measurable set `s`, and equal to a measurable function on `sᶜ`, is
   measurable.
+* `MeasureTheory.measurable_of_forall_le_iff`: a function that only depends on the comparisons
+  `X i ω ≤ X k ω` between finitely many measurable functions `X i`, with values in a partial order
+  with a second-countable order-closed topology whose open sets are measurable, is measurable.
 * `MeasureTheory.measurable_measure_Iic`: `x ↦ μ (Iic x)` is measurable, for every measure `μ` on a
   linear order with an order-closed topology whose open sets are measurable.
 * `MeasureTheory.ae_restrict_Ioi_measure_Ioc_ne_zero`: `μ (a, x] ≠ 0` for `μ`-almost every `x > a`,
@@ -40,7 +46,8 @@ then the points `x > a` with `μ (a, x] = 0` form a null set.
 
 The measurability of functions that are monotone on a set is adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Constructions/BorelSpace/Order.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, and that of functions of the comparisons from
+`EValuesResearch/Results/DistributionBands/Chaining.lean` there, at the same commit.
 -/
 
 public section
@@ -78,6 +85,25 @@ theorem AntitoneOn.measurable_of_eqOn_compl (hf : AntitoneOn f s) (hs : Measurab
   MonotoneOn.measurable_of_eqOn_compl (δ := δᵒᵈ) hf.dual_right hs hg hfg
 
 end MonotoneOn
+
+/-- **A function that only depends on the order of finitely many random variables is measurable.**
+Let `X i` be finitely many measurable functions with values in a partial order. If `f ω = f ω'` as
+soon as all the comparisons `X i ω ≤ X k ω` and `X i ω' ≤ X k ω'` have the same answers, then `f` is
+measurable. This applies to the functions of the ranks. -/
+theorem MeasureTheory.measurable_of_forall_le_iff {ι Ω β : Type*} [Finite ι]
+    {mΩ : MeasurableSpace Ω} [PartialOrder β] [TopologicalSpace β] [OrderClosedTopology β]
+    [SecondCountableTopology β] [MeasurableSpace β] [OpensMeasurableSpace β] {X : ι → Ω → β}
+    (hX : ∀ i, Measurable (X i)) {f : Ω → γ}
+    (hf : ∀ ω ω', (∀ i k, X i ω ≤ X k ω ↔ X i ω' ≤ X k ω') → f ω = f ω') : Measurable f := by
+  rcases isEmpty_or_nonempty Ω with h | ⟨⟨ω₀⟩⟩
+  · exact Subsingleton.measurable
+  -- `f` is a function of the answers to the comparisons, which have finitely many values
+  have hle : Measurable fun ω i k ↦ X i ω ≤ X k ω :=
+    .of_eval fun i ↦ .of_eval fun k ↦ measurableSet_setOfPred.1 (measurableSet_le (hX i) (hX k))
+  have hfac : f.FactorsThrough fun ω i k ↦ X i ω ≤ X k ω := fun ω ω' h ↦
+    hf ω ω' fun i k ↦ iff_of_eq (congrFun₂ h i k)
+  rw [← hfac.extend_comp fun _ ↦ f ω₀]
+  exact (measurable_of_countable _).comp hle
 
 namespace MeasureTheory
 
