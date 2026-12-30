@@ -19,8 +19,8 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
 * `MeasureTheory.appendSeq x y`: the sequence that starts with a tuple `x : Fin k → 𝓧` and
   continues with a sequence `y`; `MeasureTheory.initSeg_appendSeq` recovers `x`,
   `MeasureTheory.appendSeq_add` reads `y` from index `k` on, `MeasureTheory.appendSeq_cons` splits
-  off the first term of `x`, and `MeasureTheory.appendSeq_initSeg` rebuilds a sequence from its
-  first `k` terms and the rest.
+  off the first term of `x`, `MeasureTheory.appendSeq_append` splits a concatenation of tuples, and
+  `MeasureTheory.appendSeq_initSeg` rebuilds a sequence from its first `k` terms and the rest.
 * `MeasureTheory.padSeq x₀ y`: the sequence that extends a tuple `y : Fin n → 𝓧` by a constant
   `x₀`, that is `appendSeq y` of the constant sequence `x₀`; `MeasureTheory.initSeg_padSeq`
   recovers `y`.
@@ -339,6 +339,22 @@ lemma appendSeq_cons {k : ℕ} (a : 𝓧) (x : Fin k → 𝓧) (y : ℕ → 𝓧
     · rw [appendSeq_of_lt _ _ (Nat.succ_lt_succ hi), appendSeq_of_lt _ _ hi,
         ← Fin.succ_mk _ _ hi, Fin.cons_succ]
     · rw [appendSeq_of_le _ _ (Nat.succ_le_succ hi), appendSeq_of_le _ _ hi, Nat.succ_sub_succ]
+
+/-- A sequence that starts with the concatenation of the tuples `x` and `y` is the sequence that
+starts with `x` and continues with the sequence that starts with `y`. -/
+lemma appendSeq_append {k l : ℕ} (x : Fin k → 𝓧) (y : Fin l → 𝓧) (z : ℕ → 𝓧) :
+    appendSeq (Fin.append x y) z = appendSeq x (appendSeq y z) := by
+  ext i
+  rcases lt_or_ge i k with hi | hi
+  · rw [appendSeq_of_lt _ _ (Nat.lt_add_right l hi), appendSeq_of_lt _ _ hi]
+    exact Fin.append_left x y ⟨i, hi⟩
+  obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le hi
+  rw [appendSeq_add]
+  rcases lt_or_ge i l with hl | hl
+  · rw [appendSeq_of_lt _ _ (Nat.add_lt_add_left hl k), appendSeq_of_lt _ _ hl]
+    exact Fin.append_right x y ⟨i, hl⟩
+  · rw [appendSeq_of_le _ _ (Nat.add_le_add_left hl k), appendSeq_of_le _ _ hl,
+      Nat.add_sub_add_left]
 
 /-- The first `k` terms of `appendSeq x y` are `x`. -/
 @[simp]

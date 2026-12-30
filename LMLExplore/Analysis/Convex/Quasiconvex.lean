@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.Convex.Quasiconvex
 public import Mathlib.Topology.Order.Basic
+import LMLExplore.Topology.Order.Basic
 import Mathlib.Analysis.Convex.Basic
 
 /-!
@@ -25,6 +26,8 @@ converge to `x₀`. No uniform convergence is needed. The convergence is along a
 
 * `QuasiconcaveOn.monotoneOn_or_exists_antitoneOn`: a quasiconcave function on a convex set `s` is
   monotone on `s`, or antitone on `s ∩ Ici b` for some `b ∈ s`.
+* `QuasiconvexOn.notMem_uIcc_of_apply_lt`: a point at which a quasiconvex function is larger than
+  at `a` and at `b` is not between `a` and `b`.
 * `LMLExplore.tendsto_nhds_of_quasiconvexOn_of_apply_le`: let `F i` be quasiconvex functions on `s`
   that converge pointwise on `s` to `f`, with `f x₀ < f x` for all `x ≠ x₀` in `s`. If the points
   `t i ∈ s` satisfy `F i (t i) ≤ u i`, where `u i` tends to `f x₀`, then `t i` tends to `x₀`.
@@ -68,6 +71,14 @@ theorem QuasiconcaveOn.monotoneOn_or_exists_antitoneOn (hf : QuasiconcaveOn 𝕜
   · rw [min_eq_right h] at hc'
     exact absurd hc'.2 (not_le.2 hcd')
 
+/-- If a quasiconvex function on a set `s` of a linearly ordered field is larger at `c` than at two
+points `a` and `b` of `s`, then `c` is not between `a` and `b`. In particular, a minimizer on `s`
+is on the same side of `c` as each point of `s` with a smaller value. -/
+theorem QuasiconvexOn.notMem_uIcc_of_apply_lt {a b c : 𝕜} (hf : QuasiconvexOn 𝕜 s f) (ha : a ∈ s)
+    (hb : b ∈ s) (hac : f a < f c) (hbc : f b < f c) : c ∉ uIcc a b := fun hc ↦
+  ((hf (max (f a) (f b))).ordConnected.uIcc_subset ⟨ha, le_max_left _ _⟩ ⟨hb, le_max_right _ _⟩
+    hc).2.not_gt (max_lt hac hbc)
+
 /-! ### Convergence of the minimizers -/
 
 namespace LMLExplore
@@ -84,22 +95,15 @@ theorem tendsto_nhds_of_quasiconvexOn_of_apply_le {u : ι → β}
     (hF : ∀ᶠ i in l, QuasiconvexOn 𝕜 s (F i)) (hlim : ∀ x ∈ s, Tendsto (F · x) l (𝓝 (f x)))
     (hx₀ : x₀ ∈ s) (hf : ∀ x ∈ s, x ≠ x₀ → f x₀ < f x) (ht : ∀ᶠ i in l, t i ∈ s)
     (htu : ∀ᶠ i in l, F i (t i) ≤ u i) (hu : Tendsto u l (𝓝 (f x₀))) : Tendsto t l (𝓝 x₀) := by
-  -- a point `c ≠ x₀` is eventually not between `x₀` and `t i`
-  have key (c : 𝕜) (hc : c ≠ x₀) : ∀ᶠ i in l, c ∉ uIcc x₀ (t i) := by
-    by_cases hcs : c ∈ s
-    · -- otherwise `F i c ≤ max (F i x₀) (u i)`, where both terms tend to `f x₀ < f c`
-      have hlt := hf c hcs hc
-      filter_upwards [hF, ht, htu, (hlim x₀ hx₀).eventually_lt (hlim c hcs) hlt,
-        hu.eventually_lt (hlim c hcs) hlt] with i hi hti htui h₀ h₁ hci
-      have hconv := (hi (max (F i x₀) (u i))).ordConnected
-      exact (hconv.uIcc_subset ⟨hx₀, le_max_left _ _⟩ ⟨hti, htui.trans (le_max_right _ _)⟩
-        hci).2.not_gt (max_lt h₀ h₁)
-    · filter_upwards [hF, ht] with i hi hti hci
-      exact hcs (hi.convex.ordConnected.uIcc_subset hx₀ hti hci)
-  refine tendsto_order.2 ⟨fun a ha ↦ (key a ha.ne).mono fun i hi ↦ ?_,
-    fun b hb ↦ (key b hb.ne').mono fun i hi ↦ ?_⟩
-  · exact not_le.1 fun h ↦ hi (mem_uIcc_of_ge h ha.le)
-  · exact not_le.1 fun h ↦ hi (mem_uIcc_of_le hb.le h)
+  refine tendsto_nhds_of_forall_ne_eventually_notMem_uIcc fun c hc ↦ ?_
+  by_cases hcs : c ∈ s
+  · -- `F i x₀` and `u i` tend to `f x₀ < f c`
+    have hlt := hf c hcs hc
+    filter_upwards [hF, ht, htu, (hlim x₀ hx₀).eventually_lt (hlim c hcs) hlt,
+      hu.eventually_lt (hlim c hcs) hlt] with i hi hti htui h₀ h₁
+    exact hi.notMem_uIcc_of_apply_lt hx₀ hti h₀ (htui.trans_lt h₁)
+  · filter_upwards [hF, ht] with i hi hti hci
+    exact hcs (hi.convex.ordConnected.uIcc_subset hx₀ hti hci)
 
 /-- **Convergence of the minimizers of convex functions of one variable.** Let the functions `F i`
 be eventually convex on a set `s` of a linearly ordered field and converge pointwise on `s` to `f`

@@ -466,20 +466,22 @@ lemma DependsOnBelow.comp_shiftArray (hτ : DependsOnBelow τ τ) (hf : DependsO
   simp only [hτ']
   exact hf _ _ h.shiftArray
 
-/-- Whether a random shape determined by the entries below itself takes the value `r`, and then
-the value of a function determined by the entries below it, are determined by the entries below
-`r`. -/
+/-- Whether a random shape `σ` determined by the entries below itself takes a value in a set `C` of
+shapes, and then the value of a function determined by the entries below `σ`, are determined by the
+entries below the shapes of `C`: they are the same at two points that agree below all of these
+shapes. -/
 lemma DependsOnBelow.indicator_eq_of_agreeBelow [Zero β] (hσ : DependsOnBelow σ σ)
-    (hf : DependsOnBelow σ f)
-    {r : ℕ × (α → ℕ)} {ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧)} (h : AgreeBelow r ω ω') :
-    {ω | σ ω = r}.indicator f ω = {ω | σ ω = r}.indicator f ω' := by
-  by_cases hω : σ ω = r
-  · have hω' : σ ω' = r := (hσ ω ω' (hω ▸ h)).trans hω
-    rw [Set.indicator_of_mem (s := {ω | σ ω = r}) hω,
-      Set.indicator_of_mem (s := {ω | σ ω = r}) hω', hf ω ω' (hω ▸ h)]
-  · have hω' : ¬ σ ω' = r := fun hω' ↦ hω ((hσ ω' ω (hω' ▸ h.symm)).trans hω')
-    rw [Set.indicator_of_notMem (s := {ω | σ ω = r}) hω,
-      Set.indicator_of_notMem (s := {ω | σ ω = r}) hω']
+    (hf : DependsOnBelow σ f) {C : Set (ℕ × (α → ℕ))} {ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧)}
+    (h : ∀ r ∈ C, AgreeBelow r ω ω') :
+    {ω | σ ω ∈ C}.indicator f ω = {ω | σ ω ∈ C}.indicator f ω' := by
+  by_cases hω : σ ω ∈ C
+  · have hω' : σ ω' ∈ C := by rwa [hσ.eq_of_agreeBelow (h _ hω)]
+    rw [Set.indicator_of_mem (s := {ω | σ ω ∈ C}) hω,
+      Set.indicator_of_mem (s := {ω | σ ω ∈ C}) hω', hf.eq_of_agreeBelow (h _ hω)]
+  · have hω' : σ ω' ∉ C := fun hω' ↦
+      hω (by rwa [hσ.eq_of_agreeBelow (h _ hω').symm])
+    rw [Set.indicator_of_notMem (s := {ω | σ ω ∈ C}) hω,
+      Set.indicator_of_notMem (s := {ω | σ ω ∈ C}) hω']
 
 end DependsOnBelow
 
@@ -525,7 +527,7 @@ lemma lintegral_mul_comp_shiftArray_of_dependsOnBelow (ρ : Measure 𝓤)
     exact lintegral_congr fun ω ↦ (h_sum' ω).symm
   _ = ∑' r, (∫⁻ ω, {ω | R ω = r}.indicator f ω ∂arrayLaw ρ ν) * ∫⁻ ω, g ω ∂arrayLaw ρ ν :=
     tsum_congr fun r ↦ lintegral_mul_comp_shiftArray ρ ν (hfr r)
-      (fun ω ω' h ↦ hR.indicator_eq_of_agreeBelow hfR h) hg
+      (fun ω ω' h ↦ hR.indicator_eq_of_agreeBelow hfR (C := {r}) (by simpa using h)) hg
   _ = (∫⁻ ω, f ω ∂arrayLaw ρ ν) * ∫⁻ ω, g ω ∂arrayLaw ρ ν := by
     rw [ENNReal.tsum_mul_right, ← lintegral_tsum (f := fun r ω ↦ {ω | R ω = r}.indicator f ω)
       fun r ↦ (hfr r).aemeasurable]

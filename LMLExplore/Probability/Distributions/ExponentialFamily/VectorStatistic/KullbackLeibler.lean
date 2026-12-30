@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Mean
 import LMLExplore.Analysis.Calculus.ContDiff.RCLike
+import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Analytic
+import Mathlib.Analysis.InnerProductSpace.Calculus
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!
@@ -34,6 +36,10 @@ Between two members with natural parameters in this interior, the sum of the rel
 the two orders is `⟪m(η') - m(η), η' - η⟫`, with `m` the mean map. So the relative entropy is at
 most quadratic in `‖η' - η‖` on the compact subsets of the interior.
 
+The relative entropy between two members is the Bregman divergence of the log-partition function,
+which is analytic on the interior, so it is a continuous function of the natural parameter of the
+first one.
+
 ## Main statements
 
 In the namespace `MeasureTheory.Measure`:
@@ -46,8 +52,12 @@ In the namespace `MeasureTheory.Measure`:
   everywhere constant.
 * `toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily`: the symmetrized relative entropy
   between two members, through the mean map.
+* `hasGradientAt_toReal_klDiv_vecNatParam`: in a minimal family, the gradient in the first mean of
+  the relative entropy to a fixed member.
 * `exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq`: the quadratic bound on the relative entropy
   between two members, on a compact set of natural parameters.
+* `continuousOn_klDiv_vecExpFamily_left`: for `η'` in `ρ.vecIntegrableExpSet T`, the map
+  `η ↦ KL(ρ_η, ρ_η')` is continuous on the interior of this set.
 * `exists_forall_norm_sub_le_mul_one_add_klDiv`: the linear growth of `KL(ρ_η₀, ρ_η)`.
 * `exists_forall_mul_klDiv_vecExpFamily_le`: the semicontinuity, uniform in the member.
 
@@ -55,13 +65,17 @@ In the namespace `MeasureTheory.Measure`:
 
 The minimality at a fixed mean generalizes a statement on Gaussian laws adapted from
 `EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/GaussianMoments.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The continuity in the first natural parameter is
+adapted from `EValuesResearch/Results/SecondOrderIdentification/ExpFamilyPlugIn.lean`, in the same
+repository at the same commit.
 
 ## References
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
   by AI agents: Note 71.
+* [GLHBdJ24] P. Grünwald, T. Lardy, Y. Hao, S. K. Bar-Lev and M. de Jong, *Optimal e-values for
+  exponential families: the simple case*, arXiv:2404.19465v2.
 -/
 
 public section
@@ -73,7 +87,7 @@ open scoped ENNReal NNReal RealInnerProductSpace
 namespace MeasureTheory.Measure
 
 variable {𝓧 E : Type*} {m𝓧 : MeasurableSpace 𝓧} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-  {ρ R : Measure 𝓧} {T : 𝓧 → E} {η η' η₀ u : E} {c : ℝ}
+  {ρ R : Measure 𝓧} {T : 𝓧 → E} {η η' η₀ m u : E} {c : ℝ}
 
 /-! ### Directions in which the statistic is constant -/
 
@@ -175,6 +189,47 @@ lemma exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq {K : Set E} (hK : IsComp
     gcongr
     exact hL.norm_sub_le hη' hη
   _ = L * ‖η' - η‖ ^ 2 := by ring
+
+/-! ### Continuity in the first natural parameter -/
+
+/-- **The relative entropy is continuous in its first argument along the family**: in finite
+dimension, for `η'` in `ρ.vecIntegrableExpSet T`, the relative entropy `KL(ρ_η, ρ_η')` between two
+members of the family is a continuous function of `η` in the interior of this set. -/
+theorem continuousOn_klDiv_vecExpFamily_left (hη' : η' ∈ ρ.vecIntegrableExpSet T) :
+    ContinuousOn (fun η ↦ klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η'))
+      (interior (ρ.vecIntegrableExpSet T)) := by
+  refine ContinuousOn.congr (fun η hη ↦ ContinuousAt.continuousWithinAt ?_)
+    fun η hη ↦ klDiv_vecExpFamily hη hη'
+  have hψ := analyticAt_vecLogPartition hη
+  simp only [bregDiv]
+  exact ENNReal.continuous_ofReal.continuousAt.comp
+    ((continuousAt_const.sub hψ.continuousAt).sub
+      (hψ.fderiv.continuousAt.clm_apply (continuousAt_const.sub continuousAt_id)))
+
+/-! ### The relative entropy as a function of the mean -/
+
+/-- **The gradient of the relative entropy in the mean.** In a minimal family with natural
+parameter `m ↦ η(m)`, the relative entropy `KL(ρ_η(m), ρ_η')` has gradient `η(m) - η'` at each mean
+`m` of the family [GLHBdJ24, (3.1)]. -/
+theorem hasGradientAt_toReal_klDiv_vecNatParam (hT : ρ.IsMinimalVecExpFamily T)
+    (hm : m ∈ ρ.vecExpFamilyMeans T) (hη' : η' ∈ ρ.vecIntegrableExpSet T) :
+    HasGradientAt (fun x ↦
+        (klDiv (ρ.vecExpFamily T (ρ.vecNatParam T x)) (ρ.vecExpFamily T η')).toReal)
+      (ρ.vecNatParam T m - η') m := by
+  have h_nat := hasFDerivAt_vecNatParam hT hm
+  have h_psi := (hasGradientAt_vecLogPartition
+    (vecNatParam_mem_interior_vecIntegrableExpSet hm)).hasFDerivAt.comp m h_nat
+  rw [vecMeanMap_vecNatParam hm] at h_psi
+  have h := (h_psi.const_sub (ρ.vecLogPartition T η')).sub
+    (HasFDerivAt.inner ℝ (hasFDerivAt_id m) (h_nat.const_sub η'))
+  rw [hasGradientAt_iff_hasFDerivAt]
+  refine (h.congr_of_eventuallyEq ?_).congr_fderiv ?_
+  · filter_upwards [(isOpen_vecExpFamilyMeans hT).mem_nhds hm] with x hx
+    rw [toReal_klDiv_vecExpFamily (vecNatParam_mem_interior_vecIntegrableExpSet hx) hη',
+      ← vecMeanMap_def, vecMeanMap_vecNatParam hx]
+    simp
+  · ext v
+    simp [real_inner_comm v, inner_sub_right]
 
 /-! ### The minimality at a fixed mean -/
 

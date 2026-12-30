@@ -53,10 +53,14 @@ almost surely positive.
 * `ProbabilityTheory.isNumeraire_iff_withDensity_inv_mem_effectiveSet`: a `Q`-almost surely
   finite e-variable `X` is the numeraire exactly when `Q.withDensity X⁻¹` is in the effective
   null [LRR25, Theorem 4.1].
-* `ProbabilityTheory.IsNumeraire.ripr_eq`, `ProbabilityTheory.absolutelyContinuous_ripr`,
+* `ProbabilityTheory.IsNumeraire.ripr_eq`, `ProbabilityTheory.ripr_absolutelyContinuous`,
+  `ProbabilityTheory.absolutelyContinuous_ripr`,
   `ProbabilityTheory.IsNumeraire.eq_withDensity_inv_of_le`: that measure is then the reverse
   information projection, it is equivalent to `Q`, and it is maximal among the members of the
   effective null absolutely continuous with respect to `Q` [LRR25, Theorem 4.1].
+* `ProbabilityTheory.IsNumeraire.withDensity_ripr`: conversely, for a finite measure `Q` and a null
+  of measures of mass at most one, a `Q`-almost surely finite numeraire is the density of `Q` with
+  respect to the reverse information projection.
 * `ProbabilityTheory.isNumeraire_iff_exists_ae_eq_rnDeriv`: for `Q ≪ S`, the numeraire is the
   only e-variable that is a likelihood ratio `Q.rnDeriv μ` against a member `μ` of the effective
   null equivalent to `Q` [LRR25, Theorem 4.1; RW, Theorem 6.15].
@@ -144,6 +148,9 @@ almost surely positive.
   `Q(X < ∞) • effectiveSet S` (parts of [LRR25, Theorem 3.13, (3.6)]).
 * `ProbabilityTheory.IsNumeraire.ae_eq_of_ae_le`: an e-variable that is almost surely at least a
   numeraire is almost surely equal to it.
+* `ProbabilityTheory.IsNumeraire.ae_eq_of_lintegral_div_le`: an e-variable `Y` that satisfies the
+  defining inequality of a numeraire under a finite measure `Q` against a numeraire `X` alone,
+  `∫⁻ X / Y ∂Q ≤ Q Y.fsupport`, is almost surely equal to `X`.
 * `ProbabilityTheory.IsNumeraire.ae_ne_zero_of_isEVar_const`: a numeraire is almost surely
   positive as soon as some positive constant is an e-variable.
 * `ProbabilityTheory.eintegral_log_le_eintegral_log_numeraire_add`: **the regret of a numeraire
@@ -346,6 +353,22 @@ theorem IsNumeraire.ripr_eq [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
   filter_upwards [(isNumeraire_numeraire Q hS).ae_unique hX] with ω hω
   rw [hω]
 
+/-- The reverse information projection of `Q` is absolutely continuous with respect to `Q`. -/
+theorem ripr_absolutelyContinuous (Q : Measure Ω) (S : Set (Measure Ω)) : ripr Q S ≪ Q := by
+  rw [ripr]
+  exact withDensity_absolutelyContinuous _ _
+
+/-- For a finite measure `Q` and a null of measures of mass at most one, a `Q`-almost surely finite
+numeraire `X` is the density of `Q` with respect to its reverse information projection. -/
+theorem IsNumeraire.withDensity_ripr [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hX : IsNumeraire X S Q) (hX_top : ∀ᵐ ω ∂Q, X ω ≠ ∞) : (ripr Q S).withDensity X = Q := by
+  have hXn : X =ᵐ[Q] numeraire Q S := hX.ae_unique (isNumeraire_numeraire Q hS)
+  have h_top : ∀ᵐ ω ∂Q, numeraire Q S ω ≠ ∞ := by
+    filter_upwards [hXn, hX_top] with ω hω h using hω ▸ h
+  have hXr := (ripr_absolutelyContinuous Q S).ae_le (hXn.trans (rnDeriv_ripr hS h_top).symm)
+  rw [withDensity_congr_ae hXr,
+    Measure.withDensity_rnDeriv_eq _ _ (absolutelyContinuous_ripr_of_ae_ne_top h_top)]
+
 /-- If `Q` is absolutely continuous with respect to `S`, then `Q` is absolutely continuous with
 respect to its reverse information projection on `S`, so that the two are equivalent [LRR25,
 Theorem 4.1]. -/
@@ -415,7 +438,7 @@ theorem isNumeraire_iff_exists_ae_eq_rnDeriv [IsProbabilityMeasure Q]
     IsNumeraire X S Q ↔
       ∃ μ ∈ effectiveSet S, Q ≪ μ ∧ μ ≪ Q ∧ X =ᵐ[Q] Q.rnDeriv μ := by
   refine ⟨fun hXn ↦ ⟨ripr Q S, ripr_mem_effectiveSet Q hS, absolutelyContinuous_ripr hS hQS,
-    withDensity_absolutelyContinuous _ _, ?_⟩,
+    ripr_absolutelyContinuous Q S, ?_⟩,
     fun ⟨μ, hμ, hQμ, _, hXμ⟩ ↦ isNumeraire_of_ae_eq_rnDeriv hS hX hμ hQμ hXμ⟩
   exact (hXn.ae_unique (isNumeraire_numeraire Q hS)).trans
     (rnDeriv_ripr hS (hQS.ae_ne_top (isEVar_numeraire Q hS))).symm
@@ -819,10 +842,7 @@ reverse information projection `ripr Q S`, which is in the effective null of `S`
 (`ripr_mem_effectiveSet`). -/
 theorem IsNumeraire.lintegral_ripr_eq_one [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
     (hX : IsNumeraire X S Q) (hX_top : ∀ᵐ ω ∂Q, X ω ≠ ∞) : ∫⁻ ω, X ω ∂ripr Q S = 1 := by
-  have hX_meas : AEMeasurable X Q := hX.measurable.aemeasurable
-  rw [hX.ripr_eq hS, lintegral_withDensity_inv_eq_lintegral_div hX_meas hX_meas,
-    lintegral_div_self_eq_measure_fsupport hX_meas,
-    measure_fsupport_eq_measure_univ hX_top (hX.ae_ne_zero hS), measure_univ]
+  rw [← withDensity_apply_univ, hX.withDensity_ripr hS hX_top, measure_univ]
 
 /-- **Which e-variables are numeraires against an alternative under which they are finite**
 [EVR26, Note 42, Theorem 7]. For a null of measures of mass at most one, an e-variable `X` is a
@@ -883,6 +903,26 @@ theorem isNumeraire_withDensity_of_mem_convexHull (hX : IsEVar X S)
   exact isNumeraire_withDensity hX h.1 h.2
 
 /-! ### E-variables above a numeraire -/
+
+/-- **One inequality characterizes the numeraire**: let `X` be a numeraire of `S` under a finite
+measure `Q`. An e-variable `Y` such that `∫⁻ X / Y ∂Q` is at most the mass of the set where `Y` is
+positive and finite is `Q`-almost surely equal to `X`. -/
+theorem IsNumeraire.ae_eq_of_lintegral_div_le [IsFiniteMeasure Q] {Y : Ω → ℝ≥0∞}
+    (hX : IsNumeraire X S Q) (hY : IsEVar Y S) (h : ∫⁻ ω, X ω / Y ω ∂Q ≤ Q Y.fsupport) :
+    Y =ᵐ[Q] X := by
+  -- `X` and `Y` are both numeraires of the class `{X, Y}`
+  have hXm := hX.measurable.aemeasurable (μ := Q)
+  have hYm := hY.measurable.aemeasurable (μ := Q)
+  have hXY : IsLogNumeraireFor X {X, Y} Q :=
+    hX.subset (insert_subset hX.isEVar (singleton_subset_iff.2 hY)) (mem_insert _ _)
+  have hYX : IsLogNumeraireFor Y {X, Y} Q := by
+    refine isLogNumeraireFor_of_lintegral_div_le (mem_insert_of_mem _ (mem_singleton Y)) ?_
+      (measure_ne_top _ _) ?_
+    · rintro _ (rfl | rfl)
+      exacts [hXm, hYm]
+    · rintro _ (rfl | rfl)
+      exacts [h, (lintegral_div_self_eq_measure_fsupport hYm).le]
+  exact hYX.ae_unique hXY strictAntiOn_deriv_logUtility hYm hXm
 
 /-- **An e-variable above a numeraire is equal to it.** Let `X` be a numeraire of `S` against `Q`,
 with `Q {0 < X < ∞} < ∞` (for instance `Q` finite). An e-variable `Y` for `S` that is `Q`-almost

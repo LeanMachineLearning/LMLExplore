@@ -290,7 +290,7 @@ private lemma pi_sum_nonpos_eq_pi_map_toReal {ν : Measure EReal} [IsProbability
   have hmeas : MeasurableSet {y : Fin t → ℝ | ∑ i, y i ≤ 0} :=
     measurableSet_le (by fun_prop) measurable_const
   have hae : ∀ᵐ z ∂(Measure.pi fun _ : Fin t ↦ ν), ∀ i, z i ≠ ⊥ :=
-    ae_all_iff.2 fun i ↦ (measurePreserving_eval (fun _ ↦ ν) i).quasiMeasurePreserving.ae hν
+    Measure.ae_pi_of_forall_ae fun _ ↦ hν
   rw [← Measure.pi_map_pi fun _ ↦ measurable_ereal_toReal.aemeasurable,
     Measure.map_apply hmap hmeas, ← Measure.restrict_pi_pi, Measure.restrict_apply (hmap hmeas)]
   refine measure_congr ?_

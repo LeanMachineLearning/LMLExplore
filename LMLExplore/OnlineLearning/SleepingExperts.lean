@@ -137,6 +137,15 @@ lemma sum_run_sleepingKrichevskyTrofimov (ha : ∀ i, 0 ≤ a t i) (ha₀ : a t 
   rw [sleepingKrichevskyTrofimov_def, run_sleeping]
   exact sum_sleepingPlay ha ha₀ _
 
+/-- For nonnegative activity weights, not all zero, the plays of the learner sum to `1` over the
+experts that it plays. -/
+lemma sum_support_run_sleepingKrichevskyTrofimov (ha : ∀ i, 0 ≤ a t i) (ha₀ : a t ≠ 0) :
+    ∑ i ∈ ((sleepingKrichevskyTrofimov R ε).run a y t).support,
+      (sleepingKrichevskyTrofimov R ε).run a y t i = 1 := by
+  rw [← sum_run_sleepingKrichevskyTrofimov R ε y ha ha₀]
+  exact sum_subset (support_run_sleepingKrichevskyTrofimov_subset R ε y a t)
+    fun i _ hi ↦ Finsupp.notMem_support_iff.1 hi
+
 end Run
 
 variable {R : ℝ} {ε : ι → ℝ} {a : ℕ → ι →₀ ℝ} {y : ℕ → ι → ℝ} {n : ℕ}

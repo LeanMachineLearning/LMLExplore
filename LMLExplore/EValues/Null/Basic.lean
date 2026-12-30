@@ -66,8 +66,9 @@ unless every factor is a probability measure.
 * `ProbabilityTheory.IsEVar.pi`, `ProbabilityTheory.IsExactEVar.pi`: for nulls of σ-finite
   measures, the product `x ↦ ∏ i, E i (x i)` of (exact) e-variables for the `S i` is an (exact)
   e-variable for `piNull S`.
-* `ProbabilityTheory.sampleNull_subset_piNull`: an i.i.d. sample is a family of independent
-  observations.
+* `ProbabilityTheory.sampleNull_subset_piNull`, `ProbabilityTheory.sampleNull_one_eq_piNull`: an
+  i.i.d. sample is a family of independent observations, and for one observation there are no
+  others.
 * `ProbabilityTheory.IsEVar.prod_sampleNull`: the product of `n` copies of an e-variable for a null
   `S₁` of σ-finite measures is an e-variable for `sampleNull S₁ n`.
 * `ProbabilityTheory.mapNull_arrowProdEquivProdArrow_sampleNull`: for nulls of σ-finite measures,
@@ -473,6 +474,15 @@ theorem sampleNull_subset_piNull (S₁ : Set (Measure 𝓧)) (n : ℕ) :
   rintro _ ⟨P, hP, rfl⟩
   exact pi_mem_piNull fun _ ↦ hP
 
+/-- A sample of one observation is a family of one independent observation. -/
+theorem sampleNull_one_eq_piNull (S₁ : Set (Measure 𝓧)) :
+    sampleNull S₁ 1 = piNull fun _ : Fin 1 ↦ S₁ := by
+  refine (sampleNull_subset_piNull S₁ 1).antisymm fun μ hμ ↦ ?_
+  obtain ⟨P, hP, rfl⟩ := mem_piNull.1 hμ
+  have hP0 : P = fun _ ↦ P 0 := funext fun i ↦ congrArg P (Subsingleton.elim i 0)
+  rw [hP0]
+  exact pi_mem_sampleNull (hP 0)
+
 /-- The samples of a null of probability measures have probability laws. -/
 theorem isProbabilityMeasure_of_mem_sampleNull (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (n : ℕ) :
     ∀ μ ∈ sampleNull S₁ n, IsProbabilityMeasure μ := fun μ hμ ↦
@@ -619,6 +629,11 @@ theorem iidNull_subset_indepNull (S₁ : Set (Measure 𝓧)) : iidNull S₁ ⊆ 
 theorem measure_univ_le_one_of_mem_iidNull (S₁ : Set (Measure 𝓧)) :
     ∀ μ ∈ iidNull S₁, μ univ ≤ 1 :=
   fun μ hμ ↦ measure_univ_le_one_of_mem_indepNull S₁ μ (iidNull_subset_indepNull S₁ hμ)
+
+/-- Every member of the i.i.d. null of any null is a finite measure. -/
+theorem isFiniteMeasure_of_mem_iidNull (S₁ : Set (Measure 𝓧)) :
+    ∀ μ ∈ iidNull S₁, IsFiniteMeasure μ :=
+  fun μ hμ ↦ ⟨(measure_univ_le_one_of_mem_iidNull S₁ μ hμ).trans_lt ENNReal.one_lt_top⟩
 
 /-- The e-variables for the i.i.d. null are the measurable functions with expectation at most `1`
 under the i.i.d. law of every probability measure of `S₁`: the i.i.d. law of any other measure is

@@ -56,10 +56,17 @@ order in question. This covers the bounded random variables, which are in all th
 * `ProbabilityTheory.empiricalCentralMoment_succ_le_mul`: for an even `k` and terms at most `b` with
   empirical mean `m`, the empirical central moment of order `k + 1` is at most `b - m` times the one
   of order `k`.
+* `ProbabilityTheory.empiricalCentralMoment_succ_le_self`: for an even `k` and terms in `[0, 1]`,
+  the empirical central moment of order `k + 1` is at most the one of order `k`.
 * `ProbabilityTheory.empiricalCentralMoment_two_le_sub_mul_sub`: for `n ≠ 0` terms in `[a, b]` with
   empirical mean `m`, the empirical variance is at most `(b - m) (m - a)`.
 * `ProbabilityTheory.empiricalCentralMoment_two_le_sq`: the empirical variance of terms in `[a, b]`
   is at most `((b - a) / 2) ^ 2`.
+* `ProbabilityTheory.empiricalCentralMoment_three_le_one_sub`: the third empirical central moment of
+  terms in `[0, 1]` is at most `1 - m`, where `m` is the empirical mean.
+* `ProbabilityTheory.eventually_mem_Ioo_of_tendsto_sub_empiricalMean`: if the empirical variances of
+  a sequence in `[a, b]` tend to a positive limit, then the numbers whose difference with the
+  empirical mean tends to `0` are eventually in `(a, b)`.
 * `ProbabilityTheory.tendsto_empiricalCentralMoment`: if the empirical means of the powers of a
   sequence converge to the moments of a law, up to the order `k`, then the empirical central moment
   of order `k` converges to that of this law.
@@ -87,6 +94,9 @@ The definitions and the strong laws are adapted from
 at commit `6db2ef6`, where the random variables are bounded. The sum of the cubes and the bound on
 the central moments of odd order are adapted from
 `EValuesResearch/Results/MixtureMeanEstimator/CubicBias.lean` in the same repository, at the same
+commit.
+`ProbabilityTheory.eventually_mem_Ioo_of_tendsto_sub_empiricalMean` is adapted from
+`EValuesResearch/Results/MixtureMeanEstimator/LocalLimit.lean` in the same repository, at the same
 commit.
 -/
 
@@ -149,6 +159,13 @@ lemma empiricalMean_comp_eq_integral {α : Type*} {mα : MeasurableSpace α}
 lemma measurable_empiricalMean (n : ℕ) : Measurable fun x : ℕ → ℝ ↦ empiricalMean x n := by
   simp_rw [empiricalMean_def]
   fun_prop
+
+/-- The empirical mean of the first `n` random variables of an a.e. measurable sequence is a.e.
+measurable. -/
+lemma aemeasurable_empiricalMean {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+    {X : ℕ → Ω → ℝ} (hX : ∀ i, AEMeasurable (X i) P) (n : ℕ) :
+    AEMeasurable (fun ω ↦ empiricalMean (X · ω) n) P :=
+  (measurable_empiricalMean n).comp_aemeasurable (.of_eval hX)
 
 /-- The empirical mean of the first `n` terms is monotone in these terms. -/
 @[gcongr]
@@ -295,6 +312,16 @@ lemma empiricalCentralMoment_succ_le_mul (hk : Even k) (hx : ∀ i < n, x i ≤ 
   rw [pow_succ']
   exact mul_le_mul_of_nonneg_right (sub_le_sub_right (hx i (mem_range.1 hi)) _) (hk.pow_nonneg _)
 
+/-- For an even `k` and terms in `[0, 1]`, the empirical central moment of order `k + 1` is at most
+the one of order `k`. -/
+lemma empiricalCentralMoment_succ_le_self (hk : Even k) (hx : ∀ i < n, x i ∈ Set.Icc 0 1) :
+    empiricalCentralMoment x (k + 1) n ≤ empiricalCentralMoment x k n := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  · exact (empiricalCentralMoment_succ_le_mul hk fun i hi ↦ (hx i hi).2).trans
+      (mul_le_of_le_one_left (empiricalCentralMoment_nonneg hk x n)
+        (by linarith [(empiricalMean_mem_Icc hn hx).1]))
+
 /-- For `n ≠ 0` terms in `[a, b]` with empirical mean `m`, the empirical variance is at most
 `(b - m) (m - a)`: the **inequality of Bhatia and Davis** for the empirical measure. -/
 lemma empiricalCentralMoment_two_le_sub_mul_sub (hn : n ≠ 0) (hx : ∀ i < n, x i ∈ Set.Icc a b) :
@@ -314,6 +341,38 @@ lemma empiricalCentralMoment_two_le_sq (hx : ∀ i < n, x i ∈ Set.Icc a b) :
   · simpa using sq_nonneg ((b - a) / 2)
   · linarith [empiricalCentralMoment_two_le_sub_mul_sub hn hx,
       sq_nonneg (empiricalMean x n - (a + b) / 2)]
+
+/-- The third empirical central moment of terms in `[0, 1]` is at most `1` minus their empirical
+mean. -/
+lemma empiricalCentralMoment_three_le_one_sub (hx : ∀ i < n, x i ∈ Set.Icc 0 1) :
+    empiricalCentralMoment x 3 n ≤ 1 - empiricalMean x n := by
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  · exact (empiricalCentralMoment_succ_le_mul even_two fun i hi ↦ (hx i hi).2).trans <|
+      mul_le_of_le_one_right (sub_nonneg.2 (empiricalMean_mem_Icc hn hx).2)
+        ((empiricalCentralMoment_two_le_sq hx).trans (by norm_num))
+
+/-- If the empirical variance of a sequence in `[a, b]` tends to `V > 0`, then every sequence `t`
+whose difference with the empirical mean tends to `0` is eventually in `(a, b)`. -/
+lemma eventually_mem_Ioo_of_tendsto_sub_empiricalMean {V : ℝ} {t : ℕ → ℝ}
+    (hx : ∀ i, x i ∈ Set.Icc a b) (hV : 0 < V)
+    (hxV : Tendsto (empiricalCentralMoment x 2) atTop (𝓝 V))
+    (ht : Tendsto (fun n ↦ t n - empiricalMean x n) atTop (𝓝 0)) :
+    ∀ᶠ n in atTop, t n ∈ Set.Ioo a b := by
+  have hd : Tendsto (fun n ↦ (b - a) * |t n - empiricalMean x n|) atTop (𝓝 0) := by
+    simpa using ht.abs.const_mul (b - a)
+  filter_upwards [hd.eventually_lt hxV hV, eventually_ne_atTop 0] with n hdn hn
+  have hv := empiricalCentralMoment_two_le_sub_mul_sub hn fun i _ ↦ hx i
+  obtain ⟨h1, h2⟩ := empiricalMean_mem_Icc hn fun i _ ↦ hx i
+  have hab : 0 ≤ b - a := by linarith
+  have h3 := mul_le_mul_of_nonneg_left (neg_abs_le (t n - empiricalMean x n)) hab
+  have h4 := mul_le_mul_of_nonneg_left (le_abs_self (t n - empiricalMean x n)) hab
+  -- `(b - a) (t n - a)` and `(b - a) (b - t n)` are positive
+  constructor
+  · refine sub_pos.1 (pos_of_mul_pos_right (a := b - a) ?_ hab)
+    nlinarith [mul_nonneg (sub_nonneg.2 h1) (sub_nonneg.2 h1)]
+  · refine sub_pos.1 (pos_of_mul_pos_right (a := b - a) ?_ hab)
+    nlinarith [mul_nonneg (sub_nonneg.2 h2) (sub_nonneg.2 h2)]
 
 /-! ### Strong laws -/
 

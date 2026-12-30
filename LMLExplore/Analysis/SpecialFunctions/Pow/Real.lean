@@ -6,14 +6,16 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.Data.Nat.Log
+import Mathlib.Algebra.Field.GeomSum
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 
 /-!
 # Real powers
 
 Complements to `Mathlib/Analysis/SpecialFunctions/Pow/Real.lean`: the largest of two powers with
-exponents at the same distance from `ρ`, and the monotonicity in `n` of `(1 + q / n) ^ n`, which is
-at most its limit `exp q`.
+exponents at the same distance from `ρ`, the monotonicity in `n` of `(1 + q / n) ^ n`, which is
+at most its limit `exp q`, and the sum of the powers of the numbers `b ^ k ≤ n`.
 
 ## Main statements
 
@@ -23,6 +25,8 @@ at most its limit `exp q`.
 * `Real.one_add_div_rpow_le_one_add_div_rpow`: `(1 + q / m) ^ m ≤ (1 + q / n) ^ n` for `0 ≤ m ≤ n`
   and `q ≥ -m`.
 * `Real.one_add_div_rpow_le_exp`: `(1 + q / n) ^ n ≤ exp q` for `n ≥ 0` and `q ≥ -n`.
+* `Real.sum_range_natLog_pow_rpow_le`: `∑ (b ^ k) ^ p`, over the `k` with `b ^ k ≤ n`, is at most
+  `((b n) ^ p - 1) / (b ^ p - 1)`, for natural numbers `b > 1` and `n ≠ 0`, and `p > 0`.
 
 ## Implementation notes
 
@@ -75,5 +79,20 @@ theorem one_add_div_rpow_le_exp {q n : ℝ} (hn : 0 ≤ n) (hq : -n ≤ q) :
         refine rpow_le_rpow (by linarith) ?_ hn.le
         linarith [add_one_le_exp (q / n)]
     _ = exp q := by rw [← exp_mul, div_mul_cancel₀ _ hn.ne']
+
+/-- For natural numbers `b > 1` and `n ≠ 0`, and a real exponent `p > 0`, the sum of the powers
+`(b ^ k) ^ p` over the `k ≤ Nat.log b n`, that is, over the `k` with `b ^ k ≤ n`, is at most
+`((b n) ^ p - 1) / (b ^ p - 1)`. -/
+theorem sum_range_natLog_pow_rpow_le {b n : ℕ} (hb : 1 < b) (hn : n ≠ 0) {p : ℝ} (hp : 0 < p) :
+    ∑ k ∈ Finset.range (Nat.log b n + 1), ((b : ℝ) ^ k) ^ p ≤
+      ((b * n : ℝ) ^ p - 1) / ((b : ℝ) ^ p - 1) := by
+  have hbp : 1 < (b : ℝ) ^ p := one_lt_rpow (mod_cast hb) hp
+  have h (k : ℕ) : ((b : ℝ) ^ k) ^ p = ((b : ℝ) ^ p) ^ k :=
+    (rpow_pow_comm b.cast_nonneg p k).symm
+  have hlog : (b : ℝ) ^ Nat.log b n ≤ n := mod_cast Nat.pow_log_le_self b hn
+  simp only [h]
+  rw [geom_sum_eq hbp.ne', ← h, pow_succ']
+  have := sub_pos.2 hbp
+  gcongr
 
 end Real

@@ -5,7 +5,9 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.Dynamics.PrefixProd
 public import LMLExplore.Probability.Process.WordProb
+public import TauCeti.Probability.Kernel.Matrix.Basic
 public import TauCeti.Probability.Process.MarkovChain
 
 import LMLExplore.MeasureTheory.Constructions.Pi
@@ -40,6 +42,8 @@ probability of the word `y`.
   `ℕ → A`.
 * `ProbabilityTheory.hiddenMarkovForward μ T g n y`: the measure `α n` of the forward recursion, for
   the emission densities `g` and the observations `y : Fin (n + 1) → A`.
+* `ProbabilityTheory.hiddenMarkovMatrix t b a`: the matrix with entries `b s a * t s s'` of a letter
+  `a`, for a transition matrix `t` and an emission matrix `b`.
 
 ## Main statements
 
@@ -58,6 +62,8 @@ probability of the word `y`.
 * `ProbabilityTheory.lintegral_hiddenMarkovForward_eq_tsum`,
   `ProbabilityTheory.wordProb_hiddenMarkovLaw_eq_tsum`: on a countable space of states, the forward
   recursion and the probability of a word as sums over the hidden paths.
+* `ProbabilityTheory.wordProb_hiddenMarkovLaw_eq_sum`: on a finite space of states and a countable
+  alphabet, the probability of a word by the product of the matrices of its letters.
 
 ## Implementation notes
 
@@ -82,8 +88,8 @@ assumes a density that is finite everywhere, and `g` may take the value `∞`.
 
 public section
 
-open MeasureTheory Function TauCeti.Probability
-open scoped ENNReal
+open LMLExplore MeasureTheory Function TauCeti.Probability
+open scoped ENNReal NNReal
 
 namespace ProbabilityTheory
 
@@ -165,6 +171,13 @@ lemma lintegral_hiddenMarkovJointLaw_zero [SFinite μ] {f : S × A → ℝ≥0�
     ∫⁻ ω, f (ω 0) ∂hiddenMarkovJointLaw μ T B = ∫⁻ s, ∫⁻ a, f (s, a) ∂B s ∂μ := by
   rw [← lintegral_map hf (measurable_pi_apply 0), hiddenMarkovJointLaw_def,
     markovChainLaw_map_eval_zero, Measure.lintegral_compProd hf]
+
+/-- The law of the observations has the total mass of the initial law, for an s-finite one. -/
+@[simp]
+lemma hiddenMarkovLaw_univ [SFinite μ] : hiddenMarkovLaw μ T B Set.univ = μ Set.univ := by
+  have h := lintegral_hiddenMarkovJointLaw_zero (μ := μ) (T := T) (B := B) (f := 1) measurable_one
+  rw [hiddenMarkovLaw_def, Measure.map_apply (by fun_prop) .univ]
+  simpa using h
 
 /-- Given the hidden states and the observations up to time `n`, the hidden state at time `n + 1`
 is drawn from `T` at the state at time `n`, and then its observation from `B`. -/
@@ -355,14 +368,9 @@ theorem lintegral_hiddenMarkovJointLaw_eq_lintegral_hiddenMarkovForward
     _ = ∫⁻ a, ∫⁻ s, f (fun _ ↦ a) s ∂hiddenMarkovForward μ T g 0 (fun _ ↦ a) ∂ν := by
       simp only [hiddenMarkovForward_zero]
       exact lintegral_lintegral_eq_lintegral_withDensity hg (ae_of_all _ hB) (by fun_prop)
-    _ = ∫⁻ y, ∫⁻ s, f y s ∂hiddenMarkovForward μ T g 0 y ∂Measure.pi fun _ ↦ ν := by
-      rw [← (measurePreserving_funUnique ν (Fin 1)).lintegral_comp_emb
-        (MeasurableEquiv.measurableEmbedding _)]
-      refine lintegral_congr fun y ↦ ?_
-      have hy : (fun _ : Fin 1 ↦ MeasurableEquiv.funUnique (Fin 1) A y) = y := by
-        funext i
-        rw [MeasurableEquiv.funUnique_apply, Subsingleton.elim i default]
-      rw [hy]
+    _ = ∫⁻ y, ∫⁻ s, f y s ∂hiddenMarkovForward μ T g 0 y ∂Measure.pi fun _ ↦ ν :=
+      (lintegral_pi_unique (ι := Fin 1) ν fun y ↦
+        ∫⁻ s, f y s ∂hiddenMarkovForward μ T g 0 y).symm
   | succ n ih =>
     -- a step of the chain of the pairs, the induction hypothesis for the first `n + 1`
     -- observations, the last observation integrated before the last state, and a tuple of
@@ -454,5 +462,87 @@ theorem wordProb_hiddenMarkovLaw_eq_tsum [Countable S] [MeasurableSingletonClass
   simp only [mul_one, initSeg_apply]
 
 end Density
+
+/-! ### The probability of a word as a product of matrices -/
+
+section Matrix
+
+variable [Fintype S]
+
+/-- The matrix of a letter `a` in a hidden Markov model with transition matrix `t` and emission
+matrix `b`: its entry `(s, s')` is `b s a * t s s'`, the probability that the state `s` emits `a`
+and that the next state is `s'`. -/
+def hiddenMarkovMatrix (t : Matrix S S ℝ≥0) (b : Matrix S A ℝ≥0) (a : A) : Matrix S S ℝ≥0 :=
+  .of fun s s' ↦ b s a * t s s'
+
+omit [MeasurableSpace S] [Fintype S] in
+/-- The entries of the matrix of a letter. -/
+@[simp]
+lemma hiddenMarkovMatrix_apply (t : Matrix S S ℝ≥0) (b : Matrix S A ℝ≥0) (a : A) (s s' : S) :
+    hiddenMarkovMatrix t b a s s' = b s a * t s s' := (rfl)
+
+omit [MeasurableSpace S] [Fintype S] in
+/-- The matrices of the letters depend continuously on the transition and emission matrices. -/
+@[fun_prop]
+lemma continuous_hiddenMarkovMatrix :
+    Continuous fun p : Matrix S S ℝ≥0 × Matrix S A ℝ≥0 ↦ hiddenMarkovMatrix p.1 p.2 :=
+  continuous_pi fun a ↦ continuous_matrix fun s s' ↦ by
+    simp only [hiddenMarkovMatrix_apply]
+    fun_prop
+
+variable [DecidableEq S] [MeasurableSingletonClass S] [MeasurableSpace A] {B : Kernel S A}
+  [IsMarkovKernel T] [IsMarkovKernel B]
+
+/-- The forward recursion on a finite space of states, along the first `n + 1` letters of `ω`: the
+mass of the state `s'` is the emission probability of the letter `n` at `s'`, times the mass of `s'`
+under `μ` multiplied on the right by the product of the matrices of the first `n` letters. -/
+lemma hiddenMarkovForward_singleton_eq_mul_sum (n : ℕ) (ω : ℕ → A) (s' : S) :
+    hiddenMarkovForward μ T (fun s a ↦ B s {a}) n (initSeg (n + 1) ω) {s'} =
+      B s' {ω n} * ∑ s, μ {s} *
+        prefixProd (hiddenMarkovMatrix T.toMatrix B.toMatrix) n ω s s' := by
+  induction n generalizing s' with
+  | zero =>
+    simp only [hiddenMarkovForward_zero, withDensity_apply _ (measurableSet_singleton _),
+      lintegral_singleton, initSeg_apply, Fin.val_zero, prefixProd_zero, Matrix.one_apply]
+    simp [apply_ite ((↑) : ℝ≥0 → ℝ≥0∞)]
+  | succ n ih =>
+    rw [hiddenMarkovForward_succ_singleton, tsum_fintype]
+    have h_init : Fin.init (initSeg (n + 2) ω) = initSeg (n + 1) ω := by
+      rw [initSeg_succ, Fin.init_snoc]
+    simp only [h_init, ih, prefixProd_succ, Matrix.mul_apply, hiddenMarkovMatrix_apply,
+      Fin.val_last, initSeg_apply, ENNReal.ofNNReal_finsetSum, ENNReal.coe_mul,
+      Kernel.coe_toMatrix_apply, Finset.mul_sum]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun s _ ↦ Finset.sum_congr rfl fun s₁ _ ↦ ?_
+    ring
+
+/-- **The probability of a word as a product of matrices.** For a finite space of states and a
+countable alphabet, both with measurable singletons, and an s-finite initial law `μ`, the
+probability of the first `n` letters of `ω` is the sum over the initial state `s` of `μ {s}` times
+the sum of the row `s` of the product of the matrices `B s {a} * T s {s'}` of these letters `a`. -/
+theorem wordProb_hiddenMarkovLaw_eq_sum [Countable A] [MeasurableSingletonClass A] [SFinite μ]
+    (n : ℕ) (ω : ℕ → A) :
+    wordProb (hiddenMarkovLaw μ T B) n ω = ∑ s, μ {s} *
+      ((∑ s', prefixProd (hiddenMarkovMatrix T.toMatrix B.toMatrix) n ω s s' : ℝ≥0) : ℝ≥0∞) := by
+  cases n with
+  | zero => simp [Matrix.one_apply]
+  | succ n =>
+    -- the sum of the entries of a row of the product, over the last state: the transitions to it
+    -- have total mass one
+    have h_row (s : S) :
+        ((∑ s', prefixProd (hiddenMarkovMatrix T.toMatrix B.toMatrix) (n + 1) ω s s' : ℝ≥0) :
+          ℝ≥0∞) = ∑ s', prefixProd (hiddenMarkovMatrix T.toMatrix B.toMatrix) n ω s s' *
+            B s' {ω n} := by
+      simp only [prefixProd_succ, Matrix.mul_apply, hiddenMarkovMatrix_apply,
+        ENNReal.ofNNReal_finsetSum, ENNReal.coe_mul, Kernel.coe_toMatrix_apply, ← mul_assoc]
+      rw [Finset.sum_comm]
+      simp [← Finset.mul_sum]
+    rw [wordProb_hiddenMarkovLaw, ← Finset.coe_univ, ← sum_measure_singleton]
+    simp only [hiddenMarkovForward_singleton_eq_mul_sum, h_row, Finset.mul_sum]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun s _ ↦ Finset.sum_congr rfl fun s' _ ↦ ?_
+    ring
+
+end Matrix
 
 end ProbabilityTheory

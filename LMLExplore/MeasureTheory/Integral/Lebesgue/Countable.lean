@@ -13,7 +13,8 @@ public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 In a space with measurable singletons, the lower Lebesgue integral of any function, measurable or
 not, against a measure carried by a finite set `s` is the finite sum `∑ x ∈ s, f x * μ {x}`, and
 each atom contributes at most the whole integral. The integral of a function of a map to a finite
-type is the sum over the values of the value times the mass of its fibre.
+type is the sum over the values of the value times the mass of its fibre, and the integral of any
+function is the sum of its integrals over the fibres of a map with finitely many values.
 
 On a countable space, the integral against `μ` is the sum `∑' x, f x * μ {x}`. On the product of a
 countable space and a finite type, it is an iterated sum, and if the points have finite mass, the
@@ -30,9 +31,12 @@ Moreover, Fatou's lemma holds along every filter for measures whose masses conve
 * `MeasureTheory.lintegral_le_liminf_of_tendsto_measure_singleton`: Fatou's lemma for measures on
   a countable space whose masses converge pointwise, and
   `MeasureTheory.measure_le_liminf_of_tendsto_measure_singleton`, its case of the mass of a set.
+* `MeasureTheory.measure_le_of_tendsto_measure_singleton`: for such measures, a bound `R i s ≤ c`
+  that holds frequently along the filter gives `μ s ≤ c`.
 * `MeasureTheory.lintegral_comp_eq_sum_measure_preimage_singleton`: the integral of `g ∘ φ`, for a
   map `φ` to a finite type, is `∑ i, g i * μ (φ ⁻¹' {i})`.
-
+* `MeasureTheory.sum_setLIntegral_preimage_singleton`: the integrals of `f` over the fibres of `φ`
+  above the points of a finite set `s` sum to the integral of `f` over `φ ⁻¹' s`.
 * `MeasureTheory.lintegral_prod_eq_tsum_sum`: on the product of a countable space and a finite type,
   the integral is `∑' a, ∑ b, f (a, b) * μ {(a, b)}`.
 * `MeasureTheory.lintegral_inv_measure_singleton`: on a countable space whose points have finite
@@ -98,6 +102,13 @@ theorem measure_le_liminf_of_tendsto_measure_singleton [Countable α] {ι : Type
   simpa [lintegral_indicator_one s.to_countable.measurableSet] using
     lintegral_le_liminf_of_tendsto_measure_singleton hR (s.indicator 1)
 
+/-- On a countable space with measurable singletons, if the masses `R i {x}` tend to `μ {x}` along a
+filter for every point `x`, and `R i s ≤ c` frequently along the filter, then `μ s ≤ c`. -/
+theorem measure_le_of_tendsto_measure_singleton [Countable α] {ι : Type*} {l : Filter ι}
+    {R : ι → Measure α} (hR : ∀ x, Tendsto (fun i ↦ R i {x}) l (𝓝 (μ {x}))) {s : Set α} {c : ℝ≥0∞}
+    (hc : ∃ᶠ i in l, R i s ≤ c) : μ s ≤ c :=
+  (measure_le_liminf_of_tendsto_measure_singleton hR s).trans (liminf_le_of_frequently_le' hc)
+
 /-- On a countable space with measurable singletons, if every point has finite mass, the integral
 of the inverse of the masses of the points is the number of points of nonzero mass. -/
 theorem lintegral_inv_measure_singleton [Countable α] (hμ : ∀ x, μ {x} ≠ ∞) :
@@ -128,5 +139,15 @@ lemma lintegral_comp_eq_sum_measure_preimage_singleton {κ : Type*} [Fintype κ]
     ∫⁻ x, g (φ x) ∂μ = ∑ i, g i * μ (φ ⁻¹' {i}) := by
   rw [← lintegral_map' (measurable_of_finite g).aemeasurable hφ, lintegral_fintype]
   simp_rw [Measure.map_apply_of_aemeasurable hφ (measurableSet_singleton _)]
+
+/-- The integrals of `f` over the fibres of `φ` above the points of a finite set `s` sum to the
+integral of `f` over the preimage of `s`. The fibres are measurable, and `f` is any function with
+values in `ℝ≥0∞`. -/
+lemma sum_setLIntegral_preimage_singleton {κ : Type*} {φ : α → κ} (s : Finset κ)
+    (hφ : ∀ i ∈ s, MeasurableSet (φ ⁻¹' {i})) (f : α → ℝ≥0∞) :
+    ∑ i ∈ s, ∫⁻ x in φ ⁻¹' {i}, f x ∂μ = ∫⁻ x in φ ⁻¹' ↑s, f x ∂μ := by
+  rw [← lintegral_biUnion_finset (fun i _ j _ hij ↦
+    (Set.disjoint_singleton.2 hij).preimage φ) hφ, ← Set.biUnion_preimage_singleton]
+  simp only [Finset.mem_coe]
 
 end MeasureTheory

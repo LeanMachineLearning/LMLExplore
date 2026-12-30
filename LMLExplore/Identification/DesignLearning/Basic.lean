@@ -82,6 +82,7 @@ In the namespace `LMLExplore.Identification`:
 
 * `DesignLearning.two_pow_le_roundStart_add_one`, `DesignLearning.roundStart_le`: round `t` starts
   between the times `2 ^ t - 1` and `(t + 1) ^ 5 * 2 ^ t`.
+* `DesignLearning.two_pow_roundOf_le`: `2 ^ roundOf n ≤ n + 1`.
 * `DesignLearning.tsum_sum_Icc_roundOf_le`: a bound on the sum over the times `n` of the sums of a
   sequence over the rounds from `roundOf n / d` to `roundOf n`.
 * `DesignLearning.isDecisionRule_sel`: the selection of the largest estimate is a decision rule.
@@ -235,6 +236,11 @@ lemma le_roundStart (t : ℕ) : t ≤ roundStart t :=
 lemma roundStart_le_decisionTime (t : ℕ) : roundStart t ≤ decisionTime t :=
   le_add_right le_rfl
 
+/-- Round `t + 1` starts at least `2 ^ t` rounds after round `t`. -/
+lemma roundStart_add_two_pow_le (t : ℕ) : roundStart t + 2 ^ t ≤ roundStart (t + 1) := by
+  rw [roundStart_succ_eq_decisionTime_add]
+  exact Nat.add_le_add_right (roundStart_le_decisionTime t) _
+
 /-- The decision of round `t` is before the start of round `t + 1`. -/
 lemma decisionTime_lt_roundStart_succ (t : ℕ) : decisionTime t < roundStart (t + 1) := by
   rw [roundStart_succ_eq_decisionTime_add]
@@ -314,6 +320,10 @@ lemma roundStart_add_one (T : ℕ) : roundStart T + 1 = ∑ t ∈ range T, explL
 lemma two_pow_le_roundStart_add_one (T : ℕ) : 2 ^ T ≤ roundStart T + 1 := by
   rw [roundStart_add_one]
   exact Nat.le_add_left _ _
+
+/-- The round of the time `n` is at most about `log₂ n`. -/
+lemma two_pow_roundOf_le (n : ℕ) : 2 ^ roundOf n ≤ n + 1 :=
+  (two_pow_le_roundStart_add_one _).trans (Nat.add_le_add_right (roundStart_roundOf_le n) 1)
 
 /-- Round `T` starts at time at most `(T + 1) ^ 5 * 2 ^ T`. -/
 lemma roundStart_le (T : ℕ) : roundStart T ≤ (T + 1) ^ 5 * 2 ^ T := by

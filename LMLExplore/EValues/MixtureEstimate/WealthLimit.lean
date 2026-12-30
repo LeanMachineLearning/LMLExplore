@@ -27,7 +27,9 @@ mass on the positive side. If the empirical variances tend to `V > 0`, then the 
 `θ = m n + z √(V / n)`, where `m n` is the empirical mean of the first `n` observations, minus the
 mass `π {0}` and once rescaled, tends to a multiple of
 `Ψ(z) = ∫ exp (-z s - s² / 2) |s| ^ (β - 1) (p 𝟙{s > 0} + (1 - p) 𝟙{s < 0}) ds`
-[EVR26, Note 65, Theorem 3.2]: here `s = √(n V) l` is the rescaled bet.
+[EVR26, Note 65, Theorem 3.2]: here `s = √(n V) l` is the rescaled bet. This limit is
+`ProbabilityTheory.tendsto_mixtureBetWealth_empiricalMean_add_sub_div`, in
+`LMLExplore.EValues.MixtureEstimate.LocalLimit`.
 
 This file studies the function `Ψ`. It is strictly convex, and for `0 < p < 1` it has a unique
 minimizer, whose sign is the sign of `p - 1 / 2`. This minimizer is the limit of the difference

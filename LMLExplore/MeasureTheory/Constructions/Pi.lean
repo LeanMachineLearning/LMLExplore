@@ -184,6 +184,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
   coordinates is at most `Measure.pi fun i ↦ (μ i).map (f i)`;
   `MeasureTheory.Measure.pi_map_piCongrRight`: for measurable equivalences they are equal.
 * `MeasureTheory.Measure.pi_map_eval_prod`: the law of two coordinates.
+* `MeasureTheory.Measure.ae_pi_of_forall_ae`: for σ-finite measures `μ i`, if almost every point for
+  `μ i` satisfies `p i`, for every `i`, then almost every point `x` of the product satisfies
+  `∀ i, p i (x i)`.
 * `MeasureTheory.Measure.ae_injective_pi`: almost every point of a product of σ-finite measures
   that give mass `0` to singletons has distinct coordinates.
 * `MeasureTheory.Measure.pi_sum_smul`: the product of the finite mixtures `∑ k, w i k • μ i k` is
@@ -223,6 +226,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
   most `θ i` have `P i`-measure at most `η i`, then
   `Measure.pi P B ≤ ∑ i, η i + (∏ i, (θ i)⁻¹) * Measure.pi ρ B` for every `B ⊆ univ.pi A`.
 * `MeasureTheory.Measure.measurable_pi_comp`: `x ↦ Measure.pi fun i ↦ G i (x i)` is measurable.
+* `MeasureTheory.Measure.measurable_pi`: `b ↦ Measure.pi fun i ↦ κ i b` is measurable for measurable
+  maps `κ i` to finite measures.
 * `MeasureTheory.Measure.measurable_pi_setOf_forall_le`: the mass of `{y | ∀ i, y i ≤ c i}` under
   `Measure.pi (F x)` is a measurable function of `x`, for measurable maps `x ↦ F x i` to σ-finite
   measures.
@@ -248,6 +253,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
 * `MeasureTheory.Measure.lintegral_lintegral_pi_update_dirac`: **Tonelli's theorem at one factor**:
   integrating over `x` under `ν` the integral of `f` under the product with factor `i` the point
   mass at `x` gives the integral of `f` under the product with factor `i` equal to `ν`.
+* `MeasureTheory.lintegral_pi_unique`: the integral of `f` under the product of one copy of `μ` is
+  `∫⁻ x, f (fun _ ↦ x) ∂μ`, for every function `f`.
 * `MeasureTheory.measurable_pi_comp_of_finite`: `fun e ↦ g fun i ↦ φ i (e i)` is measurable for
   measurable maps `φ i` to finite types.
 * `MeasureTheory.aemeasurable_prod_comp_eval`: `x ↦ ∏ i ∈ s, f i (x i)` is almost everywhere
@@ -511,6 +518,12 @@ lemma pi_map_eval_prod [DecidableEq ι] (μ : ∀ i, Measure (Ω i)) [∀ i, Sig
     ← map_map measurable_fst (MeasurableEquiv.measurable _),
     (measurePreserving_piEquivPiSubtypeProd μ p).map_eq, map_fst_prod]
   rw [Measure.map_smul _ hf.aemeasurable, h_pair, pi_univ, h_prod]
+
+/-- If, for every `i`, almost every point for the σ-finite measure `μ i` satisfies `p i`, then for
+almost every point `x` of the product, every coordinate `x i` satisfies `p i`. -/
+lemma ae_pi_of_forall_ae {μ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (μ i)] {p : ∀ i, Ω i → Prop}
+    (h : ∀ i, ∀ᵐ x ∂μ i, p i x) : ∀ᵐ x ∂Measure.pi μ, ∀ i, p i (x i) :=
+  ae_all_iff.2 fun i ↦ tendsto_eval_ae_ae.eventually (h i)
 
 /-- **Almost every tuple has distinct coordinates** under a product of σ-finite measures that give
 mass `0` to singletons, on a space with measurable diagonal. -/
@@ -993,6 +1006,12 @@ lemma measurable_pi_comp {G : ∀ i, Ω i → Measure (𝓨 i)} [∀ i x, IsFini
     exact h_box s fun i ↦ hs i (Set.mem_univ i)
   · simpa using h_box (fun _ ↦ Set.univ) fun _ ↦ .univ
 
+/-- The product of the finite measures `κ i b` depends measurably on `b` when each `κ i` is
+measurable. -/
+lemma measurable_pi {κ : ∀ i, β → Measure (𝓨 i)} [∀ i b, IsFiniteMeasure (κ i b)]
+    (hκ : ∀ i, Measurable (κ i)) : Measurable fun b ↦ Measure.pi fun i ↦ κ i b :=
+  (measurable_pi_comp (Ω := fun _ ↦ β) hκ).comp (.of_eval fun _ ↦ measurable_id)
+
 /-- If the σ-finite measures `F x i` depend measurably on `x`, then so does the mass that their
 product gives to the set of the points whose coordinates are all at most those of `c`. -/
 lemma measurable_pi_setOf_forall_le [∀ i, Preorder (Ω i)] [∀ i, TopologicalSpace (Ω i)]
@@ -1019,9 +1038,7 @@ lemma aemeasurable_pi {κ : ∀ i, β → Measure (𝓨 i)} (hκ : ∀ i, Measur
     · simpa only [G, h, ite_true] using (⟨h⟩ : IsFiniteMeasure (κ i b))
     · simp only [G, h, ite_false]
       infer_instance
-  refine ⟨fun b ↦ Measure.pi fun i ↦ G i b,
-    (measurable_pi_comp (Ω := fun _ ↦ β) hG).comp (.of_eval fun _ ↦ measurable_id),
-    ?_⟩
+  refine ⟨fun b ↦ Measure.pi fun i ↦ G i b, measurable_pi hG, ?_⟩
   filter_upwards [ae_all_iff.2 hfin] with b hb
   simp only [G, measure_lt_top, ite_true]
 
@@ -1081,9 +1098,7 @@ instance isFiniteMeasure_update (ν : Measure (Ω i)) [IsFiniteMeasure ν] (j : 
 `x` depends measurably on `x`. -/
 lemma measurable_pi_update_dirac :
     Measurable fun x ↦ Measure.pi (Function.update μ i (dirac x)) := by
-  refine (measurable_pi_comp (Ω := fun _ ↦ Ω i)
-    (G := fun j x ↦ Function.update μ i (dirac x) j) fun j ↦ ?_).comp
-      (.of_eval fun _ ↦ measurable_id)
+  refine measurable_pi (κ := fun j x ↦ Function.update μ i (dirac x) j) fun j ↦ ?_
   rcases eq_or_ne j i with rfl | hj
   · simpa using measurable_dirac
   · simp [hj]
@@ -1146,6 +1161,17 @@ lemma pi_setOf_ne_ne_zero_iff {α : Type*} {mα : MeasurableSpace α} [Measurabl
 end MeasureTheory.Measure
 
 namespace MeasureTheory
+
+/-- **One coordinate**: integrating a function of a tuple with one coordinate, under the product of
+one copy of `μ`, is integrating over `x` under `μ` its value at the constant tuple `x`. -/
+lemma lintegral_pi_unique {ι α : Type*} [Fintype ι] [Unique ι] {mα : MeasurableSpace α}
+    (μ : Measure α) (f : (ι → α) → ℝ≥0∞) :
+    ∫⁻ y, f y ∂(Measure.pi fun _ ↦ μ) = ∫⁻ x, f (fun _ ↦ x) ∂μ := by
+  obtain rfl : ‹Fintype ι› = Unique.fintype := Subsingleton.elim _ _
+  rw [← (measurePreserving_funUnique μ ι).lintegral_comp_emb
+    (MeasurableEquiv.measurableEmbedding _)]
+  refine lintegral_congr fun y ↦ congrArg f (funext fun i ↦ ?_)
+  rw [MeasurableEquiv.funUnique_apply, Unique.eq_default i]
 
 /-- A function `g fun i ↦ φ i (e i)` of the images of the coordinates under measurable maps `φ i`
 to finite types is measurable. -/

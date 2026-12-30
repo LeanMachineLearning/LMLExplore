@@ -38,6 +38,8 @@ import TauCeti.MeasureTheory.Measure.Prod
 * `MeasureTheory.Measure.prod_apply_ne_zero_iff`,
   `MeasureTheory.Measure.prod_apply_ne_zero_iff_symm`: a product measure charges a measurable set
   exactly when the set of points whose slice of it is charged is charged.
+* `MeasureTheory.Measure.map_prod_eq_of_ae_map_eq_symm`: for s-finite measures, the law of a
+  function of a pair is determined by its laws when the second coordinate is fixed.
 * `MeasureTheory.Measure.prod_compl_diagonal_eq_lintegral`: on a space with measurable diagonal,
   `μ.prod ν (diagonal α)ᶜ = ∫⁻ x, ν {x}ᶜ ∂μ`, the probability that two independent draws differ.
 * `MeasureTheory.Measure.prod_self_compl_diagonal_ne_zero_iff`: two independent draws from a
@@ -206,6 +208,22 @@ lemma prod_apply_ne_zero_iff_symm {μ : Measure α} {ν : Measure β} [SFinite �
     μ.prod ν s ≠ 0 ↔ ν (Function.support fun y ↦ μ ((fun x ↦ (x, y)) ⁻¹' s)) ≠ 0 := by
   rw [← pos_iff_ne_zero, ← pos_iff_ne_zero, prod_apply_symm hs,
     lintegral_pos_iff_support (measurable_measure_prodMk_right hs)]
+
+/-- Let `f` be a measurable function of a pair of law `μ.prod ν` and `g` one of a pair of law
+`μ'.prod ν`, for s-finite measures. If for `ν`-almost every value of the second coordinate, `f` and
+`g` have the same law as functions of the first coordinate, then they have the same law. -/
+lemma map_prod_eq_of_ae_map_eq_symm {α' γ : Type*} {mα' : MeasurableSpace α'}
+    {mγ : MeasurableSpace γ} {μ : Measure α} {μ' : Measure α'} {ν : Measure β} [SFinite μ]
+    [SFinite μ'] [SFinite ν] {f : α × β → γ} {g : α' × β → γ} (hf : Measurable f)
+    (hg : Measurable g)
+    (h : ∀ᵐ b ∂ν, μ.map (fun a ↦ f (a, b)) = μ'.map fun a ↦ g (a, b)) :
+    (μ.prod ν).map f = (μ'.prod ν).map g := by
+  ext s hs
+  rw [map_apply hf hs, map_apply hg hs, prod_apply_symm (hf hs), prod_apply_symm (hg hs)]
+  refine lintegral_congr_ae ?_
+  filter_upwards [h] with b hb
+  have hbs := congr($hb s)
+  rwa [map_apply (by fun_prop) hs, map_apply (by fun_prop) hs] at hbs
 
 /-- On a space with measurable diagonal, the product measure of the complement of the diagonal is
 `∫⁻ x, ν {x}ᶜ ∂μ`: for probability measures, the probability that independent draws from `μ` and

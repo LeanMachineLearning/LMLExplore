@@ -187,12 +187,7 @@ private lemma mul_abs_le_one_and_mul_le_one_sub (hn : n ≠ 0) (hx : ∀ i < n, 
     (hs : 16 * |l| ^ 3 ≤ s) (hs' : 6 * s ≤ l ^ 2 * empiricalCentralMoment x 3 n) :
     96 * |l| ≤ 1 ∧ 6 * s ≤ 1 - empiricalMean x n := by
   obtain ⟨hm0, hm1⟩ := empiricalMean_mem_Icc hn hx
-  have hV1 : empiricalCentralMoment x 2 n ≤ 1 :=
-    (empiricalCentralMoment_two_le_sq hx).trans (by norm_num)
-  have hq : empiricalCentralMoment x 3 n ≤ 1 - empiricalMean x n :=
-    (empiricalCentralMoment_succ_le_mul even_two fun i hi ↦ (hx i hi).2).trans
-      (mul_le_of_le_one_right (by linarith) hV1)
-  have hsq := mul_le_mul_of_nonneg_left hq (sq_nonneg l)
+  have hsq := mul_le_mul_of_nonneg_left (empiricalCentralMoment_three_le_one_sub hx) (sq_nonneg l)
   rw [← sq_abs l] at hsq hs'
   have hl : 96 * |l| ≤ 1 := by
     by_contra! h

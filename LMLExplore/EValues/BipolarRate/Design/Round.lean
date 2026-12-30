@@ -54,6 +54,10 @@ larger expected logarithm, by Jensen's inequality.
 * `ProbabilityTheory.eintegral_log_le_designValue`: such a function, with expectation at most `1`
   under the instances of `Λ`, has expected logarithm at most the value `designValue μ Λ n` of the
   design `n` under `μ`: the seeds have the same law under every instance, so they do not help.
+* `ProbabilityTheory.exists_forall_lintegral_mul_pi_designLaw_eq`: a function `Z` of the seeds and
+  of the table of the design `m • r` is replaced by a function `f` of `m` independent tables of the
+  design `r`, the same for all the instances, with the same integrals, also against the weights that
+  are functions of the `m` tables.
 * `ProbabilityTheory.lintegral_restartBet_le_one`: the bet on restarted rounds whose payoff has
   expectation at most `1` has expectation at most `1`.
 * `ProbabilityTheory.le_eintegral_log_restartBet`: its expected logarithm is at least
@@ -82,14 +86,18 @@ seeds, a bet on the table of the design, is in `LMLExplore.EValues.BipolarRate.D
 The proofs are adapted from the draft `notes/lean-wip/SeveralArmsRound.lean` of the paper project
 `RemyDegenne/evalues_research`, which formalizes [EVR26, Note 41]. The integration of the seeds is
 adapted from `EValuesResearch/Results/DesignExpertsIffAux.lean` (commit `cb8238f`) in the same
-project, rewritten on the API of LMLExplore.
+project, rewritten on the API of LMLExplore, and
+`ProbabilityTheory.exists_forall_lintegral_mul_pi_designLaw_eq` from `exists_blockTest_mul` in
+`EValuesResearch/Results/SeveralAnswers/Lemmas.lean` (commit `6db2ef6`), part of [EVR26, Note 59,
+Lemma 1].
 
 ## References
 
 * [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
   identification*, arXiv:2612.05673v1.
 * [EVR26] the research notes of the paper project `RemyDegenne/evalues_research`: Note 41,
-  `results/41-several-arms-bipolar-rate.md`, Theorem 1.
+  `results/41-several-arms-bipolar-rate.md`, Theorem 1; Note 59,
+  `results/59-several-correct-answers.md`, Lemma 1.
 -/
 
 public section
@@ -193,6 +201,54 @@ theorem eintegral_log_le_designValue (ρ : Measure 𝓤) [IsProbabilityMeasure �
   exact (eintegral_log_le_eintegral_log_lintegral_arrayOfTable ρ μ x₀ hZ hZn).trans
     (hX.eintegral_log_le_maxEPower _)
 
+/-- **The seeds integrated out, on blocks.** Let `Z` be a measurable function of the seeds and of
+the first `m * r a` observations of each source `a`. There is a function `f` of `m` tables of the
+design `r`, bounded by every bound of `Z`, such that for every instance `ν` of probability measures
+and every measurable function `w` of `m` tables, the expectation of `f * w` for `m` independent
+tables with law `designLaw ν r` is, under `arrayLaw ρ ν`, the expectation of `Z` times the value of
+`w` at the first `m` blocks of `r` in the array. The function `f` does not depend on `ν`. -/
+theorem exists_forall_lintegral_mul_pi_designLaw_eq (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
+    (r : α → ℕ) (m : ℕ) {Z : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞} (hZ : Measurable Z)
+    (hZr : ∀ ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧), ω.1 = ω'.1 →
+      (∀ a, ∀ i < (m • r) a, ω.2 i a = ω'.2 i a) → Z ω = Z ω') :
+    ∃ f : (Fin m → (Σ a, Fin (r a)) → 𝓧) → ℝ≥0∞, Measurable f ∧
+      (∀ c, (∀ ω, Z ω ≤ c) → ∀ y, f y ≤ c) ∧
+      ∀ ν : α → Measure 𝓧, (∀ a, IsProbabilityMeasure (ν a)) →
+        ∀ w : (Fin m → (Σ a, Fin (r a)) → 𝓧) → ℝ≥0∞, Measurable w →
+          ∫⁻ y, f y * w y ∂Measure.pi (fun _ : Fin m ↦ designLaw ν r) =
+            ∫⁻ ω, Z ω * w (initSeg m (blocksOfArray r ω.2)) ∂arrayLaw ρ ν := by
+  -- an empty space of tables carries only the zero measure
+  rcases isEmpty_or_nonempty (ℕ → α → 𝓧) with hE | ⟨⟨x₀⟩⟩
+  · refine ⟨fun _ ↦ 0, measurable_const, fun _ _ _ ↦ zero_le, fun ν hν w _ ↦ ?_⟩
+    simp [Measure.eq_zero_of_isEmpty (arrayLaw ρ ν)]
+  -- the mean of `Z` over the seeds, as a function of the table of the design `m • r`
+  let F : ((Σ a, Fin ((m • r) a)) → 𝓧) → ℝ≥0∞ := fun y ↦
+    ∫⁻ u, Z (u, arrayOfTable (m • r) x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ ρ
+  have hF : Measurable F := hZ.lintegral_prodMk_arrayOfTable _ _ _
+  refine ⟨fun y ↦ F (designBlockEquiv r m y), hF.comp (MeasurableEquiv.measurable _),
+    fun c hc y ↦ (lintegral_mono fun u ↦ hc _).trans_eq (by simp), fun ν hν w hw ↦ ?_⟩
+  have hw' : Measurable fun y ↦ w ((designBlockEquiv r m).symm y) :=
+    hw.comp (MeasurableEquiv.measurable _)
+  calc ∫⁻ y, F (designBlockEquiv r m y) * w y ∂Measure.pi (fun _ : Fin m ↦ designLaw ν r)
+  _ = ∫⁻ y, F y * w ((designBlockEquiv r m).symm y) ∂designLaw ν (m • r) := by
+    rw [← (measurePreserving_designBlockEquiv ν r m).lintegral_comp
+      (f := fun y ↦ F y * w ((designBlockEquiv r m).symm y)) (hF.mul hw')]
+    simp only [MeasurableEquiv.symm_apply_apply]
+  _ = ∫⁻ ω, Z ω * w ((designBlockEquiv r m).symm (tableOfArray (m • r) ω.2)) ∂arrayLaw ρ ν := by
+    rw [lintegral_arrayLaw_eq_lintegral_designLaw ρ ν x₀ (by fun_prop) fun ω ω' h1 h2 ↦ ?_]
+    · refine lintegral_congr fun y ↦ ?_
+      have htable : tableOfArray (m • r) (arrayOfTable (m • r) x₀ y) = y := by
+        ext p
+        simp
+      simp only [htable, F]
+      exact (lintegral_mul_const _ (hZ.comp (by fun_prop))).symm
+    · have htable : tableOfArray (m • r) ω.2 = tableOfArray (m • r) ω'.2 := by
+        ext p
+        rw [tableOfArray_apply, tableOfArray_apply, h2 p.1 _ p.2.isLt]
+      rw [hZr ω ω' h1 h2, htable]
+  _ = ∫⁻ ω, Z ω * w (initSeg m (blocksOfArray r ω.2)) ∂arrayLaw ρ ν := by
+    simp only [initSeg_blocksOfArray]
+
 /-! ### The bet on restarted rounds -/
 
 section RestartBet
@@ -248,22 +304,12 @@ lemma restartBet_congr (hσ : DependsOnBelow σ σ) (hV : DependsOnBelow σ V)
     (ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧)) (h1 : ω.1 = ω'.1)
     (h2 : ∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) :
     restartBet σ V m n ω = restartBet σ V m n ω' := by
-  -- the rounds that fit in the table of `n` at `ω` read the same entries at `ω'`
-  have key (ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧)) (h1 : ω.1 = ω'.1)
-      (h2 : ∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) (hω : (restartShape σ m ω).2 ≤ n) :
-      (restartShape σ m ω').2 ≤ n ∧ ∏ i ∈ Finset.range m, V (restartPoint σ i ω') =
-        ∏ i ∈ Finset.range m, V (restartPoint σ i ω) := by
-    have hag : AgreeBelow (restartShape σ m ω) ω ω' :=
-      agreeBelow_iff.2 ⟨fun i _ ↦ by rw [h1], fun a i hi ↦ h2 a i (hi.trans_le (hω a))⟩
-    refine ⟨?_, (dependsOnBelow_prod_restartPoint hσ hV m).eq_of_agreeBelow hag⟩
-    rw [(dependsOnBelow_restartShape hσ m).eq_of_agreeBelow hag]
-    exact hω
-  by_cases hω : (restartShape σ m ω).2 ≤ n
-  · obtain ⟨hω', hW⟩ := key ω ω' h1 h2 hω
-    rw [restartBet_of_le hω, restartBet_of_le hω', hW]
-  · have hω' : ¬ (restartShape σ m ω').2 ≤ n := fun hω' ↦
-      hω (key ω' ω h1.symm (fun a i hi ↦ (h2 a i hi).symm) hω').1
-    rw [restartBet_of_not_le hω, restartBet_of_not_le hω']
+  -- the points `ω` and `ω'` agree below the shapes that fit in the table of `n`
+  have h := (dependsOnBelow_restartShape hσ m).indicator_eq_of_agreeBelow
+    (dependsOnBelow_prod_restartPoint hσ hV m) (C := {r | r.2 ≤ n}) fun r hr ↦
+      agreeBelow_iff.2 ⟨fun i _ ↦ congrFun h1 i, fun a i hi ↦ h2 a i (hi.trans_le (hr a))⟩
+  simp only [Set.mem_ofPred_eq] at h
+  rw [restartBet_def, restartBet_def, h]
 
 omit [Fintype α] in
 /-- The bet on the restarted rounds is at least `1 / 2`. -/

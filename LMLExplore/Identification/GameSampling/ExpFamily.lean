@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.GameSampling.SampleComplexity
-public import LMLExplore.SequentialLearning.ExpFamilyDeviation
+public import LMLExplore.SequentialLearning.ExpFamily.Deviation
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 import TauCeti.Analysis.SpecialFunctions.Pow.Asymptotics
 

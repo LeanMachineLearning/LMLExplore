@@ -24,6 +24,7 @@ import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 import Statlib.ForMathlib.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Measure.PiWithDensity
+import TauCeti.MeasureTheory.Measure.ProductKernel
 import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.Independence.Map
 import TauCeti.Probability.Independence.Pi
@@ -129,6 +130,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   expectations, and events of consecutive blocks are independent.
 * `MeasureTheory.Measure.infinitePi_eq_zero_of_not_isProbabilityMeasure`: the infinite product
   is `0` as soon as one factor is not a probability measure.
+* `MeasureTheory.Measure.measurable_infinitePi_const`: `R ↦ R^{⊗ℕ}` is measurable on the space of
+  all measures.
 * `MeasureTheory.Measure.absolutelyContinuous_trim_piLT_infinitePi`,
   `MeasureTheory.Measure.rnDeriv_trim_piLT_infinitePi`: restricted to the first `n` terms, the
   product of the laws `μ i` is absolutely continuous with respect to that of the laws `ν i` when
@@ -532,6 +535,17 @@ lemma infinitePi_eq_zero_of_not_isProbabilityMeasure {ι : Type*} {X : ι → Ty
     Measure.infinitePi μ = 0 := by
   have h' : ¬ ∀ j, IsProbabilityMeasure (μ j) := fun h' ↦ h (h' i)
   simp [Measure.infinitePi, h']
+
+/-- The i.i.d. law of marginal `R` is a measurable function of `R` on the space of all measures, and
+not only on that of the probability measures (`TauCeti.MeasureTheory.measurable_infinitePi_const`):
+it is `0` when `R` is not a probability measure. -/
+lemma measurable_infinitePi_const {𝓧 : Type*} [MeasurableSpace 𝓧] :
+    Measurable fun R : Measure 𝓧 ↦ Measure.infinitePi fun _ : ℕ ↦ R := by
+  refine measurable_of_restrict_of_restrict_compl
+    ProbabilityMeasure.measurableSet_isProbabilityMeasure
+    TauCeti.MeasureTheory.measurable_infinitePi_const ?_
+  convert (measurable_const : Measurable fun _ ↦ (0 : Measure (ℕ → 𝓧))) with R
+  exact infinitePi_eq_zero_of_not_isProbabilityMeasure (i := 0) R.property
 
 /-- Under a countable product of probability measures, if almost every point of each factor
 satisfies a property, then almost surely every coordinate does. -/

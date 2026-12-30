@@ -36,12 +36,11 @@ for all the families `M` of nonnegative matrices, with no condition of irreducib
 * the almost sure convergence holds for all the families of matrices at once, with one null set, and
   it is locally uniform in the matrices.
 
-This applies to the likelihood of a hidden Markov model with finitely many hidden states, initial
-law `μ`, transition kernel `T` and emission kernel `B`, a sum over the hidden paths
-(`ProbabilityTheory.wordProb_hiddenMarkovLaw_eq_tsum`). It is `∑ s, ∑ s', μ {s} * P s s'`, where `P`
-is such a product for the matrices with entries `B s {a} * T s {s'}`. It is at most the sum of the
-entries of `P` and, if `μ` charges every hidden state, at least a positive constant times this sum,
-which does not depend on the word.
+The likelihood of a hidden Markov model with finitely many hidden states is a sum of entries of such
+a product (`ProbabilityTheory.wordProb_hiddenMarkovLaw_eq_sum`), with the matrices
+`B s {a} * T s {s'}` for an emission kernel `B` and a transition kernel `T`. The exponent of this
+likelihood is studied in
+`LMLExplore/InformationTheory/ShannonEntropy/HiddenMarkovCrossEntropy.lean`.
 
 ## Main definitions
 
