@@ -23,6 +23,8 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
   at `μ`.
 * `LMLExplore.log_gaussianPDFReal`: the logarithm of the Gaussian density is a quadratic
   polynomial.
+* `LMLExplore.strictAntiOn_gaussianPDFReal`: the density of `𝒩(μ, v)`, for `v ≠ 0`, is strictly
+  decreasing on `[μ, ∞)`.
 * `LMLExplore.tendsto_gaussianPDFReal_atTop`: the Gaussian density tends to `0` at `+∞`.
 * `LMLExplore.integrable_sub_mul_gaussianPDFReal`: `x ↦ (x - μ) φ x` is integrable.
 * `LMLExplore.prod_gaussianPDFReal_mul_gaussianPDFReal_expect`: the likelihood ratio of two means,
@@ -116,6 +118,13 @@ lemma log_gaussianPDFReal (hv : v ≠ 0) (x : ℝ) :
   rw [gaussianPDFReal_def, log_mul (by positivity) (exp_pos _).ne', log_inv,
     log_sqrt (by positivity), log_exp]
   ring
+
+/-- The density of `𝒩(μ, v)`, for `v ≠ 0`, is strictly decreasing to the right of its mean. -/
+lemma strictAntiOn_gaussianPDFReal (μ : ℝ) (hv : v ≠ 0) :
+    StrictAntiOn (gaussianPDFReal μ v) (Set.Ici μ) := fun x hx y _ hxy ↦ by
+  have hx : 0 ≤ x - μ := sub_nonneg.2 hx
+  simp only [gaussianPDFReal_def]
+  gcongr
 
 /-- The Gaussian density tends to `0` at `+∞`. -/
 lemma tendsto_gaussianPDFReal_atTop (μ : ℝ) (v : ℝ≥0) :
