@@ -5,10 +5,9 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.BipolarRate.Stein
+public import LMLExplore.EValues.SequenceNull.TestSize
 public import LMLExplore.Probability.MarkovChain.PathRate
 import LMLExplore.Analysis.Asymptotics.ExpGrowth
-import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.SequenceNull.LikelihoodRatio
 import LMLExplore.EValues.SequenceNull.Markov.Rate
 
@@ -91,12 +90,9 @@ theorem ae_eventually_notMem_of_markovPathRate_lt [IsFiniteMeasure ν] [∀ i, I
     ∀ᵐ ω ∂markovChainLaw ν η, (η.markovPathRate μ κ ω : EReal) < r → ∀ᶠ n in atTop, ω ∉ C n := by
   have hr : (r : EReal) ≤ -expGrowthSup fun n ↦
       ⨆ P ∈ Set.range fun i ↦ markovChainLaw (μ i) (κ i), P (C n) := by
-    refine EReal.le_neg_of_le_neg (expGrowthSup_le_iff_forall_real.2 fun s hs ↦ ?_)
+    refine EReal.le_neg_of_le_neg (expGrowthSup_le_of_eventually_le_ofReal_exp (r := -r) ?_)
     filter_upwards [hCr] with n hn
-    refine iSup₂_le (Set.forall_mem_range.2 fun i ↦ (hn i).trans ?_)
-    rw [← mul_neg]
-    gcongr
-    exact_mod_cast hs.le
+    exact iSup₂_le (Set.forall_mem_range.2 fun i ↦ by simpa only [mul_neg] using hn i)
   exact (ae_eventually_notMem_of_lt_neg_expGrowthSup
     (fun _ hM hMN ↦ ae_expGrowthSup_le_markovPathRate ν η hM hMN) hC).mono
       fun ω hω hlt ↦ hω (hlt.trans_le hr)

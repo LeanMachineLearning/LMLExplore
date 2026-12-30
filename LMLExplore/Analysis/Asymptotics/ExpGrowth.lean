@@ -27,6 +27,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
 * `ExpGrowth.le_expGrowthInf_iff_forall_real`, `ExpGrowth.expGrowthSup_le_iff_forall_real`: the
   bounds `a ≤ expGrowthInf u` and `expGrowthSup u ≤ a` are the eventual bounds
   `exp (n r) ≤ u n` for every real `r < a`, and `u n ≤ exp (n r)` for every real `r > a`.
+* `ExpGrowth.expGrowthSup_le_of_eventually_le_ofReal_exp`: if `u n ≤ exp (n r)` eventually, for a
+  real `r`, then `expGrowthSup u ≤ r`.
 * `ExpGrowth.expGrowthSup_nonpos_of_eventually_le`: a sequence eventually at most a finite constant
   has a nonpositive upper exponential growth.
 * `ExpGrowth.expGrowthSup_div_le_of_eventually_mul_le`: if `u n` is eventually at least a positive
@@ -99,6 +101,12 @@ lemma expGrowthSup_le_iff_forall_real :
   obtain ⟨r, har, hrb⟩ := EReal.lt_iff_exists_real_btwn.1 hb
   filter_upwards [h r har] with n hn
   exact hn.trans (by gcongr)
+
+/-- If `u n ≤ exp (n r)` eventually, for a real `r`, then the upper exponential growth of `u` is at
+most `r`. -/
+lemma expGrowthSup_le_of_eventually_le_ofReal_exp {r : ℝ}
+    (h : ∀ᶠ n : ℕ in atTop, u n ≤ ENNReal.ofReal (Real.exp (n * r))) : expGrowthSup u ≤ r :=
+  Eventually.expGrowthSup_le (by simpa only [exp_coe_mul_natCast] using h)
 
 /-- A sequence eventually at most a constant `C < ∞` has a nonpositive upper exponential growth. -/
 lemma expGrowthSup_nonpos_of_eventually_le {C : ℝ≥0∞} (hC : C ≠ ∞) (h : ∀ᶠ n in atTop, u n ≤ C) :

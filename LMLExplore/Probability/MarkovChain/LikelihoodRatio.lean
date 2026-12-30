@@ -9,6 +9,7 @@ public import LMLExplore.Probability.MarkovChain.LimitLaw
 public import LMLExplore.Probability.Process.WordProb
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Statlib.Divergence.KullbackLeibler.CondKL
+import LMLExplore.Data.Fintype.Lattice
 import LMLExplore.InformationTheory.KullbackLeibler.CondKL
 
 /-!
@@ -135,14 +136,10 @@ lemma exists_ne_zero_forall_pow_le_wordProb_markovChainLaw [Finite α] (μ : Mea
       wordProb (markovChainLaw μ κ) (n + 1) x ≠ 0 →
         c ^ (n + 1) ≤ wordProb (markovChainLaw μ κ) (n + 1) x := by
   -- a positive lower bound of the positive masses
-  have h : ∀ᶠ c in 𝓝[>] (0 : ℝ≥0∞), (∀ y, μ {y} ≠ 0 → c ≤ μ {y}) ∧
-      ∀ p : α × α, κ p.1 {p.2} ≠ 0 → c ≤ κ p.1 {p.2} :=
-    (eventually_all.2 fun y ↦ eventually_imp_distrib_left.2 fun hy ↦
-      nhdsWithin_le_nhds (Iic_mem_nhds (pos_iff_ne_zero.2 hy))).and
-    (eventually_all.2 fun p ↦ eventually_imp_distrib_left.2 fun hp ↦
-      nhdsWithin_le_nhds (Iic_mem_nhds (pos_iff_ne_zero.2 hp)))
-  obtain ⟨c, ⟨hμ, hκ⟩, hc⟩ := (h.and self_mem_nhdsWithin).exists
-  refine ⟨c, (Set.mem_Ioi.1 hc).ne', fun n x hx ↦ ?_⟩
+  obtain ⟨c, hc0, hc⟩ := Finite.exists_ne_forall_ne_le
+    (Sum.elim (fun y ↦ μ {y}) fun p : α × α ↦ κ p.1 {p.2}) 0
+  obtain ⟨hμ, hκ⟩ := Sum.forall.1 hc
+  refine ⟨c, hc0, fun n x hx ↦ ?_⟩
   rw [wordProb_markovChainLaw_add_one] at hx ⊢
   have h2 := Finset.prod_ne_zero_iff.1 (right_ne_zero_of_mul hx)
   calc c ^ (n + 1)

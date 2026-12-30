@@ -10,6 +10,7 @@ public import TauCeti.Probability.Kernel.Reachability
 public import TauCeti.Probability.MarkovChain.Classification
 public import TauCeti.Probability.MarkovChain.Occupation
 import LMLExplore.Combinatorics.Enumerative.SuccessorArray
+import LMLExplore.Data.Fintype.Lattice
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
@@ -197,12 +198,9 @@ theorem ae_tendsto_visitCount_transition_div_limitLaw [IsFiniteMeasure ν] :
 lemma exists_ne_zero_forall_le_limitLaw_compProd_singleton :
     ∃ q : ℝ≥0∞, q ≠ 0 ∧ ∀ (x : ℕ → α) (p : α × α), (κ.limitLaw x ⊗ₘ κ) {p} ≠ 0 →
       q ≤ (κ.limitLaw x ⊗ₘ κ) {p} := by
-  have h : ∀ᶠ q in 𝓝[>] (0 : ℝ≥0∞), ∀ p : α × α,
-      (κ.meanReturnTime p.1)⁻¹ * κ p.1 {p.2} ≠ 0 → q ≤ (κ.meanReturnTime p.1)⁻¹ * κ p.1 {p.2} :=
-    eventually_all.2 fun p ↦ eventually_imp_distrib_left.2 fun hp ↦
-      nhdsWithin_le_nhds (Iic_mem_nhds (pos_iff_ne_zero.2 hp))
-  obtain ⟨q, hq, hq0⟩ := (h.and self_mem_nhdsWithin).exists
-  refine ⟨q, (Set.mem_Ioi.1 hq0).ne', fun x p hp ↦ ?_⟩
+  obtain ⟨q, hq0, hq⟩ := Finite.exists_ne_forall_ne_le
+    (fun p : α × α ↦ (κ.meanReturnTime p.1)⁻¹ * κ p.1 {p.2}) 0
+  refine ⟨q, hq0, fun x p hp ↦ ?_⟩
   rw [Measure.compProd_apply_singleton, limitLaw_apply_singleton] at hp ⊢
   have hmem := Set.mem_of_indicator_ne_zero (left_ne_zero_of_mul hp)
   rw [Set.indicator_of_mem hmem] at hp ⊢
