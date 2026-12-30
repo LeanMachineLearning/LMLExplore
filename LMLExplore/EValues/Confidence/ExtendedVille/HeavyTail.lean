@@ -32,9 +32,11 @@ log-concave marginal density gives intervals [CKC25]
 
 ## Main statements
 
-* `ProbabilityTheory.eventually_exists_not_ordConnected_extendedVilleSet_gaussianPDF`: for the prior
-  `π` and every large enough variance, some sample gives a set that is not an interval.
-* `ProbabilityTheory.exists_forall_not_ordConnected_extendedVilleSet_gaussianPDF_map_const_mul`:
+In the namespace `ProbabilityTheory`:
+
+* `eventually_exists_not_ordConnected_extendedVilleSet_gaussianPDF`: for the prior `π` and every
+  large enough variance, some sample gives a set that is not an interval.
+* `exists_forall_exists_not_ordConnected_extendedVilleSet_gaussianPDF_map_const_mul`:
   there is `τ₀ > 0` such that, for every variance `v` and every scale `0 < τ ≤ τ₀ * √v`, some sample
   gives, for the prior `π.map (τ * ·)`, a set that is not an interval.
 
@@ -458,8 +460,8 @@ theorem eventually_exists_not_ordConnected_extendedVilleSet_gaussianPDF [Nonempt
 the sample there is `τ₀ > 0` such that, for every variance `v` and every scale `0 < τ ≤ τ₀ * √v`,
 some sample gives an extended Ville set of the Gaussian mean, for the prior `π.map (τ * ·)`, that is
 not an interval. -/
-theorem exists_forall_not_ordConnected_extendedVilleSet_gaussianPDF_map_const_mul [Nonempty ι]
-    [IsFiniteMeasure π] (hβ : 1 < β) (hp : IsRegularlyVarying p (-β) atTop)
+theorem exists_forall_exists_not_ordConnected_extendedVilleSet_gaussianPDF_map_const_mul
+    [Nonempty ι] [IsFiniteMeasure π] (hβ : 1 < β) (hp : IsRegularlyVarying p (-β) atTop)
     (hπ : π.restrict (Ioi x₀) =
       (volume.withDensity fun x ↦ ENNReal.ofReal (p x)).restrict (Ioi x₀))
     (hα0 : α ≠ 0) (hα1 : α < 1) :
