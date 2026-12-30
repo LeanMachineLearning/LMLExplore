@@ -21,6 +21,18 @@ uniform law, together with
 the antitone transform, inputs at most one, nonzero `α`, and the
 finite-threshold cutoff conditions.
 
+Ordinary Benjamini–Hochberg (BH) is e-BH on reciprocal p-values at
+the same level in the range `0 < α < 1`. The inclusion uses
+uniform-law global-null PRDS FDR control at `α`, antitonicity,
+nonzero `α`, inputs at most one, the forward finite-threshold cutoff
+and product bounds, and a least upper bound at threshold one.
+
+## Main definitions
+
+- `EBHCompControlsPRDSGlobalNullFDR`: the predicate asserting that
+  an e-BH comparison controls the false discovery rate at level `α`
+  under the global null for PRDS configurations under the restricted
+  uniform law.
 ## Main statements
 
 * `isEMerging_fdp_univ_eBH_div_of_lintegral_le`: for a finite
@@ -65,11 +77,11 @@ finite-threshold cutoff conditions.
   `ψ ∘ p` at level `1` in e-BH applied to the reciprocal p-values at
   level `α`.
 * `eBH_comp_subset_eBH_inv_of_cutoffs`: the generalized form of
-  [WR22, Proposition 5, condition (29)]. For nonzero `α` (top is
-  allowed), antitone `ψ`, and `p i ≤ 1` for every hypothesis `i`, an
-  `IsLUB` at threshold one together with the uniform-law PRDS FDR
-  assumption derives `c 1 ≤ α`, and the forward cutoff bounds and
-  threshold-product bound then imply the same pointwise inclusion.
+  [WR22, Proposition 5, condition (29)]. For antitone `ψ`, nonzero
+  `α` (top is allowed), and `p i ≤ 1` for every hypothesis `i`,
+  global-null PRDS FDR control under the restricted uniform law,
+  together with the forward cutoff bounds, the product bound, and
+  an `IsLUB` at threshold one, implies the rejection-set inclusion.
 ## References
 
 * [WR22] R. Wang and A. Ramdas, *False discovery rate control with e-values*,
@@ -180,13 +192,11 @@ theorem eBH_comp_subset_eBH_of_lintegral_fdp_univ_le (hφ : Measurable φ)
 
 
 
-/-- The repeated uniform-law global-null PRDS FDR premise for transformed
-`eBH` at level `1`, shared by the cutoff bound and the inclusion theorem:
-for every jointly PRDS family `p` of p-variables under
-`MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)`, with all hypotheses
-null (the null set is `Set.univ`), the expected false discovery proportion
-of `eBH (fun i ↦ ψ (p i ·)) 1` is at most `α`. -/
-def ControlsGlobalNullFDRAtOne (ι : Type*) [Fintype ι] [DecidableEq ι]
+/-- Transformed `eBH` at level `1` FDR-controls at `α` for every PRDS
+family of p-variables under `MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)`
+with all hypotheses null: the expected false discovery proportion of
+`eBH (fun i ↦ ψ (p i ·)) 1` is at most `α`. -/
+def EBHCompControlsPRDSGlobalNullFDR (ι : Type*) [Fintype ι] [DecidableEq ι]
     (α : ℝ≥0∞) (ψ : ℝ≥0∞ → ℝ≥0∞) : Prop :=
   ∀ {p : ι → ℝ → ℝ≥0∞},
     (∀ i : ι, IsPVar (p i)
@@ -194,6 +204,22 @@ def ControlsGlobalNullFDRAtOne (ι : Type*) [Fintype ι] [DecidableEq ι]
     IsPRDS p (MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)) Set.univ →
     ∫⁻ ω : ℝ, fdp Finset.univ (eBH (fun i : ι ↦ ψ (p i ω)) 1)
       ∂(MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)) ≤ α
+
+/-- `EBHCompControlsPRDSGlobalNullFDR` holds iff, for every family
+`p : ι → ℝ → ℝ≥0∞` of p-variables under the restricted real uniform
+measure on `[0, 1]` that is jointly PRDS with all hypotheses null, the
+expected false discovery proportion of `eBH (fun i ↦ ψ (p i ·)) 1`
+under that measure is at most `α`. -/
+theorem eBHCompControlsPRDSGlobalNullFDR_iff (ι : Type*) [Fintype ι]
+    [DecidableEq ι] (α : ℝ≥0∞) (ψ : ℝ≥0∞ → ℝ≥0∞) :
+    EBHCompControlsPRDSGlobalNullFDR ι α ψ ↔
+      ∀ {p : ι → ℝ → ℝ≥0∞},
+        (∀ i : ι, IsPVar (p i)
+          {MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)}) →
+        IsPRDS p (MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)) Set.univ →
+        ∫⁻ ω : ℝ, fdp Finset.univ (eBH (fun i : ι ↦ ψ (p i ω)) 1)
+          ∂(MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)) ≤ α :=
+  Iff.rfl
 
 /-- The cutoff bound at threshold one used in the proof of
 [WR22, Proposition 5].
@@ -208,7 +234,7 @@ satisfies `x ≤ α`. -/
 theorem le_of_one_le_of_lintegral_fdp_univ_eBH_le [Nonempty ι]
     {α : ℝ≥0∞} {ψ : ℝ≥0∞ → ℝ≥0∞} (hψ : Antitone ψ)
     {x : ℝ≥0∞} (hx : x ≤ 1) (hxψ : 1 ≤ ψ x)
-    (hFDR : ControlsGlobalNullFDRAtOne ι α ψ) :
+    (hFDR : EBHCompControlsPRDSGlobalNullFDR ι α ψ) :
     x ≤ α := by
   classical
   let μ : MeasureTheory.Measure ℝ :=
@@ -304,17 +330,17 @@ theorem eBH_comp_subset_eBH_inv_of_threshold_bound
             gcongr
   exact IsSelfConsistent.subset_eBH hself hi
 omit [DecidableEq ι] in
-/-- Deterministic cutoff form of Wang–Ramdas (2022), Proposition 5,
-condition (29) [WR22, Proposition 5, condition (29)]: inclusion of
-transformed e-BH in e-BH on reciprocal p-values at level `α` via
-cutoff bounds for `ψ`. The level `α` is nonzero, every p-value
-satisfies `p i ≤ 1`, and the cutoff
-function `c` satisfies the forward implication from `x ≤ 1` and
-`K / k ≤ ψ x` to `x ≤ c (K / k)` for `1 ≤ k ≤ K`, where
-`K = Fintype.card ι`. Moreover, threshold times cutoff is bounded by
-`c 1`, and `c 1 ≤ α`. Under these purely deterministic assumptions,
-e-BH applied to `ψ ∘ p` at level `1` is contained in e-BH applied to
-the reciprocal p-values at level `α`. -/
+/-- Deterministic step in the proof of [WR22, Proposition 5],
+condition (29): inclusion of transformed e-BH in e-BH on
+reciprocal p-values at level `α` via cutoff bounds for `ψ`.
+The level `α` is nonzero, every p-value satisfies `p i ≤ 1`,
+and the cutoff function `c` satisfies the forward implication
+from `x ≤ 1` and `K / k ≤ ψ x` to `x ≤ c (K / k)` for
+`1 ≤ k ≤ K`, where `K = Fintype.card ι`. Moreover, threshold
+times cutoff is bounded by `c 1`, and `c 1 ≤ α`. Under these
+purely deterministic assumptions, e-BH applied to `ψ ∘ p` at
+level `1` is contained in e-BH applied to the reciprocal
+p-values at level `α`. -/
 theorem eBH_comp_subset_eBH_inv_of_cutoff_bounds
     {α : ℝ≥0∞} {ψ : ℝ≥0∞ → ℝ≥0∞} {p : ι → ℝ≥0∞}
     (hα0 : α ≠ 0)
@@ -336,26 +362,24 @@ theorem eBH_comp_subset_eBH_inv_of_cutoff_bounds
         gcongr
     _ ≤ c 1 := hprod k hk1 hkK
     _ ≤ α := hc1
-/-- Finite-threshold form of Wang–Ramdas (2022), Proposition 5,
-condition (29) [WR22, Proposition 5, condition (29)]: deterministic
-inclusion of transformed e-BH in e-BH on reciprocal p-values at level
-`α`. The level `α` is nonzero, `ψ` is antitone, and every p-value
-satisfies `p i ≤ 1`. Transformed
-e-BH at level `1` controls global-null FDR at `α` for all PRDS
-p-configurations under the restricted real unit-interval uniform law.
-The cutoff function `c` gives forward cutoffs for the upper level sets
-of `ψ` on `[0, 1]` at `K / k` for `1 ≤ k ≤ K`, where
-`K = Fintype.card ι`, and `c 1` is a least upper bound of the set of
-extended nonnegative reals `x` with `x ≤ 1` and `1 ≤ ψ x`. Threshold
-times cutoff is bounded by the cutoff at `1`. Under these assumptions,
-e-BH applied to `ψ ∘ p` at level `1` is contained in e-BH applied to
-the reciprocal p-values at level `α`. -/
+/-- Generalized finite-threshold form of [WR22, Proposition 5,
+condition (29)]: deterministic inclusion of transformed e-BH in e-BH
+on reciprocal p-values at level `α`. The level `α` is nonzero, `ψ` is
+antitone, and every p-value satisfies `p i ≤ 1`. Transformed e-BH at
+level `1` controls global-null FDR at `α` for all PRDS p-configurations
+under the restricted real unit-interval uniform law. For each threshold
+`t = K / k` with `1 ≤ k ≤ K`, where `K = Fintype.card ι`, the cutoff
+function `c` satisfies the forward cutoff implication for `x ≤ 1`, and
+threshold times cutoff is bounded by the cutoff at `1`. The value `c 1`
+is the least upper bound of the level set `{x | x ≤ 1 ∧ 1 ≤ ψ x}`. Under these
+assumptions, e-BH applied to `ψ ∘ p` at level `1` is contained in e-BH
+applied to the reciprocal p-values at level `α`. -/
 theorem eBH_comp_subset_eBH_inv_of_cutoffs
     {α : ℝ≥0∞} {ψ : ℝ≥0∞ → ℝ≥0∞} {p : ι → ℝ≥0∞}
     (hψ : Antitone ψ)
     (hα0 : α ≠ 0)
     (hp1 : ∀ i : ι, p i ≤ 1)
-    (hFDR : ControlsGlobalNullFDRAtOne ι α ψ)
+    (hFDR : EBHCompControlsPRDSGlobalNullFDR ι α ψ)
     {c : ℝ≥0∞ → ℝ≥0∞}
     (hcut : ∀ k : ℕ, 1 ≤ k → k ≤ Fintype.card ι → ∀ x : ℝ≥0∞,
       (x ≤ 1 ∧ (Fintype.card ι : ℝ≥0∞) / k ≤ ψ x) →

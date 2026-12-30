@@ -349,9 +349,8 @@ theorem isSelfConsistent_eBH : IsSelfConsistent e α (eBH e α) := by
 theorem isGreatest_eBH : IsGreatest {R | IsSelfConsistent e α R} (eBH e α) :=
   ⟨isSelfConsistent_eBH, fun _ h ↦ h.subset_eBH⟩
 
-/-- **Constant scores are all rejected when `1 ≤ α * z`**: the full set is self-consistent
-for the constant score `z`, and e-BH is the largest self-consistent set. This holds also
-when `ι` is empty, where both sides are `∅`. -/
+/-- If `1 ≤ α * z`, then e-BH at level `α` on a constant score `z`
+rejects every hypothesis. -/
 theorem eBH_const_eq_univ (z : ℝ≥0∞) (h : 1 ≤ α * z) : eBH (fun _ ↦ z) α = (univ : Finset ι) := by
   have hcard : (Fintype.card ι : ℝ≥0∞) ≤ α * #(univ : Finset ι) * z := by
     rw [Finset.card_univ]
