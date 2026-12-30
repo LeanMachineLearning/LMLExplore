@@ -21,9 +21,10 @@ ultrafilter on `ℕ`, the limit of the Dirac masses at `i : ℕ` gives mass `0` 
 `1` to `ℕ`.
 
 The limit is a measure when the `P i` are uniformly absolutely continuous, along `𝒰`, with respect
-to one finite measure `ξ`, in particular when `P i s ≤ ξ s` for every measurable `s`. The measures
-`P i` then converge setwise along `𝒰` to a measure `μ`, and the integrals of a bounded measurable
-function converge as well when `μ` is finite (`MeasureTheory.tendsto_lintegral_of_tendsto_measure`,
+to one finite measure `ξ`, in particular when the limit of the `P i s` is at most `ξ s` for every
+measurable `s`. The measures `P i` then converge setwise along `𝒰` to a measure `μ`, and the
+integrals of a bounded measurable function converge as well when `μ` is finite
+(`MeasureTheory.tendsto_lintegral_of_tendsto_measure`,
 `MeasureTheory.tendsto_integral_of_tendsto_measure`).
 
 No bound on the masses of the `P i` is assumed.
@@ -39,8 +40,8 @@ No bound on the masses of the `P i` is assumed.
   for every set `s`.
 * `MeasureTheory.exists_measure_forall_tendsto_ultrafilter`: the limit is a measure when the `P i`
   are uniformly absolutely continuous, along `𝒰`, with respect to one finite measure.
-* `MeasureTheory.exists_measure_le_forall_tendsto_ultrafilter`: the limit is a measure when the
-  `P i` are dominated, along `𝒰`, by one finite measure.
+* `MeasureTheory.exists_measure_le_forall_tendsto_ultrafilter`: the limit is a measure when it is at
+  most one finite measure on the measurable sets.
 
 ## Implementation notes
 
@@ -49,12 +50,12 @@ the limit content (`LMLExplore/MeasureTheory/Measure/AddContent/YosidaHewitt.lea
 every family, and it agrees with the limit content on the measurable sets when the content is
 countably additive (`MeasureTheory.countablyAdditivePart_apply_of_iUnion_eq_tsum`).
 
-In the hypotheses of the two criteria, the set `s` is fixed before the index `i`: they bound the
-limit content, and are weaker than bounds that hold for all measurable sets at once.
+The hypotheses of the two criteria bound the limit content on each measurable set. They are weaker
+than bounds on the `P i` that hold for all measurable sets at once.
 
 The definition and the case of dominated measures are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/AddContent/UltrafilterLimit.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the `P i` are below one finite measure.
 -/
 
 public section
@@ -142,14 +143,18 @@ theorem exists_measure_forall_tendsto_ultrafilter (𝒰 : Ultrafilter ι) [IsFin
     exact tendsto_ultrafilterContent 𝒰 P s
 
 /-- **The limit along an ultrafilter of measures dominated by a finite measure is a measure.** Let
-`ξ` be a finite measure such that every measurable set `s` has `P i s ≤ ξ s` along the ultrafilter
-`𝒰`, for example with `P i ≤ ξ` for every `i`. Then there is a measure `μ ≤ ξ` such that `P i s`
-tends to `μ s` along `𝒰` for every measurable set `s`. -/
+`ξ` be a finite measure such that the limit content of the `P i` is at most `ξ` on every measurable
+set, for example with `P i ≤ ξ` for every `i`, or with `P i ≤ R i` for measures `R i` that converge
+to `ξ` on every measurable set. Then there is a measure `μ ≤ ξ` such that `P i s` tends to `μ s`
+along `𝒰` for every measurable set `s`. -/
 theorem exists_measure_le_forall_tendsto_ultrafilter (𝒰 : Ultrafilter ι) [IsFiniteMeasure ξ]
-    (h : ∀ s, MeasurableSet s → ∀ᶠ i in 𝒰, P i s ≤ ξ s) :
+    (h : ∀ s, MeasurableSet s → ultrafilterContent 𝒰 P s ≤ ξ s) :
     ∃ μ ≤ ξ, ∀ s, MeasurableSet s → Tendsto (fun i ↦ P i s) 𝒰 (𝓝 (μ s)) := by
-  obtain ⟨μ, -, hμ⟩ := exists_measure_forall_tendsto_ultrafilter 𝒰 (ξ := ξ) fun ε hε ↦
-    ⟨ε, hε, fun s hs hξ ↦ (h s hs).mono fun _ hi ↦ hi.trans hξ⟩
-  exact ⟨μ, Measure.le_iff.2 fun s hs ↦ le_of_tendsto (hμ s hs) (h s hs), hμ⟩
+  obtain ⟨μ, -, hμ⟩ := exists_measure_forall_tendsto_ultrafilter 𝒰 (P := P) (ξ := ξ) fun ε hε ↦ by
+    obtain ⟨δ, hδ, hδε⟩ := exists_between hε
+    exact ⟨δ, hδ, fun s hs hξ ↦ ((tendsto_ultrafilterContent 𝒰 P s).eventually_lt_const
+      (((h s hs).trans hξ).trans_lt hδε)).mono fun _ ↦ le_of_lt⟩
+  exact ⟨μ, Measure.le_iff.2 fun s hs ↦
+    (ultrafilterContent_eq_iff.2 (hμ s hs)).symm.trans_le (h s hs), hμ⟩
 
 end MeasureTheory

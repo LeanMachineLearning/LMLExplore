@@ -21,14 +21,13 @@ to the null is infinite, and the null is weakly closed
 (`LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic` and
 `LMLExplore.EValues.Examples.BipolarRate.ClosedNull.PointwiseClosure`).
 
-On a countable space, the bipolar rate is the smallest divergence from the alternative to the
-i.i.d. saturation of the null (`ProbabilityTheory.bipolarRate_eq_klInf_iidSaturation`), whose
-members can have mass less than one. For this null, the probability measures of the saturation
-are the laws `P_j` themselves, at infinite relative entropy from `Q`: the bipolar rate is not the
-smallest relative entropy from `Q` to the probability measures of the saturation [EVR26, Note 43,
-Example 3]. The saturation contains the member `Q / 2` of the pointwise closure, of mass `1 / 2`,
-at which the divergence from `Q` is the bipolar rate `log 2`
-(`ProbabilityTheory.bipolarRate_cond_dirac_mixtures_eq_klIntegral`).
+The bipolar rate is the smallest divergence from the alternative to the i.i.d. saturation of the
+null (`ProbabilityTheory.bipolarRate_eq_klInf_iidSaturation`), whose members can have mass less than
+one. For this null, the probability measures of the saturation are the laws `P_j` themselves, at
+infinite relative entropy from `Q`: the bipolar rate is not the smallest relative entropy from `Q`
+to the probability measures of the saturation [EVR26, Note 43, Example 3]. The saturation contains
+the member `Q / 2` of the pointwise closure, of mass `1 / 2`, at which the divergence from `Q` is
+the bipolar rate `log 2` (`ProbabilityTheory.bipolarRate_cond_dirac_mixtures_eq_klIntegral`).
 
 ## Main statements
 

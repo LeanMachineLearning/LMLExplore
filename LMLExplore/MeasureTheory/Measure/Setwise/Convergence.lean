@@ -7,9 +7,11 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Layercake
+import LMLExplore.MeasureTheory.Measure.AddContent.Ultrafilter
 import LMLExplore.MeasureTheory.Measure.Singletons
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 import Mathlib.MeasureTheory.Integral.IntegrableOn
@@ -45,6 +47,10 @@ products: if `μs i → μ` and `νs i → ν` setwise, with finite limits, then
 `μ s ≤ liminf (μs i s)` on measurable sets pass to products, along countably generated filters, and
 setwise convergence to a finite measure `μ` is this bound together with the convergence of the
 masses `μs i univ`.
+
+Along an arbitrary filter, setwise convergence passes to finite products when the factors are below
+measures whose products converge setwise to a finite measure: along an ultrafilter, the products
+then have a limit which is a measure, and it is determined by its values on the boxes.
 
 On a countable space, setwise continuity of a family of probability measures follows from the lower
 semicontinuity of the masses of the points: the masses of all sets are then lower semicontinuous,
@@ -97,6 +103,9 @@ of the points. On a finite space, if these masses converge for `μs i`, and if e
 * `MeasureTheory.tendsto_measure_prod_of_tendsto_measure`: setwise convergence of the products of
   two families.
 * `MeasureTheory.tendsto_measure_pi_of_tendsto_measure`: setwise convergence of finite products.
+* `MeasureTheory.tendsto_measure_pi_of_le_of_tendsto`: along any filter, finite products of σ-finite
+  measures that converge setwise to finite measures converge setwise, if the factors are below
+  measures whose products converge setwise to a finite measure.
 * `MeasureTheory.continuous_measure_of_lowerSemicontinuous_singleton`: on a countable space, a
   family of probability measures is continuous for setwise convergence as soon as the masses of the
   points are lower semicontinuous.
@@ -114,8 +123,9 @@ of the proof of `eventually_klDiv_le_of_tendsto_measureReal_singleton` in
 of the paper project `RemyDegenne/evalues_research`.
 
 Except for the statements on countable and on finite spaces, and for
-`MeasureTheory.tendsto_measureReal_of_tendsto_measure` and
-`MeasureTheory.eventually_isFiniteMeasure_of_tendsto_measure_univ`, the other statements and proofs
+`MeasureTheory.tendsto_measureReal_of_tendsto_measure`,
+`MeasureTheory.eventually_isFiniteMeasure_of_tendsto_measure_univ` and
+`MeasureTheory.tendsto_measure_pi_of_le_of_tendsto`, the other statements and proofs
 are adapted from
 `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/SetwiseConvergence.lean` (commit `83205cb`)
 in the paper project `RemyDegenne/evalues_research`, stated there for sequences of probability
@@ -714,6 +724,35 @@ theorem tendsto_measure_pi_of_tendsto_measure [l.IsCountablyGenerated] {κ : Typ
   simp_rw [Measure.pi_univ]
   exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun j _ ↦ hμ j _ .univ)
     fun j _ ↦ measure_ne_top _ _
+
+/-- **Setwise convergence of finite products along an arbitrary filter.** Let the σ-finite measures
+`μs i j` tend to a finite measure `μ j` on every measurable set, for every `j` in a finite type. If
+`μs i j ≤ νs i j` for measures `νs i j` whose product over `j` tends to a finite measure `ξ` on
+every measurable set, then the product over `j` of the `μs i j` tends to the product of the `μ j` on
+every measurable set. For a countably generated filter, the measures `νs i j` are not needed: see
+`MeasureTheory.tendsto_measure_pi_of_tendsto_measure`. -/
+theorem tendsto_measure_pi_of_le_of_tendsto {κ : Type*} [Fintype κ]
+    {γ : κ → Type*} [∀ j, MeasurableSpace (γ j)] {μs νs : ι → (j : κ) → Measure (γ j)}
+    {μ : (j : κ) → Measure (γ j)} {ξ : Measure ((j : κ) → γ j)} [IsFiniteMeasure ξ]
+    [∀ i j, SigmaFinite (μs i j)] [∀ j, IsFiniteMeasure (μ j)] (hle : ∀ i j, μs i j ≤ νs i j)
+    (hμ : ∀ j s, MeasurableSet s → Tendsto (fun i ↦ μs i j s) l (𝓝 (μ j s)))
+    (hν : ∀ s, MeasurableSet s → Tendsto (fun i ↦ Measure.pi (νs i) s) l (𝓝 (ξ s)))
+    {s : Set ((j : κ) → γ j)} (hs : MeasurableSet s) :
+    Tendsto (fun i ↦ Measure.pi (μs i) s) l (𝓝 (Measure.pi μ s)) := by
+  refine (tendsto_iff_ultrafilter _ _ _).2 fun 𝒰 h𝒰 ↦ ?_
+  -- along an ultrafilter, the products have a limit, which is a measure below `ξ`
+  obtain ⟨π, -, hπ⟩ := exists_measure_le_forall_tendsto_ultrafilter 𝒰 (ξ := ξ)
+    (P := fun i ↦ Measure.pi (μs i)) fun t ht ↦ le_of_tendsto_of_tendsto
+      (tendsto_ultrafilterContent 𝒰 _ t) ((hν t ht).mono_left h𝒰)
+      (.of_forall fun i ↦ Measure.pi_mono (hle i) t)
+  -- on the boxes, this limit is the product of the limits
+  have hμπ : Measure.pi μ = π := by
+    refine Measure.pi_eq fun t ht ↦ tendsto_nhds_unique (hπ _ (.univ_pi ht)) ?_
+    simp only [Measure.pi_pi]
+    exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun j _ ↦ (hμ j _ (ht j)).mono_left h𝒰)
+      fun j _ ↦ measure_ne_top _ _
+  rw [hμπ]
+  exact hπ s hs
 
 end Products
 

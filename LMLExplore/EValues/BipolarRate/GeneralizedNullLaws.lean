@@ -36,12 +36,13 @@ infimum over the generalized null laws of `klIntegral Q₁ (ν 0)_c` is at most 
 nonempty null some generalized null law has `klIntegral Q₁ (ν 0)_c ≤ d`. If, for every
 generalized null law `ν` and every `k`, `(ν k)_c` is the `(k + 1)`-th power of `(ν 0)_c`, then
 
-  `d = ⨅ ν, klIntegral Q₁ (ν 0)_c = klInf Q₁ (iidSaturation S₁)`,
+  `d = ⨅ ν, klIntegral Q₁ (ν 0)_c`,
 
-with `ProbabilityTheory.iidSaturation` the i.i.d. saturation of the null
+and the `(ν 0)_c` are in the i.i.d. saturation `ProbabilityTheory.iidSaturation` of the null
 [EVR26, Note 43, Corollary 5]. This hypothesis holds on a countable space with measurable
-singletons (`ProbabilityTheory.countablyAdditivePart_eq_pi_of_mem_generalizedNullLaws`), which
-gives the bipolar rate on a countable alphabet (`LMLExplore.EValues.BipolarRate.Countable`).
+singletons (`ProbabilityTheory.countablyAdditivePart_eq_pi_of_mem_generalizedNullLaws`). The rate is
+the smallest divergence to the i.i.d. saturation without this hypothesis
+(`LMLExplore.EValues.BipolarRate.RateFormula`).
 
 ## Main statements
 
@@ -62,11 +63,9 @@ gives the bipolar rate on a countable alphabet (`LMLExplore.EValues.BipolarRate.
 * `ProbabilityTheory.map_countablyAdditivePart_mem_iidSaturation`: for a null of measures of mass
   at most one and a generalized null law `ν`, if `(ν k)_c` is the `(k + 1)`-th power of `(ν 0)_c`
   for every `k`, then `(ν 0)_c` is in the i.i.d. saturation.
-* `ProbabilityTheory.bipolarRate_eq_iInf_klIntegral_countablyAdditivePart`,
-  `ProbabilityTheory.bipolarRate_eq_klInf_iidSaturation_of_countablyAdditivePart_eq_pi`: for a
-  null of probability measures, if `(ν k)_c` is the `(k + 1)`-th power of `(ν 0)_c` for every
-  generalized null law `ν` and every `k`, then
-  `d = ⨅ ν, klIntegral Q₁ (ν 0)_c = klInf Q₁ (iidSaturation S₁)` [EVR26, Note 43, Corollary 5].
+* `ProbabilityTheory.bipolarRate_eq_iInf_klIntegral_countablyAdditivePart`: for a null of
+  probability measures, if `(ν k)_c` is the `(k + 1)`-th power of `(ν 0)_c` for every generalized
+  null law `ν` and every `k`, then `d = ⨅ ν, klIntegral Q₁ (ν 0)_c` [EVR26, Note 43, Corollary 5].
 
 ## Implementation notes
 
@@ -376,22 +375,6 @@ theorem bipolarRate_eq_iInf_klIntegral_countablyAdditivePart (Q₁ : Measure �
   refine le_antisymm (le_iInf₂ fun ν hν ↦ ?_)
     (iInf_klIntegral_countablyAdditivePart_le_bipolarRate Q₁ hS₁)
   exact bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁'
-    (map_countablyAdditivePart_mem_iidSaturation hS₁' hν (h ν hν))
-
-/-- **When the countably additive parts are powers, the rate is `KL_inf` to the saturation**
-[EVR26, Note 43, Corollary 5]: for a probability measure `Q₁` and a null `S₁` of probability
-measures, if the countably additive part of every block `ν k` of every generalized null law `ν` is
-the `(k + 1)`-th power of the countably additive part of `ν 0`, read on `𝓧`, then the bipolar rate
-is `klInf Q₁ (iidSaturation S₁)`, the smallest divergence from `Q₁` to the i.i.d. saturation. -/
-theorem bipolarRate_eq_klInf_iidSaturation_of_countablyAdditivePart_eq_pi (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
-    (h : ∀ ν ∈ generalizedNullLaws S₁, ∀ k : ℕ, countablyAdditivePart (ν k) =
-      Measure.pi fun _ : Fin (k + 1) ↦ (countablyAdditivePart (ν 0)).map fun x ↦ x 0) :
-    bipolarRate Q₁ S₁ = klInf Q₁ (iidSaturation S₁) := by
-  have hS₁' : ∀ P ∈ S₁, P univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
-  refine le_antisymm (bipolarRate_le_klInf_iidSaturation Q₁ hS₁') ?_
-  rw [bipolarRate_eq_iInf_klIntegral_countablyAdditivePart Q₁ hS₁ h]
-  exact le_iInf₂ fun ν hν ↦ klInf_le_klIntegral
     (map_countablyAdditivePart_mem_iidSaturation hS₁' hν (h ν hν))
 
 end ProbabilityTheory
