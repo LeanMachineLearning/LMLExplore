@@ -51,6 +51,8 @@ is at most `2 (1 + B (2 / ρ) ^ K)`, and `m = log B + O(1)` makes the last term 
 
 ## Main statements
 
+* `LMLExplore.Identification.measurable_indicator_add_estimationTest`: the joint measurability of
+  the test `b 𝟙_E + G_μ` in `μ` and in the history and the output.
 * `LMLExplore.Identification.lintegral_exp_estimationTest_le`: for `ρ, b > 0`, a measure `π` on the
   vectors of means of mass at most `1` and density at most `B`, and every history,
   `∫⁻ exp G_μ dπ(μ) ≤ 1 + B (2 / ρ) ^ K`.
@@ -180,6 +182,16 @@ lemma _root_.Measurable.estimationTest [MeasurableSingletonClass α] {Ω : Type*
     measurable_abs_sumRewards'_sub_div_sqrt hf hg c)).indicator
       (hg (measurableSet_forall_le_pullCount' (ρ * b))) :)
 
+/-- For a measurable event `E` of the histories and the outputs, the test `b 𝟙_E + G_μ` of the
+variational lower bound, with `G_μ` the estimation test of `μ`, is jointly measurable in the vector
+of means `μ` and in the history and the output. -/
+lemma measurable_indicator_add_estimationTest [MeasurableSingletonClass α]
+    {E : Set ((Σ n : ℕ, Hist 𝓞 α ℝ n) × 𝓓)} (hE : MeasurableSet E) :
+    Measurable fun q : (α → ℝ) × (Σ n : ℕ, Hist 𝓞 α ℝ n) × 𝓓 ↦
+      E.indicator (fun _ ↦ b) q.2 + estimationTest ρ b q.1 q.2.1 := by
+  have hEm : Measurable (E.indicator fun _ ↦ b) := measurable_const.indicator hE
+  fun_prop
+
 /-! ### The average of the exponential of the test over the means -/
 
 variable {B : ℝ≥0∞} {π : Measure (α → ℝ)}
@@ -238,9 +250,6 @@ theorem lintegral_lintegral_exp_indicator_add_estimationTest_le [MeasurableSingl
   have : IsFiniteMeasure π := ⟨hπ.trans_lt ENNReal.one_lt_top⟩
   have : IsFiniteMeasure P := ⟨hP.trans_lt ENNReal.one_lt_top⟩
   have hEm : Measurable (E.indicator fun _ ↦ b) := measurable_const.indicator hE
-  have hm : Measurable fun q : (α → ℝ) × (Σ n : ℕ, Hist 𝓞 α ℝ n) × 𝓓 ↦
-      E.indicator (fun _ ↦ b) q.2 + estimationTest ρ b q.1 q.2.1 := by
-    fun_prop
   have hE2 : ∫⁻ p, ENNReal.ofReal (Real.exp (E.indicator (fun _ ↦ b) p)) ∂P ≤ 2 := by
     calc ∫⁻ p, ENNReal.ofReal (Real.exp (E.indicator (fun _ ↦ b) p)) ∂P
     _ = ENNReal.ofReal (Real.exp b) * P E + P Eᶜ := by
@@ -253,7 +262,7 @@ theorem lintegral_lintegral_exp_indicator_add_estimationTest_le [MeasurableSingl
         simp [one_add_one_eq_two]
   rw [lintegral_lintegral_swap (f := fun μ (p : (Σ n : ℕ, Hist 𝓞 α ℝ n) × 𝓓) ↦
     ENNReal.ofReal (Real.exp (E.indicator (fun _ ↦ b) p + estimationTest ρ b μ p.1)))
-    hm.exp.ennreal_ofReal.aemeasurable]
+    (measurable_indicator_add_estimationTest hE).exp.ennreal_ofReal.aemeasurable]
   calc ∫⁻ p, ∫⁻ μ, ENNReal.ofReal
         (Real.exp (E.indicator (fun _ ↦ b) p + estimationTest ρ b μ p.1)) ∂π ∂P
   _ ≤ ∫⁻ p, ENNReal.ofReal (Real.exp (E.indicator (fun _ ↦ b) p)) *
