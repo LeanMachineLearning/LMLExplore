@@ -55,8 +55,9 @@ Ville's inequality, and the sums of the increments are eventually at least `-ε 
   some `P ∈ S`, the conditional law of every observation given the strict past is `P`, is an
   e-process for the i.i.d. laws of the members of `S`.
 * `ProbabilityTheory.iUnion_sequentialNull_subset_iUnion_sequentialNull_seqBlock`: if, for some
-  `P ∈ S`, the conditional law of every observation given the past is `P`, then the conditional law
-  of every block of `m` observations is the `m`-fold product of `P`.
+  `P ∈ S`, the conditional law of every observation `X n` given `ℱ n` is `P`, then the conditional
+  law of the `j`-th block of `m` observations given `ℱ (j * m)` is the `m`-fold product of `P`, for
+  every `j`.
 * `ProbabilityTheory.measure_exists_le_seqBlockProd_le`: Ville's inequality for products over
   blocks.
 * `ProbabilityTheory.ae_forall_eventually_neg_mul_le_sum_of_abs_le`: predictable bounded
@@ -118,8 +119,8 @@ theorem IsEProcess.iidNull {E : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
 
 /-- **From the observations to the blocks.** Consider the probability measures under which, for some
 `P ∈ S`, the conditional law of every observation `X n` given `ℱ n` is `P`. Under each of them, for
-some member `R` of `sampleNull S m`, the `m`-fold product of `P`, the conditional law of every block
-of `m` observations given the observations before it is `R`. -/
+some member `R` of `sampleNull S m`, the `m`-fold product of `P`, the conditional law of the `j`-th
+block of `m` observations given `ℱ (j * m)` is `R`, for every `j`. -/
 theorem iUnion_sequentialNull_subset_iUnion_sequentialNull_seqBlock {Ω : Type*}
     {mΩ : MeasurableSpace Ω} {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → 𝓧} (S : Set (Measure 𝓧))
     (hX : ∀ n, Measurable[ℱ (n + 1)] (X n)) (m : ℕ) :

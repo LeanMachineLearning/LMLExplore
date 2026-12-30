@@ -305,7 +305,8 @@ theorem iIndepFun_seqBlock (μ : ℕ → Measure 𝓧) [∀ i, IsProbabilityMeas
 
 /-- **The conditional laws of the blocks.** If the conditional law of `X n` given `ℱ n` is a measure
 `μ n` that does not depend on the past, then the conditional law of the `j`-th block of `m` terms
-given the observations before it, `ℱ (j * m)`, is `Measure.pi fun i : Fin m ↦ μ (j * m + i)`. -/
+given `ℱ (j * m)`, the information at the start of the block, is
+`Measure.pi fun i : Fin m ↦ μ (j * m + i)`. -/
 theorem HasCondLaws.seqBlock_of_const {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
     {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → 𝓧} {μ : ℕ → Measure 𝓧}
     (h : HasCondLaws X (fun n _ ↦ μ n) ℱ P) (m : ℕ) :

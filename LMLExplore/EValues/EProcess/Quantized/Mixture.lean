@@ -189,6 +189,14 @@ lemma blockQuantizedMixture_def (w : κ → ℝ≥0∞) (S₁ : Set (Measure �
     (g : ∀ k, (Fin (m k) → 𝓧) → ι k) (n : ℕ) (y : ℕ → 𝓧) :
     blockQuantizedMixture w S₁ g n y = ∑' k, w k * blockQuantizedEProcess S₁ (g k) n y := (rfl)
 
+/-- For a nonempty null, the mixture of block quantized e-processes starts at half the sum of the
+weights. -/
+@[simp]
+lemma blockQuantizedMixture_zero (w : κ → ℝ≥0∞) (hS₁ : S₁.Nonempty)
+    (g : ∀ k, (Fin (m k) → 𝓧) → ι k) (y : ℕ → 𝓧) :
+    blockQuantizedMixture w S₁ g 0 y = (∑' k, w k) * 2⁻¹ := by
+  simp [blockQuantizedMixture_def, hS₁, ENNReal.tsum_mul_right]
+
 /-- The mixture of block quantized e-processes is nondecreasing. -/
 lemma monotone_blockQuantizedMixture (w : κ → ℝ≥0∞) (S₁ : Set (Measure 𝓧))
     (g : ∀ k, (Fin (m k) → 𝓧) → ι k) (y : ℕ → 𝓧) :
