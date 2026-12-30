@@ -9,7 +9,9 @@ public import LMLExplore.Analysis.Asymptotics.RegularVariation.Basic
 public import LMLExplore.EValues.Confidence.ExtendedVille.Basic
 public import Mathlib.Probability.Distributions.Gaussian.Real
 
+import LMLExplore.Analysis.Asymptotics.RegularVariation.Karamata
 import LMLExplore.Analysis.Asymptotics.RegularVariation.UniformConvergence
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.EValues.Confidence.ExtendedVille.SampleMean
 import LMLExplore.EValues.Confidence.ExtendedVille.Scaling
 import LMLExplore.Probability.Distributions.Gaussian.Convolution
@@ -74,10 +76,9 @@ variable {ι : Type*} [Fintype ι] {π : Measure ℝ} {p : ℝ → ℝ} {α : �
 /-! ### The calibration for a constant sample -/
 
 /-- The calibration at `t` for the constant sample `y`, as an integral over the standardized
-observation `u`, if the marginal density at `y` is positive. -/
+observation `u`. -/
 private lemma extendedVilleCalibration_const_eq_lintegral [Nonempty ι] [IsFiniteMeasure π]
-    {v : ℝ≥0} (hv : v ≠ 0) (t : ℝ) {y : ℝ}
-    (hC : 0 < gaussianConvPDFReal π (v / Fintype.card ι) y) :
+    [NeZero π] {v : ℝ≥0} (hv : v ≠ 0) (t y : ℝ) :
     extendedVilleCalibration volume (fun θ ↦ gaussianPDF θ v) π t
         (mixtureLikelihoodRatio (fun θ ↦ gaussianPDF θ v) π (fun _ : ι ↦ y) t) =
       ∫⁻ u, min (gaussianPDF 0 1 u) (ENNReal.ofReal
@@ -85,6 +86,8 @@ private lemma extendedVilleCalibration_const_eq_lintegral [Nonempty ι] [IsFinit
           gaussianConvPDFReal π (v / Fintype.card ι) y *
             gaussianConvPDFReal π v (t + √v * u))) := by
   have hv' : 0 < √(v : ℝ) := by positivity
+  have hC : 0 < gaussianConvPDFReal π (v / Fintype.card ι) y :=
+    gaussianConvPDFReal_pos (by positivity) (lintegral_gaussianPDF_mean_ne_top π _ _)
   have h1 (F : ℝ → ℝ≥0∞) : ∫⁻ z, F z = ∫⁻ u, ENNReal.ofReal √v * F (t + √v * u) := by
     have h := Measure.lintegral_comp_smul volume (fun z ↦ F (t + z)) hv'.ne'
     simp only [smul_eq_mul, Module.finrank_self, pow_one] at h
@@ -105,9 +108,8 @@ private lemma extendedVilleCalibration_const_eq_lintegral [Nonempty ι] [IsFinit
 
 /-- The limit of the calibration at `t v` for the constant sample `m v`, given the pointwise limit
 of the second term of the minimum. -/
-private lemma tendsto_extendedVilleCalibration_const [Nonempty ι] [IsFiniteMeasure π]
+private lemma tendsto_extendedVilleCalibration_const [Nonempty ι] [IsFiniteMeasure π] [NeZero π]
     {t : ℝ≥0 → ℝ} {L : ℝ → ℝ≥0∞}
-    (hC : ∀ᶠ v in atTop, 0 < gaussianConvPDFReal π (v / Fintype.card ι) (m v))
     (h : ∀ u, Tendsto (fun v : ℝ≥0 ↦ ENNReal.ofReal
         (√v * gaussianPDFReal (t v) (v / Fintype.card ι) (m v) /
           gaussianConvPDFReal π (v / Fintype.card ι) (m v) *
@@ -115,8 +117,8 @@ private lemma tendsto_extendedVilleCalibration_const [Nonempty ι] [IsFiniteMeas
     Tendsto (fun v : ℝ≥0 ↦ extendedVilleCalibration volume (fun θ ↦ gaussianPDF θ v) π (t v)
         (mixtureLikelihoodRatio (fun θ ↦ gaussianPDF θ v) π (fun _ : ι ↦ m v) (t v)))
       atTop (𝓝 (∫⁻ u, min (gaussianPDF 0 1 u) (L u))) := by
-  refine Tendsto.congr' (((eventually_ne_atTop 0).and hC).mono fun v hv ↦
-    (extendedVilleCalibration_const_eq_lintegral hv.1 (t v) hv.2).symm) ?_
+  refine Tendsto.congr' ((eventually_ne_atTop 0).mono fun v hv ↦
+    (extendedVilleCalibration_const_eq_lintegral hv (t v) (m v)).symm) ?_
   refine tendsto_lintegral_filter_of_dominated_convergence (gaussianPDF 0 1)
     (.of_forall fun v ↦ ?_) (.of_forall fun v ↦ .of_forall fun u ↦ min_le_left _ _) ?_
     (.of_forall fun u ↦ tendsto_const_nhds.min (h u))
@@ -146,16 +148,12 @@ private lemma sqrt_mul_gaussianPDFReal_mul_self {n : ℕ} {v : ℝ≥0} (hv : v 
 
 /-! ### Observations of the order of `√(v * log v)` -/
 
-/-- `log v → ∞` as `v → ∞` in `ℝ≥0`. -/
-private lemma tendsto_log_coe : Tendsto (fun v : ℝ≥0 ↦ Real.log v) atTop atTop :=
-  Real.tendsto_log_atTop.comp (NNReal.tendsto_coe_atTop.2 tendsto_id)
-
 /-- If `m ^ 2 / (v * log v) → b > 0` and `s / m → x > 0`, then `log s / log v → 1 / 2`. -/
 private lemma tendsto_log_div_log_coe (hb : 0 < b) (hm : ∀ᶠ v in atTop, 0 < m v)
     (hmb : Tendsto (fun v : ℝ≥0 ↦ m v ^ 2 / (v * Real.log v)) atTop (𝓝 b)) (hx : 0 < x)
     (hs : Tendsto (fun v ↦ s v / m v) atTop (𝓝 x)) :
     Tendsto (fun v : ℝ≥0 ↦ Real.log (s v) / Real.log v) atTop (𝓝 (1 / 2)) := by
-  have hlog := tendsto_log_coe
+  have hlog := NNReal.tendsto_log_coe_atTop
   have h1 := (hmb.log hb.ne').div_atTop hlog
   have h2 := (hs.log hx.ne').div_atTop hlog
   have h3 : Tendsto (fun v : ℝ≥0 ↦ Real.log (Real.log v) / Real.log v) atTop (𝓝 0) :=
@@ -178,10 +176,10 @@ private lemma tendsto_add_sqrt_mul_div (hb : 0 < b) (hm : ∀ᶠ v in atTop, 0 <
     (hmb : Tendsto (fun v : ℝ≥0 ↦ m v ^ 2 / (v * Real.log v)) atTop (𝓝 b)) (x u : ℝ) :
     Tendsto (fun v : ℝ≥0 ↦ (x * m v + √v * u) / m v) atTop (𝓝 x) := by
   have h : Tendsto (fun v : ℝ≥0 ↦ √v / m v) atTop (𝓝 0) := by
-    have h := ((hmb.inv₀ hb.ne').mul tendsto_log_coe.inv_tendsto_atTop).sqrt
+    have h := ((hmb.inv₀ hb.ne').mul NNReal.tendsto_log_coe_atTop.inv_tendsto_atTop).sqrt
     rw [mul_zero, Real.sqrt_zero] at h
     refine h.congr' ?_
-    filter_upwards [hm, tendsto_log_coe.eventually_gt_atTop 0] with v hmv hlv
+    filter_upwards [hm, NNReal.tendsto_log_coe_atTop.eventually_gt_atTop 0] with v hmv hlv
     rw [Pi.inv_apply, inv_div, ← div_eq_mul_inv, div_right_comm]
     rw [mul_div_cancel_right₀ _ hlv.ne', Real.sqrt_div (NNReal.coe_nonneg v), Real.sqrt_sq hmv.le]
   have h' := (h.mul_const u).const_add x
@@ -222,8 +220,8 @@ private lemma tendsto_gaussianConvPDFReal_div [IsFiniteMeasure π] (hβ : 1 ≤ 
     filter_upwards [hs_top.eventually hp.eventually_pos] with v hv
     rw [Pi.div_apply, div_mul_div_cancel₀ hv.ne']
   · filter_upwards [hlim.eventually_const_lt (show c < k * (x ^ 2 * b) / (1 / 2) by linarith), hm0,
-      tendsto_log_coe.eventually_gt_atTop 0, eventually_gt_atTop 0, hs_top.eventually_gt_atTop 1]
-      with v hv hmv hlv hv0 hsv
+      NNReal.tendsto_log_coe_atTop.eventually_gt_atTop 0, eventually_gt_atTop 0,
+      hs_top.eventually_gt_atTop 1] with v hv hmv hlv hv0 hsv
     have hv0' : (0 : ℝ) < v := hv0
     have hls : 0 < Real.log (s v) := Real.log_pos hsv
     have h2 : k * ((s v / m v) ^ 2 * (m v ^ 2 / (v * Real.log v))) /
@@ -239,7 +237,7 @@ private lemma tendsto_exp_div_mul_gaussianPDFReal_atTop {a : ℝ} (hb : 0 < b)
     Tendsto (fun v ↦ Real.exp (-(a * (m v ^ 2 / v))) / p (m v) * gaussianPDFReal 0 v (s v))
       atTop atTop := by
   have hm0 := hm.eventually_gt_atTop 0
-  have hlog := tendsto_log_coe
+  have hlog := NNReal.tendsto_log_coe_atTop
   -- the logarithm of the function, up to a constant, divided by `log v`
   set E : ℝ≥0 → ℝ := fun v ↦
     -(a * (m v ^ 2 / v)) - Real.log v / 2 - s v ^ 2 / (2 * v) - Real.log (p (m v)) with hE
@@ -287,24 +285,16 @@ private lemma tendsto_gaussianConvPDFReal_card_div :
         nlinarith)
   rwa [Real.one_rpow] at h
 
-/-- The marginal density of the mean of the sample is positive at `m`, for a large variance. -/
-private lemma eventually_gaussianConvPDFReal_card_pos :
-    ∀ᶠ v in atTop, 0 < gaussianConvPDFReal π (v / Fintype.card ι) (m v) := by
-  filter_upwards [(tendsto_gaussianConvPDFReal_card_div (ι := ι) hp hm hmb hβ hπ
-    hb).eventually_const_lt one_pos, hm.eventually hp.eventually_pos] with v hv hpv
-  exact (div_pos_iff_of_pos_right hpv).1 hv
-
 /-- For `x > 0` with `β - 1 < x ^ 2 * b`, the limit of the calibration at `x * m`, given the limit
 `c` of the likelihood of `x * m`. -/
-private lemma tendsto_calibration_of_tail (hx : 0 < x) (hxb : β - 1 < x ^ 2 * b) {c : ℝ}
+private lemma tendsto_calibration_of_tail [NeZero π] (hx : 0 < x) (hxb : β - 1 < x ^ 2 * b) {c : ℝ}
     (hc : Tendsto (fun v : ℝ≥0 ↦ √v * gaussianPDFReal (x * m v) (v / Fintype.card ι) (m v)) atTop
       (𝓝 c)) :
     Tendsto (fun v : ℝ≥0 ↦ extendedVilleCalibration volume (fun θ ↦ gaussianPDF θ v) π (x * m v)
         (mixtureLikelihoodRatio (fun θ ↦ gaussianPDF θ v) π (fun _ : ι ↦ m v) (x * m v)))
       atTop (𝓝 (∫⁻ u, min (gaussianPDF 0 1 u) (ENNReal.ofReal (c * x ^ (-β))))) := by
   have hb0 : 0 < b := by linarith
-  refine tendsto_extendedVilleCalibration_const (eventually_gaussianConvPDFReal_card_pos hp hm hmb
-    hβ hπ hb) fun u ↦ ENNReal.tendsto_ofReal ?_
+  refine tendsto_extendedVilleCalibration_const fun u ↦ ENNReal.tendsto_ofReal ?_
   have h := (hc.div (tendsto_gaussianConvPDFReal_card_div (ι := ι) hp hm hmb hβ hπ hb)
     one_ne_zero).mul (tendsto_gaussianConvPDFReal_div hp hm hmb hβ hπ hb0 hx
       (tendsto_add_sqrt_mul_div hb0 (hm.eventually_gt_atTop 0) hmb x u) one_ne_zero
@@ -316,7 +306,7 @@ private lemma tendsto_calibration_of_tail (hx : 0 < x) (hxb : β - 1 < x ^ 2 * b
   field_simp
 
 /-- The calibration at `m` tends to `1`. -/
-private lemma tendsto_calibration_self :
+private lemma tendsto_calibration_self [NeZero π] :
     Tendsto (fun v : ℝ≥0 ↦ extendedVilleCalibration volume (fun θ ↦ gaussianPDF θ v) π (m v)
         (mixtureLikelihoodRatio (fun θ ↦ gaussianPDF θ v) π (fun _ : ι ↦ m v) (m v)))
       atTop (𝓝 1) := by
@@ -338,15 +328,16 @@ private lemma tendsto_calibration_self :
   simpa only [hmin, lintegral_gaussianPDF_eq_one 0 one_ne_zero, one_mul] using h
 
 /-- For `0 < x < 1` with `β - 1 < x ^ 2 * b`, the calibration at `x * m` tends to `0`. -/
-private lemma tendsto_calibration_zero (hx : 0 < x) (hx1 : x < 1) (hxb : β - 1 < x ^ 2 * b) :
+private lemma tendsto_calibration_zero [NeZero π] (hx : 0 < x) (hx1 : x < 1)
+    (hxb : β - 1 < x ^ 2 * b) :
     Tendsto (fun v : ℝ≥0 ↦ extendedVilleCalibration volume (fun θ ↦ gaussianPDF θ v) π (x * m v)
         (mixtureLikelihoodRatio (fun θ ↦ gaussianPDF θ v) π (fun _ : ι ↦ m v) (x * m v)))
       atTop (𝓝 0) := by
   have hn : (0 : ℝ) < Fintype.card ι := by exact_mod_cast Fintype.card_pos
   have hx' : 0 < 1 - x := sub_pos.2 hx1
   have h0 : Tendsto (fun v : ℝ≥0 ↦ m v ^ 2 / v) atTop atTop := by
-    refine (hmb.pos_mul_atTop (by linarith) tendsto_log_coe).congr' ?_
-    filter_upwards [tendsto_log_coe.eventually_gt_atTop 0] with v hv
+    refine (hmb.pos_mul_atTop (by linarith) NNReal.tendsto_log_coe_atTop).congr' ?_
+    filter_upwards [NNReal.tendsto_log_coe_atTop.eventually_gt_atTop 0] with v hv
     field_simp
   have h1 : Tendsto (fun v : ℝ≥0 ↦ √v * gaussianPDFReal (x * m v) (v / Fintype.card ι) (m v)) atTop
       (𝓝 0) := by
@@ -367,7 +358,6 @@ private lemma tendsto_calibration_one [NeZero π] (hx : 0 < x)
       atTop (𝓝 1) := by
   have hb0 : 0 < b := by linarith
   have hm0 := hm.eventually_gt_atTop 0
-  have hC := eventually_gaussianConvPDFReal_card_pos (ι := ι) hp hm hmb hβ hπ hb
   -- an interval `[-K, K]` with a positive mass
   obtain ⟨K, hK⟩ := exists_pos_ball (0 : ℝ) (NeZero.ne π)
   replace hK : 0 < π.real (Icc (-K) K) := by
@@ -378,7 +368,7 @@ private lemma tendsto_calibration_one [NeZero π] (hx : 0 < x)
       √v * gaussianPDFReal (x * m v) (v / Fintype.card ι) (m v) /
         gaussianConvPDFReal π (v / Fintype.card ι) (m v) *
           gaussianConvPDFReal π v (x * m v + √v * u)) atTop atTop by
-    have h' := tendsto_extendedVilleCalibration_const (ι := ι) (π := π) (L := fun _ ↦ ∞) hC fun u ↦
+    have h' := tendsto_extendedVilleCalibration_const (ι := ι) (π := π) (L := fun _ ↦ ∞) fun u ↦
       ENNReal.tendsto_ofReal_atTop.comp (h u)
     simpa [lintegral_gaussianPDF_eq_one 0 one_ne_zero] using h'
   intro u
@@ -392,8 +382,8 @@ private lemma tendsto_calibration_one [NeZero π] (hx : 0 < x)
     (a := Fintype.card ι * (1 - x) ^ 2 / 2) hp hm hmb hb0 hs (by linarith)).const_mul_atTop
       (show 0 < √(Fintype.card ι / (2 * Real.pi)) / 2 * π.real (Icc (-K) K) by positivity))
   filter_upwards [(tendsto_gaussianConvPDFReal_card_div (ι := ι) hp hm hmb hβ hπ
-    hb).eventually_lt_const one_lt_two, hm.eventually hp.eventually_pos, eventually_gt_atTop 0, hC]
-    with v hv hpv hv0 hCpos
+    hb).eventually_lt_const one_lt_two, hm.eventually hp.eventually_pos, eventually_gt_atTop 0]
+    with v hv hpv hv0
   rw [div_lt_iff₀ hpv] at hv
   calc _ = √v * gaussianPDFReal (x * m v) (v / Fintype.card ι) (m v) / (2 * p (m v)) *
         (π.real (Icc (-K) K) * gaussianPDFReal 0 v (|x * m v + √v * u| + K)) := by
@@ -402,27 +392,14 @@ private lemma tendsto_calibration_one [NeZero π] (hx : 0 < x)
     _ ≤ _ := by
         have h1 := gaussianPDFReal_nonneg (x * m v) (v / Fintype.card ι) (m v)
         have h2 := gaussianPDFReal_nonneg 0 v (|x * m v + √v * u| + K)
+        have h3 : 0 < gaussianConvPDFReal π (v / Fintype.card ι) (m v) :=
+          gaussianConvPDFReal_pos (by positivity) (lintegral_gaussianPDF_mean_ne_top π _ _)
         gcongr
         exact measureReal_Icc_mul_gaussianPDFReal_le (lintegral_gaussianPDF_mean_ne_top π v _) K
 
 end Limits
 
 /-! ### The sets that are not intervals -/
-
-/-- A measure with a regularly varying density on a half-line `(x₀, ∞)` is not `0`. -/
-private lemma neZero_of_restrict_Ioi_eq (hp : IsRegularlyVarying p (-β) atTop)
-    (hπ : π.restrict (Ioi x₀) =
-      (volume.withDensity fun x ↦ ENNReal.ofReal (p x)).restrict (Ioi x₀)) : NeZero π := by
-  refine ⟨fun h ↦ ?_⟩
-  obtain ⟨X, hX⟩ := eventually_atTop.1 hp.eventually_pos
-  rw [h, Measure.restrict_zero, restrict_withDensity measurableSet_Ioi] at hπ
-  replace hπ := (withDensity_eq_zero_iff hp.measurable.ennreal_ofReal.aemeasurable).1 hπ.symm
-  have h2 : volume (Ioi (max X x₀)) = 0 := by
-    refine measure_eq_zero_iff_ae_notMem.2
-      (((ae_restrict_iff' measurableSet_Ioi).1 hπ).mono fun t hp0 ht ↦ ?_)
-    rw [mem_Ioi, max_lt_iff] at ht
-    exact (ENNReal.ofReal_pos.2 (hX t ht.1.le)).ne' (hp0 ht.2)
-  simp at h2
 
 /-- **Heavy-tailed priors do not give intervals when the noise is large** [EVR26, Note 65,
 Section 5]. Let the prior `π` be a finite measure that has on `(x₀, ∞)` the density `p`, regularly
@@ -436,7 +413,7 @@ theorem eventually_exists_not_ordConnected_extendedVilleSet_gaussianPDF [Nonempt
     (hα0 : α ≠ 0) (hα1 : α < 1) :
     ∀ᶠ v : ℝ≥0 in atTop, ∃ y : ι → ℝ,
       ¬ (extendedVilleSet volume (fun θ ↦ gaussianPDF θ v) π α y).OrdConnected := by
-  have := neZero_of_restrict_Ioi_eq hp hπ
+  have := hp.neZero_of_restrict_Ioi_eq hπ
   have hβ' : 0 < β - 1 := sub_pos.2 hβ
   have hn : (0 : ℝ) < Fintype.card ι := by exact_mod_cast Fintype.card_pos
   -- the constants `x₁ < x₂ < 1` and `κ`
@@ -452,11 +429,12 @@ theorem eventually_exists_not_ordConnected_extendedVilleSet_gaussianPDF [Nonempt
   -- the observations
   set m : ℝ≥0 → ℝ := fun v ↦ √((β - 1) / κ * (v * Real.log v)) with hm_def
   have hm : Tendsto m atTop atTop := Real.tendsto_sqrt_atTop.comp
-    (((NNReal.tendsto_coe_atTop.2 tendsto_id).atTop_mul_atTop₀ tendsto_log_coe).const_mul_atTop
-      (by positivity))
+    (((NNReal.tendsto_coe_atTop.2 tendsto_id).atTop_mul_atTop₀
+      NNReal.tendsto_log_coe_atTop).const_mul_atTop (by positivity))
   have hmb : Tendsto (fun v : ℝ≥0 ↦ m v ^ 2 / (v * Real.log v)) atTop (𝓝 ((β - 1) / κ)) := by
     refine tendsto_const_nhds.congr' ?_
-    filter_upwards [tendsto_log_coe.eventually_gt_atTop 0, eventually_gt_atTop 0] with v hlv hv
+    filter_upwards [NNReal.tendsto_log_coe_atTop.eventually_gt_atTop 0, eventually_gt_atTop 0]
+      with v hlv hv
     have hv' : (0 : ℝ) < v := hv
     rw [hm_def, Real.sq_sqrt (by positivity)]
     field_simp
