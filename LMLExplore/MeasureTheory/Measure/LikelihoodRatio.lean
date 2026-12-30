@@ -45,8 +45,13 @@ The measures are σ-finite in all the statements.
   respect to `P`. Hence `MeasureTheory.withDensity_likelihoodRatio_le` and
   `MeasureTheory.withDensity_inv_likelihoodRatio_le`: the measures `(q / p) P` and `(p / q) Q` are
   at most `Q` and `P`.
+* `MeasureTheory.ae_likelihoodRatio_ne_zero_imp_iff`: a property holds almost everywhere under `P`
+  where it is positive if and only if it holds almost everywhere under `Q` where it is finite.
 * `MeasureTheory.lintegral_likelihoodRatio_mul_add_setLIntegral`: the change of measure for
   integrals, with a term for the set where the likelihood ratio is infinite.
+* `MeasureTheory.lintegral_le_mul_of_likelihoodRatio_le`,
+  `MeasureTheory.mul_lintegral_le_of_le_likelihoodRatio`: a bound `c` on the likelihood ratio where
+  `f ≠ 0`, finite for the upper bound, bounds `∫⁻ f ∂Q` by `c * ∫⁻ f ∂P`.
 * `MeasureTheory.likelihoodRatio_eq_div_of_measure_singleton_ne_zero`: at an atom of `Q + P`, it is
   the quotient of the masses.
 
@@ -150,6 +155,11 @@ lemma measurableSet_likelihoodRatio_ne_top (Q P : Measure Ω) :
     MeasurableSet {ω | likelihoodRatio Q P ω ≠ ∞} :=
   (measurable_likelihoodRatio Q P (measurableSet_singleton ∞)).compl
 
+/-- The set where the likelihood ratio is positive is measurable. -/
+lemma measurableSet_likelihoodRatio_ne_zero (Q P : Measure Ω) :
+    MeasurableSet {ω | likelihoodRatio Q P ω ≠ 0} :=
+  (measurable_likelihoodRatio Q P (measurableSet_singleton 0)).compl
+
 /-- **The likelihood ratio as a density**: the restriction of `Q` to the set where the likelihood
 ratio of `Q` against `P` is finite has the likelihood ratio as density with respect to `P`. -/
 theorem withDensity_likelihoodRatio (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
@@ -186,6 +196,14 @@ theorem withDensity_inv_likelihoodRatio_le (Q P : Measure Ω) [SigmaFinite Q] [S
   (withDensity_congr_ae ((Measure.AbsolutelyContinuous.rfl.add_right P).ae_le
     (inv_likelihoodRatio_ae_eq Q P))).trans_le (withDensity_likelihoodRatio_le P Q)
 
+/-- A property holds `P`-almost everywhere where the likelihood ratio of `Q` against `P` is positive
+if and only if it holds `Q`-almost everywhere where the likelihood ratio is finite. -/
+theorem ae_likelihoodRatio_ne_zero_imp_iff [SigmaFinite Q] [SigmaFinite P] {p : Ω → Prop} :
+    (∀ᵐ ω ∂P, likelihoodRatio Q P ω ≠ 0 → p ω) ↔ ∀ᵐ ω ∂Q, likelihoodRatio Q P ω ≠ ∞ → p ω := by
+  rw [← ae_withDensity_iff (measurable_likelihoodRatio Q P), withDensity_likelihoodRatio,
+    ae_restrict_iff' (measurableSet_likelihoodRatio_ne_top Q P)]
+  simp only [Set.mem_ofPred_eq]
+
 /-- **Change of measure without absolute continuity**: an integral under `Q` is the integral under
 `P` with the likelihood ratio as a factor, plus the integral under `Q` on the set where the
 likelihood ratio is infinite. -/
@@ -197,6 +215,34 @@ theorem lintegral_likelihoodRatio_mul_add_setLIntegral (Q P : Measure Ω) [Sigma
   simp only [Pi.mul_apply] at h
   rw [← h, withDensity_likelihoodRatio, add_comm]
   exact lintegral_add_compl f (measurable_likelihoodRatio Q P (measurableSet_singleton ∞))
+
+/-- If the likelihood ratio of `Q` against `P` is at most `c ≠ ∞` where `f` is not `0`, then the
+integral of `f` under `Q` is at most `c` times its integral under `P`. -/
+theorem lintegral_le_mul_of_likelihoodRatio_le [SigmaFinite Q] [SigmaFinite P] {f : Ω → ℝ≥0∞}
+    (hf : AEMeasurable f P) {c : ℝ≥0∞} (hc : c ≠ ∞)
+    (h : ∀ ω, f ω ≠ 0 → likelihoodRatio Q P ω ≤ c) : ∫⁻ ω, f ω ∂Q ≤ c * ∫⁻ ω, f ω ∂P := by
+  have h0 : ∫⁻ ω in {ω | likelihoodRatio Q P ω = ∞}, f ω ∂Q = 0 := by
+    refine setLIntegral_eq_zero (measurable_likelihoodRatio Q P (measurableSet_singleton ∞))
+      fun ω hω ↦ ?_
+    by_contra h0
+    exact hc (top_le_iff.1 (hω.symm.trans_le (h ω h0)))
+  rw [← lintegral_likelihoodRatio_mul_add_setLIntegral Q P hf, h0, add_zero,
+    ← lintegral_const_mul'' _ hf]
+  refine lintegral_mono fun ω ↦ ?_
+  rcases eq_or_ne (f ω) 0 with h0 | h0
+  · simp [h0]
+  · exact mul_le_mul_left (h ω h0) _
+
+/-- If the likelihood ratio of `Q` against `P` is at least `c` where `f` is not `0`, then the
+integral of `f` under `Q` is at least `c` times its integral under `P`. -/
+theorem mul_lintegral_le_of_le_likelihoodRatio [SigmaFinite Q] [SigmaFinite P] {f : Ω → ℝ≥0∞}
+    (hf : AEMeasurable f P) {c : ℝ≥0∞} (h : ∀ ω, f ω ≠ 0 → c ≤ likelihoodRatio Q P ω) :
+    c * ∫⁻ ω, f ω ∂P ≤ ∫⁻ ω, f ω ∂Q := by
+  rw [← lintegral_likelihoodRatio_mul_add_setLIntegral Q P hf, ← lintegral_const_mul'' _ hf]
+  refine le_add_right (lintegral_mono fun ω ↦ ?_)
+  rcases eq_or_ne (f ω) 0 with h0 | h0
+  · simp [h0]
+  · exact mul_le_mul_left (h ω h0) _
 
 /-- `Q` is absolutely continuous with respect to `P` exactly when the likelihood ratio of `Q`
 against `P` is finite almost everywhere under `Q`. -/
