@@ -271,6 +271,7 @@ lemma convex_signedHull : Convex ℝ≥0∞ (signedHull T) := by
     ⟨?_, convex_setOfPred_isProbabilityMeasure h₁.2 h₂.2 ha hb hab⟩
   lift a to ℝ≥0 using ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_self_add)
   lift b to ℝ≥0 using ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_add_self)
+  rw [coe_nnreal_smul, coe_nnreal_smul]
   exact add_mem (Submodule.smul_mem _ a h₁.1) (Submodule.smul_mem _ b h₂.1)
 
 /-- The signed hull of a set of probability measures contains its convex hull. -/
