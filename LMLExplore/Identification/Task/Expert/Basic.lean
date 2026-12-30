@@ -48,7 +48,9 @@ admissible model with a single correct answer at which the sequence determines `
 * `LMLExplore.Identification.IdentTask.IsExpert.expertValue_le_designRate`: the value of an expert
   of the answer `j` is at most `D*(θ, ¬j)` at every model `θ`.
 * `LMLExplore.Identification.IdentTask.IsExpert.expertValue_nonpos`: the value of an expert of the
-  answer `j` is at most `0` at the alternatives to `j`.
+  answer `j` is at most `0` at the alternatives to `j`, in particular
+  (`LMLExplore.Identification.IdentTask.IsExpert.expertValue_nonpos_of_ne`) at the admissible models
+  with a single correct answer `i ≠ j`.
 * `LMLExplore.Identification.IdentTask.isExpert_toReal_log`: the logarithm of an e-variable of one
   table against the alternatives to `j`, bounded below by a positive constant and above by a
   finite one, is an expert of the answer `j`.
@@ -56,7 +58,7 @@ admissible model with a single correct answer at which the sequence determines `
   determines `D*` at `θ` for `i` exactly when every real below `D*(θ, ¬i)` is below the value at
   `θ` of one of its experts of the answer `i`.
 * `LMLExplore.Identification.IdentTask.DeterminesDesignRate.mem_range`: if a sequence of experts
-  determines `D* > 0` at `θ` for `i`, some expert of the sequence has the answer `i`.
+  determines `D*` at `θ` for `i`, some expert of the sequence has the answer `i`.
 * `LMLExplore.Identification.IdentTask.exists_isExpert_range_eq_insert`: a countable family of
   experts, with a zero expert `(i₀, 1, 0)` added, is a sequence of experts with the same answers
   and values.
@@ -195,6 +197,12 @@ theorem IsExpert.expertValue_nonpos (hg : task.IsExpert j S g) (hθ : θ ∈ tas
   simp only [klDiv_self, mul_zero, Finset.sum_const_zero, EReal.coe_ennreal_zero] at h
   exact div_nonpos_of_nonpos_of_nonneg (EReal.coe_nonpos.1 h) (Nat.cast_nonneg _)
 
+/-- At an admissible model `θ` with the single correct answer `i`, the value of an expert of another
+answer is at most `0`. -/
+theorem IsExpert.expertValue_nonpos_of_ne {i : ℐ} (hg : task.IsExpert j S g) (hθ : θ ∈ task.M)
+    (hi : task.correct θ = {i}) (hj : j ≠ i) : task.expertValue S g θ ≤ 0 :=
+  hg.expertValue_nonpos (task.mem_alt_iff.2 ⟨hθ, by rwa [hi, Set.mem_singleton_iff]⟩)
+
 /-- The function `0` of the tables of a design `S ≠ 0` is an expert for every answer. With the
 shape `1`, one observation of each arm, this is the *zero expert* `(j, 1, 0)`. -/
 theorem isExpert_zero (task : IdentTask α Θ ℐ 𝓨) (j : ℐ) (hS : S ≠ 0) :
@@ -272,15 +280,16 @@ theorem determinesDesignRate_iff_forall_lt (hg : ∀ e, task.IsExpert (j e) (S e
       (le_iSup₂_of_le (f := fun e (_ : j e = i) ↦ (task.expertValue (S e) (g e) θ : EReal)) e he
         le_rfl)
 
-/-- If a sequence of experts determines `D* > 0` at `θ` for the answer `i`, some expert of the
-sequence has the answer `i`. -/
-lemma DeterminesDesignRate.mem_range (hdet : task.DeterminesDesignRate j S g θ i)
-    (hpos : 0 < designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)) :
+/-- If a sequence of experts determines `D*` at `θ` for the answer `i`, some expert of the sequence
+has the answer `i`. -/
+lemma DeterminesDesignRate.mem_range (hdet : task.DeterminesDesignRate j S g θ i) :
     i ∈ Set.range j := by
   by_contra h
   rw [Set.mem_range, not_exists] at h
-  rw [← hdet.iSup_eq] at hpos
-  simp [h] at hpos
+  -- otherwise `D* ≥ 0` is the supremum of the empty set
+  have h0 := designRate_nonneg (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' task.alt i)
+  rw [← hdet.iSup_eq] at h0
+  simp [h] at h0
 
 /-- **A countable family of experts is a sequence of experts** [EVR26, Note 55, Section 2]. The
 experts `(jj k, SS k, gg k)` of a countable family, possibly empty, together with the zero expert

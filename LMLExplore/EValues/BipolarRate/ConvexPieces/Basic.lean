@@ -5,11 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.EValues.EProcess.GeneralizedLikelihoodRatio
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.TestSupermartingale.SequentialNull
 public import LMLExplore.Probability.Distributions.ProdBernoulli
-public import Mathlib.Probability.Process.HittingTime
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.EValues.BipolarRate.Finite
@@ -36,14 +36,15 @@ general, a test supermartingale: the minimum over the pieces of the likelihood r
 the alternative against its projections on the pieces, a sequential intersection–union test
 [EVR26, Note 32, Statement 2].
 
-**The minimum of likelihood ratios.** On a discrete alphabet `𝓧`, for laws `Q` and `P j`, `j` in a
-type `κ`, the process `minLikelihoodRatio Q P` is `⨅ j, ∏ k < n, Q {ω k} / P j {ω k}` at time `n`.
-On a finite alphabet, with `κ` finite and `Q ≪ P j` for every `j`, the logarithm of the product
-for `j` is a random walk with bounded increments of mean `KL(Q ‖ P j)` under the i.i.d. law of
-`Q`. By the strong law of large numbers (Tau Ceti's `strong_law_ae_infinitePi`) and dominated
-convergence, `(1/n) log` of the minimum tends to `min_j KL(Q ‖ P j)` almost surely and in
-expectation; and since finitely many walks with bounded increments are above `c n` from a time of
-finite mean on, for every `c` below their drifts
+**The minimum of likelihood ratios.** For laws `Q` and `P j`, `j` in a type `κ`, the process is the
+generalized likelihood ratio `ProbabilityTheory.glrProcess Q (Set.range P)` of the observations
+against the laws `P j`. At a time `n`, it is `⨅ j, ∏ k < n, Q {ω k} / P j {ω k}` on the sequences
+`ω` of atoms of `Q`. On a finite alphabet, with `κ` finite and `Q ≪ P j` for every `j`, the
+logarithm of the product for `j` is a random walk with bounded increments of mean `KL(Q ‖ P j)`
+under the i.i.d. law of `Q`. By the strong law of large numbers (Tau Ceti's
+`strong_law_ae_infinitePi`) and dominated convergence, `(1/n) log` of the minimum tends to
+`min_j KL(Q ‖ P j)` almost surely and in expectation; and since finitely many walks with bounded
+increments are above `c n` from a time of finite mean on, for every `c` below their drifts
 (`ProbabilityTheory.exists_lintegral_ne_top_forall_ge_mul_le_sum`), the test that rejects when the
 minimum reaches `α⁻¹` makes at most `(1 + o(1)) log (1/α) / min_j KL(Q ‖ P j)` observations in
 expectation (`ProbabilityTheory.limsup_lintegral_hittingAfter_div_log_le`).
@@ -66,36 +67,31 @@ rate `KL_inf`. The alphabet `ι → Bool` is finite, so the bipolar rate is `KL_
 lower bound `log (1/α) / d` on expected stopping times
 (`ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_lintegral`) to first order.
 
-## Main definitions
-
-* `ProbabilityTheory.minLikelihoodRatio Q P`: the minimum over `j` of the likelihood ratio
-  processes of `Q` against `P j` on a discrete alphabet.
-
 ## Main statements
 
 * `ProbabilityTheory.log_iInf_prod_measure_div_eq`: the logarithm of a minimum of products of
   ratios of masses is the minimum of the sums of the logarithms of the real ratios.
 * `ProbabilityTheory.ae_tendsto_inf'_sum_log_div`: the strong law for the minimum of the sums of
   the log-likelihood ratios.
-* `ProbabilityTheory.ae_tendsto_log_minLikelihoodRatio_div`,
-  `ProbabilityTheory.tendsto_eintegral_log_minLikelihoodRatio_div`: on a finite alphabet,
+* `ProbabilityTheory.ae_tendsto_log_glrProcess_div`,
+  `ProbabilityTheory.tendsto_eintegral_log_glrProcess_div`: on a finite alphabet,
   `(1/n) log` of the minimum tends to `min_j KL(Q ‖ P j)`, almost surely and in expectation.
-* `ProbabilityTheory.limsup_lintegral_hittingAfter_minLikelihoodRatio_div_log_le`: its test of level
+* `ProbabilityTheory.limsup_lintegral_glrTime_div_log_le`: its test of level
   `α` makes at most `(1 + o(1)) log (1/α) / min_j KL(Q ‖ P j)` observations in expectation.
 * `ProbabilityTheory.isEVar_prodBernoulli_div_prodBernoulli`,
   `ProbabilityTheory.isTestSupermartingale_prod_prodBernoulli_div_prodBernoulli`
   [EVR26, Note 32, Statement 2]: the likelihood ratio against the projection on a convex set of
   coins is an e-variable for that set, and its products are a test supermartingale for its
   sequential null.
-* `ProbabilityTheory.isEProcess_minLikelihoodRatio_prodBernoulli`,
-  `ProbabilityTheory.isLevelStoppingTime_hittingAfter_minLikelihoodRatio_prodBernoulli`
+* `ProbabilityTheory.isEProcess_glrProcess_prodBernoulli`,
+  `ProbabilityTheory.isLevelStoppingTime_glrTime_prodBernoulli`
   [EVR26, Note 32, Statement 2]: the minimum over the pieces is an e-process for the union of the
   sequential nulls of the pieces, and its test of level `α` has level `α`;
   `ProbabilityTheory.iidNull_prodBernoulli_iUnion_subset`: the i.i.d. null of the union is in the
   union of the sequential nulls of the pieces.
-* `ProbabilityTheory.ae_tendsto_log_minLikelihoodRatio_prodBernoulli_div`
+* `ProbabilityTheory.ae_tendsto_log_glrProcess_prodBernoulli_div`
   [EVR26, Note 32, Statement 2]: `(1/n) log` of the minimum tends to `KL_inf` almost surely.
-* `ProbabilityTheory.tendsto_lintegral_hittingAfter_minLikelihoodRatio_prodBernoulli_div_log`
+* `ProbabilityTheory.tendsto_lintegral_glrTime_prodBernoulli_div_log`
   [EVR26, Note 32, Statement 2]: the test makes `(1 + o(1)) log (1/α) / KL_inf` observations in
   expectation as `α → 0`.
 
@@ -124,33 +120,7 @@ namespace ProbabilityTheory
 
 variable {𝓧 κ : Type*} {m𝓧 : MeasurableSpace 𝓧}
 
-/-! ### The minimum of likelihood ratios on a discrete alphabet -/
-
-/-- The minimum over `j` of the likelihood ratio processes of `Q` against `P j` on a discrete
-alphabet: at time `n`, `⨅ j, ∏ k < n, Q {ω k} / P j {ω k}`, a function of the first `n`
-observations. -/
-noncomputable def minLikelihoodRatio (Q : Measure 𝓧) (P : κ → Measure 𝓧) (n : ℕ) (ω : ℕ → 𝓧) :
-    ℝ≥0∞ :=
-  ⨅ j, ∏ k ∈ Finset.range n, Q {ω k} / P j {ω k}
-
-/-- The value of `minLikelihoodRatio`. -/
-theorem minLikelihoodRatio_def (Q : Measure 𝓧) (P : κ → Measure 𝓧) (n : ℕ) (ω : ℕ → 𝓧) :
-    minLikelihoodRatio Q P n ω = ⨅ j, ∏ k ∈ Finset.range n, Q {ω k} / P j {ω k} :=
-  (rfl)
-
-/-- The minimum of the likelihood ratios is at most each of them. -/
-theorem minLikelihoodRatio_le (Q : Measure 𝓧) (P : κ → Measure 𝓧) (j : κ) (n : ℕ)
-    (ω : ℕ → 𝓧) : minLikelihoodRatio Q P n ω ≤ ∏ k ∈ Finset.range n, Q {ω k} / P j {ω k} :=
-  iInf_le _ j
-
-/-- On a countable alphabet with measurable singletons, the minimum of countably many likelihood
-ratio processes is adapted to the filtration `Filtration.piLT` of the past observations. -/
-theorem adapted_minLikelihoodRatio [Countable 𝓧] [MeasurableSingletonClass 𝓧] [Countable κ]
-    (Q : Measure 𝓧) (P : κ → Measure 𝓧) :
-    Adapted Filtration.piLT (minLikelihoodRatio Q P) := fun _ ↦
-  Measurable.iInf fun j ↦ Finset.measurable_prod _ fun _ hk ↦
-    (measurable_of_countable fun x : 𝓧 ↦ Q {x} / P j {x}).comp
-      (Filtration.measurable_piLT_apply (Finset.mem_range.1 hk))
+/-! ### The minimum of likelihood ratios on a finite alphabet -/
 
 variable [MeasurableSingletonClass 𝓧] {Q : Measure 𝓧} {P : κ → Measure 𝓧}
 
@@ -199,12 +169,16 @@ theorem log_iInf_prod_measure_div_eq {ι : Type*} [Fintype κ] [Nonempty κ] {μ
 omit [MeasurableSingletonClass 𝓧] in
 /-- **The logarithm of the minimum of the likelihood ratios** on a path of atoms of `Q` and of the
 `P j` is the minimum of the sums of the log-likelihood ratios. -/
-private lemma log_minLikelihoodRatio_eq [Fintype κ] [Nonempty κ] [IsFiniteMeasure Q]
+private lemma log_glrProcess_eq [Fintype κ] [Nonempty κ] [IsFiniteMeasure Q]
     [∀ j, IsFiniteMeasure (P j)] {ω : ℕ → 𝓧} (hQ : ∀ k, Q {ω k} ≠ 0)
     (hP : ∀ j k, P j {ω k} ≠ 0) (n : ℕ) :
-    ENNReal.log (minLikelihoodRatio Q P n ω) = ((Finset.univ.inf' Finset.univ_nonempty fun j ↦
-      ∑ k ∈ Finset.range n, Real.log (Q.real {ω k} / (P j).real {ω k}) : ℝ) : EReal) :=
-  log_iInf_prod_measure_div_eq (μ := fun _ ↦ Q) (ν := fun j _ ↦ P j) (t := fun k ↦ {ω k}) hQ hP _
+    ENNReal.log (glrProcess Q (range P) n ω) = ((Finset.univ.inf' Finset.univ_nonempty fun j ↦
+      ∑ k ∈ Finset.range n, Real.log (Q.real {ω k} / (P j).real {ω k}) : ℝ) : EReal) := by
+  have h (j : κ) (k : ℕ) : likelihoodRatio Q (P j) (ω k) = Q {ω k} / P j {ω k} :=
+    likelihoodRatio_eq_div_of_measure_singleton_ne_zero (by simp [hQ k])
+  simp only [glrProcess_apply, iInf_range, h]
+  exact log_iInf_prod_measure_div_eq (μ := fun _ ↦ Q) (ν := fun j _ ↦ P j) (t := fun k ↦ {ω k})
+    hQ hP _
 
 omit [MeasurableSingletonClass 𝓧] in
 /-- Almost surely under the i.i.d. law of `Q`, every observation is an atom of `Q`, and of every
@@ -254,16 +228,16 @@ theorem ae_tendsto_inf'_sum_log_div [Finite 𝓧] [Fintype κ] [Nonempty κ]
 surely.** On a finite alphabet, let `Q` and `P j`, for `j` in a finite type, be probability
 measures with `Q ≪ P j`. Almost surely under the i.i.d. law of `Q`, `(1/n) log` of the minimum
 over `j` of the likelihood ratios of `Q` against `P j` tends to `min_j KL(Q ‖ P j)`. -/
-theorem ae_tendsto_log_minLikelihoodRatio_div [Finite 𝓧] [Finite κ] (Q : Measure 𝓧)
+theorem ae_tendsto_log_glrProcess_div [Finite 𝓧] [Finite κ] (Q : Measure 𝓧)
     [IsProbabilityMeasure Q] [∀ j, IsProbabilityMeasure (P j)] (hQP : ∀ j, Q ≪ P j) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
-      Tendsto (fun n : ℕ ↦ ENNReal.log (minLikelihoodRatio Q P n ω) / (n : EReal)) atTop
+      Tendsto (fun n : ℕ ↦ ENNReal.log (glrProcess Q (range P) n ω) / (n : EReal)) atTop
         (𝓝 ((⨅ j, klDiv Q (P j) : ℝ≥0∞) : EReal)) := by
   have := Fintype.ofFinite κ
   rcases isEmpty_or_nonempty κ with hκ | hκ
   · refine .of_forall fun ω ↦ tendsto_const_nhds.congr' ?_
     filter_upwards [eventually_ge_atTop 1] with n hn
-    rw [minLikelihoodRatio_def, iInf_of_empty, iInf_of_empty, ENNReal.log_top,
+    rw [range_eq_empty, glrProcess_empty, iInf_of_empty, ENNReal.log_top,
       EReal.top_div_of_pos_ne_top (by exact_mod_cast hn) (EReal.natCast_ne_top n),
       EReal.coe_ennreal_top]
   filter_upwards [ae_tendsto_inf'_sum_log_div hQP, ae_forall_measure_singleton_ne_zero hQP]
@@ -271,17 +245,17 @@ theorem ae_tendsto_log_minLikelihoodRatio_div [Finite 𝓧] [Finite κ] (Q : Mea
   rw [coe_iInf_klDiv_eq hQP]
   refine ((continuous_coe_real_ereal.tendsto _).comp hω).congr' ?_
   filter_upwards with n
-  rw [log_minLikelihoodRatio_eq hpos.1 hpos.2 n, Function.comp_apply, ← EReal.coe_natCast,
+  rw [log_glrProcess_eq hpos.1 hpos.2 n, Function.comp_apply, ← EReal.coe_natCast,
     EReal.coe_div]
 
 /-- **The minimum of the likelihood ratios grows at the smallest relative entropy, in
-expectation.** Under the hypotheses of `ae_tendsto_log_minLikelihoodRatio_div`, the expected
+expectation.** Under the hypotheses of `ae_tendsto_log_glrProcess_div`, the expected
 logarithm of the minimum of the likelihood ratios at time `n`, divided by `n`, tends to
 `min_j KL(Q ‖ P j)`: the log-likelihood ratios are bounded on a finite alphabet, and dominated
 convergence applies. -/
-theorem tendsto_eintegral_log_minLikelihoodRatio_div [Finite 𝓧] [Finite κ] (Q : Measure 𝓧)
+theorem tendsto_eintegral_log_glrProcess_div [Finite 𝓧] [Finite κ] (Q : Measure 𝓧)
     [IsProbabilityMeasure Q] [∀ j, IsProbabilityMeasure (P j)] (hQP : ∀ j, Q ≪ P j) :
-    Tendsto (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (minLikelihoodRatio Q P n ω)
+    Tendsto (fun n : ℕ ↦ (∫ᵉ ω, ENNReal.log (glrProcess Q (range P) n ω)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (n : EReal)) atTop
       (𝓝 ((⨅ j, klDiv Q (P j) : ℝ≥0∞) : EReal)) := by
   classical
@@ -290,7 +264,7 @@ theorem tendsto_eintegral_log_minLikelihoodRatio_div [Finite 𝓧] [Finite κ] (
   rcases isEmpty_or_nonempty κ with hκ | hκ
   · refine tendsto_const_nhds.congr' ?_
     filter_upwards [eventually_ge_atTop 1] with n hn
-    simp only [minLikelihoodRatio_def, iInf_of_empty, ENNReal.log_top, eintegral_const,
+    simp only [range_eq_empty, glrProcess_empty, iInf_of_empty, ENNReal.log_top, eintegral_const,
       measure_univ, EReal.coe_ennreal_one, mul_one, EReal.coe_ennreal_top]
     rw [EReal.top_div_of_pos_ne_top (by exact_mod_cast hn) (EReal.natCast_ne_top n)]
   set L : κ → 𝓧 → ℝ := fun j x ↦ Real.log (Q.real {x} / (P j).real {x})
@@ -317,13 +291,13 @@ theorem tendsto_eintegral_log_minLikelihoodRatio_div [Finite 𝓧] [Finite κ] (
   have hFint (n : ℕ) : Integrable (F n) (Measure.infinitePi fun _ : ℕ ↦ Q) :=
     Integrable.of_bound (hFmeas n).aestronglyMeasurable (n * c)
       (.of_forall fun ω ↦ by simpa [Real.norm_eq_abs] using hFbound n ω)
-  have heint (n : ℕ) : ∫ᵉ ω, ENNReal.log (minLikelihoodRatio Q P n ω)
+  have heint (n : ℕ) : ∫ᵉ ω, ENNReal.log (glrProcess Q (range P) n ω)
       ∂Measure.infinitePi (fun _ : ℕ ↦ Q) =
         ((∫ ω, F n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) : ℝ) : EReal) := by
     rw [← eintegral_eq_integral (hFint n)]
     refine eintegral_congr_ae ?_
     filter_upwards [ae_forall_measure_singleton_ne_zero hQP] with ω hpos
-    exact log_minLikelihoodRatio_eq hpos.1 hpos.2 n
+    exact log_glrProcess_eq hpos.1 hpos.2 n
   -- dominated convergence for `F n / n`
   have hlim : Tendsto (fun n : ℕ ↦ ∫ ω, F n ω / n ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) atTop
       (𝓝 (Finset.univ.inf' Finset.univ_nonempty fun j ↦ (klDiv Q (P j)).toReal)) := by
@@ -344,25 +318,25 @@ theorem tendsto_eintegral_log_minLikelihoodRatio_div [Finite 𝓧] [Finite κ] (
   rw [heint n, Function.comp_apply, integral_div, ← EReal.coe_natCast, EReal.coe_div]
 
 /-- **The test of the minimum of the likelihood ratios is fast.** Under the hypotheses of
-`ae_tendsto_log_minLikelihoodRatio_div`, the first time `τ α` at which the minimum of the
+`ae_tendsto_log_glrProcess_div`, the first time `τ α` at which the minimum of the
 likelihood ratios reaches `α⁻¹` satisfies
 `limsup_{α → 0} 𝔼[τ α] / log (1/α) ≤ 1 / min_j KL(Q ‖ P j)` under the i.i.d. law of `Q`: for
 every `c` below the drifts `KL(Q ‖ P j)` of the walks of the log-likelihood ratios, which have
 bounded increments, the walks are all above `c n` from a time of finite mean on. -/
-theorem limsup_lintegral_hittingAfter_minLikelihoodRatio_div_log_le [Finite 𝓧] [Finite κ]
+theorem limsup_lintegral_glrTime_div_log_le [Finite 𝓧] [Finite κ]
     (Q : Measure 𝓧) [IsProbabilityMeasure Q] [∀ j, IsProbabilityMeasure (P j)]
     (hQP : ∀ j, Q ≪ P j) :
-    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter (minLikelihoodRatio Q P) (Ici α⁻¹) 0 ω)
+    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (glrTime Q (range P) α ω)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤
       (⨅ j, klDiv Q (P j))⁻¹ := by
   have := Fintype.ofFinite κ
   have := Fintype.ofFinite 𝓧
-  have h := limsup_lintegral_hittingAfter_div_log_le (E := minLikelihoodRatio Q P)
+  have h := limsup_lintegral_hittingAfter_div_log_le (E := glrProcess Q (range P))
     (Q := Measure.infinitePi fun _ : ℕ ↦ Q) (L := ((⨅ j, klDiv Q (P j) : ℝ≥0∞) : EReal))
     fun c hc hcL ↦ ?_
-  · rwa [EReal.toENNReal_coe] at h
+  · simpa only [glrTime_def, EReal.toENNReal_coe] using h
   rcases isEmpty_or_nonempty κ with hκ | hκ
-  · exact ⟨fun _ ↦ 0, by simp, .of_forall fun ω k _ ↦ by simp [minLikelihoodRatio_def]⟩
+  · exact ⟨fun _ ↦ 0, by simp, .of_forall fun ω k _ ↦ by simp [range_eq_empty]⟩
   rw [coe_iInf_klDiv_eq hQP, EReal.coe_lt_coe_iff] at hcL
   -- the walks of the log-likelihood ratios, with bounded increments
   set L : κ → 𝓧 → ℝ := fun j x ↦ Real.log (Q.real {x} / (P j).real {x})
@@ -385,7 +359,7 @@ theorem limsup_lintegral_hittingAfter_minLikelihoodRatio_div_log_le [Finite 𝓧
     (l := -B) (u := B) (fun j i ↦ .of_forall fun ω ↦ abs_le.1 (hLB j (ω i))) hmean hcL
   refine ⟨N, hN, ?_⟩
   filter_upwards [hNω, ae_forall_measure_singleton_ne_zero hQP] with ω hω hpos k hk
-  rw [log_minLikelihoodRatio_eq hpos.1 hpos.2 k]
+  rw [log_glrProcess_eq hpos.1 hpos.2 k]
   exact EReal.coe_le_coe_iff.2 (Finset.le_inf' _ _ fun j _ ↦ hω k hk j)
 
 /-! ### Convex pieces of independent coins -/
@@ -483,25 +457,27 @@ theorem isTestSupermartingale_prod_prodBernoulli_div_prodBernoulli {C : Set (ι 
 variable {C : κ → Set (ι → ℝ)} {η : κ → ι → ℝ}
 
 /-- **The minimum over the convex pieces of the likelihood ratios is an e-process**
-[EVR26, Note 32, Statement 2]. Let `C j`, for `j` in a countable type, be convex sets of
-parameters inside the cube `[0, 1] ^ ι`, and `η j ∈ C j`, in the open cube, a minimizer over `C j`
-of `θ ↦ KL(prodBernoulli ψ ‖ prodBernoulli θ)`. The minimum over `j` of the likelihood ratio
+[EVR26, Note 32, Statement 2]. Let the `C j` be convex sets of parameters inside the cube
+`[0, 1] ^ ι`, and `η j ∈ C j`, in the open cube, a minimizer over `C j` of
+`θ ↦ KL(prodBernoulli ψ ‖ prodBernoulli θ)`. The minimum over `j` of the likelihood ratio
 processes of `prodBernoulli ψ` against `prodBernoulli (η j)` is an e-process for every law under
 which the observations are drawn sequentially from the laws of one piece: under such a law it is
 below a test supermartingale. This contains the i.i.d. laws of the coins with parameters in the
 union of the `C j`. -/
-theorem isEProcess_minLikelihoodRatio_prodBernoulli [Countable κ] (hC : ∀ j, Convex ℝ (C j))
+theorem isEProcess_glrProcess_prodBernoulli (hC : ∀ j, Convex ℝ (C j))
     (hC01 : ∀ j, C j ⊆ univ.pi fun _ ↦ Icc 0 1) (ψ : ι → ℝ)
     (hη01 : ∀ j, η j ∈ univ.pi fun _ ↦ Ioo 0 1) (hη : ∀ j, η j ∈ C j)
     (hmin : ∀ j, IsMinOn (fun θ ↦ klDiv (prodBernoulli ψ) (prodBernoulli θ)) (C j) (η j)) :
-    IsEProcess (minLikelihoodRatio (prodBernoulli ψ) fun j ↦ prodBernoulli (η j))
+    IsEProcess (glrProcess (prodBernoulli ψ) (range fun j ↦ prodBernoulli (η j)))
       Filtration.piLT
       (⋃ j, sequentialNull (fun _ _ ↦ prodBernoulli '' C j) (fun k ω ↦ ω k) Filtration.piLT) := by
-  refine .of_forall_exists_isTestSupermartingale (adapted_minLikelihoodRatio _ _) fun P hP ↦ ?_
+  refine .of_forall_exists_isTestSupermartingale (adapted_glrProcess_of_countable _ _) fun P hP ↦ ?_
   obtain ⟨j, hj⟩ := mem_iUnion.1 hP
   exact ⟨_, (isTestSupermartingale_prod_prodBernoulli_div_prodBernoulli (hC j) (hC01 j) ψ
     (hη01 j) (hη j) (hmin j)).anti_set (singleton_subset_iff.2 hj),
-    fun n ↦ .of_forall fun ω ↦ minLikelihoodRatio_le _ _ j n ω⟩
+    fun n ↦ .of_forall fun ω ↦ (glrProcess_le_prod _ (mem_range_self j) n ω).trans_eq <|
+      Finset.prod_congr rfl fun k _ ↦ likelihoodRatio_eq_div_of_measure_singleton_ne_zero
+        (by simp [prodBernoulli_singleton_ne_zero (hη01 j)])⟩
 
 /-- The i.i.d. laws of the coins with parameters in a union of pieces are drawn sequentially from
 the laws of one piece. -/
@@ -516,20 +492,21 @@ theorem iidNull_prodBernoulli_iUnion_subset :
     (infinitePi_mem_iidNull (mem_image_of_mem _ hj))⟩
 
 /-- **The sequential intersection–union test has level `α`** [EVR26, Note 32, Statement 2].
-Under the hypotheses of `isEProcess_minLikelihoodRatio_prodBernoulli`, the test that rejects the
-first time the minimum of the likelihood ratios reaches `α⁻¹` has level `α` for every law under
-which the observations are drawn sequentially from the laws of one piece. -/
-theorem isLevelStoppingTime_hittingAfter_minLikelihoodRatio_prodBernoulli [Countable κ]
-    (hC : ∀ j, Convex ℝ (C j)) (hC01 : ∀ j, C j ⊆ univ.pi fun _ ↦ Icc 0 1) (ψ : ι → ℝ)
+Under the hypotheses of `isEProcess_glrProcess_prodBernoulli`, the generalized
+likelihood ratio test against the laws `prodBernoulli (η j)`, which rejects the first time the
+minimum of the likelihood ratios reaches `α⁻¹`, has level `α` for every law under which the
+observations are drawn sequentially from the laws of one piece. -/
+theorem isLevelStoppingTime_glrTime_prodBernoulli (hC : ∀ j, Convex ℝ (C j))
+    (hC01 : ∀ j, C j ⊆ univ.pi fun _ ↦ Icc 0 1) (ψ : ι → ℝ)
     (hη01 : ∀ j, η j ∈ univ.pi fun _ ↦ Ioo 0 1) (hη : ∀ j, η j ∈ C j)
     (hmin : ∀ j, IsMinOn (fun θ ↦ klDiv (prodBernoulli ψ) (prodBernoulli θ)) (C j) (η j))
     (α : ℝ≥0∞) :
     IsLevelStoppingTime
-      (hittingAfter (minLikelihoodRatio (prodBernoulli ψ) fun j ↦ prodBernoulli (η j))
-        (Ici α⁻¹) 0) Filtration.piLT
+      (glrTime (prodBernoulli ψ) (range fun j ↦ prodBernoulli (η j)) α) Filtration.piLT
       (⋃ j, sequentialNull (fun _ _ ↦ prodBernoulli '' C j) (fun k ω ↦ ω k) Filtration.piLT)
-      α :=
-  (isEProcess_minLikelihoodRatio_prodBernoulli hC hC01 ψ hη01 hη
+      α := by
+  rw [glrTime_def]
+  exact (isEProcess_glrProcess_prodBernoulli hC hC01 ψ hη01 hη
     hmin).isLevelStoppingTime_hittingAfter α
 
 /-- The smallest relative entropy from `prodBernoulli ψ` to a union of pieces, each with a
@@ -553,33 +530,33 @@ type. Almost surely under the i.i.d. law of `prodBernoulli ψ`, `(1/n) log` of t
 likelihood ratios against the `prodBernoulli (η j)` tends to the smallest relative entropy
 `KL_inf` from `prodBernoulli ψ` to the laws of the coins with parameters in the union of the
 `C j`. No convexity is used here. -/
-theorem ae_tendsto_log_minLikelihoodRatio_prodBernoulli_div [Finite κ] (ψ : ι → ℝ)
+theorem ae_tendsto_log_glrProcess_prodBernoulli_div [Finite κ] (ψ : ι → ℝ)
     (hη01 : ∀ j, η j ∈ univ.pi fun _ ↦ Ioo 0 1) (hη : ∀ j, η j ∈ C j)
     (hmin : ∀ j, IsMinOn (fun θ ↦ klDiv (prodBernoulli ψ) (prodBernoulli θ)) (C j) (η j)) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ prodBernoulli ψ),
-      Tendsto (fun n : ℕ ↦ ENNReal.log (minLikelihoodRatio (prodBernoulli ψ)
-          (fun j ↦ prodBernoulli (η j)) n ω) / (n : EReal)) atTop
+      Tendsto (fun n : ℕ ↦ ENNReal.log (glrProcess (prodBernoulli ψ)
+          (range fun j ↦ prodBernoulli (η j)) n ω) / (n : EReal)) atTop
         (𝓝 (klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j))) := by
   rw [klInf_prodBernoulli_iUnion ψ hη hmin]
-  exact ae_tendsto_log_minLikelihoodRatio_div _ fun j ↦
+  exact ae_tendsto_log_glrProcess_div _ fun j ↦
     prodBernoulli_absolutelyContinuous ψ (hη01 j)
 
 /-- **The sequential intersection–union test attains the lower bound on expected stopping times**
 [EVR26, Note 32, Statement 2]. Under the hypotheses of
-`isEProcess_minLikelihoodRatio_prodBernoulli`, with finitely many pieces, the expected number of
+`isEProcess_glrProcess_prodBernoulli`, with finitely many pieces, the expected number of
 observations of the test that rejects the first time the minimum of the likelihood ratios reaches
 `α⁻¹`, under the i.i.d. law of `prodBernoulli ψ`, divided by `log (1/α)`, tends to `1 / KL_inf`
 as `α → 0`, in `ℝ≥0∞`. If `KL_inf = 0`, the limit is `⊤`. -/
-theorem tendsto_lintegral_hittingAfter_minLikelihoodRatio_prodBernoulli_div_log [Finite κ]
+theorem tendsto_lintegral_glrTime_prodBernoulli_div_log [Finite κ]
     (hC : ∀ j, Convex ℝ (C j)) (hC01 : ∀ j, C j ⊆ univ.pi fun _ ↦ Icc 0 1) (ψ : ι → ℝ)
     (hη01 : ∀ j, η j ∈ univ.pi fun _ ↦ Ioo 0 1) (hη : ∀ j, η j ∈ C j)
     (hmin : ∀ j, IsMinOn (fun θ ↦ klDiv (prodBernoulli ψ) (prodBernoulli θ)) (C j) (η j)) :
-    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter (minLikelihoodRatio (prodBernoulli ψ)
-        fun j ↦ prodBernoulli (η j)) (Ici α⁻¹) 0 ω)
+    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal (glrTime (prodBernoulli ψ)
+        (range fun j ↦ prodBernoulli (η j)) α ω)
         ∂Measure.infinitePi (fun _ : ℕ ↦ prodBernoulli ψ)) / (ENNReal.log α⁻¹).toENNReal)
       (𝓝[>] 0) (𝓝 (klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j)).toENNReal⁻¹) := by
   -- the upper bound
-  have hup := limsup_lintegral_hittingAfter_minLikelihoodRatio_div_log_le (prodBernoulli ψ)
+  have hup := limsup_lintegral_glrTime_div_log_le (prodBernoulli ψ)
     (P := fun j ↦ prodBernoulli (η j)) fun j ↦ prodBernoulli_absolutelyContinuous ψ (hη01 j)
   have hK : (klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j)).toENNReal =
       ⨅ j, klDiv (prodBernoulli ψ) (prodBernoulli (η j)) := by
@@ -591,7 +568,7 @@ theorem tendsto_lintegral_hittingAfter_minLikelihoodRatio_prodBernoulli_div_log 
     isProbabilityMeasure_of_mem_image_prodBernoulli
   have hlow := inv_toENNReal_bipolarRate_le_liminf_lintegral_div_log (prodBernoulli ψ) hS
     zero_lt_one fun α _ ↦
-      (isLevelStoppingTime_hittingAfter_minLikelihoodRatio_prodBernoulli hC hC01 ψ hη01 hη
+      (isLevelStoppingTime_glrTime_prodBernoulli hC hC01 ψ hη01 hη
         hmin α).anti_set iidNull_prodBernoulli_iUnion_subset
   rw [bipolarRate_eq_klInf_of_finite _ _ hS] at hlow
   exact tendsto_of_le_liminf_of_limsup_le hlow hup

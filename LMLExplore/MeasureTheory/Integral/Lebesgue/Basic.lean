@@ -6,6 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
+public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
+import LMLExplore.Basic.ENNReal.Inv
+import Mathlib.MeasureTheory.Integral.Lebesgue.Markov
 
 /-!
 # Lebesgue integrals of products, of positive functions and of functions of an indicator
@@ -14,6 +17,9 @@ A function `f : α → ℝ≥0∞` with `∫⁻ f ∂μ = 0` vanishes almost eve
 `f * g` vanishes for every `g`, with no measurability of `g`. This is the degenerate case of
 normalizing a density by its integral, where the normalizing constant is `0`. Conversely, the
 integral of a function which is almost everywhere nonzero is not `0`, for a nonzero measure.
+
+A function `f : α → ℝ≥0∞` such that `f` and `f⁻¹` both have mean at most `1` under a probability
+measure is almost everywhere equal to `1`, since `f + f⁻¹ ≥ 2` with equality only at `f = 1`.
 
 A function `g` of the indicator `s.indicator (fun _ ↦ c)` of a measurable set takes the values
 `g c` on `s` and `g 0` outside `s`, so that its integral is `g c * μ s + g 0 * μ sᶜ`, for example
@@ -25,6 +31,8 @@ for the exponential of a multiple of an indicator.
   `∫⁻ f * g ∂μ = 0`.
 * `MeasureTheory.lintegral_ne_zero_of_ae_ne_zero`: if `f ≠ 0` almost everywhere and `μ ≠ 0`, then
   `∫⁻ f ∂μ ≠ 0`.
+* `MeasureTheory.ae_eq_one_of_lintegral_le_one_of_lintegral_inv_le_one`: for a probability measure
+  `μ`, if `∫⁻ f ∂μ ≤ 1` and `∫⁻ f⁻¹ ∂μ ≤ 1`, then `f = 1` almost everywhere.
 * `MeasureTheory.lintegral_comp_indicator_const`: for a measurable set `s`,
   `∫⁻ g (s.indicator (fun _ ↦ c)) ∂μ = g c * μ s + g 0 * μ sᶜ`.
 
@@ -59,6 +67,19 @@ theorem lintegral_ne_zero_of_ae_ne_zero [NeZero μ] (hf : AEMeasurable f μ)
   intro h0
   obtain ⟨a, ha, ha0⟩ := (h.and h0).exists
   exact ha ha0
+
+/-- If a function `f` with values in `ℝ≥0∞` and its inverse `f⁻¹` both have integral at most `1`
+against a probability measure, then `f = 1` almost everywhere. -/
+theorem ae_eq_one_of_lintegral_le_one_of_lintegral_inv_le_one [IsProbabilityMeasure μ]
+    (hf : AEMeasurable f μ) (h : ∫⁻ a, f a ∂μ ≤ 1) (h_inv : ∫⁻ a, (f a)⁻¹ ∂μ ≤ 1) :
+    f =ᵐ[μ] 1 := by
+  -- `f + f⁻¹`, which is at least `2`, has mean at most `2`: it is `2`, and `f = 1`
+  have h_two : (fun _ ↦ 2) =ᵐ[μ] fun a ↦ f a + (f a)⁻¹ := by
+    refine ae_eq_of_ae_le_of_lintegral_le (ae_of_all _ fun a ↦ ENNReal.two_le_add_inv _)
+      (by simp) (by fun_prop) ?_
+    rw [lintegral_add_left' hf, lintegral_const, measure_univ, mul_one, ← one_add_one_eq_two]
+    exact add_le_add h h_inv
+  filter_upwards [h_two] with a ha using ENNReal.add_inv_eq_two_iff.mp ha.symm
 
 /-- The integral of a function `g` of the indicator of a measurable set `s` with value `c` is
 `g c * μ s + g 0 * μ sᶜ`. -/

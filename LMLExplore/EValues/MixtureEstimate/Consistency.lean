@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.MixtureEstimate.Basic
 public import Mathlib.MeasureTheory.Function.ConvergenceInMeasure
 public import Mathlib.Probability.Distributions.Bernoulli
+import LMLExplore.Analysis.Convex.Quasiconvex
 import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Integral.Bochner.Set
@@ -411,12 +412,10 @@ private lemma missesBinaryMean_of_binaryBetRate_lt [IsFiniteMeasure π]
     rw [hexp, mul_assoc, ← hKdef] at h
     linarith [mul_lt_mul_of_pos_left hnK (Real.exp_pos (n * r))]
   -- by convexity, its minimizers are larger than `θ₀`
-  have ht₀ : θ₀ < t := by
-    by_contra! htθ
-    have h := (convexOn_mixtureBetWealth (n := n) hπ fun i _ ↦ hx' i).le_max_of_mem_Icc ht.mem_Icc
-      (Ioo_subset_Icc_self h₁) ⟨htθ, hθ₀₁.le⟩
-    rw [max_eq_right (ht.mixtureBetWealth_le (Ioo_subset_Icc_self h₁))] at h
-    exact h.not_gt hlt
+  have ht₀ : θ₀ < t := not_le.1 fun htθ ↦
+    (convexOn_mixtureBetWealth hπ fun i _ ↦ hx' i).quasiconvexOn.notMem_uIcc_of_apply_lt
+      (Ioo_subset_Icc_self h₁) ht.mem_Icc hlt
+      ((ht.mixtureBetWealth_le (Ioo_subset_Icc_self h₁)).trans_lt hlt) (mem_uIcc_of_ge htθ hθ₀₁.le)
   exact (by linarith : θ₀ - q ≤ t - q).trans (le_abs_self _)
 
 /-- Suppose that the bet `c` has a larger growth rate than the bet `-a` against the mean `1 / 4`,

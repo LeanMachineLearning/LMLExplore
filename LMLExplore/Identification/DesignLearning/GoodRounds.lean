@@ -11,6 +11,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Base
 import LMLExplore.Probability.Martingale.SubGaussian
 import LMLExplore.Probability.Moments.SubGaussian.Bounded
 import Mathlib.Analysis.SpecificLimits.Normed
+import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
 
 /-!
 # The algorithm that learns the design: good rounds
@@ -56,12 +57,17 @@ decision of the round. The algorithm that learns the design is the case of the s
   `DesignLearning.tsum_sum_badRoundBound_ne_top`: for `η > 0`, the bounds on the probabilities of
   the bad rounds are summable against the lengths of windows of rounds, and their sums over the
   windows of the times `n` are summable over `n`.
+* `DesignLearning.eventually_sel_of_isGoodRound`: in a large good round, the expert with the largest
+  estimate has the answer `i` and a value close to the largest one, if the experts of the other
+  answers have nonpositive values.
 * `Learning.IsAlgEnvSeq.measure_lt_abs_estimate_sub_le`: Hoeffding's inequality for the records.
 * `Learning.IsAlgEnvSeq.measure_dec_eq_and_exploitSum_lt_le`: the maximal inequality for the
   exploitation.
 * `Learning.IsAlgEnvSeq.measure_not_isGoodRound_le`,
   `Learning.IsAlgEnvSeq.measure_exists_not_isGoodRound_le`: the bounds on the probability of a bad
   round, and of a bad round in a finite set of rounds.
+* `Learning.IsAlgEnvSeq.ae_forall_eventually_isGoodRound`: almost surely, for every `η > 0`, all
+  large enough rounds are good.
 
 ## Implementation notes
 
@@ -140,6 +146,13 @@ structure IsGoodRound [MeasurableSpace α] (task : IdentTask α Θ ℐ 𝓨) (θ
       task.expertValue (S (dec t y)) (g (dec t y)) θ - η * 2 ^ t ≤
         exploitSum S g dec t k y
 
+/-- A round that is good for a tolerance is good for every larger tolerance. -/
+lemma IsGoodRound.mono [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨} {θ : Θ} {η η' : ℝ} {t : ℕ}
+    {y : ℕ → 𝓨} (h : IsGoodRound S c g dec task θ η t y) (hη : η ≤ η') :
+    IsGoodRound S c g dec task θ η' t y where
+  abs_estimate_sub_le e he := (h.abs_estimate_sub_le e he).trans hη
+  sub_le_exploitSum hA k hk := le_trans (by gcongr) (h.sub_le_exploitSum hA k hk)
+
 /-- In a good round for the tolerance `η`, an admitted expert whose estimate is at most that of the
 admitted expert `e'` has a value at most that of `e'` plus `2 η`. -/
 lemma IsGoodRound.expertValue_sub_le_of_estimate_le [MeasurableSpace α]
@@ -150,6 +163,21 @@ lemma IsGoodRound.expertValue_sub_le_of_estimate_le [MeasurableSpace α]
   have h1 := abs_le.1 (h.abs_estimate_sub_le e he)
   have h2 := abs_le.1 (h.abs_estimate_sub_le e' he')
   linarith
+
+/-- **The selection of the largest estimate in a good round.** Let the expert `e₀` have a value
+above `2 η`, and let the experts of the answers other than `i` have nonpositive values. In every
+large enough round, if it is good for the tolerance `η`, the admitted expert with the largest
+estimate has the answer `i` and a value at least that of `e₀` minus `2 η`. -/
+lemma eventually_sel_of_isGoodRound [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨} {θ : Θ} {η : ℝ}
+    {j : ℕ → ℐ} {i : ℐ} {e₀ : ℕ} (hv : 2 * η < task.expertValue (S e₀) (g e₀) θ)
+    (hwrong : ∀ e, j e ≠ i → task.expertValue (S e) (g e) θ ≤ 0) :
+    ∀ᶠ t in atTop, ∀ y : ℕ → 𝓨, IsGoodRound S c g (sel S c g) task θ η t y →
+      j (sel S c g t y) = i ∧ task.expertValue (S e₀) (g e₀) θ - 2 * η ≤
+        task.expertValue (S (sel S c g t y)) (g (sel S c g t y)) θ := by
+  filter_upwards [eventually_mem_admittedSet S c e₀] with t he₀ y hgood
+  have hle := hgood.expertValue_sub_le_of_estimate_le he₀ (sel_mem_admittedSet ⟨e₀, he₀⟩ y)
+    (estimate_le_estimate_sel he₀ y)
+  exact ⟨by_contra fun hj ↦ absurd (hwrong _ hj) (by linarith), hle⟩
 
 /-! ### The bounds on the probabilities of the bad rounds -/
 
@@ -218,6 +246,15 @@ lemma summable_badRoundBound_mul_roundStart {η : ℝ} (hη : 0 < η) (M : ℕ) 
   _ = 5 * (2 * M + 1) ^ 5 * 2 ^ M * ((t : ℝ) ^ 6 * (1 / 2) ^ t) := by
       rw [← mul_pow, show (1 / 2 ^ (M + 1) * 2 ^ M : ℝ) = 1 / 2 by rw [pow_succ]; field_simp]
       ring
+
+/-- For `η > 0`, the bounds on the probabilities of the bad rounds are summable. -/
+lemma summable_badRoundBound {η : ℝ} (hη : 0 < η) : Summable (badRoundBound η) := by
+  refine Summable.of_nonneg_of_le (badRoundBound_nonneg η) (fun t ↦ ?_)
+    (summable_badRoundBound_mul_roundStart hη 1)
+  refine le_mul_of_one_le_right (badRoundBound_nonneg η t) ?_
+  have h1 := two_pow_le_roundStart_add_one (1 * t + 1)
+  have h2 : 2 ≤ 2 ^ (1 * t + 1) := Nat.le_self_pow (by omega) 2
+  exact_mod_cast (by omega : 1 ≤ roundStart (1 * t + 1))
 
 /-- For `η > 0` and `d ≠ 0`, the bounds on the probabilities of a bad round between
 `roundOf n / d` and the round `roundOf n` of the time `n` are summable over `n`. -/
@@ -509,5 +546,24 @@ theorem measure_exists_not_isGoodRound_le
   simp only [← exists_prop, Set.ofPred_exists]
   exact (measure_biUnion_finset_le _ _).trans
     (sum_le_sum fun t _ ↦ h.measure_not_isGoodRound_le hg hc hη t)
+
+/-- **Almost surely, the large rounds are good.** Along a run of the sampling rule of a decision
+rule against the laws of the arms at `θ`, with `|g e| ≤ c e` for every expert, almost surely, for
+every tolerance `η > 0`, all large enough rounds are good. -/
+theorem ae_forall_eventually_isGoodRound
+    (h : IsAlgEnvSeq O X Y (samplingRule S c dec hdec a₀) (Environment.bandit (task.ν θ)) P)
+    (hg : ∀ e, Measurable (g e)) (hc : ∀ e y, |g e y| ≤ c e) :
+    ∀ᵐ ω ∂P, ∀ η > 0, ∀ᶠ t in atTop, IsGoodRound S c g dec task θ η t fun k ↦ Y k ω := by
+  -- Borel–Cantelli for the tolerances `1 / (m + 1)`
+  have hm (m : ℕ) : ∀ᵐ ω ∂P, ∀ᶠ t in atTop,
+      IsGoodRound S c g dec task θ (1 / (m + 1)) t fun k ↦ Y k ω := by
+    have hη : (0 : ℝ) < 1 / (m + 1) := by positivity
+    filter_upwards [ae_eventually_notMem (ne_top_of_le_ne_top
+      (summable_badRoundBound hη).tsum_ofReal_ne_top
+      (tsum_le_tsum fun t ↦ h.measure_not_isGoodRound_le hg hc hη.le t))] with ω hω
+    simpa only [Set.mem_ofPred_eq, not_not] using hω
+  filter_upwards [ae_all_iff.2 hm] with ω hω η hη
+  obtain ⟨m, hmη⟩ := exists_nat_one_div_lt hη
+  exact (hω m).mono fun t ht ↦ ht.mono hmη.le
 
 end Learning.IsAlgEnvSeq

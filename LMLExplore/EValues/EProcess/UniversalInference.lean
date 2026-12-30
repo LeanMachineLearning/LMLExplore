@@ -14,7 +14,6 @@ public import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Basic
 public import LMLExplore.Probability.Martingale.LikelihoodRatio.Predictor
 import LMLExplore.EValues.TestSupermartingale.IID
-import LMLExplore.MeasureTheory.Measure.Decomposition.RNDeriv.Prod
 
 /-!
 # Universal inference
@@ -34,9 +33,11 @@ No i.i.d. assumption, no parametrization of the null and no absolute continuity 
 needed; `ℓ n` need not be a maximum, only an upper envelope of the densities of the null. For
 i.i.d. nulls on `ℕ → 𝓧`, the density of every member on the first `n` observations is the product
 of its `n` one-observation densities (`MeasureTheory.Measure.rnDeriv_trim_piLT_infinitePi`), and
-an envelope of these products suffices. For a countable i.i.d. null and a simple alternative `Q₁`,
-no reference measure is needed: the smallest over the null of the products of the likelihood ratios
-`Q₁.rnDeriv P` of the observations is an e-process.
+an envelope of these products suffices. For a simple alternative, no reference measure is needed:
+the smallest over the null of the products of the likelihood ratios of the observations is an
+e-process if it is adapted, for instance for a countable null
+(`ProbabilityTheory.isEProcess_glrProcess`, in the file
+`LMLExplore/EValues/EProcess/GeneralizedLikelihoodRatio.lean`).
 
 On a finite alphabet no reference measure is needed either, and the numerator is defined on every
 path: the likelihood `∏ t < n, q t (ξ t)` of a sequential predictor `q` of the letters `ξ t`,
@@ -59,9 +60,6 @@ divided by an envelope of the null densities of the second block.
 * `ProbabilityTheory.isEProcess_biInf_prod`: for e-variables `f i` for the measures `P i`, the
   infimum over `i` in any set of the products of `f i` over the observations is an e-process for the
   i.i.d. null of the laws `P i`, if it is adapted.
-* `ProbabilityTheory.isEProcess_biInf_prod_rnDeriv`: for the i.i.d. null of a countable set of
-  measures and a simple alternative of mass at most `1`, the smallest likelihood ratio against the
-  null laws is an e-process.
 * `ProbabilityTheory.isEProcess_prod_div_maxRpowLikelihood`: on a finite alphabet, the likelihood of
   a sequential predictor divided by the largest likelihood `LMLExplore.maxRpowLikelihood` of a set
   of measures is an e-process [RRLK22, Section 2.7; WRB20, Theorem 9].
@@ -78,11 +76,9 @@ The split likelihood ratio is one round of a sequential predictor (`ProbabilityT
 given the first block, the conditional law of the second block is its law, by independence, and
 the fitted alternative divided by the envelope is a sub-probability density against it.
 
-`ProbabilityTheory.isEProcess_biInf_prod_rnDeriv` is adapted from
-`EValuesResearch/Results/Atlas/FiniteNull.lean` in the paper project
-`RemyDegenne/evalues_research`, and `ProbabilityTheory.isEProcess_prod_div_maxRpowLikelihood`
-generalizes steps of `EValuesResearch/Results/ExplicitEProcesses/Basic.lean` in the same project at
-commit `6db2ef6`.
+`ProbabilityTheory.isEProcess_prod_div_maxRpowLikelihood` generalizes steps of
+`EValuesResearch/Results/ExplicitEProcesses/Basic.lean` in the paper project
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -211,21 +207,6 @@ theorem isEProcess_biInf_prod {ι : Type*} {K : Set ι} {P : ι → Measure 𝓧
     fun k ↦ measurable_piLT_apply k.lt_succ_self).isEProcess
   exact (h.anti_set (singleton_subset_iff.2 hμ)).mono hE fun n ω ↦
     (iInf₂_le i hi).trans_eq (Fin.prod_univ_eq_prod_range (fun l ↦ f i (ω l)) n)
-
-/-- **Universal inference for a countable null** with a simple alternative, a special case of
-[WRB20, Theorem 9]: for a countable set `S₁` of measures and an alternative `Q₁` of mass at most
-`1`, the smallest likelihood ratio of the observations against the laws in `S₁` is an e-process for
-the i.i.d. null of `S₁`. -/
-theorem isEProcess_biInf_prod_rnDeriv {Q₁ : Measure 𝓧} (hQ₁ : Q₁ univ ≤ 1)
-    (hS₁_count : S₁.Countable) :
-    IsEProcess (fun n ω ↦ ⨅ P ∈ S₁, ∏ i : Fin n, Q₁.rnDeriv P (ω i))
-      (piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) := by
-  have h := isEProcess_biInf_prod (K := S₁) (P := fun P ↦ P) (fun P _ ↦ isEVar_rnDeriv hQ₁)
-    fun n ↦ .biInf S₁ hS₁_count fun P _ ↦ by
-      simpa only [Function.comp_def, initSeg_apply] using
-        (Measure.measurable_prod_rnDeriv (fun _ : Fin n ↦ Q₁) fun _ ↦ P).comp
-          (measurable_piLT_initSeg le_rfl)
-  rwa [image_id'] at h
 
 end IID
 

@@ -23,6 +23,8 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
   at `μ`.
 * `LMLExplore.log_gaussianPDFReal`: the logarithm of the Gaussian density is a quadratic
   polynomial.
+* `LMLExplore.strictAntiOn_gaussianPDFReal`: the density of `𝒩(μ, v)`, for `v ≠ 0`, is strictly
+  decreasing on `[μ, ∞)`.
 * `LMLExplore.tendsto_gaussianPDFReal_atTop`: the Gaussian density tends to `0` at `+∞`.
 * `LMLExplore.integrable_sub_mul_gaussianPDFReal`: `x ↦ (x - μ) φ x` is integrable.
 * `LMLExplore.prod_gaussianPDFReal_mul_gaussianPDFReal_expect`: the likelihood ratio of two means,
@@ -43,6 +45,9 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
   `LMLExplore.cgf_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)`, `exp (t (X - μ) ^ 2)` is integrable
   iff `2 v t < 1`, and then `𝔼[exp (t (X - μ) ^ 2)] = (√(1 - 2 v t))⁻¹`; for `v ≠ 0`, the set of
   these `t` is `(-∞, (2 v)⁻¹)`.
+* `LMLExplore.mgf_sub_const_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)`, every `x₀` and `2 v t < 1`,
+  `𝔼[exp (t (X - x₀) ^ 2)] = (√(1 - 2 v t))⁻¹ exp ((μ - x₀) ^ 2 t / (1 - 2 v t))`, with the
+  integrability statement `LMLExplore.integrable_exp_mul_sub_const_sq_gaussianReal`.
 * `LMLExplore.zero_mem_interior_integrableExpSet_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every
   `x₀`, `(X - x₀) ^ 2` has exponential moments of all orders in a neighbourhood of `0`.
 * `LMLExplore.lintegral_ofReal_exp_mul_gaussianReal`: the moment generating function
@@ -116,6 +121,13 @@ lemma log_gaussianPDFReal (hv : v ≠ 0) (x : ℝ) :
   rw [gaussianPDFReal_def, log_mul (by positivity) (exp_pos _).ne', log_inv,
     log_sqrt (by positivity), log_exp]
   ring
+
+/-- The density of `𝒩(μ, v)`, for `v ≠ 0`, is strictly decreasing to the right of its mean. -/
+lemma strictAntiOn_gaussianPDFReal (μ : ℝ) (hv : v ≠ 0) :
+    StrictAntiOn (gaussianPDFReal μ v) (Set.Ici μ) := fun x hx y _ hxy ↦ by
+  have hx : 0 ≤ x - μ := sub_nonneg.2 hx
+  simp only [gaussianPDFReal_def]
+  gcongr
 
 /-- The Gaussian density tends to `0` at `+∞`. -/
 lemma tendsto_gaussianPDFReal_atTop (μ : ℝ) (v : ℝ≥0) :
@@ -275,41 +287,55 @@ lemma integrableExpSet_sub_sq_gaussianReal (μ : ℝ) (hv : v ≠ 0) :
   rw [Set.mem_Iio, lt_inv_two_mul_iff hv]
   exact integrable_exp_mul_sub_sq_gaussianReal_iff μ v t
 
+/-- The moment generating function of `(X - x₀) ^ 2` for `X ∼ 𝒩(μ, v)` is
+`t ↦ (√(1 - 2 v t))⁻¹ exp ((μ - x₀) ^ 2 t / (1 - 2 v t))` on `2 v t < 1`. -/
+lemma mgf_sub_const_sq_gaussianReal (x₀ μ : ℝ) (v : ℝ≥0) {t : ℝ} (ht : 2 * v * t < 1) :
+    mgf (fun x ↦ (x - x₀) ^ 2) (gaussianReal μ v) t =
+      (√(1 - 2 * v * t))⁻¹ * exp ((μ - x₀) ^ 2 * t / (1 - 2 * v * t)) := by
+  rcases eq_or_ne v 0 with rfl | hv
+  · simp [gaussianReal_zero_var, mgf_dirac', mul_comm]
+  have hv' : (0 : ℝ) < v := by positivity
+  have h_map : gaussianReal μ v =
+      (gaussianReal ((μ - x₀) / √v) 1).map fun y ↦ √v * y + x₀ := by
+    rw [← Function.comp_def (· + x₀) (√v * ·), ← Measure.map_map (by fun_prop) (by fun_prop),
+      gaussianReal_map_const_mul, gaussianReal_map_add_const]
+    congr 1
+    · field_simp; ring
+    · ext; simp
+  have h_sq (y : ℝ) : (√v * y + x₀ - x₀) ^ 2 = v * y ^ 2 := by
+    rw [add_sub_cancel_right, mul_pow, sq_sqrt hv'.le]
+  rw [h_map, mgf_map (by fun_prop) (by fun_prop)]
+  simp only [Function.comp_def, h_sq]
+  rw [mgf_const_mul, TauCeti.Probability.mgf_sq_gaussianReal_one _ (by linarith), neg_div,
+    rpow_neg (by linarith), ← sqrt_eq_rpow, div_pow, sq_sqrt hv'.le]
+  congr 3
+  · ring
+  · field_simp
+  · ring
+
+/-- For `X ∼ 𝒩(μ, v)` and every `x₀`, `exp (t (X - x₀) ^ 2)` is integrable when `2 v t < 1`. -/
+lemma integrable_exp_mul_sub_const_sq_gaussianReal (x₀ μ : ℝ) (v : ℝ≥0) {t : ℝ}
+    (ht : 2 * v * t < 1) : Integrable (fun x ↦ exp (t * (x - x₀) ^ 2)) (gaussianReal μ v) := by
+  refine not_imp_comm.1 integral_undef ?_
+  rw [← mgf, mgf_sub_const_sq_gaussianReal x₀ μ v ht]
+  have : 0 < 1 - 2 * v * t := by linarith
+  positivity
+
 /-- For `X ∼ 𝒩(μ, v)` and every `x₀`, the square `(X - x₀) ^ 2` has exponential moments of all
 orders in a neighbourhood of `0`. -/
 lemma zero_mem_interior_integrableExpSet_sub_sq_gaussianReal (x₀ μ : ℝ) (v : ℝ≥0) :
     0 ∈ interior (integrableExpSet (fun x ↦ (x - x₀) ^ 2) (gaussianReal μ v)) := by
   rw [mem_interior_iff_mem_nhds]
-  have h_lim : Tendsto (fun t : ℝ ↦ 2 * v * (2 * |t|)) (𝓝 0) (𝓝 0) := by
-    have h : Continuous fun t : ℝ ↦ 2 * (v : ℝ) * (2 * |t|) := by fun_prop
-    simpa using h.tendsto 0
-  filter_upwards [h_lim.eventually_lt_const one_pos] with t ht
-  -- `t (x - x₀)² ≤ 2 |t| (x - μ)² + 2 |t| (μ - x₀)²`
-  refine ((integrable_exp_mul_sub_sq_gaussianReal_iff μ v (2 * |t|)).2 ht).const_mul
-    (exp (2 * |t| * (μ - x₀) ^ 2)) |>.mono' (by fun_prop) (ae_of_all _ fun x ↦ ?_)
-  rw [norm_of_nonneg (exp_pos _).le, ← exp_add]
-  gcongr
-  calc t * (x - x₀) ^ 2 ≤ |t| * (x - x₀) ^ 2 := by gcongr; exact le_abs_self t
-  _ ≤ |t| * (2 * (μ - x₀) ^ 2 + 2 * (x - μ) ^ 2) := by
-    gcongr
-    nlinarith [sq_nonneg ((x - μ) - (μ - x₀))]
-  _ = 2 * |t| * (μ - x₀) ^ 2 + 2 * |t| * (x - μ) ^ 2 := by ring
+  have h_cont : ContinuousAt (fun t : ℝ ↦ 2 * v * t) 0 := by fun_prop
+  filter_upwards [h_cont.eventually_lt_const (u := 1) (by simp)] with t ht
+  exact integrable_exp_mul_sub_const_sq_gaussianReal x₀ μ v ht
 
 /-- The moment generating function of `(X - μ) ^ 2` for `X ∼ 𝒩(μ, v)` is
 `t ↦ (√(1 - 2 v t))⁻¹` on `2 v t < 1`. -/
 @[simp]
 lemma mgf_sub_sq_gaussianReal (μ : ℝ) (v : ℝ≥0) {t : ℝ} (ht : 2 * v * t < 1) :
     mgf (fun x ↦ (x - μ) ^ 2) (gaussianReal μ v) t = (√(1 - 2 * v * t))⁻¹ := by
-  rcases eq_or_ne v 0 with rfl | hv
-  · simp [gaussianReal_zero_var, mgf_dirac']
-  have hv' : (0 : ℝ) < v := by positivity
-  have hs : 0 < 1 - 2 * v * t := by linarith
-  have hb : (2 * (v : ℝ))⁻¹ - t = (1 - 2 * v * t) / (2 * v) := by field_simp
-  rw [mgf, integral_gaussianReal_eq_integral_smul hv]
-  simp_rw [smul_eq_mul, gaussianPDFReal_mul_exp_mul_sub_sq, integral_const_mul]
-  rw [integral_sub_right_eq_self (fun x ↦ exp (-((2 * (v : ℝ))⁻¹ - t) * x ^ 2)) μ,
-    integral_gaussian, hb, div_div_eq_mul_div, sqrt_div' _ hs.le, mul_comm π]
-  field_simp
+  simpa using mgf_sub_const_sq_gaussianReal μ μ v ht
 
 /-- The cumulant generating function of `(X - μ) ^ 2` for `X ∼ 𝒩(μ, v)` is
 `t ↦ -log (1 - 2 v t) / 2` on `2 v t < 1`. -/
@@ -369,18 +395,14 @@ lemma tilted_mul_sub_sq_gaussianReal (μ : ℝ) (v : ℝ≥0) {t : ℝ} (ht : 2 
 /-- `𝔼[exp (-X² / 2)] = exp (-a² / 4) / √2` for `X ∼ N(a, 1)`. -/
 lemma integral_exp_neg_sq_div_two_gaussianReal (a : ℝ) :
     ∫ u, exp (-u ^ 2 / 2) ∂(gaussianReal a 1) = exp (-a ^ 2 / 4) / √2 := by
-  -- complete the square: `-(u - a)² / 2 - u² / 2 = -a² / 4 - (u - a / 2)²`
-  rw [integral_gaussianReal_eq_integral_smul one_ne_zero]
-  have h (u : ℝ) : gaussianPDFReal a 1 u • exp (-u ^ 2 / 2) =
-      (√(2 * π))⁻¹ * exp (-a ^ 2 / 4) * exp (-1 * (u - a / 2) ^ 2) := by
-    rw [smul_eq_mul, gaussianPDFReal_def, NNReal.coe_one, mul_one, mul_one, mul_assoc,
-      ← exp_add, mul_assoc, ← exp_add]
-    congr 2
-    ring
-  simp_rw [h]
-  rw [integral_const_mul, integral_sub_right_eq_self (fun u ↦ exp (-1 * u ^ 2)) (a / 2),
-    integral_gaussian, div_one, sqrt_mul zero_le_two]
-  field_simp
+  have h := mgf_sub_const_sq_gaussianReal 0 a 1 (t := -1 / 2) (by norm_num)
+  have h_two : 1 - 2 * ((1 : ℝ≥0) : ℝ) * (-1 / 2) = 2 := by norm_num
+  rw [mgf, h_two] at h
+  convert h using 1
+  · congr with u
+    ring_nf
+  · rw [div_eq_inv_mul]
+    ring_nf
 
 section TwoGaussians
 

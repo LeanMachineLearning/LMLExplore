@@ -36,12 +36,15 @@ finite measure `μ`, and its integral is bounded in absolute value by `‖f‖ *
   the function times the masses of the cells `π ⁻¹' {j}`.
 * `LMLExplore.exists_measurable_fin_step_le`: a measurable `g` with `|g| ≤ N` is, within `δ > 0`,
   approximated from below by a step function on a finite measurable partition.
+* `LMLExplore.exists_measurable_fin_forall_lintegral_le_add`: for a measurable `f` with values in
+  `[0, C]` and `δ > 0`, some finite measurable partition is such that two measures `μ` and `ν` with
+  the same masses of its cells satisfy `∫ f dμ ≤ ∫ f dν + δ * μ univ`.
 -/
 
 public section
 
 open MeasureTheory ProbabilityTheory Set
-open scoped ENNReal lp
+open scoped ENNReal NNReal lp
 
 namespace LMLExplore
 
@@ -169,6 +172,33 @@ lemma exists_measurable_fin_step_le {g : β → ℝ} (hg : Measurable g) {N : �
   obtain ⟨x, hx⟩ := (e.symm j).property
   rw [show h j = g' x from hx.symm]
   exact hg'N x
+
+/-- **The integral of a bounded function from the masses of a finite partition.** For a measurable
+function `f` with values in `[0, C]` and `δ > 0`, some measurable map `g` to a finite type `Fin M`,
+that is, some finite partition, has the following property: if two measures `μ` and `ν` give the
+same law to `g`, then `∫ f dμ ≤ ∫ f dν + δ * μ univ`. -/
+theorem exists_measurable_fin_forall_lintegral_le_add {f : β → ℝ≥0} (hf : Measurable f)
+    {C : ℝ≥0} (hfC : ∀ x, f x ≤ C) {δ : ℝ≥0} (hδ : δ ≠ 0) :
+    ∃ (M : ℕ) (g : β → Fin M), Measurable g ∧ ∀ μ ν : Measure β, μ.map g = ν.map g →
+      ∫⁻ x, f x ∂μ ≤ ∫⁻ x, f x ∂ν + δ * μ univ := by
+  -- a step function `h ∘ g` with `f - δ ≤ h ∘ g ≤ f`
+  obtain ⟨M, g, h, hg, hgh, -⟩ := exists_measurable_fin_step_le
+    (g := fun x ↦ (f x : ℝ)) (by fun_prop) (N := C) (fun x ↦ by simpa using hfC x)
+    (NNReal.coe_pos.2 (pos_iff_ne_zero.2 hδ))
+  refine ⟨M, g, hg, fun μ ν hμν ↦ ?_⟩
+  have hF (ρ : Measure β) :
+      ∫⁻ x, (h (g x)).toNNReal ∂ρ = ∫⁻ k, (h k).toNNReal ∂ρ.map g :=
+    (lintegral_map (f := fun k ↦ ((h k).toNNReal : ℝ≥0∞)) (measurable_of_countable _) hg).symm
+  calc ∫⁻ x, f x ∂μ
+  _ ≤ ∫⁻ x, ((h (g x)).toNNReal + δ : ℝ≥0∞) ∂μ := by
+    refine lintegral_mono fun x ↦ ?_
+    rw [← ENNReal.coe_add, ENNReal.coe_le_coe, ← NNReal.coe_le_coe, NNReal.coe_add]
+    linarith [(hgh x).1, Real.le_coe_toNNReal (h (g x))]
+  _ = ∫⁻ x, (h (g x)).toNNReal ∂ν + δ * μ univ := by
+    rw [lintegral_add_right _ measurable_const, lintegral_const, hF, hF, hμν]
+  _ ≤ ∫⁻ x, f x ∂ν + δ * μ univ := by
+    gcongr with x
+    exact Real.toNNReal_le_iff_le_coe.2 (hgh x).2
 
 namespace boundedMeasurable
 

@@ -9,9 +9,10 @@ public import Mathlib.Analysis.Normed.Group.Continuity
 public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.Nat.Sqrt
+import TauCeti.Analysis.SpecificLimits.ReciprocalSeries
 
 /-!
-# Limits of ratios, and the geometric weights `2⁻¹ ^ (n + 1)`
+# Limits of ratios, and the weights `1 / ((n + 1) (n + 2))` and `2⁻¹ ^ (n + 1)`
 
 A real sequence `u` that stays within a fixed distance `c` of the linear sequence `n ↦ n w`
 satisfies `u n / n → w`. Numbers of pulls of bandit algorithms that track static proportions `w`
@@ -29,6 +30,7 @@ the inverses of `x - a` and of `x` are equivalent as `x → ∞`.
 * `LMLExplore.tendsto_sqrt_sq_div_atTop`: `Nat.sqrt k ^ 2 / k → 1`.
 * `LMLExplore.tendsto_inv_sub_div_inv_atTop`: `(x - a)⁻¹ / x⁻¹ → 1` as `x → ∞`, in a linearly
   ordered field with the order topology.
+* `LMLExplore.hasSum_inv_add_one_mul_add_two`: the weights `1 / ((n + 1) (n + 2))` sum to `1`.
 * `ENNReal.tendsto_natCast_div_natCast_add_atTop`: `n / (n + m) → 1` in `ℝ≥0∞`, for a natural
   number `m`.
 * `ENNReal.tsum_geometric_two_add_one`: the weights `2⁻¹ ^ (n + 1)` sum to `1` in `ℝ≥0∞`, so
@@ -100,6 +102,14 @@ theorem tendsto_sqrt_sq_div_atTop :
   · filter_upwards [eventually_gt_atTop 0] with k hk
     rw [div_le_one (by exact_mod_cast hk)]
     exact_mod_cast Nat.sqrt_le' k
+
+/-- The weights `1 / ((n + 1) (n + 2))` sum to `1`. Their partial sums are computed by
+`LMLExplore.sum_range_inv_add_one_mul_add_two`. -/
+theorem hasSum_inv_add_one_mul_add_two :
+    HasSum (fun n : ℕ ↦ (((n : ℝ) + 1) * (n + 2))⁻¹) 1 := by
+  refine TauCeti.hasSum_inv_add_one_sub_inv_add_two.congr_fun fun n ↦ ?_
+  field_simp
+  ring
 
 /-- In a linearly ordered field with the order topology, `(x - a)⁻¹ / x⁻¹ → 1` as `x → ∞`. -/
 theorem tendsto_inv_sub_div_inv_atTop {𝕜 : Type*} [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜]
