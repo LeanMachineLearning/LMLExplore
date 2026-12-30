@@ -5,9 +5,13 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Nat.Log
 public import Mathlib.Data.Nat.Size
 public import Mathlib.Order.Interval.Finset.Nat
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 
@@ -48,6 +52,8 @@ contain the round `0`. A learner whose rounds start at `0` uses them on the roun
 * `exists_pairwiseDisjoint_biUnion_coveringInterval_eq_Ico`: for `s ≠ 0`, the rounds
   `[s, s + τ)` are the disjoint union of covering intervals of nonzero index and of length at most
   `τ`, with at most two of each length.
+* `sum_apply_fst_le_two_mul_sum_range`: a sum over such a decomposition of a nonnegative function of
+  the levels is at most twice its sum over the levels `0, …, Nat.log 2 τ`.
 
 ## Implementation notes
 
@@ -379,6 +385,20 @@ theorem exists_pairwiseDisjoint_biUnion_coveringInterval_eq_Ico (hs : s ≠ 0) (
       (hone R (Or.inr le_rfl) k))
   · rcases hsep p hp p' hp' hne with h | h
     exacts [disjoint_coveringInterval_of_le h, (disjoint_coveringInterval_of_le h).symm]
+
+/-- A sum over covering intervals of length at most `τ`, with at most two of each length, of a
+nonnegative function of their levels is at most twice the sum of this function over the levels
+`0, …, Nat.log 2 τ`. With `exists_pairwiseDisjoint_biUnion_coveringInterval_eq_Ico`, this bounds
+sums over the decomposition of an interval of `τ` rounds. -/
+lemma sum_apply_fst_le_two_mul_sum_range {C : Finset (ℕ × ℕ)} {τ : ℕ} (hτ : ∀ p ∈ C, 2 ^ p.1 ≤ τ)
+    (hC : ∀ k, #{p ∈ C | p.1 = k} ≤ 2) {f : ℕ → ℝ} (hf : ∀ k, 0 ≤ f k) :
+    ∑ p ∈ C, f p.1 ≤ 2 * ∑ k ∈ range (Nat.log 2 τ + 1), f k := by
+  have hmaps : ∀ p ∈ C, p.1 ∈ range (Nat.log 2 τ + 1) := fun p hp ↦
+    mem_range_succ_iff.2 (Nat.le_log_of_pow_le Nat.one_lt_two (hτ p hp))
+  rw [← sum_fiberwise_of_maps_to' hmaps, mul_sum]
+  refine sum_le_sum fun k _ ↦ ?_
+  rw [sum_const, nsmul_eq_mul]
+  exact mul_le_mul_of_nonneg_right (mod_cast hC k) (hf k)
 
 end Decomposition
 

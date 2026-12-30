@@ -57,6 +57,9 @@ almost surely positive.
   `ProbabilityTheory.IsNumeraire.eq_withDensity_inv_of_le`: that measure is then the reverse
   information projection, it is equivalent to `Q`, and it is maximal among the members of the
   effective null absolutely continuous with respect to `Q` [LRR25, Theorem 4.1].
+* `ProbabilityTheory.IsNumeraire.withDensity_ripr`: conversely, for a finite measure `Q` and a null
+  of measures of mass at most one, a `Q`-almost surely finite numeraire is the density of `Q` with
+  respect to the reverse information projection.
 * `ProbabilityTheory.isNumeraire_iff_exists_ae_eq_rnDeriv`: for `Q ≪ S`, the numeraire is the
   only e-variable that is a likelihood ratio `Q.rnDeriv μ` against a member `μ` of the effective
   null equivalent to `Q` [LRR25, Theorem 4.1; RW, Theorem 6.15].
@@ -348,6 +351,19 @@ theorem IsNumeraire.ripr_eq [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
   refine withDensity_congr_ae ?_
   filter_upwards [(isNumeraire_numeraire Q hS).ae_unique hX] with ω hω
   rw [hω]
+
+/-- For a finite measure `Q` and a null of measures of mass at most one, a `Q`-almost surely finite
+numeraire `X` is the density of `Q` with respect to its reverse information projection. -/
+theorem IsNumeraire.withDensity_ripr [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hX : IsNumeraire X S Q) (hX_top : ∀ᵐ ω ∂Q, X ω ≠ ∞) : (ripr Q S).withDensity X = Q := by
+  have hXn : X =ᵐ[Q] numeraire Q S := hX.ae_unique (isNumeraire_numeraire Q hS)
+  have h_top : ∀ᵐ ω ∂Q, numeraire Q S ω ≠ ∞ := by
+    filter_upwards [hXn, hX_top] with ω hω h using hω ▸ h
+  have h_ac : ripr Q S ≪ Q := by
+    rw [hX.ripr_eq hS]
+    exact withDensity_absolutelyContinuous _ _
+  rw [withDensity_congr_ae (h_ac.ae_le (hXn.trans (rnDeriv_ripr hS h_top).symm)),
+    Measure.withDensity_rnDeriv_eq _ _ (absolutelyContinuous_ripr_of_ae_ne_top h_top)]
 
 /-- If `Q` is absolutely continuous with respect to `S`, then `Q` is absolutely continuous with
 respect to its reverse information projection on `S`, so that the two are equivalent [LRR25,
@@ -822,10 +838,7 @@ reverse information projection `ripr Q S`, which is in the effective null of `S`
 (`ripr_mem_effectiveSet`). -/
 theorem IsNumeraire.lintegral_ripr_eq_one [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
     (hX : IsNumeraire X S Q) (hX_top : ∀ᵐ ω ∂Q, X ω ≠ ∞) : ∫⁻ ω, X ω ∂ripr Q S = 1 := by
-  have hX_meas : AEMeasurable X Q := hX.measurable.aemeasurable
-  rw [hX.ripr_eq hS, lintegral_withDensity_inv_eq_lintegral_div hX_meas hX_meas,
-    lintegral_div_self_eq_measure_fsupport hX_meas,
-    measure_fsupport_eq_measure_univ hX_top (hX.ae_ne_zero hS), measure_univ]
+  rw [← withDensity_apply_univ, hX.withDensity_ripr hS hX_top, measure_univ]
 
 /-- **Which e-variables are numeraires against an alternative under which they are finite**
 [EVR26, Note 42, Theorem 7]. For a null of measures of mass at most one, an e-variable `X` is a

@@ -10,7 +10,7 @@ public import Mathlib.Analysis.Normed.Operator.NNNorm
 public import Mathlib.Topology.MetricSpace.ProperSpace
 
 /-!
-# Real continuous linear functionals and the operator norm
+# Continuous linear maps and the operator norm
 
 A real continuous linear functional `f` satisfies `f x ≤ ‖f‖ * ‖x‖`, the form of the operator
 norm bound `ContinuousLinearMap.le_opNorm` that pairs a loss or a dual vector with a
@@ -20,10 +20,17 @@ seen from the primal side, and in a nontrivial proper space, such as a nontrivia
 finite-dimensional one, it is attained, as used in [Ora]. This is the form in which the dual norm
 enters the lower bounds of online linear optimization.
 
+For finitely many continuous linear maps `f i` with the same codomain, the sum `∑ i, f i (x i)` is
+bounded by `∑ i, ‖f i‖` times the supremum norm of the vector `x`.
+
 ## Main statements
 
+* `ContinuousLinearMap.norm_sum_apply_le`: `‖∑ i, f i (x i)‖ ≤ (∑ i, ‖f i‖) * ‖x‖` for continuous
+  linear maps `f i` on the coordinates of a finite product.
 * `ContinuousLinearMap.apply_le_opNorm_mul_norm`: `f x ≤ ‖f‖ * ‖x‖` for `f : E →L[ℝ] ℝ`, and
   `ContinuousLinearMap.max_apply_zero_le_opNorm_mul_norm`: the same bound for the positive part.
+* `ContinuousLinearMap.apply_sub_apply_le_of_opNorm_le_of_norm_sub_le`: if `‖f‖ ≤ G` and
+  `‖x - x'‖ ≤ D`, then `f x - f x' ≤ G * D`.
 * `ContinuousLinearMap.apply_sub_le_apply_sub_one_sub_smul_add_smul_add`: replacing `u` by the
   mixture `(1 - γ) • u + γ • c`, with `γ ≥ 0`, changes `f (a - u)` by at most
   `γ * ‖f‖ * ‖c - u‖`.
@@ -46,6 +53,22 @@ open Metric Set
 
 namespace ContinuousLinearMap
 
+section Pi
+
+variable {ι 𝕜 𝕜₂ F : Type*} {E : ι → Type*} [Fintype ι] [NontriviallyNormedField 𝕜]
+  [NontriviallyNormedField 𝕜₂] {σ : 𝕜 →+* 𝕜₂} [RingHomIsometric σ]
+  [∀ i, SeminormedAddCommGroup (E i)] [∀ i, NormedSpace 𝕜 (E i)] [SeminormedAddCommGroup F]
+  [NormedSpace 𝕜₂ F]
+
+/-- A sum of continuous linear maps of the coordinates of a finite product is bounded by the sum of
+their operator norms times the supremum norm: `‖∑ i, f i (x i)‖ ≤ (∑ i, ‖f i‖) * ‖x‖`. -/
+theorem norm_sum_apply_le (f : (i : ι) → E i →SL[σ] F) (x : (i : ι) → E i) :
+    ‖∑ i, f i (x i)‖ ≤ (∑ i, ‖f i‖) * ‖x‖ := by
+  rw [Finset.sum_mul]
+  exact norm_sum_le_of_le _ fun i _ ↦ (f i).le_opNorm_of_le (norm_le_pi_norm x i)
+
+end Pi
+
 section Seminormed
 
 variable {E : Type*} [SeminormedAddCommGroup E] [NormedSpace ℝ E]
@@ -59,6 +82,13 @@ theorem apply_le_opNorm_mul_norm (f : E →L[ℝ] ℝ) (x : E) : f x ≤ ‖f‖
 the norm of its argument: `max (f x) 0 ≤ ‖f‖ * ‖x‖`. -/
 theorem max_apply_zero_le_opNorm_mul_norm (f : E →L[ℝ] ℝ) (x : E) : max (f x) 0 ≤ ‖f‖ * ‖x‖ :=
   max_le (f.apply_le_opNorm_mul_norm x) (by positivity)
+
+/-- The values of a real continuous linear functional of operator norm at most `G` at two points at
+distance at most `D` differ by at most `G * D`. -/
+theorem apply_sub_apply_le_of_opNorm_le_of_norm_sub_le {f : E →L[ℝ] ℝ} {x x' : E} {G D : ℝ}
+    (hf : ‖f‖ ≤ G) (hx : ‖x - x'‖ ≤ D) : f x - f x' ≤ G * D := by
+  rw [← map_sub]
+  exact (Real.le_norm_self _).trans (f.le_of_opNorm_le_of_le hf hx)
 
 /-- **Mixing a comparator costs little against a linear loss.** For a real continuous linear
 functional `f` and `γ ≥ 0`, replacing `u` by the mixture `(1 - γ) • u + γ • c` changes `f (a - u)`

@@ -630,6 +630,11 @@ theorem measure_univ_le_one_of_mem_iidNull (S₁ : Set (Measure 𝓧)) :
     ∀ μ ∈ iidNull S₁, μ univ ≤ 1 :=
   fun μ hμ ↦ measure_univ_le_one_of_mem_indepNull S₁ μ (iidNull_subset_indepNull S₁ hμ)
 
+/-- Every member of the i.i.d. null of any null is a finite measure. -/
+theorem isFiniteMeasure_of_mem_iidNull (S₁ : Set (Measure 𝓧)) :
+    ∀ μ ∈ iidNull S₁, IsFiniteMeasure μ :=
+  fun μ hμ ↦ ⟨(measure_univ_le_one_of_mem_iidNull S₁ μ hμ).trans_lt ENNReal.one_lt_top⟩
+
 /-- The e-variables for the i.i.d. null are the measurable functions with expectation at most `1`
 under the i.i.d. law of every probability measure of `S₁`: the i.i.d. law of any other measure is
 `0`. -/

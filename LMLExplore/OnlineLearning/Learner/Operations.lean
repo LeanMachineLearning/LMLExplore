@@ -49,6 +49,10 @@ defines these operations on `OnlineLearner`, computes their runs, and transfers 
   contexts (`closedLoopFeedback_withContext`), so `A.withContext.reduce f φ` is a reduction whose
   output map and surrogate feedback depend on the context of the round, as in the sleeping-experts
   reduction of [Ora, Section 12.2].
+* `A.comapContext f` gives `A` the context `f t c` at round `t`, where `c` is its own context
+  (`run_comapContext`). With `f t c = a t`, a learner that needs contexts runs with the schedule
+  `a`, fixed in advance: the strongly adaptive algorithms of [Ora, Section 14.2] tell a
+  sleeping-experts learner which copies of a learner are active in this way.
 * `A.reduce f φ`, the **black-box reduction** to `A` with the output map `f` and the surrogate
   feedback `φ`, plays `f (z t)` when `A` plays `z t`, and feeds `A` the surrogate `φ (z t) (g t)`
   of its own feedback `g t` (`play_reduce`). The plays of `A` are those of its closed-loop run
@@ -74,6 +78,8 @@ defines these operations on `OnlineLearner`, computes their runs, and transfers 
 * `LMLExplore.OnlineLearning.OnlineLearner.map A f`: the images by `f` of the plays of `A`.
 * `LMLExplore.OnlineLearning.OnlineLearner.withContext A`: the plays of `A` paired with the
   contexts.
+* `LMLExplore.OnlineLearning.OnlineLearner.comapContext A f`: `A` with the context `f t c` at
+  round `t`.
 * `LMLExplore.OnlineLearning.OnlineLearner.reduce A f φ`: the black-box reduction to `A` with the
   output map `f` and the surrogate feedback `φ`.
 * `LMLExplore.OnlineLearning.OnlineLearner.skipZero A`: `A` skipping the rounds with zero
@@ -154,6 +160,16 @@ current context. -/
 lemma run_restart_of_lt {s t : ℕ} (hts : t < s) (c : ℕ → C) (g : ℕ → G) :
     (A.restart s).run c g t = A.play 0 Fin.elim0 (c t) := by
   rw [run_def, A.play_restart_of_lt hts]
+
+/-- The plays of a restarted learner stay in a set that contains all the plays of the learner. -/
+lemma run_restart_mem {S : Set X} (hS : ∀ c g t, A.run c g t ∈ S) (s : ℕ) (c : ℕ → C) (g : ℕ → G)
+    (t : ℕ) : (A.restart s).run c g t ∈ S := by
+  rcases lt_or_ge t s with hts | hst
+  · rw [A.run_restart_of_lt hts, ← A.run_zero (fun _ ↦ c t) g]
+    exact hS _ _ _
+  · obtain ⟨r, rfl⟩ := Nat.exists_eq_add_of_le hst
+    rw [run_restart_add]
+    exact hS _ _ _
 
 /-- A learner restarted at round `0` is the learner itself. -/
 @[simp]
@@ -440,6 +456,28 @@ lemma closedLoopFeedback_withContext (c : ℕ → C) (φ : ℕ → C × X → G)
   rw [closedLoopFeedback_eq, run_withContext]
 
 end WithContext
+
+section ComapContext
+
+variable {D : Type*} (A : OnlineLearner D G X)
+
+/-- The learner `A` **with transformed contexts**: at each round `t`, it plays as `A` receiving the
+context `f t c` in place of its own context `c`. -/
+def comapContext (f : ℕ → C → D) : OnlineLearner C G X where
+  play t h c := A.play t (fun s ↦ (f s (h s).1, (h s).2)) (f t c)
+
+/-- The play of `A.comapContext f` is the play of `A` from the transformed contexts. -/
+@[simp]
+lemma play_comapContext (f : ℕ → C → D) (t : ℕ) (h : Fin t → C × G) (c : C) :
+    (A.comapContext f).play t h c = A.play t (fun s ↦ (f s (h s).1, (h s).2)) (f t c) := (rfl)
+
+/-- The plays of `A.comapContext f` are the plays of `A` against the transformed contexts. -/
+@[simp]
+lemma run_comapContext (f : ℕ → C → D) (c : ℕ → C) (g : ℕ → G) (t : ℕ) :
+    (A.comapContext f).run c g t = A.run (fun s ↦ f s (c s)) g t := by
+  rw [run_def, run_def, play_comapContext]
+
+end ComapContext
 
 section Reduce
 

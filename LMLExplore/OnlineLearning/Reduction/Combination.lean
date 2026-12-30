@@ -26,12 +26,17 @@ plays of the combination give the linear losses `y t`. Grids of learners with di
 learning rates, combined in this way, adapt to the unknown best learning rate.
 
 For online learners, the combination is the learner `M.combination ℓ A`, for a meta-learner `M`, a
-finite family `A` of learners on `E` and the linear loss `ℓ g` of each feedback `g`.
+finite family `A` of learners on `E` and the linear loss `ℓ g` of each feedback `g`. When the family
+is infinite, a meta-learner that plays finitely supported weights gives the combination
+`M.combinationFinsupp ℓ A`, for arbitrary losses `ℓ g : E → ℝ`. Its use is with a meta-learner for
+sleeping experts, which puts weight on the active learners of each round only.
 
 ## Main definitions
 
 * `LMLExplore.OnlineLearning.OnlineLearner.combination M ℓ A`: the averages of the plays of the
   learners `A j` with the weights played by `M`.
+* `LMLExplore.OnlineLearning.OnlineLearner.combinationFinsupp M ℓ A`: the same averages for a
+  family of learners indexed by any type, with finitely supported weights.
 
 ## Main statements
 
@@ -150,6 +155,43 @@ theorem HasRegretBound.combination
   refine hasRegretBound_iff.mpr fun c g n hg u hu ↦ ?_
   rw [regret_run_combination M ℓ A c g u n i]
   exact add_le_add (hM.regret_le (fun t ht ↦ hadm c g t (hg t ht)) hi) (hA.regret_le hg hu)
+
+section Finsupp
+
+variable {ι E : Type*} [AddCommMonoid E] [Module ℝ E]
+
+/-- The **combination of a family of learners `A j`, possibly infinite, by the meta-learner `M`**
+that plays finitely supported weights, for the loss `ℓ g` of each feedback `g`. At round `t`, the
+learners play `x j`, the meta-learner plays weights `p`, and the combination plays
+`∑ j ∈ p.support, p j • x j`. After the feedback `g` is revealed, each learner receives `g`, and the
+meta-learner receives the vector `j ↦ ℓ g (x j)` of the losses of the learners
+(`run_combinationFinsupp`). All the learners share the contexts. -/
+def combinationFinsupp (M : OnlineLearner C (ι → ℝ) (ι →₀ ℝ)) (ℓ : G → E → ℝ)
+    (A : ι → OnlineLearner C G E) : OnlineLearner C G E where
+  play t h c := (M.play t (fun s ↦ ((h s).1, fun k ↦
+    ℓ (h s).2 ((A k).play s (fun r ↦ h (Fin.castLE s.isLt.le r)) (h s).1))) c).sum
+      fun j r ↦ r • (A j).play t h c
+
+variable (M : OnlineLearner C (ι → ℝ) (ι →₀ ℝ)) (ℓ : G → E → ℝ) (A : ι → OnlineLearner C G E)
+
+/-- The play of `M.combinationFinsupp ℓ A` from the history `h` and the context `c` of round `t` is
+the average of the plays of the learners `A j`, with the weights played by `M` from the losses of
+the plays of the learners from the truncated histories. -/
+lemma play_combinationFinsupp (t : ℕ) (h : Fin t → C × G) (c : C) :
+    (M.combinationFinsupp ℓ A).play t h c = (M.play t (fun s ↦ ((h s).1, fun k ↦
+      ℓ (h s).2 ((A k).play s (fun r ↦ h (Fin.castLE s.isLt.le r)) (h s).1))) c).sum
+        fun j r ↦ r • (A j).play t h c := (rfl)
+
+/-- The plays of `M.combinationFinsupp ℓ A` against the feedback `g` are the averages of the plays
+of the learners `A j` against `g`, with the weights played by `M` against the losses
+`k ↦ ℓ (g s) ((A k).run c g s)` of the learners. -/
+@[simp]
+lemma run_combinationFinsupp (c : ℕ → C) (g : ℕ → G) (t : ℕ) :
+    (M.combinationFinsupp ℓ A).run c g t =
+      (M.run c (fun s k ↦ ℓ (g s) ((A k).run c g s)) t).sum fun j r ↦ r • (A j).run c g t := by
+  simp only [run_def, play_combinationFinsupp, Fin.val_castLE]
+
+end Finsupp
 
 end OnlineLearner
 

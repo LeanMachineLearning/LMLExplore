@@ -7,6 +7,8 @@ module
 
 public import Mathlib.Data.Finsupp.Pointwise
 public import LMLExplore.OnlineLearning.Learner.Operations
+public import Mathlib.Analysis.Convex.Function
+import Mathlib.Analysis.Convex.Jensen
 import Mathlib.Tactic.LinearCombination
 
 /-!
@@ -67,6 +69,8 @@ at most `R` and an inner guarantee for coordinates bounded by `R`
   for the surrogate losses.
 * `abs_sleepingSurrogate_le` [Ora, Theorem 12.13]: the surrogate losses are bounded by the range of
   the active losses.
+* `sum_mul_apply_sum_sub_le_sleepingRegret_add`: under convex losses, the regret of the average of
+  points proposed by the experts is at most the sleeping regret plus the regret of these points.
 * `regret_eq_regret_sub_of_sum_eq_one` [Ora, (12.1)]: the normalization to the simplex.
 * `OnlineLearner.HasRegretBound.sleepingRegret_run_sleeping_le`: the sleeping regret guarantee of
   `A.sleeping`.
@@ -115,6 +119,41 @@ lemma sleepingRegret_single [DecidableEq ι] (a : ℕ → ι →₀ ℝ) (y : �
   rw [sum_eq_single i (fun j _ hj ↦ by simp [hj])
     fun hi ↦ by simp [Finsupp.notMem_support_iff.mp hi]]
   simp
+
+/-- **Combining the plays of sleeping experts under convex losses.** Expert `j` proposes at each
+round `t` a point `xs j t` of a real vector space, and the learner plays the average
+`∑ j, p t j • xs j t` of these points for the distribution `p t`, which has sum `1` at the rounds
+with an active expert (`a t ≠ 0`). Let `w ≥ 0` be a weighting of the experts, and let `V` be a set
+that contains the points of positive weight. If the loss `ℓ t` is convex on `V` at each round `t`
+with an active expert `i` such that `w i ≠ 0`, then the regret of the averages against comparators
+`v t`, summed over the active experts with the weights `w i * a t i`, is at most the sleeping regret
+of `p` against `w`, for the losses `ℓ t (xs j t)` of the experts, plus the same sum for the regret
+of the points `xs i t`. -/
+theorem sum_mul_apply_sum_sub_le_sleepingRegret_add {E : Type*} [AddCommGroup E] [Module ℝ E]
+    {V : Set E} {ℓ : ℕ → E → ℝ} {a p : ℕ → ι →₀ ℝ} {xs : ι → ℕ → E} {w : ι → ℝ} {n : ℕ}
+    (hℓ : ∀ t < n, ∀ i ∈ (a t).support, w i ≠ 0 → ConvexOn ℝ V (ℓ t))
+    (ha : ∀ t < n, ∀ i, 0 ≤ a t i)
+    (hp : ∀ t < n, ∀ i, 0 ≤ p t i) (hp₁ : ∀ t < n, a t ≠ 0 → ∑ j ∈ (p t).support, p t j = 1)
+    (hxs : ∀ t < n, ∀ j ∈ (p t).support, xs j t ∈ V) (hw : ∀ i, 0 ≤ w i) (v : ℕ → E) :
+    ∑ t ∈ range n, ∑ i ∈ (a t).support,
+        w i * a t i * (ℓ t (∑ j ∈ (p t).support, p t j • xs j t) - ℓ t (v t)) ≤
+      sleepingRegret a (fun t j ↦ ℓ t (xs j t)) p w n +
+        ∑ t ∈ range n, ∑ i ∈ (a t).support, w i * a t i * (ℓ t (xs i t) - ℓ t (v t)) := by
+  rw [sleepingRegret_def, ← sum_add_distrib]
+  refine sum_le_sum fun t ht ↦ ?_
+  have ht := mem_range.mp ht
+  rw [← sum_add_distrib]
+  refine sum_le_sum fun i hi ↦ ?_
+  rcases eq_or_ne (w i) 0 with hwi | hwi
+  · simp [hwi]
+  have ha₀ : a t ≠ 0 := Finsupp.support_nonempty_iff.mp ⟨i, hi⟩
+  have hJ : ℓ t (∑ j ∈ (p t).support, p t j • xs j t) ≤
+      ∑ j ∈ (p t).support, p t j * ℓ t (xs j t) :=
+    (hℓ t ht i hi hwi).map_sum_le (fun j _ ↦ hp t ht j) (hp₁ t ht ha₀) (hxs t ht)
+  rw [← mul_add]
+  gcongr
+  · exact mul_nonneg (hw i) (ha t ht i)
+  · linarith
 
 /-- The **surrogate loss** of the sleeping-experts reduction [Ora, Algorithm 12.2]: for the
 activity weights `a`, the play `x` and the losses `y` of the experts, the linear loss on `ι → ℝ`

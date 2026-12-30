@@ -17,6 +17,7 @@ import LMLExplore.EValues.EffectiveSet.CountableSample
 import LMLExplore.EValues.EffectiveSet.GeometricMixture
 import LMLExplore.EValues.EffectiveSet.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
@@ -80,6 +81,8 @@ converge setwise to `Q` (`ProbabilityTheory.tendsto_cond_apply_of_pairwise`).
 * `ProbabilityTheory.subset_iidSaturation`, `ProbabilityTheory.isLowerSet_iidSaturation`,
   `ProbabilityTheory.measure_univ_le_one_of_mem_iidSaturation`: the saturation contains a null of
   finite measures, is solid, and has members of mass at most one when the null has.
+* `ProbabilityTheory.subset_sep_iidSaturation`: a null of probability measures is contained in the
+  set of the probability measures of its saturation.
 * `ProbabilityTheory.iidSaturation_subset_effectiveSet`: the saturation is contained in the
   effective null of one observation.
 * `ProbabilityTheory.measure_pi_le_iSup_of_mem_iidSaturation`: for a nonempty null, no measurable
@@ -186,6 +189,12 @@ Proposition 1]. -/
 theorem subset_iidSaturation (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) : S₁ ⊆ iidSaturation S₁ :=
   fun P hP ↦ ⟨hS₁ P hP, fun _ _ ↦ subset_effectiveSet (pi_mem_sampleNull hP)⟩
 
+/-- A null of probability measures is contained in the set of the probability measures of its i.i.d.
+saturation. -/
+theorem subset_sep_iidSaturation (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+    S₁ ⊆ {R ∈ iidSaturation S₁ | IsProbabilityMeasure R} := fun P hP ↦
+  ⟨subset_iidSaturation (fun P hP ↦ have := hS₁ P hP; inferInstance) hP, hS₁ P hP⟩
+
 /-- **One source.** With one source, a family is in the design saturation of a set `Λ` of instances
 exactly when the measure of the source is in the i.i.d. saturation of the laws of the source in
 `Λ`. -/
@@ -237,15 +246,12 @@ theorem mem_iidSaturation_of_le (hR : R ∈ iidSaturation S₁) (hR' : R' ≤ R)
 every e-variable of one observation has expectation at most one. -/
 theorem iidSaturation_subset_effectiveSet : iidSaturation S₁ ⊆ effectiveSet S₁ := by
   intro R hR
-  -- an e-variable for one observation, read on the samples of size one
-  have h_int (P : Measure 𝓧) {E : 𝓧 → ℝ≥0∞} (hE : Measurable E) :
-      ∫⁻ x, E (x 0) ∂(Measure.pi fun _ : Fin 1 ↦ P) = ∫⁻ x, E x ∂P :=
-    (measurePreserving_funUnique P (Fin 1)).lintegral_comp hE
   refine mem_effectiveSet_iff.2 fun E hE ↦ ?_
-  rw [← h_int R hE.measurable]
+  -- an e-variable for one observation, read on the samples of size one
+  rw [← lintegral_pi_unique (ι := Fin 1) R fun x ↦ E (x 0)]
   refine mem_effectiveSet_iff.1 ((mem_iidSaturation_iff.1 hR).2 1 one_ne_zero) _
     ⟨hE.measurable.comp (measurable_pi_apply 0), forall_mem_sampleNull.2 fun P hP ↦ ?_⟩
-  rw [h_int P hE.measurable]
+  rw [lintegral_pi_unique]
   exact hE.lintegral_le_one hP
 
 /-- **No event separates a member of the i.i.d. saturation from the null.** For a nonempty null `S₁`
@@ -445,9 +451,8 @@ theorem isEVar_sampleNull_iidSaturation_iff (hS₁ : ∀ P ∈ S₁, IsProbabili
     {X : (Fin n → 𝓧) → ℝ≥0∞} :
     IsEVar X (sampleNull {R ∈ iidSaturation S₁ | IsProbabilityMeasure R} n) ↔
       IsEVar X (sampleNull S₁ n) := by
-  have hST : S₁ ⊆ {R ∈ iidSaturation S₁ | IsProbabilityMeasure R} := fun P hP ↦
-    ⟨subset_iidSaturation (fun P hP ↦ have := hS₁ P hP; inferInstance) hP, hS₁ P hP⟩
-  refine ⟨fun hX ↦ hX.anti_set (sampleNull_mono hST n), fun hX ↦ ⟨hX.measurable, ?_⟩⟩
+  refine ⟨fun hX ↦ hX.anti_set (sampleNull_mono (subset_sep_iidSaturation hS₁) n),
+    fun hX ↦ ⟨hX.measurable, ?_⟩⟩
   intro μ hμ
   obtain ⟨R, ⟨hR, hRp⟩, rfl⟩ := mem_sampleNull.1 hμ
   rcases eq_or_ne n 0 with rfl | hn

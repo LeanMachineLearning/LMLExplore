@@ -61,8 +61,9 @@ constant and with nonincreasing learning rates.
 ## Main statements
 
 * `sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt`: the regret of losses with subgradients
-  at the plays is at most the regret of the linearized losses, and
-  `dynRegret_le_sum_apply_sub_of_hasSubgradientWithinAt` its form for the dynamic regret.
+  at the plays is at most the regret of the linearized losses,
+  `dynRegret_le_sum_apply_sub_of_hasSubgradientWithinAt` its form for the dynamic regret, and
+  `intervalRegret_le_intervalRegret_of_hasSubgradientWithinAt` its form for the interval regret.
 * `regret_nonpos_of_hasSubgradientWithinAt_zero`: if `0` is a subgradient of each loss at the
   play, the regret is at most `0`.
 * `isMirrorDescentStep_norm_sq_div_two_iff`: the mirror descent steps for the potential
@@ -155,6 +156,18 @@ theorem sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt (f : ℕ → E → �
   have h := dynRegret_le_sum_apply_sub_of_hasSubgradientWithinAt f g a hg (u := fun _ ↦ u)
     fun _ _ ↦ hu
   rwa [dynRegret_def] at h
+
+/-- **Linearization of convex losses on an interval of rounds** [Ora, Section 2.3]. If, for each
+round `t` of `[s, s + τ)`, `g t` is a subgradient of `f t` within `K` at `a t`, then for every
+`u ∈ K` the interval regret of the losses `f t` against `u` is at most that of the linear losses
+`g t`. -/
+theorem intervalRegret_le_intervalRegret_of_hasSubgradientWithinAt {f : ℕ → E → ℝ}
+    {g : ℕ → E →L[ℝ] ℝ} {a : ℕ → E} {s τ : ℕ}
+    (hg : ∀ t ∈ Ico s (s + τ), HasSubgradientWithinAt (f t) (g t) K (a t)) (hu : u ∈ K) :
+    intervalRegret f a u s τ ≤ intervalRegret (fun t ↦ g t) a u s τ := by
+  rw [intervalRegret_eq_regret, intervalRegret_eq_regret, regret_eq_sum_apply_sub, regret_def]
+  exact sum_sub_le_sum_apply_sub_of_hasSubgradientWithinAt (fun t ↦ f (s + t)) (fun t ↦ g (s + t))
+    (fun t ↦ a (s + t)) (fun t ht ↦ hg _ (mem_Ico.2 ⟨by omega, by omega⟩)) hu
 
 /-- If, for each `t < n`, `0` is a subgradient of `f t` within `K` at `a t`, then the regret of the
 losses `f t` against every `u ∈ K` is at most `0`. -/
