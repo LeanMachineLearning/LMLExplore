@@ -31,6 +31,7 @@ function `x ↦ 2 x / (2 + log x) ^ 2` is an admissible adjuster. In logarithm i
 ## Main statements
 
 * `ProbabilityTheory.isAdmissibleAdjuster_logSqAdjuster`: it is an admissible adjuster.
+* `ProbabilityTheory.inv_two_le_logSqAdjuster`: on `[1, ∞]` it is at least its value `1 / 2` at `1`.
 * `ProbabilityTheory.expGrowthInf_logSqAdjuster`, `ProbabilityTheory.expGrowthSup_logSqAdjuster`:
   it keeps the lower and the upper exponential growth, the lower and the upper limits of
   `log (v n) / n`, of a sequence `v` that is eventually at least `1`.
@@ -86,6 +87,13 @@ lemma logSqAdjuster_ofReal {x : ℝ} (hx : 0 ≤ x) :
     logSqAdjuster (ENNReal.ofReal x) = ENNReal.ofReal (2 * x / (2 + Real.log x) ^ 2) := by
   rw [logSqAdjuster_of_ne_top ENNReal.ofReal_ne_top, ENNReal.toReal_ofReal hx]
 
+/-- The value of the logarithmic adjuster at `1` is `1 / 2`. -/
+@[simp]
+lemma logSqAdjuster_one : logSqAdjuster 1 = 2⁻¹ := by
+  rw [← ENNReal.ofReal_one, logSqAdjuster_ofReal zero_le_one, ← ENNReal.ofReal_ofNat 2,
+    ← ENNReal.ofReal_inv_of_pos two_pos]
+  norm_num
+
 /-- The logarithmic adjuster is measurable. -/
 @[fun_prop]
 lemma measurable_logSqAdjuster : Measurable logSqAdjuster := by
@@ -125,6 +133,10 @@ private lemma monotoneOn_logSqAdjuster : MonotoneOn logSqAdjuster (Ici 1) := by
     (ENNReal.toReal_mono hyt hxy))
   · simpa using ENNReal.toReal_mono hxt hx
   · simpa using ENNReal.toReal_mono hyt hy
+
+/-- The logarithmic adjuster is at least `1 / 2`, its value at `1`, on `[1, ∞]`. -/
+lemma inv_two_le_logSqAdjuster (hx : 1 ≤ x) : 2⁻¹ ≤ logSqAdjuster x :=
+  logSqAdjuster_one ▸ monotoneOn_logSqAdjuster self_mem_Ici hx hx
 
 /-- The logarithmic adjuster is continuous at every point of `[1, ∞]`. -/
 lemma continuousAt_logSqAdjuster (hx : 1 ≤ x) : ContinuousAt logSqAdjuster x := by

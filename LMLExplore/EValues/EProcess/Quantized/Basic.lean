@@ -54,6 +54,7 @@ common dominating measure, no compactness, no convexity [EVR26, Note 71].
 
 ## Main statements
 
+* `ProbabilityTheory.quantizedEProcess_eq_top_of_le`: once infinite, it stays infinite.
 * `ProbabilityTheory.isEProcess_quantizedEProcess`: it is an e-process for the i.i.d. laws of the
   members of `S₁`. `ProbabilityTheory.isEProcess_quantizedEProcess_sequentialNull` is the same, for
   any filtration `ℱ` and observations `X t` that are `ℱ (t + 1)`-measurable, for the laws under
@@ -146,6 +147,19 @@ lemma quantizedEProcess_zero (hS₁ : S₁.Nonempty) (f : 𝓧 → ι) (y : ℕ 
 lemma quantizedEProcess_anti (hST : S₁ ⊆ T₁) :
     quantizedEProcess T₁ f n y ≤ quantizedEProcess S₁ f n y :=
   ENNReal.div_le_div_left (maxRpowLikelihood_mono (mapNull_mono hST)) _
+
+/-- **The value `∞` is absorbing**, for a null of measures of mass at most one: if the quantized
+e-process is infinite at time `m`, then it is infinite at every later time `n`. -/
+lemma quantizedEProcess_eq_top_of_le (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) {m : ℕ} (hmn : m ≤ n)
+    (h : quantizedEProcess S₁ f m y = ∞) : quantizedEProcess S₁ f n y = ∞ := by
+  have : Nonempty ι := ⟨f (y 0)⟩
+  simp only [quantizedEProcess_def, ENNReal.div_eq_top, ENNReal.ofReal_ne_top, false_and, or_false,
+    ne_eq, ENNReal.ofReal_eq_zero, not_le, krichevskyTrofimovMixture_pos, true_and] at h ⊢
+  -- no law of the null gives a positive likelihood to the cells already seen, and the largest
+  -- likelihood is antitone in the counts
+  refine le_antisymm (h ▸ maxRpowLikelihood_anti (measure_univ_le_one_of_mem_mapNull hS₁)
+    fun a ↦ ?_) zero_le
+  exact Nat.cast_le.2 (typeCount_comp_le (fun i : Fin n ↦ f (y i)) (Fin.castLE_injective hmn) a)
 
 /-- The logarithm of the quantized e-process is the difference of the logarithms of the
 Krichevsky–Trofimov probability and of the largest likelihood. -/

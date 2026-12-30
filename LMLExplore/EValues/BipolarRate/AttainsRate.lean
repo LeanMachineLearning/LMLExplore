@@ -13,6 +13,7 @@ public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.Process.HittingTime
 public import Mathlib.Probability.ProductMeasure
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
+import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Data.EReal.Inv
@@ -22,6 +23,7 @@ import LMLExplore.EValues.BipolarRate.FamilyBet
 import LMLExplore.EValues.BipolarRate.OffsetBlockBet
 import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.EValues.BipolarRate.TimeMixture
+import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.EValues.EProcess.LevelStoppingTime
 import LMLExplore.EValues.EVariable
 import LMLExplore.EValues.Null.PrefixBet
@@ -110,6 +112,9 @@ Corollary 3.26]; such an e-process can then be chosen with `(1/n) 𝔼[log (E n)
 
 * `ProbabilityTheory.AttainsBipolarRate.tendsto_dirac`: a process that attains the bipolar rate at
   the point mass at `x` grows at this rate on the constant sequence `x, x, …`.
+* `ProbabilityTheory.attainsBipolarRate_tsum_mul`: a mixture with nonzero weights of countably many
+  e-processes for the i.i.d. null attains the bipolar rate on every class on which the supremum of
+  lower bounds on their rates is at least the bipolar rate.
 * `ProbabilityTheory.exists_isEProcess_attainsBipolarRate_of_le_iSup`: one nondecreasing
   e-process for the i.i.d. null grows at the bipolar rate, almost surely and in expectation, at
   every alternative of a class on which a family of block bets, indexed by any countable type,
@@ -193,7 +198,8 @@ from `theorem_3_23` and `lemma_3_22` of `Ramdas2026Complete/Ram2026/Theorem3_23.
 bounded bets in the logarithmic form of condition `3`.
 `ProbabilityTheory.AttainsBipolarRate.tendsto_dirac` is adapted from
 `EValuesResearch/ForLMLExplore/EValues/BipolarRate/Dirac.lean` in `RemyDegenne/evalues_research` at
-commit `6db2ef6`.
+commit `6db2ef6`, and `ProbabilityTheory.attainsBipolarRate_tsum_mul` generalizes a statement of
+`EValuesResearch/Results/ExplicitEProcesses/Basic.lean` there, on mixtures of quantized e-processes.
 
 ## References
 
@@ -260,6 +266,28 @@ theorem AttainsBipolarRate.tendsto_dirac (h : AttainsBipolarRate E S₁ 𝒬) {x
   -- the constant sequence has mass `1`, so it is not in a null set
   by_contra hne
   exact one_ne_zero ((Measure.dirac_apply_of_mem hne).symm.trans (ae_iff.1 hae))
+
+/-- **A countable mixture of e-processes attains the supremum of their rates.** Let `E i` be
+countably many e-processes for the i.i.d. null of a set `S₁` of probability measures, and `w i ≠ 0`
+weights of sum at most one. Suppose that, for every probability measure `Q` of the class `𝒬`,
+almost surely under the i.i.d. law of `Q`, the lower limit of `(1/n) log (E i n)` is at least
+`r i Q`, and that the supremum over `i` of the rates `r i Q` is at least the bipolar rate at `Q`.
+Then the mixture `∑' i, w i * E i n` attains the bipolar rate on `𝒬`. -/
+theorem attainsBipolarRate_tsum_mul {ι : Type*} [Countable ι]
+    {E : ι → ℕ → (ℕ → 𝓧) → ℝ≥0∞} {w : ι → ℝ≥0∞} {r : ι → Measure 𝓧 → EReal}
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (hE : ∀ i, IsEProcess (E i) Filtration.piLT (iidNull S₁)) (hw0 : ∀ i, w i ≠ 0)
+    (hw : ∑' i, w i ≤ 1)
+    (hr : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → ∀ i,
+      ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
+        r i Q ≤ liminf (fun n : ℕ ↦ ENNReal.log (E i n ω) / (n : EReal)) atTop)
+    (h : ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → bipolarRate Q S₁ ≤ ⨆ i, r i Q) :
+    AttainsBipolarRate (fun n ω ↦ ∑' i, w i * E i n ω) S₁ 𝒬 := by
+  refine ⟨fun Q _ hQ ↦ ?_⟩
+  filter_upwards [ae_all_iff.2 (hr Q hQ),
+    (isEProcess_tsum_mul hE hw).ae_limsup_log_div_le_bipolarRate Q hS₁] with ω hω h_limsup
+  exact tendsto_of_le_liminf_of_limsup_le ((h Q hQ).trans ((iSup_mono hω).trans
+    (ExpGrowth.iSup_expGrowthInf_le_expGrowthInf_tsum_mul hw0 fun i n ↦ E i n ω))) h_limsup
 
 end AttainsBipolarRate
 
