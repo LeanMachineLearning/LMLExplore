@@ -27,7 +27,8 @@ For `s' < s''` and `θ > 0`, there are a number `M` of scales and a ratio `κ > 
 `s'`, `s''` and `θ` only, with the following property. If `bipolarRate Q S ≤ s'`, then among any `M`
 sample sizes `m 0, …, m (M - 1)` with `1 ≤ κ m 0` and `m k ≤ κ m (k + 1)`, there is one at which
 every test of level `exp (-s'' m k)` has mean less than `θ` under `m k` independent observations
-with law `Q`.
+with law `Q`. Along all the sample sizes, for one pair `(Q, S)`, the means of the tests of level
+`exp (-s m)`, `s > bipolarRate Q S`, tend to `0` uniformly in the test.
 
 ## Main statements
 
@@ -41,6 +42,9 @@ with law `Q`.
   most one.
 * `ProbabilityTheory.exists_forall_exists_le_minTestSize`: the same statement for the smallest size
   `minTestSize` of a rejection region of power at least `θ`.
+* `ProbabilityTheory.eventually_forall_isTest_lintegral_le`: for one pair `(Q, S)` with
+  `bipolarRate Q S < s` and `ε > 0`, for all large `m`, every test of level `exp (-s m)` for `m`
+  independent observations has mean at most `ε` under `Q`.
 
 ## Implementation notes
 
@@ -484,5 +488,32 @@ theorem exists_forall_exists_le_minTestSize {s' s'' θ : ℝ} (hs : s' < s'') (h
     ⟨hC, fun P hP ↦ (le_iSup₂ (f := fun P _ ↦ P C) P hP).trans hsize.le⟩)
   rw [lintegral_indicator_one hC] at hC1
   exact hC1.not_ge hθC
+
+/-- **Stein's strong converse, for tests with values in `[0, 1]`** [EVR26, Note 59, Proposition 2].
+Let `Q` be a probability measure, `S` a null of measures of mass at most one, `s` a real number with
+`bipolarRate Q S < s` and `ε > 0`. For all large sample sizes `m`, every test of level `exp (-s m)`
+for `m` independent observations with law in `S` has mean at most `ε` under `m` independent
+observations with law `Q`. The sample size from which this holds does not depend on the test. -/
+theorem eventually_forall_isTest_lintegral_le (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    {S : Set (Measure 𝓧)} (hS : ∀ P ∈ S, P Set.univ ≤ 1) {s : ℝ} (hs : bipolarRate Q S < s)
+    {ε : ℝ≥0∞} (hε : 0 < ε) :
+    ∀ᶠ m : ℕ in Filter.atTop, ∀ φ : (Fin m → 𝓧) → ℝ≥0∞,
+      IsTest φ (sampleNull S m) (ENNReal.ofReal (Real.exp (-(s * m)))) →
+        ∫⁻ x, φ x ∂Measure.pi (fun _ : Fin m ↦ Q) ≤ ε := by
+  obtain ⟨s', hs1, hs2⟩ := EReal.lt_iff_exists_real_btwn.1 hs
+  obtain ⟨θ, -, hθ, hθε⟩ := ENNReal.lt_iff_exists_real_btwn.1 hε
+  obtain ⟨M, κ, hκ, hM⟩ := exists_forall_exists_forall_isTest_lintegral_lt
+    (EReal.coe_lt_coe_iff.1 hs2) (ENNReal.ofReal_pos.1 hθ)
+  by_contra hcon
+  -- arbitrarily large sample sizes `g N ≥ N` at which some test has a mean larger than `ε`
+  simp only [Filter.eventually_atTop, not_exists, not_forall, not_le] at hcon
+  choose g hg φ hφ hφε using hcon
+  -- a sparse sequence of such sample sizes, `G 1, G (G 1), …`
+  let G : ℕ → ℕ := fun n ↦ g ⌈n / κ⌉₊
+  have hsparse (n : ℕ) : (n : ℝ) ≤ κ * G n :=
+    (div_le_iff₀' hκ).1 ((Nat.le_ceil _).trans (by exact_mod_cast hg _))
+  obtain ⟨k, -, hk⟩ := hM _ Q S hS hs1.le (fun k ↦ G (G^[k] 1)) (by simpa using hsparse 1)
+    fun k _ ↦ by simpa only [Function.iterate_succ_apply'] using hsparse (G (G^[k] 1))
+  exact ((hk _ (hφ _)).trans hθε).not_gt (hφε _)
 
 end ProbabilityTheory
