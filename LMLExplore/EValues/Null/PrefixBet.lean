@@ -72,9 +72,11 @@ depending on the first `n` coordinates only (`Filtration.measurable_piLT_of_depe
 * `shiftPrefixMixture_apply`: the defining finite-sum equality for `shiftPrefixMixture`.
 * `adapted_shiftPrefixMixture`: if `M` is adapted to the first-observation filtration, then
   `shiftPrefixMixture w M` is adapted to it.
-* `isEVar_shiftPrefixMixture`: if each `M n` is an e-variable for the i.i.d. null and the weights
-  `w s` for `s < n` sum to at most `1`, then `shiftPrefixMixture w M n` is an e-variable for the
-  i.i.d. null.
+* `isEVar_shiftPrefixMixture`: at time `n`, only the bets `M (n - s)` for shifts `s < n` must be
+  e-variables for the i.i.d. null, and the sum of the included weights `w s` is at most `1`; then
+  `shiftPrefixMixture w M n` is an e-variable for the i.i.d. null.
+* `mul_le_shiftPrefixMixture`: an individual included weighted summand is bounded by
+  `shiftPrefixMixture w M n`.
 * `ProbabilityTheory.IsEVar.comp_shift_iterate`: a bet read after the first `n` observations is a
   bet.
 * `ProbabilityTheory.IsEVar.mul_comp_shift_iterate`: the concatenation of a bet on the first `n`
@@ -145,6 +147,16 @@ theorem shiftPrefixMixture_apply (w : ℕ → ℝ≥0∞) (M : ℕ → (ℕ → 
     (ω : ℕ → 𝓧) :
     shiftPrefixMixture w M n ω = ∑ s ∈ Finset.range n, w s * M (n - s) ((shift 𝓧)^[s] ω) :=
   (rfl)
+/-- A single summand of the weighted shift-prefix mixture is at most the mixture itself,
+for any shift `s < n`, arbitrary weights `w`, family of bets `M`, and observation
+sequence `ω`. -/
+theorem mul_le_shiftPrefixMixture {w : ℕ → ℝ≥0∞} {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
+    {n s : ℕ} (hs : s < n) (ω : ℕ → 𝓧) :
+    w s * M (n - s) ((shift 𝓧)^[s] ω) ≤ shiftPrefixMixture w M n ω := by
+  rw [shiftPrefixMixture_apply]
+  exact Finset.single_le_sum
+    (f := fun i ↦ w i * M (n - i) ((shift 𝓧)^[i] ω))
+    (fun _ _ ↦ bot_le) (Finset.mem_range.2 hs)
 
 /-- The weighted shift-prefix mixture is adapted to the first-observation filtration
 whenever the underlying bets are adapted. -/
@@ -155,14 +167,15 @@ theorem adapted_shiftPrefixMixture {w : ℕ → ℝ≥0∞} {M : ℕ → (ℕ �
   exact measurable_piLT_shift_iterate (Nat.add_sub_cancel' (Finset.mem_range.1 hs).le).le
 
 /-- The shift-prefix mixture of e-variables for the i.i.d. null is an e-variable for it, when
-the weights in the finite sum total at most one: a mixture of bets read after skipping
+the weights in the finite sum total at most one and each bet used in the sum, `M (n - s)` for
+`s < n`, is an e-variable for the i.i.d. null: a mixture of bets read after skipping
 observations. -/
 theorem isEVar_shiftPrefixMixture {w : ℕ → ℝ≥0∞} {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
-    (hM : ∀ n, IsEVar (M n) (iidNull S₁)) (n : ℕ)
+    (n : ℕ) (hM : ∀ s < n, IsEVar (M (n - s)) (iidNull S₁))
     (hw : ∑ s ∈ Finset.range n, w s ≤ 1) :
     IsEVar (shiftPrefixMixture w M n) (iidNull S₁) := by
   unfold shiftPrefixMixture
-  exact isEVar_finsetSum_mul _ (fun s _ ↦ (hM (n - s)).comp_shift_iterate s) hw
+  exact isEVar_finsetSum_mul _ (fun s hs ↦ (hM s (Finset.mem_range.1 hs)).comp_shift_iterate s) hw
 
 /-- **A bet on fresh observations is a conditional e-variable.** An e-variable for the i.i.d. null,
 read on the observations after the first `t`, is a conditional e-variable for the i.i.d. null given

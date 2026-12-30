@@ -560,7 +560,7 @@ private lemma coe_le_bipolarRate_of_ae_frequently (Q : Measure 𝓧) [IsProbabil
 
 /-- If `M m ≥ exp (m L)` for infinitely many `m` along the shifted sequence, then the shift
 mixture exceeds `exp (n L')` for infinitely many `n`, for every `L' < L`. -/
-private lemma frequently_le_shiftMixture {L L' : ℝ} (hLL' : L' < L) {s : ℕ} {ω : ℕ → 𝓧}
+private lemma frequently_le_shiftPrefixMixture {L L' : ℝ} (hLL' : L' < L) {s : ℕ} {ω : ℕ → 𝓧}
     (h : ∃ᶠ m : ℕ in atTop, ENNReal.ofReal (Real.exp (m * L)) ≤ M m ((shift 𝓧)^[s] ω)) :
     ∃ᶠ n : ℕ in atTop, ENNReal.ofReal (Real.exp (n * L')) ≤
       shiftPrefixMixture (fun s ↦ (2⁻¹ : ℝ≥0∞) ^ (s + 1)) M n ω := by
@@ -584,11 +584,9 @@ private lemma frequently_le_shiftMixture {L L' : ℝ} (hLL' : L' < L) {s : ℕ} 
       ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
   _ ≤ 2⁻¹ ^ (s + 1) * M m ((shift 𝓧)^[s] ω) := by gcongr
   _ = 2⁻¹ ^ (s + 1) * M (m + s - s) ((shift 𝓧)^[s] ω) := by rw [Nat.add_sub_cancel]
-  _ ≤ shiftPrefixMixture (fun s ↦ (2⁻¹ : ℝ≥0∞) ^ (s + 1)) M (m + s) ω := by
-    rw [shiftPrefixMixture_apply]
-    exact Finset.single_le_sum
-      (f := fun t ↦ (2⁻¹ : ℝ≥0∞) ^ (t + 1) * M (m + s - t) ((shift 𝓧)^[t] ω))
-      (fun _ _ ↦ bot_le) (Finset.mem_range.2 (by omega))
+  _ ≤ shiftPrefixMixture (fun s ↦ (2⁻¹ : ℝ≥0∞) ^ (s + 1)) M (m + s) ω :=
+    mul_le_shiftPrefixMixture (w := fun s ↦ (2⁻¹ : ℝ≥0∞) ^ (s + 1)) (M := M)
+      (n := m + s) (s := s) (by omega) ω
 
 /-! ### The almost sure growth bound -/
 
@@ -653,9 +651,9 @@ theorem ae_limsup_log_div_le_bipolarRate_of_adapted (Q₁ : Measure 𝓧) [IsPro
         ENNReal.ofReal (Real.exp (n * ((d + L) / 2))) ≤ shiftPrefixMixture w F n ω := by
       filter_upwards [hUae] with ω hω
       obtain ⟨s, hs⟩ := Set.mem_iUnion.1 hω
-      exact frequently_le_shiftMixture (M := F) (L := L) (L' := (d + L) / 2) (by linarith) hs
+      exact frequently_le_shiftPrefixMixture (M := F) (L := L) (L' := (d + L) / 2) (by linarith) hs
     have h := coe_le_bipolarRate_of_ae_frequently Q₁ hS₁
-      (fun n => isEVar_shiftPrefixMixture (w := w) hFe n (hw_sum n))
+      (fun n => isEVar_shiftPrefixMixture (w := w) n (fun s _ => hFe (n - s)) (hw_sum n))
       (adapted_shiftPrefixMixture (w := w) hF) hae
     rw [← hdeq, EReal.coe_le_coe_iff] at h
     linarith
