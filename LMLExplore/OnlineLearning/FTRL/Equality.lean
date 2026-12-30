@@ -35,6 +35,9 @@ The bounds of FTRL for linear losses on a normed space, in
   cumulative losses including the current round have nonpositive regret.
 * `regret_le_sum_sub_of_isMinOn_sum`: the regret of follow-the-leader is at most
   `∑ t < n, (ℓ t (x t) - ℓ t (x (t + 1)))`.
+* `regret_le_of_isMinOn_ftrl`: the **be-the-regularized-leader** bound [Ora, Remark 15.32]:
+  minimizers of `F t` give regret of the shifted plays at most
+  `ψ n u - ψ 0 (x 0) + ∑ t < n, (ψ t (x (t + 1)) - ψ (t + 1) (x (t + 1)))`.
 
 ## Implementation notes
 
@@ -127,4 +130,27 @@ theorem regret_le_sum_sub_of_isMinOn_sum {V : Set α} (ℓ : ℕ → α → ℝ)
   rw [regret_eq_sum_sub_sum, sum_sub_distrib]
   linarith
 
+/-- **Be-the-regularized-leader** [Ora, Remark 15.32]. If each `x (t + 1)`, for `t < n`, lies in
+`V` and each `x t`, for `t ≤ n`, minimizes over `V` the objective
+`F t = ψ t + ∑ s < t, ℓ s`, then the regret of the shifted plays `x (t + 1)` against every
+`u ∈ V` after `n` rounds is at most
+`ψ n u - ψ 0 (x 0) + ∑ t < n, (ψ t (x (t + 1)) - ψ (t + 1) (x (t + 1)))`. -/
+theorem regret_le_of_isMinOn_ftrl {V : Set α} (ψ ℓ : ℕ → α → ℝ) (x : ℕ → α) {u : α} {n : ℕ}
+    (hx : ∀ t < n, x (t + 1) ∈ V)
+    (hmin : ∀ t ≤ n, IsMinOn (fun a ↦ ψ t a + ∑ s ∈ range t, ℓ s a) V (x t)) (hu : u ∈ V) :
+    regret ℓ (fun t ↦ x (t + 1)) u n ≤ ψ n u - ψ 0 (x 0) +
+      ∑ t ∈ range n, (ψ t (x (t + 1)) - ψ (t + 1) (x (t + 1))) := by
+  have hx_last : ψ n (x n) + ∑ s ∈ range n, ℓ s (x n) ≤ ψ n u + ∑ s ∈ range n, ℓ s u :=
+    isMinOn_iff.mp (hmin n le_rfl) u hu
+  have h := regret_le_ftrl ψ ℓ x (fun t ↦ x (t + 1)) hx_last
+  have h_sum : ∑ t ∈ range n, ((ψ t (x t) + ∑ s ∈ range t, ℓ s (x t)) -
+        (ψ (t + 1) (x (t + 1)) + ∑ s ∈ range (t + 1), ℓ s (x (t + 1))) + ℓ t (x (t + 1))) ≤
+      ∑ t ∈ range n, (ψ t (x (t + 1)) - ψ (t + 1) (x (t + 1))) := by
+    apply sum_le_sum
+    intro t ht
+    have ht : t < n := mem_range.mp ht
+    have h_le := isMinOn_iff.mp (hmin t (le_of_lt ht)) (x (t + 1)) (hx t ht)
+    rw [sum_range_succ]
+    linarith
+  linarith
 end LMLExplore.OnlineLearning
