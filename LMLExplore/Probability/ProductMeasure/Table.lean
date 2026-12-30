@@ -53,6 +53,9 @@ Chebyshev's inequality (`ProbabilityTheory.measureReal_not_restartShape_snd_le`)
   observations, completed by a default table `x₀`.
 * `ProbabilityTheory.blocksOfArray r x`: the sequence of the blocks of `r a` observations of each
   source `a`.
+* `ProbabilityTheory.tableProd g n x`: the product of the values `g a (x i a)` over the first `n a`
+  observations of each source `a`, for functions `g a` such as densities of the laws of the
+  sources.
 
 ## Main statements
 
@@ -65,8 +68,12 @@ Chebyshev's inequality (`ProbabilityTheory.measureReal_not_restartShape_snd_le`)
   `ProbabilityTheory.map_shiftArray_of_dependsOnBelow`,
   `ProbabilityTheory.indepFun_comp_shiftArray_of_dependsOnBelow`: the same at a random shape
   determined by the entries below itself.
-* `ProbabilityTheory.lintegral_prod_restartPoint_le_one`: the product of the payoffs of restarted
-  rounds of expectation at most `1` has expectation at most `1`.
+* `ProbabilityTheory.lintegral_prod_restartPoint_eq_pow`: the product of the payoffs of `j`
+  restarted rounds has expectation the `j`-th power of the expectation of one payoff;
+  `ProbabilityTheory.lintegral_prod_restartPoint_le_one`: it is at most `1` if the payoff has
+  expectation at most `1`.
+* `ProbabilityTheory.prod_tableProd_restartPoint`: the product of functions of the observations over
+  what `j` rounds read is the product over the rounds of the products over what each of them reads.
 * `ProbabilityTheory.measureReal_not_restartShape_snd_le`: `m` rounds read more than `n a`
   observations of some source `a`, where `n a ≥ m (𝔼[(σ ω).2 a] + ε)`, with probability at most
   `|α| K² / (m ε²)`.
@@ -76,7 +83,9 @@ Chebyshev's inequality (`ProbabilityTheory.measureReal_not_restartShape_snd_le`)
 The definitions and proofs are adapted from the draft `notes/lean-wip/SeveralArmsRound.lean` of
 the paper project `RemyDegenne/evalues_research`, which proves the Wald inequality with a design
 of [EVR26, Note 41]. The blocks `ProbabilityTheory.blocksOfArray` are adapted from
-`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/BlockSeq.lean` in
+`EValuesResearch/ForLMLExplore/EValues/BipolarRate/Design/BlockSeq.lean`, and the products
+`ProbabilityTheory.tableProd` from
+`EValuesResearch/ForLMLExplore/Probability/ProductMeasure/Table.lean`, in
 `RemyDegenne/evalues_research` at commit `6db2ef6`. The one-stream analogue, a single i.i.d.
 sequence restarted at a stopping time, is `LMLExplore.Probability.ProductMeasure.Restart`.
 
@@ -194,6 +203,13 @@ same first `n a` observations. -/
 lemma arrayOfTable_tableOfArray_of_lt (n : α → ℕ) (x₀ x : ℕ → α → 𝓧) {i : ℕ} {a : α}
     (h : i < n a) : arrayOfTable n x₀ (tableOfArray n x) i a = x i a := by
   simp [h]
+
+/-- The first observations of the table completed from `y` are `y`. -/
+@[simp]
+lemma tableOfArray_arrayOfTable (n : α → ℕ) (x₀ : ℕ → α → 𝓧) (y : (Σ a, Fin (n a)) → 𝓧) :
+    tableOfArray n (arrayOfTable n x₀ y) = y := by
+  ext p
+  simp
 
 @[fun_prop]
 lemma measurable_arrayOfTable (n : α → ℕ) (x₀ : ℕ → α → 𝓧) :
@@ -691,13 +707,13 @@ lemma map_restartPoint (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
   map_shiftArray_of_dependsOnBelow ρ ν (measurable_restartShape hσm j)
     (dependsOnBelow_restartShape hσ j)
 
-/-- If the payoff of a round has expectation at most `1`, so has the product of the payoffs of
-the first `j` rounds. -/
-lemma lintegral_prod_restartPoint_le_one (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
+/-- **The payoffs of the restarted rounds multiply.** The product of the payoffs of the first `j`
+rounds has expectation the `j`-th power of the expectation of the payoff of one round. -/
+lemma lintegral_prod_restartPoint_eq_pow (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
     (ν : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (ν a)] (hσm : Measurable σ)
-    (hσ : DependsOnBelow σ σ) (hVm : Measurable V) (hV : DependsOnBelow σ V)
-    (h_null : ∫⁻ ω, V ω ∂arrayLaw ρ ν ≤ 1) (j : ℕ) :
-    ∫⁻ ω, ∏ i ∈ Finset.range j, V (restartPoint σ i ω) ∂arrayLaw ρ ν ≤ 1 := by
+    (hσ : DependsOnBelow σ σ) (hVm : Measurable V) (hV : DependsOnBelow σ V) (j : ℕ) :
+    ∫⁻ ω, ∏ i ∈ Finset.range j, V (restartPoint σ i ω) ∂arrayLaw ρ ν =
+      (∫⁻ ω, V ω ∂arrayLaw ρ ν) ^ j := by
   induction j with
   | zero => simp
   | succ j ih =>
@@ -705,11 +721,96 @@ lemma lintegral_prod_restartPoint_le_one (ρ : Measure 𝓤) [IsProbabilityMeasu
     rw [lintegral_mul_comp_shiftArray_of_dependsOnBelow ρ ν (measurable_restartShape hσm j)
       (dependsOnBelow_restartShape hσ j) (f := fun ω ↦ ∏ i ∈ Finset.range j, V (restartPoint σ i ω))
       (Finset.measurable_fun_prod _ fun i _ ↦ hVm.comp (measurable_restartPoint hσm i))
-      (dependsOnBelow_prod_restartPoint hσ hV j) hVm]
-    exact mul_le_one' ih h_null
+      (dependsOnBelow_prod_restartPoint hσ hV j) hVm, ih, pow_succ]
+
+/-- If the payoff of a round has expectation at most `1`, so has the product of the payoffs of
+the first `j` rounds. -/
+lemma lintegral_prod_restartPoint_le_one (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
+    (ν : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (ν a)] (hσm : Measurable σ)
+    (hσ : DependsOnBelow σ σ) (hVm : Measurable V) (hV : DependsOnBelow σ V)
+    (h_null : ∫⁻ ω, V ω ∂arrayLaw ρ ν ≤ 1) (j : ℕ) :
+    ∫⁻ ω, ∏ i ∈ Finset.range j, V (restartPoint σ i ω) ∂arrayLaw ρ ν ≤ 1 := by
+  rw [lintegral_prod_restartPoint_eq_pow ρ ν hσm hσ hVm hV j]
+  exact pow_le_one₀ zero_le h_null
 
 end Rounds
 
+/-! ### Products over the entries of the table -/
+
+section TableProd
+
+variable [Fintype α] {g : α → 𝓧 → ℝ≥0∞} {σ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℕ × (α → ℕ)}
+
+omit m𝓧 in
+/-- The product of the values `g a (x i a)` of the functions `g a` at the first `n a` observations
+of each source `a` in the table `x`. -/
+noncomputable def tableProd (g : α → 𝓧 → ℝ≥0∞) (n : α → ℕ) (x : ℕ → α → 𝓧) : ℝ≥0∞ :=
+  ∏ a, ∏ i ∈ Finset.range (n a), g a (x i a)
+
+omit m𝓧 in
+lemma tableProd_def (g : α → 𝓧 → ℝ≥0∞) (n : α → ℕ) (x : ℕ → α → 𝓧) :
+    tableProd g n x = ∏ a, ∏ i ∈ Finset.range (n a), g a (x i a) := (rfl)
+
+omit m𝓧 in
+/-- The product over no observation is `1`. -/
+@[simp]
+lemma tableProd_zero (g : α → 𝓧 → ℝ≥0∞) (x : ℕ → α → 𝓧) : tableProd g 0 x = 1 := by
+  simp [tableProd_def]
+
+omit m𝓧 in
+/-- The product over the first `m a + n a` observations of each source `a` is the product over the
+first `m a` of them times the product over the next `n a`. -/
+lemma tableProd_add (g : α → 𝓧 → ℝ≥0∞) (m n : α → ℕ) (x : ℕ → α → 𝓧) :
+    tableProd g (m + n) x = tableProd g m x * tableProd g n (shiftTable m x) := by
+  simp only [tableProd_def, Pi.add_apply, Finset.prod_range_add, Finset.prod_mul_distrib,
+    shiftTable_apply, add_comm]
+
+omit m𝓧 in
+/-- The product is a function of the table of the first `n a` observations of each source `a`. -/
+lemma tableProd_eq_prod_tableOfArray (g : α → 𝓧 → ℝ≥0∞) (n : α → ℕ) (x : ℕ → α → 𝓧) :
+    tableProd g n x = ∏ p, g p.1 (tableOfArray n x p) := by
+  simp only [tableProd_def, Fintype.prod_sigma, tableOfArray_apply, Finset.prod_range]
+
+/-- The product of measurable functions over the first `n a` observations of each source `a` is
+measurable. -/
+@[fun_prop]
+lemma measurable_tableProd (hg : ∀ a, Measurable (g a)) (n : α → ℕ) :
+    Measurable (tableProd g n) := by
+  simp only [funext (tableProd_def g n)]
+  exact Finset.measurable_fun_prod _ fun a _ ↦ Finset.measurable_fun_prod _ fun i _ ↦
+    (hg a).comp ((measurable_pi_apply a).comp (measurable_pi_apply i))
+
+/-- The product of measurable functions over the observations below a measurable random shape is
+measurable. -/
+lemma measurable_tableProd_shape (hg : ∀ a, Measurable (g a)) (hσ : Measurable σ) :
+    Measurable fun ω ↦ tableProd g (σ ω).2 ω.2 :=
+  (measurable_from_prod_countable_left
+    (f := fun p : ((ℕ → 𝓤) × (ℕ → α → 𝓧)) × (α → ℕ) ↦ tableProd g p.2 p.1.2)
+    fun n ↦ (measurable_tableProd hg n).comp measurable_snd).comp (measurable_id.prodMk hσ.snd)
+
+omit m𝓤 m𝓧 in
+/-- The product over the observations below a random shape determined by the entries below itself is
+determined by these entries. -/
+lemma DependsOnBelow.tableProd (hσ : DependsOnBelow σ σ) (g : α → 𝓧 → ℝ≥0∞) :
+    DependsOnBelow σ fun ω ↦ tableProd g (σ ω).2 ω.2 := by
+  refine dependsOnBelow_iff.2 fun ω ω' h ↦ ?_
+  simp only [hσ.eq_of_agreeBelow h, tableProd_def]
+  exact Finset.prod_congr rfl fun a _ ↦ Finset.prod_congr rfl fun i hi ↦ by
+    rw [(agreeBelow_iff.1 h).2 a i (Finset.mem_range.1 hi)]
+
+omit m𝓤 m𝓧 in
+/-- The products over the observations that each of the first `j` restarted rounds reads multiply to
+the product over the observations that the `j` rounds read. -/
+lemma prod_tableProd_restartPoint (g : α → 𝓧 → ℝ≥0∞) (j : ℕ) (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) :
+    ∏ i ∈ Finset.range j, tableProd g (σ (restartPoint σ i ω)).2 (restartPoint σ i ω).2 =
+      tableProd g (restartShape σ j ω).2 ω.2 := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+    rw [Finset.prod_range_succ, ih, restartShape_succ, Prod.snd_add, tableProd_add]
+    simp only [restartPoint_def, shiftArray_def]
+
+end TableProd
 
 /-! ### The numbers of observations read by the restarted rounds -/
 

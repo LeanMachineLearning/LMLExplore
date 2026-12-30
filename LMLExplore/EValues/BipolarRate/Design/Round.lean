@@ -51,6 +51,9 @@ larger expected logarithm, by Jensen's inequality.
   `ProbabilityTheory.eintegral_log_le_eintegral_log_lintegral_arrayOfTable`: a function of the seeds
   and of the first `n a` observations of each source `a` has the expectation, and at most the
   expected logarithm, of its mean over the seeds under the law of the table of the design `n`.
+* `ProbabilityTheory.isEVar_lintegral_arrayOfTable`: if such a function has expectation at most `1`
+  under the instances of `Λ`, this mean is an e-variable for the laws of the table of the design
+  `n`.
 * `ProbabilityTheory.eintegral_log_le_designValue`: such a function, with expectation at most `1`
   under the instances of `Λ`, has expected logarithm at most the value `designValue μ Λ n` of the
   design `n` under `μ`: the seeds have the same law under every instance, so they do not help.
@@ -166,6 +169,24 @@ theorem eintegral_log_le_eintegral_log_lintegral_arrayOfTable (ρ : Measure 𝓤
   have hZy : Measurable fun u ↦ Z (u, arrayOfTable n x₀ y) := hZ.comp (by fun_prop)
   simpa only [F, logUtility_apply] using logUtility.eintegral_le_map hZy.aemeasurable
 
+/-- **An e-variable of the table.** Let `Z` be a measurable function of the seeds and of the first
+`n a` observations of each source `a`, with expectation at most `1` under the instances of `Λ`. Its
+mean over the seeds, as a function of the table of the design `n` completed by `x₀`, is an
+e-variable for the laws of this table under the instances of `Λ`. -/
+theorem isEVar_lintegral_arrayOfTable (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
+    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) {n : α → ℕ} (x₀ : ℕ → α → 𝓧)
+    {Z : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℝ≥0∞} (hZ : Measurable Z)
+    (hZn : ∀ ω ω' : (ℕ → 𝓤) × (ℕ → α → 𝓧), ω.1 = ω'.1 →
+      (∀ a, ∀ i < n a, ω.2 i a = ω'.2 i a) → Z ω = Z ω')
+    (h_null : ∀ ν ∈ Λ, ∫⁻ ω, Z ω ∂arrayLaw ρ ν ≤ 1) :
+    IsEVar (fun y ↦ ∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ ρ)
+      ((fun ν ↦ designLaw ν n) '' Λ) := by
+  refine ⟨hZ.lintegral_prodMk_arrayOfTable _ n x₀, ?_⟩
+  rintro _ ⟨ν, hν, rfl⟩
+  have := hΛ ν hν
+  rw [← lintegral_arrayLaw_eq_lintegral_designLaw ρ ν x₀ hZ hZn]
+  exact h_null ν hν
+
 /-- **The seeds do not help.** A function `Z` of the seeds and of the first `n a` observations of
 each source `a`, with expectation at most `1` under the instances of `Λ`, has expected logarithm
 under `μ` at most the value of the design `n`. -/
@@ -182,13 +203,7 @@ theorem eintegral_log_le_designValue (ρ : Measure 𝓤) [IsProbabilityMeasure �
   · rw [Measure.eq_zero_of_isEmpty (arrayLaw ρ μ), eintegral_zero_measure]
     exact designValue_nonneg μ (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) n
   -- the mean of `Z` over the seeds is an e-variable of the table of `n`
-  have hX : IsEVar (fun y ↦ ∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ ρ)
-      ((fun ν ↦ designLaw ν n) '' Λ) := by
-    refine ⟨hZ.lintegral_prodMk_arrayOfTable _ n x₀, ?_⟩
-    rintro _ ⟨ν, hν, rfl⟩
-    have := hΛ ν hν
-    rw [← lintegral_arrayLaw_eq_lintegral_designLaw ρ ν x₀ hZ hZn]
-    exact h_null ν hν
+  have hX := isEVar_lintegral_arrayOfTable ρ hΛ x₀ hZ hZn h_null
   rw [designValue_def]
   exact (eintegral_log_le_eintegral_log_lintegral_arrayOfTable ρ μ x₀ hZ hZn).trans
     (hX.eintegral_log_le_maxEPower _)

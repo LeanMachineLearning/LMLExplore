@@ -36,6 +36,9 @@ in the event, or both outside.
 * `LMLExplore.Bandits.SeedRule.adapted_sigmaHistory_runFiltration`: the process of the histories is
   adapted to the filtration of the run, so that the hitting times of stopping rules are stopping
   times.
+* `LMLExplore.Bandits.SeedRule.measurable_trajectory_runFiltration`: the sequence of the rounds is
+  measurable between time `t` of the filtration of the run and time `t` of `IT.filtrationAction`, so
+  that a stopping time of the latter gives a stopping time of the run.
 * `LMLExplore.Bandits.SeedRule.measurableSet_runFiltration_iff`: an event is known at time `t` if
   and only if it is measurable and determined by the seeds up to time `t` and the history of `t`
   rounds.
@@ -141,6 +144,19 @@ lemma adapted_sigmaHistory_runFiltration (R : SeedRule 𝓤 𝓢 α 𝓧) :
     Adapted R.runFiltration (sigmaHistory R.obs R.action R.feedback) := fun t ↦ by
   simp only [funext (sigmaHistory_apply t), ← hist_eq_history]
   exact (measurable_sigmaMk t).comp (R.measurable_hist_runFiltration le_rfl)
+
+/-- The history of the first `t` rounds, the observation and the action of round `t` are known at
+time `t`: at every time, the sequence of the rounds is measurable between the filtration of the run
+and the filtration `IT.filtrationAction` of the space of the sequences of rounds. -/
+lemma measurable_trajectory_runFiltration (R : SeedRule 𝓤 𝓢 α 𝓧) (t : ℕ) :
+    Measurable[R.runFiltration t, IT.filtrationAction 𝓢 α 𝓧 t]
+      (trajectory R.obs R.action R.feedback) := by
+  rw [IT.filtrationAction_eq_comap, measurable_comap_iff]
+  have h := ((R.measurable_hist_runFiltration (le_refl t)).prodMk
+    (R.measurable_obs_runFiltration (le_refl t))).prodMk (R.measurable_action_runFiltration le_rfl)
+  simp only [hist_eq_history] at h
+  -- these variables are read in the trajectory
+  exact h
 
 end Countable
 

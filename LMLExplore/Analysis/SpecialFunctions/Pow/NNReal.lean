@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
 import Mathlib.Analysis.SpecificLimits.Basic
+import TauCeti.Analysis.SpecialFunctions.Pow.Real
 
 /-!
 # Powers of extended nonnegative reals
@@ -21,12 +22,14 @@ A complement to `Mathlib/Analysis/SpecialFunctions/Pow/NNReal.lean`.
   counterpart of Mathlib's `ENNReal.prod_rpow_of_ne_top` for finite ones.
 * `ENNReal.exists_seq_tsum_rpow_ne_top_of_frequently`: a property that holds for arbitrarily small
   positive numbers holds along a sequence `x` with `∑ k, x k ^ ε < ∞` for every `ε > 0`.
+* `ENNReal.le_one_of_forall_pow_le_mul_pow`: `r ≤ 1` when `r ^ n ≤ C * (1 + n) ^ k` for all `n`,
+  with `C ≠ ∞`, the `ℝ≥0∞` counterpart of Tau Ceti's `Real.le_one_of_forall_pow_le_mul_rpow`.
 -/
 
 public section
 
 open Filter
-open scoped ENNReal Topology
+open scoped ENNReal NNReal Topology
 
 namespace ENNReal
 
@@ -64,5 +67,14 @@ lemma exists_seq_tsum_rpow_ne_top_of_frequently {p : ℝ≥0∞ → Prop}
     _ = (2⁻¹ ^ ε) ^ k := by
       rw [← ENNReal.rpow_natCast, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul, ← ENNReal.rpow_mul,
         mul_comm]
+
+/-- An extended nonnegative real whose powers grow at most polynomially is at most `1`. -/
+lemma le_one_of_forall_pow_le_mul_pow {r C : ℝ≥0∞} (hC : C ≠ ∞) {k : ℕ}
+    (h : ∀ n : ℕ, r ^ n ≤ C * (1 + n) ^ k) : r ≤ 1 := by
+  lift C to ℝ≥0 using hC
+  lift r to ℝ≥0 using ne_top_of_le_ne_top (by finiteness) ((pow_one r).symm.trans_le (h 1))
+  refine mod_cast Real.le_one_of_forall_pow_le_mul_rpow (r := r) (C := C) (s := k) fun n ↦ ?_
+  rw [Real.rpow_natCast]
+  exact mod_cast h n
 
 end ENNReal

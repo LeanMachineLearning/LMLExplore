@@ -79,6 +79,10 @@ the whole trajectory.
   sequences of the actions and of the feedbacks of the run.
 * `Learning.IsAlgEnvSeq.adapted_sigmaHistory_filtrationAction`: the histories of variable length
   are adapted to `IsAlgEnvSeq.filtrationAction`.
+* `Learning.IsAlgEnvSeq.filtrationAction_eq_comap_trajectory`: `IsAlgEnvSeq.filtrationAction` is the
+  inverse image of `IT.filtrationAction` by the sequence of the rounds of the run.
+* `Learning.IsAlgEnvSeq.setLIntegral_comp_trajectory`: the integral of a function of the sequence of
+  the rounds of a run is its integral under `trajMeasure alg env`.
 * `Learning.IsAlgEnvSeq.condExp_comp_action`: the conditional expectation of a function
   `f (past, A n)` of the past (history and observation) and the action of round `n` given the past
   is the integral of `f (past, ·)` against the policy of round `n`.
@@ -406,6 +410,24 @@ lemma IsAlgEnvSeq.measurable_comp_feedback_filtrationAction {β : Type*} [Measur
   refine Measurable.comap_le (@Measurable.of_eval _ _ _ (h.filtrationAction n) _ _ fun k ↦ ?_)
   simp only [Function.comp_apply, initSeg_apply]
   exact h.measurable_feedback_filtrationAction_of_lt k.isLt
+
+/-- The filtration `h.filtrationAction` of a run is the inverse image, by the sequence of the rounds
+of the run, of the filtration `IT.filtrationAction` of the space of the sequences of rounds. -/
+lemma IsAlgEnvSeq.filtrationAction_eq_comap_trajectory (h : IsAlgEnvSeq O X Y alg env P') (n : ℕ) :
+    h.filtrationAction n = (IT.filtrationAction 𝓞 𝓐 𝓨 n).comap (trajectory O X Y) := by
+  rw [h.filtrationAction_eq_comap, IT.filtrationAction_eq_comap, MeasurableSpace.comap_comp]
+  -- the first `n` rounds, the observation and the action of round `n` are read in the trajectory
+  rfl
+
+/-- Under a probability measure, the integral of a function of the sequence of the rounds of a run,
+on an event of this sequence, is its integral on this event under the law `trajMeasure alg env` of
+the sequence. -/
+lemma IsAlgEnvSeq.setLIntegral_comp_trajectory [IsProbabilityMeasure P']
+    (h : IsAlgEnvSeq O X Y alg env P') {s : Set (ℕ → Round 𝓞 𝓐 𝓨)} (hs : MeasurableSet s)
+    {f : (ℕ → Round 𝓞 𝓐 𝓨) → ℝ≥0∞} (hf : Measurable f) :
+    ∫⁻ ω in trajectory O X Y ⁻¹' s, f (trajectory O X Y ω) ∂P' =
+      ∫⁻ x in s, f x ∂trajMeasure alg env := by
+  rw [← h.map_trajectory, setLIntegral_map hs hf h.measurable_trajectory]
 
 section Feedback
 

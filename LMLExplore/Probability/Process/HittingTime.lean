@@ -8,6 +8,8 @@ module
 public import Mathlib.Probability.Process.HittingTime
 public import LMLExplore.Probability.Process.StoppedValue
 import LMLExplore.Data.ENat.Basic
+import LMLExplore.Probability.Process.Stopping
+import Mathlib.MeasureTheory.Function.FactorsThrough
 
 /-!
 # Hitting times of a sequence of events
@@ -74,6 +76,10 @@ occurs.
   `MeasureTheory.exists_isStoppingTime_stoppedEvent_eq_iUnion`: read at the first time that one of
   the events occurs, a sequence of events gives their union, and for an adapted sequence that time
   is a stopping time [RRLK, Lemma 2].
+* `MeasureTheory.IsStoppingTime.exists_isStoppingTime_eq_comp`: if a filtration indexed by `ℕ` is
+  the inverse image of another one by a map, then its stopping times and the variables known at
+  these times, with values in a nonempty standard Borel space, are compositions with the map of
+  stopping times of the other filtration and of variables known at them.
 
 ## References
 
@@ -362,5 +368,35 @@ theorem exists_isStoppingTime_stoppedEvent_eq_iUnion {mΩ : MeasurableSpace Ω}
     ∃ τ : Ω → WithTop ℕ, IsStoppingTime ℱ τ ∧ stoppedEvent A τ = ⋃ n, A n :=
   ⟨_, Adapted.isStoppingTime_hittingAfter (fun n ↦ measurable_const.indicator (hA n))
     (measurableSet_singleton 1), stoppedEvent_hittingAfter_indicator A⟩
+
+/-- Let the filtration `𝒢` be the inverse image by `φ` of the filtration `ℱ`, both indexed by `ℕ`.
+Every stopping time `τ` of `𝒢` is the composition with `φ` of a stopping time `σ` of `ℱ`, and every
+variable `Y` known at `τ`, with values in a nonempty standard Borel space, is the composition with
+`φ` of a variable known at `σ`. -/
+theorem IsStoppingTime.exists_isStoppingTime_eq_comp {Ω' : Type*} {mΩ : MeasurableSpace Ω}
+    {mΩ' : MeasurableSpace Ω'} {ℱ : Filtration ℕ mΩ} {𝒢 : Filtration ℕ mΩ'} {φ : Ω' → Ω}
+    (h𝒢 : ∀ n, 𝒢 n = (ℱ n).comap φ) {τ : Ω' → WithTop ℕ} (hτ : IsStoppingTime 𝒢 τ) {β : Type*}
+    [MeasurableSpace β] [StandardBorelSpace β] [Nonempty β] {Y : Ω' → β}
+    (hY : Measurable[hτ.measurableSpace] Y) :
+    ∃ (σ : Ω → WithTop ℕ) (hσ : IsStoppingTime ℱ σ) (Z : Ω → β), Measurable[hσ.measurableSpace] Z ∧
+      τ = (fun ω ↦ σ (φ ω)) ∧ Y = fun ω ↦ Z (φ ω) := by
+  -- the events `{τ ≤ n}` are inverse images of events `t n`, and `σ` is the first time `n` at which
+  -- `t n` occurs
+  have hn (n : ℕ) : ∃ t, MeasurableSet[ℱ n] t ∧ φ ⁻¹' t = {ω | τ ω ≤ n} := by
+    rw [← MeasurableSpace.measurableSet_comap, ← h𝒢 n]
+    exact hτ.measurableSet_le_natCast n
+  choose t ht htφ using hn
+  have hσ : IsStoppingTime ℱ (hittingAfter (fun n ↦ (t n).indicator fun _ ↦ (1 : ℝ)) {1} 0) :=
+    Adapted.isStoppingTime_hittingAfter (fun n ↦ measurable_const.indicator (ht n))
+      (measurableSet_singleton 1)
+  obtain rfl :
+      (fun ω ↦ hittingAfter (fun n ↦ (t n).indicator fun _ ↦ (1 : ℝ)) {1} 0 (φ ω)) = τ := by
+    refine funext fun ω ↦ hittingAfter_apply_eq_of_forall_mem_iff zero_le fun n _ ↦ ?_
+    have h : φ ω ∈ t n ↔ τ ω ≤ n := by simpa using Set.ext_iff.1 (htφ n) ω
+    by_cases hω : φ ω ∈ t n <;> simp [hω, ← h]
+  have hY' : Measurable[hσ.measurableSpace.comap φ] Y := by
+    rwa [← hσ.measurableSpace_comp_eq_comap h𝒢]
+  obtain ⟨Z, hZ, rfl⟩ := Measurable.exists_eq_measurable_comp (mY := hσ.measurableSpace) hY'
+  exact ⟨_, hσ, Z, hZ, rfl, rfl⟩
 
 end MeasureTheory
