@@ -28,7 +28,9 @@ This file adds two properties of the projection.
   is, `f ∘ g = g' ∘ f` almost everywhere. If `g'` preserves `μ`, then `g` preserves
   `π.fitLaw f μ`. For a countable measurable partition, `g` maps cells into cells, and the condition
   is that the map `g'` of the cells preserves the prescribed masses. The map `g` need not be
-  invertible, and neither `μ ≪ π.map f` nor a finite relative entropy is needed.
+  invertible, and neither `μ ≪ π.map f` nor a finite relative entropy is needed. For maps `f` that
+  have no such `g'`, the projection onto the joint law of the `f ∘ t`, for `t` in a set of maps
+  stable under the composition with `g`, is invariant under `g`.
 * **Limits.** For a finite measurable partition, the relative entropies of the projections with
   respect to the reference measures converge when the masses of the cells and the prescribed masses
   converge, if the limit of the reference measures charges the cells with a prescribed mass that is
@@ -40,6 +42,9 @@ This file adds two properties of the projection.
   to any measurable space.
 * `MeasureTheory.MeasurePreserving.fitLaw_of_measure_preimage_singleton`: the symmetries for a
   countable measurable partition.
+* `MeasureTheory.MeasurePreserving.fitLaw_of_forall_comp_mem`: the projection onto the joint law,
+  under a measure that `g` preserves, of the compositions of `f` with the maps of a set stable under
+  the composition with `g`.
 * `InformationTheory.tendsto_klDiv_fitLaw`: for a finite measurable partition, the relative
   entropies of the projections converge when the masses of the cells and the prescribed masses
   converge and every cell of mass `0` under the limit has eventually the prescribed mass `0`.
@@ -106,6 +111,25 @@ theorem fitLaw_of_measure_preimage_singleton [Countable X] [MeasurableSingletonC
     (hfg : f ∘ g =ᵐ[π] g' ∘ f) : MeasurePreserving g (π.fitLaw f μ) (π.fitLaw f μ) := by
   refine hg.fitLaw ⟨measurable_of_countable g', Measure.ext_of_singleton fun x ↦ ?_⟩ hf hfg
   rw [Measure.map_apply (measurable_of_countable g') (measurableSet_singleton x), hg' x]
+
+/-- **A projection that is invariant under a map.** Let `f` be a measurable map, `G` a set of
+measurable maps `Ω → Ω` such that `t ∘ g ∈ G` for every `t ∈ G`, and `F` the map
+`ω ↦ (f (t ω))_{t ∈ G}`. If `g` preserves two finite measures `π` and `P`, then it preserves the
+projection of `π` onto the law of `F` under `P`. -/
+theorem fitLaw_of_forall_comp_mem {P : Measure Ω} [IsFiniteMeasure P] {G : Set (Ω → Ω)}
+    (hG : ∀ t ∈ G, Measurable t) (hGg : ∀ t ∈ G, t ∘ g ∈ G) (hπ : MeasurePreserving g π π)
+    (hP : MeasurePreserving g P P) (hf : Measurable f) :
+    MeasurePreserving g
+      (π.fitLaw (fun ω (t : G) ↦ f (t.val ω)) (P.map fun ω (t : G) ↦ f (t.val ω)))
+      (π.fitLaw (fun ω (t : G) ↦ f (t.val ω)) (P.map fun ω (t : G) ↦ f (t.val ω))) := by
+  set F : Ω → G → X := fun ω t ↦ f (t.val ω)
+  have hF : Measurable F := measurable_pi_iff.2 fun t ↦ hf.comp (hG t t.property)
+  -- the map `g` permutes the coordinates of `F`
+  let g' : (G → X) → G → X := fun w t ↦ w ⟨t.val ∘ g, hGg t t.property⟩
+  have hg' : Measurable g' := by fun_prop
+  have hFg : F ∘ g = g' ∘ F := rfl
+  refine hπ.fitLaw (g' := g') ⟨hg', ?_⟩ hF (.of_forall fun ω ↦ congrFun hFg ω)
+  rw [Measure.map_map hg' hF, ← hFg, ← Measure.map_map hF hP.measurable, hP.map_eq]
 
 end MeasureTheory.MeasurePreserving
 
