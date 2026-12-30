@@ -90,13 +90,10 @@ theorem IsStoppingTime.exists_eq_comp_prodMap_bool {T : 𝓢 × Ω → WithTop �
     Filtration.measurable_prod_prodMap (ℱ := (⊤ : Filtration ℕ MeasurableSpace.pi)) (ℱ' := ⊤)
       (𝒢 := ℱ) (𝒢' := ℱ) (measurable_pi_apply n) measurable_id
       (by rw [Filtration.prod_apply]; exact hA n)
-  -- `T'` is the first time `n` at which the event `B n` occurs
-  refine ⟨fun u n ↦ q n u, hittingAfter (fun n ↦ (B n).indicator fun _ ↦ (1 : ℝ)) {1} 0,
-    .of_eval hq, Adapted.isStoppingTime_hittingAfter (fun n ↦ measurable_const.indicator (hB n))
-      (measurableSet_singleton _), funext fun ω ↦ ?_⟩
-  refine (hittingAfter_apply_eq_of_forall_mem_iff (by simp) fun n _ ↦ ?_).symm
-  have h : T ω ≤ n ↔ Prod.map (q n) id ω ∈ A n := Set.ext_iff.1 (hTA n) ω
-  by_cases hn : (q n ω.1, ω.2) ∈ A n <;> simp [h, B, hn, Prod.map]
+  have h (n : ℕ) (p : 𝓢 × Ω) : Prod.map (fun u n ↦ q n u) id p ∈ B n ↔ T p ≤ n :=
+    (Set.ext_iff.1 (hTA n) p).symm
+  obtain ⟨T', hT', hTT'⟩ := exists_isStoppingTime_eq_comp_of_forall_mem_iff hB h
+  exact ⟨fun u n ↦ q n u, T', .of_eval hq, hT', hTT'⟩
 
 /-- **One uniform variable known at the start replaces any auxiliary variables.** Let `T` be a
 stopping time that reads auxiliary variables of law `π`, revealed along a filtration `𝒢`. Then some

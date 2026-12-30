@@ -260,6 +260,8 @@ theorem IsAlgEnvSeq.setLIntegral_mul_stoppedValue_prod_le_one [Fintype α] [IsPr
       stoppedValue (fun n ω ↦ ∏ t ∈ Finset.range n, g (A t ω) (Y t ω)) τ ω ∂P ≤ 1 := by
   have h' := h
   simp only [← Environment.seededBandit_unit (Measure.dirac ())] at h' hGΛ
+  -- the filtration of a run depends only on `O`, `A` and `Y`, not on the environment:
+  -- `h.filtrationAction` is `h'.filtrationAction` by definition of `IsAlgEnvSeq.filtrationAction`
   exact h'.setLIntegral_mul_stoppedValue_prod_le_one_seededBandit hΛ hΛne hg hS hτ hG hGΛ
 
 end Learning

@@ -18,12 +18,15 @@ and of a table of observations, with the law `ProbabilityTheory.arrayLaw ρ ν` 
 `ν : α → Measure 𝓧`. A *round* reads a random shape `σ` of seeds and observations, determined by the
 entries read, and has a payoff `V`, a function of these entries.
 
-Let `S` be in the design saturation of a set `Λ` of instances, with `S a = (μ a).withDensity (g a)`
-for an instance `μ` and densities `g`. If the payoff of a round has expectation at most `1` under
-every instance of `Λ`, then the payoff times the product of the densities `g a` over the
-observations that the round reads has expectation at most `1` under `μ`. The components `S a` are
-not the laws of the sources of an instance, since they may have mass less than `1`: the
-expectation of `V` under `S` is the integral of `V` against this product of densities.
+Let `S` be in the design saturation of a nonempty set `Λ` of instances of probability measures, with
+`S a = (μ a).withDensity (g a)` for an instance `μ` of probability measures and measurable densities
+`g a`. If the payoff of a round has expectation at most `1` under every instance of `Λ`, then the
+payoff times the product of the densities `g a` over the observations that the round reads has
+expectation at most `1` under `μ`. The components `S a` are not the laws of the sources of an
+instance, since they may have mass less than `1`: the expectation of `V` under `S` is the integral
+of `V` against this product of densities. The bound fails for `Λ = ∅`: every payoff then satisfies
+the hypothesis, among them a constant greater than `1` for a round that reads no observation, and
+the densities can be `g = 0`.
 
 The design saturation is defined by the tables of the designs, which read a fixed number of
 observations of each source. A round chooses adaptively which source to observe and when to stop.
