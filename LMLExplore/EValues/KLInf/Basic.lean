@@ -219,6 +219,16 @@ theorem le_klInf_iff {c : EReal} : c ≤ klInf Q S ↔ ∀ P ∈ S, c ≤ klInte
 theorem klInf_anti (hST : S ⊆ T) : klInf Q T ≤ klInf Q S :=
   biInf_mono hST
 
+/-- The members of the null that do not dominate `Q` are at infinite relative entropy: they do not
+contribute to `klInf`. -/
+@[simp]
+theorem klInf_dominatingLaws : klInf Q (Measure.dominatingLaws Q S) = klInf Q S := by
+  refine le_antisymm (le_klInf_iff.2 fun P hP ↦ ?_) (klInf_anti Measure.dominatingLaws_subset)
+  by_cases h : klIntegral Q P = ⊤
+  · exact h ▸ le_top
+  · exact klInf_le_klIntegral
+      (Measure.mem_dominatingLaws_iff.2 ⟨hP, absolutelyContinuous_of_klIntegral_ne_top h⟩)
+
 @[simp]
 theorem klInf_empty : klInf Q ∅ = ⊤ := by
   simp [klInf_def]

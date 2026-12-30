@@ -166,7 +166,7 @@ theorem isTestSupermartingale_iidNull_convexHull (hS₁ : ∀ P ∈ S₁, IsProb
     IsTestSupermartingale M Filtration.piLT (iidNull (convexHull ℝ≥0∞ S₁)) :=
   (isTestSupermartingale_sequentialNull_effectiveSet_of_iidNull hS₁ hpos hM).anti_set
     ((iidNull_mono (subset_inter convexHull_subset_effectiveSet
-      (convexHull_min (fun P hP ↦ hS₁ P hP) convex_setOfPred_isProbabilityMeasure))).trans
+      fun _ ↦ isProbabilityMeasure_of_mem_convexHull hS₁)).trans
     (iidNull_subset_sequentialNull fun _ hP ↦ hP.2))
 
 /-- **Test supermartingales see the closed convex hull of the null**

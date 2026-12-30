@@ -26,8 +26,8 @@ that the alternative charges do not constrain `f`.
 Under an alternative `Q` that charges all the `N k`, all of them are almost surely visited, on
 average before time `∑ k, 1 / Q (N k)`. Let `L = ∫ᵉ x, log (f x) ∂Q` be the rate of `f`. The process
 then grows at the rate `L`, almost surely if `log f` is `EIntegrable` under `Q` (its positive or its
-negative part has a finite mean), and in expectation if `L ≠ -∞`. If `0 ≤ L`, the visits lower the
-expected logarithm by at most `(∑ k, 1 / Q (N k)) L`, at every time.
+negative part has a finite mean), and in expectation if `L ≠ -∞`. If `0 ≤ L`, the expected logarithm
+at time `n` is at least `(n - ∑ k, 1 / Q (N k)) L`.
 
 Throughout, the laws are probability measures, and the events `N k` and the function `f` are
 measurable.
@@ -56,8 +56,8 @@ Here `M_n` is the value of `betAfterVisits N f` at time `n`.
   the process tends almost surely to infinity.
 * `ProbabilityTheory.eintegral_log_betAfterVisits`: if `L ≠ -∞`, the expected logarithm at time `n`
   is `L` times the expected number of bets before time `n`.
-* `ProbabilityTheory.mul_le_eintegral_log_betAfterVisits_add`: if `Q` charges all the `N k` and
-  `0 ≤ L`, the expected logarithm at time `n` is at least `(n - ∑ k, 1 / Q (N k)) L`.
+* `ProbabilityTheory.sub_sum_inv_mul_le_eintegral_log_betAfterVisits`: if `Q` charges all the `N k`
+  and `0 ≤ L`, the expected logarithm at time `n` is at least `(n - ∑ k, 1 / Q (N k)) L`.
 
 ## Implementation notes
 
@@ -426,21 +426,17 @@ theorem tendsto_eintegral_log_betAfterVisits_div [Finite κ] [IsProbabilityMeasu
 
 /-- **The price of the visits.** Under an alternative `Q` that charges all the events, when the mean
 `L` of `log f` is nonnegative, the expected logarithm at time `n` of the bets is at least
-`(n - ∑ k, 1 / Q (N k)) L`, here without subtraction since `L` can be infinite. So the visits cost
-at most the constant `(∑ k, 1 / Q (N k)) L`, since `n L` is the expected logarithm at time `n` of
-the process that bets from the first observation [EVR26, e-values atlas]. -/
-theorem mul_le_eintegral_log_betAfterVisits_add [Fintype κ] [IsProbabilityMeasure Q]
+`(n - ∑ k, 1 / Q (N k)) L`. If `L` is finite, the visits cost at most the constant
+`(∑ k, 1 / Q (N k)) L`, since `n L` is the expected logarithm at time `n` of the process that bets
+from the first observation. If `L` is infinite, the expected logarithm is infinite at every time
+`n > ∑ k, 1 / Q (N k)` [EVR26, e-values atlas]. -/
+theorem sub_sum_inv_mul_le_eintegral_log_betAfterVisits [Fintype κ] [IsProbabilityMeasure Q]
     (hN : ∀ k, MeasurableSet (N k)) (hQ : ∀ k, Q (N k) ≠ 0) (hf : Measurable f)
     (hfQ : 0 ≤ ∫ᵉ x, ENNReal.log (f x) ∂Q) (n : ℕ) :
-    n * ∫ᵉ x, ENNReal.log (f x) ∂Q ≤
-      ∫ᵉ ω, ENNReal.log (betAfterVisits N f n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) +
-        ((∑ k, (Q.real (N k))⁻¹ : ℝ) : EReal) * ∫ᵉ x, ENNReal.log (f x) ∂Q := by
-  rw [eintegral_log_betAfterVisits hN hf (EReal.bot_lt_zero.trans_le hfQ).ne',
-    ← EReal.right_distrib_of_nonneg
-      (EReal.coe_nonneg.2 (Finset.sum_nonneg fun i _ ↦ measureReal_nonneg))
-      (EReal.coe_nonneg.2 (Finset.sum_nonneg fun k _ ↦ inv_nonneg.2 measureReal_nonneg)),
-    ← EReal.coe_add, ← EReal.coe_natCast]
+    ((n - ∑ k, (Q.real (N k))⁻¹ : ℝ) : EReal) * ∫ᵉ x, ENNReal.log (f x) ∂Q ≤
+      ∫ᵉ ω, ENNReal.log (betAfterVisits N f n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) := by
+  rw [eintegral_log_betAfterVisits hN hf (EReal.bot_lt_zero.trans_le hfQ).ne']
   gcongr
-  exact sub_le_iff_le_add.1 (sub_sum_inv_le_sum_measureReal_visitedAll hN hQ n)
+  exact sub_sum_inv_le_sum_measureReal_visitedAll hN hQ n
 
 end ProbabilityTheory

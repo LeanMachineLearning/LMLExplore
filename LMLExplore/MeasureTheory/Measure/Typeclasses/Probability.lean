@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.Analysis.Convex.Basic
+public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Convex
 
@@ -27,6 +27,8 @@ probability at least `1 - c`, and the set need not be measurable.
   measures is a probability measure.
 * `MeasureTheory.convex_setOfPred_isProbabilityMeasure`: the probability measures form a convex
   set of measures over `ℝ≥0∞`.
+* `MeasureTheory.isProbabilityMeasure_of_mem_convexHull`: the members of the convex hull of a set of
+  probability measures are probability measures.
 * `MeasureTheory.forall_isProbabilityMeasure_mem_singleton`: a property of the probability measures
   in a singleton `{Q}` is a property of the probability measure `Q`.
 * `MeasureTheory.isProbabilityMeasure_update`: the instance for a family `Function.update μ j ν`.
@@ -53,6 +55,12 @@ lemma convex_setOfPred_isProbabilityMeasure {α : Type*} {mα : MeasurableSpace 
     Convex ℝ≥0∞ {P : Measure α | IsProbabilityMeasure P} := by
   intro P (_ : IsProbabilityMeasure P) Q (_ : IsProbabilityMeasure Q) a b _ _ hab
   exact TauCeti.MeasureTheory.isProbabilityMeasure_smul_add_smul hab P Q
+
+/-- The members of the convex hull of a set of probability measures are probability measures. -/
+lemma isProbabilityMeasure_of_mem_convexHull {α : Type*} {mα : MeasurableSpace α}
+    {T : Set (Measure α)} {ν : Measure α} (hT : ∀ P ∈ T, IsProbabilityMeasure P)
+    (hν : ν ∈ convexHull ℝ≥0∞ T) : IsProbabilityMeasure ν :=
+  convexHull_min (t := {P | IsProbabilityMeasure P}) hT convex_setOfPred_isProbabilityMeasure hν
 
 /-- A property of the probability measures in the singleton of a probability measure `Q` is a
 property of `Q`. -/

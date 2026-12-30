@@ -5,8 +5,10 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Analysis.Convex.Hull
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import Mathlib.LinearAlgebra.Dual.Lemmas
 import Mathlib.MeasureTheory.Integral.Bochner.Set
 
@@ -23,10 +25,14 @@ For finite measures, the linear span is the set of the measures under which some
 integral zero: all the bounded functions with integral zero under every member of `T` if `T` is
 finite, and finitely many functions if the space is finite.
 
+The probability measures of the linear span of `T` are the signed hull of `T`. It contains the
+convex hull of `T` if the members of `T` are probability measures.
+
 ## Main definitions
 
 * `MeasureTheory.Measure.linearSpan T`: the linear span of `T`, a submodule over `ℝ≥0` of the
   measures.
+* `MeasureTheory.Measure.signedHull T`: the probability measures of the linear span of `T`.
 
 ## Main statements
 
@@ -37,12 +43,24 @@ finite, and finitely many functions if the space is finite.
 * `MeasureTheory.Measure.mem_linearSpan_iff_measureReal_mem_span`: a finite measure is in the linear
   span of a set `T` of finite measures if and only if its values on the measurable sets are a linear
   combination of the ones of members of `T`.
+* `MeasureTheory.Measure.exists_finset_subset_mem_linearSpan`: a measure of the linear span of `T`
+  is in the linear span of a finite subset of `T`.
+* `MeasureTheory.Measure.convex_signedHull`: the signed hull is convex over `ℝ≥0∞`.
+* `MeasureTheory.Measure.convexHull_subset_signedHull`: the signed hull of a set of probability
+  measures contains its convex hull.
+* `MeasureTheory.lintegral_eq_mul_of_mem_linearSpan`: if `∫⁻ x, f x ∂P = c * P univ` for the members
+  `P` of `T`, for a finite `c`, then the same holds for the measures of the linear span.
 * `MeasureTheory.integral_eq_zero_of_mem_linearSpan`: a function with integral zero under the
   members of `T` has integral zero under the measures of the linear span.
 * `MeasureTheory.Measure.mem_linearSpan_iff_forall_integral_eq_zero`: the converse, for a finite
   set `T` of finite measures.
 * `MeasureTheory.Measure.exists_finset_forall_mem_linearSpan_iff`: on a finite space, the linear
   span is defined by finitely many equalities.
+
+## Implementation notes
+
+The signed hull is adapted from `EValuesResearch/Results/Atlas/ThreeHulls.lean` in
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -116,6 +134,18 @@ lemma isFiniteMeasure_of_mem_linearSpan (hT : ∀ P ∈ T, IsFiniteMeasure P)
   obtain ⟨A, -, B, hB, rfl⟩ := mem_linearSpan_iff.1 hR
   have := isFiniteMeasure_of_mem_span hT hB
   exact isFiniteMeasure_of_le (R + A) (Measure.le_add_right le_rfl)
+
+/-- A measure of the linear span of `T` is in the linear span of a finite subset of `T`. -/
+lemma exists_finset_subset_mem_linearSpan (hR : R ∈ linearSpan T) :
+    ∃ T' : Finset (Measure 𝓧), (T' : Set (Measure 𝓧)) ⊆ T ∧
+      R ∈ linearSpan (T' : Set (Measure 𝓧)) := by
+  classical
+  obtain ⟨A, hA, B, hB, hAB⟩ := mem_linearSpan_iff.1 hR
+  obtain ⟨s, hs, hAs⟩ := Submodule.mem_span_finite_of_mem_span hA
+  obtain ⟨t, ht, hBt⟩ := Submodule.mem_span_finite_of_mem_span hB
+  refine ⟨s ∪ t, by simp [hs, ht], mem_linearSpan_iff.2 ⟨A, ?_, B, ?_, hAB⟩⟩
+  · exact Submodule.span_mono (by simp) hAs
+  · exact Submodule.span_mono (by simp) hBt
 
 /-! ### The values on a family of sets -/
 
@@ -201,11 +231,77 @@ theorem mem_linearSpan_iff_measureReal_mem_span (hT : ∀ P ∈ T, IsFiniteMeasu
     rw [measureReal_add_apply]
     exact hAB ⟨s, hs⟩
 
+/-! ### The probability measures of the linear span -/
+
+/-- The **signed hull** of a set `T` of measures: the probability measures of the linear span of
+`T`. -/
+def signedHull (T : Set (Measure 𝓧)) : Set (Measure 𝓧) :=
+  {R | R ∈ linearSpan T ∧ IsProbabilityMeasure R}
+
+@[simp]
+lemma mem_signedHull_iff : R ∈ signedHull T ↔ R ∈ linearSpan T ∧ IsProbabilityMeasure R := Iff.rfl
+
+lemma isProbabilityMeasure_of_mem_signedHull (hR : R ∈ signedHull T) : IsProbabilityMeasure R :=
+  hR.2
+
+lemma subset_signedHull (hT : ∀ P ∈ T, IsProbabilityMeasure P) : T ⊆ signedHull T :=
+  fun P hP ↦ ⟨subset_linearSpan hP, hT P hP⟩
+
+@[gcongr]
+lemma signedHull_mono (h : T ⊆ T') : signedHull T ⊆ signedHull T' :=
+  fun _ hR ↦ ⟨linearSpan_mono h hR.1, hR.2⟩
+
+@[simp]
+lemma signedHull_empty : signedHull (∅ : Set (Measure 𝓧)) = ∅ := by
+  refine eq_empty_of_forall_notMem fun R hR ↦ ?_
+  obtain ⟨A, -, B, hB, h⟩ := mem_linearSpan_iff.1 hR.1
+  have := hR.2
+  rw [Submodule.span_empty, Submodule.mem_bot] at hB
+  simpa [hB] using congrArg (fun μ : Measure 𝓧 ↦ μ univ) h
+
+/-- A set whose signed hull has a member is nonempty. -/
+lemma nonempty_of_mem_signedHull (hR : R ∈ signedHull T) : T.Nonempty := by
+  refine ne_empty_iff_nonempty.1 ?_
+  rintro rfl
+  simp at hR
+
+/-- The signed hull of a set of measures is convex over `ℝ≥0∞`. -/
+lemma convex_signedHull : Convex ℝ≥0∞ (signedHull T) := by
+  refine fun μ₁ h₁ μ₂ h₂ a b ha hb hab ↦
+    ⟨?_, convex_setOfPred_isProbabilityMeasure h₁.2 h₂.2 ha hb hab⟩
+  lift a to ℝ≥0 using ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_self_add)
+  lift b to ℝ≥0 using ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_add_self)
+  rw [coe_nnreal_smul, coe_nnreal_smul]
+  exact add_mem (Submodule.smul_mem _ a h₁.1) (Submodule.smul_mem _ b h₂.1)
+
+/-- The signed hull of a set of probability measures contains its convex hull. -/
+lemma convexHull_subset_signedHull (hT : ∀ P ∈ T, IsProbabilityMeasure P) :
+    convexHull ℝ≥0∞ T ⊆ signedHull T :=
+  convexHull_min (subset_signedHull hT) convex_signedHull
+
 end Measure
 
 /-! ### Integrals under the measures of the linear span -/
 
 open Measure
+
+/-- If the integral of `f` under every member of a set `T` of finite measures is the finite constant
+`c` times the mass, then the same holds under the measures of the linear span of `T`. -/
+lemma lintegral_eq_mul_of_mem_linearSpan {f : 𝓧 → ℝ≥0∞} {c : ℝ≥0∞} (hc : c ≠ ∞)
+    (hT : ∀ P ∈ T, IsFiniteMeasure P) (h : ∀ P ∈ T, ∫⁻ x, f x ∂P = c * P univ)
+    (hR : R ∈ linearSpan T) : ∫⁻ x, f x ∂R = c * R univ := by
+  have hspan (A : Measure 𝓧) (hA : A ∈ Submodule.span ℝ≥0 T) : ∫⁻ x, f x ∂A = c * A univ := by
+    induction hA using Submodule.span_induction with
+    | mem P hP => exact h P hP
+    | zero => simp
+    | add A B _ _ hA hB => rw [lintegral_add_measure, hA, hB, add_apply, mul_add]
+    | smul r A _ hA =>
+      rw [lintegral_smul_measure, hA, smul_apply, mul_smul_comm]
+  obtain ⟨A, hA, B, hB, rfl⟩ := mem_linearSpan_iff.1 hR
+  have := isFiniteMeasure_of_mem_span hT hA
+  have h1 := hspan _ hB
+  rw [lintegral_add_measure, hspan A hA, add_apply, mul_add] at h1
+  exact (ENNReal.add_left_inj (ENNReal.mul_ne_top hc (measure_ne_top _ _))).1 h1
 
 /-- A function that is integrable under every member of `T` is integrable under the measures of the
 linear span of `T`. -/

@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.KLInf.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
+public import LMLExplore.MeasureTheory.Measure.LinearSpan
 public import LMLExplore.MeasureTheory.Measure.Setwise.Compact
 public import Mathlib.MeasureTheory.Measure.HasOuterApproxClosed
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
@@ -30,6 +31,9 @@ the effective null in `LMLExplore.EValues.EffectiveSet.Compact` give such a set 
 when it is convex and compact, its convex hull when it is finite, and the pointwise closure of its
 convex hull on a countable alphabet.
 
+The relative entropy to the convex hull of a set of probability measures is at least the one to its
+signed hull, the probability measures of its linear span.
+
 ## Main statements
 
 * `ProbabilityTheory.maxEPower_eq_klInf_of_forall_exists_le`: `maxEPower Q S = klInf Q T` for every
@@ -48,6 +52,8 @@ convex hull on a countable alphabet.
   every null of probability measures on a space with finitely many measurable sets.
 * `ProbabilityTheory.maxEPower_eq_klInf_pointwiseClosure_convexHull`: on a countable space with
   measurable singletons, `maxEPower Q S = klInf Q (pointwiseClosure (convexHull ℝ≥0∞ S))`.
+* `ProbabilityTheory.klInf_signedHull_le_klInf_convexHull`: for a set `T` of probability measures,
+  `klInf Q (signedHull T) ≤ klInf Q (convexHull ℝ≥0∞ T)`.
 
 ## Implementation notes
 
@@ -65,7 +71,7 @@ formula for a weakly compact convex null from
 
 public section
 
-open MeasureTheory Set
+open MeasureTheory MeasureTheory.Measure Set
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -163,7 +169,7 @@ theorem maxEPower_eq_klInf_convexHull_of_finite_measurableSet [IsProbabilityMeas
     (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hΩ : {s : Set Ω | MeasurableSet s}.Finite) :
     maxEPower Q S = klInf Q (convexHull ℝ≥0∞ S) := by
   have hS' : ∀ P ∈ convexHull ℝ≥0∞ S, IsProbabilityMeasure P :=
-    convexHull_min (t := {P | IsProbabilityMeasure P}) hS convex_setOfPred_isProbabilityMeasure
+    fun _ ↦ isProbabilityMeasure_of_mem_convexHull hS
   rw [← bipolarRate_eq_klInf_of_finite_measurableSet Q _ hS' hΩ, bipolarRate_eq_maxEPower_of_convex
     Q (fun P hP ↦ (hS' P hP).measure_univ.le) (convex_convexHull _ _), maxEPower_convexHull]
 
@@ -179,5 +185,11 @@ theorem maxEPower_eq_klInf_pointwiseClosure_convexHull [Countable Ω] [Measurabl
   exact maxEPower_eq_klInf_of_forall_exists_le hS pointwiseClosure_convexHull_subset_effectiveSet
     fun R ↦ (mem_effectiveSet_iff_exists_mem_pointwiseClosure_convexHull
       ENNReal.one_ne_top hS hS_ne).1
+
+/-- The smallest relative entropy from `Q` to the signed hull of a set of probability measures is at
+most the one to its convex hull. -/
+lemma klInf_signedHull_le_klInf_convexHull (hT : ∀ P ∈ T, IsProbabilityMeasure P) :
+    klInf Q (signedHull T) ≤ klInf Q (convexHull ℝ≥0∞ T) :=
+  klInf_anti (convexHull_subset_signedHull hT)
 
 end ProbabilityTheory
