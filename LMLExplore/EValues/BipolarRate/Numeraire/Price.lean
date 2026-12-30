@@ -7,13 +7,12 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.Basic
+public import LMLExplore.EValues.EProcess.GeneralizedLikelihoodRatio
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.Numeraire.Basic
-import LMLExplore.EValues.EProcess.UniversalInference
 import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.EReal
-import LMLExplore.MeasureTheory.Measure.Decomposition.RNDeriv.Prod
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.ProductMeasure
 
@@ -34,9 +33,10 @@ When `a t` is finite, for instance when the bipolar rate `bipolarRate Q S` is fi
 e-process `M` at the time `t` is `a t - E_Q[log (M t)]`, and it is nonnegative. This uses only that
 `M t` is an e-variable and a function of the first `t` observations. For a nonempty null,
 `a 0 = 0`, so the price is nonnegative, and it is `0` at every horizon when versions of the
-numeraires form an e-process. For a finite null of `k` laws that dominate `Q`, the price is at most
-`log k` at every horizon: this bounds the loss of universal inference [WRB20], the smallest of the
-`k` likelihood ratios (`ProbabilityTheory.isEProcess_biInf_prod_rnDeriv`).
+numeraires form an e-process. For a finite null of `k` laws, the price is at most `log k` at every
+horizon: this bounds the loss of universal inference [WRB20], the smallest of the `k` likelihood
+ratios (`ProbabilityTheory.glrProcess`). For `k ≥ 1`, the expected logarithm of this smallest
+likelihood ratio at the time `n` is then between `a n - log k` and `a n`.
 
 ## Main definitions
 
@@ -58,9 +58,14 @@ numeraires form an e-process. For a finite null of `k` laws that dominate `Q`, t
   `ProbabilityTheory.IsEProcess.numeraireLoss_nonneg`: the same for the loss of an e-process.
 * `ProbabilityTheory.anytimePrice_nonneg`, `ProbabilityTheory.anytimePrice_eq_zero`: for a nonempty
   null, the price is nonnegative, and `0` when versions of the numeraires form an e-process.
-* `ProbabilityTheory.numeraireLoss_biInf_prod_rnDeriv_le`,
-  `ProbabilityTheory.anytimePrice_le_log_encard`: for `k` null laws that dominate `Q`, the bound
-  `log k` on the loss of universal inference and on the price.
+* `ProbabilityTheory.numeraireLoss_glrProcess_le`,
+  `ProbabilityTheory.anytimePrice_le_log_encard`: for `k` null laws, the bound `log k` on the loss
+  of universal inference and on the price.
+* `ProbabilityTheory.eintegral_log_glrProcess_le_maxLogGrowth`,
+  `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add`: the expected logarithm
+  of the smallest likelihood ratio of `n` observations is at most `maxLogGrowth Q S n` if this
+  statistic is adapted, for instance for a countable null, and for a finite nonempty null of `k`
+  laws, it is at least `maxLogGrowth Q S n - log k`.
 
 ## Implementation notes
 
@@ -70,7 +75,9 @@ The loss and the price do not depend on the version
 
 The statements and proofs are adapted from `EValuesResearch/Results/Atlas/Basic.lean`, `Loss.lean`
 and `FiniteNull.lean` in the paper project `RemyDegenne/evalues_research`, with the hypothesis
-`klInf Q S ≠ ⊤` replaced by the weaker `maxLogGrowth Q S t ≠ ⊤` at the time `t`.
+`klInf Q S ≠ ⊤` replaced by the weaker `maxLogGrowth Q S t ≠ ⊤` at the time `t`. The comparison of
+`maxLogGrowth Q S n` with the smallest likelihood ratio is adapted from
+`EValuesResearch/Results/SecondOrderRate/Lemmas.lean` in the same project at commit `6db2ef6`.
 
 ## References
 
@@ -318,61 +325,65 @@ theorem anytimePrice_eq_zero [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProba
 
 /-! ### Finite nulls -/
 
-/-- **The loss of universal inference** [WRB20] for a null of `k` laws that dominate `Q` is at most
-`log k` at every time. The statement is trivial for an infinite null. -/
-theorem numeraireLoss_biInf_prod_rnDeriv_le [IsProbabilityMeasure Q]
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hQS : ∀ P ∈ S, Q ≪ P) (n : ℕ) :
-    numeraireLoss Q S (fun n ω ↦ ⨅ P ∈ S, ∏ i : Fin n, Q.rnDeriv P (ω i)) n ≤
-      ENNReal.log S.encard := by
+/-- **The loss of universal inference** [WRB20]: for a null of `k` probability measures, the loss of
+the generalized likelihood ratio, the smallest likelihood ratio of the observations against the
+null laws, is at most `log k` at every time. The statement is trivial for an infinite null. -/
+theorem numeraireLoss_glrProcess_le [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
+    numeraireLoss Q S (glrProcess Q S) n ≤ ENNReal.log S.encard := by
   obtain hfin | hinf := S.finite_or_infinite
   swap
   · simp [hinf.encard_eq]
-  have hU : IsEProcess _ _ _ :=
-    isEProcess_biInf_prod_rnDeriv (Q₁ := Q) prob_le_one hfin.countable
-  have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
-  have hN := isEVar_numeraire_sampleNull Q hS1 n
-  have hNL (P : Measure 𝓧) : Measurable fun x ↦
-      numeraire (Measure.pi fun _ : Fin n ↦ Q) (sampleNull S n) x * (∏ i, Q.rnDeriv P (x i))⁻¹ :=
-    hN.measurable.mul (Measure.measurable_prod_rnDeriv (fun _ ↦ Q) fun _ ↦ P).inv
-  -- by Jensen's inequality, it is enough to bound the mean of `E* n / ⨅ P, dQ ^ n / dP ^ n`
-  have key : ∫⁻ ω, seqNumeraire Q S n ω / ⨅ P ∈ S, ∏ i : Fin n, Q.rnDeriv P (ω i)
-      ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤ S.encard := by
-    calc ∫⁻ ω, seqNumeraire Q S n ω / ⨅ P ∈ S, ∏ i : Fin n, Q.rnDeriv P (ω i)
-          ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
-    _ ≤ ∫⁻ ω, ∑ P ∈ hfin.toFinset, seqNumeraire Q S n ω * (∏ i : Fin n, Q.rnDeriv P (ω i))⁻¹
-          ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
-      refine lintegral_mono fun ω ↦ ?_
-      rw [div_eq_mul_inv, ← Finset.mul_sum]
-      gcongr
-      simp only [ENNReal.inv_iInf]
-      exact iSup₂_le fun P hP ↦ Finset.single_le_sum
-        (f := fun P ↦ (∏ i : Fin n, Q.rnDeriv P (ω i))⁻¹) (fun _ _ ↦ zero_le)
-        (hfin.mem_toFinset.2 hP)
-    _ = ∑ P ∈ hfin.toFinset, ∫⁻ x, numeraire (Measure.pi fun _ : Fin n ↦ Q) (sampleNull S n) x *
-          (∏ i, Q.rnDeriv P (x i))⁻¹ ∂Measure.pi (fun _ : Fin n ↦ Q) := by
-      rw [← lintegral_finsetSum _ fun P _ ↦ hNL P]
-      simpa only [seqNumeraire_apply, initSeg_apply] using
-        (measurePreserving_initSeg (fun _ ↦ Q) n).lintegral_comp
-          (Finset.measurable_sum hfin.toFinset fun P _ ↦ hNL P)
-    _ ≤ ∑ P ∈ hfin.toFinset, 1 := Finset.sum_le_sum fun P hP ↦ by
-      rw [Finite.mem_toFinset] at hP
-      have := hS P hP
-      exact (Measure.lintegral_mul_inv_prod_rnDeriv_le (fun _ ↦ hQS P hP) _).trans
-        (hN.lintegral_le_one (pi_mem_sampleNull hP))
-    _ = S.encard := by simp [hfin.encard_eq_coe_toFinset_card]
+  -- by Jensen's inequality, it is enough to bound the mean of the ratio
   have hJ := InformationTheory.eintegral_log_le_log_lintegral_add_klDiv
     (μ := Measure.infinitePi fun _ : ℕ ↦ Q) (ν := Measure.infinitePi fun _ : ℕ ↦ Q) .rfl
-    ((measurable_seqNumeraire Q S n).div (hU.measurable n)).aemeasurable
+    ((measurable_seqNumeraire Q S n).div (measurable_glrProcess Q hfin.countable n)).aemeasurable
   rw [InformationTheory.klDiv_self, EReal.coe_ennreal_zero, add_zero] at hJ
-  exact hJ.trans (ENNReal.log_le_log key)
+  exact hJ.trans <| ENNReal.log_le_log <|
+    (isEVar_seqNumeraire Q (fun P hP ↦ (hS P hP).measure_univ.le) n).lintegral_div_glrProcess_le
+      hS (adapted_seqNumeraire Q S n)
 
-/-- **The price for a finite null** of `k` laws that dominate `Q` is at most `log k`, at every
+/-- **The growth of the e-variables and the generalized likelihood ratio** [EVR26, Note 60]: for a
+finite nonempty null of `k` probability measures, the largest expected logarithm of an e-variable of
+`n` observations is at most the expected logarithm of the generalized likelihood ratio plus
+`log k`. -/
+theorem maxLogGrowth_le_eintegral_log_glrProcess_add [IsProbabilityMeasure Q] (hfin : S.Finite)
+    (hne : S.Nonempty) (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
+    maxLogGrowth Q S n ≤ ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ Q) + ENNReal.log S.encard := by
+  have hk : ENNReal.log S.encard ≠ ⊥ := by simpa using hne.ne_empty
+  by_cases htop : ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) = ⊤
+  · simp [htop, EReal.top_add_of_ne_bot hk]
+  -- the negative part of `log G` is at most `1 / G`, whose mean is at most the number of laws
+  have hbot : ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≠ ⊥ := by
+    refine eintegral_ne_bot_iff_lintegral_ne_top.2 ?_
+    simp_rw [← ENNReal.log_inv]
+    refine ne_top_of_le_ne_top (b := (S.encard : ℝ≥0∞)) (by simpa using hfin) ?_
+    exact (lintegral_toENNReal_log_le _ _).trans (lintegral_inv_glrProcess_le hS n)
+  have h := numeraireLoss_glrProcess_le (Q := Q) hS n
+  simp_rw [numeraireLoss_def, ENNReal.log_div] at h
+  rw [eintegral_sub' (measurable_seqNumeraire Q S n).ennreal_log.aemeasurable
+    (measurable_glrProcess Q hfin.countable n).ennreal_log.aemeasurable htop hbot,
+    eintegral_log_seqNumeraire (fun P hP ↦ (hS P hP).measure_univ.le) n] at h
+  rwa [EReal.sub_le_iff_le_add (.inl hbot) (.inl htop), add_comm] at h
+
+/-- The expected logarithm of the generalized likelihood ratio of `n` observations is at most
+`maxLogGrowth Q S n`, for a null of probability measures against which the generalized likelihood
+ratio is adapted. -/
+theorem eintegral_log_glrProcess_le_maxLogGrowth [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (hG : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (glrProcess Q S)) (n : ℕ) :
+    ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      maxLogGrowth Q S n :=
+  ((isEProcess_glrProcess prob_le_one hG).isEVar n).eintegral_log_le_maxLogGrowth Q hS (hG n)
+
+/-- **The price for a finite null** of `k` probability measures is at most `log k`, at every
 horizon. The statement is trivial for an infinite null. -/
 theorem anytimePrice_le_log_encard [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hQS : ∀ P ∈ S, Q ≪ P) (T : ℕ) : anytimePrice Q S T ≤ ENNReal.log S.encard := by
+    (T : ℕ) : anytimePrice Q S T ≤ ENNReal.log S.encard := by
   obtain hfin | hinf := S.finite_or_infinite
-  · exact (isEProcess_biInf_prod_rnDeriv prob_le_one hfin.countable).anytimePrice_le
-      fun t _ ↦ numeraireLoss_biInf_prod_rnDeriv_le hS hQS t
+  · exact (isEProcess_glrProcess prob_le_one (adapted_glrProcess Q hfin.countable)).anytimePrice_le
+      fun t _ ↦ numeraireLoss_glrProcess_le hS t
   · simp [hinf.encard_eq]
 
 end ProbabilityTheory

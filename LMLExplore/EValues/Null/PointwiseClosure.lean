@@ -25,10 +25,17 @@ the pointwise closure of a set of measures of mass at most `c` have mass at most
 lemma for sums; the pointwise closure of a set of probability measures can contain measures of
 mass less than one.
 
+An instance is a family `ν : α → Measure 𝓧` of measures, one for each source `a : α`. The pointwise
+closure of a set `Λ` of instances is the set of the instances whose masses of points `ν a {x}` are
+in the closure of those of the members of `Λ`, for the product topology of `α → 𝓧 → ℝ≥0∞`. With
+countably many sources and a countable space, these are the limits of sequences of members of `Λ`,
+where the masses of all the sources converge along the same sequence.
+
 ## Main definitions
 
 * `ProbabilityTheory.pointwiseClosure S`: the measures whose masses of points are in the closure of
   those of the members of `S`.
+* `ProbabilityTheory.instancePointwiseClosure Λ`: the pointwise closure of a set of instances.
 
 ## Main statements
 
@@ -55,6 +62,19 @@ mass less than one.
   singletons, the pointwise closure is a measurable set of measures.
 * `ProbabilityTheory.pointwiseClosure_range_of_tendsto`: the pointwise closure of a sequence of
   measures whose masses of points converge to those of `R` adds `R` to the sequence.
+* `ProbabilityTheory.instancePointwiseClosure_instancePointwiseClosure`: the pointwise closure of a
+  set of instances is idempotent.
+* `ProbabilityTheory.mem_instancePointwiseClosure_iff_exists_seq`: for countably many sources and a
+  countable space, the pointwise closure of `Λ` is the set of the limits of the masses of points of
+  sequences of members of `Λ`.
+* `ProbabilityTheory.instancePointwiseClosure_range_of_tendsto`: on a countable space, the
+  pointwise closure of a sequence of instances whose masses of points converge to those of `ν` adds
+  `ν` to the sequence.
+* `ProbabilityTheory.measure_univ_le_of_mem_instancePointwiseClosure`: on a countable space with
+  measurable singletons, the members of the pointwise closure of `Λ` have masses at most a bound on
+  those of `Λ`, and
+  `ProbabilityTheory.isFiniteMeasure_of_mem_instancePointwiseClosure`: for a finite bound, they
+  are instances of finite measures.
 
 ## Implementation notes
 
@@ -71,7 +91,8 @@ The definition and its first lemmas are adapted from
 LMLExplore. The converging subsequences and the results on finite spaces are adapted from
 `EValuesResearch/ForLMLExplore/EValues/Null/PointwiseClosure.lean` (commit `7eebb86`) in the same
 project, which has them for sets of probability measures on a finite alphabet, the subsequences
-with real masses.
+with real masses. The pointwise closure of a set of instances is adapted from
+`EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the same project.
 
 ## References
 
@@ -79,8 +100,8 @@ with real masses.
   identification*, arXiv:2612.05673v1.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*,
-  Section 2.
+  refereed by AI agents: Note 41, *The lower bound at the bipolar rate, with several arms*,
+  Section 8, and Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*, Section 2.
 -/
 
 public section
@@ -186,8 +207,7 @@ of measures of mass at most `c` have mass at most `c` [EVR26, Note 43, Section 2
 theorem measure_univ_le_of_mem_pointwiseClosure [Countable 𝓧] [MeasurableSingletonClass 𝓧]
     {c : ℝ≥0∞} (hS : ∀ P ∈ S, P univ ≤ c) (hR : R ∈ pointwiseClosure S) : R univ ≤ c := by
   obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
-  exact (measure_le_liminf_of_tendsto_measure_singleton hPR univ).trans
-    (liminf_le_of_frequently_le' (.of_forall fun k ↦ hS _ (hPS k)))
+  exact measure_le_of_tendsto_measure_singleton hPR (.of_forall fun k ↦ hS _ (hPS k))
 
 /-- On a countable space with measurable singletons, the members of the pointwise closure of a set
 of measures of mass at most a finite `c` are finite measures. -/
@@ -232,5 +252,123 @@ theorem pointwiseClosure_range_of_tendsto [Countable 𝓧]
   ext μ
   rw [mem_pointwiseClosure_iff, ← range_comp, Function.comp_def, hu.closure_range_of_cofinite]
   simp only [mem_insert_iff, mem_range, funext_iff, Measure.ext_iff_singleton]
+
+/-! ### The pointwise closure of a set of instances -/
+
+section Instance
+
+variable {α : Type*} {Λ Λ' : Set (α → Measure 𝓧)} {ν : α → Measure 𝓧}
+
+/-- The pointwise closure `Λ^v` of a set `Λ` of instances: the instances `ν` whose masses of points
+`(a, x) ↦ ν a {x}` are in the closure, for the product topology of `α → 𝓧 → ℝ≥0∞`, of the masses of
+points of the members of `Λ` [EVR26, Note 41, Section 8]. The source `a` of a member of `Λ^v` is in
+the pointwise closure of the laws of the source `a` in `Λ`
+(`apply_mem_pointwiseClosure_of_mem_instancePointwiseClosure`). With countably many sources and a
+countable space, `Λ^v` is the set of the limits of sequences of members of `Λ`, where the masses of
+the points of all the sources converge along the same sequence
+(`mem_instancePointwiseClosure_iff_exists_seq`). -/
+def instancePointwiseClosure (Λ : Set (α → Measure 𝓧)) : Set (α → Measure 𝓧) :=
+  {ν | (fun a x ↦ ν a {x}) ∈ closure ((fun ν' a x ↦ ν' a {x}) '' Λ)}
+
+/-- An instance is in the pointwise closure of `Λ` exactly when its masses of points are in the
+closure of those of the members of `Λ`. -/
+theorem mem_instancePointwiseClosure_iff :
+    ν ∈ instancePointwiseClosure Λ ↔
+      (fun a x ↦ ν a {x}) ∈ closure ((fun ν' a x ↦ ν' a {x}) '' Λ) :=
+  Iff.rfl
+
+/-- A set of instances is contained in its pointwise closure. -/
+theorem subset_instancePointwiseClosure : Λ ⊆ instancePointwiseClosure Λ :=
+  fun ν hν ↦ subset_closure ⟨ν, hν, rfl⟩
+
+/-- The pointwise closure of sets of instances is monotone. -/
+@[gcongr]
+theorem instancePointwiseClosure_mono (h : Λ ⊆ Λ') :
+    instancePointwiseClosure Λ ⊆ instancePointwiseClosure Λ' :=
+  fun _ hν ↦ closure_mono (image_mono h) hν
+
+/-- The pointwise closure of the empty set of instances is empty. -/
+@[simp]
+theorem instancePointwiseClosure_empty :
+    instancePointwiseClosure (∅ : Set (α → Measure 𝓧)) = ∅ := by
+  ext ν
+  simp [mem_instancePointwiseClosure_iff]
+
+/-- The pointwise closure of a set of instances is closed for the pointwise closure. -/
+@[simp]
+theorem instancePointwiseClosure_instancePointwiseClosure :
+    instancePointwiseClosure (instancePointwiseClosure Λ) = instancePointwiseClosure Λ := by
+  refine Subset.antisymm (fun ν hν ↦ mem_instancePointwiseClosure_iff.2 ?_)
+    subset_instancePointwiseClosure
+  refine closure_minimal ?_ isClosed_closure (mem_instancePointwiseClosure_iff.1 hν)
+  exact image_subset_iff.2 fun _ h ↦ mem_instancePointwiseClosure_iff.1 h
+
+/-- On a countable space, the pointwise closure of a set of instances with an instance added is the
+pointwise closure of the set with that instance added. -/
+@[simp]
+theorem instancePointwiseClosure_insert [Countable 𝓧] (ν : α → Measure 𝓧)
+    (Λ : Set (α → Measure 𝓧)) :
+    instancePointwiseClosure (insert ν Λ) = insert ν (instancePointwiseClosure Λ) := by
+  ext ν'
+  simp only [mem_instancePointwiseClosure_iff, insert_eq, image_union, image_singleton,
+    closure_union, closure_singleton, mem_union, mem_singleton_iff, funext_iff,
+    Measure.ext_iff_singleton]
+
+/-- With countably many sources and a countable space, the pointwise closure of `Λ` is the set of
+the instances whose masses of points are the limits of those of a sequence of members of `Λ`. -/
+theorem mem_instancePointwiseClosure_iff_exists_seq [Countable α] [Countable 𝓧] :
+    ν ∈ instancePointwiseClosure Λ ↔ ∃ ν' : ℕ → α → Measure 𝓧, (∀ k, ν' k ∈ Λ) ∧
+      ∀ a x, Tendsto (fun k ↦ ν' k a {x}) atTop (𝓝 (ν a {x})) := by
+  rw [mem_instancePointwiseClosure_iff, mem_closure_iff_seq_limit]
+  constructor
+  · rintro ⟨m, hm, hlim⟩
+    choose ν' hν' hν'm using hm
+    refine ⟨ν', hν', fun a x ↦ ?_⟩
+    simpa [← hν'm] using tendsto_pi_nhds.1 (tendsto_pi_nhds.1 hlim a) x
+  · rintro ⟨ν', hν', hlim⟩
+    exact ⟨fun k a x ↦ ν' k a {x}, fun k ↦ ⟨ν' k, hν' k, rfl⟩,
+      tendsto_pi_nhds.2 fun a ↦ tendsto_pi_nhds.2 (hlim a)⟩
+
+/-- On a countable space, if the masses of the points under every source of the instances `ν' j`
+tend to those under the source of `ν`, the pointwise closure of the sequence `ν'` is the sequence
+with `ν` added. -/
+theorem instancePointwiseClosure_range_of_tendsto [Countable 𝓧] {ν' : ℕ → α → Measure 𝓧}
+    (h : ∀ a x, Tendsto (fun j ↦ ν' j a {x}) atTop (𝓝 (ν a {x}))) :
+    instancePointwiseClosure (range ν') = insert ν (range ν') := by
+  have hu : Tendsto (fun j a x ↦ ν' j a {x}) cofinite (𝓝 fun a x ↦ ν a {x}) := by
+    rw [Nat.cofinite_eq_atTop]
+    exact tendsto_pi_nhds.2 fun a ↦ tendsto_pi_nhds.2 (h a)
+  ext ν₁
+  rw [mem_instancePointwiseClosure_iff, ← range_comp, Function.comp_def,
+    hu.closure_range_of_cofinite]
+  simp only [mem_insert_iff, mem_range, funext_iff, Measure.ext_iff_singleton]
+
+/-- The source `a` of a member of the pointwise closure of `Λ` is in the pointwise closure of the
+laws of the source `a` in `Λ`. -/
+theorem apply_mem_pointwiseClosure_of_mem_instancePointwiseClosure
+    (hν : ν ∈ instancePointwiseClosure Λ) (a : α) :
+    ν a ∈ pointwiseClosure ((fun ν' ↦ ν' a) '' Λ) := by
+  rw [mem_pointwiseClosure_iff]
+  refine map_mem_closure (f := fun m : α → 𝓧 → ℝ≥0∞ ↦ m a) (continuous_apply a) hν ?_
+  rintro _ ⟨ν', hν', rfl⟩
+  exact ⟨ν' a, ⟨ν', hν', rfl⟩, rfl⟩
+
+/-- On a countable space with measurable singletons, if the laws of the source `a` in `Λ` have mass
+at most `c`, so has the source `a` of every member of the pointwise closure of `Λ`. -/
+theorem measure_univ_le_of_mem_instancePointwiseClosure [Countable 𝓧]
+    [MeasurableSingletonClass 𝓧] {c : ℝ≥0∞} {a : α} (hΛ : ∀ ν' ∈ Λ, ν' a univ ≤ c)
+    (hν : ν ∈ instancePointwiseClosure Λ) : ν a univ ≤ c :=
+  measure_univ_le_of_mem_pointwiseClosure (by rintro _ ⟨ν', hν', rfl⟩; exact hΛ ν' hν')
+    (apply_mem_pointwiseClosure_of_mem_instancePointwiseClosure hν a)
+
+/-- On a countable space with measurable singletons, if the laws of the source `a` in `Λ` have mass
+at most a finite `c`, the source `a` of every member of the pointwise closure of `Λ` is a finite
+measure. -/
+theorem isFiniteMeasure_of_mem_instancePointwiseClosure [Countable 𝓧]
+    [MeasurableSingletonClass 𝓧] {c : ℝ≥0∞} {a : α} (hΛ : ∀ ν' ∈ Λ, ν' a univ ≤ c) (hc : c ≠ ∞)
+    (hν : ν ∈ instancePointwiseClosure Λ) : IsFiniteMeasure (ν a) :=
+  ⟨(measure_univ_le_of_mem_instancePointwiseClosure hΛ hν).trans_lt hc.lt_top⟩
+
+end Instance
 
 end ProbabilityTheory

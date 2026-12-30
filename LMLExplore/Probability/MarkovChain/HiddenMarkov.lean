@@ -355,14 +355,9 @@ theorem lintegral_hiddenMarkovJointLaw_eq_lintegral_hiddenMarkovForward
     _ = ∫⁻ a, ∫⁻ s, f (fun _ ↦ a) s ∂hiddenMarkovForward μ T g 0 (fun _ ↦ a) ∂ν := by
       simp only [hiddenMarkovForward_zero]
       exact lintegral_lintegral_eq_lintegral_withDensity hg (ae_of_all _ hB) (by fun_prop)
-    _ = ∫⁻ y, ∫⁻ s, f y s ∂hiddenMarkovForward μ T g 0 y ∂Measure.pi fun _ ↦ ν := by
-      rw [← (measurePreserving_funUnique ν (Fin 1)).lintegral_comp_emb
-        (MeasurableEquiv.measurableEmbedding _)]
-      refine lintegral_congr fun y ↦ ?_
-      have hy : (fun _ : Fin 1 ↦ MeasurableEquiv.funUnique (Fin 1) A y) = y := by
-        funext i
-        rw [MeasurableEquiv.funUnique_apply, Subsingleton.elim i default]
-      rw [hy]
+    _ = ∫⁻ y, ∫⁻ s, f y s ∂hiddenMarkovForward μ T g 0 y ∂Measure.pi fun _ ↦ ν :=
+      (lintegral_pi_unique (ι := Fin 1) ν fun y ↦
+        ∫⁻ s, f y s ∂hiddenMarkovForward μ T g 0 y).symm
   | succ n ih =>
     -- a step of the chain of the pairs, the induction hypothesis for the first `n + 1`
     -- observations, the last observation integrated before the last state, and a tuple of

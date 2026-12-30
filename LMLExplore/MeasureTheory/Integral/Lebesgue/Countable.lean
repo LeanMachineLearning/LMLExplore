@@ -30,6 +30,8 @@ Moreover, Fatou's lemma holds along every filter for measures whose masses conve
 * `MeasureTheory.lintegral_le_liminf_of_tendsto_measure_singleton`: Fatou's lemma for measures on
   a countable space whose masses converge pointwise, and
   `MeasureTheory.measure_le_liminf_of_tendsto_measure_singleton`, its case of the mass of a set.
+* `MeasureTheory.measure_le_of_tendsto_measure_singleton`: for such measures, a bound `R i s ≤ c`
+  that holds frequently along the filter gives `μ s ≤ c`.
 * `MeasureTheory.lintegral_comp_eq_sum_measure_preimage_singleton`: the integral of `g ∘ φ`, for a
   map `φ` to a finite type, is `∑ i, g i * μ (φ ⁻¹' {i})`.
 
@@ -97,6 +99,13 @@ theorem measure_le_liminf_of_tendsto_measure_singleton [Countable α] {ι : Type
     (s : Set α) : μ s ≤ liminf (fun i ↦ R i s) l := by
   simpa [lintegral_indicator_one s.to_countable.measurableSet] using
     lintegral_le_liminf_of_tendsto_measure_singleton hR (s.indicator 1)
+
+/-- On a countable space with measurable singletons, if the masses `R i {x}` tend to `μ {x}` along a
+filter for every point `x`, and `R i s ≤ c` frequently along the filter, then `μ s ≤ c`. -/
+theorem measure_le_of_tendsto_measure_singleton [Countable α] {ι : Type*} {l : Filter ι}
+    {R : ι → Measure α} (hR : ∀ x, Tendsto (fun i ↦ R i {x}) l (𝓝 (μ {x}))) {s : Set α} {c : ℝ≥0∞}
+    (hc : ∃ᶠ i in l, R i s ≤ c) : μ s ≤ c :=
+  (measure_le_liminf_of_tendsto_measure_singleton hR s).trans (liminf_le_of_frequently_le' hc)
 
 /-- On a countable space with measurable singletons, if every point has finite mass, the integral
 of the inverse of the masses of the points is the number of points of nonzero mass. -/

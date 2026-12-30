@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Moments.Tilted
+import TauCeti.Analysis.Calculus.DerivativeTest
 
 /-!
 # Exponential tilts and the cumulant generating function
@@ -34,6 +35,9 @@ measure proves the lower bound of Cramér's theorem.
   derivative of `cgf X μ` is positive on the interior of `integrableExpSet X μ`.
 * `ProbabilityTheory.hasStrictDerivAt_deriv_cgf`: on the interior of `integrableExpSet X μ`,
   the derivative of `deriv (cgf X μ)` is `iteratedDeriv 2 (cgf X μ)`.
+* `ProbabilityTheory.variance_le_variance_of_mgf_le`: if `mgf X μ ≤ mgf Y μ'` near `0`, for two
+  probability measures and finite exponential moments around `0`, then
+  `Var[X; μ] ≤ Var[Y; μ']`.
 * `ProbabilityTheory.monotoneOn_deriv_cgf`: `deriv (cgf X μ)` is monotone on the interior of
   `integrableExpSet X μ`.
 * `ProbabilityTheory.strictMonoOn_deriv_cgf`: if `X` is not almost surely constant,
@@ -53,13 +57,14 @@ measure proves the lower bound of Cramér's theorem.
 
 public section
 
-open MeasureTheory Real Set
+open MeasureTheory Real Set Filter Topology
 
 open scoped ProbabilityTheory
 
 namespace ProbabilityTheory
 
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {X : Ω → ℝ} {t s : ℝ}
+variable {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω} {mΩ' : MeasurableSpace Ω'} {μ : Measure Ω}
+  {X : Ω → ℝ} {t s : ℝ}
 
 /-- If `X` is not almost surely constant, the second derivative of its cumulant generating
 function is positive on the interior of `integrableExpSet X μ`: it is the variance of `X` under
@@ -78,6 +83,30 @@ lemma hasStrictDerivAt_deriv_cgf (ht : t ∈ interior (integrableExpSet X μ)) :
     HasStrictDerivAt (deriv (cgf X μ)) (iteratedDeriv 2 (cgf X μ) t) t := by
   rw [iteratedDeriv_succ, iteratedDeriv_one]
   exact (analyticOnNhd_cgf.deriv t ht).hasStrictDerivAt
+
+/-- **A domination of moment generating functions near `0` orders the variances.** If two real
+random variables, on two probability spaces, have finite exponential moments around `0`, and the
+moment generating function of the first is at most that of the second near `0`, then the variance
+of the first is at most that of the second. -/
+theorem variance_le_variance_of_mgf_le {μ' : Measure Ω'} {Y : Ω' → ℝ} [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure μ'] (hX : 0 ∈ interior (integrableExpSet X μ))
+    (hY : 0 ∈ interior (integrableExpSet Y μ')) (h : ∀ᶠ t in 𝓝 0, mgf X μ t ≤ mgf Y μ' t) :
+    Var[X; μ] ≤ Var[Y; μ'] := by
+  have h_min : IsLocalMin (cgf Y μ' - cgf X μ) 0 := by
+    filter_upwards [h, isOpen_interior.mem_nhds hX] with t ht htX
+    simpa [cgf] using log_le_log (mgf_pos (interior_subset htX)) ht
+  have h_nonneg := TauCeti.deriv_deriv_nonneg_of_isLocalMin
+    ((analyticAt_cgf hY).sub (analyticAt_cgf hX)).continuousAt h_min
+  have h_deriv : deriv (cgf Y μ' - cgf X μ) =ᶠ[𝓝 0] deriv (cgf Y μ') - deriv (cgf X μ) := by
+    filter_upwards [isOpen_interior.mem_nhds hX, isOpen_interior.mem_nhds hY] with t htX htY
+    exact deriv_sub (analyticAt_cgf htY).differentiableAt (analyticAt_cgf htX).differentiableAt
+  rw [h_deriv.deriv_eq, deriv_sub (hasStrictDerivAt_deriv_cgf hY).hasDerivAt.differentiableAt
+    (hasStrictDerivAt_deriv_cgf hX).hasDerivAt.differentiableAt] at h_nonneg
+  have h1 := variance_tilted_mul hX
+  have h2 := variance_tilted_mul hY
+  simp only [iteratedDeriv_succ, iteratedDeriv_zero, zero_mul, tilted_const] at h1 h2
+  rw [h1, h2]
+  exact sub_nonneg.1 h_nonneg
 
 /-- The derivative of the cumulant generating function is monotone on the interior of
 `integrableExpSet X μ`: the cumulant generating function is convex there. -/

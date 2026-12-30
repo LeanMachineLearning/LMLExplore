@@ -39,7 +39,7 @@ the Condorcet winner", closed, is the set of the laws `prodBernoulli θ` for `θ
   alphabet of the three coins, the bipolar rate is `KL_inf` for every null
   (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`). Since the null is a finite union of convex
   pieces, the minimum over the pieces of the likelihood ratios against the projections on the
-  pieces attains it (`ProbabilityTheory.ae_tendsto_log_minLikelihoodRatio_prodBernoulli_div`).
+  pieces attains it (`ProbabilityTheory.ae_tendsto_log_glrProcess_prodBernoulli_div`).
 
 ## Main definitions
 
