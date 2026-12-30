@@ -21,9 +21,7 @@ around `η`, the integral of the power series of `u ↦ exp ⟪η, T x⟫ * exp 
 dimension such an `ε` exists at every `η` in the interior of `ρ.vecIntegrableExpSet T`, so that the
 Laplace transform of `T`, and the log-partition function of the exponential family of `ρ` and `T`,
 are analytic there. For a real statistic, these are Mathlib's `ProbabilityTheory.analyticOnNhd_mgf`
-and `ProbabilityTheory.analyticOnNhd_cgf`. The relative entropy between two members of the family,
-the Bregman divergence of the log-partition function, is therefore a continuous function of the
-natural parameter of the first one.
+and `ProbabilityTheory.analyticOnNhd_cgf`.
 
 ## Main statements
 
@@ -32,15 +30,12 @@ natural parameter of the first one.
 * `MeasureTheory.Measure.analyticAt_integral_exp_inner`,
   `MeasureTheory.Measure.analyticAt_vecLogPartition`: in finite dimension, the Laplace transform of
   `T` and the log-partition function are analytic on the interior of `ρ.vecIntegrableExpSet T`.
-* `MeasureTheory.Measure.continuousOn_klDiv_vecExpFamily_left`: in finite dimension, for `η'` in
-  `ρ.vecIntegrableExpSet T`, `η ↦ KL(ρ_η, ρ_η')` is continuous on the interior of this set.
 
 ## Implementation notes
 
 The statements are adapted from the file `VectorStatistic/MeanMap.lean` of
 `EValuesResearch/ForLMLExplore/Probability/Distributions/ExponentialFamily/` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`, and, for the continuity of the relative entropy,
-from `EValuesResearch/Results/SecondOrderIdentification/ExpFamilyPlugIn.lean`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
 
@@ -50,14 +45,14 @@ from `EValuesResearch/Results/SecondOrderIdentification/ExpFamilyPlugIn.lean`.
 
 public section
 
-open InformationTheory Real
+open Real
 
 open scoped NNReal RealInnerProductSpace
 
 namespace MeasureTheory.Measure
 
 variable {𝓧 E : Type*} {m𝓧 : MeasurableSpace 𝓧} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-  {ρ : Measure 𝓧} {T : 𝓧 → E} {η η' : E}
+  {ρ : Measure 𝓧} {T : 𝓧 → E} {η : E}
 
 /-- **Power series of the Laplace transform of a statistic.** If `x ↦ exp (⟪η, T x⟫ + ε ‖T x‖)` is
 `ρ`-integrable for some `ε > 0`, the Laplace transform `η' ↦ ∫ exp ⟪η', T x⟫ ∂ρ` has on the ball of
@@ -115,19 +110,5 @@ theorem analyticAt_vecLogPartition (hη : η ∈ interior (ρ.vecIntegrableExpSe
     refine AnalyticAt.congr ?_ (.of_forall fun η ↦ (vecLogPartition_def ρ T η).symm)
     exact (analyticAt_log h_pos).comp (f := fun η ↦ ∫ x, exp ⟪η, T x⟫ ∂ρ)
       (analyticAt_integral_exp_inner hη)
-
-/-- **The relative entropy is continuous in its first argument along the family**: in finite
-dimension, for `η'` in `ρ.vecIntegrableExpSet T`, the relative entropy `KL(ρ_η, ρ_η')` between two
-members of the family is a continuous function of `η` in the interior of this set. -/
-theorem continuousOn_klDiv_vecExpFamily_left (hη' : η' ∈ ρ.vecIntegrableExpSet T) :
-    ContinuousOn (fun η ↦ klDiv (ρ.vecExpFamily T η) (ρ.vecExpFamily T η'))
-      (interior (ρ.vecIntegrableExpSet T)) := by
-  refine ContinuousOn.congr (fun η hη ↦ ContinuousAt.continuousWithinAt ?_)
-    fun η hη ↦ klDiv_vecExpFamily hη hη'
-  have hψ := analyticAt_vecLogPartition hη
-  simp only [bregDiv]
-  exact ENNReal.continuous_ofReal.continuousAt.comp
-    ((continuousAt_const.sub hψ.continuousAt).sub
-      (hψ.fderiv.continuousAt.clm_apply (continuousAt_const.sub continuousAt_id)))
 
 end MeasureTheory.Measure

@@ -9,7 +9,7 @@ public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
 public import Mathlib.Topology.Semicontinuity.Defs
 import LMLExplore.Identification.Task.Continuity
-import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Analytic
+import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.KullbackLeibler
 
 /-!
 # The cost of the alternatives on exponential families with vector statistics
@@ -19,20 +19,23 @@ exponential family with a vector statistic: for a measure `ρ a` and a statistic
 a finite-dimensional real inner product space `E a`, the law of the arm `a` at the model `θ ∈ S` is
 the member of natural parameter `η θ a` of the family of `ρ a` and `T a`, in the interior of
 `(ρ a).vecIntegrableExpSet (T a)`. This is the setting of
-`LMLExplore/Identification/Task/DesignRate/VecExpFamily.lean`. If the natural parameters are
-continuous functions of the model on `S`, then the relative entropies `θ ↦ KL(ν_a(θ), ν_a(θ'))` are
-finite and continuous on `S`, and the cost `(θ, w) ↦ D(θ, w, ¬i)` of the alternatives is upper
-semicontinuous on `S`.
+`LMLExplore/Identification/Task/DesignRate/VecExpFamily.lean`. Let the alternatives to the answer
+`i` be in `S`. If the natural parameters are continuous functions of the model on `S`, then the
+relative entropies `θ ↦ KL(ν_a(θ), ν_a(θ'))` are finite and continuous on `S` for every `θ' ∈ S`,
+and the cost `(θ, w) ↦ D(θ, w, ¬i)` of the alternatives is upper semicontinuous on `S ×ˢ univ`.
 
 This is the hypothesis of `LMLExplore/Identification/Task/OptAllocSelection.lean`, which gives
 measurable plug-in targets `w(θ)`. The targets of a tracking algorithm on exponential families are
-their values at an estimate of the natural parameters with values in `S`, such as
-`Learning.expFamilyEstimate`.
+their values at an estimate of the model with values in `S`. When the models are the vectors of
+natural parameters, `Learning.expFamilyEstimate` is such an estimate if its default value `η₀` is in
+the interiors of the sets `(ρ a).vecIntegrableExpSet (T a)` and `S` contains all the vectors in
+these interiors.
 
 ## Main statements
 
 * `LMLExplore.Identification.IdentTask.upperSemicontinuousOn_altCost_vecExpFamily`: the upper
-  semicontinuity of the cost of the alternatives.
+  semicontinuity of the cost of the alternatives to an answer `i` on `S ×ˢ univ`, if these
+  alternatives are in `S` and the natural parameters, in the interiors, are continuous on `S`.
 
 ## Implementation notes
 

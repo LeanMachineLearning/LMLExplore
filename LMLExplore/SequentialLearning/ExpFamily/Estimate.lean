@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Mean
 public import LMLExplore.SequentialLearning.ArmStatistic
+public import LMLExplore.SequentialLearning.MixtureLikelihood.MaximumLikelihood
+import LMLExplore.SequentialLearning.Comap
 
 /-!
 # The maximum likelihood estimate of arms in exponential families
@@ -29,6 +31,13 @@ with values in the interiors if `η₀` is, so that a tracking algorithm can fol
 estimate of a measurable function of the model
 (`LMLExplore/Identification/Task/OptAllocSelection.lean`).
 
+For finitely many arms and histories without observations, the vectors in the interiors that solve
+all the likelihood equations are the maximizers of the likelihood, `LMLExplore.IsExpFamilyMLE`
+(`LMLExplore/SequentialLearning/MixtureLikelihood/MaximumLikelihood.lean`). So the estimate is a
+maximum likelihood estimate in this sense when the empirical mean of every arm that has been pulled
+is the mean of a member of its family. In minimal families, the maximum likelihood estimates in the
+interiors agree with it at the arms that have been pulled.
+
 ## Main definitions
 
 * `Learning.expFamilyEstimate ρ T η₀ n h a`: the estimate of the natural parameter of the arm `a` at
@@ -42,6 +51,12 @@ estimate of a measurable function of the model
 * `Learning.expFamilyEstimate_eq_of_sumRewards'_eq`: in a minimal family, for an arm that has been
   pulled and a statistic with values in a finite-dimensional space, a solution of the likelihood
   equation in the interior of the set of the integrable exponential moments is the estimate.
+* `Learning.isExpFamilyMLE_expFamilyEstimate`: for finitely many arms with statistics in
+  finite-dimensional spaces, if `η₀` is in the interiors and the empirical means of the arms that
+  have been pulled are means of members of the families, then the estimate maximizes the likelihood.
+* `LMLExplore.IsExpFamilyMLE.expFamilyEstimate_eq`: for finitely many arms with statistics in
+  finite-dimensional spaces, a maximum likelihood estimate in the interiors is equal to the estimate
+  at every arm that has been pulled and has a minimal family.
 * `Learning.measurable_expFamilyEstimate`: for measurable statistics with values in
   finite-dimensional spaces and minimal families, the estimate is a measurable function of the
   history.
@@ -74,14 +89,25 @@ noncomputable def expFamilyEstimate (ρ : α → Measure 𝓨) (T : (a : α) →
   if statMean' T n h a ∈ (ρ a).vecExpFamilyMeans (T a) then
     (ρ a).vecNatParam (T a) (statMean' T n h a) else η₀ a
 
+open Classical in
+/-- The coordinate of the arm `a` of the estimate is the natural parameter of the empirical mean of
+its statistic if this is the mean of a member of the family of `a`, and `η₀ a` otherwise. -/
+lemma expFamilyEstimate_apply (ρ : α → Measure 𝓨) (T : (a : α) → 𝓨 → E a) (η₀ : (a : α) → E a)
+    (n : ℕ) (h : Hist 𝓞 α 𝓨 n) (a : α) :
+    expFamilyEstimate ρ T η₀ n h a = if statMean' T n h a ∈ (ρ a).vecExpFamilyMeans (T a) then
+      (ρ a).vecNatParam (T a) (statMean' T n h a) else η₀ a :=
+  (rfl)
+
 /-- If the empirical mean of the statistic of an arm is the mean of a member of the family, the
 estimate is the natural parameter of this mean. -/
+@[simp]
 lemma expFamilyEstimate_of_mem (ha : statMean' T n h a ∈ (ρ a).vecExpFamilyMeans (T a)) :
     expFamilyEstimate ρ T η₀ n h a = (ρ a).vecNatParam (T a) (statMean' T n h a) :=
   ite_eq_left ha
 
 /-- If the empirical mean of the statistic of an arm is not the mean of a member of the family, the
 estimate is the given value. -/
+@[simp]
 lemma expFamilyEstimate_of_notMem (ha : statMean' T n h a ∉ (ρ a).vecExpFamilyMeans (T a)) :
     expFamilyEstimate ρ T η₀ n h a = η₀ a :=
   ite_eq_right ha
@@ -138,6 +164,32 @@ theorem expFamilyEstimate_eq_of_sumRewards'_eq (hT : (ρ a).IsMinimalVecExpFamil
   refine expFamilyEstimate_eq_of_vecMeanMap_eq hT hη ?_
   rw [statMean'_apply, h_eq, inv_smul_smul₀ (Nat.cast_ne_zero.2 hn)]
 
+/-- **The estimate maximizes the likelihood.** For finitely many arms with statistics in
+finite-dimensional spaces, let `η₀` be in the interiors of the sets of integrable exponential
+moments, and let the empirical mean of the statistic of every arm that is pulled be the mean of a
+member of its family. Then the estimate is a maximum likelihood estimate of the history. -/
+theorem isExpFamilyMLE_expFamilyEstimate [Finite α] {x : Σ n : ℕ, Hist Unit α 𝓨 n}
+    (hη₀ : ∀ a, η₀ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hx : ∀ a, pullCount' x.1 x.2 a ≠ 0 →
+      statMean' T x.1 x.2 a ∈ (ρ a).vecExpFamilyMeans (T a)) :
+    LMLExplore.IsExpFamilyMLE ρ T x (expFamilyEstimate ρ T η₀ x.1 x.2) := by
+  refine (LMLExplore.isExpFamilyMLE_iff_forall_sum_eq
+    fun a ↦ expFamilyEstimate_mem_interior (hη₀ a)).2 fun a ↦ ?_
+  rw [← sumRewards'_mapFeedback,
+    sumRewards'_mapFeedback_eq_pullCount'_smul_vecMeanMap_expFamilyEstimate (hx a)]
+
+/-- **The maximum likelihood estimates in the interiors agree with the estimate.** For finitely many
+arms with statistics in finite-dimensional spaces, a maximum likelihood estimate `η` in the
+interiors of the sets of integrable exponential moments is equal to `expFamilyEstimate` at every arm
+that is pulled and has a minimal family. -/
+theorem _root_.LMLExplore.IsExpFamilyMLE.expFamilyEstimate_eq [Finite α]
+    {x : Σ n : ℕ, Hist Unit α 𝓨 n} {η : (a : α) → E a} (h : LMLExplore.IsExpFamilyMLE ρ T x η)
+    (hη : ∀ a, η a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hT : (ρ a).IsMinimalVecExpFamily (T a)) (hn : pullCount' x.1 x.2 a ≠ 0) :
+    expFamilyEstimate ρ T η₀ x.1 x.2 a = η a := by
+  refine expFamilyEstimate_eq_of_sumRewards'_eq hT (hη a) hn ?_
+  rw [sumRewards'_mapFeedback, (LMLExplore.isExpFamilyMLE_iff_forall_sum_eq hη).1 h a]
+
 /-- **The maximum likelihood estimate is measurable.** For minimal families with measurable
 statistics in finite-dimensional real inner product spaces, the estimate is a measurable function of
 the history. -/
@@ -155,7 +207,7 @@ theorem measurable_expFamilyEstimate {m𝓞 : MeasurableSpace 𝓞} {mα : Measu
       continuousOn_const (Measure.isOpen_vecExpFamilyMeans (hTρ a)).measurableSet
   convert hg.comp ((measurable_pi_apply a).comp (measurable_statMean' (𝓞 := 𝓞) hT n)) using 2 with h
   by_cases ha : statMean' T n h a ∈ (ρ a).vecExpFamilyMeans (T a)
-  · simp [expFamilyEstimate_of_mem ha, ha]
-  · simp [expFamilyEstimate_of_notMem ha, ha]
+  · simp [ha]
+  · simp [ha]
 
 end Learning
