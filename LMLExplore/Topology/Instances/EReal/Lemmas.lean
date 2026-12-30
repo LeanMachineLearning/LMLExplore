@@ -74,7 +74,7 @@ theorem tendsto_add_coe_div_natCast {ι : Type*} {l : Filter ι} {u : ι → ERe
     {L : EReal} (hn : Tendsto n l atTop) (h : Tendsto (fun i ↦ u i / n i) l (𝓝 L)) (c : ℝ) :
     Tendsto (fun i ↦ (u i + c) / n i) l (𝓝 L) := by
   have h0 : Tendsto (fun i ↦ (c : EReal) / n i) l (𝓝 0) :=
-    EReal.tendsto_coe.2 (tendsto_const_nhds.div_atTop (tendsto_natCast_atTop_atTop.comp hn))
+    (EReal.tendsto_const_div_atTop_nhds_zero_nat (coe_ne_bot c) (coe_ne_top c)).comp hn
   have h1 := EReal.Tendsto.add h h0 (.inr zero_ne_bot) (.inr zero_ne_top)
   rw [add_zero] at h1
   exact h1.congr fun i ↦ (add_div_of_nonneg_right (Nat.cast_nonneg' _)).symm

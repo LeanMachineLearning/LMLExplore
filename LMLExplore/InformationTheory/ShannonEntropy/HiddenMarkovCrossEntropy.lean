@@ -9,6 +9,7 @@ public import LMLExplore.Dynamics.Ergodic.LyapunovExponent
 public import LMLExplore.InformationTheory.ShannonEntropy.Basic
 public import LMLExplore.Probability.MarkovChain.HiddenMarkov
 import LMLExplore.Data.EReal.Basic
+import LMLExplore.InformationTheory.ShannonEntropy.Rate
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Topology.Compactness.Compact
 import LMLExplore.Topology.Instances.EReal.Lemmas
@@ -18,12 +19,13 @@ import Statlib.ForMathlib.EReal
 # The exponent of the likelihood of a hidden Markov model along a stationary sequence
 
 Let `Q` be a stationary ergodic law of sequences of letters of a finite alphabet, and consider a
-hidden Markov model with finitely many hidden states, transition matrix `t` and emission matrix `b`.
-Whether or not `Q` is the law of such a model, the likelihood `P(ω 0, …, ω (n - 1))` of the model
-decreases exponentially along `Q`-almost every sequence `ω`: `-(1/n) log P(ω 0, …, ω (n - 1))`
-converges to a constant in `[0, ∞]`, the **cross-entropy rate** of the model under `Q`. It is also
-the limit of the cross-entropy per letter of the first `n` letters. It does not depend on the
-initial law of the hidden chain, if this law charges every hidden state.
+hidden Markov model with finitely many hidden states, transition matrix `t`, emission matrix `b`,
+and an initial law of the hidden chain that charges every hidden state. Whether or not `Q` is the
+law of such a model, the likelihood `P(ω 0, …, ω (n - 1))` of the model decreases exponentially
+along `Q`-almost every sequence `ω`: `-(1/n) log P(ω 0, …, ω (n - 1))` converges to a constant in
+`[0, ∞]`, the **cross-entropy rate** of the model under `Q`. It is also the limit of the
+cross-entropy per letter of the first `n` letters. It does not depend on the initial law, among
+those that charge every hidden state.
 
 The likelihood is a sum of entries of a product of nonnegative matrices, one for each letter, and
 the cross-entropy rate is the opposite of their top Lyapunov exponent
@@ -57,8 +59,8 @@ Markov kernels.
   matrices, then for all large `n` so are the `-(1/n) log P(ω 0, …, ω (n - 1))`, for all the models
   with matrices in this set and all the initial probability laws.
 * `InformationTheory.ae_forall_isCompact_eventually_neg_log_wordProb_hiddenMarkovLaw_div_lt`: the
-  same for rates less than `c`, and for all the initial probability laws that give mass at least `m`
-  to every hidden state, with a given `m > 0`.
+  same for rates less than `c`, and for all the s-finite initial measures that give mass at least
+  `m` to every hidden state, with a given `m > 0`.
 
 ## Implementation notes
 
@@ -97,9 +99,9 @@ variable {A S : Type*} [Fintype S] [DecidableEq S] [MeasurableSpace A] {Q : Meas
 with transition matrix `t` and emission matrix `b`, in `[0, ∞]`: the opposite of the top Lyapunov
 exponent under `Q` of the matrices with entries `b s a * t s s'`, or `0` if this exponent is
 positive, which does not happen for stochastic matrices `t` and `b`. For a stationary ergodic `Q`
-on a finite alphabet, it is the exponent of the decrease of the likelihood of the model along
-`Q`-almost every sequence
-(`InformationTheory.ae_forall_tendsto_neg_log_wordProb_hiddenMarkovLaw_div`). -/
+on a finite alphabet, stochastic matrices `t` and `b`, and an initial law that charges every hidden
+state, it is the exponent of the decrease of the likelihood of the model along `Q`-almost every
+sequence (`InformationTheory.ae_forall_tendsto_neg_log_wordProb_hiddenMarkovLaw_div`). -/
 noncomputable def hiddenMarkovCrossEntropyRate (Q : Measure (ℕ → A)) (t : Matrix S S ℝ≥0)
     (b : Matrix S A ℝ≥0) : ℝ≥0∞ :=
   (-topLyapunovExponent Q (hiddenMarkovMatrix t b)).toENNReal
@@ -208,10 +210,10 @@ lemma topLyapunovExponent_hiddenMarkovMatrix_nonpos [Countable A] (Q : Measure (
     refine h1.trans ((ENNReal.log_le_log h2).trans ((ENNReal.log_le_sub_one _).trans ?_))
     simp only [ENNReal.toEReal_natCast, EReal.coe_natCast]
     exact EReal.sub_le_of_le_add (le_add_of_nonneg_right zero_le_one)
-  refine ge_of_tendsto (tendsto_const_div_atTop_nhds_zero_nat (Fintype.card S : ℝ) |>
-    EReal.tendsto_coe.2) ((eventually_ne_atTop 0).mono fun n hn ↦ ?_)
+  refine ge_of_tendsto (EReal.tendsto_const_div_atTop_nhds_zero_nat
+    (C := ((Fintype.card S : ℝ) : EReal)) (EReal.coe_ne_bot _) (EReal.coe_ne_top _))
+    ((eventually_ne_atTop 0).mono fun n hn ↦ ?_)
   refine (topLyapunovExponent_le_eintegral_div Q _ hn).trans ?_
-  rw [EReal.coe_div]
   refine EReal.div_le_div_right_of_nonneg (Nat.cast_nonneg' _)
     ((eintegral_mono fun ω ↦ h n ω).trans_eq ?_)
   simp
@@ -229,17 +231,6 @@ lemma coe_hiddenMarkovCrossEntropyRate [Countable A] (Q : Measure (ℕ → A)) [
 /-! ### The convergence of the cross-entropies -/
 
 variable [Finite A] [IsProbabilityMeasure Q]
-
-/-- The cross-entropy of the law of the first `n` letters under `Q` with respect to their law under
-a probability measure `P` is the opposite of the mean under `Q` of the logarithms of the
-probabilities of the words under `P`. -/
-private lemma coe_crossEntropy_map_initSeg (Q P : Measure (ℕ → A)) [IsProbabilityMeasure P]
-    (n : ℕ) :
-    (crossEntropy (Q.map (initSeg n)) (P.map (initSeg n)) : EReal) =
-      -∫ᵉ ω, ENNReal.log (wordProb P n ω) ∂Q := by
-  rw [eintegral_eq_neg_lintegral_of_nonpos fun ω ↦ by simpa using wordProb_le_one P n ω, neg_neg,
-    crossEntropy_def, lintegral_map .of_discrete (measurable_initSeg n)]
-  simp only [wordProb_eq_map, ENNReal.log_inv]
 
 /-- **The cross-entropy per letter of a hidden Markov model converges.** Let `Q` be a probability
 measure on the sequences of letters of a finite alphabet, preserved by the shift, and consider a
@@ -343,8 +334,8 @@ for which the shift is ergodic, and consider the hidden Markov models with a giv
 states, both spaces with measurable singletons. For `Q`-almost every sequence `ω`, for every compact
 set `K` of pairs of matrices, every `c` such that all the cross-entropy rates on `K` are less than
 `c` and every `m > 0`, for all large `n`, `-(1/n) log P(ω 0, …, ω (n - 1))` is less than `c` for all
-the laws `P` of the observations with transition and emission matrices in `K` and an initial
-probability law that gives mass at least `m` to every hidden state. How large `n` has to be depends
+the laws `P` of the observations with transition and emission matrices in `K` and an s-finite
+initial measure that gives mass at least `m` to every hidden state. How large `n` has to be depends
 on `ω`, `K`, `c` and `m` only. -/
 theorem ae_forall_isCompact_eventually_neg_log_wordProb_hiddenMarkovLaw_div_lt
     (hQ : Ergodic (shift A) Q) :
@@ -352,7 +343,7 @@ theorem ae_forall_isCompact_eventually_neg_log_wordProb_hiddenMarkovLaw_div_lt
       (∀ p ∈ K, hiddenMarkovCrossEntropyRate Q p.1 p.2 < c) → ∀ m : ℝ≥0∞, m ≠ 0 →
         ∀ᶠ n : ℕ in atTop, ∀ (T : Kernel S S) [IsMarkovKernel T] (B : Kernel S A)
           [IsMarkovKernel B], (T.toMatrix, B.toMatrix) ∈ K →
-            ∀ (μ : Measure S) [IsProbabilityMeasure μ], (∀ s, m ≤ μ {s}) →
+            ∀ (μ : Measure S) [SFinite μ], (∀ s, m ≤ μ {s}) →
               -ENNReal.log (wordProb (hiddenMarkovLaw μ T B) n ω) / (n : EReal) < c := by
   filter_upwards [ae_forall_tendsto_logSumPrefixProd_hiddenMarkovMatrix_div (S := S) hQ]
     with ω hω K hK c hc m hm
