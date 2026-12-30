@@ -98,20 +98,14 @@ theorem lintegral_mul_tableProd_le_one_of_mem_designSaturation (ρ : Measure �
   set F : ((Σ a, Fin (n a)) → 𝓧) → ℝ≥0∞ := fun y ↦
     ∫⁻ u, Z (u, arrayOfTable n x₀ y) ∂Measure.infinitePi fun _ : ℕ ↦ ρ
   calc ∫⁻ ω, Z ω * tableProd g n ω.2 ∂arrayLaw ρ μ
-  _ = ∫⁻ y, (∏ p, g p.1 (y p)) * F y ∂designLaw μ n := by
+  _ = ∫⁻ y, F y * ∏ p, g p.1 (y p) ∂designLaw μ n := by
     simp only [tableProd_eq_prod_tableOfArray]
-    rw [lintegral_arrayLaw_eq_lintegral_designLaw ρ μ x₀ (by fun_prop) fun ω ω' h1 h2 ↦ ?_]
-    · refine lintegral_congr fun y ↦ ?_
-      simp only [tableOfArray_arrayOfTable]
-      exact (lintegral_mul_const _ (hZ.comp (by fun_prop))).trans (mul_comm _ _)
-    · have h : tableOfArray n ω.2 = tableOfArray n ω'.2 := by
-        ext p
-        simp only [tableOfArray_apply, h2 p.1 _ p.2.isLt]
-      rw [hZn ω ω' h1 h2, h]
+    exact lintegral_mul_comp_tableOfArray_arrayLaw ρ μ x₀ hZ hZn (w := fun y ↦ ∏ p, g p.1 (y p))
+      (by fun_prop)
   _ = ∫⁻ y, F y ∂designLaw (fun a ↦ (μ a).withDensity (g a)) n := by
     rw [designLaw_withDensity μ hg,
       lintegral_withDensity_eq_lintegral_mul _ (by fun_prop) hF.measurable]
-    simp only [Pi.mul_apply]
+    simp only [Pi.mul_apply, mul_comm]
   _ ≤ 1 := mem_effectiveSet_iff.1
     (designLaw_mem_effectiveSet_of_mem_designSaturation hΛne hS n) F hF
 
