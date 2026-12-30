@@ -346,18 +346,15 @@ theorem prod_blocks [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁, SigmaFinit
     · simpa using Finset.prod_le_pow_card Finset.univ _ _ fun l _ ↦
         (hbd h ((MeasurableEquiv.piFinProdFin 𝓧 M m).symm x l)).2
   rate_le h := by
-    have hlog := (hE.measurable_bet h).ennreal_log
     have hbot : ∫ᵉ x, ENNReal.log (E h x) ∂(Measure.pi fun _ : Fin m ↦ Q) ≠ ⊥ :=
       ne_bot_of_le_ne_bot (EReal.coe_ne_bot _) (hE.rate_le h)
     have h_prod : Measurable fun y : Fin M → Fin m → 𝓧 ↦ ENNReal.log (∏ l, E h (y l)) :=
       (Finset.measurable_fun_prod _ fun l _ ↦
         (hE.measurable_bet h).comp (measurable_pi_apply l)).ennreal_log
     rw [(measurePreserving_piFinProdFin Q M m).symm.hasLaw.eintegral_comp h_prod.aemeasurable]
-    simp_rw [ENNReal.log_prod]
-    rw [eintegral_pi_finsetSum _ (fun _ ↦ hlog.aemeasurable) fun _ ↦ hbot]
-    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, EReal.nsmul_eq_mul]
-    rw [show (((M * m : ℕ) * r : ℝ) : EReal) = (M : EReal) * ((m * r : ℝ) : EReal) by
-      rw [Nat.cast_mul, mul_assoc, EReal.coe_mul, EReal.coe_natCast]]
+    rw [eintegral_pi_const_log_prod _ _ (hE.measurable_bet h).aemeasurable hbot, Fintype.card_fin,
+      show (((M * m : ℕ) * r : ℝ) : EReal) = (M : EReal) * ((m * r : ℝ) : EReal) by
+        rw [Nat.cast_mul, mul_assoc, EReal.coe_mul, EReal.coe_natCast]]
     gcongr
     exact hE.rate_le h
   confidence_le P hP := by
