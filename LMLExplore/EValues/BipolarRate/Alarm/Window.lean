@@ -51,8 +51,6 @@ of a detector with a large average run length, at a time from which false alarms
   window, with the probability of an alarm under `Q` and with the mean of its time.
 * `ProbabilityTheory.mul_one_sub_div_sub_log_two_le_mul_bipolarRate_of_appendSeq`: the same bound
   for the delay of an alarm after a given past.
-* `MeasureTheory.IsStoppingTime.one_le_of_ofReal_exp_mul_measure_le_one`: an alarm of small
-  probability in a window is at least `1`.
 * `ProbabilityTheory.isEVar_renewalBet_windowBet`,
   `ProbabilityTheory.add_one_mul_sub_le_eintegral_log_renewalBet_windowBet`: the validity and the
   growth of the bet made of successive rounds.
@@ -256,20 +254,6 @@ theorem isEVar_renewalBet_windowBet (hT : IsStoppingTime Filtration.piLT T)
     (fun ω ↦ ENat.one_le_toNat_min (hT1 ω) hn) (inv_two_le_windowBet T n t)
     (isEVar_windowBet (measure_univ_le_one_of_mem_iidNull S₁) hT.measurable'
       (forall_mem_iidNull.2 hP)) N
-
-/-- **An alarm that is rare in a window is at least `1`.** Let `T` be a stopping time of a
-filtration that knows nothing at time `0`, such as `Filtration.piLT`. If `e^t μ(T ≤ n) ≤ 1` for a
-number `t > 0` and a probability measure `μ`, then `T` is at least `1` everywhere. -/
-lemma _root_.MeasureTheory.IsStoppingTime.one_le_of_ofReal_exp_mul_measure_le_one
-    {ℱ : Filtration ℕ mΩ} (h₀ : ℱ 0 = ⊥) {T : Ω → WithTop ℕ} (hT : IsStoppingTime ℱ T) (ht : 0 < t)
-    {μ : Measure Ω} [IsProbabilityMeasure μ]
-    (h : ENNReal.ofReal (Real.exp t) * μ {ω | T ω ≤ n} ≤ 1) (ω : Ω) : 1 ≤ T ω := by
-  have h0 : {ω | T ω ≤ (0 : ℕ)} ⊆ {ω | T ω ≤ n} := fun ω hω ↦
-    (Set.mem_ofPred_eq.mp hω).trans (Nat.cast_le.2 n.zero_le)
-  refine hT.one_le_of_measure_le_zero_lt h₀ (μ := μ) ?_ ω
-  rw [measure_univ]
-  refine (measure_mono h0).trans_lt (lt_of_not_ge fun h1 ↦ ?_)
-  exact ((le_mul_of_one_le_right' h1).trans h).not_gt (by simpa using ht)
 
 /-- If `r D ≤ t (1 - D / (n + 1)) - log 2` for real numbers `D ≥ 1` and `r, t ≥ 0`, then `n ≥ 1`:
 the window of the bets below is not empty. -/

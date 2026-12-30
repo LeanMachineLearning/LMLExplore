@@ -271,7 +271,8 @@ private lemma eintegral_log_renewalBet (hσm : Measurable σ) (hVm : Measurable 
   have hS : Measurable fun ω ↦ ∑ j ∈ Finset.range (restartCount σ n ω),
       (ENNReal.log (V ((shift 𝓧)^[restartTime σ j ω] ω) / δ)).toENNReal :=
     measurable_sum_range_apply
-      (fun j ↦ measurable_comp_shift_iterate (fun _ ↦ hl) (measurable_restartTime hσm j)) hK
+      (fun j ↦ measurable_comp_shift_iterate (fun _ ↦ hl) (measurable_restartTime hσm j)
+        measurable_id) hK
   set m := 1 + ∫⁻ ω, (restartCount σ n ω : ℝ≥0∞) ∂μ
   have hint : ∫ᵉ ω, ENNReal.log δ * ((1 + restartCount σ n ω : ℝ≥0∞) : EReal) ∂μ =
       ENNReal.log δ * (m : EReal) := by
@@ -317,7 +318,7 @@ private lemma eintegral_log_renewalBet_add_eq (hσ : DependsOnBefore σ σ)
     have hR : Measurable fun ω ↦ l ((shift 𝓧)^[restartTime σ (restartCount σ n ω) ω] ω) :=
       measurable_comp_shift_iterate (fun _ ↦ hl)
         (measurable_apply_of_countable (measurable_restartTime hσm)
-          (measurable_restartCount hσm n))
+          (measurable_restartCount hσm n)) measurable_id
     rwa [lintegral_add_right _ hR] at h
   calc ∫ᵉ ω, ENNReal.log (renewalBet σ V δ n ω) ∂μ + (R : EReal)
   _ = ((S + R : ℝ≥0∞) : EReal) + ENNReal.log δ * m := by

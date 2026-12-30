@@ -29,6 +29,10 @@ an exponential tail `ℙ(T > k + m) ≤ q ℙ(T > k)`, `q < 1`, uniformly over `
 
 ## Implementation notes
 
+The law `π` of the auxiliary variables is any finite measure: both sides of the inequalities are
+multiplied by the same factor when `π` is. The docstrings call the measure of an event its
+probability, as for a probability measure `π`.
+
 The statements and the proofs are adapted from
 `EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/ExponentialTail.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the constants are not explicit.
@@ -56,11 +60,11 @@ variable {𝓢 𝓧 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓧 : MeasurableS
 
 /-- **An alarm with a small delay is raised soon after a change, with a large probability.** Let `T`
 be a stopping time of `𝓖.prod Filtration.piLT`, for auxiliary variables of law `π` and a filtration
-`𝓖` of these variables. Let `P`, `Q` and `π` be probability measures, and suppose that the delay of
-Pollak of `T` for a change from `P` to `Q` is at most `D`. With a change after `k` observations, the
-probability of `k < T ≤ k + m` is at least `1 - D / (m + 1)`, truncated at `0`, times the
-probability of `T > k`, which is the same with and without a change. -/
-theorem one_sub_div_mul_le_prod_changeLaw [IsProbabilityMeasure π] [IsProbabilityMeasure P]
+`𝓖` of these variables. Let `P` and `Q` be probability measures and `π` a finite measure, and
+suppose that the delay of Pollak of `T` for a change from `P` to `Q` is at most `D`. With a change
+after `k` observations, the probability of `k < T ≤ k + m` is at least `1 - D / (m + 1)`, truncated
+at `0`, times the probability of `T > k`, which is the same with and without a change. -/
+theorem one_sub_div_mul_le_prod_changeLaw [IsFiniteMeasure π] [IsProbabilityMeasure P]
     [IsProbabilityMeasure Q] (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) {D : ℝ≥0∞}
     (hD : seededPollakDelay T π {P} Q ≤ D) (k m : ℕ) :
     (1 - D / (m + 1)) *
@@ -87,12 +91,12 @@ theorem one_sub_div_mul_le_prod_changeLaw [IsProbabilityMeasure π] [IsProbabili
 
 /-- **The exponential tail of an alarm with a finite delay, for one law.** Let `T` be a stopping
 time of `𝓖.prod Filtration.piLT`, for auxiliary variables of law `π` and a filtration `𝓖` of these
-variables. Let `P`, `Q` and `π` be probability measures, and suppose that the delay of Pollak of `T`
-for a change from `P` to `Q` is at most `D` and that the measurable sets of `P`-measure at most `θ`
-have `Q`-measure at most `η`. Then for all `k` and `m`, without a change,
+variables. Let `P` and `Q` be probability measures and `π` a finite measure, and suppose that the
+delay of Pollak of `T` for a change from `P` to `Q` is at most `D` and that the measurable sets of
+`P`-measure at most `θ` have `Q`-measure at most `η`. Then for all `k` and `m`, without a change,
 `ℙ(T > k + m) ≤ (1 - θ ^ m (1 - (D / (m + 1) + m η))) ℙ(T > k)`. The differences are truncated at
 `0`, so the bound is useful if `D / (m + 1) + m η < 1` and `θ > 0`. -/
-theorem measure_natCast_add_lt_le_mul [IsProbabilityMeasure π] [IsProbabilityMeasure P]
+theorem measure_natCast_add_lt_le_mul [IsFiniteMeasure π] [IsProbabilityMeasure P]
     [IsProbabilityMeasure Q] (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) {D θ η : ℝ≥0∞}
     (hD : seededPollakDelay T π {P} Q ≤ D) (h : ∀ s, MeasurableSet s → P s ≤ θ → Q s ≤ η)
     (k m : ℕ) :
@@ -134,12 +138,12 @@ theorem measure_natCast_add_lt_le_mul [IsProbabilityMeasure π] [IsProbabilityMe
 /-- **The exponential tail of an alarm with a finite delay** [EVR26, Note 61, Step 1 of the proof of
 Theorem 5]. Let `T` be a stopping time of `𝓖.prod Filtration.piLT`, for auxiliary variables of law
 `π` and a filtration `𝓖` of these variables, with a finite delay of Pollak for changes from the laws
-`P ∈ S₁` to the law `Q`. Here `π`, `Q` and the laws of `S₁` are probability measures, and `Q` is
-absolutely continuous with respect to the laws of `S₁`, uniformly over them (hypothesis `hQ`): for
-every `ε > 0` there is a `δ > 0` such that for every `P ∈ S₁`, the measurable sets of `P`-measure at
-most `δ` have `Q`-measure at most `ε`. Then there are `m ≥ 1` and `q < 1` such that without a
-change, `ℙ(T > k + m) ≤ q ℙ(T > k)` for every `P ∈ S₁` and every `k`. -/
-theorem exists_measure_natCast_add_lt_le_mul [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
+`P ∈ S₁` to the law `Q`. Here `π` is a finite measure, `Q` and the laws of `S₁` are probability
+measures, and `Q` is absolutely continuous with respect to the laws of `S₁`, uniformly over them
+(hypothesis `hQ`): for every `ε > 0` there is a `δ > 0` such that for every `P ∈ S₁`, the measurable
+sets of `P`-measure at most `δ` have `Q`-measure at most `ε`. Then there are `m ≥ 1` and `q < 1`
+such that without a change, `ℙ(T > k + m) ≤ q ℙ(T > k)` for every `P ∈ S₁` and every `k`. -/
+theorem exists_measure_natCast_add_lt_le_mul [IsFiniteMeasure π] [IsProbabilityMeasure Q]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hQ : ∀ ε > 0, ∃ δ > 0, ∀ P ∈ S₁, ∀ s, MeasurableSet s → P s ≤ δ → Q s ≤ ε)
     (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) (hD : seededPollakDelay T π S₁ Q ≠ ∞) :

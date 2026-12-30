@@ -56,8 +56,8 @@ observations.
 
 For a detector, there is no condition that the alarm is not raised before the guess. For `t > 0` it
 follows from the bound on the probability of a false alarm
-(`MeasureTheory.IsStoppingTime.one_le_of_ofReal_exp_mul_measure_le_one`), and for `t = 0` the bound
-on `guessRate Q S₁` holds since it is nonnegative.
+(`MeasureTheory.IsStoppingTime.one_le_of_mul_measure_le_one`), and for `t = 0` the bound on
+`guessRate Q S₁` holds since it is nonnegative.
 
 A guess that satisfies the conditions for no law of `S₁` can choose any alarm, with an infinite mean
 under `Q` for instance. All the bets of a guessing scheme must have a large expected logarithm under
@@ -177,7 +177,7 @@ theorem exists_isGuessingScheme_of_isStoppingTime [IsProbabilityMeasure Q]
   have h1 {P : Measure 𝓧} (hPS : P ∈ S₁) {h : 𝓢 × (Fin k → 𝓧)} (hh : ENNReal.ofReal (Real.exp t) *
       Measure.infinitePi (fun _ : ℕ ↦ P) {y | τ h y ≤ n} ≤ 1) : ∀ y, 1 ≤ τ h y :=
     have := hS₁ P hPS
-    (hτ h).one_le_of_ofReal_exp_mul_measure_le_one Filtration.piLT_zero ht0 hh
+    (hτ h).one_le_of_mul_measure_le_one Filtration.piLT_zero (by simpa using ht0) hh
   obtain ⟨h₀, hh₀D, hh₀⟩ := nonempty_of_measure_ne_zero
     ((pos_iff_ne_zero.2 hc).trans_le (hP P₀ hP₀)).ne'
   have hD1 : 1 ≤ D := ENNReal.one_le_ofReal.1
