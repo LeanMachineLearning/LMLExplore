@@ -11,6 +11,7 @@ public import Mathlib.Data.Nat.Log
 public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
+import LMLExplore.Data.Nat.Log
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Algebra.Group.Fin.Basic
 
@@ -175,10 +176,8 @@ theorem prod_range_eq_mul_prod_Ico_pow {M : Type*} [CommMonoid M] (f : ℕ → M
     | zero => simp [min_eq_right (Nat.one_le_iff_ne_zero.2 ht)]
     | succ k ih =>
       have hkt : b ^ k < t := Nat.pow_lt_of_lt_clog hk
-      have hle : b ^ k ≤ min t (b ^ (k + 1)) :=
-        le_min hkt.le (Nat.pow_le_pow_right hb.le k.le_succ)
       rw [prod_range_succ, ← mul_assoc, ← ih (by lia), min_eq_right hkt.le,
-        prod_range_mul_prod_Ico _ hle]
+        prod_range_mul_prod_Ico _ (Nat.pow_le_min_pow_succ_of_lt_clog hk)]
   rw [← key _ le_rfl, min_eq_left (Nat.le_pow_clog hb t)]
 
 /-- Gauss' summation formula for the reflected indices `n - i`:

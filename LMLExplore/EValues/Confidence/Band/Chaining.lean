@@ -107,8 +107,8 @@ lemma chainBandWidth_congr (hxy : ∀ i < t, ∀ k < t, x i ≤ x k ↔ y i ≤ 
     chainBandWidth δ x t v = chainBandWidth δ y t w := by
   rw [chainBandWidth_def, chainBandWidth_def, dyadicChainBound_congr hxy hv]
 
-/-- **Invariance** [EVR26, Note 66, Theorem 1]: the half-width is the same for the images of the
-observations and of the point under a strictly increasing map. -/
+/-- **Invariance**, a part of [EVR26, Note 66, Theorem 1]: the half-width is the same for the images
+of the observations and of the point under a strictly increasing map. -/
 theorem chainBandWidth_comp_strictMono {φ : α → β} (hφ : StrictMono φ) (δ : ℕ → ℝ) (x : ℕ → α)
     (t : ℕ) (v : α) : chainBandWidth δ (φ ∘ x) t (φ v) = chainBandWidth δ x t v :=
   chainBandWidth_congr (fun _ _ _ _ ↦ hφ.le_iff_le) (fun _ _ ↦ hφ.le_iff_le) δ
@@ -172,10 +172,11 @@ theorem isConfBand_singleton_chainBandWidth (t : ℕ) (hδ : ∀ m < Nat.clog 2 
   rw [mem_singleton_iff.1 ht'] at hlt
   exact ⟨v, dyadicChainBound_lt_of_chainBandWidth_lt hlt⟩
 
-/-- **A valid time-uniform band** [EVR26, Note 66, Theorem 1]. For `a > 0`, the band around the
-empirical distribution function whose half-width is `chainBandWidth δ`, with the error probabilities
-`δ m = a / ((m + 1) (m + 2))` of the epochs, is valid at the level `a` for all the times and all the
-points, for every filtration and every adapted sequence. -/
+/-- **A valid time-uniform band**, the validity part of [EVR26, Note 66, Theorem 1]. For `a > 0`,
+the band around the empirical distribution function whose half-width is `chainBandWidth δ`, with the
+error probabilities `δ m = a / ((m + 1) (m + 2))` of the epochs, is valid at the level `a` for all
+the times and all the points, for every filtration and every adapted sequence. The rate of the
+half-width, which is the other part of the theorem, is not proved here. -/
 theorem isConfBand_chainBandWidth_div_mul (ha : 0 < a) :
     IsConfBand.{u} univ univ
       (fun x t v ↦ empiricalCDF x t v - chainBandWidth (fun m ↦ a / ((m + 1) * (m + 2))) x t v)
@@ -188,11 +189,12 @@ theorem isConfBand_chainBandWidth_div_mul (ha : 0 < a) :
   exact ENNReal.ofReal_le_ofReal (mul_le_of_le_one_right ha.le
     (LMLExplore.sum_range_inv_add_one_mul_add_two_le_one M))
 
-/-- **A valid band at one time** [EVR26, Note 66, Theorem 2]. For `a > 0` and a given time `t`, let
-`M = Nat.clog 2 t`. The band around the empirical distribution function whose half-width is
-`chainBandWidth δ`, with the error probabilities `δ m = a / 2 ^ (M - m)` of the epochs, is valid at
-the level `a` at the time `t`, for all the points, for every filtration and every adapted
-sequence. -/
+/-- **A valid band at one time**, the validity part of [EVR26, Note 66, Theorem 2]. For `a > 0` and
+a given time `t`, let `M = Nat.clog 2 t`. The band around the empirical distribution function whose
+half-width is `chainBandWidth δ`, with the error probabilities `δ m = a / 2 ^ (M - m)` of the
+epochs, is valid at the level `a` at the time `t`, for all the points, for every filtration and
+every adapted sequence. The bound of the half-width for i.i.d. observations, which is the other part
+of the theorem, is not proved here. -/
 theorem isConfBand_singleton_chainBandWidth_div_two_pow (ha : 0 < a) (t : ℕ) :
     IsConfBand.{u} {t} univ
       (fun x s v ↦ empiricalCDF x s v - chainBandWidth (fun m ↦ a / 2 ^ (Nat.clog 2 t - m)) x s v)

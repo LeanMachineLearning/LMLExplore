@@ -10,7 +10,9 @@ public import LMLExplore.Probability.Process.QuantileTree
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Algebra.BigOperators.Intervals
+import LMLExplore.Algebra.Order.Group.Indicator
 import LMLExplore.Analysis.SpecialFunctions.Exp
+import LMLExplore.Data.Nat.Log
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
 import LMLExplore.Probability.Martingale.ConditionalLaws
 
@@ -583,11 +585,9 @@ lemma abs_sum_indicator_sub_sum_measureReal_le_dyadicChainBound {ν : ℕ → Me
   rcases eq_or_ne t 0 with rfl | ht
   · simp [dyadicChainBound_def]
   -- each term of the difference is at most `1`
-  have hone (s : ℕ) : |(Iic v).indicator 1 (x s) - (ν s).real (Iic v)| ≤ 1 := by
-    have h0 : 0 ≤ (ν s).real (Iic v) := measureReal_nonneg
-    have h1 : (ν s).real (Iic v) ≤ 1 := measureReal_le_one
-    rcases indicator_eq_zero_or_self (Iic v) (1 : α → ℝ) (x s) with hx | hx <;>
-      rw [hx, abs_le] <;> constructor <;> simp <;> linarith
+  have hone (s : ℕ) : |(Iic v).indicator 1 (x s) - (ν s).real (Iic v)| ≤ 1 :=
+    abs_sub_le_of_nonneg_of_le (indicator_one_mem_Icc _ _).1 (indicator_one_mem_Icc _ _).2
+      measureReal_nonneg measureReal_le_one
   rw [← Finset.sum_sub_distrib, dyadicChainBound_def,
     LMLExplore.sum_range_eq_add_sum_Ico_pow _ one_lt_two ht]
   refine (abs_add_le _ _).trans (add_le_add (hone 0) ((Finset.abs_sum_le_sum_abs _ _).trans
@@ -595,8 +595,8 @@ lemma abs_sum_indicator_sub_sum_measureReal_le_dyadicChainBound {ν : ℕ → Me
   · refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
     simpa only [nsmul_one] using Finset.sum_le_card_nsmul _ _ 1 fun s _ ↦ hone s
   · rw [Finset.sum_sub_distrib]
-    exact h m (Finset.mem_range.1 hm) _ (le_min
-      (Nat.pow_lt_of_lt_clog (Finset.mem_range.1 hm)).le (Nat.pow_le_pow_right two_pos m.le_succ))
+    exact h m (Finset.mem_range.1 hm) _
+      (Nat.pow_le_min_pow_succ_of_lt_clog (Finset.mem_range.1 hm))
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {X : ℕ → Ω → α} {G : ℕ → Ω → Measure α}
   {ℱ : Filtration ℕ mΩ} {P : Measure Ω}
@@ -720,11 +720,10 @@ lemma dyadicChainBound_congr (hxy : ∀ i < t, ∀ k < t, x i ≤ x k ↔ y i �
   rw [dyadicChainBound_def, dyadicChainBound_def]
   congr 1
   refine Finset.sum_congr rfl fun m hm ↦ ?_
-  have hmt : 2 ^ m ≤ min t (2 ^ (m + 1)) := le_min
-    (Nat.pow_lt_of_lt_clog (Finset.mem_range.1 hm)).le (Nat.pow_le_pow_right two_pos m.le_succ)
   rw [epochChainBound_def, epochChainBound_def, quantileChainBound_congr
     (fun i hi k hk ↦ hxy i (hi.trans_le (min_le_left _ _)) k (hk.trans_le (min_le_left _ _)))
-    (fun i hi ↦ hv i (hi.trans_le (min_le_left _ _))) (pow_dvd_pow 2 (by lia)) hmt]
+    (fun i hi ↦ hv i (hi.trans_le (min_le_left _ _))) (pow_dvd_pow 2 (by lia))
+    (Nat.pow_le_min_pow_succ_of_lt_clog (Finset.mem_range.1 hm))]
 
 /-- **Invariance**: the bound `dyadicChainBound` is the same for the images of the sequence and of
 the point under a strictly increasing map. -/
