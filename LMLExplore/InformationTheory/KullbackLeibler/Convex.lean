@@ -122,19 +122,17 @@ theorem klIntegral_finsetSum_smul_le {Ω ι : Type*} {mΩ : MeasurableSpace Ω} 
   have (i : ι) := (μ i).smul_finite (ENNReal.coe_ne_top (r := c i))
   have (i : ι) := (ν i).smul_finite (ENNReal.coe_ne_top (r := c i))
   -- `klIntegral` is `klDiv` plus the difference of the masses, which is linear
-  have h_eq (μ ν : Measure Ω) [IsFiniteMeasure μ] [IsFiniteMeasure ν] :
-      klIntegral μ ν = klDiv μ ν + ((μ.real .univ - ν.real .univ : ℝ) : EReal) := by
-    rw [klIntegral_eq_klDiv_add_sub, EReal.coe_sub, sub_eq_add_neg, sub_eq_add_neg, add_assoc]
   have h_mass (ρ : ι → Measure Ω) [∀ i, IsFiniteMeasure (ρ i)] :
       (∑ i ∈ s, (c i : ℝ≥0∞) • ρ i).real .univ = ∑ i ∈ s, c i * (ρ i).real .univ := by
     simp [measureReal_def, ENNReal.toReal_sum, ENNReal.mul_ne_top]
   have h_term (i : ι) : ((c i : ℝ≥0∞) : EReal) * klIntegral (μ i) (ν i) =
       ((c i * klDiv (μ i) (ν i) : ℝ≥0∞) : EReal) +
         ((c i * (μ i).real .univ - c i * (ν i).real .univ : ℝ) : EReal) := by
-    rw [h_eq, EReal.left_distrib_of_nonneg_of_ne_top (EReal.coe_ennreal_nonneg _) (by simp),
+    rw [klIntegral_eq_klDiv_add_coe_sub,
+      EReal.left_distrib_of_nonneg_of_ne_top (EReal.coe_ennreal_nonneg _) (by simp),
       ← mul_sub, EReal.coe_mul, EReal.coe_ennreal_mul, EReal.coe_nnreal_eq_coe_real]
   simp only [h_term, Finset.sum_add_distrib, ← EReal.coe_finsetSum, ← EReal.coe_ennreal_finsetSum]
-  rw [h_eq, h_mass, h_mass, Finset.sum_sub_distrib]
+  rw [klIntegral_eq_klDiv_add_coe_sub, h_mass, h_mass, Finset.sum_sub_distrib]
   gcongr
   exact klDiv_finsetSum_smul_le s c
 

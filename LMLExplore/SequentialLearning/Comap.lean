@@ -7,6 +7,7 @@ module
 
 public import LeanMachineLearning.SequentialLearning.Comap
 public import LeanMachineLearning.SequentialLearning.FiniteActions
+public import LeanMachineLearning.SequentialLearning.SumRewards
 import LMLExplore.Probability.HasCondDistrib
 
 /-!
@@ -41,6 +42,8 @@ change when the action is known.
   transformed by `f` is the history of `O`, `A`, `f(Y)`.
 * `Learning.pullCount'_map`: maps of the observations and of the feedbacks of a history do not
   change the number of pulls of an action.
+* `Learning.sumRewards'_mapFeedback`: the sum of the feedbacks of an action, for the feedbacks
+  transformed by `f`, is the sum of `f` over the rounds of the history at which it is played.
 * `Learning.IsAlgEnvSeq.hasCondDistrib_action_comapDelayObs`: in a run of `alg.comapDelayObs`, the
   conditional law of the action given the past seen by `alg` is the policy of `alg`.
 * `Learning.IsAlgEnvSeq.hasCondDistrib_obs_comapDelayObs`: in a run of `alg.comapDelayObs` in
@@ -126,6 +129,14 @@ lemma pullCount'_map [DecidableEq 𝓐] {𝓞' 𝓨' : Type*} (fo : 𝓞 → �
     (a : 𝓐) : pullCount' n (Hist.map fo id fy h) a = pullCount' n h a := by
   rw [pullCount'_eq_sum, pullCount'_eq_sum]
   exact Finset.sum_congr rfl fun s _ ↦ if_congr (by simp) rfl rfl
+
+/-- For the feedbacks transformed by `f`, the sum of the feedbacks of the action `a` is the sum of
+the values of `f` at the feedbacks of the rounds of the history at which `a` is played. -/
+lemma sumRewards'_mapFeedback [DecidableEq 𝓐] {𝓨' : Type*} [AddCommMonoid 𝓨'] (f : 𝓨 → 𝓨')
+    (h : Hist 𝓞 𝓐 𝓨 n) (a : 𝓐) :
+    sumRewards' n (h.mapFeedback f) a = ∑ t with (h t).action = a, f (h t).feedback := by
+  rw [sumRewards', Finset.sum_filter]
+  exact Finset.sum_congr rfl fun s _ ↦ if_congr (by simp) (by simp) rfl
 
 /-! ### Algorithms -/
 

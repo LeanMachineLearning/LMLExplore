@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.KLInf.Basic
+public import LMLExplore.EValues.Null.PointwiseClosure
 public import LMLExplore.InformationTheory.MaxLikelihood
 public import LMLExplore.InformationTheory.MethodOfTypes
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
@@ -13,6 +14,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import LMLExplore.Analysis.SpecialFunctions.Log.NegMulLog
 import LMLExplore.Data.EReal.Operations
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Countable
 import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import LMLExplore.Topology.Instances.EReal.Lemmas
 
@@ -34,6 +36,9 @@ and `U n = (1 - 1/n) δ₀ + (1/n) δ₁`, the value is `∞` for every `n ≥ 1
 continuous along measures that eventually do not charge the letters that the limit does not charge,
 such as the empirical measures of an i.i.d. sample almost surely.
 
+If the members of `T` have mass at most `c < ∞`, the closure of `T` for the convergence of the
+masses of the letters is at the same smallest relative entropy as `T`.
+
 ## Main statements
 
 * `ProbabilityTheory.klInf_eq_sub_log_maxRpowLikelihood`: the smallest relative entropy to a set of
@@ -47,13 +52,16 @@ such as the empirical measures of an i.i.d. sample almost surely.
   at most one.
 * `ProbabilityTheory.eventually_lt_klInf_of_tendsto_measure_singleton`: on a finite type, the
   smallest relative entropy to a set of measures of mass at most one is lower semicontinuous.
+* `ProbabilityTheory.klInf_pointwiseClosure_of_finite`: on a finite type, for a finite measure `U`
+  and a set `T` of measures of mass at most `c < ∞`, `klInf U (pointwiseClosure T) = klInf U T`.
 
 ## Implementation notes
 
 This file is adapted from
-`EValuesResearch/ForLMLExplore/InformationTheory/MaxLikelihood.lean` and
-`EValuesResearch/Results/ExplicitEProcesses/Basic.lean` in `RemyDegenne/evalues_research` at commit
-`6db2ef6`.
+`EValuesResearch/ForLMLExplore/InformationTheory/MaxLikelihood.lean`,
+`EValuesResearch/Results/ExplicitEProcesses/Basic.lean` and
+`EValuesResearch/Results/SecondOrderRate/AlphabetLetters.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
 -/
 
 public section
@@ -176,5 +184,18 @@ theorem eventually_lt_klInf_of_tendsto_measure_singleton [Finite ι] (hT : ∀ P
   by_cases ha : U.real {a} = 0
   · simp [hw, ha]
   · simp [hw, ha]
+
+/-- **On a finite alphabet, the closure of a set of laws is at the same relative entropy.** On a
+finite type with measurable singletons, let `U` be a finite measure and `T` a set of measures of
+mass at most `c < ∞`. Then `klInf U (pointwiseClosure T) = klInf U T`. On an infinite type,
+`klInf U (pointwiseClosure T)` may be smaller. -/
+theorem klInf_pointwiseClosure_of_finite [Finite ι] {U : Measure ι} [IsFiniteMeasure U] {c : ℝ≥0∞}
+    (hc : c ≠ ∞) (hT : ∀ P ∈ T, P univ ≤ c) : klInf U (pointwiseClosure T) = klInf U T := by
+  refine le_antisymm (klInf_anti subset_pointwiseClosure) (le_klInf_iff.2 fun R hR ↦ ?_)
+  have := isFiniteMeasure_of_mem_pointwiseClosure hT hc hR
+  obtain ⟨P, hP, hlim⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
+  exact ge_of_tendsto' (tendsto_klIntegral_of_tendsto_measure_singleton
+    (fun _ ↦ tendsto_const_nhds) hlim fun _ hx _ ↦ .of_forall fun _ ↦ hx)
+    fun k ↦ klInf_le_klIntegral (hP k)
 
 end ProbabilityTheory

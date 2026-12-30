@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.Task.Continuity
+import LeanMachineLearning.ForMathlib.MeasureTheory.Order.MeasurableArg
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
 import LMLExplore.MeasureTheory.MeasurableSpace.Selection
 import Mathlib.MeasureTheory.Function.FactorsThrough
@@ -34,6 +35,12 @@ semicontinuity holds when `θ ↦ KL(ν_a(θ), ν_a(θ'))` is finite and continu
   measurable map `w` from the models to the allocations with `w θ ∈ w*(θ, ¬i)` for every `θ ∈ s`.
 * `IdentTask.exists_measurable_forall_mem_optAlloc_rec`: the same for `w θ ∈ w*(θ, ¬rec θ)`, where
   `rec` is a measurable map from the models to countably many answers.
+* `IdentTask.exists_measurable_forall_answerValue_le`: for finitely many answers, at least one,
+  there is a measurable `rec` such that `D(θ, ¬rec θ)` is the largest value `D(θ, ¬j)` of an answer
+  for every `θ ∈ s`.
+* `IdentTask.exists_measurable_forall_mem_optAlloc_of_answerValue_lt`: for finitely many answers and
+  a nonempty set of arms, there is a measurable map `w` from the models to the allocations such that
+  `w θ ∈ w*(θ, ¬i)` for every `θ ∈ s` at which `i` is the only answer with the largest value.
 
 ## Implementation notes
 
@@ -48,7 +55,8 @@ Kuratowski and Ryll-Nardzewski, on the subtype `s`. Its extension to all the mod
 The statements are adapted from
 `EValuesResearch/ForLMLExplore/Identification/Task/OptAllocSelection.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the choice is only proved to be optimal
-where the optimal allocation is unique.
+where the optimal allocation is unique. The choice of the answer is adapted in the same way
+from `EValuesResearch/Results/SecondOrderIdentification/ExpFamilyPlugIn.lean`.
 
 ## References
 
@@ -120,5 +128,54 @@ theorem exists_measurable_forall_mem_optAlloc_rec [Countable ℐ] {mℐ : Measur
   have hwm : Measurable fun p : ℐ × Θ ↦ w p.1 p.2 := measurable_from_prod_countable_right hw
   exact ⟨fun θ ↦ w (rec θ) θ, hwm.comp (hrec.prodMk measurable_id), fun θ ↦ hws _ θ,
     fun θ hθ ↦ hwo _ θ hθ⟩
+
+omit [Nonempty α] in
+/-- **Measurable choice of an answer with the largest value.** For finitely many answers, at least
+one, if the cost of the alternatives `(θ, w) ↦ D(θ, w, ¬i)` is upper semicontinuous on
+`s ×ˢ simplex α` for every answer `i`, then there is a measurable map `rec` from the models to the
+answers such that `D(θ, ¬j) ≤ D(θ, ¬rec θ)` for every model `θ` of `s` and every answer `j`. -/
+theorem exists_measurable_forall_answerValue_le [Finite ℐ] [Nonempty ℐ] [MeasurableSpace ℐ]
+    {s : Set Θ} (h : ∀ i, UpperSemicontinuousOn (fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i)
+      (s ×ˢ simplex α)) :
+    ∃ rec : Θ → ℐ, Measurable rec ∧
+      ∀ θ ∈ s, ∀ j, task.answerValue θ j ≤ task.answerValue θ (rec θ) := by
+  have := Fintype.ofFinite ℐ
+  -- the answer is selected on the subtype `s`, for the largest σ-algebra on the answers
+  have hv : Measurable[_, ⊤] fun θ : s ↦ argmax (task.answerValue θ) :=
+    letI : MeasurableSpace ℐ := ⊤
+    measurable_argmax.comp (.of_eval fun i ↦
+      task.measurable_answerValue_comp (h i) measurable_subtypeVal fun θ ↦ θ.property)
+  obtain ⟨rec, hrec, hrec_eq⟩ : ∃ rec : Θ → ℐ, Measurable[_, ⊤] rec ∧
+      (fun θ : s ↦ argmax (task.answerValue θ)) = rec ∘ Subtype.val :=
+    letI : MeasurableSpace ℐ := ⊤
+    hv.exists_eq_measurable_comp
+  refine ⟨rec, hrec.mono le_rfl le_top, fun θ hθ j ↦ ?_⟩
+  have := congrFun hrec_eq ⟨θ, hθ⟩
+  simp only [Function.comp_apply] at this
+  rw [← this]
+  exact isMaxOn_argmax (task.answerValue θ) (mem_univ j)
+
+/-- **Measurable plug-in targets.** For finitely many answers and a nonempty finite set of arms, if
+the cost of the alternatives `(θ, w) ↦ D(θ, w, ¬i)` is upper semicontinuous on `s ×ˢ simplex α` for
+every answer `i`, then there is a measurable map `w` from the models to the allocations such that
+`w θ` is an optimal allocation of the answer `i` at every model `θ` of `s` at which the value
+`D(θ, ¬i)` is larger than the values of the other answers. -/
+theorem exists_measurable_forall_mem_optAlloc_of_answerValue_lt [Finite ℐ] {s : Set Θ}
+    (h : ∀ i, UpperSemicontinuousOn (fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i)
+      (s ×ˢ simplex α)) :
+    ∃ w : Θ → α → ℝ, Measurable w ∧ (∀ θ, w θ ∈ simplex α) ∧
+      ∀ θ ∈ s, ∀ i, (∀ j ≠ i, task.answerValue θ j < task.answerValue θ i) →
+        w θ ∈ task.optAlloc θ i := by
+  rcases isEmpty_or_nonempty ℐ with hℐ | hℐ
+  · obtain ⟨w, hw⟩ := simplex_nonempty α
+    exact ⟨fun _ ↦ w, measurable_const, fun _ ↦ hw, fun _ _ i ↦ hℐ.elim i⟩
+  let : MeasurableSpace ℐ := ⊤
+  obtain ⟨rec, hrec, hrec_le⟩ := task.exists_measurable_forall_answerValue_le h
+  obtain ⟨w, hw, hws, hwo⟩ := task.exists_measurable_forall_mem_optAlloc_rec hrec h
+  refine ⟨w, hw, hws, fun θ hθ i hi ↦ ?_⟩
+  obtain rfl : rec θ = i := by
+    by_contra hne
+    exact (hrec_le θ hθ i).not_gt (hi _ hne)
+  exact hwo θ hθ
 
 end LMLExplore.Identification.IdentTask

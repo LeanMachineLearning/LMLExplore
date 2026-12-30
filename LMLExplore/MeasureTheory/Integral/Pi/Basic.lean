@@ -6,10 +6,12 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.InnerProductSpace.Defs
+public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Algebra.BigOperators.Perm
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.DominatedConvergence
@@ -68,6 +70,9 @@ least the upper limit of the powers.
 * `MeasureTheory.eintegral_pi_finsetSum`: under a product of probability measures, the extended
   integral of `∑ i, g i (x i)` is the sum of those of `g i` under the factors, when none of them is
   `⊥`.
+* `MeasureTheory.eintegral_pi_const_log_prod`: under the law of `card ι` independent copies of a
+  variable of law `μ`, the expected logarithm of `∏ i, f (x i)` is `card ι` times that of `f`, when
+  the latter is not `⊥`.
 * `MeasureTheory.exists_measurableSet_pi_eq_zero_and_limsup_lintegral_pow_le`: for measurable
   `φ k ≤ 1`, one measurable set of points of `ι → α` is null under the product of copies of every
   σ-finite `μ` with `∑' k, (∫⁻ φ k ∂μ) ^ card ι < ∞`, and has mass at least the upper limit of
@@ -195,6 +200,19 @@ theorem eintegral_pi_finsetSum {ι : Type*} [Fintype ι] {Ω : ι → Type*} [�
     (fun i _ ↦ (hg i).comp_quasiMeasurePreserving (hmp i).quasiMeasurePreserving)
     fun i _ ↦ (h_eval i).trans_ne (h i)]
   exact Finset.sum_congr rfl fun i _ ↦ h_eval i
+
+/-- Under a product of copies of a probability measure `μ`, the expected logarithm of the product
+`∏ i, f (x i)` is the number of coordinates times the expected logarithm of `f` under `μ`, for an
+almost everywhere measurable function `f` with values in `[0, ∞]` whose expected logarithm is not
+`⊥`. -/
+theorem eintegral_pi_const_log_prod (ι : Type*) [Fintype ι] (μ : Measure α) [IsProbabilityMeasure μ]
+    {f : α → ℝ≥0∞} (hf : AEMeasurable f μ) (h : ∫ᵉ x, ENNReal.log (f x) ∂μ ≠ ⊥) :
+    ∫ᵉ x, ENNReal.log (∏ i, f (x i)) ∂Measure.pi (fun _ : ι ↦ μ) =
+      Fintype.card ι * ∫ᵉ x, ENNReal.log (f x) ∂μ := by
+  simp_rw [ENNReal.log_prod]
+  rw [eintegral_pi_finsetSum (g := fun _ x ↦ ENNReal.log (f x)) _
+    (fun _ ↦ ENNReal.measurable_log.comp_aemeasurable hf) fun _ ↦ h]
+  simp [EReal.nsmul_eq_mul]
 
 open Filter in
 /-- **One event of several independent coordinates from functions with summable powers of the

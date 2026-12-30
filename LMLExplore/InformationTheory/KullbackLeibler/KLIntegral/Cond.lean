@@ -84,7 +84,7 @@ theorem klIntegral_compProd_eq_eintegral [IsFiniteMeasure μ]
       (μ ⊗ₘ ξ).real univ = ∫ x, (ξ x).real univ ∂μ := by
     simpa using Measure.integral_compProd (integrable_const (μ := μ ⊗ₘ ξ) (1 : ℝ))
   have hsub : Integrable (fun x ↦ (κ x).real univ - (η x).real univ) μ := hκ.sub hη
-  simp_rw [klIntegral_eq_klDiv_add_sub, hreal, add_sub_assoc, ← EReal.coe_sub]
+  simp_rw [klIntegral_eq_klDiv_add_coe_sub, hreal]
   rw [← condKL, condKL_eq_lintegral, ← integral_sub hκ hη,
     ← eintegral_eq_integral hsub, ← eintegral_coe_ennreal, eintegral_add'
       (measurable_klDiv κ η).coe_ereal_ennreal.aemeasurable hsub.aemeasurable.coe_real_ereal]

@@ -46,6 +46,8 @@ In the namespace `Asymptotics.IsRegularlyVarying`:
 * `isEquivalent_measureReal_Ioi`, `isEquivalent_measureReal_Ioc_nhdsGT_zero`,
   `isEquivalent_measureReal_Icc_neg_nhdsGT_zero`: the masses of `(x, ∞)`, of `(0, x]` and of
   `[-x, x]` for the measure of density `f`.
+* `neZero_of_restrict_Ioi_eq`: a measure that has the density `f` on a half-line `(x₀, ∞)`, for `f`
+  regularly varying at `∞`, is not `0`.
 
 In the namespace `Asymptotics`:
 
@@ -355,6 +357,22 @@ theorem isEquivalent_intervalIntegral_nhdsGT_zero (hf : IsRegularlyVarying f ρ 
     rw [indicator_of_mem hx]
 
 /-! ### Measures with a regularly varying density -/
+
+/-- A measure that has on a half-line `(x₀, ∞)` a density `f` with respect to the Lebesgue measure,
+regularly varying at `∞`, is not `0`. -/
+lemma neZero_of_restrict_Ioi_eq {μ : Measure ℝ} {x₀ : ℝ} (hf : IsRegularlyVarying f ρ atTop)
+    (hμ : μ.restrict (Ioi x₀) =
+      (volume.withDensity fun x ↦ ENNReal.ofReal (f x)).restrict (Ioi x₀)) : NeZero μ := by
+  refine ⟨fun h ↦ ?_⟩
+  obtain ⟨X, hX⟩ := eventually_atTop.1 hf.eventually_pos
+  rw [h, Measure.restrict_zero, restrict_withDensity measurableSet_Ioi] at hμ
+  replace hμ := (withDensity_eq_zero_iff hf.measurable.ennreal_ofReal.aemeasurable).1 hμ.symm
+  have h2 : volume (Ioi (max X x₀)) = 0 := by
+    refine measure_eq_zero_iff_ae_notMem.2
+      (((ae_restrict_iff' measurableSet_Ioi).1 hμ).mono fun t hf0 ht ↦ ?_)
+    rw [mem_Ioi, max_lt_iff] at ht
+    exact (ENNReal.ofReal_pos.2 (hX t ht.1.le)).ne' (hf0 ht.2)
+  simp at h2
 
 /-- **The tail of a law with a regularly varying density.** If a measure has a density `f` with
 respect to the Lebesgue measure that is regularly varying of index `ρ < -1` at `∞`, then the mass of

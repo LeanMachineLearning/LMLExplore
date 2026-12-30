@@ -5,7 +5,10 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.Algebra.Order.Monoid.Canonical.Defs
 public import Mathlib.Data.Fintype.BigOperators
+public import Mathlib.Order.Interval.Finset.Defs
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # Counting functions with a coordinatewise condition, and products over a numbering
@@ -16,6 +19,8 @@ bound for e-BH on running maxima
 (`LMLExplore.EValues.Examples.MultipleTesting.RunningMaxima.LowerBound`) counts the height vectors
 in a fiber of its information this way.
 
+There are finitely many functions from a finite type to `ℕ` whose sum is at most a given bound.
+
 For a numbering `e : α ≃ Fin n` of a finite type, a product over `α` of a function of the numbers
 is the product over `{0, …, n - 1}`. The bandits whose means are in arithmetic progression along a
 numbering of the arms, as in the lower bounds of [D23, Theorem 8] and [CL16, Theorem 1], compute
@@ -25,6 +30,8 @@ their complexities this way.
 
 * `Fintype.card_filter_forall`: the number of functions satisfying a coordinatewise condition is
   the product of the numbers of values satisfying it at each coordinate.
+* `Fintype.finite_setOf_sum_le`: the set of the functions whose sum is at most `k` is finite, for
+  values in `ℕ` or in another canonically ordered monoid with finite initial segments.
 * `Equiv.prod_numbering_eq_prod_range`, `Equiv.sum_numbering_eq_sum_range`:
   `∏_b f (e b) = ∏_{i < n} f i` and `∑_b f (e b) = ∑_{i < n} f i` for a numbering `e : α ≃ Fin n`.
 
@@ -58,6 +65,16 @@ theorem card_filter_forall (Q : ∀ i, α i → Prop)
   congr 1
   ext f
   simp [mem_piFinset]
+
+omit [DecidableEq ι] in
+/-- The functions from a finite type to `ℕ` whose sum is at most `k` are finitely many. The values
+can also be in a canonically ordered additive monoid in which the elements below each element are
+finitely many. -/
+theorem finite_setOf_sum_le {M : Type*} [AddCommMonoid M] [PartialOrder M]
+    [CanonicallyOrderedAdd M] [LocallyFiniteOrderBot M] (k : M) :
+    {f : ι → M | ∑ i, f i ≤ k}.Finite :=
+  (Set.Finite.pi' fun _ ↦ Set.finite_Iic k).subset fun _ hf i ↦
+    (Finset.single_le_sum_of_canonicallyOrdered (Finset.mem_univ i)).trans hf
 
 end Fintype
 

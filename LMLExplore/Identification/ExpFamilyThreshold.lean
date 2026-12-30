@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.PairwiseGLRT
-public import LMLExplore.SequentialLearning.ExpFamilyDeviation
+public import LMLExplore.SequentialLearning.ExpFamily.Deviation
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 
 /-!

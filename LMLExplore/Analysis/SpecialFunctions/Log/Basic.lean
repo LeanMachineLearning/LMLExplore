@@ -89,6 +89,7 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.eventually_log_le_mul_of_isBigO`: if `r n = O(n ^ p)`, then `log (r n) ≤ ε n` for all
   large `n`, for every `ε > 0`.
 * `Real.tendsto_log_one_div_nhdsGT_zero`: `log (1 / x) → ∞` as `x → 0⁺`.
+* `NNReal.tendsto_log_coe_atTop`: `log x → ∞` as `x → ∞` in `ℝ≥0`.
 * `Real.tendsto_log_natCast_add_one_div_natCast`: `log (n + 1) / n → 0` as `n → ∞`.
 * `Real.tendsto_log_natCast_mul_add_one_div_natCast`: `log (n (n + 1)) / n → 0` as `n → ∞`.
 * `Real.tendsto_log_natFloor_log_div_log`: `log ⌊log n⌋₊ / log n → 0` as `n → ∞`.
@@ -1266,3 +1267,7 @@ theorem le_add_mul_log_sub_mul_log_of_forall_le {L D m : ℝ} (hm : 1 ≤ m)
     simpa using le_of_tendsto hlim hle
 
 end Real
+
+/-- `log x → ∞` as `x → ∞` in `ℝ≥0`. -/
+theorem NNReal.tendsto_log_coe_atTop : Tendsto (fun x : ℝ≥0 ↦ Real.log x) atTop atTop :=
+  Real.tendsto_log_atTop.comp (NNReal.tendsto_coe_atTop.2 tendsto_id)

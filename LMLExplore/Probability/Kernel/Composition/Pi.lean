@@ -46,8 +46,7 @@ variable {Ω ι : Type*} [Fintype ι] {𝓨 : ι → Type*} {mΩ : MeasurableSpa
 protected noncomputable def pi (κ : ∀ i, Kernel Ω (𝓨 i)) [∀ i, IsFiniteKernel (κ i)] :
     Kernel Ω (∀ i, 𝓨 i) where
   toFun x := Measure.pi fun i ↦ κ i x
-  measurable' := (Measure.measurable_pi_comp (Ω := fun _ ↦ Ω) fun i ↦ (κ i).measurable).comp
-    (.of_eval fun _ ↦ measurable_id)
+  measurable' := Measure.measurable_pi fun i ↦ (κ i).measurable
 
 variable (κ : ∀ i, Kernel Ω (𝓨 i))
 

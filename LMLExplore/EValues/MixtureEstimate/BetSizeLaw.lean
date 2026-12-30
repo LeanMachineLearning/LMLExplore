@@ -12,6 +12,7 @@ import Mathlib.Analysis.Normed.Module.Basic
 import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Measure.Haar.Unique
 import TauCeti.MeasureTheory.Group.Measure
+import TauCeti.Probability.Density
 
 /-!
 # Symmetric mixing laws with a prescribed set of bet sizes
@@ -48,6 +49,8 @@ The function `φ` is continuous on `[0, ∞)` and positive on `U`.
 * `ProbabilityTheory.isProbabilityMeasure_betSizeLaw`: the law is a probability measure if `U` is
   open and bounded and contains a nonnegative number.
 * `ProbabilityTheory.isNegInvariant_betSizeLaw`: the law is symmetric, for all `φ` and `U`.
+* `ProbabilityTheory.measureReal_betSizeLaw`: the mass of a measurable set is the integral of the
+  weight on it, divided by its integral over `ℝ`.
 * `ProbabilityTheory.ae_abs_mem_betSizeLaw`: the size of almost every bet is in `U`.
 * `ProbabilityTheory.chargesBothSidesOfZero_betSizeLaw_iff`: for `U` open and bounded, the law
   charges both sides of `0` if and only if `U` meets `(0, ε)` for every `ε > 0`.
@@ -187,6 +190,15 @@ lemma isProbabilityMeasure_betSizeLaw (hφ : ContinuousOn φ (Ici 0)) (hφ' : �
 private lemma measurable_betSizeLaw_density (hφ : ContinuousOn φ (Ici 0)) (U : Set ℝ) :
     Measurable fun l ↦ ENNReal.ofReal (betSizeWeight φ U l / ∫ s, betSizeWeight φ U s) :=
   ((continuous_betSizeWeight hφ U).measurable.div_const _).ennreal_ofReal
+
+/-- If `φ` is continuous on `[0, ∞)` and nonnegative on `U`, then the mass of a measurable set for
+the mixing law is the integral of the weight on this set, divided by its integral. -/
+lemma measureReal_betSizeLaw (hφ : ContinuousOn φ (Ici 0)) (hφ' : ∀ s ∈ U, 0 ≤ φ s) {S : Set ℝ}
+    (hS : MeasurableSet S) :
+    (betSizeLaw φ U).real S = (∫ l in S, betSizeWeight φ U l) / ∫ l, betSizeWeight φ U l := by
+  rw [betSizeLaw_def, TauCeti.Probability.measureReal_withDensity_ofReal (ae_of_all _ fun l ↦
+    div_nonneg (betSizeWeight_nonneg hφ' l) (integral_nonneg (betSizeWeight_nonneg hφ'))) hS
+    ((continuous_betSizeWeight hφ U).measurable.div_const _).aemeasurable, integral_div]
 
 /-- If `φ` is continuous on `[0, ∞)`, then the size of almost every bet for the mixing law is in
 `U`. -/

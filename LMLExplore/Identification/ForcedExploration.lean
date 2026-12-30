@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.SequentialLearning.ExpFamilyDeviation
+public import LMLExplore.SequentialLearning.ExpFamily.Deviation
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Topology.Order.Basic
