@@ -13,6 +13,7 @@ public import LMLExplore.MeasureTheory.Measure.TotalVariation.Compact
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import LMLExplore.Analysis.Convex.ENNReal
 import LMLExplore.EValues.EffectiveSet.ConvexHull
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import LMLExplore.MeasureTheory.Measure.HasOuterApproxClosed
@@ -23,7 +24,6 @@ import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.Probability.Kernel.ProductMixture
 import Mathlib.MeasureTheory.Measure.Prokhorov
-import TauCeti.MeasureTheory.Measure.ProductKernel
 
 /-!
 # The effective null of a compact null
@@ -463,12 +463,11 @@ theorem mem_effectiveSet_sampleNull_iff_exists_le_bind (hS : IsTVCompact S)
     {μ : Measure (Fin n → 𝓧)} :
     μ ∈ effectiveSet (sampleNull S n) ↔ ∃ π : ProbabilityMeasure S,
       μ ≤ (π : Measure S).bind fun P ↦ Measure.pi fun _ : Fin n ↦ (P : Measure 𝓧) := by
+  have (P : S) : IsProbabilityMeasure (P : Measure 𝓧) := hprob P P.property
   rw [sampleNull_def]
   refine hS.mem_effectiveSet_image_iff_exists_le_bind hS_ne (C := n) (by simp)
     (fun P hP P' hP' ↦ ?_)
-    (TauCeti.MeasureTheory.measurable_probabilityMeasure_pi_const_toMeasure
-      (fun P : S ↦ (⟨P, hprob P P.property⟩ : ProbabilityMeasure 𝓧))
-      measurable_subtypeVal.subtype_mk)
+    (Measure.measurable_pi fun _ ↦ measurable_subtypeVal)
   have := hprob P hP
   have := hprob P' hP'
   simpa using etvDist_pi_const_le_card_mul (ι := Fin n) P P'
@@ -499,15 +498,12 @@ theorem exists_restrict_support_eq_of_pi_mem_effectiveSet (hS : IsTVCompact S)
   let κ : Kernel S 𝓧 := ⟨Subtype.val, measurable_subtypeVal⟩
   have : IsMarkovKernel κ := ⟨fun P ↦ hprob P P.property⟩
   have hprod : m.prod m ≤ (κ ×ₖ κ) ∘ₘ (π : Measure S) := by
-    have hκ : Measurable fun P : S ↦ Measure.pi fun _ : Fin 2 ↦ (P : Measure 𝓧) :=
-      TauCeti.MeasureTheory.measurable_probabilityMeasure_pi_const_toMeasure
-        (fun P : S ↦ (⟨P, hprob P P.property⟩ : ProbabilityMeasure 𝓧))
-        measurable_subtypeVal.subtype_mk
+    have (P : S) : IsProbabilityMeasure (P : Measure 𝓧) := hprob P P.property
     rw [← (measurePreserving_finTwoArrow m).map_eq]
     refine (Measure.map_mono hπ (MeasurableEquiv.measurable _)).trans_eq ?_
-    rw [Measure.map_bind hκ.aemeasurable (MeasurableEquiv.measurable _).aemeasurable]
+    rw [Measure.map_bind (Measure.measurable_pi fun _ ↦ measurable_subtypeVal).aemeasurable
+      (MeasurableEquiv.measurable _).aemeasurable]
     refine Measure.bind_congr_right (ae_of_all _ fun P ↦ ?_)
-    have := hprob P P.property
     rw [Kernel.prod_apply]
     exact (measurePreserving_finTwoArrow (P : Measure 𝓧)).map_eq
   -- the null is a compact space for a topology that makes the masses continuous

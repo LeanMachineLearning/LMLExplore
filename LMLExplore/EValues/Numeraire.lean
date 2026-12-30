@@ -53,7 +53,8 @@ almost surely positive.
 * `ProbabilityTheory.isNumeraire_iff_withDensity_inv_mem_effectiveSet`: a `Q`-almost surely
   finite e-variable `X` is the numeraire exactly when `Q.withDensity X⁻¹` is in the effective
   null [LRR25, Theorem 4.1].
-* `ProbabilityTheory.IsNumeraire.ripr_eq`, `ProbabilityTheory.absolutelyContinuous_ripr`,
+* `ProbabilityTheory.IsNumeraire.ripr_eq`, `ProbabilityTheory.ripr_absolutelyContinuous`,
+  `ProbabilityTheory.absolutelyContinuous_ripr`,
   `ProbabilityTheory.IsNumeraire.eq_withDensity_inv_of_le`: that measure is then the reverse
   information projection, it is equivalent to `Q`, and it is maximal among the members of the
   effective null absolutely continuous with respect to `Q` [LRR25, Theorem 4.1].
@@ -352,6 +353,11 @@ theorem IsNumeraire.ripr_eq [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
   filter_upwards [(isNumeraire_numeraire Q hS).ae_unique hX] with ω hω
   rw [hω]
 
+/-- The reverse information projection of `Q` is absolutely continuous with respect to `Q`. -/
+theorem ripr_absolutelyContinuous (Q : Measure Ω) (S : Set (Measure Ω)) : ripr Q S ≪ Q := by
+  rw [ripr]
+  exact withDensity_absolutelyContinuous _ _
+
 /-- For a finite measure `Q` and a null of measures of mass at most one, a `Q`-almost surely finite
 numeraire `X` is the density of `Q` with respect to its reverse information projection. -/
 theorem IsNumeraire.withDensity_ripr [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
@@ -359,10 +365,8 @@ theorem IsNumeraire.withDensity_ripr [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P un
   have hXn : X =ᵐ[Q] numeraire Q S := hX.ae_unique (isNumeraire_numeraire Q hS)
   have h_top : ∀ᵐ ω ∂Q, numeraire Q S ω ≠ ∞ := by
     filter_upwards [hXn, hX_top] with ω hω h using hω ▸ h
-  have h_ac : ripr Q S ≪ Q := by
-    rw [hX.ripr_eq hS]
-    exact withDensity_absolutelyContinuous _ _
-  rw [withDensity_congr_ae (h_ac.ae_le (hXn.trans (rnDeriv_ripr hS h_top).symm)),
+  have hXr := (ripr_absolutelyContinuous Q S).ae_le (hXn.trans (rnDeriv_ripr hS h_top).symm)
+  rw [withDensity_congr_ae hXr,
     Measure.withDensity_rnDeriv_eq _ _ (absolutelyContinuous_ripr_of_ae_ne_top h_top)]
 
 /-- If `Q` is absolutely continuous with respect to `S`, then `Q` is absolutely continuous with
@@ -434,7 +438,7 @@ theorem isNumeraire_iff_exists_ae_eq_rnDeriv [IsProbabilityMeasure Q]
     IsNumeraire X S Q ↔
       ∃ μ ∈ effectiveSet S, Q ≪ μ ∧ μ ≪ Q ∧ X =ᵐ[Q] Q.rnDeriv μ := by
   refine ⟨fun hXn ↦ ⟨ripr Q S, ripr_mem_effectiveSet Q hS, absolutelyContinuous_ripr hS hQS,
-    withDensity_absolutelyContinuous _ _, ?_⟩,
+    ripr_absolutelyContinuous Q S, ?_⟩,
     fun ⟨μ, hμ, hQμ, _, hXμ⟩ ↦ isNumeraire_of_ae_eq_rnDeriv hS hX hμ hQμ hXμ⟩
   exact (hXn.ae_unique (isNumeraire_numeraire Q hS)).trans
     (rnDeriv_ripr hS (hQS.ae_ne_top (isEVar_numeraire Q hS))).symm

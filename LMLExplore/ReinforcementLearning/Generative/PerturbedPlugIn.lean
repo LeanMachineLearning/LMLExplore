@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.MarkovDecisionProcess.TieBreaking
 public import LMLExplore.ReinforcementLearning.Generative.LeaveOneOut
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.MeasureTheory.Measure.Prod
 import LMLExplore.MeasureTheory.Measure.Real
@@ -228,8 +229,8 @@ theorem le_streamMeasure_prod_forall_optValue_sub_sqrt_le_value_perturbedPlugIn
     field_simp
     ring
   -- the leave-one-out bound, given the perturbation
-  have hae : ∀ᵐ ζ ∂ν, ∀ p, ζ p ∈ Icc 0 ξ := Filter.eventually_all.2 fun _ ↦
-    Measure.tendsto_eval_ae_ae.eventually (ae_cond_mem measurableSet_Icc)
+  have hae : ∀ᵐ ζ ∂ν, ∀ p, ζ p ∈ Icc 0 ξ :=
+    Measure.ae_pi_of_forall_ae fun _ ↦ ae_cond_mem measurableSet_Icc
   have h₂ : ENNReal.ofReal (1 - δ / 2) ≤ μ.prod ν H := by
     have h := Measure.le_prod_apply_of_ae_le_symm (μ := μ) (ν := ν) hH
       (c := ENNReal.ofReal (1 - δ / 2)) (hae.mono fun ζ hζ ↦ ENNReal.ofReal_le_of_le_toReal ?_)

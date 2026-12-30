@@ -127,7 +127,7 @@ lemma eq_ripr_of_lintegral_rnDeriv_ripr_left_le_one [IsProbabilityMeasure Q]
     hQR.trans_absolutelyContinuousSet (absolutelyContinuousSet_of_mem_effectiveSet hR)
   have := isFiniteMeasure_of_mem_effectiveSet hS hR
   have := isFiniteMeasure_of_mem_effectiveSet hS (ripr_mem_effectiveSet Q hS)
-  have hPQ : ripr Q S ≪ Q := withDensity_absolutelyContinuous _ _
+  have hPQ : ripr Q S ≪ Q := ripr_absolutelyContinuous Q S
   have hQP : Q ≪ ripr Q S := absolutelyContinuous_ripr hS hQS
   -- with `g = dP*/dR`, `g⁻¹ = dR/dP*` has mean at most `1` under `Q`, as `g` does
   have h_inv : ∫⁻ ω, ((ripr Q S).rnDeriv R ω)⁻¹ ∂Q ≤ 1 := by

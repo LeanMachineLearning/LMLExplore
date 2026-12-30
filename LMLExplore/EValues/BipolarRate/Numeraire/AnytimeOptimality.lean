@@ -232,11 +232,11 @@ theorem NumeraireEqRnDeriv.maxLogGrowth_one_eq_klInf [IsProbabilityMeasure Q]
   exact (klInf_le_klIntegral hP).trans hle
 
 /-- **The numeraire of one observation is a likelihood ratio to a null law exactly when the
-projection is the absolutely continuous part of this law**, for a probability measure `Q` and a null
+projection is the absolutely continuous part of this law**, for a finite measure `Q` and a null
 of measures of mass at most one: the numeraire is `dQ / dP` for some `P ∈ S` that dominates `Q` if
 and only if the reverse information projection `ripr Q S` is the part of such a `P` that is
 absolutely continuous with respect to `Q`. -/
-theorem numeraireEqRnDeriv_iff_exists_ripr_eq [IsProbabilityMeasure Q]
+theorem numeraireEqRnDeriv_iff_exists_ripr_eq [IsFiniteMeasure Q]
     (hS : ∀ P ∈ S, P univ ≤ 1) :
     NumeraireEqRnDeriv Q S ↔ ∃ P ∈ S, Q ≪ P ∧ ripr Q S = Q.withDensity (P.rnDeriv Q) := by
   refine exists_congr fun P ↦ and_congr_right fun hP ↦ and_congr_right fun hQP ↦ ?_
@@ -250,9 +250,9 @@ theorem numeraireEqRnDeriv_iff_exists_ripr_eq [IsProbabilityMeasure Q]
 
 /-- **When the null laws are absolutely continuous with respect to `Q`, the numeraire of one
 observation is a likelihood ratio to a null law exactly when the projection is a null law**, for a
-probability measure `Q`, a null of measures of mass at most one, and a numeraire that is `Q`-almost
+finite measure `Q`, a null of measures of mass at most one, and a numeraire that is `Q`-almost
 surely finite. -/
-theorem numeraireEqRnDeriv_iff_ripr_mem [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+theorem numeraireEqRnDeriv_iff_ripr_mem [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
     (hSQ : ∀ P ∈ S, P ≪ Q) (hQ : ∀ᵐ x ∂Q, numeraire Q S x ≠ ∞) :
     NumeraireEqRnDeriv Q S ↔ ripr Q S ∈ S := by
   have h_eq (P : Measure 𝓧) (hP : P ∈ S) : Q.withDensity (P.rnDeriv Q) = P := by
