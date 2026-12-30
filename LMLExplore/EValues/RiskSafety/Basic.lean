@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.Topology.Order.Gap
 import LMLExplore.MeasureTheory.Function.EssSup.Family
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
 /-!
 # Type-I risk safety: post-hoc tests with general losses
@@ -52,15 +53,23 @@ and the supremum over `𝓑` is not assumed to be measurable: its integral `∫�
   second case the comparison is between the integrals `∫⁻ min E (L b) ∂Q`.
 * `ProbabilityTheory.IsConstAdmissible.exists_isEVar_ae_eq`: for losses in `(0, ∞)` and a finite
   alternative `Q`, an admissible family is `Q`-almost surely the family of tests of an e-variable.
+  It follows from `ProbabilityTheory.IsConstAdmissible.ae_eq_of_ae_le`: for a finite `Q`, a risk
+  safe family whose tests are `Q`-almost surely at least those of an admissible family is
+  `Q`-almost surely equal to it.
+* `ProbabilityTheory.IsConstAdmissible.lintegral_le_of_transfer`: for losses in `(0, ∞)`, a finite
+  alternative `Q` and an e-variable `E` whose family of tests is admissible, a transfer
+  `E - u + v` that keeps an e-variable, with `u ≤ E`, does not increase the power, if each loss is
+  `Q`-almost surely at most `E - u` where `u ≠ 0` or at least `E + v` where `v ≠ 0`, with one loss
+  of the second kind.
 * `ProbabilityTheory.isGap_insert_zero_range_iff`: the gaps (`Set.IsGap`) of the set of the losses
   and of `0` are the connected components `Ioo l u`, `l < u`, of `Ioo 0 (⨆ b, L b)` deprived of the
   closure of the set of losses.
 
 ## Implementation notes
 
-Adapted from `EValuesResearch/Results/PostHocAdmissibility/Defs.lean` and
-`EValuesResearch/Results/PostHocAdmissibility/Reduction.lean` in `RemyDegenne/evalues_research` at
-commit `6db2ef6`.
+Adapted from the files `Defs.lean`, `Reduction.lean` and `Necessity.lean` of
+`EValuesResearch/Results/PostHocAdmissibility/` in `RemyDegenne/evalues_research` at commit
+`6db2ef6`.
 
 ## References
 
@@ -302,6 +311,15 @@ theorem IsConstAdmissible.of_lintegral_le (hδ : IsConstAdmissible δ S Q L)
     IsConstAdmissible φ S Q L :=
   ⟨hφ, fun _ hψ hle ↦ le_trans (hδ.2 hψ (le_trans h hle)) h⟩
 
+/-- For a finite alternative `Q`, if the tests of a risk safe family are `Q`-almost surely at least
+those of a `const`-admissible family, then they are `Q`-almost surely equal to them. -/
+theorem IsConstAdmissible.ae_eq_of_ae_le [IsFiniteMeasure Q] (hδ : IsConstAdmissible δ S Q L)
+    (hφ : IsRiskSafe φ S L) (h : ∀ b, δ b ≤ᵐ[Q] φ b) (b : 𝓑) : δ b =ᵐ[Q] φ b := by
+  refine ae_eq_of_ae_le_of_lintegral_le (h b) ?_ (hφ.measurable b).aemeasurable
+    (hδ.lintegral_eq_of_le hφ (fun b ↦ lintegral_mono_ae (h b)) b).le
+  exact ne_top_of_le_ne_top (measure_ne_top Q univ)
+    ((lintegral_mono (hδ.prop.le_one b)).trans_eq lintegral_one)
+
 /-- For losses in `(0, ∞)` and an s-finite alternative `Q`, a risk safe family `δ` is
 `const`-admissible if and only if every e-variable whose family of tests has powers at least those
 of `δ` has a family of tests with the powers of `δ`. -/
@@ -323,11 +341,7 @@ theorem IsConstAdmissible.exists_isEVar_ae_eq [IsFiniteMeasure Q] (h : IsConstAd
     (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞) :
     ∃ E, IsEVar E S ∧ ∀ b, δ b =ᵐ[Q] postHocTest L E b := by
   obtain ⟨E, hE, -, hδE⟩ := h.prop.exists_isEVar hL₀ hL Q
-  refine ⟨E, hE, fun b ↦ ae_eq_of_ae_le_of_lintegral_le (hδE b) ?_
-    (measurable_postHocTest hE.measurable b).aemeasurable
-    (h.lintegral_eq_of_le (hE.isRiskSafe_postHocTest L) (fun b ↦ lintegral_mono_ae (hδE b)) b).le⟩
-  exact ne_top_of_le_ne_top (measure_ne_top Q univ)
-    ((lintegral_mono (h.prop.le_one b)).trans_eq lintegral_one)
+  exact ⟨E, hE, h.ae_eq_of_ae_le (hE.isRiskSafe_postHocTest L) hδE⟩
 
 /-- For a loss `L b ≠ 0`, the power of the test `min 1 (E / L b)` under `Q` is the integral of `E`
 truncated at the loss, divided by the loss. -/
@@ -351,6 +365,74 @@ theorem isConstAdmissible_postHocTest_iff_forall_isEVar [SFinite Q] (hE : IsEVar
   simp only [lintegral_postHocTest (hL₀ _), div_eq_mul_inv,
     ENNReal.mul_le_mul_iff_left (ENNReal.inv_ne_zero.2 (hL _)) (ENNReal.inv_ne_top.2 (hL₀ _)),
     ENNReal.mul_left_inj (ENNReal.inv_ne_zero.2 (hL _)) (ENNReal.inv_ne_top.2 (hL₀ _))]
+
+/-- For losses in `(0, ∞)` and a finite alternative `Q`, let `E` be a statistic whose family of
+tests is `const`-admissible, and let `F` be an e-variable which is `Q`-almost surely at least `E`
+truncated at the supremum of the losses. Then the truncations of `E` and `F` at the supremum of the
+losses are `Q`-almost surely equal. -/
+theorem IsConstAdmissible.min_iSup_ae_eq [IsFiniteMeasure Q]
+    (h : IsConstAdmissible (postHocTest L E) S Q L) (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞)
+    (hF : IsEVar F S) (hEF : ∀ᵐ ω ∂Q, min (E ω) (⨆ b, L b) ≤ F ω) :
+    ∀ᵐ ω ∂Q, min (E ω) (⨆ b, L b) = min (F ω) (⨆ b, L b) := by
+  have hb (b : 𝓑) : ∀ᵐ ω ∂Q, min (E ω) (L b) = min (F ω) (L b) := by
+    have h1 := h.ae_eq_of_ae_le (hF.isRiskSafe_postHocTest L) (fun b ↦ hEF.mono fun ω hω ↦
+      (le_postHocTest_iff (hL₀ b) (hL b)).2 ⟨postHocTest_le_one _ _ _ _, ?_⟩) b
+    · filter_upwards [h1] with ω hω
+      rw [← mul_postHocTest (hL b), hω, mul_postHocTest (hL b)]
+    · rw [mul_postHocTest (hL b)]
+      exact (min_le_min le_rfl (le_iSup L b)).trans hω
+  rcases isEmpty_or_nonempty 𝓑 with h𝓑 | h𝓑
+  · simp
+  -- the supremum of the losses is the limit of a sequence of losses
+  obtain ⟨u, -, hu, hmem⟩ := exists_seq_tendsto_sSup (range_nonempty L) (OrderTop.bddAbove _)
+  choose s hs using hmem
+  filter_upwards [ae_all_iff.2 fun n ↦ hb (s n)] with ω hω
+  refine tendsto_nhds_unique (tendsto_const_nhds.min hu) ((tendsto_const_nhds.min hu).congr
+    fun n ↦ ?_)
+  rw [← hs n, hω n]
+
+/-- **A transfer does not increase the power.** For losses in `(0, ∞)` and a finite alternative `Q`,
+let `E` be an e-variable whose family of tests is `const`-admissible. Let `u ≤ E` and `v` be
+measurable, with `∫⁻ v ∂P ≤ ∫⁻ u ∂P` for every member `P` of the null, so that `E - u + v` is an
+e-variable. Suppose that each loss is `Q`-almost surely at most `E - u` where `u ≠ 0`, or `Q`-almost
+surely at least `E + v` where `v ≠ 0`, and that one loss is of the second kind. Then
+`∫⁻ v ∂Q ≤ ∫⁻ u ∂Q`. -/
+theorem IsConstAdmissible.lintegral_le_of_transfer [IsFiniteMeasure Q]
+    (h : IsConstAdmissible (postHocTest L E) S Q L) (hE : IsEVar E S) (hL₀ : ∀ b, L b ≠ 0)
+    (hL : ∀ b, L b ≠ ∞) {u v : Ω → ℝ≥0∞} (hu : Measurable u) (hv : Measurable v) (huE : u ≤ E)
+    (huv : ∀ P ∈ S, ∫⁻ ω, v ω ∂P ≤ ∫⁻ ω, u ω ∂P)
+    (hLuv : ∀ b, (∀ᵐ ω ∂Q, u ω ≠ 0 → L b ≤ E ω - u ω) ∨ ∀ᵐ ω ∂Q, v ω ≠ 0 → E ω + v ω ≤ L b)
+    (hLv : ∃ b, ∀ᵐ ω ∂Q, v ω ≠ 0 → E ω + v ω ≤ L b) :
+    ∫⁻ ω, v ω ∂Q ≤ ∫⁻ ω, u ω ∂Q := by
+  let F (ω : Ω) : ℝ≥0∞ := E ω - u ω + v ω
+  have hFE (ω : Ω) : F ω + u ω = E ω + v ω := by
+    simp only [F]
+    rw [add_right_comm, tsub_add_cancel_of_le (huE ω)]
+  have hF : IsEVar F S := by
+    refine isEVar_iff_lintegral_le_one.2 ⟨(hE.measurable.sub hu).add hv, fun P hP ↦ ?_⟩
+    have huP : ∫⁻ ω, u ω ∂P ≠ ∞ :=
+      ne_top_of_le_ne_top ENNReal.one_ne_top ((lintegral_mono huE).trans (hE.lintegral_le_one hP))
+    refine (ENNReal.add_le_add_iff_right huP).1 ?_
+    rw [← lintegral_add_right _ hu, lintegral_congr hFE, lintegral_add_right _ hv]
+    exact add_le_add (hE.lintegral_le_one hP) (huv P hP)
+  by_contra! hlt
+  -- the powers increase at the losses above the values of `E + v`
+  have hgain (b : 𝓑) (hb : ∀ᵐ ω ∂Q, v ω ≠ 0 → E ω + v ω ≤ L b) :
+      ∫⁻ ω, min (E ω) (L b) ∂Q < ∫⁻ ω, min (F ω) (L b) ∂Q := by
+    refine lintegral_min_const_lt_of_add_eq hu.aemeasurable (ae_of_all _ hFE) ?_ hb hlt
+    refine ne_top_of_le_ne_top ?_ (lintegral_mono fun ω ↦ min_le_right _ _)
+    rw [lintegral_const]
+    exact ENNReal.mul_ne_top (hL b) (measure_ne_top _ _)
+  obtain ⟨b₀, hb₀⟩ := hLv
+  refine (hgain b₀ hb₀).ne' ((isConstAdmissible_postHocTest_iff_forall_isEVar hE hL₀ hL).1 h F hF
+    (fun b ↦ ?_) b₀)
+  rcases hLuv b with hb | hb
+  · refine lintegral_mono_ae (hb.mono fun ω hω ↦ ?_)
+    rcases eq_or_ne (u ω) 0 with h0 | h0
+    · refine min_le_min ?_ le_rfl
+      simp [F, h0]
+    · exact (min_le_right _ _).trans (le_min ((hω h0).trans le_self_add) le_rfl)
+  · exact (hgain b hb).le
 
 /-! ### The gaps of the set of losses -/
 
