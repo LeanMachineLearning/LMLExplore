@@ -161,18 +161,6 @@ theorem setLIntegral_mul_inv_transitionRatio_le_of_mem_pointwiseClosure [IsFinit
   _ ≤ C := liminf_le_of_le (by isBoundedDefault) fun b hb ↦
     hb.exists.elim fun i hi ↦ hi.trans (h _ (hκs i))
 
-omit [Countable A] [MeasurableSingletonClass A] in
-/-- The rows of the Markov kernels have mass at most `1`. -/
-private lemma measure_univ_le_one (hK : ∀ η ∈ K, IsMarkovKernel η) (η : Kernel A A) (hη : η ∈ K)
-    (x : A) : η x univ ≤ 1 :=
-  have := hK η hη
-  prob_le_one
-
-/-- The members of the pointwise closure of a set of Markov kernels are finite kernels. -/
-private lemma isFiniteKernel_of_forall_isMarkovKernel (hK : ∀ η ∈ K, IsMarkovKernel η)
-    (hκ : κ ∈ Kernel.pointwiseClosure K) : IsFiniteKernel κ :=
-  Kernel.isFiniteKernel_of_mem_pointwiseClosure (measure_univ_le_one hK) ENNReal.one_ne_top hκ
-
 variable [IsProbabilityMeasure Q]
 
 omit [Countable A] [MeasurableSingletonClass A] in
@@ -193,7 +181,7 @@ theorem IsEVar.lintegral_mul_inv_transitionRatio_le (hK : ∀ η ∈ K, IsMarkov
     (hκ : κ ∈ Kernel.pointwiseClosure K) {E : (ℕ → A) → ℝ≥0∞} (hE : IsEVar E (markovNull K))
     (hEn : Measurable[Filtration.piLT (X := fun _ : ℕ ↦ A) (n + 1)] E) :
     ∫⁻ ω, E ω * (transitionRatio Q κ n ω)⁻¹ ∂Q ≤ 1 := by
-  have := isFiniteKernel_of_forall_isMarkovKernel hK hκ
+  have := Kernel.isFiniteKernel_of_mem_pointwiseClosure_of_isMarkovKernel hK hκ
   rw [← setLIntegral_univ]
   refine setLIntegral_mul_inv_transitionRatio_le_of_mem_pointwiseClosure hκ hE.measurable
     (σ := fun _ ↦ n) measurable_const fun η hη ↦ ?_
@@ -223,12 +211,11 @@ theorem seqLogGrowth_markovNull_add_one_le_sum_klStep (hK : ∀ η ∈ K, IsMark
     (hκ : κ ∈ Kernel.pointwiseClosure K) (n : ℕ) :
     seqLogGrowth (Filtration.piLT (X := fun _ : ℕ ↦ A)) Q (markovNull K) (n + 1) ≤
       ∑ k ∈ Finset.range n, klStep Q κ k := by
-  have := isFiniteKernel_of_forall_isMarkovKernel hK hκ
+  have := Kernel.isFiniteKernel_of_mem_pointwiseClosure_of_isMarkovKernel hK hκ
   rw [← eintegral_log_transitionRatio]
   exact seqLogGrowth_le_iff.2 fun E hE hEn ↦
     eintegral_log_le_eintegral_log_of_lintegral_mul_inv_le_one hE.measurable.aemeasurable
-      (by fun_prop) (eintegral_log_transitionRatio_ne_bot Q κ n)
-      (hE.lintegral_mul_inv_transitionRatio_le hK hκ hEn)
+      (by fun_prop) (hE.lintegral_mul_inv_transitionRatio_le hK hκ hEn)
 
 /-- **The largest expected logarithm and the divergence rate** (one inequality of
 [EVR26, Note 62, Theorem 9]). Let `K` be a set of Markov kernels on a countable alphabet with
@@ -239,9 +226,8 @@ e-variable of the first `n + 1` letters is at most `n * klRate Q κ`. -/
 theorem seqLogGrowth_markovNull_add_one_le_mul_klRate (hK : ∀ η ∈ K, IsMarkovKernel η)
     (hκ : κ ∈ Kernel.pointwiseClosure K) (n : ℕ) :
     seqLogGrowth (Filtration.piLT (X := fun _ : ℕ ↦ A)) Q (markovNull K) (n + 1) ≤
-      n * klRate Q κ := by
-  refine (seqLogGrowth_markovNull_add_one_le_sum_klStep hK hκ n).trans ?_
-  exact (Finset.sum_le_sum fun k _ ↦ klStep_le_klRate Q κ k).trans_eq (by simp)
+      n * klRate Q κ :=
+  (seqLogGrowth_markovNull_add_one_le_sum_klStep hK hκ n).trans (sum_klStep_le_mul_klRate Q κ n)
 
 /-- **The rate in expectation is at most the smallest divergence rate over the closure** (one
 inequality of [EVR26, Note 62, Theorem 9]). Let `K` be a set of Markov kernels on a countable

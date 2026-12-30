@@ -45,7 +45,7 @@ to the almost everywhere limits of convex combinations of the tails of a sequenc
 * `ProbabilityTheory.eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le`:
   `∫⁻ f * exp (-g) ∂Q ≤ exp c` implies `∫ log f ∂Q ≤ ∫ g ∂Q + c`.
 * `ProbabilityTheory.eintegral_log_le_eintegral_log_of_lintegral_mul_inv_le_one`:
-  `∫⁻ f * g⁻¹ ∂Q ≤ 1` implies `∫ log f ∂Q ≤ ∫ log g ∂Q`, if the right side is not `-∞`.
+  `∫⁻ f * g⁻¹ ∂Q ≤ 1` implies `∫ log f ∂Q ≤ ∫ log g ∂Q`.
 * `ProbabilityTheory.ae_ne_top_of_eintegral_log_one_sub_add_mul_nonpos`: under a finite measure,
   a function with `∫ log (1 - t + t f) ∂Q ≤ 0` for one `t ∈ (0, 1)` is almost surely finite.
 * `ProbabilityTheory.lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos`:
@@ -145,12 +145,23 @@ lemma eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le [IsProbabilityM
   _ ≤ ∫ᵉ ω, (g ω : EReal) ∂Q + c := by gcongr
 
 /-- **Comparison of expected logarithms.** For a probability measure `Q`, if the mean of `f * g⁻¹`
-is at most `1` and the expected logarithm of `g` is not `⊥`, then the expected logarithm of `f` is
-at most that of `g`. -/
+is at most `1`, then the expected logarithm of `f` is at most that of `g`. -/
 lemma eintegral_log_le_eintegral_log_of_lintegral_mul_inv_le_one [IsProbabilityMeasure Q]
     (hf : AEMeasurable f Q) {g : Ω → ℝ≥0∞} (hg : AEMeasurable g Q)
-    (hg_bot : ∫ᵉ ω, ENNReal.log (g ω) ∂Q ≠ ⊥) (h : ∫⁻ ω, f ω * (g ω)⁻¹ ∂Q ≤ 1) :
+    (h : ∫⁻ ω, f ω * (g ω)⁻¹ ∂Q ≤ 1) :
     ∫ᵉ ω, ENNReal.log (f ω) ∂Q ≤ ∫ᵉ ω, ENNReal.log (g ω) ∂Q := by
+  rcases eq_or_ne (∫ᵉ ω, ENNReal.log (g ω) ∂Q) ⊥ with hg_bot | hg_bot
+  · -- `(log g)⁻ ≤ (log f)⁻ + (log (f / g))⁺`, so that the expected logarithm of `f` is also `⊥`
+    rw [hg_bot, le_bot_iff]
+    by_contra hf_bot
+    have hfg := ne_top_of_le_ne_top (ne_top_of_le_ne_top ENNReal.one_ne_top h)
+      (lintegral_toENNReal_log_le _ Q)
+    refine eintegral_ne_bot_iff_lintegral_ne_top.2 (ne_top_of_le_ne_top (ENNReal.add_ne_top.2
+      ⟨hfg, eintegral_ne_bot_iff_lintegral_ne_top.1 hf_bot⟩) ?_) hg_bot
+    rw [← lintegral_add_left' (by fun_prop)]
+    refine lintegral_mono fun ω ↦ ?_
+    simpa [div_eq_mul_inv, ENNReal.log_inv] using
+      ENNReal.toENNReal_log_div_le_add 1 (f ω) (g ω)
   rcases eq_or_ne (∫ᵉ ω, ENNReal.log (g ω) ∂Q) ⊤ with hg_top | hg_top
   · simp [hg_top]
   -- `g` is almost everywhere the exponential of a real function

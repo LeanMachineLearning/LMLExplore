@@ -7,8 +7,6 @@ module
 
 public import LMLExplore.InformationTheory.DivergenceRate.Basic
 public import LMLExplore.Probability.Process.WordProb
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.InformationTheory.DivergenceRate.Countable
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.Kernel.Basic
@@ -181,17 +179,7 @@ theorem eintegral_log_transitionRatio [IsFiniteMeasure Q] [IsFiniteKernel κ] (n
 `κ`, the mean under `Q` of the logarithm of the likelihood ratio after `n` transitions is at most
 `n * klRate Q κ`. -/
 theorem eintegral_log_transitionRatio_le [IsFiniteMeasure Q] [IsFiniteKernel κ] (n : ℕ) :
-    ∫ᵉ ω, ENNReal.log (transitionRatio Q κ n ω) ∂Q ≤ n * klRate Q κ := by
-  rw [eintegral_log_transitionRatio]
-  exact (Finset.sum_le_sum fun k _ ↦ klStep_le_klRate Q κ k).trans_eq (by simp)
-
-/-- On a countable alphabet with measurable singletons, for a finite measure `Q` and a finite kernel
-`κ`, the mean under `Q` of the logarithm of the likelihood ratio after `n` transitions is not
-`⊥`. -/
-lemma eintegral_log_transitionRatio_ne_bot (Q : Measure (ℕ → A)) (κ : Kernel A A)
-    [IsFiniteMeasure Q] [IsFiniteKernel κ] (n : ℕ) :
-    ∫ᵉ ω, ENNReal.log (transitionRatio Q κ n ω) ∂Q ≠ ⊥ := by
-  rw [eintegral_log_transitionRatio]
-  exact EReal.sum_ne_bot.2 fun k _ ↦ klStep_ne_bot Q κ k
+    ∫ᵉ ω, ENNReal.log (transitionRatio Q κ n ω) ∂Q ≤ n * klRate Q κ :=
+  (eintegral_log_transitionRatio n).trans_le (sum_klStep_le_mul_klRate Q κ n)
 
 end ProbabilityTheory

@@ -200,6 +200,12 @@ lemma klRate_def (Q : Measure (ℕ → A)) (κ : Kernel A A) : klRate Q κ = ⨆
 lemma klStep_le_klRate (Q : Measure (ℕ → A)) (κ : Kernel A A) (n : ℕ) : klStep Q κ n ≤ klRate Q κ :=
   le_iSup (klStep Q κ) n
 
+/-- The sum of the relative entropies given the first `n` pasts is at most `n` times the relative
+entropy rate. -/
+lemma sum_klStep_le_mul_klRate (Q : Measure (ℕ → A)) (κ : Kernel A A) (n : ℕ) :
+    ∑ k ∈ Finset.range n, klStep Q κ k ≤ n * klRate Q κ :=
+  (Finset.sum_le_sum fun k _ ↦ klStep_le_klRate Q κ k).trans_eq (by simp)
+
 /-- **The relative entropy rate as a limit.** For a finite measure `Q` on the sequences that is
 stationary, that is, preserved by the shift, and a finite kernel `κ`, the relative entropy of a
 letter given a past of `n + 1` letters tends to `klRate Q κ` as `n` tends to infinity. -/
