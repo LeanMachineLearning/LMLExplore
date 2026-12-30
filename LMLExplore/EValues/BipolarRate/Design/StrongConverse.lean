@@ -36,22 +36,29 @@ choose the actions from the seeds and the past, `LMLExplore.Bandits.SeedRule`. T
 algorithms of LML, which draw the actions with Markov kernels, in the environments where a seed is
 observed at each round.
 
+Throughout, the laws of the observations are probability measures, under `μ` and under every
+instance of `Λ`. Only the choice of the block size, `exists_forall_bipolarRate_designLaw_lt`, is for
+σ-finite measures. The statements on the table that involve the rate `D*` also assume that `Λ` is
+nonempty; those for seed rules and for algorithms do not.
+
 ## Main statements
 
 * `ProbabilityTheory.exists_isTest_forall_lintegral_pi_designLaw_eq`: let `V` be a test of a set
-  `Λ` of instances, determined by the entries of the table below a random shape `σ`, and let `C` be
-  a set of shapes with at most `m * r a` observations of each source `a`. There is a test on `m`
-  independent tables of the design `r`, at the same level, whose mean is under every instance the
-  integral of `V` over `{σ ∈ C}`.
-* `ProbabilityTheory.exists_forall_bipolarRate_designLaw_lt`: for `D* < c` there are a number `q`
-  of observations per block and a rate `s`, larger than the bipolar rates of the tables of all the
-  designs with at most `q + |α|` observations, with `s * (n ⌈/⌉ q) ≤ c * n` for large `n`.
-* `ProbabilityTheory.exists_forall_eventually_isTest_lintegral_pi_designLaw_le`: for the same `q`
-  and every `ε > 0`, if `n` is large, every test of level `exp (-c n)` on `n ⌈/⌉ q` independent
-  tables of one of these designs has mean at most `ε` under `μ`.
+  `Λ` of instances, determined, as is the measurable random shape `σ`, by the entries of the table
+  below `σ`, and let `C` be a set of shapes with at most `m * r a` observations of each source `a`.
+  There is a test on `m` independent tables of the design `r`, at the same level, whose mean is
+  under every instance the integral of `V` over `{σ ∈ C}`.
+* `ProbabilityTheory.exists_forall_bipolarRate_designLaw_lt`: for σ-finite measures, a nonempty `Λ`
+  and `D* < c`, there are a number `q > 0` of observations per block and a rate `s`, larger than the
+  bipolar rates of the tables of all the designs with at most `q + |α|` observations, with
+  `s * (n ⌈/⌉ q) ≤ c * n` for large `n`.
+* `ProbabilityTheory.exists_forall_eventually_isTest_lintegral_pi_designLaw_le`: for a nonempty
+  `Λ` and `D* < c`, there is a number `q > 0` such that, for every `ε > 0` and all large `n`, every
+  test of level `exp (-c n)` on `n ⌈/⌉ q` independent tables of a design with at most `q + |α|`
+  observations has mean at most `ε` under `μ`.
 * `ProbabilityTheory.eventually_forall_isTest_lintegral_arrayLaw_le`: **the strong converse with a
-  design**, for the tests determined by the entries of the table below a random shape with at most
-  `n` observations.
+  design**, for a nonempty `Λ` and the tests determined by the entries of the table below a random
+  shape with at most `n` observations, which is measurable and determined by the same entries.
 * `LMLExplore.Bandits.SeedRule.eventually_forall_isTest_lintegral_arrayLaw_le`: the strong converse
   for the tests known after `n` rounds of a seed rule.
 * `Learning.eventually_forall_lintegral_hist_seededBandit_le`: the strong converse for the functions
@@ -97,13 +104,13 @@ namespace ProbabilityTheory
 variable {α 𝓤 𝓧 : Type*} [Fintype α] {m𝓤 : MeasurableSpace 𝓤} {m𝓧 : MeasurableSpace 𝓧}
   {μ : α → Measure 𝓧} {Λ : Set (α → Measure 𝓧)} {c : ℝ} {ε : ℝ≥0∞}
 
-/-- **An adaptive test is a sum of tests on blocks** [EVR26, Note 59, Lemma 1]. Let `Λ` be a set of
-instances of probability measures. Let `V` be a test of level `p` of `Λ` which is determined, as is
-the measurable random shape `σ`, by the seeds and the observations below `σ`. Let `C` be a set of
-shapes with at most `m * r a` observations of each source `a`. There is a test of level `p` on `m`
-independent tables of the design `r`, for the laws of these tables under the instances of `Λ`,
-whose mean is under every instance `μ` of probability measures the integral of `V` over the event
-`{σ ∈ C}`. -/
+/-- **The part of an adaptive test on a class of shapes is a test on blocks**, part of
+[EVR26, Note 59, Lemma 1]. Let `Λ` be a set of instances of probability measures. Let `V` be a test
+of level `p` of `Λ` which is determined, as is the measurable random shape `σ`, by the seeds and the
+observations below `σ`. Let `C` be a set of shapes with at most `m * r a` observations of each
+source `a`. There is a test of level `p` on `m` independent tables of the design `r`, for the laws
+of these tables under the instances of `Λ`, whose mean is under every instance `μ` of probability
+measures the integral of `V` over the event `{σ ∈ C}`. -/
 theorem exists_isTest_forall_lintegral_pi_designLaw_eq (ρ : Measure 𝓤) [IsProbabilityMeasure ρ]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
     {σ : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℕ × (α → ℕ)} (hσm : Measurable σ) (hσ : DependsOnBelow σ σ)
