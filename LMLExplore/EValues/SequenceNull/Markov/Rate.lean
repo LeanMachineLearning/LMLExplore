@@ -9,9 +9,7 @@ public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.EValues.SequenceNull.LogGrowth
 public import LMLExplore.Probability.MarkovChain.PathRate
 public import Mathlib.Analysis.Asymptotics.LinearGrowth
-import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.DependentNulls.StoppingTime
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.SequenceNull.LikelihoodRatio
