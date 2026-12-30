@@ -60,11 +60,16 @@ hypotheses [WR22, Theorem 4]. When every term of this sum is at most `α`, as fo
 e-values boosted by the factors of [WR22, (8)], e-BH has false discovery rate at most
 `α * #N / K`. The Benjamini–Hochberg procedure, e-BH applied to `p⁻¹`, is the case of PRDS
 p-values: its false discovery rate is at most `α * #N / K` [BY01, Theorem 1.2; WR22, Theorem 1].
-Two new upper-tail results formalize the arbitrary-dependence and independence
-cases of the Blanchard–Roquain bound [WR22, Lemma 1 (i) and (iii)]: the
-unrestricted bound `lintegral_indicator_le_lintegral_sSup_inter_Iic`, and its
-localization to a measurable event in an independent variable,
-`IndepFun.setLIntegral_indicator_le_measure_mul_lintegral_sSup_inter_Iic`.
+Two new upper-tail results formalize the Blanchard–Roquain bound of case (iii)
+[WR22, Lemma 1 (iii)]. The first, `lintegral_indicator_le_lintegral_sSup_inter_Iic`,
+bounds the integral of `V` on the event `V ≤ W` by the integral of `W` rounded
+pointwise down to the supremum of admissible values at most `W`, with no
+independence assumption. The second,
+`IndepFun.setLIntegral_indicator_le_measure_mul_lintegral_sSup_inter_Iic`,
+localizes this bound to a measurable event in an independent variable, with
+right-hand side equal to the measure of that event times the same unrestricted
+integral. The distinct tail-probability supremum bound in case (i)
+[WR22, Lemma 1 (i)] remains open.
 
 ## Main definitions
 
@@ -102,8 +107,9 @@ localization to a measurable event in an independent variable,
 * `ProbabilityTheory.lintegral_indicator_le_lintegral_sSup_inter_Iic`: the arbitrary-dependence
   Blanchard–Roquain upper-tail bound [WR22, Lemma 1 (iii)].
 * `ProbabilityTheory.IndepFun.setLIntegral_indicator_le_measure_mul_lintegral_sSup_inter_Iic`:
-  the independence Blanchard–Roquain upper-tail bound, in integrated-event form
-  [WR22, Lemma 1 (i)].
+  localization of the case (iii) bound to a measurable event in an independent variable,
+  with the event probability multiplying the unrestricted integral of rounded `W`,
+  obtained by independence from the unrestricted case (iii) bound.
 * `ProbabilityTheory.IsUpperPRDS.lintegral_indicator_le_le_iSup_mul`,
   `ProbabilityTheory.IsUpperPRDS.lintegral_indicator_le_le_biSup_mul`: the lemma of Blanchard and
   Roquain for upper tails [WR22, Lemma 1 (ii)], and its form for thresholds with finitely many
@@ -341,11 +347,12 @@ theorem lintegral_indicator_le_lintegral_sSup_inter_Iic
   · rw [Set.indicator_of_notMem (by exact h)]
     exact bot_le
 
-/-- Blanchard–Roquain upper-tail bound under independence [WR22, Lemma 1 (i)].
-If `W` and `Y` are independent measurable variables and `s` is a measurable set
-in the codomain of `Y`, then for `V` taking values in `G` and possibly depending
-on both `W` and `Y`, the integral of `V` on `V ≤ W` restricted to `Y ⁻¹' s` is
-at most `P (Y ⁻¹' s)` times the unrestricted integral of the rounding
+/-- Event localization of [WR22, Lemma 1 (iii)].
+If `W` and `Y` are independent measurable variables and `s` is a measurable
+set in the codomain of `Y`, then for every `V` taking values in
+`G` and possibly depending on both `W` and `Y`, the integral of `V` over
+`V ≤ W` restricted to the event `Y ⁻¹' s` is at most `P (Y ⁻¹' s)` times
+the unrestricted integral of the rounding
 `ω ↦ sSup (G ∩ Set.Iic (W ω))`. -/
 theorem IndepFun.setLIntegral_indicator_le_measure_mul_lintegral_sSup_inter_Iic
     {β : Type*} [MeasurableSpace β] {Y : Ω → β} {s : Set β} {G : Set ℝ≥0∞}
