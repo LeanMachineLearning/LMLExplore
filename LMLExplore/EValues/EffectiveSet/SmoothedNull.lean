@@ -10,7 +10,6 @@ import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.EffectiveSet.IncreasingNull
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Constructions.Polish.Capacitability
-import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Convex
 import LMLExplore.Order.CompleteLattice.Basic
 

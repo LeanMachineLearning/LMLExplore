@@ -9,7 +9,6 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.GuessingScheme.Basic
 public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.GuessingScheme.SeveralGuesses

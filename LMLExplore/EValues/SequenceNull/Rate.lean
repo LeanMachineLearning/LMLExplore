@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.SequenceNull.LogGrowth
 public import Mathlib.Analysis.Asymptotics.ExpGrowth
-import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.LinearGrowth
 import LMLExplore.Probability.ProductMeasure
 
