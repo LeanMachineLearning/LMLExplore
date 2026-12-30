@@ -117,6 +117,9 @@ of the null have mass at most one.
 * `ProbabilityTheory.klInf_mixture_of_mutuallySingular`: for `ε ≤ 1`, the smallest relative
   entropy from a probability measure `Q` to a nonempty set of mixtures `(1 - ε) ν + ε Q`, each with
   a probability measure `ν` singular to `Q`, is `log (1 / ε)`.
+* `ProbabilityTheory.eintegral_log_le_log_add_maxEPower`: under a probability measure `Q`, a
+  measurable function with means at most `D` under the members of the null, with `D ≠ 0, ∞`, has
+  expected logarithm at most `log D + maxEPower Q S`.
 * `ProbabilityTheory.maxEPower_effectiveSet`: a null and its effective null have the same largest
   e-power.
 * `ProbabilityTheory.maxEPower_eq_klInf_effectiveSet`: Statlib's duality,
@@ -401,6 +404,21 @@ theorem maxEPower_anti (hST : S ⊆ T) : maxEPower Q T ≤ maxEPower Q S :=
 constant `1` is an e-variable. -/
 theorem maxEPower_nonneg (Q : Measure Ω) (hS : ∀ P ∈ S, P univ ≤ 1) : 0 ≤ maxEPower Q S :=
   maxUtility_nonneg Q hS
+
+/-- **A function whose means on the null are at most `D`**, with `D ≠ 0, ∞`, has expected logarithm
+at most `log D` plus the largest e-power, under a probability measure `Q`. -/
+theorem eintegral_log_le_log_add_maxEPower [IsProbabilityMeasure Q] {X : Ω → ℝ≥0∞}
+    (hX : Measurable X) {D : ℝ≥0∞} (hD : D ≠ 0) (hD' : D ≠ ∞) (h : ∀ P ∈ S, ∫⁻ ω, X ω ∂P ≤ D) :
+    ∫ᵉ ω, ENNReal.log (X ω) ∂Q ≤ ENNReal.log D + maxEPower Q S := by
+  -- `X / D` is an e-variable
+  have hE : IsEVar (fun ω ↦ D⁻¹ * X ω) S := by
+    refine ⟨hX.const_mul _, fun P hP ↦ ?_⟩
+    rw [lintegral_const_mul _ hX]
+    exact (mul_le_mul_right (h P hP) _).trans (ENNReal.inv_mul_le_one D)
+  have h1 := hE.eintegral_log_le_maxEPower Q
+  rw [eintegral_log_const_mul (by simpa) (by simpa) hX.aemeasurable, ENNReal.log_inv] at h1
+  rw [add_comm]
+  exact (EReal.sub_le_iff_le_add (.inl (by simpa)) (.inl (by simpa))).1 h1
 
 /-- A null and its effective null have the same e-variables, hence the same largest e-power. -/
 @[simp]

@@ -54,8 +54,8 @@ complete blocks reaches `α⁻¹`.
 ## Main statements
 
 * `ProbabilityTheory.exists_bounded_bet`: for a real `L` below the bipolar rate, a bet `exp v` on
-  blocks of `m` observations, with `v` bounded, of expectation at most `1` under the null
-  and with `v` of mean above `m L` under `Q₁ ^ m`.
+  blocks of `m` observations, with `v` bounded, of expectation at most `1` under the members of the
+  null of mass at most `1`, and with `v` of mean above `m L` under `Q₁ ^ m`.
 * `ProbabilityTheory.exists_isLevelStoppingTime_forall_lintegral_le`: for a null of probability
   measures and a bet `exp v` on blocks of `m ≠ 0` observations, with `v ≤ C` measurable and of
   expectation at most `1` under the `m`-fold products of the members of the null, sequential tests
@@ -76,8 +76,8 @@ exactly when `τ` is one of `Filtration.piLE` (`MeasureTheory.isStoppingTime_add
 
 The bounded bet of `ProbabilityTheory.exists_bounded_bet` is the truncated logarithm of the
 mixture of an e-variable with a constant,
-`ProbabilityTheory.IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log`, for the probability
-measures of the null. The statements and proofs are adapted
+`ProbabilityTheory.IsEVar.exists_bounded_lt_integral_of_lt_eintegral_log`, for the members of the
+null of mass at most `1`. The statements and proofs are adapted
 from `EValuesResearch/Results/Numeraire.lean` and `EValuesResearch/Results/NumeraireAux.lean`
 (commit `dd4072f`) in the paper project `RemyDegenne/evalues_research`, which formalize
 [EVR26, Note 01], rewritten on the API of LMLExplore: the tests are Mathlib's hitting times
@@ -109,24 +109,25 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
 
 /-- **A bounded bet with a large expected logarithm.** For a real `L` below the bipolar rate there
 are a block length `m ≠ 0` and a measurable bounded `v` on `m` observations such that the bet
-`exp v` has expectation at most `1` under the `m`-fold product of every member of the null that is
-a probability measure, and `v` has expectation above `m L` under `Q₁ ^ m`. -/
+`exp v` has expectation at most `1` under the `m`-fold product of every member of the null of mass
+at most `1`, and `v` has expectation above `m L` under `Q₁ ^ m`. -/
 theorem exists_bounded_bet (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] {L : ℝ}
     (hL : (L : EReal) < bipolarRate Q₁ S₁) :
     ∃ m ≠ 0, ∃ v : (Fin m → 𝓧) → ℝ, Measurable v ∧ (∃ C, ∀ x, |v x| ≤ C) ∧
-      (∀ P ∈ S₁, IsProbabilityMeasure P →
+      (∀ P ∈ S₁, P Set.univ ≤ 1 →
         ∫⁻ x, ENNReal.ofReal (Real.exp (v x)) ∂Measure.pi (fun _ : Fin m ↦ P) ≤ 1) ∧
       m * L < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁ := by
-  -- an `m`-sample e-variable for the probability measures of the null with expected logarithm
-  -- above `m L`, mixed with a small constant and with its logarithm truncated above
+  -- an `m`-sample e-variable for the members of the null of mass at most `1`, with expected
+  -- logarithm above `m L`, mixed with a small constant and with its logarithm truncated above
+  set T : Set (Measure 𝓧) := {P ∈ S₁ | P Set.univ ≤ 1}
+  have hT : ∀ P ∈ T, P Set.univ ≤ 1 := fun P hP ↦ (Set.mem_sep_iff.1 hP).2
   obtain ⟨k, E, hE, hEL⟩ := exists_isEVar_lt_eintegral_of_lt_bipolarRate
-    (hL.trans_le (bipolarRate_anti (Set.inter_subset_left (t := {P | IsProbabilityMeasure P}))))
+    (hL.trans_le (bipolarRate_anti (Set.sep_subset S₁ _ : T ⊆ S₁)))
   rw [← EReal.coe_natCast, ← EReal.coe_mul, mul_comm] at hEL
   obtain ⟨C, v, hvm, hvC, hvP, hv⟩ := hE.exists_bounded_lt_integral_of_lt_eintegral_log _
-    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (Set.mem_ofPred.1 hP.2).measure_univ.le) _)
-    hEL
+    (measure_univ_le_one_of_mem_sampleNull hT _) hEL
   exact ⟨k + 1, k.succ_ne_zero, v, hvm, ⟨C, hvC⟩,
-    fun P hP hPp ↦ hvP _ (pi_mem_sampleNull ⟨hP, Set.mem_ofPred.2 hPp⟩), hv⟩
+    fun P hP hP1 ↦ hvP _ (pi_mem_sampleNull (Set.mem_sep hP hP1)), hv⟩
 
 /-! ### The sequential tests -/
 
@@ -230,7 +231,7 @@ theorem exists_isLevelStoppingTime_forall_lintegral_le_add (Q₁ : Measure 𝓧)
   set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁
   have ha : 0 < a := (mul_pos (by exact_mod_cast Nat.pos_of_ne_zero hm) hd').trans hmv
   obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_forall_lintegral_le hS₁ hm hv
-    (fun x ↦ (le_abs_self _).trans (hvC x)) fun P hP ↦ hvP P hP (hS₁ P hP)
+    (fun x ↦ (le_abs_self _).trans (hvC x)) fun P hP ↦ hvP P hP (hS₁ P hP).measure_univ.le
   -- `𝔼[τ α] ≤ m C / a + log (1/α) * (m / a)`, and `m / a < 1 / d'`
   have hma : m / a ≤ d'⁻¹ := by
     rw [inv_eq_one_div, div_le_div_iff₀ ha hd', one_mul]
