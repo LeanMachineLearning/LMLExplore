@@ -50,12 +50,16 @@ correction also applies to countably many sequential tests.
 Two kinds of sequential tests look at the data in stages. A test that looks at the data once
 rejects at the time `n` if an e-variable known at this time is at least `α⁻¹`. For i.i.d.
 observations, a test may also wait for `n` observations, and then apply to the next ones a
-sequential test chosen from the first `n`: its level is the mean of the level of the chosen test.
+sequential test chosen from the first `n`: its level is any bound, over the null, on the mean of the
+level of the chosen test.
 
-The filtration is arbitrary, and the null has no dominating measure. The null is an arbitrary set
-of measures in the definition, its order properties, its correspondence with `IsTimeUniform` and
-`IsSequentialTest` and the thresholding of p-processes; the results on e-processes assume that
-every member of the null is a probability measure.
+The filtration is arbitrary and the null is an arbitrary set of measures, without a dominating
+measure, except in the following results. Those on auxiliary variables assume that the members of
+the null are s-finite and that the laws of the auxiliary variables have mass at most one. Those for
+i.i.d. observations, `IsLevelStoppingTime.exists_isTest` and
+`isLevelStoppingTime_natCast_add_shift_iterate_piLT`, are for the filtration `Filtration.piLT` of
+the past observations and the i.i.d. null `iidNull S₁` of a set `S₁` of probability measures. The
+other restrictions are stated with the results.
 
 ## Main definitions
 
@@ -89,11 +93,13 @@ every member of the null is a probability measure.
   start replaces the auxiliary variables of a sequential test.
 * `ProbabilityTheory.IsLevelStoppingTime.exists_isTest`: at each time `n`, given the observations,
   the probability that a level-`α` sequential test with auxiliary variables has stopped is a
-  level-`α` test of the first `n` observations.
-* `ProbabilityTheory.isLevelStoppingTime_natCast_add_shift_iterate_piLT`: for i.i.d. observations,
-  waiting for `n` observations and then applying to the next ones a sequential test `σ z` of level
-  `a z`, for a `z` chosen from the first `n`, is a sequential test whose level is the largest mean
-  of `a z` under the null.
+  level-`α` test of the first `n` observations, for the i.i.d. null of a set of probability
+  measures.
+* `ProbabilityTheory.isLevelStoppingTime_natCast_add_shift_iterate_piLT`: for the i.i.d. null of a
+  set of probability measures, waiting for `n` observations and then applying to the next ones a
+  sequential test `σ z` of level `a z`, for a `z` in a countable space with measurable singletons
+  chosen measurably from the first `n`, is a sequential test of level `α` if the mean of `a z` is at
+  most `α` under every member of the null.
 * `ProbabilityTheory.isLevelStoppingTime_iff_isSequentialTest`: `τ` is a level-`α` sequential
   test exactly when the process `𝟙{τ ≤ n}` is one in the sense of `IsSequentialTest`.
 * `ProbabilityTheory.isSequentialTest_iff_isLevelStoppingTime_hittingAfter`: a `{0, 1}`-valued

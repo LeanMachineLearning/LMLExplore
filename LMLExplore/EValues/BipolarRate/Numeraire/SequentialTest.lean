@@ -24,15 +24,16 @@ observations, the probability that `τ` has stopped is a test of level `α` of `
 `α` times an e-variable, and the numeraire property bounds its ratio to `E* n`: under `Q`, the mean
 of `1 / E* n` on the event `{τ ≤ n}` is at most `α`. So `τ` stops by the time `n` with probability
 at most `c * α + Q (c < E* n)` for every finite `c`. With `α = exp (-b)` and `c = exp (b - t)`, this
-is `Q (τ ≤ n) ≤ exp (-t) + Q (log (E* n) > b - t)`: a test of level `exp (-b)` rarely stops at a
-time at which `log (E* n)` is much smaller than `b`.
+is `Q (τ ≤ n) ≤ exp (-t) + Q (log (E* n) > b - t)`: for each fixed `n`, if `log (E* n)` is rarely
+more than `b - t`, for a large `t`, then a test of level `exp (-b)` has rarely stopped by the time
+`n`.
 
 **Tests that look at the numeraires at checkpoints.** Conversely, a test may stop at the first of
 finitely many times `N 0, …, N J` at which the numeraire `E* (N j)` is at least `1 / α j`. If there
 is none and the bipolar rate of `Q` against `S` is more than `d' > 0`, it may continue after the
 time `N J` with a test of the next observations, of a level proportional to `E* (N J)`. The expected
-number of further observations is at most a constant plus `log (1 / (β * E* (N J))) / d'`. The
-constant does not depend on the levels nor on the checkpoints.
+number of further observations is at most a constant plus the positive part of
+`log (1 / (β * E* (N J))) / d'`. The constant does not depend on the levels nor on the checkpoints.
 
 ## Main statements
 
