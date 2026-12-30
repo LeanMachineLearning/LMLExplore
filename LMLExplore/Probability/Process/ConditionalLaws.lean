@@ -530,10 +530,8 @@ theorem HasCondLaws.cond (h : HasCondLaws X G ℱ P) {s : Set Ω} (hs : Measurab
   measurable := h.measurable
   exists_hasCondDistrib n := by
     have := h.isProbabilityMeasure
-    have := cond_isProbabilityMeasure hPs
     obtain ⟨κ, _, hκ, hκG⟩ := h.exists_isMarkovKernel_hasCondDistrib n
-    exact ⟨κ, (hasCondDistrib_id_iff_hasCondLaw (ℱ.le n) (h.measurable' n).aemeasurable).2
-      (hκ.hasCondLaw.cond (ℱ.le n) (ℱ.mono n.zero_le _ hs)), cond_absolutelyContinuous.ae_eq hκG⟩
+    exact ⟨κ, hκ.cond_preimage (ℱ.mono n.zero_le _ hs), cond_absolutelyContinuous.ae_eq hκG⟩
 
 /-- **The future is independent of the past** when the conditional laws do not depend on the past:
 for every `N`, the sequence of the observations `X (N + n)` is independent of `ℱ N`. -/

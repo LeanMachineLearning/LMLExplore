@@ -26,9 +26,7 @@ with `id` the identity of `Ω` into `(Ω, m)`.
 
 ## Main statements
 
-* `ProbabilityTheory.HasCondLaw.setLIntegral_comp`: the identity on every `m`-measurable set, and
-  `ProbabilityTheory.HasCondLaw.cond`: a conditional law given `m` is one under the measure
-  conditioned on an `m`-measurable set.
+* `ProbabilityTheory.HasCondLaw.setLIntegral_comp`: the identity on every `m`-measurable set.
 * `ProbabilityTheory.HasCondLaw.congr`, `ProbabilityTheory.HasCondLaw.congr_law`: conditional laws
   are invariant under almost everywhere equality of the random variable and of the conditional law.
 * `ProbabilityTheory.HasCondLaw.map`: the conditional law of the image `f ω (X ω)` of `X` by a map
@@ -129,14 +127,6 @@ theorem HasCondLaw.setLIntegral_comp (h : HasCondLaw X κ m P) (hm : m ≤ mΩ)
         rw [← lintegral_indicator (hm s hs)]
         refine lintegral_congr fun ω ↦ ?_
         by_cases hω : ω ∈ s <;> simp [hω]
-
-/-- **Conditioning on an event of `m`** does not change a conditional law given `m`: a conditional
-law `κ` of `X` given `m` under `P` is one under `P` conditioned on an `m`-measurable set `s`. -/
-theorem HasCondLaw.cond (h : HasCondLaw X κ m P) (hm : m ≤ mΩ) {s : Set Ω}
-    (hs : MeasurableSet[m] s) : HasCondLaw X κ m P[|s] where
-  lintegral_comp g hg := by
-    rw [ProbabilityTheory.cond, lintegral_smul_measure, lintegral_smul_measure,
-      h.setLIntegral_comp hm hg hs]
 
 /-- A conditional law of `X` given `m` is a conditional law of every random variable that agrees
 with `X` almost everywhere. -/
