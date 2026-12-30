@@ -42,19 +42,19 @@ then use about `2 log (1/δ) / D_max(θ)` observations at arbitrarily small leve
 ## Main statements
 
 * `LMLExplore.Identification.DesignLearning.logWealth_le_of_isGoodRound_of_ne`: the bound on the
-  log-wealths of all the answers until the end of the round of a change of answer.
+  log-wealth of an answer until the end of the round of a change of answer.
 * `Learning.IsAlgEnvSeq.ae_eventually_two_pow_le_stoppingTime_expertBetting`,
-  `Learning.IsAlgEnvSeq.two_mul_inv_le_limsup_expectedStoppingTime_expertBetting`: for any decision
-  rule whose answers change at rounds `M k → ∞` after more and more rounds without the new answer,
-  the algorithm uses at least `2 ^ (M k + 1)` observations at levels `δ` with `log (1/δ)` close to
-  `V 2 ^ M k`, and `limsup E_θ[τ_δ] / log (1/δ) ≥ 2 / V`.
-* `IdentTask.exists_bound_two_mul_inv_maxRate_le_limsup_designLearning`, in the namespace
-  `LMLExplore.Identification`: for experts that determine `D_max` with increasing values and
-  answers that change at each step, `designLearning` with some bounds `c` has
+  `Learning.IsAlgEnvSeq.two_mul_inv_le_limsup_expectedStoppingTime_expertBetting_div_log`: for any
+  decision rule whose answers change at rounds `M k → ∞` after more and more rounds without the new
+  answer, the algorithm uses at least `2 ^ (M k + 1)` observations at levels `δ` with `log (1/δ)`
+  close to `V 2 ^ M k`, and `limsup E_θ[τ_δ] / log (1/δ) ≥ 2 / V`.
+* `exists_bound_two_mul_inv_maxRate_le_limsup_expectedStoppingTime_designLearning_div_log`,
+  in the namespace `LMLExplore.Identification.IdentTask`: for experts that determine `D_max` with
+  increasing values and answers that change at each step, `designLearning` with some bounds `c` has
   `limsup E_θ[τ_δ] / log (1/δ) ≥ 2 / D_max(θ)`.
-* `IdentTask.exists_isExpert_two_mul_inv_maxRate_le_limsup_designLearning`, in the same namespace:
-  such experts exist at every model `θ` at which, for every `t < D_max(θ)`, at least two answers
-  have a rate above `t`.
+* `exists_isExpert_two_mul_inv_maxRate_le_limsup_expectedStoppingTime_designLearning_div_log`,
+  in the same namespace: such experts exist at every model `θ` at which, for every `t < D_max(θ)`,
+  at least two answers have a rate above `t`.
 
 ## Implementation notes
 
@@ -90,22 +90,23 @@ namespace DesignLearning
 
 /-- **The log-wealths before the end of the round of a change of answer**
 [EVR26, Note 59, proof of Proposition 11]. With `|g e| ≤ c e` for every expert, let the rounds from
-`p` to `t` be good for the opposite functions `-g e` and the tolerance `η ≥ 0`, with selected
-experts of values at most `V ≥ 0`, and let the answers of the experts selected in the `K` rounds
-before round `t`, with `p + K < t`, be different from that of the expert selected in round `t`.
-Then the log-wealth of every answer is at most `(V + η) (1 + 2 ^ (-K)) 2 ^ t + p 2 ^ p` until the
-end of round `t`. -/
+`p` to `t` be good for the opposite functions `-g e` and the tolerance `η ≥ 0`, let those of their
+selected experts that have the answer `i` have values at most `V ≥ 0`, and let the answers of the
+experts selected in the `K` rounds before round `t`, with `p + K < t`, be different from that of the
+expert selected in round `t`. Then the log-wealth of `i` is at most
+`(V + η) (1 + 2 ^ (-K)) 2 ^ t + p 2 ^ p` until the end of round `t`. -/
 theorem logWealth_le_of_isGoodRound_of_ne (hdec : IsDecisionRule S c dec)
     (hc : ∀ e y, |g e y| ≤ c e) (hV : 0 ≤ V) {η : ℝ} (hη : 0 ≤ η) {p K t n : ℕ} (hpK : p + K < t)
-    {y : ℕ → 𝓨} (hv : ∀ u ∈ Icc p t, task.expertValue (S (dec u y)) (g (dec u y)) θ ≤ V)
+    {y : ℕ → 𝓨} {i : ℐ}
+    (hv : ∀ u ∈ Icc p t, j (dec u y) = i → task.expertValue (S (dec u y)) (g (dec u y)) θ ≤ V)
     (hgood : ∀ u ∈ Icc p t, IsGoodRound S c (-g) dec task θ η u y)
-    (hne : ∀ u ∈ Ico (t - K) t, j (dec u y) ≠ j (dec t y)) (hn : n ≤ roundStart (t + 1)) (i : ℐ) :
+    (hne : ∀ u ∈ Ico (t - K) t, j (dec u y) ≠ j (dec t y)) (hn : n ≤ roundStart (t + 1)) :
     logWealth S c g dec j i n y ≤ (V + η) * (1 + (1 / 2) ^ K) * 2 ^ t + p * 2 ^ p := by
   have h0 : 0 ≤ (V + η) * ((1 / 2) ^ K * 2 ^ t) := by positivity
   have hstart {q : ℕ} (hpq : p ≤ q) (hqt : q ≤ t) :
       logWealth S c g dec j i (roundStart q) y ≤ (V + η) * 2 ^ q + p * 2 ^ p :=
     have hsub : Ico p q ⊆ Icc p t := Ico_subset_Icc_self.trans (Icc_subset_Icc_right hqt)
-    logWealth_roundStart_le_of_isGoodRound hdec hc hV hη hpq (fun u hu _ ↦ hv u (hsub hu))
+    logWealth_roundStart_le_of_isGoodRound hdec hc hV hη hpq (fun u hu ↦ hv u (hsub hu))
       fun u hu ↦ hgood u (hsub hu)
   have ht : t ∈ Icc p t := mem_Icc.2 ⟨by omega, le_rfl⟩
   rcases le_or_gt n (roundStart t) with hnt | hnt
@@ -113,7 +114,7 @@ theorem logWealth_le_of_isGoodRound_of_ne (hdec : IsDecisionRule S c dec)
     obtain ⟨s, rfl⟩ : ∃ s, t = s + 1 := ⟨t - 1, by omega⟩
     have hsub : Icc p s ⊆ Icc p (s + 1) := Icc_subset_Icc_right (Nat.le_succ s)
     have h := logWealth_le_of_isGoodRound (j := j) (i := i) hdec hc hV hη (by omega)
-      (fun u hu _ ↦ hv u (hsub hu)) (fun u hu ↦ hgood u (hsub hu)) hnt
+      (fun u hu ↦ hv u (hsub hu)) (fun u hu ↦ hgood u (hsub hu)) hnt
     linarith
   by_cases hi : j (dec t y) = i
   · -- in round `t`, the answer that bets did not bet in the `K` rounds before
@@ -122,7 +123,7 @@ theorem logWealth_le_of_isGoodRound_of_ne (hdec : IsDecisionRule S c dec)
         rw [← hi]
         exact hne u (mem_Ico.2 ⟨hu1, strictMono_roundStart.lt_iff_lt.1 hu2⟩)
     have h2 := hstart (show p ≤ t - K by omega) (Nat.sub_le t K)
-    have h3 := logWealth_sub_le_of_isGoodRound (j := j) (i := i) hV hη (fun _ ↦ hv t ht)
+    have h3 := logWealth_sub_le_of_isGoodRound (j := j) (i := i) hV hη (hv t ht)
       (hgood t ht) hnt.le hn
     have h4 : (2 : ℝ) ^ (t - K) = (1 / 2) ^ K * 2 ^ t := by
       rw [← pow_sub_mul_pow (2 : ℝ) (show K ≤ t by omega), one_div, inv_pow]
@@ -164,7 +165,8 @@ private lemma eventually_forall_logWealth_lt (hdec : IsDecisionRule S c dec)
   filter_upwards [hM.eventually_gt_atTop (p + K), hpow.eventually_gt_atTop (p * 2 ^ p), hne K]
     with k hk hpk hnek n hn i
   have h := logWealth_le_of_isGoodRound_of_ne (task := task) (θ := θ) hdec hc (le_max_right V 0)
-    hη.le hk (fun u _ ↦ (hv _).trans (le_max_left V 0)) (fun u hu ↦ hp u (mem_Icc.1 hu).1) hnek hn i
+    hη.le hk (i := i) (fun u _ _ ↦ (hv _).trans (le_max_left V 0))
+    (fun u hu ↦ hp u (mem_Icc.1 hu).1) hnek hn
   linarith
 
 end DesignLearning
@@ -274,7 +276,7 @@ theorem ae_eventually_two_pow_le_stoppingTime_expertBetting
 `Learning.IsAlgEnvSeq.ae_eventually_two_pow_le_stoppingTime_expertBetting`, the expected stopping
 times of the algorithm satisfy `limsup E_θ[τ_δ] / log (1/δ) ≥ 2 / V` as `δ → 0⁺`, in `ℝ≥0∞`, with
 `2 / V = ∞` if `V ≤ 0`. -/
-theorem two_mul_inv_le_limsup_expectedStoppingTime_expertBetting
+theorem two_mul_inv_le_limsup_expectedStoppingTime_expertBetting_div_log
     (h : IsAlgEnvSeq O X Y (samplingRule S c dec hdec a₀) (Environment.bandit (task.ν θ)) P)
     (hg : ∀ e, Measurable (g e)) (hc : ∀ e y, |g e y| ≤ c e) (hu : ∀ e, u e ≤ 1)
     (hv : ∀ e, task.expertValue (S e) (g e) θ ≤ V) (hM : Tendsto M atTop atTop)
@@ -392,8 +394,9 @@ increase and answers with `j (e + 1) ≠ j e` for every `e`. Then for some bound
 `|g e| ≤ c e` for every `e`, the algorithm `designLearning` with any default arm `a₀` and any
 weights `w i ≤ 1` satisfies `limsup E_θ[τ_δ] / log (1/δ) ≥ 2 / D_max(θ)` as `δ → 0⁺`, in `ℝ≥0∞`,
 with `2 / 0 = ∞` and `2 / ∞ = 0`. -/
-theorem exists_bound_two_mul_inv_maxRate_le_limsup_designLearning (hg : ∀ e, Measurable (g e))
-    (hb : ∀ e, ∃ C, ∀ y, |g e y| ≤ C) (hdet : task.DeterminesMaxRate S g θ)
+theorem exists_bound_two_mul_inv_maxRate_le_limsup_expectedStoppingTime_designLearning_div_log
+    (hg : ∀ e, Measurable (g e)) (hb : ∀ e, ∃ C, ∀ y, |g e y| ≤ C)
+    (hdet : task.DeterminesMaxRate S g θ)
     (hv : StrictMono fun e ↦ task.expertValue (S e) (g e) θ) (hj : ∀ e, j (e + 1) ≠ j e) :
     ∃ c : ℕ → ℕ, (∀ e y, |g e y| ≤ c e) ∧ ∀ (a₀ : α) (w : ℐ → ℝ≥0∞), (∀ i, w i ≤ 1) →
       2 * (task.maxRate θ).toENNReal⁻¹ ≤ limsup (fun δ ↦ expectedStoppingTime
@@ -409,7 +412,7 @@ theorem exists_bound_two_mul_inv_maxRate_le_limsup_designLearning (hg : ∀ e, M
   have hrun := IT.isAlgEnvSeq_trajMeasure (samplingRule S c (sel S c g) (isDecisionRule_sel hg) a₀)
     (Environment.bandit (task.ν θ))
   -- the answer changes at the admission of each expert
-  refine hrun.two_mul_inv_le_limsup_expectedStoppingTime_expertBetting (j := j)
+  refine hrun.two_mul_inv_le_limsup_expectedStoppingTime_expertBetting_div_log (j := j)
     (u := fun e ↦ w (j e)) hg hc (fun e ↦ hw _) (fun e ↦ EReal.toReal_le_toReal (hle e)
       (EReal.coe_ne_bot _) htop)
     (M := fun k ↦ 2 ^ (k + 1 + ∑ a, S (k + 1) a + c (k + 1))) ?_ ?_
@@ -436,8 +439,8 @@ of experts `(j e, S e, g e)` that determines `D_max` at `θ` and some bounds `c`
 for every `e`, the algorithm `designLearning` with any default arm `a₀` and any weights `w i ≤ 1`
 satisfies `limsup E_θ[τ_δ] / log (1/δ) ≥ 2 / D_max(θ)` as `δ → 0⁺`, in `ℝ≥0∞`, with `2 / 0 = ∞` and
 `2 / ∞ = 0`. -/
-theorem exists_isExpert_two_mul_inv_maxRate_le_limsup_designLearning [Nonempty α] [Nonempty ℐ]
-    (h : ∀ t < task.maxRate θ, {i | t < task.answerRate θ i}.Nontrivial) :
+theorem exists_isExpert_two_mul_inv_maxRate_le_limsup_expectedStoppingTime_designLearning_div_log
+    [Nonempty α] [Nonempty ℐ] (h : ∀ t < task.maxRate θ, {i | t < task.answerRate θ i}.Nontrivial) :
     ∃ (j : ℕ → ℐ) (S : ℕ → α → ℕ) (g : (e : ℕ) → ((Σ a, Fin (S e a)) → 𝓨) → ℝ) (c : ℕ → ℕ)
       (hg : ∀ e, task.IsExpert (j e) (S e) (g e)), (∀ e y, |g e y| ≤ c e) ∧
       task.DeterminesMaxRate S g θ ∧ ∀ (a₀ : α) (w : ℐ → ℝ≥0∞), (∀ i, w i ≤ 1) →
@@ -445,7 +448,8 @@ theorem exists_isExpert_two_mul_inv_maxRate_le_limsup_designLearning [Nonempty �
           (designLearning S c g (fun e ↦ (hg e).measurable) a₀ j w δ)
             (Environment.bandit (task.ν θ)) / ENNReal.ofReal (Real.log (1 / δ))) (𝓝[>] 0) := by
   obtain ⟨j, S, g, hg, hdet, hv, hj⟩ := task.exists_isExpert_determinesMaxRate_strictMono_ne h
-  obtain ⟨c, hc, hlim⟩ := exists_bound_two_mul_inv_maxRate_le_limsup_designLearning
+  obtain ⟨c, hc, hlim⟩ :=
+    exists_bound_two_mul_inv_maxRate_le_limsup_expectedStoppingTime_designLearning_div_log
     (fun e ↦ (hg e).measurable) (fun e ↦ (hg e).bounded) hdet hv hj
   exact ⟨j, S, g, c, hg, hc, hdet, hlim⟩
 

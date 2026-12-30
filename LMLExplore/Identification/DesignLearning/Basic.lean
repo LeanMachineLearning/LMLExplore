@@ -754,6 +754,7 @@ lemma wealth_succ (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
 
 /-- The increment of the log-wealth for the opposite functions `-g e` is the opposite of the
 increment. -/
+@[simp]
 lemma logWealthInc_neg (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
     logWealthInc S c (-g) dec j i n y = -logWealthInc S c g dec j i n y := by
   classical
@@ -761,6 +762,7 @@ lemma logWealthInc_neg (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) 
   split_ifs <;> simp
 
 /-- The log-wealth for the opposite functions `-g e` is the opposite of the log-wealth. -/
+@[simp]
 lemma logWealth_neg (j : ℕ → ℐ) (i : ℐ) (n : ℕ) (y : ℕ → 𝓨) :
     logWealth S c (-g) dec j i n y = -logWealth S c g dec j i n y := by
   simp only [logWealth_def, logWealthInc_neg, sum_neg_distrib]

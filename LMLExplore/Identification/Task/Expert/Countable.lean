@@ -155,6 +155,7 @@ theorem exists_isExpert_expertValue_eq [Nonempty α] {θ : Θ} {i : ℐ} {t : �
   have hN : (0 : ℝ) < (∑ a, S e a : ℕ) := by
     exact_mod_cast Fintype.sum_pos (pos_iff_ne_zero.2 (hg e).shape_ne_zero)
   refine ⟨S e, _, (hg e).sub_const (mul_nonneg hN.le (sub_nonneg.2 he.le)), ?_⟩
-  rw [(hg e).expertValue_sub_const, mul_div_cancel_left₀ _ hN.ne', sub_sub_cancel]
+  rw [task.expertValue_sub_const ((hg e).integrable θ), mul_div_cancel_left₀ _ hN.ne',
+    sub_sub_cancel]
 
 end LMLExplore.Identification.IdentTask

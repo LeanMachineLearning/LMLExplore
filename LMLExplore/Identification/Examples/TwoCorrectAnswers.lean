@@ -36,8 +36,9 @@ the experts determine the rate `D*`, the limit is `1 / D*`
 * `LMLExplore.Identification.answerRate_twoBernoulliTask_none`,
   `LMLExplore.Identification.maxRate_twoBernoulliTask_none`: at the model `none`, both answers have
   the rate `d(p, q)`, and `D_max = d(p, q)`.
-* `LMLExplore.Identification.exists_two_mul_inv_klBer_le_limsup_twoBernoulliTask`: the algorithm
-  that learns the design, twice as slow as `1 / D_max` at the model `none`.
+* `exists_two_mul_inv_le_limsup_expectedStoppingTime_designLearning_twoBernoulliTask_div_log`,
+  in the namespace `LMLExplore.Identification`: the algorithm that learns the design, twice as slow
+  as `1 / D_max` at the model `none`.
 
 ## Implementation notes
 
@@ -90,6 +91,7 @@ lemma alt_twoBernoulliTask (i : Bool) : (twoBernoulliTask p q).alt i = {some i} 
 
 /-- **Both answers have the rate `d(p, q)`** at the model `none` of `twoBernoulliTask p q`
 [EVR26, Note 59, Proposition 11]. -/
+@[simp]
 theorem answerRate_twoBernoulliTask_none (i : Bool) :
     (twoBernoulliTask p q).answerRate none i = klBer p q := by
   have hcost (w : Bool → ℝ) :
@@ -110,8 +112,9 @@ theorem answerRate_twoBernoulliTask_none (i : Bool) :
 @[simp]
 theorem maxRate_twoBernoulliTask_none :
     (twoBernoulliTask p q).maxRate none = klBer p q := by
-  simp [IdentTask.maxRate_def, answerRate_twoBernoulliTask_none]
+  simp [IdentTask.maxRate_def]
 
+open IdentTask in
 /-- **The algorithm that learns the design can be twice as slow with two correct answers**
 [EVR26, Note 59, Proposition 11, for `p = 1/2` and `q = 1/4`]. For some sequence of experts
 `(j e, S e, g e)` of `twoBernoulliTask p q` that determines `D_max = d(p, q)` at the model `none`,
@@ -120,7 +123,7 @@ algorithm `designLearning` with any default arm `a₀` and any weights `w i ≤ 
 `limsup E[τ_δ] / log (1/δ) ≥ 2 / d(p, q)` at the model `none` as `δ → 0⁺`, in `ℝ≥0∞`. The rate
 `d(p, q)` is positive if `p ≠ q` (`LMLExplore.klBer_eq_zero_iff`), and finite if `0 < q < 1`
 (`LMLExplore.klBer_ne_top`). -/
-theorem exists_two_mul_inv_klBer_le_limsup_twoBernoulliTask :
+theorem exists_two_mul_inv_le_limsup_expectedStoppingTime_designLearning_twoBernoulliTask_div_log :
     ∃ (j : ℕ → Bool) (S : ℕ → Bool → ℕ) (g : (e : ℕ) → ((Σ a, Fin (S e a)) → Bool) → ℝ)
       (c : ℕ → ℕ) (hg : ∀ e, (twoBernoulliTask p q).IsExpert (j e) (S e) (g e)),
       (∀ e y, |g e y| ≤ c e) ∧ (twoBernoulliTask p q).DeterminesMaxRate S g none ∧
@@ -129,11 +132,11 @@ theorem exists_two_mul_inv_klBer_le_limsup_twoBernoulliTask :
           (designLearning S c g (fun e ↦ (hg e).measurable) a₀ j w δ)
             (Environment.bandit ((twoBernoulliTask p q).ν none)) /
               ENNReal.ofReal (Real.log (1 / δ))) (𝓝[>] 0) := by
-  have h := (twoBernoulliTask p q).exists_isExpert_two_mul_inv_maxRate_le_limsup_designLearning
-    (θ := none) fun t ht ↦ by
-      rw [maxRate_twoBernoulliTask_none] at ht
-      exact ⟨false, by simp [answerRate_twoBernoulliTask_none, ht], true,
-        by simp [answerRate_twoBernoulliTask_none, ht], Bool.false_ne_true⟩
+  have h :=
+    exists_isExpert_two_mul_inv_maxRate_le_limsup_expectedStoppingTime_designLearning_div_log
+      (task := twoBernoulliTask p q) (θ := none) fun t ht ↦ by
+        rw [maxRate_twoBernoulliTask_none] at ht
+        exact ⟨false, by simp [ht], true, by simp [ht], Bool.false_ne_true⟩
   simpa only [maxRate_twoBernoulliTask_none, EReal.toENNReal_coe] using h
 
 end LMLExplore.Identification
