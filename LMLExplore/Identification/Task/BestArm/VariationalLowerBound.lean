@@ -39,6 +39,8 @@ are of this form.
 
 ## Main statements
 
+* `exists_pos_forall_two_mul_mul_sq_sub_le`: one constant `ρ > 0` satisfies the condition
+  `2 ρ (μ c - μ c') ^ 2 ≤ v c` of the next statements for all the vectors `μ` with `‖μ‖ ≤ r`.
 * `IdentTask.IsDeltaCorrectOnStop.measureReal_histOutputMeasure_le_of_gaussianReal`: for Gaussian
   best arm identification, an algorithm `δ`-correct when it stops answers `a` with probability at
   most `δ` on every vector of means `l` with `l a ≤ l k` for some `k ≠ a`.
@@ -84,6 +86,28 @@ open MeasureTheory ProbabilityTheory InformationTheory Learning Finset Real
 open scoped ENNReal NNReal
 
 namespace LMLExplore.Identification
+
+/-- For variances `v c ≠ 0` and every `r`, some `ρ > 0` satisfies the condition
+`2 ρ (μ c - μ c') ^ 2 ≤ v c` of the variational lower bound for all arms `c` and `c'`, at every
+vector of means `μ` with `‖μ‖ ≤ r`. -/
+lemma exists_pos_forall_two_mul_mul_sq_sub_le {α : Type*} [Fintype α] {v : α → ℝ≥0}
+    (hv : ∀ c, v c ≠ 0) (r : ℝ) :
+    ∃ ρ > 0, ∀ μ : α → ℝ, ‖μ‖ ≤ r → ∀ c c', 2 * ρ * (μ c - μ c') ^ 2 ≤ v c := by
+  cases isEmpty_or_nonempty α
+  · exact ⟨1, one_pos, fun μ _ c ↦ isEmptyElim c⟩
+  obtain ⟨c₀, hc₀⟩ := Finite.exists_min v
+  have hvc₀ : (0 : ℝ) < v c₀ := NNReal.coe_pos.2 (pos_iff_ne_zero.2 (hv c₀))
+  refine ⟨v c₀ / (2 * (2 * |r| + 1) ^ 2), by positivity, fun μ hμ c c' ↦ ?_⟩
+  have h : |μ c - μ c'| ≤ 2 * |r| + 1 := by
+    have h1 : |μ c| ≤ ‖μ‖ := norm_le_pi_norm μ c
+    have h2 : |μ c'| ≤ ‖μ‖ := norm_le_pi_norm μ c'
+    linarith [abs_sub (μ c) (μ c'), le_abs_self r]
+  calc 2 * (v c₀ / (2 * (2 * |r| + 1) ^ 2)) * (μ c - μ c') ^ 2
+  _ ≤ 2 * (v c₀ / (2 * (2 * |r| + 1) ^ 2)) * (2 * |r| + 1) ^ 2 := by
+      rw [← sq_abs (μ c - μ c')]
+      gcongr
+  _ = (v c₀ : ℝ) := by field_simp
+  _ ≤ v c := NNReal.coe_le_coe.2 (hc₀ c)
 
 namespace IdentTask.IsDeltaCorrectOnStop
 
