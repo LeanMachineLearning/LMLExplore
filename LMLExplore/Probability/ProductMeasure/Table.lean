@@ -9,6 +9,7 @@ public import LMLExplore.Probability.ProductMeasure
 public import Mathlib.Probability.Moments.Variance
 import LeanMachineLearning.ForMathlib.Probability.HasLaw
 import LMLExplore.Probability.Moments.Variance
+import LMLExplore.Probability.Process.StoppedValue
 import Mathlib.Probability.Independence.Integration
 
 /-!
@@ -510,8 +511,7 @@ variable [Finite α] {R : (ℕ → 𝓤) × (ℕ → α → 𝓧) → ℕ × (α
 /-- The seeds and the table after a measurable random shape are measurable. -/
 lemma measurable_shiftArray_apply (hRm : Measurable R) :
     Measurable fun ω ↦ shiftArray (R ω) ω :=
-  (measurable_from_prod_countable_left (f := fun p : _ × (ℕ × (α → ℕ)) ↦ shiftArray p.2 p.1)
-    fun r ↦ measurable_shiftArray r).comp (measurable_id.prodMk hRm)
+  measurable_apply_of_countable measurable_shiftArray hRm
 
 /-- **Restart at a random shape.** Under `arrayLaw ρ ν`, let the random shape `R` be determined
 by the entries below itself. A function of the entries below `R` is independent of the seeds and
@@ -786,9 +786,8 @@ lemma measurable_tableProd (hg : ∀ a, Measurable (g a)) (n : α → ℕ) :
 measurable. -/
 lemma measurable_tableProd_shape (hg : ∀ a, Measurable (g a)) (hσ : Measurable σ) :
     Measurable fun ω ↦ tableProd g (σ ω).2 ω.2 :=
-  (measurable_from_prod_countable_left
-    (f := fun p : ((ℕ → 𝓤) × (ℕ → α → 𝓧)) × (α → ℕ) ↦ tableProd g p.2 p.1.2)
-    fun n ↦ (measurable_tableProd hg n).comp measurable_snd).comp (measurable_id.prodMk hσ.snd)
+  measurable_apply_of_countable (u := fun n (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) ↦ tableProd g n ω.2)
+    (fun n ↦ (measurable_tableProd hg n).comp measurable_snd) hσ.snd
 
 omit m𝓤 m𝓧 in
 /-- The product over the observations below a random shape determined by the entries below itself is
