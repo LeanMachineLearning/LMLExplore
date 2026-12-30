@@ -58,6 +58,8 @@ is either an assumption or a consequence of the presence of a rival `j ≠ a`.
 * `LMLExplore.Identification.gaussianBaiDualWeight_of_ne`,
   `LMLExplore.Identification.sum_gaussianBaiDualWeight`: the formula of `q_j`, and
   `∑_{j ≠ a} q_j = 1`.
+* `LMLExplore.Identification.exists_le_of_sum_gaussianBaiDualWeight_mul_le`: if
+  `∑_{j ≠ a} q_j x_j ≤ y`, then `x_j ≤ y` for some `j ≠ a`.
 * `LMLExplore.Identification.sum_gaussianBaiDualWeight_mul_sq_sub_gaussianBaiAlt`: the identity
   `∑_{j ≠ a} q_j (μ c - l_j c)² / (2 v c) = D*` for all `c`.
 * `LMLExplore.Identification.sum_gaussianBaiDualWeight_mul_sum_mul_sq_sub_gaussianBaiAlt`,
@@ -330,6 +332,19 @@ theorem sum_gaussianBaiDualWeight (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ
     ← Finset.sum_erase_add _ _ (Finset.mem_univ a)]
   field_simp
 
+/-- With at least two arms, variances `v c ≠ 0` and `μ b ≠ μ a` for all `b ≠ a`, if the average of
+`x` with the dual weights is at most `y`, that is `∑_{j ≠ a} q_j x_j ≤ y`, then `x_j ≤ y` for some
+`j ≠ a`. -/
+lemma exists_le_of_sum_gaussianBaiDualWeight_mul_le (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ b ≠ μ a)
+    {x : α → ℝ} {y : ℝ}
+    (h : ∑ j ∈ Finset.univ.erase a, gaussianBaiDualWeight v μ a j * x j ≤ y) :
+    ∃ j ≠ a, x j ≤ y := by
+  obtain ⟨j, hj, hle⟩ := Finset.exists_le_of_sum_le Finset.univ_nontrivial.erase_nonempty
+    (h.trans_eq (by rw [← Finset.sum_mul, sum_gaussianBaiDualWeight hv hμ, one_mul]) :
+      _ ≤ ∑ j ∈ Finset.univ.erase a, gaussianBaiDualWeight v μ a j * y)
+  exact ⟨j, Finset.ne_of_mem_erase hj,
+    le_of_mul_le_mul_left hle (gaussianBaiDualWeight_pos hv hμ j)⟩
+
 /-- **On average, the closest alternatives are equally distant from `μ` at every arm**
 [EVR26, Note 67, (1.1)]. With at least two arms, variances `v c ≠ 0` and `μ b ≠ μ a` for all
 `b ≠ a`, `∑_{j ≠ a} q_j (μ c - l_j c)² / (2 v c) = D*` for every arm `c`. -/
@@ -382,12 +397,9 @@ theorem sum_gaussianBaiDualWeight_mul_sum_mul_sq_sub_gaussianBaiAlt (hv : ∀ c,
 theorem exists_sum_mul_sq_sub_gaussianBaiAlt_le (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ b ≠ μ a)
     (n : α → ℝ) :
     ∃ j ≠ a, ∑ c, n c * ((μ c - gaussianBaiAlt v μ a j c) ^ 2 / (2 * v c)) ≤
-      gaussianBaiValue v μ a * ∑ c, n c := by
-  obtain ⟨j, hj, hle⟩ := Finset.exists_le_of_sum_le Finset.univ_nontrivial.erase_nonempty
-    ((sum_gaussianBaiDualWeight_mul_sum_mul_sq_sub_gaussianBaiAlt hv hμ n).trans_le
-      ((one_mul _).symm.trans_le (by rw [← sum_gaussianBaiDualWeight hv hμ, Finset.sum_mul])))
-  exact ⟨j, Finset.ne_of_mem_erase hj,
-    le_of_mul_le_mul_left hle (gaussianBaiDualWeight_pos hv hμ j)⟩
+      gaussianBaiValue v μ a * ∑ c, n c :=
+  exists_le_of_sum_gaussianBaiDualWeight_mul_le hv hμ
+    (sum_gaussianBaiDualWeight_mul_sum_mul_sq_sub_gaussianBaiAlt hv hμ n).le
 
 /-! ### Finitely many alternatives that replace the closest ones -/
 
@@ -540,11 +552,7 @@ theorem ae_forall_exists_sumLLR_gaussianBaiAlt_le
           (noiseSum (Environment.bandit (ν μ)) O A Y a n ω / gaussianBaiAlloc v μ a a -
             noiseSum (Environment.bandit (ν μ)) O A Y b n ω / gaussianBaiAlloc v μ a b) := by
   filter_upwards [ae_forall_sum_gaussianBaiDualWeight_mul_sumLLR_eq h hv hν hμ] with ω hω n
-  obtain ⟨j, hj, hle⟩ := Finset.exists_le_of_sum_le Finset.univ_nontrivial.erase_nonempty
-    (((hω n).trans (one_mul _).symm).trans_le
-      (by rw [← sum_gaussianBaiDualWeight hv hμ, Finset.sum_mul]))
-  exact ⟨j, Finset.ne_of_mem_erase hj,
-    le_of_mul_le_mul_left hle (gaussianBaiDualWeight_pos hv hμ j)⟩
+  exact exists_le_of_sum_gaussianBaiDualWeight_mul_le hv hμ (hω n).le
 
 end Run
 
