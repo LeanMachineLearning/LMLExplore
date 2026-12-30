@@ -32,6 +32,12 @@ set does not depend on `P`.
   letters of a sequence, as a product over the times and over the transitions.
 * `ProbabilityTheory.forall_wordProb_markovChainLaw_ne_zero_iff`: the sequences whose first letters
   all have a positive probability.
+* `ProbabilityTheory.exists_ne_zero_forall_pow_le_wordProb_markovChainLaw`: on a finite space, the
+  probabilities of the first `n + 1` letters that are not `0` are at least `c ^ (n + 1)`, for some
+  `c > 0`.
+* `ProbabilityTheory.exists_finset_forall_wordProb_markovChainLaw_ne_zero`: on a finite space, a
+  finite part of any family of Markov laws is enough to give a positive probability to the first
+  letters of all the sequences for which some law of the family does.
 * `ProbabilityTheory.ae_tendsto_log_wordProb_div_wordProb_markovChainLaw`: the growth of the
   likelihood ratio.
 
@@ -120,6 +126,48 @@ lemma forall_wordProb_markovChainLaw_ne_zero_iff {μ : Measure α} {κ : Kernel 
       rw [wordProb_markovChainLaw_add_one]
       exact mul_ne_zero h0 (Finset.prod_ne_zero_iff.2 fun t _ ↦ h t)
     exact ne_bot_of_le_ne_bot h1 (antitone_wordProb _ x n.le_succ)
+
+/-- **The probabilities of the words of a Markov law decrease at most exponentially**: for a Markov
+law on a finite space, there is `c > 0` such that the probability of the first `n + 1` letters of
+any sequence is `0` or at least `c ^ (n + 1)`. -/
+lemma exists_ne_zero_forall_pow_le_wordProb_markovChainLaw [Finite α] (μ : Measure α)
+    (κ : Kernel α α) [IsMarkovKernel κ] : ∃ c : ℝ≥0∞, c ≠ 0 ∧ ∀ (n : ℕ) (x : ℕ → α),
+      wordProb (markovChainLaw μ κ) (n + 1) x ≠ 0 →
+        c ^ (n + 1) ≤ wordProb (markovChainLaw μ κ) (n + 1) x := by
+  -- a positive lower bound of the positive masses
+  have h : ∀ᶠ c in 𝓝[>] (0 : ℝ≥0∞), (∀ y, μ {y} ≠ 0 → c ≤ μ {y}) ∧
+      ∀ p : α × α, κ p.1 {p.2} ≠ 0 → c ≤ κ p.1 {p.2} :=
+    (eventually_all.2 fun y ↦ eventually_imp_distrib_left.2 fun hy ↦
+      nhdsWithin_le_nhds (Iic_mem_nhds (pos_iff_ne_zero.2 hy))).and
+    (eventually_all.2 fun p ↦ eventually_imp_distrib_left.2 fun hp ↦
+      nhdsWithin_le_nhds (Iic_mem_nhds (pos_iff_ne_zero.2 hp)))
+  obtain ⟨c, ⟨hμ, hκ⟩, hc⟩ := (h.and self_mem_nhdsWithin).exists
+  refine ⟨c, (Set.mem_Ioi.1 hc).ne', fun n x hx ↦ ?_⟩
+  rw [wordProb_markovChainLaw_add_one] at hx ⊢
+  have h2 := Finset.prod_ne_zero_iff.1 (right_ne_zero_of_mul hx)
+  calc c ^ (n + 1)
+  _ = c * ∏ _t ∈ range n, c := by simp [pow_succ']
+  _ ≤ _ := mul_le_mul' (hμ _ (left_ne_zero_of_mul hx))
+    (Finset.prod_le_prod fun t ht ↦ hκ (x t, x (t + 1)) (h2 t ht))
+
+/-- **Finitely many laws of a family of Markov laws charge all the sequences that the family
+charges**: on a finite space, any family of Markov laws, with initial measures `μ i` and transition
+kernels `κ i`, has a finite part `s` such that, for every sequence `x`, if some law of the family
+gives a positive probability to all the first letters of `x`, then some law with `i ∈ s` does. -/
+lemma exists_finset_forall_wordProb_markovChainLaw_ne_zero [Finite α] {ι : Type*}
+    (μ : ι → Measure α) (κ : ι → Kernel α α) [∀ i, IsMarkovKernel (κ i)] :
+    ∃ s : Finset ι, ∀ x : ℕ → α, (∃ i, ∀ n, wordProb (markovChainLaw (μ i) (κ i)) n x ≠ 0) →
+      ∃ i ∈ s, ∀ n, wordProb (markovChainLaw (μ i) (κ i)) n x ≠ 0 := by
+  classical
+  simp only [forall_wordProb_markovChainLaw_ne_zero_iff]
+  -- whether a law charges a sequence depends on the first letter and on the set of the transitions
+  let Z := {z : α × Set (α × α) // ∃ i, μ i {z.1} ≠ 0 ∧ ∀ p ∈ z.2, κ i p.1 {p.2} ≠ 0}
+  have := Fintype.ofFinite Z
+  choose f hf using fun z : Z ↦ z.property
+  refine ⟨Finset.univ.image f, fun x ⟨i, h0, h⟩ ↦ ?_⟩
+  let z : Z := ⟨(x 0, Set.range fun t ↦ (x t, x (t + 1))), i, h0, Set.forall_mem_range.2 h⟩
+  exact ⟨f z, Finset.mem_image_of_mem f (Finset.mem_univ z), (hf z).1,
+    fun t ↦ (hf z).2 _ ⟨t, rfl⟩⟩
 
 /-! ### The likelihood ratio along a path -/
 

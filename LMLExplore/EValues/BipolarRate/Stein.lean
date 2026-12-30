@@ -6,12 +6,14 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Basic
+public import Mathlib.Analysis.Asymptotics.ExpGrowth
+import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.Numeraire.Basic
+import LMLExplore.MeasureTheory.Measure.Continuity
 import LMLExplore.Probability.ProductMeasure
-import Mathlib.MeasureTheory.Integral.Indicator
 
 /-!
 # A Stein lemma for composite nulls, with the bipolar rate as exponent
@@ -38,19 +40,28 @@ For a simple null `{P₁}`, the bipolar rate is `klDiv Q₁ P₁`
 (`ProbabilityTheory.bipolarRate_singleton`), and this is the Chernoff–Stein lemma with its strong
 converse.
 
-* **Achievability**, for `β < 1`. For a real `r < d`, the event where the numeraire of the
-  `n`-sample null exceeds `exp (n r)` has probability at most `exp (- n r)` under every member of
-  the null, by Markov's inequality (`ProbabilityTheory.IsEVar.measure_inv_le_le`). Almost surely
-  under the i.i.d. law of `Q₁`, the numeraires grow at the rate `d`
-  (`ProbabilityTheory.ae_tendsto_log_numeraire_div_bipolarRate`), so that the sequence is
-  eventually in that event of its first `n` terms, whose probability therefore tends to `1`.
-* **Strong converse**, for `0 < β`. For a real `r > d`, let `C n` be a test of `n` observations of
-  power at least `β` and size at most `exp (- n r)` when there is one, and `∅` otherwise. The bets
-  `exp (n r) 𝟙_{C n}` are `n`-sample e-variables, so almost surely they eventually stay below
-  `exp (n r)` (`ProbabilityTheory.ae_limsup_log_div_le_bipolarRate`): almost surely the first `n`
-  observations are eventually outside `C n`, whose probability under `Q₁ ^ n` therefore tends to
-  `0`. Eventually it is below `β`, so that eventually no test of power at least `β` has size at
-  most `exp (- n r)`.
+The two bounds are first proved for the tests of the first `n` terms of a sequence, for any set `N`
+of laws of sequences and any alternative `Q`, finite for the second bound, with a rate of the
+evidence that can be random. They bound the exponent `-(1/n) log α*_n(β)`, where `α*_n(β)` is now
+the smallest size of a test of the first `n` terms with power at least `β`.
+
+* **Achievability.** Let `M n` be e-variables for `N` that are functions of the first `n` terms. The
+  tests that reject when `M n` is at least `exp (n c)` have size at most `exp (- n c)`, by Markov's
+  inequality (`ProbabilityTheory.IsEVar.measure_inv_le_le`). Along a sequence for which the rate of
+  `M` is more than `c`, all these tests eventually reject, so that the `liminf` of their powers is
+  at least the probability of these sequences. The exponent is then at least `r` if the rate of `M`
+  is at least `r` with a probability larger than `β`.
+* **Strong converse.** Suppose that no sequence of such e-variables grows faster than a random rate
+  `L`. Almost surely where `L < c`, among any tests `C n` of size at most `exp (- n c)`, only
+  finitely many reject: otherwise the bets on these tests, `(⨆ P ∈ N, P (C n))⁻¹` on `C n` and `0`
+  elsewhere, which are e-variables, would have an upper exponential growth at least `c`.
+  So the `limsup` of the powers of these tests is at most `Q {c ≤ L}`. The exponent is then at most
+  `r` if `Q {c ≤ L} < β` for every `c > r`.
+
+For the i.i.d. null, the rate is not random. The numeraires of the `n`-sample nulls grow at the rate
+`d` (`ProbabilityTheory.ae_tendsto_log_numeraire_div_bipolarRate`), and no sequence of e-variables
+grows faster (`ProbabilityTheory.ae_limsup_log_div_le_bipolarRate_of_adapted`). So the exponent is
+at least `d` for `β < 1` and at most `d` for `0 < β`.
 
 The alternative must be a probability measure: for `Q₁ = 0`, `β > 0` and `n ≥ 1`, no test has power
 `β`, so that `α*_n(β) = ∞` and the quotient is `⊥`.
@@ -69,6 +80,14 @@ The alternative must be a probability measure: for `Q₁ = 0`, `β > 0` and `n �
 * `ProbabilityTheory.minTestSize_map_initSeg_eq_iInf_piLT`: for laws of sequences, i.i.d. or not,
   the smallest size of a test of the first `n` terms is this infimum over the events of time `n` of
   `Filtration.piLT`.
+* `ProbabilityTheory.ae_eventually_notMem_of_lt_neg_expGrowthSup`: if no sequence of e-variables
+  grows faster than `L`, then almost surely, if `L` is smaller than the exponent of the sizes of the
+  tests `C n`, only finitely many of them reject.
+* `ProbabilityTheory.le_liminf_neg_log_minTestSize_map_initSeg_div`: achievability for a random
+  rate, `r ≤ liminf -(1/n) log α*_n(β)` if some e-variables have a rate at least `r` with a
+  probability larger than `β`.
+* `ProbabilityTheory.limsup_neg_log_minTestSize_map_initSeg_div_le`: the strong converse for a
+  random rate, `limsup -(1/n) log α*_n(β) ≤ r` if `Q {c ≤ L} < β` for every `c > r`.
 * `ProbabilityTheory.bipolarRate_le_liminf_neg_log_minTestSize_div`: achievability,
   `d ≤ liminf -(1/n) log α*_n(β)` for `β < 1`.
 * `ProbabilityTheory.limsup_neg_log_minTestSize_div_le_bipolarRate`: the strong converse,
@@ -86,11 +105,10 @@ The statements and proofs are adapted from `EValuesResearch/Results/Numeraire.le
 the observations is adapted from `EValuesResearch/ForLMLExplore/EValues/BipolarRate/TestSize.lean`
 in `RemyDegenne/evalues_research` at commit `6db2ef6`, which has the two inequalities.
 
-The achievability is proved on the i.i.d. sequence, with events of time `n` of `Filtration.piLT`.
-The converse chooses tests of `n` observations, for which the bets are `n`-sample e-variables. The
-probabilities of these tests under `Q₁ ^ n` are those of their preimages under the initial segments
-of the i.i.d. sequence (`MeasureTheory.measurePreserving_initSeg`), and their limit comes from
-`MeasureTheory.tendsto_measure_pi_zero_of_ae_eventually_notMem`.
+The two bounds for a random rate generalize the arguments of [EVR26, Note 01] for the i.i.d. null,
+and `ae_eventually_notMem_of_lt_neg_expGrowthSup` generalizes the lemma
+`ae_eventually_notMem_of_markovRate_lt` of `EValuesResearch/Results/DependentNulls/Markov.lean` at
+commit `6db2ef6`, which is for a null of Markov laws.
 
 ## References
 
@@ -104,7 +122,7 @@ of the i.i.d. sequence (`MeasureTheory.measurePreserving_initSeg`), and their li
 
 public section
 
-open MeasureTheory Filter InformationTheory
+open ExpGrowth Filter InformationTheory MeasureTheory
 open scoped ENNReal Topology
 
 namespace ProbabilityTheory
@@ -185,87 +203,124 @@ lemma minTestSize_map_initSeg_eq_iInf_piLT {𝓧 : Type*} {m𝓧 : MeasurableSpa
 
 end MinTestSize
 
+/-! ### Tests of the first terms of a sequence, for a random rate -/
+
+section RandomRate
+
+/-- **The tests of an exponentially small size eventually accept where the evidence grows more
+slowly.** Let `N` be a set of measures on `Ω` with a filtration `ℱ`, `Q` a measure on `Ω`, and
+`L ω` a random rate such that every sequence of e-variables `M n` for `N`, with `M n` measurable at
+time `n`, almost surely has an upper exponential growth at most `L`. If `C n` is an event of time
+`n`, for every `n`, then almost surely, if `L ω` is smaller than the exponent
+`liminf -(1/n) log (⨆ P ∈ N, P (C n))` of the sizes, `ω` is outside `C n` for all large `n`. -/
+theorem ae_eventually_notMem_of_lt_neg_expGrowthSup {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {Q : Measure Ω} {N : Set (Measure Ω)} {ℱ : Filtration ℕ mΩ} {L : Ω → EReal}
+    (hL : ∀ M : ℕ → Ω → ℝ≥0∞, Adapted ℱ M → (∀ n, IsEVar (M n) N) →
+      ∀ᵐ ω ∂Q, expGrowthSup (fun n ↦ M n ω) ≤ L ω)
+    {C : ℕ → Set Ω} (hC : ∀ n, MeasurableSet[ℱ n] (C n)) :
+    ∀ᵐ ω ∂Q, L ω < -expGrowthSup (fun n ↦ ⨆ P ∈ N, P (C n)) → ∀ᶠ n in atTop, ω ∉ C n := by
+  -- the bets on the tests `C n` grow at the exponent of the sizes along the times when `ω ∈ C n`
+  filter_upwards [hL (fun n ↦ (C n).indicator fun _ ↦ (⨆ P ∈ N, P (C n))⁻¹)
+    (fun n ↦ measurable_const.indicator (hC n))
+    fun n ↦ isEVar_indicator_inv_iSup (ℱ.le n _ (hC n)) N] with ω hω hlt
+  rw [← expGrowthInf_inv] at hlt
+  filter_upwards [eventually_lt_of_expGrowthSup_lt_expGrowthInf (hω.trans_lt hlt)] with n hn hmem
+  simp [hmem] at hn
+
+variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {Q : Measure (ℕ → 𝓧)} {N : Set (Measure (ℕ → 𝓧))}
+  {β : ℝ≥0∞} {r : EReal}
+
+/-- **Achievability in the Stein lemma, for a random rate.** Let `Q` be a measure and `N` a set of
+measures on sequences, i.i.d. or not, and let `M n`, for every `n`, be an e-variable for `N` that is
+a function of the first `n` terms. If the set of the sequences along which `M` has a lower
+exponential growth at least `r` has a measure larger than `β` under `Q`, then the smallest size
+`α*_n(β)` of a test of the first `n` terms with power at least `β` satisfies
+`r ≤ liminf -(1/n) log α*_n(β)`. -/
+theorem le_liminf_neg_log_minTestSize_map_initSeg_div {M : ℕ → (ℕ → 𝓧) → ℝ≥0∞}
+    (hM : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) M) (hMN : ∀ n, IsEVar (M n) N)
+    (hβ : β < Q {ω | r ≤ expGrowthInf fun n ↦ M n ω}) :
+    r ≤ liminf (fun n : ℕ ↦ -ENNReal.log (minTestSize (Q.map (initSeg n))
+      (mapNull (initSeg n) N) β) / (n : EReal)) atTop := by
+  refine le_of_forall_lt_imp_le_of_dense fun a ha ↦ ?_
+  obtain ⟨c, hac, hcr⟩ := EReal.lt_iff_exists_real_btwn.1 ha
+  -- the tests that reject when `M n` is at least `exp (n c)`
+  set D : ℕ → Set (ℕ → 𝓧) := fun n ↦ {ω | (ENNReal.ofReal (Real.exp (-(n * c))))⁻¹ ≤ M n ω}
+  have hD (n : ℕ) : MeasurableSet[Filtration.piLT n] (D n) :=
+    measurableSet_le measurable_const (hM n)
+  have hmem : {ω | r ≤ expGrowthInf fun n ↦ M n ω} ⊆ {ω | ∀ᶠ n in atTop, ω ∈ D n} := by
+    intro ω hω
+    filter_upwards [le_expGrowthInf_iff_forall_real.1 hω c hcr] with n hn
+    rwa [Set.mem_ofPred_eq, ← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg, neg_neg]
+  refine hac.le.trans (le_liminf_of_le (by isBoundedDefault) ?_)
+  filter_upwards [eventually_lt_of_lt_liminf (hβ.trans_le ((measure_mono hmem).trans
+    (measure_setOf_eventually_mem_le_liminf Q D))), eventually_gt_atTop 0] with n hn hn0
+  refine ENNReal.le_neg_log_div_of_le_ofReal_exp hn0 ?_
+  rw [minTestSize_map_initSeg_eq_iInf_piLT]
+  exact iInf₂_le_of_le (D n) (hD n) (iInf_le_of_le hn.le
+    (iSup₂_le fun P hP ↦ (hMN n).measure_inv_le_le hP _))
+
+/-- **The strong converse of the Stein lemma, for a random rate.** Let `Q` be a finite measure and
+`N` a set of measures on sequences, i.i.d. or not, and let `L ω` be a random rate such that every
+sequence of e-variables `M n` for `N`, with `M n` a function of the first `n` terms, almost surely
+has an upper exponential growth at most `L`. If `Q {ω | c ≤ L ω} < β` for every `c > r`, then the
+smallest size `α*_n(β)` of a test of the first `n` terms with power at least `β` satisfies
+`limsup -(1/n) log α*_n(β) ≤ r`. -/
+theorem limsup_neg_log_minTestSize_map_initSeg_div_le [IsFiniteMeasure Q] {L : (ℕ → 𝓧) → EReal}
+    (hL : ∀ M : ℕ → (ℕ → 𝓧) → ℝ≥0∞, Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) M →
+      (∀ n, IsEVar (M n) N) → ∀ᵐ ω ∂Q, expGrowthSup (fun n ↦ M n ω) ≤ L ω)
+    (hr : ∀ c, r < c → Q {ω | c ≤ L ω} < β) :
+    limsup (fun n : ℕ ↦ -ENNReal.log (minTestSize (Q.map (initSeg n))
+      (mapNull (initSeg n) N) β) / (n : EReal)) atTop ≤ r := by
+  by_contra! hlt
+  obtain ⟨c, hrc, hc⟩ := EReal.lt_iff_exists_real_btwn.1 hlt
+  -- a test `D n` of power at least `β` and size at most `exp (- n c)` if there is one, or `∅`
+  have hex (n : ℕ) : ∃ D : Set (ℕ → 𝓧), MeasurableSet[Filtration.piLT n] D ∧
+      ⨆ P ∈ N, P D ≤ ENNReal.ofReal (Real.exp (-(n * c))) ∧
+      (0 < n → c < -ENNReal.log (minTestSize (Q.map (initSeg n)) (mapNull (initSeg n) N) β) /
+        (n : EReal) → β ≤ Q D) := by
+    by_cases h : ENNReal.ofReal (Real.exp (-(n * c))) ≤
+        minTestSize (Q.map (initSeg n)) (mapNull (initSeg n) N) β
+    · exact ⟨∅, (Filtration.piLT n).measurableSet_empty, by simp, fun hn0 hn ↦
+        absurd (ENNReal.neg_log_div_le_of_ofReal_exp_le hn0 h) hn.not_ge⟩
+    · rw [minTestSize_map_initSeg_eq_iInf_piLT] at h
+      simp only [le_iInf_iff, not_forall, not_le] at h
+      obtain ⟨D, hD, hβD, hlt⟩ := h
+      exact ⟨D, hD, hlt.le, fun _ _ ↦ hβD⟩
+  choose D hD hDN hDQ using hex
+  -- almost surely where `L < c`, only finitely many of them reject
+  have hgrowth : (c : EReal) ≤ -expGrowthSup fun n ↦ ⨆ P ∈ N, P (D n) := by
+    refine EReal.le_neg_of_le_neg (expGrowthSup_le_iff_forall_real.2 fun s hs ↦ ?_)
+    refine .of_forall fun n ↦ (hDN n).trans ?_
+    rw [← mul_neg]
+    gcongr
+    exact_mod_cast hs.le
+  have hsub : {ω | ∃ᶠ n in atTop, ω ∈ D n} ≤ᵐ[Q] {ω | (c : EReal) ≤ L ω} := by
+    filter_upwards [ae_eventually_notMem_of_lt_neg_expGrowthSup hL hD] with ω hω hfreq
+    exact not_lt.1 fun hlt ↦ hfreq (hω (hlt.trans_le hgrowth))
+  refine (hr c hrc).not_ge ?_
+  calc β
+  _ ≤ limsup (fun n ↦ Q (D n)) atTop :=
+    le_limsup_of_frequently_le (((frequently_lt_of_lt_limsup (by isBoundedDefault) hc)
+      |>.and_eventually (eventually_gt_atTop 0)).mono fun n hn ↦ hDQ n hn.2 hn.1)
+        (by isBoundedDefault)
+  _ ≤ Q {ω | ∃ᶠ n in atTop, ω ∈ D n} := limsup_measure_le_measure_setOf_frequently_mem
+    fun n ↦ (Filtration.piLT.le n _ (hD n)).nullMeasurableSet
+  _ ≤ Q {ω | (c : EReal) ≤ L ω} := measure_mono_ae hsub
+
+end RandomRate
+
 /-! ### The Stein lemma -/
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)} {β : ℝ≥0∞}
 
-/-- For a real `r` below the bipolar rate and `β < 1`, eventually some test of `n` observations of
-power at least `β` has size at most `exp (- n r)`: the event where the numeraire of the `n`-sample
-null exceeds `exp (n r)`. -/
-private lemma eventually_minTestSize_le (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hβ : β < 1) {r : ℝ}
-    (hr : (r : EReal) < bipolarRate Q₁ S₁) :
-    ∀ᶠ n : ℕ in atTop, minTestSize (Measure.pi fun _ : Fin n ↦ Q₁)
-      (sampleNull S₁ n) β ≤ ENNReal.ofReal (Real.exp (-(n * r))) := by
-  set D : ℕ → Set (ℕ → 𝓧) := fun n ↦ {ω | (ENNReal.ofReal (Real.exp (-(n * r))))⁻¹ ≤
-    numeraire (Measure.pi fun _ : Fin n ↦ Q₁) (sampleNull S₁ n) (initSeg n ω)}
-  have hD (n : ℕ) : MeasurableSet[Filtration.piLT n] (D n) :=
-    Filtration.measurable_piLT_initSeg le_rfl
-      (measurableSet_le measurable_const (measurable_numeraire _ _))
-  -- Markov's inequality under the i.i.d. null
-  have hnull (n : ℕ) : ⨆ P ∈ iidNull S₁, P (D n) ≤ ENNReal.ofReal (Real.exp (-(n * r))) :=
-    iSup₂_le fun P hP ↦ (isEVar_numeraire_sampleNull Q₁ (fun P hP ↦ (hS₁ P hP).measure_univ.le)
-      n).comp_initSeg.measure_inv_le_le hP _
-  -- almost surely, the sequence is eventually in `D n`
-  have hae : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁), ∀ᶠ n : ℕ in atTop, ω ∈ D n := by
-    filter_upwards [ae_tendsto_log_numeraire_div_bipolarRate Q₁ hS₁] with ω hω
-    filter_upwards [hω.eventually (lt_mem_nhds hr), eventually_ge_atTop 1] with n hn hn1
-    simp only [D, Set.mem_ofPred_eq]
-    exact ENNReal.inv_ofReal_exp_neg_le_of_lt_log_div hn1 hn
-  have hlim := tendsto_measure_of_ae_tendsto_indicator_of_isFiniteMeasure atTop .univ
-    (fun n ↦ Filtration.piLT.le n _ (hD n)) (by simpa using hae)
-  filter_upwards [(tendsto_order.1 hlim).1 β (by simpa using hβ)] with n hn
-  rw [← (measurePreserving_initSeg (fun _ ↦ Q₁) n).map_eq, ← mapNull_initSeg_iidNull hS₁,
-    minTestSize_map_initSeg_eq_iInf_piLT]
-  exact iInf₂_le_of_le (D n) (hD n) (iInf_le_of_le hn.le (hnull n))
-
-/-- For a real `r` above the bipolar rate and `0 < β`, eventually every test of `n` observations
-of power at least `β` has size at least `exp (- n r)`. Otherwise the bets `exp (n r) 𝟙_C` on the
-tests `C` of smaller size would reach `exp (n r)` infinitely often with positive probability. -/
-private lemma eventually_le_minTestSize (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hβ : 0 < β) {r : ℝ}
-    (hr : bipolarRate Q₁ S₁ < r) :
-    ∀ᶠ n : ℕ in atTop, ENNReal.ofReal (Real.exp (-(n * r))) ≤
-      minTestSize (Measure.pi fun _ : Fin n ↦ Q₁)
-        (sampleNull S₁ n) β := by
-  classical
-  -- a test of power at least `β` and size at most `exp (- n r)` if there is one, `∅` otherwise
-  set p : (n : ℕ) → Set (Fin n → 𝓧) → Prop := fun n C ↦ MeasurableSet C ∧
-    β ≤ Measure.pi (fun _ : Fin n ↦ Q₁) C ∧
-    ⨆ μ ∈ sampleNull S₁ n, μ C ≤ ENNReal.ofReal (Real.exp (-(n * r)))
-  set C : (n : ℕ) → Set (Fin n → 𝓧) := fun n ↦ if h : ∃ C, p n C then h.choose else ∅
-  have hC (n : ℕ) : MeasurableSet (C n) ∧
-      ⨆ μ ∈ sampleNull S₁ n, μ (C n) ≤
-        ENNReal.ofReal (Real.exp (-(n * r))) := by
-    by_cases h : ∃ C, p n C
-    · simp only [C, h, dite_true]
-      exact ⟨h.choose_spec.1, h.choose_spec.2.2⟩
-    · simp [C, h]
-  have hCQ (n : ℕ) (h : ∃ C, p n C) : β ≤ Measure.pi (fun _ : Fin n ↦ Q₁) (C n) := by
-    simp only [C, h, dite_true]
-    exact h.choose_spec.2.1
-  -- the bets `exp (n r) 𝟙_{C n}` are `n`-sample e-variables
-  set M : (n : ℕ) → (Fin n → 𝓧) → ℝ≥0∞ := fun n ↦
-    (C n).indicator fun _ ↦ ENNReal.ofReal (Real.exp (n * r))
-  have hM (n : ℕ) : IsEVar (M n) (sampleNull S₁ n) :=
-    (isEVar_indicator_const_iff (hC n).1).2 fun μ hμ ↦ by
-      rw [← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg]
-      exact (le_biSup (fun μ : Measure (Fin n → 𝓧) ↦ μ (C n)) hμ).trans (hC n).2
-  -- almost surely, the first `n` observations are eventually outside `C n`
-  have hae : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁), ∀ᶠ n : ℕ in atTop,
-      initSeg n ω ∉ C n := by
-    filter_upwards [ae_limsup_log_div_le_bipolarRate Q₁ hS₁ hM] with ω hω
-    filter_upwards [eventually_lt_of_limsup_lt (hω.trans_lt hr), eventually_ge_atTop 1]
-      with n hn hn1
-    intro hmem
-    rw [show M n (initSeg n ω) = ENNReal.ofReal (Real.exp (n * r)) from
-        Set.indicator_of_mem hmem _, ENNReal.log_ofReal_exp,
-      EReal.div_natCast_lt_coe_iff hn1] at hn
-    exact lt_irrefl _ hn
-  filter_upwards [(tendsto_order.1 (tendsto_measure_pi_zero_of_ae_eventually_notMem Q₁
-    (fun n ↦ (hC n).1) hae)).2 β hβ] with n hn
-  refine le_minTestSize_iff.2 fun D hD hβD ↦ le_of_not_gt fun hlt ↦ ?_
-  exact (hn.trans_le (hCQ n ⟨D, hD, hβD, hlt.le⟩)).false
+/-- The smallest size of a test of `n` i.i.d. observations is the smallest size of a test of the
+first `n` terms of an i.i.d. sequence. -/
+private lemma minTestSize_pi_sampleNull_eq (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (n : ℕ) (β : ℝ≥0∞) :
+    minTestSize (Measure.pi fun _ : Fin n ↦ Q₁) (sampleNull S₁ n) β =
+      minTestSize ((Measure.infinitePi fun _ : ℕ ↦ Q₁).map (initSeg n))
+        (mapNull (initSeg n) (iidNull S₁)) β := by
+  rw [(measurePreserving_initSeg (fun _ ↦ Q₁) n).map_eq, mapNull_initSeg_iidNull hS₁]
 
 /-- **Achievability in the Stein lemma for composite nulls.** For `β < 1`, the smallest size
 `α*_n(β)` of a test of `n` observations of the i.i.d. null `S₁` with power at least `β` against
@@ -275,11 +330,16 @@ theorem bipolarRate_le_liminf_neg_log_minTestSize_div (Q₁ : Measure 𝓧) [IsP
     bipolarRate Q₁ S₁ ≤ liminf (fun n : ℕ ↦ -ENNReal.log (minTestSize
       (Measure.pi fun _ : Fin n ↦ Q₁) (sampleNull S₁ n) β) /
         (n : EReal)) atTop := by
-  refine le_of_forall_lt_imp_le_of_dense fun a ha ↦ ?_
-  obtain ⟨r, har, hrd⟩ := EReal.lt_iff_exists_real_btwn.1 ha
-  refine har.le.trans (le_liminf_of_le (by isBoundedDefault) ?_)
-  filter_upwards [eventually_minTestSize_le Q₁ hS₁ hβ hrd, eventually_ge_atTop 1] with n hn hn1
-  exact ENNReal.le_neg_log_div_of_le_ofReal_exp hn1 hn
+  simp_rw [minTestSize_pi_sampleNull_eq Q₁ hS₁]
+  refine le_liminf_neg_log_minTestSize_map_initSeg_div
+    (fun n ↦ (measurable_numeraire _ _).comp (Filtration.measurable_piLT_initSeg le_rfl))
+    (fun n ↦ (isEVar_numeraire_sampleNull Q₁ (fun P hP ↦ (hS₁ P hP).measure_univ.le)
+      n).comp_initSeg) ?_
+  -- almost surely, the numeraires grow at the bipolar rate
+  rw [measure_congr (eventuallyEqSet_univ.2 ?_), measure_univ]
+  · exact hβ
+  · filter_upwards [ae_tendsto_log_numeraire_div_bipolarRate Q₁ hS₁] with ω hω
+    exact (tendsto_log_div_iff_expGrowth.1 hω).1
 
 /-- **The strong converse of the Stein lemma for composite nulls.** For `0 < β`, the smallest
 size `α*_n(β)` of a test of `n` observations of the i.i.d. null `S₁` with power at least `β`
@@ -290,11 +350,10 @@ theorem limsup_neg_log_minTestSize_div_le_bipolarRate (Q₁ : Measure 𝓧) [IsP
     limsup (fun n : ℕ ↦ -ENNReal.log (minTestSize (Measure.pi fun _ : Fin n ↦ Q₁)
       (sampleNull S₁ n) β) / (n : EReal)) atTop ≤
         bipolarRate Q₁ S₁ := by
-  refine le_of_forall_gt_imp_ge_of_dense fun a ha ↦ ?_
-  obtain ⟨r, hdr, hra⟩ := EReal.lt_iff_exists_real_btwn.1 ha
-  refine (limsup_le_of_le (by isBoundedDefault) ?_).trans hra.le
-  filter_upwards [eventually_le_minTestSize Q₁ hS₁ hβ hdr, eventually_ge_atTop 1] with n hn hn1
-  exact ENNReal.neg_log_div_le_of_ofReal_exp_le hn1 hn
+  simp_rw [minTestSize_pi_sampleNull_eq Q₁ hS₁]
+  exact limsup_neg_log_minTestSize_map_initSeg_div_le (L := fun _ ↦ bipolarRate Q₁ S₁)
+    (fun _ hM hMN ↦ ae_limsup_log_div_le_bipolarRate_of_adapted Q₁ hS₁ hM hMN)
+    fun c hc ↦ by simpa [hc.not_ge] using hβ
 
 /-- **A Stein lemma for composite nulls, with strong converse.** For `β ∈ (0, 1)`, the smallest
 size `α*_n(β)` of a test of `n` observations of the i.i.d. null `S₁` with power at least `β`

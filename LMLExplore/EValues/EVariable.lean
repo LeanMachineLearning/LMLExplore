@@ -93,7 +93,8 @@ e-variables are `ℝ≥0∞`-valued.
 * `ProbabilityTheory.IsEVar.measure_inv_le_le`: **Markov's inequality** for e-variables,
   `P {ω | α⁻¹ ≤ E ω} ≤ α`.
 * `ProbabilityTheory.isEVar_indicator_const_iff`: `c` times the indicator of a measurable set `N` is
-  an e-variable for `S` exactly when `P N ≤ c⁻¹` for every `P ∈ S`.
+  an e-variable for `S` exactly when `P N ≤ c⁻¹` for every `P ∈ S`. In particular
+  (`ProbabilityTheory.isEVar_indicator_inv_iSup`), it is one for `c = (⨆ P ∈ S, P N)⁻¹`.
 * `ProbabilityTheory.IsEVar.ae_le_of_forall_inv_le_iSup_measure`: if `c⁻¹ ≤ ⨆ P ∈ S, P B` for every
   measurable set `B` charged by `Q`, then every e-variable for `S` is `Q`-almost everywhere at most
   `c`.
@@ -171,6 +172,13 @@ theorem isEVar_indicator_const_iff {N : Set Ω} (hN : MeasurableSet N) {c : ℝ�
     IsEVar (N.indicator fun _ ↦ c) S ↔ ∀ P ∈ S, P N ≤ c⁻¹ := by
   simp only [isEVar_iff_lintegral_le_one, measurable_const.indicator hN, true_and,
     lintegral_indicator_const hN, ENNReal.le_inv_iff_mul_le, mul_comm c]
+
+/-- **The bet on a test**: the inverse of the size `⨆ P ∈ S, P N` of a measurable set `N` on this
+set, and `0` elsewhere, is an e-variable for `S`. Its value on `N` is `∞` if the size is `0`. -/
+theorem isEVar_indicator_inv_iSup {N : Set Ω} (hN : MeasurableSet N) (S : Set (Measure Ω)) :
+    IsEVar (N.indicator fun _ ↦ (⨆ P ∈ S, P N)⁻¹) S :=
+  (isEVar_indicator_const_iff hN).2 fun P hP ↦ by
+    simpa using le_biSup (fun P : Measure Ω ↦ P N) hP
 
 /-! ### Exact e-variables -/
 

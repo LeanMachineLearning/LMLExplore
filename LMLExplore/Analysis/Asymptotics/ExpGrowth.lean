@@ -33,6 +33,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
   constant times `v n`, the upper exponential growth of `f n / u n` is at most that of `f n / v n`.
 * `ExpGrowth.tendsto_log_div_iff`: `log (u n) / n` tends to `a` if and only if both families of
   exponential bounds hold.
+* `ExpGrowth.eventually_lt_of_expGrowthSup_lt_expGrowthInf`: if `expGrowthSup u < expGrowthInf v`,
+  then `u n < v n` eventually.
 * `ExpGrowth.tendsto_log_pow_div`: the powers `x ^ n` have rate `log x`, and
   `ExpGrowth.tendsto_log_ofReal_exp_div`: the exponentials `exp (n r)` have rate `r`.
 * `ExpGrowth.tendsto_log_natCast_pow_div`: the powers `n ^ k`, for a fixed `k`, have rate `0`.
@@ -129,6 +131,17 @@ theorem tendsto_log_div_iff :
         ∀ r : ℝ, a < r → ∀ᶠ n : ℕ in atTop, u n ≤ ENNReal.ofReal (Real.exp (n * r)) := by
   rw [tendsto_log_div_iff_expGrowth, le_expGrowthInf_iff_forall_real,
     expGrowthSup_le_iff_forall_real]
+
+/-- If the upper exponential growth of `u` is smaller than the lower exponential growth of `v`, then
+`u n < v n` for all large `n`. -/
+lemma eventually_lt_of_expGrowthSup_lt_expGrowthInf (h : expGrowthSup u < expGrowthInf v) :
+    ∀ᶠ n in atTop, u n < v n := by
+  obtain ⟨b, hub, hbv⟩ := exists_between h
+  rw [expGrowthSup_def] at hub
+  rw [expGrowthInf_def] at hbv
+  filter_upwards [eventually_lt_of_limsup_lt hub, eventually_lt_of_lt_liminf hbv] with n hu hv
+  refine lt_of_not_ge fun hle ↦ (hu.trans hv).not_ge ?_
+  exact EReal.div_le_div_right_of_nonneg n.cast_nonneg' (log_monotone hle)
 
 /-! ### Powers -/
 
