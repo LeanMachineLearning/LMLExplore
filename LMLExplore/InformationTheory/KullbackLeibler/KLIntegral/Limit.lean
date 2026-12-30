@@ -47,7 +47,7 @@ theorem klIntegral_eq_iSup_map {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ ν : 
     klIntegral μ ν = ⨆ n, klIntegral (μ.map (g n)) (ν.map (g n)) := by
   have hreal (ρ : Measure Ω) (n : ℕ) : (ρ.map (g n)).real univ = ρ.real univ := by
     simp [map_measureReal_apply (hg n) .univ]
-  simp_rw [klIntegral_eq_klDiv_add_sub, hreal, add_sub_assoc, ← EReal.coe_sub]
+  simp_rw [klIntegral_eq_klDiv_add_coe_sub, hreal]
   rw [klDiv_eq_iSup_map hg h_mono h_sup, EReal.coe_ennreal_iSup, EReal.iSup_add_coe]
 
 end ProbabilityTheory

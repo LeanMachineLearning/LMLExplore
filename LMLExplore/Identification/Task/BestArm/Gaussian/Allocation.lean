@@ -61,6 +61,8 @@ family of bandits with arms `ν μ c = 𝒩(μ c, v c)`.
   `LMLExplore.Identification.analyticAt_gaussianBaiValue`,
   `LMLExplore.Identification.analyticAt_gaussianBaiAlloc`: the root, the value and the allocation
   are analytic at every `μ` with `μ b ≠ μ a` for all `b ≠ a`.
+* `LMLExplore.Identification.exists_pos_forall_le_toReal_gameValue_baiTask_gaussianReal`: the value
+  has a positive lower bound on every compact set of vectors of means with a unique best arm.
 * `LMLExplore.Identification.hasFDerivAt_gaussianBaiRoot`: the derivative of the root at such a `μ`.
 * `LMLExplore.Identification.hasFDerivAt_gaussianBaiValue`: the derivative of the value at such a
   `μ`, in the direction `x`, is `∑_{b ≠ a} (w*_b² / v b) (μ a - μ b) (x a - x b)`.
@@ -700,6 +702,22 @@ theorem analyticAt_toReal_gameValue_baiTask_gaussianReal (hv : ∀ c, v c ≠ 0)
     simp only [h_top, analyticAt_const]
   exact (analyticAt_gaussianBaiValue hv fun b hb ↦ (ha b hb).ne).congr
     (eventuallyEq_toReal_gameValue_baiTask_gaussianReal hv hν ha).symm
+
+omit [DecidableEq α] in
+/-- For at least two Gaussian arms `𝒩(μ c, v c)` with variances `v c ≠ 0`, the value `D*` of the
+game, as a real number, has a positive lower bound on every compact set of vectors of means with a
+unique best arm. -/
+theorem exists_pos_forall_le_toReal_gameValue_baiTask_gaussianReal (hv : ∀ c, v c ≠ 0)
+    (hν : ∀ μ c, ν μ c = gaussianReal (μ c) (v c)) {U : Set (α → ℝ)} (hU : IsCompact U)
+    (hUM : U ⊆ (baiTask ν id).M) :
+    ∃ d > 0, ∀ μ ∈ U, d ≤ ((baiTask ν id).gameValue μ).toReal := by
+  classical
+  refine hU.exists_forall_le' (fun μ hμ ↦ ?_) fun μ hμ ↦ ?_ <;>
+    obtain ⟨a, ha⟩ : ∃ a, ∀ b ≠ a, μ b < μ a := by simpa using hUM hμ
+  · exact (analyticAt_toReal_gameValue_baiTask_gaussianReal hv hν
+      ha).continuousAt.continuousWithinAt
+  · have hD := gaussianBaiValue_pos hv fun b hb ↦ (ha b hb).ne
+    rwa [gameValue_baiTask_gaussianReal hv hν ha, ENNReal.toReal_ofReal hD.le]
 
 omit [DecidableEq α] [Nontrivial α] in
 /-- **The optimal allocations are locally Lipschitz.** For Gaussian arms `𝒩(μ c, v c)` with

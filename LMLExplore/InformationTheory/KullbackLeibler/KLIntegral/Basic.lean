@@ -237,12 +237,17 @@ theorem klIntegral_eq_klDiv_add_sub :
   rw [h_top, klDiv_eq_top_iff.2 fun h₁ h₂ ↦ h ⟨h₁, h₂⟩, EReal.coe_ennreal_top, EReal.top_add_coe,
     EReal.top_sub_coe]
 
+/-- `klIntegral μ ν` is Mathlib's `klDiv μ ν` plus the real number `μ univ - ν univ`. -/
+theorem klIntegral_eq_klDiv_add_coe_sub :
+    klIntegral μ ν = klDiv μ ν + ((μ.real univ - ν.real univ : ℝ) : EReal) := by
+  rw [klIntegral_eq_klDiv_add_sub, add_sub_assoc, ← EReal.coe_sub]
+
 /-- `klIntegral μ ν` is at least the difference of the masses `μ univ - ν univ`. -/
 theorem measureReal_univ_sub_le_klIntegral :
     ((μ.real univ - ν.real univ : ℝ) : EReal) ≤ klIntegral μ ν := by
   -- `klDiv μ ν` is nonnegative
-  rw [klIntegral_eq_klDiv_add_sub, EReal.coe_sub]
-  exact EReal.sub_le_sub (le_add_of_nonneg_left (EReal.coe_ennreal_nonneg _)) le_rfl
+  rw [klIntegral_eq_klDiv_add_coe_sub]
+  exact le_add_of_nonneg_left (EReal.coe_ennreal_nonneg _)
 
 /-- `klIntegral μ ν` is nonnegative when `ν` has mass at most that of `μ`, in particular for a
 probability measure `μ` and a measure `ν` of mass at most one. -/

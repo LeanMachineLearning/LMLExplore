@@ -43,7 +43,7 @@ states the constant `2 e k / c²`, from a comparison of the sum with an integral
 For rewards dominated by exponential families, the rate function of each arm is at least the
 extended divergence `dbar_a(·, μ_a)` of its family, so the same bounds hold for the generalized
 likelihood ratio statistic `N_a(t) dbar_a(μ̂_a(t), μ_a)`, which is the form of [DKM19]; these
-forms are in `SequentialLearning/ExpFamilyDeviation.lean`.
+forms are in `SequentialLearning/ExpFamily/Deviation.lean`.
 
 Magureanu, Combes and Proutière [MCP14, Theorem 2] bound the deviations of several arms at once,
 on one side of their means. Write `I_a⁻(y) = I_a(y) 𝟙{y < μ_a}` for the rate function of the arm

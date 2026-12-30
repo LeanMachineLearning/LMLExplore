@@ -28,6 +28,9 @@ functions are continuous, and compactness in total variation is stronger.
 
 * `Set.Finite.isSetwiseCompact`, `MeasureTheory.IsSetwiseCompact.union`: a finite set of measures
   and the union of two setwise compact sets are setwise compact.
+* `MeasureTheory.IsSetwiseCompact.exists_topologicalSpace`: a setwise compact set is compact for a
+  topology on the measures for which the mass `Q s` of every measurable set `s` is a continuous
+  function of `Q`.
 * `MeasureTheory.isSetwiseCompact_iff_isCompact_image_integral`: a set of finite measures is setwise
   compact if and only if its image in the functions on the bounded measurable functions, by the map
   that sends a measure to its integrals, is compact for the product topology.
@@ -77,28 +80,36 @@ lemma IsSetwiseCompact.union {𝒬' : Set (Measure X)} (h : IsSetwiseCompact �
   rw [isSetwiseCompact_iff, image_union]
   exact (isSetwiseCompact_iff.1 h).union (isSetwiseCompact_iff.1 h')
 
+/-- **A setwise compact set is compact for a topology that makes the masses continuous**: on the
+measures there is a topology for which `𝒬` is compact and the mass `Q s` of every measurable set `s`
+is a continuous function of `Q`. -/
+theorem IsSetwiseCompact.exists_topologicalSpace (h : IsSetwiseCompact 𝒬) :
+    ∃ _ : TopologicalSpace (Measure X),
+      IsCompact 𝒬 ∧ ∀ s, MeasurableSet s → Continuous fun Q : Measure X ↦ Q s := by
+  -- the coarsest topology that makes the masses continuous
+  set F : Measure X → {s : Set X // MeasurableSet s} → ℝ≥0∞ := fun Q s ↦ Q s
+  let : TopologicalSpace (Measure X) := .induced F inferInstance
+  exact ⟨this, (IsInducing.isCompact_iff ⟨rfl⟩).2 (isSetwiseCompact_iff.1 h), fun s hs ↦
+    (continuous_apply (⟨s, hs⟩ : {s : Set X // MeasurableSet s})).comp
+      (continuous_induced_dom (f := F))⟩
+
 /-- **Setwise compactness and integrals.** A set of finite measures is setwise compact if and only
 if it is compact for the coarsest topology for which the integrals of the bounded measurable
 functions are continuous. -/
 theorem isSetwiseCompact_iff_isCompact_image_integral (h𝒬 : ∀ Q ∈ 𝒬, IsFiniteMeasure Q) :
     IsSetwiseCompact 𝒬 ↔
       IsCompact ((fun Q (f : boundedMeasurable X) ↦ ∫ x, (f : ℓ^∞(X, ℝ)) x ∂Q) '' 𝒬) := by
-  rw [isSetwiseCompact_iff]
   constructor <;> intro h
-  · -- for the coarsest topology that makes the masses continuous, the integrals are continuous
-    set F : Measure X → {s : Set X // MeasurableSet s} → ℝ≥0∞ := fun Q s ↦ Q s
-    let : TopologicalSpace (Measure X) := .induced F inferInstance
-    rw [← IsInducing.isCompact_iff ⟨rfl⟩] at h
+  · -- for a topology that makes the masses continuous, the integrals are continuous
+    obtain ⟨_, h, hmass⟩ := h.exists_topologicalSpace
     refine h.image_of_continuousOn fun Q hQ ↦ tendsto_pi_nhds.2 fun f ↦ ?_
     have := h𝒬 Q hQ
-    have hmass (s : Set X) (hs : MeasurableSet s) : Continuous fun Q : Measure X ↦ Q s :=
-      (continuous_apply (⟨s, hs⟩ : {s : Set X // MeasurableSet s})).comp
-        (continuous_induced_dom (f := F))
     exact tendsto_integral_of_tendsto_measure
       (fun s hs ↦ ((hmass s hs).tendsto Q).mono_left nhdsWithin_le_nhds)
       (boundedMeasurable.measurable f)
       (.of_forall fun _ ↦ ae_of_all _ (boundedMeasurable.abs_apply_le_norm f))
   · -- the masses are the integrals of the indicator functions
+    rw [isSetwiseCompact_iff]
     let g (s : {s : Set X // MeasurableSet s}) : boundedMeasurable X :=
       boundedMeasurable.mk (s.val.indicator 1) (measurable_one.indicator s.property) ⟨1, by
         rintro _ ⟨x, rfl⟩

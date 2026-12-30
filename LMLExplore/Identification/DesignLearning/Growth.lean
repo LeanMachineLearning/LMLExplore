@@ -47,6 +47,9 @@ if `D* > 0`, almost surely `D n ≤ logWealth i n` eventually, for every `D < D*
   grows on a window of good rounds, for every decision rule.
 * `LMLExplore.Identification.DesignLearning.eventually_le_logWealth_dec_pred_of_isGoodRound`: the
   log-wealth of some answer grows on such a window, even if the rule changes its answers.
+* `LMLExplore.Identification.DesignLearning.logWealth_le_of_isGoodRound`: the log-wealth of an
+  answer is at most about `V 2 ^ (t + 1)` until the end of round `t`, if the selected experts with
+  this answer have values at most `V`.
 * `Learning.IsAlgEnvSeq.tsum_measure_logWealth_lt_ne_top_of_isGoodRound`: the probabilities of a
   slow growth are summable, for a decision rule that selects good experts of one answer.
 * `Learning.IsAlgEnvSeq.tsum_measure_logWealth_lt_ne_top_of_lt_expertValue`,
@@ -63,7 +66,9 @@ The statements and proofs are adapted from `EValuesResearch/Results/DesignLearni
 experts of the wrong answers come from `IdentTask.IsExpert.expertValue_nonpos`. The case of any
 decision rule is adapted from
 `EValuesResearch/ForLMLExplore/Identification/ExpertBetting/Growth.lean` in the same project at
-commit `6db2ef6`.
+commit `6db2ef6`, and the upper bounds from
+`EValuesResearch/ForLMLExplore/Identification/ExpertBetting/UpperGrowth.lean` at the same commit,
+where the bound `V` is for the values of all the experts.
 
 ## References
 
@@ -179,6 +184,16 @@ lemma neg_le_logWealth_sub (hdec : IsDecisionRule S c dec) (hc : ∀ e y, |g e y
   gcongr
   exact_mod_cast hk
 
+/-- With `|g e| ≤ c e` for every expert, the log-wealth loses at most `t 2 ^ t` in any round
+`t`. -/
+lemma neg_mul_two_pow_le_logWealth_sub (hdec : IsDecisionRule S c dec)
+    (hc : ∀ e y, |g e y| ≤ c e) {t n : ℕ} (h1 : roundStart t ≤ n) (h2 : n ≤ roundStart (t + 1))
+    (y : ℕ → 𝓨) : -(t * 2 ^ t : ℝ) ≤
+      logWealth S c g dec j i n y - logWealth S c g dec j i (roundStart t) y := by
+  refine (neg_le_neg ?_).trans (neg_le_logWealth_sub hdec hc h1 h2 y)
+  gcongr
+  exact Nat.log_le_self 2 t
+
 /-- With `|g e| ≤ c e` for every expert, the rounds before round `t` lose at most `t 2 ^ t` in
 total. -/
 lemma neg_le_logWealth_roundStart (hdec : IsDecisionRule S c dec) (hc : ∀ e y, |g e y| ≤ c e)
@@ -187,33 +202,125 @@ lemma neg_le_logWealth_roundStart (hdec : IsDecisionRule S c dec) (hc : ∀ e y,
   induction t with
   | zero => simp
   | succ t ih =>
-    have h := neg_le_logWealth_sub (j := j) (i := i) hdec hc
+    have h := neg_mul_two_pow_le_logWealth_sub (j := j) (i := i) hdec hc
       (strictMono_roundStart.monotone (Nat.le_add_right t 1)) le_rfl y
-    have hlog : (Nat.log 2 t : ℝ) * 2 ^ t ≤ t * 2 ^ t := by
-      gcongr
-      exact Nat.log_le_self 2 t
     have h0 : (0 : ℝ) < 2 ^ t := by positivity
     push_cast [pow_succ]
     linarith
+
+/-- With `|g e| ≤ c e` for every expert, the log-wealth at any time of round `t` is at least
+`-(t 2 ^ (t + 1))`. -/
+lemma neg_mul_two_pow_succ_le_logWealth (hdec : IsDecisionRule S c dec)
+    (hc : ∀ e y, |g e y| ≤ c e) {t n : ℕ} (h1 : roundStart t ≤ n) (h2 : n ≤ roundStart (t + 1))
+    (y : ℕ → 𝓨) : -(t * 2 ^ (t + 1) : ℝ) ≤ logWealth S c g dec j i n y := by
+  have h3 := neg_le_logWealth_roundStart (j := j) (i := i) hdec hc t y
+  have h4 := neg_mul_two_pow_le_logWealth_sub (j := j) (i := i) hdec hc h1 h2 y
+  rw [pow_succ]
+  linarith
 
 section Good
 
 variable [MeasurableSpace α] {task : IdentTask α Θ ℐ 𝓨} {θ : Θ}
 
-/-- In a good round in which the value of the selected expert is nonnegative, the log-wealth of any
-answer loses at most `η 2 ^ t`. -/
-private lemma neg_le_logWealth_sub_of_isGoodRound {t n : ℕ} {η : ℝ} (hη : 0 ≤ η) {y : ℕ → 𝓨}
-    (hv : 0 ≤ task.expertValue (S (dec t y)) (g (dec t y)) θ)
-    (hgood : IsGoodRound S c g dec task θ η t y) (h1 : roundStart t ≤ n)
+/-! ### Upper bounds on the log-wealth -/
+
+/-- **The gain of a round is at most about `V 2 ^ t`.** In a round `t` that is good for the opposite
+functions `-g e` and the tolerance `η ≥ 0`, if the selected expert has a value at most `V ≥ 0` or an
+answer other than `i`, the log-wealth of `i` gains at most `(V + η) 2 ^ t` by any time `n` of the
+round. -/
+lemma logWealth_sub_le_of_isGoodRound {t n : ℕ} {V η : ℝ} (hV : 0 ≤ V) (hη : 0 ≤ η) {y : ℕ → 𝓨}
+    (hv : j (dec t y) = i → task.expertValue (S (dec t y)) (g (dec t y)) θ ≤ V)
+    (hgood : IsGoodRound S c (-g) dec task θ η t y) (h1 : roundStart t ≤ n)
     (h2 : n ≤ roundStart (t + 1)) :
-    -(η * 2 ^ t) ≤ logWealth S c g dec j i n y - logWealth S c g dec j i (roundStart t) y := by
+    logWealth S c g dec j i n y - logWealth S c g dec j i (roundStart t) y ≤ (V + η) * 2 ^ t := by
   classical
-  rw [logWealth_sub_logWealth_roundStart h1 h2]
-  split_ifs with hcond
-  · refine le_trans ?_ (hgood.sub_le_exploitSum hcond.1 _ (min_le_left _ _))
-    rw [sub_eq_add_neg]
-    exact le_add_of_nonneg_left (by positivity)
-  · exact neg_nonpos.2 (by positivity)
+  have heq := logWealth_sub_logWealth_roundStart (S := S) (c := c) (g := -g) (dec := dec) (j := j)
+    (i := i) h1 h2 y
+  rw [logWealth_neg, logWealth_neg] at heq
+  split_ifs at heq with hcond
+  · set k := completedBlocks S t (dec t y) n
+    have hk : k ≤ exploitCount S t (dec t y) := min_le_left _ _
+    have h := hgood.sub_le_exploitSum hcond.1 k hk
+    rw [Pi.neg_apply, IdentTask.expertValue_neg] at h
+    have hkN : (k : ℝ) * (∑ a, S (dec t y) a : ℕ) ≤ 2 ^ t := by
+      exact_mod_cast (Nat.mul_le_mul_right _ hk).trans (exploitCount_mul_le t _)
+    have h3 : (k : ℝ) * (∑ a, S (dec t y) a : ℕ) * task.expertValue (S (dec t y))
+        (g (dec t y)) θ ≤ 2 ^ t * V :=
+      (mul_le_mul_of_nonneg_left (hv hcond.2) (by positivity)).trans
+        (mul_le_mul_of_nonneg_right hkN hV)
+    linarith
+  · have : 0 ≤ (V + η) * 2 ^ t := by positivity
+    linarith
+
+/-- **The log-wealth at the start of a round is at most about `V 2 ^ t`.** With `|g e| ≤ c e` for
+every expert, if the rounds from `p` to `t - 1` are good for the opposite functions `-g e` and the
+tolerance `η ≥ 0`, and those of their selected experts that have the answer `i` have values at most
+`V ≥ 0`, the log-wealth of `i` at the start of round `t ≥ p` is at most
+`(V + η) 2 ^ t + p 2 ^ p`. -/
+lemma logWealth_roundStart_le_of_isGoodRound (hdec : IsDecisionRule S c dec)
+    (hc : ∀ e y, |g e y| ≤ c e) {V η : ℝ} (hV : 0 ≤ V) (hη : 0 ≤ η) {p t : ℕ} (hpt : p ≤ t)
+    {y : ℕ → 𝓨} (hv : ∀ u ∈ Ico p t, j (dec u y) = i →
+      task.expertValue (S (dec u y)) (g (dec u y)) θ ≤ V)
+    (hgood : ∀ u ∈ Ico p t, IsGoodRound S c (-g) dec task θ η u y) :
+    logWealth S c g dec j i (roundStart t) y ≤ (V + η) * 2 ^ t + p * 2 ^ p := by
+  induction t, hpt using Nat.le_induction with
+  | base =>
+    have h := neg_le_logWealth_roundStart (g := -g) (j := j) (i := i) hdec
+      (fun e y ↦ by simpa using hc e y) p y
+    rw [logWealth_neg] at h
+    have h0 : 0 ≤ (V + η) * 2 ^ p := by positivity
+    linarith
+  | succ t hpt ih =>
+    have ht : t ∈ Ico p (t + 1) := mem_Ico.2 ⟨hpt, t.lt_succ_self⟩
+    have hsub : Ico p t ⊆ Ico p (t + 1) := Ico_subset_Ico_right (Nat.le_add_right t 1)
+    have h := logWealth_sub_le_of_isGoodRound hV hη (hv t ht) (hgood t ht)
+      (strictMono_roundStart.monotone (Nat.le_add_right t 1)) le_rfl
+    have ih := ih (fun u hu ↦ hv u (hsub hu)) fun u hu ↦ hgood u (hsub hu)
+    rw [pow_succ]
+    linarith
+
+/-- **The log-wealth is at most about `V 2 ^ (t + 1)` until the end of round `t`.** With
+`|g e| ≤ c e` for every expert, if the rounds from `p` to `t` are good for the opposite functions
+`-g e` and the tolerance `η ≥ 0`, and those of their selected experts that have the answer `i` have
+values at most `V ≥ 0`, the log-wealth of `i` after `n ≤ roundStart (t + 1)` rounds is at most
+`(V + η) 2 ^ (t + 1) + p 2 ^ p`. -/
+theorem logWealth_le_of_isGoodRound (hdec : IsDecisionRule S c dec) (hc : ∀ e y, |g e y| ≤ c e)
+    {V η : ℝ} (hV : 0 ≤ V) (hη : 0 ≤ η) {p t n : ℕ} (hpt : p ≤ t) {y : ℕ → 𝓨}
+    (hv : ∀ u ∈ Icc p t, j (dec u y) = i → task.expertValue (S (dec u y)) (g (dec u y)) θ ≤ V)
+    (hgood : ∀ u ∈ Icc p t, IsGoodRound S c (-g) dec task θ η u y)
+    (hn : n ≤ roundStart (t + 1)) :
+    logWealth S c g dec j i n y ≤ (V + η) * 2 ^ (t + 1) + p * 2 ^ p := by
+  rcases hn.eq_or_lt with rfl | hn
+  · have hsub : Ico p (t + 1) ⊆ Icc p t := fun u hu ↦ by rw [mem_Ico] at hu; rw [mem_Icc]; omega
+    exact logWealth_roundStart_le_of_isGoodRound hdec hc hV hη (hpt.trans (Nat.le_add_right t 1))
+      (fun u hu ↦ hv u (hsub hu)) fun u hu ↦ hgood u (hsub hu)
+  -- the round `s ≤ t` of `n`
+  set s := roundOf n
+  have hst : s ≤ t := roundOf_le_iff.2 hn
+  have hs1 : roundStart s ≤ n := roundStart_roundOf_le n
+  have hs2 : n ≤ roundStart (s + 1) := (lt_roundStart_roundOf_succ n).le
+  rcases le_or_gt p s with hps | hps
+  · have hsub : Ico p s ⊆ Icc p t := fun u hu ↦ by rw [mem_Ico] at hu; rw [mem_Icc]; omega
+    have hs : s ∈ Icc p t := mem_Icc.2 ⟨hps, hst⟩
+    have h1 := logWealth_roundStart_le_of_isGoodRound hdec hc hV hη hps
+      (fun u hu ↦ hv u (hsub hu)) fun u hu ↦ hgood u (hsub hu)
+    have h2 := logWealth_sub_le_of_isGoodRound hV hη (hv s hs) (hgood s hs) hs1 hs2
+    have h3 : (V + η) * 2 ^ (s + 1) ≤ (V + η) * 2 ^ (t + 1) := by
+      gcongr
+      exact one_le_two
+    rw [pow_succ _ s] at h3
+    linarith
+  · -- before round `p`, the trivial bound
+    have h := neg_mul_two_pow_succ_le_logWealth (g := -g) (j := j) (i := i) hdec
+      (by simpa using hc) hs1 hs2 y
+    rw [logWealth_neg] at h
+    have hsp : (s : ℝ) * 2 ^ (s + 1) ≤ p * 2 ^ p := by
+      gcongr
+      exacts [one_le_two, hps]
+    have h0 : 0 ≤ (V + η) * 2 ^ (t + 1) := by positivity
+    linarith
+
+/-! ### Lower bounds on the log-wealth -/
 
 /-- **The gain of a good round** [DS26, proof of Theorem 6.10]. In a good round `t` with an admitted
 expert, in which the selected expert has the answer `i` and a value at least `w > 0`, by the time
@@ -245,28 +352,6 @@ private lemma le_logWealth_sub_of_isGoodRound (hdec : IsDecisionRule S c dec) {t
       exact_mod_cast h.le.trans (Nat.add_le_add_left hNL _)
     linarith
   gcongr
-
-/-- If `|g e| ≤ c e` for every expert, and the rounds from `p` to `q - 1` are good for the tolerance
-`η ≥ 0` and select experts of nonnegative values, the log-wealth of any answer at the start of round
-`q ≥ p` is at least `-(η 2 ^ q) - p 2 ^ p`. -/
-private lemma neg_le_logWealth_roundStart_of_isGoodRound (hdec : IsDecisionRule S c dec)
-    (hc : ∀ e y, |g e y| ≤ c e) {p q : ℕ} (hpq : p ≤ q) {η : ℝ} (hη : 0 ≤ η) {y : ℕ → 𝓨}
-    (hv : ∀ u ∈ Ico p q, 0 ≤ task.expertValue (S (dec u y)) (g (dec u y)) θ)
-    (hgood : ∀ u ∈ Ico p q, IsGoodRound S c g dec task θ η u y) :
-    -(η * 2 ^ q) - p * 2 ^ p ≤ logWealth S c g dec j i (roundStart q) y := by
-  induction q, hpq using Nat.le_induction with
-  | base =>
-    have h := neg_le_logWealth_roundStart (j := j) (i := i) hdec hc p y
-    have h0 : 0 ≤ η * 2 ^ p := by positivity
-    linarith
-  | succ q hpq ih =>
-    have hq : q ∈ Ico p (q + 1) := mem_Ico.2 ⟨hpq, q.lt_succ_self⟩
-    have hsub : Ico p q ⊆ Ico p (q + 1) := Ico_subset_Ico_right (Nat.le_add_right q 1)
-    have h := neg_le_logWealth_sub_of_isGoodRound (j := j) (i := i) hη (hv q hq) (hgood q hq)
-      (strictMono_roundStart.monotone (Nat.le_add_right q 1)) le_rfl
-    have ih := ih (fun u hu ↦ hv u (hsub hu)) fun u hu ↦ hgood u (hsub hu)
-    rw [pow_succ]
-    linarith
 
 /-- **The gain of a window of good rounds** [DS26, proof of Theorem 6.10]. If `|g e| ≤ c e` for
 every expert, the rounds from `p` to the round `t` of the time `n` are good for the tolerance
@@ -300,8 +385,12 @@ private lemma le_logWealth_of_isGoodRound_of_Icc (hdec : IsDecisionRule S c dec)
         η * 2 ^ u - p * 2 ^ p ≤ logWealth S c g dec j i (roundStart u) y := by
     induction u, hqu using Nat.le_induction with
     | base =>
-      have h := neg_le_logWealth_roundStart_of_isGoodRound (j := j) (i := i) hdec hc hpq hη
-        (fun u hu ↦ hw0.le.trans (hv u (hsub hu))) fun u hu ↦ hgood u (hsub hu)
+      -- the upper bound for the opposite functions, of values at most `0`
+      have h := logWealth_roundStart_le_of_isGoodRound (g := -g) (j := j) (i := i) hdec
+        (by simpa using hc) le_rfl hη hpq
+        (fun u hu _ ↦ by simpa using hw0.le.trans (hv u (hsub hu)))
+        fun u hu ↦ by simpa using hgood u (hsub hu)
+      rw [logWealth_neg, zero_add] at h
       have h0 : 0 ≤ (∑ v ∈ range q, (explLen v + Nat.log 2 v) : ℕ) * w := by positivity
       linarith
     | succ u hqu ih =>
@@ -465,8 +554,10 @@ theorem eventually_le_logWealth_dec_pred_of_isGoodRound [MeasurableSpace α]
     (fun v hv ↦ (hgood v (hsub hv)).2) (fun v hv ↦ (hgood v (hsub hv)).1)
     (fun v hv ↦ by rw [show v = u by simpa using hv])
     (strictMono_roundStart.monotone (Nat.le_add_right u 1)) le_rfl
-  have hL := neg_le_logWealth_sub_of_isGoodRound (j := j) (i := j (dec u y)) hη.le
-    (hw.le.trans (hgood _ hlast).2) (hgood _ hlast).1 hn1 hn2
+  have hL := logWealth_sub_le_of_isGoodRound (g := -g) (j := j) (i := j (dec u y)) le_rfl hη.le
+    (fun _ ↦ by simpa using hw.le.trans (hgood _ hlast).2) (by simpa using (hgood _ hlast).1)
+    hn1 hn2
+  rw [logWealth_neg, logWealth_neg, zero_add] at hL
   -- the lengths of the rounds
   set E := ∑ v ∈ range (u + 1 + 1), (explLen v + Nat.log 2 v)
   have hE : ((∑ v ∈ range (u + 1), (explLen v + Nat.log 2 v) : ℕ) : ℝ) ≤ E := by

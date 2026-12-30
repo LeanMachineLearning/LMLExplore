@@ -30,7 +30,10 @@ show how evidence moves to a finer filtration.
   `max 1 (partialSups E n)` is a p-process for `𝒢`, hence for `ℱ`, and the calibrator turns it into
   `A (max 1 (partialSups E n))`: the adjusted running maximum is an e-process for `ℱ`. The case
   `𝒢 = ℱ` is the classical adjustment of the running maximum of a test supermartingale
-  [ShSVV11, Theorem 4; DdRSSVV11, Theorem 1].
+  [ShSVV11, Theorem 4; DdRSSVV11, Theorem 1]. The same holds with a change of time: if
+  `𝒢 (s n) ≤ ℱ n` for every `n`, then `A (max 1 (partialSups E (s n)))` is an e-process for `ℱ`. So
+  an e-process for a sequence of blocks of observations, valid at the ends of the blocks, gives one
+  for the observations.
 * **Admissible adjusters** [CR26, §2.3; DdRSSVV11, Theorem 1] are the adjusters that are
   right-continuous on `[1, ∞]`, with value `∞` at `∞` and integral `1`. Through `p = x⁻¹` they are
   the admissible p-to-e calibrators, those that no other calibrator dominates [CR26, §2.4].
@@ -56,7 +59,10 @@ show how evidence moves to a finer filtration.
 * `ProbabilityTheory.IsAdjuster.le_self`: an adjuster is at most the identity on `[1, ∞]`.
 * `ProbabilityTheory.isAdmissibleAdjuster_iff_isAdmissiblePToECalibrator`: admissible adjusters and
   admissible p-to-e calibrators correspond through `p = x⁻¹` [CR26, §2.4].
-* `ProbabilityTheory.IsEProcess.isEProcess_comp_max_partialSups`: e-lifting [CR26, Theorem 2].
+* `ProbabilityTheory.IsEProcess.isEProcess_comp_max_partialSups`: e-lifting [CR26, Theorem 2], for
+  a null of measures of mass at most one, and
+  `ProbabilityTheory.IsEProcess.isEProcess_comp_max_partialSups_comp`: e-lifting with a change of
+  time.
 * `ProbabilityTheory.IsTestSupermartingale.isEProcess_comp_max_partialSups`,
   `ProbabilityTheory.IsTestSupermartingale.exists_isTestSupermartingale_ae_le_comp_max_partialSups`:
   the adjusted running maximum of a test supermartingale is an e-process, dominated by a test
@@ -224,21 +230,33 @@ private lemma IsEProcess.isPProcess_inv_max_one_partialSups (hS : ∀ P ∈ S, P
   have h1 : 1 < max 1 (partialSups E n ω) := ENNReal.inv_lt_one.1 (hn.trans_lt hα)
   rwa [max_eq_right (lt_max_iff.1 h1 |>.resolve_left (lt_irrefl 1)).le] at hn
 
+/-- **e-lifting with a change of time.** Let `A` be an adjuster, `S` a null of measures of mass at
+most one, `E` an e-process for a filtration `𝒢` and `s` a map of the times such that `ℱ n` contains
+`𝒢 (s n)` for every `n`. The adjusted running maximum of `E` up to the time `s n`,
+`A (max 1 (partialSups E (s n)))`, is an e-process for `ℱ`. The filtration `𝒢` can be the reduced
+filtration `𝒢 k = ℱ (t k)` of a sequence `t` of block ends, with `t (s n) ≤ n`: then `E` is an
+e-process for the sequence of the blocks, valid only at the ends of the blocks, and its adjusted
+running maximum over complete blocks is valid at every stopping time of `ℱ`. -/
+theorem IsEProcess.isEProcess_comp_max_partialSups_comp (hA : IsAdjuster A)
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hE : IsEProcess E 𝒢 S) {s : ℕ → ℕ} (h𝒢ℱ : ∀ n, 𝒢 (s n) ≤ ℱ n) :
+    IsEProcess (fun n ω ↦ A (max 1 (partialSups E (s n) ω))) ℱ S := by
+  -- the inverse of `max 1 (partialSups E n)` is a p-process for `𝒢`, hence, read at the times
+  -- `s n`, for `ℱ`, and the calibrator of `A` turns it into the adjusted running maximum
+  have h := ((hE.isPProcess_inv_max_one_partialSups hS).comp_of_le h𝒢ℱ).isEProcess_comp
+    (isAdjuster_iff_isPToECalibrator.1 hA) hS
+  have h_eq : (fun n ω ↦ A (max 1 (partialSups E (s n) ω))) =
+      fun n ω ↦ (Iic 1).indicator (fun p ↦ A p⁻¹) (max 1 (partialSups E (s n) ω))⁻¹ := by
+    ext n ω
+    rw [indicator_of_mem (mem_Iic.2 (ENNReal.inv_le_one.2 (le_max_left _ _))), inv_inv]
+  rwa [h_eq]
+
 /-- **e-lifting** [CR26, Theorem 2]. For an adjuster `A`, a null of measures of mass at most one
 and filtrations `𝒢 ≤ ℱ`, the adjusted running maximum `A (max 1 (partialSups E n))` of an
 e-process `E` for the coarser filtration `𝒢` is an e-process for the finer filtration `ℱ`. -/
 theorem IsEProcess.isEProcess_comp_max_partialSups (hA : IsAdjuster A)
     (hS : ∀ P ∈ S, P univ ≤ 1) (hE : IsEProcess E 𝒢 S) (h𝒢ℱ : 𝒢 ≤ ℱ) :
-    IsEProcess (fun n ω ↦ A (max 1 (partialSups E n ω))) ℱ S := by
-  -- the inverse of `max 1 (partialSups E n)` is a p-process for `𝒢`, hence for `ℱ`, and the
-  -- calibrator of `A` turns it into the adjusted running maximum
-  have h := ((hE.isPProcess_inv_max_one_partialSups hS).mono_filtration h𝒢ℱ).isEProcess_comp
-    (isAdjuster_iff_isPToECalibrator.1 hA) hS
-  have h_eq : (fun n ω ↦ A (max 1 (partialSups E n ω))) =
-      fun n ω ↦ (Iic 1).indicator (fun p ↦ A p⁻¹) (max 1 (partialSups E n ω))⁻¹ := by
-    ext n ω
-    rw [indicator_of_mem (mem_Iic.2 (ENNReal.inv_le_one.2 (le_max_left _ _))), inv_inv]
-  rwa [h_eq]
+    IsEProcess (fun n ω ↦ A (max 1 (partialSups E n ω))) ℱ S :=
+  hE.isEProcess_comp_max_partialSups_comp hA hS (s := fun n ↦ n) h𝒢ℱ
 
 /-- **Adjusted suprema of e-processes** [RRLK, Lemma 3]. For an adjuster `A` and a null of
 measures of mass at most one, the supremum over time `⨆ n, A (max 1 (E n))` of an e-process `E`

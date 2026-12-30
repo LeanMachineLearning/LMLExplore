@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.RiskSafety
+public import LMLExplore.EValues.RiskSafety.Basic
 public import LMLExplore.Topology.Instances.ENNReal.Lemmas
 
 /-!

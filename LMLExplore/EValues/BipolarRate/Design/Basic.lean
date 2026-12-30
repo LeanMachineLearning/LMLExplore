@@ -491,6 +491,14 @@ theorem bipolarRate_designLaw_le (μ : α → Measure 𝓧) [∀ a, SigmaFinite 
   refine (designValue_le_mul_designRate μ Λ (smul_ne_zero hm hr)).trans_eq ?_
   simp only [Pi.smul_apply, smul_eq_mul, ← Finset.mul_sum, EReal.natCast_mul, mul_assoc]
 
+/-- The bipolar rate of the tables of the empty design against a nonempty set of instances is `0`:
+the table of the empty design is a point mass under every instance. -/
+@[simp]
+lemma bipolarRate_designLaw_zero (μ : α → Measure 𝓧) (hΛ : Λ.Nonempty) :
+    bipolarRate (designLaw μ 0) ((fun ν ↦ designLaw ν 0) '' Λ) = 0 := by
+  simp_rw [designLaw_zero, hΛ.image_const]
+  rw [bipolarRate_singleton, klDiv_self, EReal.coe_ennreal_zero]
+
 /-- **The rate of the designs and the bipolar rates of blocks.** The rate of the designs is the
 supremum over the designs `r` of the bipolar rate of the tables of `r` against the tables of the
 instances of `Λ`, per observation of `r` [DS26, Proposition 6.2], for instances of σ-finite

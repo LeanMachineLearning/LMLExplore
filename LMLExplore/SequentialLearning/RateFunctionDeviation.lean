@@ -71,7 +71,7 @@ run. Kaufmann and Koolen argue with mixture supermartingales along the run; the 
 the arms in the stream model gives the same bound.
 
 For rewards dominated by exponential families, the rate function of each arm is at least the
-extended divergence of its family, and `SequentialLearning/ExpFamilyDeviation.lean` deduces the
+extended divergence of its family, and `SequentialLearning/ExpFamily/Deviation.lean` deduces the
 same bound for the generalized likelihood ratio statistic of the empirical means. For
 σ²-sub-Gaussian rewards, the rate function is at least `(x - μ_a)² / (2 σ²)`, with equality for
 Gaussian rewards of variance `σ²`, and `SequentialLearning/SubGaussianDeviation.lean` deduces the

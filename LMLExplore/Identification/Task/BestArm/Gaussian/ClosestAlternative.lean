@@ -8,6 +8,7 @@ module
 public import LMLExplore.Identification.Task.BestArm.Gaussian.Allocation
 public import LMLExplore.Identification.Task.BestArm.RivalNoise
 public import LMLExplore.SequentialLearning.LogLikelihoodRatio
+import LMLExplore.Algebra.Order.Floor.Ring
 import LMLExplore.SequentialLearning.FiniteActions
 
 /-!
@@ -33,6 +34,11 @@ arm `c`. The sum is the derivative of the value at `μ` in the direction `(M_c /
 `D* n` plus a linear function of the noise. An algorithm with a small probability of error rarely
 stops before all of them are large: this is a tool for the second order of its stopping time.
 
+In a lower bound in the worst case over many vectors `μ`, the alternatives should not depend on `μ`.
+The closest alternatives of all the `μ` with `‖μ‖ ≤ r` can be replaced by `O(b ^ ((K - 1) / 2))`
+vectors, on a grid of step `1 / √b`, if one accepts to add `O(∑ c, n c / b)` to the costs for the
+numbers of pulls `n c`.
+
 In the docstrings, `r`, `D*`, `w`, `e_j`, `l_j` and `q_j` are as above. The main statements assume
 that the variances are not zero and that `μ b ≠ μ a` for all `b ≠ a`; the existence of a second arm
 is either an assumption or a consequence of the presence of a rival `j ≠ a`.
@@ -52,8 +58,17 @@ is either an assumption or a consequence of the presence of a rival `j ≠ a`.
 * `LMLExplore.Identification.gaussianBaiDualWeight_of_ne`,
   `LMLExplore.Identification.sum_gaussianBaiDualWeight`: the formula of `q_j`, and
   `∑_{j ≠ a} q_j = 1`.
+* `LMLExplore.Identification.exists_le_of_sum_gaussianBaiDualWeight_mul_le`: if
+  `∑_{j ≠ a} q_j x_j ≤ y`, then `x_j ≤ y` for some `j ≠ a`.
 * `LMLExplore.Identification.sum_gaussianBaiDualWeight_mul_sq_sub_gaussianBaiAlt`: the identity
   `∑_{j ≠ a} q_j (μ c - l_j c)² / (2 v c) = D*` for all `c`.
+* `LMLExplore.Identification.sum_gaussianBaiDualWeight_mul_sum_mul_sq_sub_gaussianBaiAlt`,
+  `LMLExplore.Identification.exists_sum_mul_sq_sub_gaussianBaiAlt_le`: for every vector `n`, the
+  average of the costs `∑ c, n c (μ c - l_j c)² / (2 v c)` with the dual weights is `D* ∑ c, n c`,
+  so one of them is at most `D* ∑ c, n c`.
+* `LMLExplore.Identification.exists_finset_sum_mul_sq_sub_le`: at most `K ((2 r + 5) √b) ^ (K - 1)`
+  vectors with a tie for `a` that replace the closest alternatives of all the `μ` with `‖μ‖ ≤ r` and
+  unique best arm `a`.
 * `LMLExplore.Identification.ae_forall_sumLLR_gaussianBaiAlt_eq`: the log-likelihood ratio of a run
   between `μ` and `l_j`, in terms of the numbers of pulls and of the noises of `a` and `j`.
 * `LMLExplore.Identification.ae_forall_sum_gaussianBaiDualWeight_mul_sumLLR_eq`,
@@ -64,7 +79,9 @@ is either an assumption or a consequence of the presence of a rival `j ≠ a`.
 
 Adapted from `EValuesResearch/Results/SecondOrderIdentification/Lemmas.lean` and
 `EValuesResearch/Results/SecondOrderIdentification/FirstOrder.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`, where the arms have variance one.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the arms have variance one. The finite set
+of alternatives is not in that repository, where the proof of the lower bound uses random vectors
+around the closest alternatives.
 
 ## References
 
@@ -178,6 +195,21 @@ lemma lt_gaussianBaiAlt_self (hv : ∀ c, v c ≠ 0) (ha : ∀ b ≠ a, μ b < �
   have hΔk := sub_pos.2 (ha k hk)
   rw [gaussianBaiAlt_self, lt_sub_comm, div_lt_iff₀ hΔj]
   rcases le_total (μ a - μ j) (μ a - μ k) with hle | hle <;> nlinarith
+
+/-- For variances `v c ≠ 0`, if `a` is the unique best arm of `μ` and `j ≠ a`, then the means of
+`l_j` are at most `‖μ‖` in absolute value. -/
+lemma abs_gaussianBaiAlt_le (hv : ∀ c, v c ≠ 0) (ha : ∀ b ≠ a, μ b < μ a) (hj : j ≠ a) (c : α) :
+    |gaussianBaiAlt v μ a j c| ≤ ‖μ‖ := by
+  have h (b : α) : |μ b| ≤ ‖μ‖ := norm_le_pi_norm μ b
+  have ha' : |gaussianBaiAlt v μ a j a| ≤ ‖μ‖ :=
+    abs_le.2 ⟨(abs_le.1 (h j)).1.trans (lt_gaussianBaiAlt_self hv ha hj hj).le,
+      (gaussianBaiAlt_self_lt hv ha hj).le.trans (abs_le.1 (h a)).2⟩
+  by_cases hca : c = a
+  · rwa [hca]
+  by_cases hcj : c = j
+  · rwa [hcj, gaussianBaiAlt_rival]
+  · rw [gaussianBaiAlt_of_ne hca hcj]
+    exact h c
 
 /-- For variances `v c ≠ 0`, `μ b ≠ μ a` for all `b ≠ a` and `j ≠ a`, the share `rivalShare` of `j`
 for the ratios `w c / v c` is `r / e_j`. So the common mean of `a` and `j` in `l_j` is the mean of
@@ -300,6 +332,19 @@ theorem sum_gaussianBaiDualWeight (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ
     ← Finset.sum_erase_add _ _ (Finset.mem_univ a)]
   field_simp
 
+/-- With at least two arms, variances `v c ≠ 0` and `μ b ≠ μ a` for all `b ≠ a`, if the average of
+`x` with the dual weights is at most `y`, that is `∑_{j ≠ a} q_j x_j ≤ y`, then `x_j ≤ y` for some
+`j ≠ a`. -/
+lemma exists_le_of_sum_gaussianBaiDualWeight_mul_le (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ b ≠ μ a)
+    {x : α → ℝ} {y : ℝ}
+    (h : ∑ j ∈ Finset.univ.erase a, gaussianBaiDualWeight v μ a j * x j ≤ y) :
+    ∃ j ≠ a, x j ≤ y := by
+  obtain ⟨j, hj, hle⟩ := Finset.exists_le_of_sum_le Finset.univ_nontrivial.erase_nonempty
+    (h.trans_eq (by rw [← Finset.sum_mul, sum_gaussianBaiDualWeight hv hμ, one_mul]) :
+      _ ≤ ∑ j ∈ Finset.univ.erase a, gaussianBaiDualWeight v μ a j * y)
+  exact ⟨j, Finset.ne_of_mem_erase hj,
+    le_of_mul_le_mul_left hle (gaussianBaiDualWeight_pos hv hμ j)⟩
+
 /-- **On average, the closest alternatives are equally distant from `μ` at every arm**
 [EVR26, Note 67, (1.1)]. With at least two arms, variances `v c ≠ 0` and `μ b ≠ μ a` for all
 `b ≠ a`, `∑_{j ≠ a} q_j (μ c - l_j c)² / (2 v c) = D*` for every arm `c`. -/
@@ -331,6 +376,103 @@ theorem sum_gaussianBaiDualWeight_mul_sq_sub_gaussianBaiAlt (hv : ∀ c, v c ≠
       sq_sub_gaussianBaiAlt_rival_div_two (hμ c hc), gaussianBaiDualWeight_of_ne hv hμ hc]
     rw [he, add_sub_cancel_left]
     field_simp
+
+/-- **The average cost of the closest alternatives for any numbers of pulls.** With at least two
+arms, variances `v c ≠ 0` and `μ b ≠ μ a` for all `b ≠ a`, for every vector `n`,
+`∑_{j ≠ a} q_j ∑ c, n c (μ c - l_j c)² / (2 v c) = D* ∑ c, n c`. -/
+theorem sum_gaussianBaiDualWeight_mul_sum_mul_sq_sub_gaussianBaiAlt (hv : ∀ c, v c ≠ 0)
+    (hμ : ∀ b ≠ a, μ b ≠ μ a) (n : α → ℝ) :
+    ∑ j ∈ Finset.univ.erase a, gaussianBaiDualWeight v μ a j *
+      ∑ c, n c * ((μ c - gaussianBaiAlt v μ a j c) ^ 2 / (2 * v c)) =
+        gaussianBaiValue v μ a * ∑ c, n c := by
+  simp only [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun c _ ↦ ?_
+  rw [← sum_gaussianBaiDualWeight_mul_sq_sub_gaussianBaiAlt hv hμ c, Finset.sum_mul]
+  exact Finset.sum_congr rfl fun j _ ↦ by ring
+
+/-- With at least two arms, variances `v c ≠ 0` and `μ b ≠ μ a` for all `b ≠ a`, for every vector
+`n`, some closest alternative `l_j` has the cost
+`∑ c, n c (μ c - l_j c)² / (2 v c) ≤ D* ∑ c, n c`. -/
+theorem exists_sum_mul_sq_sub_gaussianBaiAlt_le (hv : ∀ c, v c ≠ 0) (hμ : ∀ b ≠ a, μ b ≠ μ a)
+    (n : α → ℝ) :
+    ∃ j ≠ a, ∑ c, n c * ((μ c - gaussianBaiAlt v μ a j c) ^ 2 / (2 * v c)) ≤
+      gaussianBaiValue v μ a * ∑ c, n c :=
+  exists_le_of_sum_gaussianBaiDualWeight_mul_le hv hμ
+    (sum_gaussianBaiDualWeight_mul_sum_mul_sq_sub_gaussianBaiAlt hv hμ n).le
+
+/-! ### Finitely many alternatives that replace the closest ones -/
+
+omit [Nontrivial α] in
+/-- For `K` arms, the vectors of integers in `[-M, M]` whose coordinate at the arm `a` is `0` are
+`(2 M + 1) ^ (K - 1)`. -/
+private lemma card_piFinset_ite_Icc (a : α) (M : ℕ) :
+    (Fintype.piFinset fun c ↦ if c = a then {0} else Finset.Icc (-M : ℤ) M).card =
+      (2 * M + 1) ^ (Fintype.card α - 1) := by
+  have h (c : α) (hc : c ∈ Finset.univ.erase a) :
+      (if c = a then {0} else Finset.Icc (-M : ℤ) M).card = 2 * M + 1 := by
+    rw [ite_eq_right (Finset.ne_of_mem_erase hc), Int.card_Icc]
+    omega
+  rw [Fintype.card_piFinset, ← Finset.mul_prod_erase _ _ (Finset.mem_univ a),
+    Finset.prod_congr rfl h, Finset.prod_const, Finset.card_erase_of_mem (Finset.mem_univ a)]
+  simp
+
+/-- **Finitely many alternatives that replace the closest ones at the scale `1 / √b`.** Let there be
+`K ≥ 2` arms, with variances `v c ≠ 0`, and let `r ≥ 0` and `b ≥ 1`. For each arm `a` there is a set
+`Λ` of at most `K ((2 r + 5) √b) ^ (K - 1)` vectors of means, in each of which `a` is tied with
+another arm, such that for every vector `μ` with `‖μ‖ ≤ r` and unique best arm `a` and for all
+`n c ≥ 0`, some `l ∈ Λ` has the cost
+`∑ c, n c (μ c - l c)² / (2 v c) ≤ D* ∑ c, n c + (∑ c, n c / (2 v c)) / b`.
+The first term is the bound of `exists_sum_mul_sq_sub_gaussianBaiAlt_le` for the closest
+alternatives, which depend on `μ`, while `Λ` does not. -/
+theorem exists_finset_sum_mul_sq_sub_le (hv : ∀ c, v c ≠ 0) (a : α) {r b : ℝ} (hr : 0 ≤ r)
+    (hb : 1 ≤ b) :
+    ∃ Λ : Finset (α → ℝ),
+      (Λ.card : ℝ) ≤ Fintype.card α * ((2 * r + 5) * √b) ^ (Fintype.card α - 1) ∧
+      (∀ l ∈ Λ, ∃ k ≠ a, l a = l k) ∧
+      ∀ μ : α → ℝ, ‖μ‖ ≤ r → (∀ c ≠ a, μ c < μ a) → ∀ n : α → ℝ, (∀ c, 0 ≤ n c) →
+        ∃ l ∈ Λ, ∑ c, n c * ((μ c - l c) ^ 2 / (2 * v c)) ≤
+          gaussianBaiValue v μ a * ∑ c, n c + (∑ c, n c / (2 * v c)) / b := by
+  have hb0 : 0 < b := one_pos.trans_le hb
+  have hsb : 1 ≤ √b := Real.one_le_sqrt.2 hb
+  have hs : 0 < (√b)⁻¹ := by positivity
+  -- the alternatives: the arms `c ≠ a` are at multiples of `1 / √b`, and `a` is tied with `j`
+  set M : ℕ := ⌈(r + 1) * √b⌉₊
+  set G : Finset (α → ℤ) := Fintype.piFinset fun c ↦ if c = a then {0} else Finset.Icc (-M : ℤ) M
+  refine ⟨(Finset.univ.erase a ×ˢ G).image fun p c ↦ (√b)⁻¹ * p.2 (if c = a then p.1 else c),
+    ?_, fun l hl ↦ ?_, fun μ hμr ha n hn ↦ ?_⟩
+  · have hM : (M : ℝ) ≤ (r + 1) * √b + 1 := (Nat.ceil_lt_add_one (by positivity)).le
+    refine (Nat.cast_le.2 Finset.card_image_le).trans ?_
+    rw [Finset.card_product, Nat.cast_mul, card_piFinset_ite_Icc, Nat.cast_pow]
+    push_cast
+    gcongr
+    · exact Finset.card_le_univ _
+    · linarith
+  · obtain ⟨p, hp, rfl⟩ := Finset.mem_image.1 hl
+    have hj := Finset.ne_of_mem_erase (Finset.mem_product.1 hp).1
+    exact ⟨p.1, hj, by simp [hj]⟩
+  -- a closest alternative of `μ` with a small cost, rounded to such an alternative
+  obtain ⟨j, hj, hcost⟩ := exists_sum_mul_sq_sub_gaussianBaiAlt_le hv (fun c hc ↦ (ha c hc).ne) n
+  obtain ⟨u, hu, hround⟩ := exists_int_sum_mul_sq_sub_le (A := fun c ↦ n c / (2 * v c))
+    (fun c ↦ div_nonneg (hn c) (by positivity)) hs μ (fun c ↦ if c = a then j else c)
+    (gaussianBaiAlt v μ a j)
+  refine ⟨_, Finset.mem_image_of_mem _ (Finset.mk_mem_product (b := Function.update u a 0)
+    (Finset.mem_erase.2 ⟨hj, Finset.mem_univ j⟩) (Fintype.mem_piFinset.2 fun c ↦ ?_)), ?_⟩
+  · by_cases hc : c = a
+    · simp [hc]
+    have h1 : |(√b)⁻¹ * u c| ≤ r + 1 := by
+      linarith [hu c, (abs_gaussianBaiAlt_le hv ha hj c).trans hμr, inv_le_one_of_one_le₀ hsb,
+        abs_sub_abs_le_abs_sub ((√b)⁻¹ * u c) (gaussianBaiAlt v μ a j c)]
+    rw [abs_mul, abs_of_pos hs, inv_mul_le_iff₀ (by positivity), mul_comm] at h1
+    have h2 : |(u c : ℝ)| ≤ M := h1.trans (Nat.le_ceil _)
+    simp only [hc, ite_false, ne_eq, not_false_eq_true, Function.update_of_ne, Finset.mem_Icc]
+    exact abs_le.1 (by exact_mod_cast h2)
+  · have hf (c : α) : (if c = a then j else c) ≠ a := by split_ifs with hc <;> assumption
+    have hf' (c : α) : gaussianBaiAlt v μ a j (if c = a then j else c) =
+        gaussianBaiAlt v μ a j c := by split_ifs with hc <;> simp [hc]
+    simp only [hf', div_mul_eq_mul_div, inv_pow, Real.sq_sqrt hb0.le, inv_mul_eq_div] at hround
+    simp only [Function.update_of_ne (hf _), mul_div_assoc', inv_mul_eq_div] at hcost ⊢
+    exact hround.trans (by gcongr)
 
 /-! ### The log-likelihood ratios of a run -/
 
@@ -388,12 +530,9 @@ theorem ae_forall_sum_gaussianBaiDualWeight_mul_sumLLR_eq
     h.ae_forall_sumLLR_eq_of_gaussianReal hv (hν μ) (hν (gaussianBaiAlt v μ a j))] with ω hω n
   simp only [hω, Finset.sum_add_distrib, mul_add]
   congr 1
-  · -- the pulls: exchange the sums over the arms and over the rivals
-    simp only [Finset.mul_sum]
-    rw [Finset.sum_comm, ← sum_natCast_pullCount (A := A) ω n, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun c _ ↦ ?_
-    rw [← sum_gaussianBaiDualWeight_mul_sq_sub_gaussianBaiAlt hv hμ c, Finset.sum_mul]
-    exact Finset.sum_congr rfl fun j _ ↦ by ring
+  · -- the pulls
+    rw [← sum_natCast_pullCount (A := A) ω n]
+    exact sum_gaussianBaiDualWeight_mul_sum_mul_sq_sub_gaussianBaiAlt hv hμ _
   · exact Finset.sum_congr rfl fun j hj ↦ gaussianBaiDualWeight_mul_sum_sub_gaussianBaiAlt_mul hv hμ
       (Finset.ne_of_mem_erase hj) fun c ↦ noiseSum (Environment.bandit (ν μ)) O A Y c n ω
 
@@ -413,11 +552,7 @@ theorem ae_forall_exists_sumLLR_gaussianBaiAlt_le
           (noiseSum (Environment.bandit (ν μ)) O A Y a n ω / gaussianBaiAlloc v μ a a -
             noiseSum (Environment.bandit (ν μ)) O A Y b n ω / gaussianBaiAlloc v μ a b) := by
   filter_upwards [ae_forall_sum_gaussianBaiDualWeight_mul_sumLLR_eq h hv hν hμ] with ω hω n
-  obtain ⟨j, hj, hle⟩ := Finset.exists_le_of_sum_le Finset.univ_nontrivial.erase_nonempty
-    (((hω n).trans (one_mul _).symm).trans_le
-      (by rw [← sum_gaussianBaiDualWeight hv hμ, Finset.sum_mul]))
-  exact ⟨j, Finset.ne_of_mem_erase hj,
-    le_of_mul_le_mul_left hle (gaussianBaiDualWeight_pos hv hμ j)⟩
+  exact exists_le_of_sum_gaussianBaiDualWeight_mul_le hv hμ (hω n).le
 
 end Run
 
