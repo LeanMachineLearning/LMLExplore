@@ -68,7 +68,7 @@ the general form of a step of the proof of the example of the weakly closed null
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*,
-  Theorem 2 and Corollary 5.
+  Theorem 2.
 -/
 
 public section

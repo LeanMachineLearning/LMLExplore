@@ -87,8 +87,6 @@ theorem exists_mem_iidSaturation_klIntegral_eq_bipolarRate (Q₁ : Measure 𝓧)
   -- complete the masses of the null with one more point
   obtain ⟨T, hT, rfl⟩ := exists_isProbabilityMeasure_image_comap_some_eq hS₁
   have hsome := Option.measurableEmbedding_some (X := 𝓧)
-  have : IsProbabilityMeasure (Q₁.map some) :=
-    ⟨by rw [hsome.map_apply, preimage_univ, measure_univ]⟩
   obtain ⟨R, hR, hle⟩ := exists_mem_iidSaturation_klIntegral_le_of_isProbabilityMeasure
     (Q₁.map some) hT
   have := (mem_iidSaturation_iff.1 hR).1

@@ -5,11 +5,9 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.AddContent
 public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.AddContent.YosidaHewitt
 import TauCeti.MeasureTheory.SetAlgebra
 
@@ -31,10 +29,6 @@ integrals of a bounded measurable function converge as well when `μ` is finite
 
 No bound on the masses of the `P i` is assumed.
 
-The limits of finite products `Measure.pi (P i)` are determined by those of their factors when they
-are measures. This gives the setwise convergence of finite products along an arbitrary filter, when
-the factors are below measures whose products converge.
-
 ## Main definitions
 
 * `MeasureTheory.ultrafilterContent 𝒰 P`: the limit of the measures `P i` along the ultrafilter `𝒰`,
@@ -48,9 +42,6 @@ the factors are below measures whose products converge.
   are uniformly absolutely continuous, along `𝒰`, with respect to one finite measure.
 * `MeasureTheory.exists_measure_le_forall_tendsto_ultrafilter`: the limit is a measure when it is at
   most one finite measure on the measurable sets.
-* `MeasureTheory.tendsto_measure_pi_of_le_of_tendsto`: along any filter, finite products of measures
-  that converge setwise converge setwise, if the factors are below measures whose products converge
-  setwise to a finite measure.
 
 ## Implementation notes
 
@@ -159,41 +150,11 @@ along `𝒰` for every measurable set `s`. -/
 theorem exists_measure_le_forall_tendsto_ultrafilter (𝒰 : Ultrafilter ι) [IsFiniteMeasure ξ]
     (h : ∀ s, MeasurableSet s → ultrafilterContent 𝒰 P s ≤ ξ s) :
     ∃ μ ≤ ξ, ∀ s, MeasurableSet s → Tendsto (fun i ↦ P i s) 𝒰 (𝓝 (μ s)) := by
-  have hμ (s : Set Ω) (hs : MeasurableSet s) :
-      countablyAdditivePart (ultrafilterContent 𝒰 P) s = ultrafilterContent 𝒰 P s :=
-    countablyAdditivePart_apply_of_forall_exists_measure_le ξ
-      (fun ε hε ↦ ⟨ε, hε, fun s hs hξ ↦ (h s hs).trans hξ⟩) hs
-  refine ⟨countablyAdditivePart (ultrafilterContent 𝒰 P),
-    Measure.le_iff.2 fun s hs ↦ (hμ s hs).trans_le (h s hs), fun s hs ↦ ?_⟩
-  rw [hμ s hs]
-  exact tendsto_ultrafilterContent 𝒰 P s
-
-/-- **Setwise convergence of finite products along a filter.** Let the measures `P i k` tend to a
-finite measure `Q k` on every measurable set, for every `k` in a finite type. If `P i k ≤ R i k` for
-measures `R i k` whose product over `k` tends to a finite measure `ξ` on every measurable set, then
-the product over `k` of the `P i k` tends to the product of the `Q k` on every measurable set. The
-filter is arbitrary. For a countably generated filter and σ-finite `P i k`, the measures `R i k` are
-not needed: see `MeasureTheory.tendsto_measure_pi_of_tendsto_measure`. -/
-theorem tendsto_measure_pi_of_le_of_tendsto {κ : Type*} [Fintype κ] {l : Filter ι}
-    {P R : ι → κ → Measure Ω} {Q : κ → Measure Ω} {ξ : Measure (κ → Ω)} [IsFiniteMeasure ξ]
-    [∀ i k, SigmaFinite (P i k)] [∀ k, IsFiniteMeasure (Q k)] (hPR : ∀ i k, P i k ≤ R i k)
-    (hP : ∀ k s, MeasurableSet s → Tendsto (fun i ↦ P i k s) l (𝓝 (Q k s)))
-    (hR : ∀ s, MeasurableSet s → Tendsto (fun i ↦ Measure.pi (R i) s) l (𝓝 (ξ s)))
-    {s : Set (κ → Ω)} (hs : MeasurableSet s) :
-    Tendsto (fun i ↦ Measure.pi (P i) s) l (𝓝 (Measure.pi Q s)) := by
-  refine (tendsto_iff_ultrafilter _ _ _).2 fun 𝒰 h𝒰 ↦ ?_
-  -- along an ultrafilter, the products have a limit, which is a measure below `ξ`
-  obtain ⟨μ, -, hμ⟩ := exists_measure_le_forall_tendsto_ultrafilter 𝒰 (ξ := ξ)
-    (P := fun i ↦ Measure.pi (P i)) fun t ht ↦ le_of_tendsto_of_tendsto
-      (tendsto_ultrafilterContent 𝒰 _ t) ((hR t ht).mono_left h𝒰)
-      (.of_forall fun i ↦ Measure.pi_mono (hPR i) t)
-  -- on the boxes, this limit is the product of the limits
-  have hQ : Measure.pi Q = μ := by
-    refine Measure.pi_eq fun t ht ↦ tendsto_nhds_unique (hμ _ (.univ_pi ht)) ?_
-    simp only [Measure.pi_pi]
-    exact ENNReal.tendsto_finsetProd_of_ne_top _ (fun k _ ↦ (hP k _ (ht k)).mono_left h𝒰)
-      fun k _ ↦ measure_ne_top _ _
-  rw [hQ]
-  exact hμ s hs
+  obtain ⟨μ, -, hμ⟩ := exists_measure_forall_tendsto_ultrafilter 𝒰 (P := P) (ξ := ξ) fun ε hε ↦ by
+    obtain ⟨δ, hδ, hδε⟩ := exists_between hε
+    exact ⟨δ, hδ, fun s hs hξ ↦ ((tendsto_ultrafilterContent 𝒰 P s).eventually_lt_const
+      (((h s hs).trans hξ).trans_lt hδε)).mono fun _ ↦ le_of_lt⟩
+  exact ⟨μ, Measure.le_iff.2 fun s hs ↦
+    (ultrafilterContent_eq_iff.2 (hμ s hs)).symm.trans_le (h s hs), hμ⟩
 
 end MeasureTheory

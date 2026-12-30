@@ -145,7 +145,7 @@ private lemma exists_measure_tendsto_chargedPart
     simp_rw [designLaw_def]
     have : IsFiniteMeasure (c⁻¹ ^ (∑ a, n a) • designLaw μ n) :=
       Measure.smul_finite _ (ENNReal.pow_ne_top hc')
-    refine tendsto_measure_pi_of_le_of_tendsto (R := fun i p ↦ c⁻¹ • θ i p.1)
+    refine tendsto_measure_pi_of_le_of_tendsto (νs := fun i p ↦ c⁻¹ • θ i p.1)
       (ξ := c⁻¹ ^ (∑ a, n a) • designLaw μ n)
       (fun i p ↦ Measure.chargedPart_le_smul (ν i p.1) (θ i p.1) c)
       (fun p B hB ↦ hT p.1 (by_contra fun h ↦ (Fin.pos p.2).ne' (hn _ h)) B hB) (fun B hB ↦ ?_) hB
