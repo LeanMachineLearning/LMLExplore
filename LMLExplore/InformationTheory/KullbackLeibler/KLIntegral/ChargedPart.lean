@@ -8,7 +8,9 @@ module
 public import LMLExplore.MeasureTheory.Measure.Decomposition.ChargedPart
 public import Statlib.EValues.RIPr
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 
 /-!
 # The variational formula with the charged part of the reference measure
@@ -24,19 +26,24 @@ prove), the loss comes from the set `{dμ/dν ≤ c}`, whose measure under `μ` 
 this set, the variational formula is used at the constant `log c` in place of `f`.
 
 The measure `H` is below `c⁻¹ • μ`. So the bound applies to a family of measures `ν` with no common
-dominating measure, and gives a family of measures `H` that has one.
+dominating measure, and gives a family of measures `H` that has one. This gives a semicontinuity of
+the relative entropy in which the reference measures `ν` need not converge, but only their charged
+parts at levels that tend to `0`.
 
 ## Main statements
 
 * `ProbabilityTheory.integral_sub_integral_exp_chargedPart_add_sub_le_klIntegral`: the variational
   bound with the charged part.
+* `ProbabilityTheory.klIntegral_le_liminf_of_tendsto_chargedPart`: the semicontinuity of the
+  relative entropy with the limits of the charged parts.
 
 ## Implementation notes
 
-The statement is adapted from
+The variational bound is adapted from
 `EValuesResearch/ForLMLExplore/InformationTheory/KullbackLeibler/Truncation.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`. There, the level is `δ ^ 2` with `δ ≤ 1`, the
-function `f` is bounded, and the error is `δ (b + 3)`.
+function `f` is bounded, and the error is `δ (b + 3)`. The semicontinuity is a step of a proof of
+`EValuesResearch/Results/SingleLetterRate/Limit.lean` at the same commit.
 
 ## References
 
@@ -48,8 +55,8 @@ function `f` is bounded, and the error is `δ (b + 3)`.
 
 public section
 
-open MeasureTheory Set
-open scoped ENNReal
+open Filter MeasureTheory Set
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -113,5 +120,56 @@ theorem integral_sub_integral_exp_chargedPart_add_sub_le_klIntegral [IsFiniteMea
     · exact measure_ne_top _ _
     · exact subset_univ _
   linarith
+
+/-- **Semicontinuity of the relative entropy with the charged parts** [EVR26, Note 58, Section 5].
+Let the finite measures `μs i` tend along a filter to a finite measure `μ` on every measurable set,
+and let the measures `νs i` have masses at most `M`. If, for levels `c k > 0` that tend to `0`, the
+parts of the `νs i` on which `dμs i/dνs i` is larger than `c k` tend on every measurable set to a
+measure `T k` at most a finite measure `ν`, then `klIntegral μ ν` is at most the lower limit of the
+`klIntegral (μs i) (νs i)`. The measures `νs i` need not converge. -/
+theorem klIntegral_le_liminf_of_tendsto_chargedPart {ι : Type*} {l : Filter ι} [l.NeBot]
+    {μs νs : ι → Measure Ω} [∀ i, IsFiniteMeasure (μs i)] [∀ i, IsFiniteMeasure (νs i)]
+    [IsFiniteMeasure μ] [IsFiniteMeasure ν]
+    (hμ : ∀ s, MeasurableSet s → Tendsto (fun i ↦ μs i s) l (𝓝 (μ s)))
+    {M : ℝ} (hM : ∀ i, (νs i).real univ ≤ M) {c : ℕ → ℝ} (hc : ∀ k, 0 < c k)
+    (hc0 : Tendsto c atTop (𝓝 0)) {T : ℕ → Measure Ω} (hTν : ∀ k, T k ≤ ν)
+    (hT : ∀ k s, MeasurableSet s →
+      Tendsto (fun i ↦ (νs i).chargedPart (μs i) (ENNReal.ofReal (c k)) s) l (𝓝 (T k s))) :
+    klIntegral μ ν ≤ liminf (fun i ↦ klIntegral (μs i) (νs i)) l := by
+  rw [klIntegral_eq_iSup_integral_sub_integral_exp_add]
+  refine iSup₂_le fun f hf ↦ iSup_le fun ⟨C, hC⟩ ↦ ?_
+  have hexp : Measurable fun x ↦ Real.exp (f x) := hf.exp
+  have hexpC (x : Ω) : ‖Real.exp (f x)‖ ≤ Real.exp C := by
+    rw [Real.norm_eq_abs, Real.abs_exp]
+    exact Real.exp_le_exp.2 ((le_abs_self _).trans (hC x))
+  -- the error of the variational bound at the level `c k`
+  set e : ℕ → ℝ := fun k ↦ c k * (C + 1 - Real.log (c k)) * M
+  have he : Tendsto e atTop (𝓝 0) := by
+    have h := (Real.continuous_mul_log.tendsto 0).comp hc0
+    simpa [e, Function.comp_def, mul_sub] using ((hc0.mul_const (C + 1)).sub h).mul_const M
+  have hlim := (tendsto_const_nhds (x := ∫ x, f x ∂μ - ∫ x, Real.exp (f x) ∂ν + μ.real univ)).sub he
+  rw [sub_zero] at hlim
+  refine le_of_tendsto ((continuous_coe_real_ereal.tendsto _).comp hlim) ?_
+  have hlog : ∀ᶠ k in atTop, Real.log (c k) ≤ C := (Real.tendsto_log_nhdsNE_zero.comp
+    (tendsto_nhdsWithin_iff.2 ⟨hc0, .of_forall fun k ↦ (hc k).ne'⟩)).eventually_le_atBot C
+  filter_upwards [hlog] with k hk
+  have : IsFiniteMeasure (T k) := isFiniteMeasure_of_le ν (hTν k)
+  -- the variational bounds for the `μs i` and the `νs i` pass to the limit
+  have h1 := tendsto_integral_of_tendsto_measure hμ hf
+    (.of_forall fun i ↦ .of_forall fun x ↦ (Real.norm_eq_abs _).trans_le (hC x))
+  have h2 := tendsto_integral_of_tendsto_measure (hT k) hexp
+    (.of_forall fun i ↦ .of_forall hexpC)
+  have h3 := tendsto_measureReal_of_tendsto_measure (measure_ne_top μ univ) (hμ _ .univ)
+  have h4 := (continuous_coe_real_ereal.tendsto _).comp (((h1.sub h2).add h3).sub_const (e k))
+  have h5 : ∫ x, Real.exp (f x) ∂T k ≤ ∫ x, Real.exp (f x) ∂ν :=
+    integral_mono_measure (hTν k) (.of_forall fun x ↦ (Real.exp_pos _).le)
+      (LMLExplore.integrable_exp_of_abs_le hf hC _)
+  refine le_trans (EReal.coe_le_coe_iff.2 (by linarith)) (h4.liminf_eq.symm.trans_le
+    (liminf_le_liminf (.of_forall fun i ↦ ?_)))
+  refine le_trans (EReal.coe_le_coe_iff.2 ?_)
+    (integral_sub_integral_exp_chargedPart_add_sub_le_klIntegral (hc k) hk
+      (LMLExplore.integrable_of_abs_le hf hC (μs i))
+      (.of_forall fun x ↦ (le_abs_self _).trans (hC x)))
+  exact sub_le_sub_left (mul_le_mul_of_nonneg_left (hM i) (mul_nonneg (hc k).le (by linarith))) _
 
 end ProbabilityTheory
