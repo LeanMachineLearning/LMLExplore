@@ -184,13 +184,10 @@ theorem tendsto_klIntegral_of_tendsto_measure_singleton [Finite α] [IsFiniteMea
   have hlim := EReal.Tendsto.add
     (EReal.tendsto_coe_ennreal.2 (tendsto_klDiv_of_tendsto_measure_singleton hμ hν h))
     (EReal.tendsto_coe.2 hmass) (.inr (EReal.coe_ne_bot _)) (.inr (EReal.coe_ne_top _))
-  -- `klIntegral` is `klDiv` plus the difference of the total masses
-  have hkl (ρ σ : Measure α) [IsFiniteMeasure ρ] [IsFiniteMeasure σ] :
-      (klDiv ρ σ : EReal) + ((ρ.real univ - σ.real univ : ℝ) : EReal) = klIntegral ρ σ := by
-    rw [klIntegral_eq_klDiv_add_sub, EReal.coe_sub, sub_eq_add_neg, sub_eq_add_neg, add_assoc]
-  rw [hkl] at hlim
+  rw [← klIntegral_eq_klDiv_add_coe_sub] at hlim
   refine hlim.congr' ?_
   filter_upwards [eventually_isFiniteMeasure_of_tendsto_measure_univ hμu,
-    eventually_isFiniteMeasure_of_tendsto_measure_univ hνu] with i _ _ using hkl _ _
+    eventually_isFiniteMeasure_of_tendsto_measure_univ hνu] with i _ _
+    using klIntegral_eq_klDiv_add_coe_sub.symm
 
 end ProbabilityTheory
