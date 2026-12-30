@@ -49,8 +49,8 @@ The function `φ` is continuous on `[0, ∞)` and positive on `U`.
 * `ProbabilityTheory.isProbabilityMeasure_betSizeLaw`: the law is a probability measure if `U` is
   open and bounded and contains a nonnegative number.
 * `ProbabilityTheory.isNegInvariant_betSizeLaw`: the law is symmetric, for all `φ` and `U`.
-* `ProbabilityTheory.measureReal_betSizeLaw`: the mass of a set is the integral of the weight on
-  it, divided by its integral.
+* `ProbabilityTheory.measureReal_betSizeLaw`: the mass of a measurable set is the integral of the
+  weight on it, divided by its integral over `ℝ`.
 * `ProbabilityTheory.ae_abs_mem_betSizeLaw`: the size of almost every bet is in `U`.
 * `ProbabilityTheory.chargesBothSidesOfZero_betSizeLaw_iff`: for `U` open and bounded, the law
   charges both sides of `0` if and only if `U` meets `(0, ε)` for every `ε > 0`.

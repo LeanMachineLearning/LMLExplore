@@ -10,6 +10,7 @@ public import Mathlib.Analysis.SpecialFunctions.SmoothTransition
 public import Mathlib.Probability.IdentDistrib
 import LMLExplore.Analysis.SpecialFunctions.SmoothTransition
 import LMLExplore.EValues.MixtureEstimate.Expansion
+import Mathlib.MeasureTheory.Group.Integral
 import TauCeti.Analysis.SpecialFunctions.SmoothTransition
 
 /-!
@@ -39,7 +40,7 @@ efficient, in the sense of [WR26, Section 4.1]. The density of this law is `0` a
   `ProbabilityTheory.chargesBothSidesOfZero_cubicBiasLaw`: the properties of the law.
 * `ProbabilityTheory.eventually_le_abs_sub_empiricalMean_of_isMixtureEstimate_cubicBiasLaw`: along a
   sequence in `[0, 1]` whose third empirical central moment tends to `m ≠ 0`, the distance is at
-  least `|m| n ^ (-1 / 4) / 7` for the sample sizes above.
+  least `|m| n ^ (-1 / 4) / 7` for `n = cubicBiasSampleSize k` and all large `k`.
 * `ProbabilityTheory.ae_eventually_le_abs_sub_empiricalMean_of_isMixtureEstimate_cubicBiasLaw`: the
   same for almost every sequence of pairwise independent observations with the same law on `[0, 1]`,
   where `m` is their third central moment.
@@ -57,8 +58,9 @@ times the distance of `|l|` to the complement of this set. For `n = (L k) ^ (-8)
 * the larger bets have a wealth at most `exp (-n L m₃ / 8)`, which is much smaller;
 * the smaller bets have a density at most `exp (-n / 16)` and a wealth at most `exp (2 √n)`.
 
-The wealth is a convex function of the mean, so its minimizers are above the first point. The case
-`m₃ < 0` follows from the symmetry `x ↦ 1 - x`, `l ↦ -l`.
+The wealth is a convex function of the mean, so its minimizers are at a distance more than
+`L² m₃ / 6` above the empirical mean. The case `m₃ < 0` follows from the symmetry `x ↦ 1 - x`,
+`l ↦ -l`.
 
 Adapted from `EValuesResearch/Results/MixtureMeanEstimator/CubicBias.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
@@ -91,14 +93,6 @@ section Comparison
 private noncomputable def pairWealth (x : ℕ → ℝ) (n : ℕ) (θ l : ℝ) : ℝ :=
   (constBetWealth x n l θ + constBetWealth x n (-l) θ) / 2
 
-/-- For `n ≠ 0` observations in `[0, 1]`, the third empirical central moment is at most `1` minus
-the empirical mean. -/
-private lemma empiricalCentralMoment_three_le (hn : n ≠ 0) (hx : ∀ i < n, x i ∈ Icc 0 1) :
-    empiricalCentralMoment x 3 n ≤ 1 - empiricalMean x n :=
-  (empiricalCentralMoment_succ_le_mul even_two fun i hi ↦ (hx i hi).2).trans <|
-    mul_le_of_le_one_right (by linarith [(empiricalMean_mem_Icc hn hx).2])
-      ((empiricalCentralMoment_two_le_sq hx).trans (by norm_num))
-
 /-- The two points are in `[0, 1]`, for `0 ≤ L ≤ 1` and a nonnegative third empirical central
 moment. -/
 private lemma empiricalMean_add_mem_Icc (hn : n ≠ 0) (hx : ∀ i < n, x i ∈ Icc 0 1)
@@ -106,7 +100,7 @@ private lemma empiricalMean_add_mem_Icc (hn : n ≠ 0) (hx : ∀ i < n, x i ∈ 
     (hs : 6 * s = L ^ 2 * empiricalCentralMoment x 3 n) :
     empiricalMean x n + s ∈ Icc 0 1 ∧ empiricalMean x n + 2 * s ∈ Icc 0 1 := by
   have hm := empiricalMean_mem_Icc hn hx
-  have h1 := empiricalCentralMoment_three_le hn hx
+  have h1 := empiricalCentralMoment_three_le_one_sub hx
   have h2 : L ^ 2 * empiricalCentralMoment x 3 n ≤ empiricalCentralMoment x 3 n :=
     mul_le_of_le_one_left hq (pow_le_one₀ hL.1 hL.2)
   have h3 : 0 ≤ L ^ 2 * empiricalCentralMoment x 3 n := by positivity
@@ -120,7 +114,7 @@ private lemma exp_div_two_le_pairWealth_sub (hn : n ≠ 0) (hx : ∀ i < n, x i 
     (hs : 6 * s = L ^ 2 * empiricalCentralMoment x 3 n) (hl : |l| ∈ Ioo L (2 * L)) :
     Real.exp (-(n * (5 * L ^ 2))) / 2 ≤
       pairWealth x n (empiricalMean x n + s) l - pairWealth x n (empiricalMean x n + 2 * s) l := by
-  have hq1 := empiricalCentralMoment_three_le hn hx
+  have hq1 := empiricalCentralMoment_three_le_one_sub hx
   have hm := empiricalMean_mem_Icc hn hx
   have hθ := (empiricalMean_add_mem_Icc hn hx (by linarith) ⟨hL.le, by linarith [hm.1]⟩ hs).1
   set q := empiricalCentralMoment x 3 n
@@ -173,7 +167,7 @@ private lemma constBetWealth_le_of_le_sq (hn : n ≠ 0) (hx : ∀ i < n, x i ∈
     constBetWealth x n l (empiricalMean x n + 2 * s) ≤
       Real.exp (-(n * (L * empiricalCentralMoment x 3 n / 8))) := by
   have hqV := empiricalCentralMoment_succ_le_self even_two hx
-  have hq1 := empiricalCentralMoment_three_le hn hx
+  have hq1 := empiricalCentralMoment_three_le_one_sub hx
   have hm := empiricalMean_mem_Icc hn hx
   have hθ := (empiricalMean_add_mem_Icc hn hx (by linarith) ⟨hL.le, by linarith [hm.1]⟩ hs).2
   refine (constBetWealth_le_exp hx hθ hl).trans (Real.exp_le_exp.2 ?_)
@@ -198,7 +192,7 @@ private lemma constBetWealth_le_of_abs_le (hn : n ≠ 0) (hx : ∀ i < n, x i �
     (hs : 6 * s = L ^ 2 * empiricalCentralMoment x 3 n) (hl : l ∈ Icc (-1) 1)
     (hlL : |l| ≤ 2 * L ^ 2) :
     constBetWealth x n l (empiricalMean x n + 2 * s) ≤ Real.exp (n * (2 * L ^ 4)) := by
-  have hq1 := empiricalCentralMoment_three_le hn hx
+  have hq1 := empiricalCentralMoment_three_le_one_sub hx
   have hm := empiricalMean_mem_Icc hn hx
   have hV := empiricalCentralMoment_nonneg even_two x n
   refine (constBetWealth_le_exp hx (empiricalMean_add_mem_Icc hn hx hq hL hs).2 hl).trans
@@ -228,7 +222,7 @@ private lemma indicator_add_pairWealth_le (hn : n ≠ 0) (hx : ∀ i < n, x i �
           {l | |l| ≤ 2 * L ^ 2}.indicator (fun _ ↦ Real.exp (n * (2 * L ^ 4))) l := by
   have hq : 0 ≤ empiricalCentralMoment x 3 n := by linarith
   have hL01 : L ∈ Icc 0 1 := ⟨hL.le, by
-    linarith [empiricalCentralMoment_three_le hn hx, (empiricalMean_mem_Icc hn hx).1]⟩
+    linarith [empiricalCentralMoment_three_le_one_sub hx, (empiricalMean_mem_Icc hn hx).1]⟩
   have hθ := (empiricalMean_add_mem_Icc hn hx hq hL01 hs).1
   have hl' : -l ∈ Icc (-1) 1 := ⟨by linarith [hl.2], by linarith [hl.1]⟩
   have hb := (Real.exp_pos (-(n * (L * empiricalCentralMoment x 3 n / 8)))).le
@@ -278,7 +272,7 @@ theorem empiricalMean_add_lt_of_isMixtureEstimate [IsFiniteMeasure π] [π.IsNeg
   have hq : 0 < empiricalCentralMoment x 3 n := by linarith
   have hs0 : 0 < s := by rw [hs]; positivity
   have h2 := (empiricalMean_add_mem_Icc hn hx hq.le ⟨hL.le, by
-    linarith [empiricalCentralMoment_three_le hn hx, (empiricalMean_mem_Icc hn hx).1]⟩ hs6).2
+    linarith [empiricalCentralMoment_three_le_one_sub hx, (empiricalMean_mem_Icc hn hx).1]⟩ hs6).2
   -- by convexity, it is enough that the wealth of the mixture is smaller at the second point
   suffices hlt : mixtureBetWealth π x n (empiricalMean x n + 2 * s) <
       mixtureBetWealth π x n (empiricalMean x n + s) by
@@ -294,7 +288,7 @@ theorem empiricalMean_add_lt_of_isMixtureEstimate [IsFiniteMeasure π] [π.IsNeg
     measurableSet_Iic.preimage continuous_abs.measurable
   have hW (θ : ℝ) : Integrable (pairWealth x n θ) π := by
     have h := integrable_constBetWealth hπ x n θ
-    exact (h.add ((Measure.measurePreserving_neg π).integrable_comp_of_integrable h)).div_const 2
+    exact (h.add h.comp_neg).div_const 2
   have hiA := (integrable_const (μ := π) (Real.exp (-(n * (5 * L ^ 2))) / 2)).indicator hA
   have hiC := (integrable_const (μ := π) (Real.exp (n * (2 * L ^ 4)))).indicator hC
   have hib := integrable_const (μ := π) (Real.exp (-(n * (L * empiricalCentralMoment x 3 n / 8))))
@@ -343,7 +337,9 @@ private noncomputable def betWeight : ℝ → ℝ :=
 /-- The **mixing law of the cubic bias**: the symmetric probability measure on the bets whose
 density at `l` is proportional to `exp (-l ^ (-4))` times the distance of `|l|` to the complement
 of the union over `k` of the intervals `(L k, 2 * L k)`, with `L k = 2 ^ (-2 ^ k)`. For this law the
-mixture estimates of a mean are consistent, but far from the empirical mean: see
+mixture estimates of a mean are consistent, but, for i.i.d. observations in `[0, 1]` with a nonzero
+third central moment, far from the empirical mean along the sample sizes `cubicBiasSampleSize k`,
+for all large `k`: see
 `ProbabilityTheory.ae_eventually_le_abs_sub_empiricalMean_of_isMixtureEstimate_cubicBiasLaw`. -/
 noncomputable def cubicBiasLaw : Measure ℝ :=
   betSizeLaw (fun l ↦ expNegInvGlue (l ^ 4)) (⋃ k : ℕ, Ioo ((1 / 2) ^ 2 ^ k) (2 * (1 / 2) ^ 2 ^ k))
@@ -580,7 +576,7 @@ private lemma empiricalMean_add_lt_of_isMixtureEstimate_cubicBiasLaw {k : ℕ}
   have hL := betScale_pos k
   have hN := cast_cubicBiasSampleSize k
   have hn : cubicBiasSampleSize k ≠ 0 := by rw [cubicBiasSampleSize_def]; positivity
-  have hq1 := empiricalCentralMoment_three_le hn hx
+  have hq1 := empiricalCentralMoment_three_le_one_sub hx
   have hm := empiricalMean_mem_Icc hn hx
   have hL1 : betScale k ≤ 1 / 1000 := by linarith [hm.1]
   have hy : 1000 ≤ (betScale k)⁻¹ := by rw [le_inv_comm₀ (by norm_num) hL]; linarith
@@ -664,7 +660,7 @@ theorem eventually_le_abs_sub_empiricalMean_of_isMixtureEstimate_cubicBiasLaw {t
         rw [← Measure.neg_eq_self cubicBiasLaw]
         exact isMixtureEstimate_neg_one_sub_iff.2 hn
     filter_upwards [eventually_le_sub_empiricalMean
-      (fun i ↦ ⟨by linarith [(hx i).2], by linarith [(hx i).1]⟩) (neg_pos.2 hm) hxm' ht'] with k hk
+      (fun i ↦ Icc.mem_iff_one_sub_mem.1 (hx i)) (neg_pos.2 hm) hxm' ht'] with k hk
     rw [hx1, empiricalMean_affine _ _ _ (by rw [cubicBiasSampleSize_def]; positivity)] at hk
     rw [abs_of_neg hm, abs_sub_comm]
     exact le_trans (by linarith) (le_abs_self _)
