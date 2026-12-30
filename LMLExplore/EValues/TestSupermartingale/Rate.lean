@@ -38,9 +38,10 @@ finite or if `𝓧` has finitely many measurable sets.
 
 ## Main statements
 
-* `ProbabilityTheory.IsTestSupermartingale.ae_lintegral_update_le_of_mem_convexHull`,
+* `ProbabilityTheory.IsENNSupermartingale.ae_lintegral_update_le_of_mem_convexHull`,
   `ProbabilityTheory.IsTestMartingale.ae_lintegral_update_eq_of_mem_signedHull`: the one-step
-  conditions for the two hulls, at almost every past.
+  conditions for the two hulls, at almost every past. The first one holds for every supermartingale
+  with values in `ℝ≥0∞`, without a normalization at time `0`.
 * `ProbabilityTheory.IsTestSupermartingale.eintegral_log_le_mul_klInf_convexHull`,
   `ProbabilityTheory.IsTestMartingale.eintegral_log_le_mul_klInf_signedHull`: the expected
   logarithm at time `n ≠ 0` is at most `n` times the rate.
@@ -86,20 +87,20 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {Q : Measure 𝓧} {S T :
 
 /-! ### The one-step conditions for the two hulls -/
 
-/-- **The one-step condition for the convex hull.** Let `M` be a test supermartingale for the i.i.d.
-null of a set `S` of probability measures. For every `ν` in the convex hull of the laws of `S` that
-dominate `Q`, `∫⁻ y, M (n + 1) (update ω n y) ∂ν ≤ M n ω` for almost every sequence `ω` of
-independent observations with law `Q`. -/
-theorem IsTestSupermartingale.ae_lintegral_update_le_of_mem_convexHull [IsProbabilityMeasure Q]
+/-- **The one-step condition for the convex hull.** Let `M` be a supermartingale with values in
+`ℝ≥0∞` for the i.i.d. null of a set `S` of probability measures. For every `ν` in the convex hull of
+the laws of `S` that dominate `Q`, `∫⁻ y, M (n + 1) (update ω n y) ∂ν ≤ M n ω` for almost every
+sequence `ω` of independent observations with law `Q`. -/
+theorem IsENNSupermartingale.ae_lintegral_update_le_of_mem_convexHull [IsProbabilityMeasure Q]
     (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hM : IsTestSupermartingale M Filtration.piLT (iidNull S)) {ν : Measure 𝓧}
+    (hM : IsENNSupermartingale M Filtration.piLT (iidNull S)) {ν : Measure 𝓧}
     (hν : ν ∈ convexHull ℝ≥0∞ (dominatingLaws Q S)) (n : ℕ) :
     ∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q), ∫⁻ y, M (n + 1) (update ω n y) ∂ν ≤ M n ω := by
   refine convexHull_min (t := {ν | ∀ᵐ ω ∂(Measure.infinitePi fun _ : ℕ ↦ Q),
     ∫⁻ y, M (n + 1) (update ω n y) ∂ν ≤ M n ω}) (fun P hP ↦ ?_) ?_ hν
   · obtain ⟨hPS, hQP⟩ := mem_dominatingLaws_iff.1 hP
     have := hS P hPS
-    exact (hM.toIsENNSupermartingale.anti_set (singleton_subset_iff.2
+    exact (hM.anti_set (singleton_subset_iff.2
       (infinitePi_mem_iidNull hPS))).ae_lintegral_update_le_of_infinitePi fun _ _ ↦ hQP
   · intro μ₁ h₁ μ₂ h₂ a b _ _ hab
     simp only [mem_ofPred_eq] at h₁ h₂ ⊢
