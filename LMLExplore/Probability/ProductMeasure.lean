@@ -61,6 +61,10 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.exists_measurableSet_pi_eq_infinitePi_of_piLT`: an event of time `n` of
   `Filtration.piLT` has the probability of one measurable event of `n` terms, for all sequences of
   independent observations.
+* `MeasureTheory.infinitePi_le_sum_add_prod_inv_mul_infinitePi_of_piLT`: if the sets of small
+  `ν i`-measure have a small `μ i`-measure, at one scale for each `i < n`, the events of time `n` of
+  a small probability for independent terms of laws `ν i` have a small probability for independent
+  terms of laws `μ i`, with explicit constants.
 * `MeasureTheory.exists_measurable_lintegral_pi_eq_prod_infinitePi`: given the sequence, an event
   of an independent point, of a given law, and of time `n` of `Filtration.piLT` has for probability
   one function of the first `n` terms, whose integral is the probability of the event, for all
@@ -184,6 +188,10 @@ derivative is the empty product `1`, and the laws of the terms may differ.
 `EValuesResearch/ForLMLExplore/EValues/EDetector/SeededTest.lean` in `RemyDegenne/evalues_research`
 at commit `6db2ef6`, where it is a step of a proof and a statement for stopping times.
 
+`MeasureTheory.infinitePi_le_sum_add_prod_inv_mul_infinitePi_of_piLT` replaces a lemma of
+`EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/ExponentialTail.lean` in the same
+repository, at the same commit, which is for i.i.d. terms and has constants that are not explicit.
+
 `MeasureTheory.shift_iterate_appendSeq` is adapted from the lemma of the same name in
 `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
 `8021b21f454e6fbeca5799b3fe91e6641be177b9`. `MeasureTheory.measurePreserving_appendSeq` is adapted
@@ -231,6 +239,24 @@ lemma exists_measurableSet_pi_eq_infinitePi_of_piLT {n : ℕ} {A : Set (ℕ → 
   obtain ⟨B, hB, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hA
   exact ⟨B, hB, fun μ _ ↦
     ((measurePreserving_initSeg μ n).measure_preimage hB.nullMeasurableSet).symm⟩
+
+/-- **Uniform absolute continuity of the laws of the first `n` terms, at one scale.** Let the terms
+be independent, of laws `μ i` or of laws `ν i`. If, for every `i < n`, the measurable sets of
+`ν i`-measure at most `θ i` have `μ i`-measure at most `η i`, then an event `A` of time `n` of
+`Filtration.piLT` has a probability under the first law of at most
+`∑ i < n, η i + (∏ i < n, (θ i)⁻¹) p`, where `p` is its probability under the second law. This is
+`MeasureTheory.Measure.pi_le_sum_add_prod_inv_mul_pi` for sequences. -/
+lemma infinitePi_le_sum_add_prod_inv_mul_infinitePi_of_piLT {μ ν : ℕ → Measure 𝓧}
+    [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (ν i)] {n : ℕ} {θ η : ℕ → ℝ≥0∞}
+    (h : ∀ i < n, ∀ s, MeasurableSet s → ν i s ≤ θ i → μ i s ≤ η i) {A : Set (ℕ → 𝓧)}
+    (hA : MeasurableSet[Filtration.piLT n] A) :
+    Measure.infinitePi μ A ≤
+      ∑ i ∈ Finset.range n, η i + (∏ i ∈ Finset.range n, (θ i)⁻¹) * Measure.infinitePi ν A := by
+  obtain ⟨B, -, hB⟩ := exists_measurableSet_pi_eq_infinitePi_of_piLT hA
+  rw [← hB μ, ← hB ν, ← Fin.sum_univ_eq_sum_range, ← Fin.prod_univ_eq_prod_range]
+  exact Measure.pi_le_sum_add_prod_inv_mul_pi (P := fun i : Fin n ↦ μ i) (ρ := fun i ↦ ν i)
+    (θ := fun i ↦ θ i) (η := fun i ↦ η i) (A := fun _ ↦ Set.univ) (fun _ ↦ .univ)
+    (fun _ ↦ prob_le_one) (fun i s _ hs ↦ h i i.isLt s hs) (by simp)
 
 /-- **An event of an independent point and of the first `n` terms.** Let `A` be an event of a point
 of a measurable space `Θ`, of law `ρ`, and of time `n` of `Filtration.piLT`, for a sequence of
