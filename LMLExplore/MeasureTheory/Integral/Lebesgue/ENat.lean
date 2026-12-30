@@ -27,7 +27,10 @@ stated for a.e.-measurable `f` with values in `WithTop ℕ`. As a consequence, a
 at most `T` on an event `E T` for every `T ≥ T₀` has expectation at most
 `T₀ + ∑_{T ≥ T₀} μ (E T)ᶜ` under a probability measure. This is the form in which upper bounds on
 the expected stopping time of sequential algorithms are proved: the events `E T` are good events of
-the first `T` rounds on which the algorithm must have stopped.
+the first `T` rounds on which the algorithm must have stopped. If the random time is only compared
+with finitely many checkpoints `N 0, …, N J`, its expectation is at most `N 0`, plus each gap
+`N (j + 1) - N j` times the probability that it is not known to be at most `N j`, plus the mean of
+the time that is left after `N J`.
 
 If the probability that a random time exceeds `s + k m` is multiplied by at most `q < 1` from each
 `k` to the next, the terms of the tail sum after `s` decrease geometrically along the blocks of `m`
@@ -58,6 +61,9 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
   a.e.-measurable `f`.
 * `MeasureTheory.lintegral_toENNReal_le_add_tsum_measure_compl`: if `f ≤ T` on `E T` for every
   `T ≥ T₀`, then `∫⁻ f ∂μ ≤ T₀ + ∑' T, μ (E (T + T₀))ᶜ`.
+* `MeasureTheory.lintegral_toENNReal_le_add_sum_mul_measure_compl_add`: if `f ≤ N j` on `E j` for
+  every `j ≤ J` and `f ≤ N J + g` outside `E J`, then
+  `∫⁻ f ∂μ ≤ N 0 + ∑ j < J, (N (j + 1) - N j) μ (E j)ᶜ + ∫⁻_{(E J)ᶜ} g ∂μ`.
 * `MeasureTheory.lintegral_toENNReal_le_sum_measure_lt_add_mul_div`: if
   `μ {s + (k + 1) m < f} ≤ q μ {s + k m < f}` for every `k`, then
   `∫⁻ f ∂μ ≤ ∑ t < s, μ {t < f} + m μ {s < f} / (1 - q)`.
@@ -115,6 +121,10 @@ same project at the same commit, stated there for probability measures.
 `MeasureTheory.lintegral_toENNReal_min_natCast` is adapted from
 `EValuesResearch/Results/DelayCertificates/FirstBlock.lean` in the same project at the same commit,
 where it is stated for probability measures.
+`MeasureTheory.lintegral_toENNReal_le_add_sum_mul_measure_compl_add` is adapted from a step of
+`exists_minSampleSize_le_checkpoints` in `EValuesResearch/Results/SecondOrderRate/Bounds.lean` in
+the same project at the same commit, where the checkpoints are ordered and the sets are events of
+the numeraires.
 
 ## References
 
@@ -198,6 +208,49 @@ lemma lintegral_toENNReal_le_add_tsum_measure_compl [IsZeroOrProbabilityMeasure 
     _ = T₀ := by simp
   · -- From `T₀` on, `f` exceeds `T` only outside `E T`.
     exact fun ω hω hωE ↦ (hE (T + T₀) (Nat.le_add_left _ _) ω hωE).not_gt hω
+
+/-- **A random time that is checked finitely many times.** Let `f` have values in `WithTop ℕ`, and
+let `N 0, …, N J` be natural numbers and `E 0, …, E J` sets. If `f ≤ N j` on `E j` for every
+`j ≤ J`, and `f ≤ N J + g` outside `E J`, then the integral of `f` under a probability measure is at
+most `N 0 + ∑ j < J, (N (j + 1) - N j) * μ (E j)ᶜ + ∫⁻ g ∂μ`, where the last integral is over
+`(E J)ᶜ`. For a random time, `E j` is an event on which it is at most the checkpoint `N j`, and `g`
+bounds the time that is left after the last checkpoint. The function, the sets and `g` need not be
+measurable, nor the checkpoints be ordered. -/
+lemma lintegral_toENNReal_le_add_sum_mul_measure_compl_add [IsZeroOrProbabilityMeasure μ]
+    {E : ℕ → Set Ω} {N : ℕ → ℕ} {J : ℕ} (hE : ∀ j ≤ J, ∀ ω ∈ E j, f ω ≤ N j) {g : Ω → ℝ≥0∞}
+    (hg : ∀ ω ∉ E J, ENat.toENNReal (f ω) ≤ N J + g ω) :
+    ∫⁻ ω, ENat.toENNReal (f ω) ∂μ ≤ N 0 +
+      ∑ j ∈ Finset.range J, ((N (j + 1) - N j : ℕ) : ℝ≥0∞) * μ (E j)ᶜ +
+        ∫⁻ ω in (E J)ᶜ, g ω ∂μ := by
+  have hE' (j : ℕ) (hj : j ≤ J) (ω : Ω) (hω : ω ∈ E j) : ENat.toENNReal (f ω) ≤ N j := by
+    rw [← ENat.toENNReal_withTop_natCast]
+    exact ENat.toENNReal_le.2 (hE j hj ω hω)
+  induction J generalizing g with
+  | zero =>
+    calc ∫⁻ ω, ENat.toENNReal (f ω) ∂μ
+    _ ≤ ∫⁻ ω, (N 0 + (E 0)ᶜ.indicator g ω) ∂μ := lintegral_mono fun ω ↦ by
+      by_cases hω : ω ∈ E 0
+      · simpa [hω] using hE' 0 le_rfl ω hω
+      · simpa [hω] using hg ω hω
+    _ ≤ N 0 + ∑ j ∈ Finset.range 0, ((N (j + 1) - N j : ℕ) : ℝ≥0∞) * μ (E j)ᶜ +
+        ∫⁻ ω in (E 0)ᶜ, g ω ∂μ := by
+      rw [lintegral_add_left measurable_const, lintegral_const, Finset.sum_range_zero, add_zero]
+      exact add_le_add (mul_le_of_le_one_right' prob_le_one) (lintegral_indicator_le _ _)
+  | succ J ih =>
+    -- after the time `N J`, wait until the time `N (J + 1)`, and then for the time `g`
+    refine (ih (g := fun ω ↦ (N (J + 1) - N J : ℕ) + (E (J + 1))ᶜ.indicator g ω)
+      (fun j hj ↦ hE j (by omega)) (fun ω _ ↦ ?_) fun j hj ↦ hE' j (by omega)).trans ?_
+    · have hN : (N (J + 1) : ℝ≥0∞) ≤ N J + (N (J + 1) - N J : ℕ) := by
+        exact_mod_cast (by omega : N (J + 1) ≤ N J + (N (J + 1) - N J))
+      rw [← add_assoc]
+      by_cases hω : ω ∈ E (J + 1)
+      · exact (hE' _ le_rfl ω hω).trans (le_add_right hN)
+      · rw [Set.indicator_of_mem (Set.mem_compl hω)]
+        exact (hg ω hω).trans (by gcongr)
+    · rw [lintegral_add_left measurable_const, setLIntegral_const, Finset.sum_range_succ,
+        ← add_assoc, ← add_assoc]
+      exact add_le_add le_rfl
+        ((setLIntegral_le_lintegral _ _).trans (lintegral_indicator_le _ _))
 
 /-- **Expectation of a random time with a geometric tail along blocks.** Let `f` be a.e.-measurable
 with values in `WithTop ℕ` and `m ≠ 0`. If `μ {s + (k + 1) * m < f} ≤ q * μ {s + k * m < f}` for

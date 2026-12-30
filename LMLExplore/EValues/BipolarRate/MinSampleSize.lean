@@ -13,6 +13,8 @@ public import Mathlib.Probability.ProductMeasure
 import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.EDetector.Seeded.LowerBound
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import LMLExplore.Probability.ProductMeasure.MarkovProperty
+import Mathlib.Algebra.Order.Floor.Extended
 import Mathlib.Probability.IdentDistrib
 
 /-!
@@ -37,6 +39,13 @@ For a set `S` of probability measures and a probability measure `Q`, let `d` be 
 on `α`. They are finite at the levels `α ≠ 0` if `d > 0`. If the generalized likelihood ratio
 statistic is adapted, for instance for a countable `S`, the first infimum is at most the expected
 number of observations of the generalized likelihood ratio test (`ProbabilityTheory.glrTime`).
+
+E-variables that are known at finitely many times `N 0, …, N J`, the checkpoints, give other upper
+bounds on the first infimum. A test may stop at the first checkpoint `N j` at which the e-variable
+`X j` is at least `1 / α j`. If there is none, it may continue after the observation `N J` with a
+nearly optimal test of the next observations, of a level proportional to `X J`. Until the last
+checkpoint, only the probabilities `Q^ℕ (X j < 1 / α j)` matter
+(`ProbabilityTheory.minSampleSize_sum_add_le`).
 
 ## Main definitions
 
@@ -65,12 +74,21 @@ number of observations of the generalized likelihood ratio test (`ProbabilityThe
   measures and a positive bipolar rate.
 * `ProbabilityTheory.minSampleSize_le_lintegral_glrTime`: the bound by the generalized likelihood
   ratio test, for `Q` of mass at most one, if the test statistic is adapted.
+* `ProbabilityTheory.exists_isLevelStoppingTime_natCast_add`: for an e-variable `X` of the first `n`
+  observations, some test of level `β` waits for `n` observations and then makes in expectation, up
+  to an arbitrary `ε`, at most `minSampleSize Q S (β * X / 2)` further ones, for probability
+  measures.
+* `ProbabilityTheory.minSampleSize_sum_add_le`: the upper bound by e-variables at checkpoints, for
+  probability measures.
 
 ## Implementation notes
 
-Adapted from `EValuesResearch/Results/SecondOrderRate/Basic.lean` and
+Adapted from `EValuesResearch/Results/SecondOrderRate/Basic.lean`,
+`EValuesResearch/Results/SecondOrderRate/Bounds.lean` and
 `EValuesResearch/Results/SecondOrderRate/Transfer.lean` in `RemyDegenne/evalues_research` at commit
-`6db2ef6`.
+`6db2ef6`. There the bound by e-variables at checkpoints is for the numeraires and for ordered
+checkpoints, it assumes that the bipolar rate is positive and finite, and its last term is linear in
+the logarithm of the numeraire.
 
 ## References
 
@@ -85,6 +103,7 @@ Adapted from `EValuesResearch/Results/SecondOrderRate/Basic.lean` and
 public section
 
 open MeasureTheory Set
+open TauCeti.Probability (shift)
 open scoped ENNReal NNReal unitInterval
 
 namespace ProbabilityTheory
@@ -334,5 +353,100 @@ theorem minSampleSize_le_lintegral_glrTime (hQ : Q univ ≤ 1)
     minSampleSize Q S α ≤
       ∫⁻ ω, ENat.toENNReal (glrTime Q S α ω) ∂Measure.infinitePi fun _ : ℕ ↦ Q :=
   (isLevelStoppingTime_glrTime hQ hG α).minSampleSize_le Q
+
+/-! ### Tests that look at e-variables at checkpoints -/
+
+/-- Rounding the level `α` down to the inverse of an integer, or to `0`, costs at most a factor `2`
+on the level. -/
+private lemma minSampleSize_inv_ceil_inv_le (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (α : ℝ≥0∞) :
+    minSampleSize Q S (⌈α⁻¹⌉ₑ : ℝ≥0∞)⁻¹ ≤ minSampleSize Q S (α / 2) := by
+  rcases le_or_gt 1 α with hα | hα
+  · have h : ⌈α⁻¹⌉ₑ ≤ 1 := ENat.ceil_le.2 (by simpa using hα)
+    rw [minSampleSize_eq_zero_of_one_le Q S (ENNReal.one_le_inv.2 (by exact_mod_cast h))]
+    exact zero_le
+  · refine minSampleSize_anti ?_
+    rw [ENNReal.le_inv_iff_le_inv, ENNReal.inv_div (by simp) (by simp), div_eq_mul_inv, two_mul]
+    rcases eq_or_ne α 0 with rfl | hα0
+    · simp
+    · exact (ENat.ceil_lt_add_one (by simpa using hα0)).le.trans
+        (by gcongr; exact ENNReal.one_le_inv.2 hα.le)
+
+/-- **Continuing a test after `n` observations.** Let `S` be a set of probability measures, `Q` a
+probability measure and `X` an e-variable of the i.i.d. null of `S` which is a function of the first
+`n` observations. For every level `β` and every `ε ≠ 0`, some sequential test of level `β` waits for
+`n` observations, and then makes `τ` further ones, with an expectation under the i.i.d. law of `Q`
+of at most `minSampleSize Q S (β * X / 2) + ε` given the first `n` observations: this bound holds
+for the integrals over the events `A` of the first `n` observations. -/
+theorem exists_isLevelStoppingTime_natCast_add (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    (Q : Measure 𝓧) [IsProbabilityMeasure Q] {n : ℕ} {X : (ℕ → 𝓧) → ℝ≥0∞}
+    (hX : IsEVar X (iidNull S)) (hXn : Measurable[Filtration.piLT n] X) (β : ℝ≥0∞) (hε : ε ≠ 0) :
+    ∃ τ : (ℕ → 𝓧) → WithTop ℕ,
+      IsLevelStoppingTime (fun ω ↦ n + τ ω) Filtration.piLT (iidNull S) β ∧
+      ∀ A, MeasurableSet[Filtration.piLT n] A →
+        ∫⁻ ω in A, ENat.toENNReal (τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+          ∫⁻ ω in A, (minSampleSize Q S (β * X ω / 2) + ε) ∂Measure.infinitePi fun _ : ℕ ↦ Q := by
+  -- nearly optimal tests of the levels `1 / z`, for `z : ℕ∞`
+  choose κ hκ hκQ using fun z : ℕ∞ ↦ exists_lintegral_le_minSampleSize_add Q S (z : ℝ≥0∞)⁻¹ hε
+  have hκm : Measurable fun p : ℕ∞ × (ℕ → 𝓧) ↦ κ p.1 p.2 :=
+    measurable_from_prod_countable_right fun z ↦ (hκ z).isStoppingTime.measurable'
+  -- after `n` observations, use the one with the largest of these levels that is at most `β * X ω`
+  have hceil : Measurable (ENat.ceil : ℝ≥0∞ → ℕ∞) := measurable_to_countable' fun z ↦
+    (ordConnected_singleton.preimage_mono ENat.ceil_mono).measurableSet
+  have hZ : Measurable[Filtration.piLT n] fun ω ↦ ⌈(β * X ω)⁻¹⌉ₑ :=
+    hceil.comp (hXn.const_mul β).inv
+  refine ⟨fun ω ↦ κ ⌈(β * X ω)⁻¹⌉ₑ ((shift 𝓧)^[n] ω),
+    isLevelStoppingTime_natCast_add_shift_iterate_piLT hS hZ hκ fun P hP ↦ ?_, fun A hA ↦ ?_⟩
+  · calc ∫⁻ ω, (⌈(β * X ω)⁻¹⌉ₑ : ℝ≥0∞)⁻¹ ∂P
+    _ ≤ ∫⁻ ω, β * X ω ∂P :=
+      lintegral_mono fun ω ↦ ENNReal.inv_le_iff_inv_le.1 ENat.le_ceil_self
+    _ = β * ∫⁻ ω, X ω ∂P := lintegral_const_mul _ hX.measurable
+    _ ≤ β := mul_le_of_le_one_right' (hX.lintegral_le_one hP)
+  · rw [TauCeti.Probability.shift_iterate_eq_reindex,
+      setLIntegral_prodMk_comp_add_right_infinitePi (fun _ : ℕ ↦ Q) hA hZ
+        (f := fun p ↦ ENat.toENNReal (κ p.1 p.2)) (Measurable.of_discrete.comp hκm)]
+    exact lintegral_mono fun ω ↦
+      (hκQ _).trans (add_le_add_left (minSampleSize_inv_ceil_inv_le Q S _) ε)
+
+/-- **The upper bound by e-variables at checkpoints** [EVR26, Note 60, proof of Theorem 1 (B)]. Let
+`S` be a set of probability measures and `Q` a probability measure. For every `j ≤ J`, let `X j` be
+an e-variable of the i.i.d. null of `S` which is a function of the first `N j` observations. For all
+levels `α j` and `β`, the smallest expected number of observations at the level `∑ j ≤ J, α j + β`
+is at most `N 0`, plus the sum over `j < J` of `N (j + 1) - N j` times the probability of
+`X j < (α j)⁻¹`, plus the integral of `minSampleSize Q S (β * X J / 2)` over the event
+`X J < (α J)⁻¹`. The probabilities and the integral are for i.i.d. observations of law `Q`. The
+checkpoints `N j` need not be ordered, and `N (j + 1) - N j` is `0` if `N (j + 1) ≤ N j`. -/
+theorem minSampleSize_sum_add_le (hS : ∀ P ∈ S, IsProbabilityMeasure P) [IsProbabilityMeasure Q]
+    {J : ℕ} {N : ℕ → ℕ} {X : ℕ → (ℕ → 𝓧) → ℝ≥0∞} (hX : ∀ j ≤ J, IsEVar (X j) (iidNull S))
+    (hXN : ∀ j ≤ J, Measurable[Filtration.piLT (N j)] (X j)) (α : ℕ → ℝ≥0∞) (β : ℝ≥0∞) :
+    minSampleSize Q S (∑ j ∈ Finset.range (J + 1), α j + β) ≤
+      N 0 + ∑ j ∈ Finset.range J, ((N (j + 1) - N j : ℕ) : ℝ≥0∞) *
+        Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | X j ω < (α j)⁻¹} +
+      ∫⁻ ω in {ω | X J ω < (α J)⁻¹}, minSampleSize Q S (β * X J ω / 2)
+        ∂Measure.infinitePi fun _ : ℕ ↦ Q := by
+  refine ENNReal.le_of_forall_pos_le_add fun ε hε _ ↦ ?_
+  -- the test that stops at the first checkpoint `N j` with `(α j)⁻¹ ≤ X j`, and otherwise continues
+  -- after the last checkpoint with a test whose level depends on `X J`
+  obtain ⟨τ, hτ, hτQ⟩ := exists_isLevelStoppingTime_natCast_add hS Q (hX J le_rfl)
+    (hXN J le_rfl) β (ε := ε) (by exact_mod_cast hε.ne')
+  have hσ := IsLevelStoppingTime.iInf fun j : Finset.range (J + 1) ↦
+    (hX j (Finset.mem_range_succ_iff.1 j.property)).isLevelStoppingTime_ite
+      (hXN j (Finset.mem_range_succ_iff.1 j.property)) (α j)
+  have hT := (hσ.min hτ).minSampleSize_le Q
+  rw [Finset.tsum_subtype (Finset.range (J + 1)) α] at hT
+  refine (hT.trans <| lintegral_toENNReal_le_add_sum_mul_measure_compl_add (N := N) (J := J)
+    (E := fun j ↦ {ω | (α j)⁻¹ ≤ X j ω}) (g := fun ω ↦ ENat.toENNReal (τ ω))
+    (fun j hj ω hω ↦ ?_) fun ω _ ↦ ?_).trans ?_
+  · rw [mem_ofPred_eq] at hω
+    refine (min_le_left _ _).trans ((iInf_le _ ⟨j, Finset.mem_range_succ_iff.2 hj⟩).trans ?_)
+    simp [hω]
+  · rw [← ENat.toENNReal_withTop_natCast, ← ENat.toENNReal_withTop_add]
+    exact ENat.toENNReal_le.2 (min_le_right _ _)
+  simp only [compl_ofPred, not_le]
+  rw [add_assoc _ _ (ε : ℝ≥0∞)]
+  gcongr
+  refine (hτQ _ (measurableSet_lt (hXN J le_rfl) measurable_const)).trans ?_
+  rw [lintegral_add_right _ measurable_const, setLIntegral_const]
+  gcongr
+  exact mul_le_of_le_one_right' prob_le_one
 
 end ProbabilityTheory
