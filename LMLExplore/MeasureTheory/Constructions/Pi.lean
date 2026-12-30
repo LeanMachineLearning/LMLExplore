@@ -1098,9 +1098,7 @@ instance isFiniteMeasure_update (ν : Measure (Ω i)) [IsFiniteMeasure ν] (j : 
 `x` depends measurably on `x`. -/
 lemma measurable_pi_update_dirac :
     Measurable fun x ↦ Measure.pi (Function.update μ i (dirac x)) := by
-  refine (measurable_pi_comp (Ω := fun _ ↦ Ω i)
-    (G := fun j x ↦ Function.update μ i (dirac x) j) fun j ↦ ?_).comp
-      (.of_eval fun _ ↦ measurable_id)
+  refine measurable_pi (κ := fun j x ↦ Function.update μ i (dirac x) j) fun j ↦ ?_
   rcases eq_or_ne j i with rfl | hj
   · simpa using measurable_dirac
   · simp [hj]
