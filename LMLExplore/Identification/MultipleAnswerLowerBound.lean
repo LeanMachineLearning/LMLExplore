@@ -11,6 +11,7 @@ public import LMLExplore.Identification.Task.Minimax
 public import LMLExplore.SequentialLearning.HistoryDensity
 public import LMLExplore.SequentialLearning.WeakLaw
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.Geometry.Convex.ConvexSpace.Defs
 import LMLExplore.MeasureTheory.Integral.Scheffe
 

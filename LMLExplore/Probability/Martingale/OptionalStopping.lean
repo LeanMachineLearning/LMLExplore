@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 public import LMLExplore.Probability.Martingale.TestSupermartingale
-public import LMLExplore.Probability.Process.Stopping
 public import LMLExplore.Probability.Process.StoppedValue
 public import Mathlib.Probability.Martingale.Convergence
 

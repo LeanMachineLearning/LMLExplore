@@ -6,7 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.RenewalBet
-public import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.EValues.BipolarRate.StoppingTime

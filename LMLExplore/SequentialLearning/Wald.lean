@@ -8,9 +8,9 @@ module
 public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LeanMachineLearning.SequentialLearning.SumRewards
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
-public import LMLExplore.Probability.Process.Stopping
 public import LMLExplore.SequentialLearning.Algorithm
 public import LMLExplore.SequentialLearning.FiniteActions
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.RandomSum
 import LMLExplore.Probability.Process.StoppedValue
 import LMLExplore.SequentialLearning.Means
