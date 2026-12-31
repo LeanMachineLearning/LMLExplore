@@ -41,8 +41,8 @@ constraints, the play is a soft thresholding of the cumulative gradient, hence s
 * `regret_le_ftrl_linearized_composite_of_strongConvexOn`: [Ora, Section 7.8] its form for FTRL
   run on the linearized losses, with the composite term kept exact.
 * `isMinOn_norm_sq_div_add_mul_sum_abs_add_inner_iff`: [Ora, Example 7.24] the minimizer of
-  `‖x‖ ^ 2 / (2 η) + c * ∑ a, |x a| + ⟪θ, x⟫` is the coordinatewise soft thresholding
-  `η * softThreshold c (-θ a)`.
+  `‖x‖ ^ 2 / (2 η) + c * ∑ a, |x a| + ⟪θ, x⟫` is the scaled coordinatewise soft thresholding
+  `η • softThresholdVec c (-θ)`.
 
 ## References
 
@@ -147,16 +147,17 @@ variable {α : Type*} [Fintype α]
 
 /-- **The plays of FTRL with an `ℓ¹` composite term are soft thresholdings** [Ora, Example 7.24].
 On `EuclideanSpace ℝ α`, for `η > 0` and a level `c ≥ 0`, the function
-`x ↦ ‖x‖ ^ 2 / (2 η) + c * ∑ a, |x a| + ⟪θ, x⟫` has exactly one minimizer, with coordinates
-`η * softThreshold c (-θ a)`. For the regularizers `‖·‖ ^ 2 / (2 η t)`, the composite term
-`r = lam * ∑ a, |· a|` and linear losses `⟪v s, ·⟫` without constraints, the play of round `t` of
+`x ↦ ‖x‖ ^ 2 / (2 η) + c * ∑ a, |x a| + ⟪θ, x⟫` has exactly one minimizer,
+`η • softThresholdVec c (-θ)`, with coordinates `η * softThreshold c (-θ a)`. For the
+regularizers `‖·‖ ^ 2 / (2 η t)`, the composite term `r = lam * ∑ a, |· a|` and linear losses
+`⟪v s, ·⟫` without constraints, the play of round `t` of
 `regret_le_ftrl_linearized_composite_of_strongConvexOn` is thus the soft thresholding at the
 level `(t + 1) * lam` of the opposite of the cumulative gradient `θ = ∑ s < t, v s`, scaled by
 `η t`: its coordinates vanish wherever `|θ a| ≤ (t + 1) * lam`. -/
 theorem isMinOn_norm_sq_div_add_mul_sum_abs_add_inner_iff {η : ℝ} (hη : 0 < η) {c : ℝ}
     (hc : 0 ≤ c) (θ y : EuclideanSpace ℝ α) :
     IsMinOn (fun x ↦ ‖x‖ ^ 2 / (2 * η) + c * ∑ a, |x a| + ⟪θ, x⟫) univ y ↔
-      y = WithLp.toLp 2 (fun a ↦ η * TauCeti.softThreshold c (-θ a)) := by
+      y = η • TauCeti.softThresholdVec c (-θ) := by
   -- completing the square: the objective is the proximal objective of `η * c * ∑ a, |· a|` from
   -- `-(η • θ)`, divided by `η`, plus a constant
   have h_sq (x : EuclideanSpace ℝ α) : ‖x‖ ^ 2 / (2 * η) + c * ∑ a, |x a| + ⟪θ, x⟫ =
@@ -165,10 +166,10 @@ theorem isMinOn_norm_sq_div_add_mul_sum_abs_add_inner_iff {η : ℝ} (hη : 0 < 
       abs_of_pos hη, real_inner_comm]
     field_simp
     ring
-  have h_soft : (fun a ↦ TauCeti.softThreshold (η * c) ((-(η • θ)) a)) =
-      fun a ↦ η * TauCeti.softThreshold c (-θ a) := funext fun a ↦ by
-    rw [← TauCeti.softThreshold_mul hη.le]
-    simp
+  have h_soft : TauCeti.softThresholdVec (η * c) (-(η • θ)) =
+      η • TauCeti.softThresholdVec c (-θ) := by
+    ext a
+    simp [TauCeti.softThreshold_mul hη.le]
   rw [← h_soft, ← isMinOn_mul_sum_abs_add_norm_sub_sq_iff (mul_nonneg hη.le hc),
     isMinOn_univ_iff, isMinOn_univ_iff]
   refine forall_congr' fun b ↦ ?_

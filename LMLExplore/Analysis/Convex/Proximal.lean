@@ -7,7 +7,7 @@ module
 
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import TauCeti.Analysis.GradientFlow.MoreauYosida.Basic
-public import TauCeti.Statistics.Nonparametric.GaussianSequence.SoftThreshold
+public import TauCeti.Statistics.HighDimensional.Minimax.SoftThreshold
 import LMLExplore.Analysis.Convex.Bregman.Euclidean
 import LMLExplore.Analysis.InnerProductSpace.Projection.Minimal
 
@@ -24,12 +24,12 @@ the projections of `z` onto `V`. On a complete convex set of a real inner produc
 exactly one of them.
 
 On `EuclideanSpace ℝ α`, the proximal step of the `ℓ¹` norm `lam * ∑ a, |x a|` is computed
-coordinatewise by *soft thresholding* (`TauCeti.softThreshold`),
-`softThreshold c z = sign z * max (|z| - c) 0`, at the level `c = η * lam`: it sets to `0` the
-coordinates of absolute value at most `c` and moves the others by `c` towards `0` [Ora,
-Example 7.24]. Proximal steps are the updates of FTRL with composite losses, in which a fixed
-convex part `r` of the losses is kept exact instead of being linearized, and soft thresholding
-is the reason why the `ℓ¹` term produces sparse plays.
+coordinatewise by *soft thresholding* (`TauCeti.softThreshold` on `ℝ`, `TauCeti.softThresholdVec`
+on `EuclideanSpace ℝ α`), `softThreshold c z = sign z * max (|z| - c) 0`, at the level
+`c = η * lam`: it sets to `0` the coordinates of absolute value at most `c` and moves the others
+by `c` towards `0` [Ora, Example 7.24]. Proximal steps are the updates of FTRL with composite
+losses, in which a fixed convex part `r` of the losses is kept exact instead of being linearized,
+and soft thresholding is the reason why the `ℓ¹` term produces sparse plays.
 
 ## Main statements
 
@@ -195,12 +195,11 @@ variable {α : Type*} [Fintype α] {c : ℝ}
 `c * ∑ a, |s a| + ‖s - z‖ ^ 2 / 2 + ‖x - s‖ ^ 2 / 2 ≤ c * ∑ a, |x a| + ‖x - z‖ ^ 2 / 2` for every
 `x`. -/
 theorem mul_sum_abs_softThreshold_add_le (hc : 0 ≤ c) (z x : EuclideanSpace ℝ α) :
-    c * ∑ a, |TauCeti.softThreshold c (z a)| +
-        ‖WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a)) - z‖ ^ 2 / 2 +
-        ‖x - WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a))‖ ^ 2 / 2 ≤
+    c * ∑ a, |TauCeti.softThresholdVec c z a| + ‖TauCeti.softThresholdVec c z - z‖ ^ 2 / 2 +
+        ‖x - TauCeti.softThresholdVec c z‖ ^ 2 / 2 ≤
       c * ∑ a, |x a| + ‖x - z‖ ^ 2 / 2 := by
-  simp only [EuclideanSpace.real_norm_sq_eq, PiLp.sub_apply, mul_sum, sum_div,
-    ← sum_add_distrib]
+  simp only [EuclideanSpace.real_norm_sq_eq, PiLp.sub_apply, TauCeti.softThresholdVec_apply,
+    mul_sum, sum_div, ← sum_add_distrib]
   exact sum_le_sum fun a _ ↦ mul_abs_softThreshold_add_le hc (z a) (x a)
 
 /-- **The proximal step of the `ℓ¹` norm is soft thresholding** [Ora, Example 7.24]. For a level
@@ -209,22 +208,17 @@ theorem mul_sum_abs_softThreshold_add_le (hc : 0 ≤ c) (z x : EuclideanSpace �
 thresholding of `z` at the level `c`. -/
 theorem isMinOn_mul_sum_abs_add_norm_sub_sq_iff (hc : 0 ≤ c) (z y : EuclideanSpace ℝ α) :
     IsMinOn (fun x ↦ c * ∑ a, |x a| + ‖x - z‖ ^ 2 / 2) univ y ↔
-      y = WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a)) := by
-  set s := WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a)) with hs
+      y = TauCeti.softThresholdVec c z := by
   have hgrowth := mul_sum_abs_softThreshold_add_le hc z
-  rw [← hs] at hgrowth
+  set s := TauCeti.softThresholdVec c z
   refine ⟨fun hy ↦ ?_, fun hy ↦ hy ▸ isMinOn_univ_iff.2 fun x ↦ ?_⟩
   · -- `y` does at least as well as `s`, which beats `y` by `‖y - s‖ ^ 2 / 2`
     have h := isMinOn_univ_iff.1 hy s
     have h' := hgrowth y
-    have h0 : ‖y - s‖ ^ 2 ≤ 0 := by
-      simp only [s] at h h' ⊢
-      linarith
+    have h0 : ‖y - s‖ ^ 2 ≤ 0 := by linarith
     exact sub_eq_zero.1 (norm_eq_zero.1 (pow_eq_zero_iff two_ne_zero |>.1
       (le_antisymm h0 (sq_nonneg _))))
-  · have h := hgrowth x
-    simp only [s] at h ⊢
-    linarith [sq_nonneg ‖x - WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a))‖]
+  · linarith [hgrowth x, sq_nonneg ‖x - s‖]
 
 /-- **The resolvent of the `ℓ¹` norm** [Ora, Example 7.24]. For a step `η > 0` and a weight
 `lam ≥ 0`, the resolvent `J_η z` of `x ↦ lam * ∑ a, |x a|` on `EuclideanSpace ℝ α` is the single
@@ -233,7 +227,7 @@ theorem moreauYosidaResolvent_mul_sum_abs {η : ℝ≥0} (hη : 0 < η) {lam : �
     (z : EuclideanSpace ℝ α) :
     TauCeti.moreauYosidaResolvent (fun x : EuclideanSpace ℝ α ↦ ((lam * ∑ a, |x a| : ℝ) : EReal))
         η z =
-      {WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold (η * lam) (z a))} := by
+      {TauCeti.softThresholdVec (η * lam) z} := by
   ext y
   rw [mem_moreauYosidaResolvent_coe_iff hη, mem_singleton_iff]
   refine Iff.trans ?_ (isMinOn_mul_sum_abs_add_norm_sub_sq_iff (mul_nonneg η.val_nonneg hlam) z y)
