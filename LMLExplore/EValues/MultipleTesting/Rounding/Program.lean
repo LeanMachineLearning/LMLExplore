@@ -7,7 +7,8 @@ module
 
 public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
-public import LMLExplore.Algebra.BigOperators.Intervals
+import LMLExplore.Algebra.BigOperators.Intervals
+import TauCeti.Algebra.Order.BigOperators.Antitone
 
 /-!
 # The linear program of stochastic rounding for e-BH
@@ -302,8 +303,9 @@ private lemma monotone_dualWeight (j : ℕ) : Monotone (dualWeight j) := by
 /-- The dual constraint: for every set `R`, `|R|² ≤ ∑_{i ∈ R} u_i + j |R|`. -/
 private lemma card_sq_le_sum_dualWeight (j : ℕ) (R : Finset (Fin K)) :
     (R.card : ℝ) ^ 2 ≤ ∑ i ∈ R, dualWeight j i + j * R.card := by
-  have h := LMLExplore.sum_range_card_le_sum (monotone_dualWeight j) (R.map Fin.valEmbedding)
-  simp only [card_map, sum_map, Fin.valEmbedding_apply] at h
+  have h := sum_le_sum_range_card (monotone_dualWeight j).neg (R.map Fin.valEmbedding)
+  simp only [sum_neg_distrib, neg_le_neg_iff, card_map, sum_map,
+    Fin.valEmbedding_apply] at h
   rw [show ∑ t ∈ range R.card, dualWeight j t = dualPotential j R.card - dualPotential j 0 from
     sum_range_sub (dualPotential j) _] at h
   have h0 : dualPotential j 0 = 0 := by simp [dualPotential]

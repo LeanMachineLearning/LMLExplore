@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.Map
-import LMLExplore.Logic.Equiv.Fintype
+import TauCeti.GroupTheory.Perm.Basic
 
 /-!
 # Laws that are exchangeable within classes
@@ -58,8 +58,10 @@ theorem map_domRestrict_prodMk_comp_eq_of_injective (hV : ∀ σ : Equiv.Perm ι
   -- a permutation that preserves the classes and sends `f` to `g`, with each element of `s` as a
   -- class of its own
   let c' (i : ι) : ι ⊕ α := if i ∈ s then .inl i else .inr (c i)
-  obtain ⟨σ, hσ, rfl⟩ := Equiv.Perm.exists_extending_pair_of_comp_eq (c := c') hf hg
-    (funext fun k ↦ by simpa [c', hfs, hgs] using congrFun h k)
+  obtain ⟨σ, hσ, rfl⟩ : ∃ σ : Equiv.Perm ι, c' ∘ σ = c' ∧ σ ∘ f = g := by
+    simpa only [funext_iff, Function.comp_apply] using TauCeti.exists_perm_apply_eq_of_eq_iff c'
+      (fun i j ↦ hf.eq_iff.trans hg.eq_iff.symm)
+      (fun k ↦ by simpa [c', hfs, hgs] using congrFun h k)
   have hσs (i : ι) (hi : i ∈ s) : σ i = i := by
     have := congrFun hσ i
     by_cases hi' : σ i ∈ s <;> simp_all [c']
