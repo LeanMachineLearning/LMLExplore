@@ -18,8 +18,8 @@ statistic `T a` with values in a real inner product space `E a`. The likelihood 
 history say that the mean `m_a(η a)` of the statistic of the arm `a` under the estimate `η` is the
 empirical mean of the statistic, for every arm `a` that has been pulled. If the empirical mean is
 the mean of a member of the family of `a`, with natural parameter in the interior of
-`(ρ a).vecIntegrableExpSet (T a)`, then this natural parameter is a solution, the only one in the
-interior if the family is minimal. In general there may be no solution: the empirical mean of
+`TauCeti.naturalParameterSpace (ρ a) (T a)`, then this natural parameter is a solution, the only one
+in the interior if the family is minimal. In general there may be no solution: the empirical mean of
 Bernoulli observations can be `0`.
 
 This file defines an estimate of the natural parameters for every history. The coordinate of the arm
@@ -71,7 +71,7 @@ estimate, which depends on its own observations only.
 
 public section
 
-open MeasureTheory Finset
+open MeasureTheory Finset TauCeti
 
 namespace Learning
 
@@ -115,11 +115,11 @@ lemma expFamilyEstimate_of_notMem (ha : statMean' T n h a ∉ (ρ a).vecExpFamil
 /-- The estimate is in the interior of the set of the integrable exponential moments if the given
 value is. -/
 lemma expFamilyEstimate_mem_interior
-    (hη₀ : η₀ a ∈ interior ((ρ a).vecIntegrableExpSet (T a))) :
-    expFamilyEstimate ρ T η₀ n h a ∈ interior ((ρ a).vecIntegrableExpSet (T a)) := by
+    (hη₀ : η₀ a ∈ interior (naturalParameterSpace (ρ a) (T a))) :
+    expFamilyEstimate ρ T η₀ n h a ∈ interior (naturalParameterSpace (ρ a) (T a)) := by
   by_cases ha : statMean' T n h a ∈ (ρ a).vecExpFamilyMeans (T a)
   · rw [expFamilyEstimate_of_mem ha]
-    exact Measure.vecNatParam_mem_interior_vecIntegrableExpSet ha
+    exact Measure.vecNatParam_mem_interior_naturalParameterSpace ha
   · rwa [expFamilyEstimate_of_notMem ha]
 
 /-- If the empirical mean of the statistic of an arm is the mean of a member of the family, it is
@@ -145,8 +145,8 @@ variable [∀ a, FiniteDimensional ℝ (E a)]
 /-- In a minimal family, if the empirical mean of the statistic is the mean of the member of natural
 parameter `η`, in the interior of the set of the integrable exponential moments, then the estimate
 is `η`. -/
-lemma expFamilyEstimate_eq_of_vecMeanMap_eq (hT : (ρ a).IsMinimalVecExpFamily (T a)) {η : E a}
-    (hη : η ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+lemma expFamilyEstimate_eq_of_vecMeanMap_eq (hT : IsMinimalExponentialFamily (ρ a) (T a)) {η : E a}
+    (hη : η ∈ interior (naturalParameterSpace (ρ a) (T a)))
     (h_eq : (ρ a).vecMeanMap (T a) η = statMean' T n h a) :
     expFamilyEstimate ρ T η₀ n h a = η := by
   have ha := Measure.vecMeanMap_mem_vecExpFamilyMeans hη
@@ -156,8 +156,8 @@ lemma expFamilyEstimate_eq_of_vecMeanMap_eq (hT : (ρ a).IsMinimalVecExpFamily (
 /-- **Uniqueness of the maximum likelihood estimate.** For an arm that is pulled, with a minimal
 family, a solution `η` of the likelihood equation in the interior of the set of the integrable
 exponential moments is the estimate. -/
-theorem expFamilyEstimate_eq_of_sumRewards'_eq (hT : (ρ a).IsMinimalVecExpFamily (T a)) {η : E a}
-    (hη : η ∈ interior ((ρ a).vecIntegrableExpSet (T a))) (hn : pullCount' n h a ≠ 0)
+theorem expFamilyEstimate_eq_of_sumRewards'_eq (hT : IsMinimalExponentialFamily (ρ a) (T a))
+    {η : E a} (hη : η ∈ interior (naturalParameterSpace (ρ a) (T a))) (hn : pullCount' n h a ≠ 0)
     (h_eq : sumRewards' n (Hist.mapFeedback (T a) h) a =
       (pullCount' n h a : ℝ) • (ρ a).vecMeanMap (T a) η) :
     expFamilyEstimate ρ T η₀ n h a = η := by
@@ -169,7 +169,7 @@ finite-dimensional spaces, let `η₀` be in the interiors of the sets of integr
 moments, and let the empirical mean of the statistic of every arm that is pulled be the mean of a
 member of its family. Then the estimate is a maximum likelihood estimate of the history. -/
 theorem isExpFamilyMLE_expFamilyEstimate [Finite α] {x : Σ n : ℕ, Hist Unit α 𝓨 n}
-    (hη₀ : ∀ a, η₀ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hη₀ : ∀ a, η₀ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     (hx : ∀ a, pullCount' x.1 x.2 a ≠ 0 →
       statMean' T x.1 x.2 a ∈ (ρ a).vecExpFamilyMeans (T a)) :
     LMLExplore.IsExpFamilyMLE ρ T x (expFamilyEstimate ρ T η₀ x.1 x.2) := by
@@ -184,8 +184,8 @@ interiors of the sets of integrable exponential moments is equal to `expFamilyEs
 that is pulled and has a minimal family. -/
 theorem _root_.LMLExplore.IsExpFamilyMLE.expFamilyEstimate_eq [Finite α]
     {x : Σ n : ℕ, Hist Unit α 𝓨 n} {η : (a : α) → E a} (h : LMLExplore.IsExpFamilyMLE ρ T x η)
-    (hη : ∀ a, η a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
-    (hT : (ρ a).IsMinimalVecExpFamily (T a)) (hn : pullCount' x.1 x.2 a ≠ 0) :
+    (hη : ∀ a, η a ∈ interior (naturalParameterSpace (ρ a) (T a)))
+    (hT : IsMinimalExponentialFamily (ρ a) (T a)) (hn : pullCount' x.1 x.2 a ≠ 0) :
     expFamilyEstimate ρ T η₀ x.1 x.2 a = η a := by
   refine expFamilyEstimate_eq_of_sumRewards'_eq hT (hη a) hn ?_
   rw [sumRewards'_mapFeedback, (LMLExplore.isExpFamilyMLE_iff_forall_sum_eq hη).1 h a]
@@ -196,7 +196,7 @@ the history. -/
 @[fun_prop]
 theorem measurable_expFamilyEstimate {m𝓞 : MeasurableSpace 𝓞} {mα : MeasurableSpace α}
     [MeasurableSingletonClass α] [∀ a, MeasurableSpace (E a)] [∀ a, BorelSpace (E a)]
-    (hT : ∀ a, Measurable (T a)) (hTρ : ∀ a, (ρ a).IsMinimalVecExpFamily (T a))
+    (hT : ∀ a, Measurable (T a)) (hTρ : ∀ a, IsMinimalExponentialFamily (ρ a) (T a))
     (η₀ : (a : α) → E a) (n : ℕ) : Measurable (expFamilyEstimate (𝓞 := 𝓞) ρ T η₀ n) := by
   classical
   refine .of_eval fun a ↦ ?_

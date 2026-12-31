@@ -29,7 +29,7 @@ the statistic has the same mean as under the alternative is `𝒩(0, v + m²)`. 
 The tilts of `𝒩(0, w)` by `t x²` are the members of the null, so the statement reduces to a
 comparison of the moment generating functions of `x²` under `𝒩(m, v)` and `𝒩(0, v + m²)`. This is
 the fourth of the equivalent conditions of
-`ProbabilityTheory.tfae_isEVar_rnDeriv_vecExpFamily`, checked here for one alternative.
+`ProbabilityTheory.tfae_isEVar_rnDeriv_exponentialFamilyMeasure`, checked here for one alternative.
 
 ## References
 

@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStati
 public import LMLExplore.SequentialLearning.MixtureLikelihood.Basic
 import LMLExplore.Algebra.BigOperators.Group.Finset.Piecewise
 import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.KullbackLeibler
+import TauCeti.Statistics.ExponentialFamily.LogPartition
 
 /-!
 # Maximum likelihood for bandits in exponential families
@@ -59,7 +60,7 @@ on the vectors is the largest norm of a coordinate.
 
 public section
 
-open MeasureTheory InformationTheory Learning Finset
+open MeasureTheory InformationTheory Learning Finset TauCeti
 
 open scoped NNReal RealInnerProductSpace
 
@@ -74,15 +75,15 @@ variable {α 𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} {E : α → Type*}
 its log-likelihood is at least that of every vector of natural parameters. -/
 def IsExpFamilyMLE (ρ : α → Measure 𝓨) (T : (a : α) → 𝓨 → E a) (x : Σ n : ℕ, Hist Unit α 𝓨 n)
     (η : (a : α) → E a) : Prop :=
-  (∀ a, η a ∈ (ρ a).vecIntegrableExpSet (T a)) ∧
-    ∀ φ : (a : α) → E a, (∀ a, φ a ∈ (ρ a).vecIntegrableExpSet (T a)) →
+  (∀ a, η a ∈ naturalParameterSpace (ρ a) (T a)) ∧
+    ∀ φ : (a : α) → E a, (∀ a, φ a ∈ naturalParameterSpace (ρ a) (T a)) →
       expFamilyLogLikelihood ρ T φ x ≤ expFamilyLogLikelihood ρ T η x
 
 /-- A maximum likelihood estimate is a vector of natural parameters whose log-likelihood is at least
 that of every vector of natural parameters. -/
 lemma isExpFamilyMLE_iff : IsExpFamilyMLE ρ T x η ↔
-    (∀ a, η a ∈ (ρ a).vecIntegrableExpSet (T a)) ∧
-      ∀ φ : (a : α) → E a, (∀ a, φ a ∈ (ρ a).vecIntegrableExpSet (T a)) →
+    (∀ a, η a ∈ naturalParameterSpace (ρ a) (T a)) ∧
+      ∀ φ : (a : α) → E a, (∀ a, φ a ∈ naturalParameterSpace (ρ a) (T a)) →
         expFamilyLogLikelihood ρ T φ x ≤ expFamilyLogLikelihood ρ T η x := Iff.rfl
 
 variable [Fintype α] [DecidableEq α] [∀ a, FiniteDimensional ℝ (E a)]
@@ -93,16 +94,17 @@ each arm is the number of its pulls times the mean of the statistic of the arm u
 log-likelihood of a vector `φ` of natural parameters is that of `η` minus the relative entropies
 between the laws of the arms at `η` and at `φ`, weighted by the numbers of pulls. -/
 lemma expFamilyLogLikelihood_sub_eq_sum_mul_toReal_klDiv
-    (hη : ∀ a, η a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hη : ∀ a, η a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     (hx : ∀ a, ∑ t with (x.2 t).action = a, T a (x.2 t).feedback =
       (pullCount' x.1 x.2 a : ℝ) • (ρ a).vecMeanMap (T a) (η a))
-    (hφ : ∀ a, φ a ∈ (ρ a).vecIntegrableExpSet (T a)) :
+    (hφ : ∀ a, φ a ∈ naturalParameterSpace (ρ a) (T a)) :
     expFamilyLogLikelihood ρ T η x - expFamilyLogLikelihood ρ T φ x =
       ∑ a, pullCount' x.1 x.2 a *
-        (klDiv ((ρ a).vecExpFamily (T a) (η a)) ((ρ a).vecExpFamily (T a) (φ a))).toReal := by
+        (klDiv (exponentialFamilyMeasure (ρ a) (T a) (η a))
+          (exponentialFamilyMeasure (ρ a) (T a) (φ a))).toReal := by
   rw [expFamilyLogLikelihood_eq_sum_arm, expFamilyLogLikelihood_eq_sum_arm, ← sum_sub_distrib]
   refine sum_congr rfl fun a _ ↦ ?_
-  rw [hx a, Measure.toReal_klDiv_vecExpFamily (hη a) (hφ a), ← Measure.vecMeanMap_def,
+  rw [hx a, Measure.toReal_klDiv_exponentialFamilyMeasure (hη a) (hφ a), ← Measure.vecMeanMap_def,
     inner_sub_right]
   simp only [inner_smul_right, real_inner_comm]
   ring
@@ -113,7 +115,7 @@ of integrable exponential moments, is a maximum likelihood estimate of a history
 sum of the statistics of the observations of each arm is the number of its pulls times the mean of
 the statistic of the arm under `η`. -/
 theorem isExpFamilyMLE_iff_forall_sum_eq [Finite α]
-    (hη : ∀ a, η a ∈ interior ((ρ a).vecIntegrableExpSet (T a))) :
+    (hη : ∀ a, η a ∈ interior (naturalParameterSpace (ρ a) (T a))) :
     IsExpFamilyMLE ρ T x η ↔ ∀ a, ∑ t with (x.2 t).action = a, T a (x.2 t).feedback =
       (pullCount' x.1 x.2 a : ℝ) • (ρ a).vecMeanMap (T a) (η a) := by
   have := Fintype.ofFinite α
@@ -121,7 +123,7 @@ theorem isExpFamilyMLE_iff_forall_sum_eq [Finite α]
   · set S : (b : α) → E b := fun b ↦ ∑ t with (x.2 t).action = b, T b (x.2 t).feedback
     -- the part of the log-likelihood that depends on the parameter of the arm `a` is maximal
     have h_max : IsLocalMax (fun u ↦ ⟪S a, u⟫ -
-        pullCount' x.1 x.2 a * (ρ a).vecLogPartition (T a) u) (η a) := by
+        pullCount' x.1 x.2 a * logPartition (ρ a) (T a) u) (η a) := by
       filter_upwards [mem_interior_iff_mem_nhds.1 (hη a)] with u hu
       have h1 : expFamilyLogLikelihood ρ T (Function.update η a u) x ≤
           expFamilyLogLikelihood ρ T η x := by
@@ -131,14 +133,14 @@ theorem isExpFamilyMLE_iff_forall_sum_eq [Finite α]
           simpa using hu
         · simpa [hb] using interior_subset (hη b)
       set g : (b : α) → E b → ℝ := fun b u ↦
-        ⟪u, S b⟫ - pullCount' x.1 x.2 b * (ρ b).vecLogPartition (T b) u
+        ⟪u, S b⟫ - pullCount' x.1 x.2 b * logPartition (ρ b) (T b) u
       have h2 : ∑ b, g b (Function.update η a u b) ≤ ∑ b, g b (η b) := by
         simpa only [expFamilyLogLikelihood_eq_sum_arm] using h1
       rw [sum_apply_update_of_mem (mem_univ a), ← add_sum_erase _ _ (mem_univ a),
         add_le_add_iff_right] at h2
       simpa only [g, real_inner_comm] using h2
     have h_zero := h_max.hasFDerivAt_eq_zero ((innerSL ℝ (S a)).hasFDerivAt.sub
-      ((Measure.hasFDerivAt_vecLogPartition (hη a)).const_mul (pullCount' x.1 x.2 a : ℝ)))
+      ((hasFDerivAt_logPartition (hη a)).const_mul (pullCount' x.1 x.2 a : ℝ)))
     refine ext_inner_right ℝ fun u ↦ ?_
     have h_u := DFunLike.congr_fun h_zero u
     simpa [sub_eq_zero, inner_smul_left, Measure.vecMeanMap_def] using h_u
@@ -151,19 +153,20 @@ vectors of natural parameters in the interiors of the sets of integrable exponen
 is a constant `L` such that, for every history of `n` rounds with a maximum likelihood estimate
 `η ∈ K`, the log-likelihood of every `φ ∈ K` is at least that of `η` minus `L n ‖φ - η‖ ^ 2`. -/
 lemma exists_forall_expFamilyLogLikelihood_sub_le {K : Set ((a : α) → E a)} (hK : IsCompact K)
-    (hKρ : ∀ η ∈ K, ∀ a, η a ∈ interior ((ρ a).vecIntegrableExpSet (T a))) :
+    (hKρ : ∀ η ∈ K, ∀ a, η a ∈ interior (naturalParameterSpace (ρ a) (T a))) :
     ∃ L : ℝ≥0, ∀ x : Σ n : ℕ, Hist Unit α 𝓨 n, ∀ η ∈ K, IsExpFamilyMLE ρ T x η →
       ∀ φ ∈ K, expFamilyLogLikelihood ρ T η x - expFamilyLogLikelihood ρ T φ x ≤
         L * x.1 * ‖φ - η‖ ^ 2 := by
   classical
-  choose L hL using fun a ↦ Measure.exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq
+  choose L hL using fun a ↦ Measure.exists_forall_toReal_klDiv_exponentialFamilyMeasure_le_mul_sq
     (hK.image (continuous_apply a)) (by rintro _ ⟨η, hη, rfl⟩; exact hKρ η hη a)
   refine ⟨univ.sup L, fun x η hη h_max φ hφ ↦ ?_⟩
   rw [expFamilyLogLikelihood_sub_eq_sum_mul_toReal_klDiv (hKρ η hη)
     ((isExpFamilyMLE_iff_forall_sum_eq (hKρ η hη)).1 h_max)
     fun a ↦ interior_subset (hKρ φ hφ a)]
   calc ∑ a, pullCount' x.1 x.2 a *
-        (klDiv ((ρ a).vecExpFamily (T a) (η a)) ((ρ a).vecExpFamily (T a) (φ a))).toReal
+        (klDiv (exponentialFamilyMeasure (ρ a) (T a) (η a))
+          (exponentialFamilyMeasure (ρ a) (T a) (φ a))).toReal
   _ ≤ ∑ a, (pullCount' x.1 x.2 a : ℝ) * ((univ.sup L : ℝ≥0) * ‖φ - η‖ ^ 2) := by
     gcongr with a
     refine (hL a _ (Set.mem_image_of_mem _ hη) _ (Set.mem_image_of_mem _ hφ)).trans ?_
