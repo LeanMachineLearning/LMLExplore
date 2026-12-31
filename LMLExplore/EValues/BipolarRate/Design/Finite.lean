@@ -6,7 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Design.Growth
+import LMLExplore.Data.EReal.BigOperators
+import LMLExplore.EValues.BipolarRate.Design.Saturation.Attainment
 import LMLExplore.EValues.BipolarRate.Finite
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 
 /-!
 # The rate and the growth of the designs on a finite alphabet
@@ -28,34 +32,40 @@ alphabet the two constants are equal [DS26, Proposition 6.14], and the growth
 `Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` (`ProbabilityTheory.weightedKLInf`)
 [EVR26, Note 41, Section 6].
 
-Both equalities come from the bipolar rates of the tables of the designs. The table of a design
-`r` lives on a finite alphabet, where the bipolar rate is the smallest relative entropy to the
-null (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`), so by the tensorization of the
-relative entropy (`ProbabilityTheory.klDiv_designLaw`) its bipolar rate is
-`⨅ ν ∈ Λ, ∑ a, r a * klDiv (μ a) (ν a)`. Whenever the bipolar rates of the tables of the designs
-`r ≠ 0` are `⨅ s ∈ S, ∑ a, r a * k s a` for a family of costs `k s : α → ℝ≥0∞`, the rate of the
-designs is `⨆ w ∈ Δ, ⨅ s ∈ S, ∑ a, w a * k s a` [EVR26, Note 41, Section 5]
-(`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq`). Whenever the bipolar
-rates of the tables of the designs `⌈q x⌉` proportional to `x` are at least `q L` for every large
-`q`, the growth of the designs proportional to `x` is at least `L`
-(`ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw`).
+Both equalities are the case of a finite alphabet of the attainment of the growth on every
+measurable space (`ProbabilityTheory.exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le`):
+there is a family `S` of measures of mass at most one with
+`∑ a, x a * klIntegral (μ a) (S a) ≤ designGrowth μ Λ x` whose laws are below limits of the laws of
+members of `Λ` along one ultrafilter. When the σ-algebra is finite, for every `c < 1` some `ν ∈ Λ`
+then satisfies `c • S a ≤ ν a` for every source `a`, and the factor `c` costs only `log c⁻¹` in the
+relative entropies. So `Ψ_x(μ)` is at most the growth. The rate is at least the growth of the
+designs proportional to every probability vector
+(`ProbabilityTheory.designGrowth_toNNReal_le_designRate`).
+
+The table of a design `r` lives on a finite alphabet, where the bipolar rate is the smallest
+relative entropy to the null (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`), so by the
+tensorization of the relative entropy (`ProbabilityTheory.klDiv_designLaw`) its bipolar rate is
+`⨅ ν ∈ Λ, ∑ a, r a * klDiv (μ a) (ν a)`.
 
 ## Main statements
 
 * `ProbabilityTheory.bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite`: on a finite
   alphabet, the bipolar rate of the tables of a design `r` is
   `⨅ ν ∈ Λ, ∑ a, r a * klDiv (μ a) (ν a)`.
-* `ProbabilityTheory.designRate_eq_iSup_weightedKLInf_of_finite`: on a finite alphabet, the
-  rate of the designs is the entropy constant.
-* `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_finite`: on a finite alphabet, the
-  growth of the designs proportional to `x` is the entropy bound.
+* `ProbabilityTheory.weightedKLInf_le_sum_mul_klIntegral_of_forall_exists_smul_le`: if for every
+  `c < 1` some `ν ∈ Λ` satisfies `c • S a ≤ ν a` for every source `a`, with `S` of mass at most one,
+  then `Ψ_x(μ) ≤ ∑ a, x a * klIntegral (μ a) (S a)`.
+* `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_finite_measurableSet`,
+  `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_finite`: with finitely many measurable sets,
+  in particular on a finite alphabet, the growth of the designs proportional to `x` is the entropy
+  bound.
+* `ProbabilityTheory.designRate_eq_iSup_weightedKLInf_of_finite_measurableSet`,
+  `ProbabilityTheory.designRate_eq_iSup_weightedKLInf_of_finite`: with finitely many measurable
+  sets, in particular on a finite alphabet, the rate of the designs is the entropy constant.
 
 ## Implementation notes
 
-The lower bound on the growth takes the designs `⌈q x⌉` on the support of `x`. Since the bound
-`⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)` is monotone and positively homogeneous in `x`
-(`ProbabilityTheory.mul_weightedKLInf_le_of_forall_mul_le`), no concavity or continuity of the
-bound in `x` is used. The statements and proofs are adapted from
+The statements on a finite alphabet are adapted from
 `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
 
@@ -73,7 +83,7 @@ bound in `x` is used. The statements and proofs are adapted from
 public section
 
 open MeasureTheory InformationTheory Filter
-open scoped ENNReal NNReal
+open scoped ENNReal NNReal Topology
 
 namespace ProbabilityTheory
 
@@ -99,6 +109,90 @@ theorem bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ 
   have := hΛ ν hν
   exact klDiv_designLaw μ ν r
 
+/-- For an instance `μ` of probability measures, a set `Λ` of instances of probability measures and
+an instance `S` of measures of mass at most one, if for every `c < 1` some `ν ∈ Λ` satisfies
+`c • S a ≤ ν a` for every source `a`, then the entropy bound of `Λ` is at most
+`∑ a, x a * klIntegral (μ a) (S a)`, with `0 * ⊤ = 0`. -/
+theorem weightedKLInf_le_sum_mul_klIntegral_of_forall_exists_smul_le {μ S : α → Measure 𝓧}
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
+    (hS1 : ∀ a, S a Set.univ ≤ 1) (hS : ∀ c < (1 : ℝ≥0∞), ∃ ν ∈ Λ, ∀ a, c • S a ≤ ν a)
+    (x : α → ℝ≥0) :
+    (weightedKLInf μ Λ x : EReal) ≤ ∑ a, ((x a : ℝ) : EReal) * klIntegral (μ a) (S a) := by
+  have (a : α) : IsFiniteMeasure (S a) := ⟨(hS1 a).trans_lt ENNReal.one_lt_top⟩
+  have hk (a : α) : 0 ≤ klIntegral (μ a) (S a) :=
+    klIntegral_nonneg ((hS1 a).trans_eq measure_univ.symm)
+  -- the factor `c = exp (-δ)` costs at most `δ` for every source
+  have h (δ : ℝ≥0) (hδ : 0 < δ) : weightedKLInf μ Λ x ≤
+      ∑ a, (x a : ℝ≥0∞) * ((klIntegral (μ a) (S a)).toENNReal + δ) := by
+    have hc0 : ENNReal.ofReal (Real.exp (-δ)) ≠ 0 := by simp [Real.exp_pos]
+    obtain ⟨ν, hν, hle⟩ := hS (ENNReal.ofReal (Real.exp (-δ))) (by simpa using hδ)
+    have := hΛ ν hν
+    refine (weightedKLInf_le_sum hν).trans (Finset.sum_le_sum fun a _ ↦ ?_)
+    gcongr
+    rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_add, EReal.coe_toENNReal (hk a),
+      ← klIntegral_eq_klDiv (by simp)]
+    refine (klIntegral_anti_right (hle a)).trans_eq ?_
+    rw [klIntegral_smul_right hc0 ENNReal.ofReal_ne_top, ENNReal.toReal_ofReal (Real.exp_nonneg _),
+      Real.log_exp, probReal_univ, mul_one, EReal.coe_neg, sub_eq_add_neg,
+      neg_neg, EReal.coe_nnreal_eq_coe_real]
+  have hlim : Tendsto (fun δ : ℝ≥0 ↦ ∑ a, (x a : ℝ≥0∞) * ((klIntegral (μ a) (S a)).toENNReal + δ))
+      (𝓝[>] 0) (𝓝 (∑ a, (x a : ℝ≥0∞) * (klIntegral (μ a) (S a)).toENNReal)) := by
+    refine tendsto_nhdsWithin_of_tendsto_nhds (tendsto_finsetSum _ fun a _ ↦ ?_)
+    refine ENNReal.Tendsto.const_mul ?_ (.inr ENNReal.coe_ne_top)
+    simpa using tendsto_const_nhds.add (ENNReal.tendsto_coe.2 (tendsto_id (x := 𝓝 (0 : ℝ≥0))))
+  refine (EReal.coe_ennreal_le_coe_ennreal_iff.2
+    (ge_of_tendsto hlim (eventually_mem_nhdsWithin.mono h))).trans_eq ?_
+  simp_rw [EReal.coe_ennreal_sum_mul_toENNReal _ fun a _ ↦ hk a, EReal.coe_nnreal_eq_coe_real]
+
+/-- **The growth of the designs on a finite σ-algebra is the entropy bound.** On a space with
+finitely many measurable sets, the growth of the designs proportional to `x : α → ℝ≥0` is
+`designGrowth μ Λ x = Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`, with `0 * ∞ = 0`
+[DS26, Proposition 6.14]. -/
+theorem designGrowth_eq_weightedKLInf_of_finite_measurableSet
+    (h𝓧 : {s : Set 𝓧 | MeasurableSet s}.Finite) (μ : α → Measure 𝓧)
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
+    (x : α → ℝ≥0) :
+    designGrowth μ Λ x = (weightedKLInf μ Λ x : EReal) := by
+  refine le_antisymm (designGrowth_le_weightedKLInf hΛ x) ?_
+  by_cases hx : designGrowth μ Λ x = ⊤
+  · exact le_top.trans_eq hx.symm
+  obtain ⟨𝓥, S, h𝓥, hS1, hSn, hS⟩ :=
+    exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le μ hΛ hx
+  refine (weightedKLInf_le_sum_mul_klIntegral_of_forall_exists_smul_le hΛ hS1
+    (fun c hc ↦ ?_) x).trans hS
+  have (a : α) : IsFiniteMeasure (S a) := ⟨(hS1 a).trans_lt ENNReal.one_lt_top⟩
+  -- `S a` is below the limit of the `ν a` on each of the finitely many measurable sets
+  have h : ∀ᶠ ν in (𝓥 : Filter (α → Measure 𝓧)), ∀ a, c • S a ≤ ν a :=
+    eventually_all.2 fun a ↦ eventually_smul_le_of_measure_le_liminf h𝓧 (fun B hB ↦
+      (le_ultrafilterContent_of_designLaw_le hSn a hB).trans_eq
+        (tendsto_ultrafilterContent 𝓥 _ B).liminf_eq.symm) hc
+  exact (h.and h𝓥).exists.imp fun ν hν ↦ hν.symm
+
+/-- **The rate of the designs on a finite σ-algebra is the entropy constant.** On a space with
+finitely many measurable sets, the rate of the designs of an instance `μ` against any set `Λ` of
+instances is `⨆ w ∈ Δ, Ψ_w(μ) = ⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)` over the
+probability vectors `w`, with `0 * ∞ = 0` [DS26, Proposition 6.14]. -/
+theorem designRate_eq_iSup_weightedKLInf_of_finite_measurableSet
+    (h𝓧 : {s : Set 𝓧 | MeasurableSet s}.Finite) (μ : α → Measure 𝓧)
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
+    designRate μ Λ = ((⨆ w ∈ LMLExplore.simplex α,
+      weightedKLInf μ Λ (fun a ↦ (w a).toNNReal) : ℝ≥0∞) : EReal) := by
+  refine le_antisymm (designRate_le_iSup_weightedKLInf hΛ) ?_
+  rw [← EReal.coe_toENNReal (designRate_nonneg μ Λ), EReal.coe_ennreal_le_coe_ennreal_iff]
+  refine iSup₂_le fun w hw ↦ ?_
+  rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_toENNReal (designRate_nonneg μ Λ),
+    ← designGrowth_eq_weightedKLInf_of_finite_measurableSet h𝓧 μ hΛ]
+  exact designGrowth_toNNReal_le_designRate hw
+/-- **The growth of the designs on a finite alphabet is the entropy bound.** On a finite type,
+with any σ-algebra, the growth of the designs proportional to `x : α → ℝ≥0` is
+`designGrowth μ Λ x = Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`, with `0 * ∞ = 0`
+[DS26, Proposition 6.14]. -/
+theorem designGrowth_eq_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Measure 𝓧)
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
+    (x : α → ℝ≥0) :
+    designGrowth μ Λ x = (weightedKLInf μ Λ x : EReal) :=
+  designGrowth_eq_weightedKLInf_of_finite_measurableSet (Set.toFinite _) μ hΛ x
+
 /-- **The rate of the designs on a finite alphabet is the entropy constant.** On a finite type,
 with any σ-algebra, the rate of the designs of an instance `μ` against any set `Λ` of instances is
 `⨆ w ∈ Δ, Ψ_w(μ) = ⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)` over the probability
@@ -109,27 +203,6 @@ theorem designRate_eq_iSup_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Me
     [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
     designRate μ Λ = ((⨆ w ∈ LMLExplore.simplex α,
       weightedKLInf μ Λ (fun a ↦ (w a).toNNReal) : ℝ≥0∞) : EReal) :=
-  (designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ
-    (fun ν hν a ↦ have := hΛ ν hν a; inferInstance) fun r _ ↦
-    bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite μ hΛ r).trans
-      (by simp only [weightedKLInf_def, ENNReal.ofNNReal_toNNReal])
-
-/-- **The growth of the designs on a finite alphabet is the entropy bound.** On a finite type,
-with any σ-algebra, the growth of the designs proportional to `x : α → ℝ≥0` is
-`designGrowth μ Λ x = Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`, with `0 * ∞ = 0`
-[DS26, Proposition 6.14]. -/
-theorem designGrowth_eq_weightedKLInf_of_finite [Finite 𝓧] (μ : α → Measure 𝓧)
-    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
-    (x : α → ℝ≥0) :
-    designGrowth μ Λ x = (weightedKLInf μ Λ x : EReal) := by
-  refine le_antisymm (designGrowth_le_weightedKLInf hΛ x)
-    (le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw hΛ (.of_forall fun q ↦ ?_))
-  rw [bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite μ hΛ,
-    EReal.coe_ennreal_le_coe_ennreal_iff]
-  -- the bound is monotone and positively homogeneous in the proportions
-  simpa only [weightedKLInf_def, ENNReal.coe_natCast] using
-    mul_weightedKLInf_le_of_forall_mul_le (κ := μ) (Λ := Λ) (t := q) (x := x)
-      (y := fun a ↦ (proportionalDesign x 0 q a : ℝ≥0)) fun a ↦ by
-        exact_mod_cast mul_le_proportionalDesign x 0 q a
+  designRate_eq_iSup_weightedKLInf_of_finite_measurableSet (Set.toFinite _) μ hΛ
 
 end ProbabilityTheory

@@ -38,6 +38,7 @@ the designs from below by the bipolar rates of the tables.
 
 ## Main statements
 
+* `ProbabilityTheory.designGrowth_empty`: against no instance, `G x = ⊤`.
 * `ProbabilityTheory.le_designGrowth_of_forall_sub_le`: `ℓ ≤ G x` as soon as, for every
   `ε > 0`, the value of the design `⌈m (x + ε 𝟙_{supp x})⌉` is at least `m ℓ` up to a constant.
 * `ProbabilityTheory.designGrowth_le_sum_mul_of_forall_designValue_le`: if the value of every
@@ -51,7 +52,8 @@ the designs from below by the bipolar rates of the tables.
   number of observations is `m ∑ a, x a` up to `(m ε + 1) |α|`.
 * `ProbabilityTheory.designGrowth_le_designRate_mul`: `G x ≤ D* * ∑ a, x a`.
 * `ProbabilityTheory.designGrowth_le_designRate_of_sum_eq_one`: `G x ≤ D*` when `∑ a, x a = 1`,
-  also when `Λ` is empty.
+  also when `Λ` is empty, and `ProbabilityTheory.designGrowth_toNNReal_le_designRate`: the same for
+  a probability vector.
 * `ProbabilityTheory.designGrowth_le_weightedKLInf`: the entropy bound
   `G x ≤ Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.designGrowth_toNNReal_le_iInf_sum_mul_klDiv`: the entropy bound at the
@@ -308,6 +310,15 @@ theorem designGrowth_le_designRate_of_sum_eq_one [∀ a, IsProbabilityMeasure (�
   rw [← NNReal.coe_sum, hx]
   simp
 
+/-- For a probability vector `w`, the growth of the designs proportional to `w` is at most the rate
+of the designs. -/
+theorem designGrowth_toNNReal_le_designRate [∀ a, IsProbabilityMeasure (μ a)] {w : α → ℝ}
+    (hw : w ∈ LMLExplore.simplex α) :
+    designGrowth μ Λ (fun a ↦ (w a).toNNReal) ≤ designRate μ Λ := by
+  obtain ⟨hw0, hw1⟩ := LMLExplore.mem_simplex_iff.1 hw
+  exact designGrowth_le_designRate_of_sum_eq_one <| by
+    rw [← Real.toNNReal_sum_of_nonneg fun a _ ↦ hw0 a, hw1, Real.toNNReal_one]
+
 /-- **The entropy bound.** The growth of the designs proportional to `x` is at most the infimum
 `Ψ_x(μ)` over the instances `ν` of `Λ` of `∑ a, x a * klDiv (μ a) (ν a)`
 [DS26, Corollary 6.6]. -/
@@ -367,6 +378,15 @@ lemma designGrowth_mono [∀ a, IsProbabilityMeasure (μ a)]
     designGrowth μ Λ x ≤ designGrowth μ Λ y :=
   iInf₂_mono fun _ _ ↦ liminf_le_liminf (.of_forall fun _ ↦ EReal.div_le_div_right_of_nonneg
     (by positivity) (designValue_mono hΛ (proportionalDesign_mono h)))
+
+/-- Against no instance, the growth of the designs proportional to every `x` is `⊤`. -/
+@[simp]
+lemma designGrowth_empty (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)] (x : α → ℝ≥0) :
+    designGrowth μ ∅ x = ⊤ := by
+  refine top_le_iff.1 (le_iInf₂ fun ε _ ↦ (liminf_const (⊤ : EReal)).ge.trans
+    (liminf_le_liminf ((eventually_gt_atTop 0).mono fun m hm ↦ ?_)))
+  rw [designValue_def, Set.image_empty, maxEPower_empty, EReal.top_div_of_pos_ne_top
+    (by exact_mod_cast hm) (EReal.natCast_ne_top _)]
 
 /-- The growth of the designs proportional to `x` is antitone in the set of instances. -/
 @[gcongr]

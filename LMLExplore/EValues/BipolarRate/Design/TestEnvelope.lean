@@ -49,8 +49,7 @@ laws of the table under `Λ`. When `V` is around `μ`, the law of large numbers 
 `P_μ(A_n(V)) → 1` along the designs `n = k • r` made of `k` tables of a design `r`, so the bipolar
 rate of the tables of `r` is at least the cost `⨅ κ ∈ V, Ψ_r(κ)` of the box. The lower bound on the
 growth follows from these bipolar rates
-(`ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw`), as on a finite
-alphabet.
+(`ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw`).
 
 ## Main definitions
 
@@ -613,15 +612,11 @@ theorem iSup_testEnvelope_le_designRate (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabili
     ⨆ w ∈ LMLExplore.simplex α, (testEnvelope G μ Λ (fun a ↦ (w a).toNNReal) : EReal) ≤
       designRate μ Λ := by
   refine iSup₂_le fun w hw ↦ ?_
-  have hw1 : ∑ a, (w a).toNNReal = 1 := by
-    rw [← NNReal.coe_inj, NNReal.coe_sum, NNReal.coe_one,
-      ← (LMLExplore.mem_simplex_iff.1 hw).2]
-    exact Finset.sum_congr rfl fun a _ ↦ Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw).1 a)
   refine testEnvelope_le_of_forall (designRate_nonneg μ Λ) fun _ _ _ hFG hV ↦ ?_
   have := hV.isProbabilityMeasure
   exact (iInf_weightedKLInf_le_designGrowth hΛ (fun a g hg ↦ hGm a g (hFG a hg))
     (fun ν hν a g hg ↦ hGΛ ν hν a g (hFG a hg)) hV _).trans
-    (designGrowth_le_designRate_of_sum_eq_one hw1)
+    (designGrowth_toNNReal_le_designRate hw)
 
 /-- **The rate of the designs in the equality case** [DS26, Proposition 6.18]: if the test
 functions are measurable and integrable under the instances of `Λ` and `Ψ^G_w(μ) = Ψ_w(μ)` for

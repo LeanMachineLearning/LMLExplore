@@ -64,6 +64,10 @@ where the masses of all the sources converge along the same sequence.
   measures whose masses of points converge to those of `R` adds `R` to the sequence.
 * `ProbabilityTheory.instancePointwiseClosure_instancePointwiseClosure`: the pointwise closure of a
   set of instances is idempotent.
+* `ProbabilityTheory.image_instancePointwiseClosure`,
+  `ProbabilityTheory.exists_mem_instancePointwiseClosure_eq_of_tendsto`: on a space with measurable
+  singletons, the limits of the masses of points of members of `Λ`, along any filter, are the masses
+  of points of a member of the pointwise closure of `Λ`.
 * `ProbabilityTheory.mem_instancePointwiseClosure_iff_exists_seq`: for countably many sources and a
   countable space, the pointwise closure of `Λ` is the set of the limits of the masses of points of
   sequences of members of `Λ`.
@@ -302,6 +306,33 @@ theorem instancePointwiseClosure_instancePointwiseClosure :
     subset_instancePointwiseClosure
   refine closure_minimal ?_ isClosed_closure (mem_instancePointwiseClosure_iff.1 hν)
   exact image_subset_iff.2 fun _ h ↦ mem_instancePointwiseClosure_iff.1 h
+
+/-- On a space with measurable singletons, every point of the closure of the masses of points of the
+members of `Λ` consists of the masses of the points of an instance, a member of the pointwise
+closure. -/
+theorem image_instancePointwiseClosure [MeasurableSingletonClass 𝓧] :
+    (fun (ν : α → Measure 𝓧) a x ↦ ν a {x}) '' instancePointwiseClosure Λ =
+      closure ((fun ν a x ↦ ν a {x}) '' Λ) := by
+  refine Subset.antisymm (image_subset_iff.2 fun _ hν ↦ mem_instancePointwiseClosure_iff.1 hν)
+    fun m hm ↦ ?_
+  have h : (fun a x ↦ Measure.sum (fun y ↦ m a y • Measure.dirac y) {x}) = m :=
+    funext₂ fun _ _ ↦ Measure.sum_smul_dirac_singleton
+  exact ⟨fun a ↦ Measure.sum fun y ↦ m a y • Measure.dirac y,
+    mem_instancePointwiseClosure_iff.2 (by rwa [h]), h⟩
+
+/-- On a space with measurable singletons, if the masses of the points of instances `ν' i` that are
+eventually in `Λ` converge along a filter, for every source, the limits are the masses of the points
+of a member of the pointwise closure of `Λ`. -/
+theorem exists_mem_instancePointwiseClosure_eq_of_tendsto [MeasurableSingletonClass 𝓧] {ι : Type*}
+    {l : Filter ι} [l.NeBot] {ν' : ι → α → Measure 𝓧} {m : α → 𝓧 → ℝ≥0∞}
+    (hν' : ∀ᶠ i in l, ν' i ∈ Λ) (h : ∀ a x, Tendsto (fun i ↦ ν' i a {x}) l (𝓝 (m a x))) :
+    ∃ ν ∈ instancePointwiseClosure Λ, ∀ a x, ν a {x} = m a x := by
+  have hm : m ∈ closure ((fun (ν : α → Measure 𝓧) a x ↦ ν a {x}) '' Λ) :=
+    mem_closure_of_tendsto (tendsto_pi_nhds.2 fun a ↦ tendsto_pi_nhds.2 (h a))
+      (hν'.mono fun _ ↦ mem_image_of_mem _)
+  rw [← image_instancePointwiseClosure] at hm
+  obtain ⟨ν, hν, rfl⟩ := hm
+  exact ⟨ν, hν, fun _ _ ↦ rfl⟩
 
 /-- On a countable space, the pointwise closure of a set of instances with an instance added is the
 pointwise closure of the set with that instance added. -/
