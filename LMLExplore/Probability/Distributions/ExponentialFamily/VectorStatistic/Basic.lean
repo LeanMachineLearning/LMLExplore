@@ -261,8 +261,8 @@ lemma lintegral_ofReal_exp_inner_exponentialFamilyMeasure [NeZero ρ]
       ENNReal.ofReal (exp (logPartition ρ T (η + η') - logPartition ρ T η)) := by
   have := isProbabilityMeasure_exponentialFamilyMeasure hη
   have h_int : Integrable (fun x ↦ exp ⟪η', T x⟫) (exponentialFamilyMeasure ρ T η) := by
-    rwa [← mem_naturalParameterSpace, naturalParameterSpace_exponentialFamilyMeasure hη,
-      mem_preimage]
+    simpa only [add_sub_cancel_left] using
+      integrable_exp_inner_sub_exponentialFamilyMeasure hη hηη'
   rw [← logPartition_exponentialFamilyMeasure hη hηη', logPartition_def,
     exp_log (integral_exp_pos h_int),
     ofReal_integral_eq_lintegral_ofReal h_int (ae_of_all _ fun _ ↦ (exp_pos _).le)]

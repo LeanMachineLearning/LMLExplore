@@ -10,6 +10,7 @@ public import Mathlib.Analysis.Calculus.Gradient.Basic
 import LMLExplore.Analysis.Calculus.ContDiff.RCLike
 import Mathlib.Analysis.InnerProductSpace.Calculus
 import TauCeti.InformationTheory.KullbackLeibler.Variational
+import TauCeti.MeasureTheory.Measure.Tilted
 import TauCeti.Statistics.ExponentialFamily.LogPartition
 
 /-!
@@ -101,8 +102,8 @@ lemma exponentialFamilyMeasure_add_of_ae_eq_const (hu : (fun x ↦ ⟪u, T x⟫)
   have h : (fun x ↦ ⟪η + u, T x⟫) =ᵐ[ρ] fun x ↦ ⟪η, T x⟫ + c := by
     filter_upwards [hu] with x hx
     rw [inner_add_left, hx]
-  rw [exponentialFamilyMeasure_def, exponentialFamilyMeasure_def, tilted_congr h]
-  simp [Measure.tilted, exp_add, integral_mul_const, mul_div_mul_right _ _ (exp_pos c).ne']
+  rw [exponentialFamilyMeasure_def, exponentialFamilyMeasure_def, tilted_congr h,
+    tilted_add_const]
 
 /-- If `⟪u, T⟫` is `ρ`-almost everywhere constant, `exp ⟪η + u, T⟫` is integrable if and only if
 `exp ⟪η, T⟫` is. -/
@@ -149,8 +150,8 @@ theorem ofReal_inner_sub_logPartition_le_klDiv [CompleteSpace E] [IsProbabilityM
   have := isProbabilityMeasure_exponentialFamilyMeasure hη
   have hmem : η + (η' - η) ∈ naturalParameterSpace ρ T := by rwa [add_sub_cancel]
   have h := ofReal_integral_sub_log_integral_exp_le_klDiv
-    (ν := exponentialFamilyMeasure ρ T η) (hT.const_inner (η' - η)) (mem_naturalParameterSpace.1
-      (by rwa [naturalParameterSpace_exponentialFamilyMeasure hη, mem_preimage]))
+    (ν := exponentialFamilyMeasure ρ T η) (hT.const_inner (η' - η))
+    (integrable_exp_inner_sub_exponentialFamilyMeasure hη hη')
   rwa [integral_inner hT, ← logPartition_def, logPartition_exponentialFamilyMeasure hη hmem,
     add_sub_cancel] at h
 
