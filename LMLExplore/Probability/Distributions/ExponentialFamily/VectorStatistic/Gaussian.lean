@@ -10,6 +10,7 @@ public import LMLExplore.Probability.Distributions.Gaussian.Real
 public import Mathlib.MeasureTheory.SpecificCodomains.WithLp
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import TauCeti.Probability.Distributions.Tilted
+import TauCeti.Statistics.ExponentialFamily.LogPartition
 
 /-!
 # The Gaussian laws with unknown mean and variance as an exponential family
@@ -71,7 +72,7 @@ their squares.
 
 public section
 
-open MeasureTheory ProbabilityTheory InformationTheory Real Set
+open MeasureTheory ProbabilityTheory InformationTheory Real Set TauCeti
 
 open scoped ENNReal NNReal RealInnerProductSpace
 
@@ -158,9 +159,9 @@ private lemma tilted_mul_sq_gaussianReal {t : ℝ} (ht : t < 2⁻¹) :
 /-- The natural parameters of the exponential family of `𝒩(0, 1)` with the statistic
 `x ↦ (x, x²)`: `exp ⟪η, (x, x²)⟫` is `𝒩(0, 1)`-integrable iff `η 1 < 1 / 2`. -/
 theorem vecIntegrableExpSet_gaussianMeanVarStat :
-    (gaussianReal 0 1).vecIntegrableExpSet gaussianMeanVarStat = {η | η 1 < 2⁻¹} := by
+    naturalParameterSpace (gaussianReal 0 1) gaussianMeanVarStat = {η | η 1 < 2⁻¹} := by
   ext η
-  rw [Measure.mem_vecIntegrableExpSet_iff, mem_ofPred_eq]
+  rw [mem_naturalParameterSpace, mem_ofPred_eq]
   constructor
   · intro h
     -- `𝒩(0, 1)` is symmetric, so `exp (-η₀ x + η₁ x²)` is integrable too, and the sum of the two
@@ -193,7 +194,7 @@ theorem vecIntegrableExpSet_gaussianMeanVarStat :
 /-- The set of natural parameters of the exponential family of `𝒩(0, 1)` with the statistic
 `x ↦ (x, x²)` is open: its interior is the same half-space `η 1 < 1 / 2`. -/
 theorem interior_vecIntegrableExpSet_gaussianMeanVarStat :
-    interior ((gaussianReal 0 1).vecIntegrableExpSet gaussianMeanVarStat) =
+    interior (naturalParameterSpace (gaussianReal 0 1) gaussianMeanVarStat) =
       {η | η 1 < 2⁻¹} := by
   rw [vecIntegrableExpSet_gaussianMeanVarStat]
   exact (isOpen_lt (by fun_prop) continuous_const).interior_eq
@@ -202,7 +203,7 @@ theorem interior_vecIntegrableExpSet_gaussianMeanVarStat :
 parameters of the exponential family of `𝒩(0, 1)` with the statistic `x ↦ (x, x²)`. -/
 lemma gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet (μ : ℝ) (hv : v ≠ 0) :
     gaussianMeanVarNatParam μ v ∈
-      interior ((gaussianReal 0 1).vecIntegrableExpSet gaussianMeanVarStat) := by
+      interior (naturalParameterSpace (gaussianReal 0 1) gaussianMeanVarStat) := by
   rw [interior_vecIntegrableExpSet_gaussianMeanVarStat, mem_ofPred_eq,
     gaussianMeanVarNatParam_apply_one]
   have : (0 : ℝ) < (v : ℝ)⁻¹ := by positivity
@@ -211,10 +212,10 @@ lemma gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet (μ : ℝ) (hv : 
 /-- The member of natural parameter `η`, `η 1 < 1 / 2`, of the exponential family of `𝒩(0, 1)`
 with the statistic `x ↦ (x, x²)` is the Gaussian law `𝒩(η 0 / (1 - 2 η 1), (1 - 2 η 1)⁻¹)`. -/
 theorem vecExpFamily_gaussianMeanVarStat (hη : η 1 < 2⁻¹) :
-    (gaussianReal 0 1).vecExpFamily gaussianMeanVarStat η =
+    exponentialFamilyMeasure (gaussianReal 0 1) gaussianMeanVarStat η =
       gaussianReal (η 0 / (1 - 2 * η 1)) (1 - 2 * η 1)⁻¹.toNNReal := by
   have hs : 0 < 1 - 2 * η 1 := by linarith
-  rw [Measure.vecExpFamily_def, inner_gaussianMeanVarStat_eq_add,
+  rw [exponentialFamilyMeasure_def, inner_gaussianMeanVarStat_eq_add,
     ← tilted_tilted (integrable_exp_mul_sq_gaussianReal hη), tilted_mul_sq_gaussianReal hη,
     TauCeti.Probability.gaussianReal_tilted_mul, Real.coe_toNNReal _ (by positivity)]
   congr 1
@@ -224,7 +225,7 @@ theorem vecExpFamily_gaussianMeanVarStat (hη : η 1 < 2⁻¹) :
 family of `𝒩(0, 1)` with the statistic `x ↦ (x, x²)` is `𝒩(μ, v)`. -/
 @[simp]
 theorem vecExpFamily_gaussianMeanVarNatParam (μ : ℝ) (hv : v ≠ 0) :
-    (gaussianReal 0 1).vecExpFamily gaussianMeanVarStat (gaussianMeanVarNatParam μ v) =
+    exponentialFamilyMeasure (gaussianReal 0 1) gaussianMeanVarStat (gaussianMeanVarNatParam μ v) =
       gaussianReal μ v := by
   have hη := gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet μ hv
   rw [interior_vecIntegrableExpSet_gaussianMeanVarStat] at hη
@@ -247,8 +248,8 @@ lemma gaussianMeanVarNatParam_eq_self (hη : η 1 < 2⁻¹) :
 /-- The members of the exponential family of `𝒩(0, 1)` with the statistic `x ↦ (x, x²)` are the
 Gaussian laws `𝒩(μ, v)` of nonzero variance. -/
 theorem image_vecExpFamily_gaussianMeanVarStat :
-    (gaussianReal 0 1).vecExpFamily gaussianMeanVarStat ''
-        interior ((gaussianReal 0 1).vecIntegrableExpSet gaussianMeanVarStat) =
+    exponentialFamilyMeasure (gaussianReal 0 1) gaussianMeanVarStat ''
+        interior (naturalParameterSpace (gaussianReal 0 1) gaussianMeanVarStat) =
       {Q | ∃ μ, ∃ v ≠ 0, Q = gaussianReal μ v} := by
   ext Q
   constructor
@@ -267,7 +268,7 @@ theorem image_vecExpFamily_gaussianMeanVarStat :
 /-- The log-partition function of the exponential family of `𝒩(0, 1)` with the statistic
 `x ↦ (x, x²)` is `ψ(η) = η₀² / (2 (1 - 2 η₁)) - log (1 - 2 η₁) / 2` on its natural parameters. -/
 theorem vecLogPartition_gaussianMeanVarStat (hη : η 1 < 2⁻¹) :
-    (gaussianReal 0 1).vecLogPartition gaussianMeanVarStat η =
+    logPartition (gaussianReal 0 1) gaussianMeanVarStat η =
       η 0 ^ 2 / (2 * (1 - 2 * η 1)) - log (1 - 2 * η 1) / 2 := by
   have hs : 0 < 1 - 2 * η 1 := by linarith
   -- `∫ exp (f + g) = ∫ exp f * ∫ exp g ∂(tilt by f)`, with `f = η₁ x²` and `g = η₀ x`.
@@ -283,7 +284,7 @@ theorem vecLogPartition_gaussianMeanVarStat (hη : η 1 < 2⁻¹) :
   rw [tilted_mul_sq_gaussianReal (by linarith), h_lin, h_sq] at h_split
   have h_pos : 0 < √(1 - 2 * η 1) := sqrt_pos.2 hs
   rw [eq_div_iff (inv_pos.2 h_pos).ne'] at h_split
-  simp_rw [Measure.vecLogPartition_def, congrFun (inner_gaussianMeanVarStat_eq_add η)]
+  simp_rw [logPartition_def, congrFun (inner_gaussianMeanVarStat_eq_add η)]
   rw [← h_split, log_mul (exp_pos _).ne' (inv_pos.2 h_pos).ne', log_exp, log_inv,
     log_sqrt hs.le]
   field_simp
@@ -293,7 +294,7 @@ theorem vecLogPartition_gaussianMeanVarStat (hη : η 1 < 2⁻¹) :
 statistic `x ↦ (x, x²)` takes the value `μ² / (2 v) + log v / 2` at the natural parameter of
 `𝒩(μ, v)`. -/
 theorem vecLogPartition_gaussianMeanVarNatParam (μ : ℝ) (hv : v ≠ 0) :
-    (gaussianReal 0 1).vecLogPartition gaussianMeanVarStat (gaussianMeanVarNatParam μ v) =
+    logPartition (gaussianReal 0 1) gaussianMeanVarStat (gaussianMeanVarNatParam μ v) =
       μ ^ 2 / (2 * v) + log v / 2 := by
   have hv₀ : (0 : ℝ) < v := by positivity
   have hη := gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet μ hv
@@ -324,9 +325,9 @@ theorem integral_gaussianMeanVarStat (μ : ℝ) (v : ℝ≥0) :
 `𝒩(0, 1)` with the statistic `x ↦ (x, x²)`, at the natural parameter of `𝒩(μ, v)`, is the mean
 `(μ, μ² + v)` of the statistic under `𝒩(μ, v)`. -/
 theorem hasFDerivAt_vecLogPartition_gaussianMeanVarNatParam (μ : ℝ) (hv : v ≠ 0) :
-    HasFDerivAt ((gaussianReal 0 1).vecLogPartition gaussianMeanVarStat)
+    HasFDerivAt (logPartition (gaussianReal 0 1) gaussianMeanVarStat)
       (innerSL ℝ !₂[μ, μ ^ 2 + v]) (gaussianMeanVarNatParam μ v) := by
-  have h := Measure.hasFDerivAt_vecLogPartition
+  have h := hasFDerivAt_logPartition
     (gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet μ hv)
   rwa [vecExpFamily_gaussianMeanVarNatParam μ hv, integral_gaussianMeanVarStat] at h
 
@@ -338,9 +339,9 @@ statistic `x ↦ (x, x²)` between the natural parameters `η'` of `𝒩(μ', v'
 `ψ(η') - ψ(η) - Dψ(η) (η' - η)`. -/
 theorem klDiv_gaussianReal_gaussianReal_eq_ofReal_bregDiv (hv : v ≠ 0) (hv' : v' ≠ 0) :
     klDiv (gaussianReal μ v) (gaussianReal μ' v') =
-      ENNReal.ofReal (bregDiv ((gaussianReal 0 1).vecLogPartition gaussianMeanVarStat)
+      ENNReal.ofReal (bregDiv (logPartition (gaussianReal 0 1) gaussianMeanVarStat)
         (gaussianMeanVarNatParam μ' v') (gaussianMeanVarNatParam μ v)
-        (fderiv ℝ ((gaussianReal 0 1).vecLogPartition gaussianMeanVarStat)
+        (fderiv ℝ (logPartition (gaussianReal 0 1) gaussianMeanVarStat)
           (gaussianMeanVarNatParam μ v))) := by
   rw [← Measure.klDiv_vecExpFamily (gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet μ hv)
       (interior_subset (gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet μ' hv')),
@@ -350,9 +351,9 @@ theorem klDiv_gaussianReal_gaussianReal_eq_ofReal_bregDiv (hv : v ≠ 0) (hv' : 
 family of `𝒩(0, 1)` with the statistic `x ↦ (x, x²)`, between the natural parameters of
 `𝒩(μ', v')` and of `𝒩(μ, v)`, is `(log (v' / v) + (v + (μ - μ')²) / v' - 1) / 2`. -/
 theorem bregDiv_vecLogPartition_gaussianMeanVarNatParam (hv : v ≠ 0) (hv' : v' ≠ 0) :
-    bregDiv ((gaussianReal 0 1).vecLogPartition gaussianMeanVarStat)
+    bregDiv (logPartition (gaussianReal 0 1) gaussianMeanVarStat)
         (gaussianMeanVarNatParam μ' v') (gaussianMeanVarNatParam μ v)
-        (fderiv ℝ ((gaussianReal 0 1).vecLogPartition gaussianMeanVarStat)
+        (fderiv ℝ (logPartition (gaussianReal 0 1) gaussianMeanVarStat)
           (gaussianMeanVarNatParam μ v)) =
       (log (v' / v) + (v + (μ - μ') ^ 2) / v' - 1) / 2 := by
   have hv₀ : (0 : ℝ) < v := by positivity

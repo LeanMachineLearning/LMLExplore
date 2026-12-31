@@ -65,7 +65,7 @@ vectors of natural parameters as models, and the precision near a fixed model.
 
 public section
 
-open MeasureTheory Learning Module
+open MeasureTheory Learning Module TauCeti
 
 open scoped ENNReal
 
@@ -87,15 +87,15 @@ likelihood estimate of a history, in the interiors of the sets of integrable exp
 then the transportation cost from `θ` to a model `θ' ∈ S`, with the numbers of pulls as allocation,
 is the difference of the log-likelihoods of `η θ` and `η θ'`. -/
 lemma cost_eq_ofReal_expFamilyLogLikelihood_sub
-    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a)) {θ θ' : Θ} (hθ : θ ∈ S)
-    (hθ' : θ' ∈ S) (hηθ : ∀ a, η θ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a)) {θ θ' : Θ}
+    (hθ : θ ∈ S) (hθ' : θ' ∈ S) (hηθ : ∀ a, η θ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     {x : Σ n, Hist Unit α 𝓨 n} (h_max : IsExpFamilyMLE ρ T x (η θ)) :
     task.cost (fun a ↦ pullCount' x.1 x.2 a) θ θ' =
       ENNReal.ofReal (expFamilyLogLikelihood ρ T (η θ) x -
         expFamilyLogLikelihood ρ T (η θ') x) := by
-  have hθ'_mem (a : α) : η θ' a ∈ (ρ a).vecIntegrableExpSet (T a) :=
+  have hθ'_mem (a : α) : η θ' a ∈ naturalParameterSpace (ρ a) (T a) :=
     by_contra fun h ↦ IsProbabilityMeasure.ne_zero (task.ν θ' a)
-      (by rw [hν θ' hθ' a, Measure.vecExpFamily_of_notMem h])
+      (by rw [hν θ' hθ' a, exponentialFamilyMeasure_of_notMem h])
   rw [expFamilyLogLikelihood_sub_eq_sum_mul_toReal_klDiv hηθ
     ((isExpFamilyMLE_iff_forall_sum_eq hηθ).1 h_max) hθ'_mem, cost_def,
     ENNReal.ofReal_sum_of_nonneg fun a _ ↦ by positivity]
@@ -111,8 +111,8 @@ largest likelihood of an alternative to the answer `i` is at most `exp b`, then 
 cost from `θ` to the alternatives to `i`, with the numbers of pulls as allocation, is at most
 `b + B`. -/
 lemma altCost_le_of_mixLikelihoodRatio_le
-    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a)) (hS : task.M ⊆ S) {θ : Θ}
-    (hθ : θ ∈ S) (hηθ : ∀ a, η θ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a)) (hS : task.M ⊆ S)
+    {θ : Θ} (hθ : θ ∈ S) (hηθ : ∀ a, η θ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     {x : Σ n, Hist Unit α 𝓨 n} (h_max : IsExpFamilyMLE ρ T x (η θ))
     {π : Measure ((a : α) → E a)} {B b : ℝ}
     (hB : ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T (η θ) x - B)) ≤
@@ -154,9 +154,9 @@ cost from `θ` to the alternatives to `i`, with the numbers of pulls as allocati
 With `b = log (1 / δ)`: the rule that stops when an evidence is at least `1 / δ` has stopped as soon
 as this cost is more than `log (1 / δ) + (d / 2) log n + C` for some answer. -/
 theorem exists_forall_altCost_le_of_mixLikelihoodRatio_le [∀ a, OpensMeasurableSpace (E a)]
-    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a)) (hS : task.M ⊆ S)
+    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a)) (hS : task.M ⊆ S)
     {π : Measure ((a : α) → E a)} {K : Set ((a : α) → E a)} (hK : IsCompact K)
-    (hKρ : ∀ φ ∈ K, ∀ a, φ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hKρ : ∀ φ ∈ K, ∀ a, φ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     {c R : ℝ} {d : ℕ} (hc : 0 < c) (hR : 0 < R) (hπ : ∀ φ ∈ K, ∀ r ∈ Set.Icc 0 R,
       ENNReal.ofReal (c * r ^ d) ≤ π (Metric.closedBall φ r)) :
     ∃ C : ℝ, ∀ x : Σ n, Hist Unit α 𝓨 n, ∀ θ ∈ S, η θ ∈ K → IsExpFamilyMLE ρ T x (η θ) →

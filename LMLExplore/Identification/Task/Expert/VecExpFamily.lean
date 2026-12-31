@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.Task.Expert.Basic
-public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
+public import TauCeti.Statistics.ExponentialFamily.Basic
 import LMLExplore.Identification.Task.DesignRate.VecExpFamily
 import LMLExplore.Identification.Task.Expert.TestFunction
 import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
@@ -37,7 +37,7 @@ envelopes are the costs of the alternatives.
 
 public section
 
-open MeasureTheory ProbabilityTheory Set
+open MeasureTheory ProbabilityTheory Set TauCeti
 open scoped RealInnerProductSpace
 
 namespace LMLExplore.Identification.IdentTask
@@ -55,8 +55,8 @@ every answer be in `S`. Some sequence of experts determines `D*` at every model 
 answer. -/
 theorem exists_isExpert_determinesDesignRate_vecExpFamily [Nonempty α] [Countable ℐ] [Nonempty ℐ]
     (hT : ∀ a, Measurable (T a))
-    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a))
-    (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a))
+    (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     (h_alt : ∀ j, task.alt j ⊆ S) :
     ∃ (j : ℕ → ℐ) (N : ℕ → α → ℕ) (g : (e : ℕ) → ((Σ a, Fin (N e a)) → 𝓨) → ℝ),
       (∀ e, task.IsExpert (j e) (N e) (g e)) ∧

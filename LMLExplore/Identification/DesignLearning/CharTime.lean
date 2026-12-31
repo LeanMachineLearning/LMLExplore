@@ -10,7 +10,7 @@ public import LMLExplore.Identification.DesignLearning.Classes
 public import LMLExplore.Identification.Task.RealLaws
 public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Mean
-public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
+public import TauCeti.Statistics.ExponentialFamily.Basic
 import LMLExplore.Identification.Task.BestArm.Basic
 import LMLExplore.Identification.Task.BestArm.DesignRate
 import LMLExplore.Identification.Task.BestArm.RealLaws
@@ -97,7 +97,7 @@ has the experts only, for best arm identification in one family.
 
 public section
 
-open MeasureTheory ProbabilityTheory Learning Filter
+open MeasureTheory ProbabilityTheory Learning Filter TauCeti
 open scoped ENNReal NNReal Topology
 
 namespace LMLExplore.Identification
@@ -215,8 +215,8 @@ sampling rule `alg` and identification algorithms `A δ` with that sampling rule
 they stop for every `δ ≥ 0`, which attain the characteristic time at every admissible model of `S`
 with a single correct answer. -/
 theorem exists_identAlg_attainsCharTime_vecExpFamily (hT : ∀ a, Measurable (T a))
-    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a))
-    (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a))
+    (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     (h_alt : ∀ j, task.alt j ⊆ S) :
     ∃ (alg : Algorithm Unit α 𝓨) (A : ℝ → IdentAlg Unit α 𝓨 ℐ), (∀ δ, (A δ).alg = alg) ∧
       (∀ δ, 0 ≤ δ → task.IsDeltaCorrectOnStop (A δ) δ) ∧

@@ -7,12 +7,10 @@ module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Mean
 public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
-public import Mathlib.Analysis.Calculus.Gradient.Basic
 public import Mathlib.Probability.Moments.CovarianceBilin
-import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Analytic
 import LMLExplore.Data.Set.Function
 import Mathlib.Analysis.Calculus.FDeriv.OfCompLeft
-import Mathlib.Analysis.Calculus.FDeriv.Symmetric
+import TauCeti.Statistics.ExponentialFamily.Mean.Basic
 
 /-!
 # The mean parametrization of an exponential family with a vector statistic
@@ -20,25 +18,23 @@ import Mathlib.Analysis.Calculus.FDeriv.Symmetric
 Let `ρ` be a measure on a measurable space `𝓧` and `T : 𝓧 → E` a statistic with values in a
 finite-dimensional real inner product space, with log-partition function `ψ`. The mean of `T` under
 the member `ρ_η` of their exponential family is the gradient `m(η) = ∇ψ(η)`, for `η` in the interior
-of the set `ρ.vecIntegrableExpSet T` (the whole set when it is open). The mean map `m` is analytic
-there, and its derivative at `η` is the covariance of `T` under `ρ_η`.
+of the set `TauCeti.naturalParameterSpace ρ T` (the whole set when it is open). The mean map `m` is
+analytic there, and its derivative at `η` is the covariance of `T` under `ρ_η`.
 
-The family is *minimal* when `T` is not `ρ`-almost everywhere in an affine hyperplane. The
-covariances are then positive definite, and `m` is strictly monotone, hence injective. Its image,
-the set of the means of the family, is open, and its inverse `m ↦ η(m)` is analytic, with derivative
-the inverse of the covariance. It parametrizes the family by its means: `m ↦ ρ_η(m)` is the member
-under which `T` has mean `m`. This mean-value parametrization, with the covariance as a function of
-the mean, is the setting of the comparison of two exponential families in [GLHBdJ24]. For a real
-statistic, it is the mean parametrization of
+The family is *minimal* (`TauCeti.IsMinimalExponentialFamily`) when `T` is not `ρ`-almost everywhere
+in an affine hyperplane. The covariances are then positive definite, and `m` is strictly monotone,
+hence injective. Its image, the set of the means of the family, is open, and its inverse `m ↦ η(m)`
+is analytic, with derivative the inverse of the covariance. It parametrizes the family by its means:
+`m ↦ ρ_η(m)` is the member under which `T` has mean `m`. This mean-value parametrization, with the
+covariance as a function of the mean, is the setting of the comparison of two exponential families
+in [GLHBdJ24]. For a real statistic, it is the mean parametrization of
 `LMLExplore.Probability.Distributions.ExponentialFamily.Mean`.
 
 ## Main definitions
 
-* `MeasureTheory.Measure.IsMinimalVecExpFamily ρ T`: the exponential family of `ρ` and `T` is
-  minimal.
 * `MeasureTheory.Measure.vecMeanMap ρ T η`: the mean `∫ T ∂ρ_η` of the statistic.
 * `MeasureTheory.Measure.vecExpFamilyMeans ρ T`: the set of the means of the members with natural
-  parameter in the interior of `ρ.vecIntegrableExpSet T`.
+  parameter in the interior of `TauCeti.naturalParameterSpace ρ T`.
 * `MeasureTheory.Measure.vecNatParam ρ T m`: the natural parameter `η(m)` of the member of mean
   `m`.
 
@@ -46,24 +42,20 @@ statistic, it is the mean parametrization of
 
 In all of them, `E` is finite-dimensional.
 
-* `MeasureTheory.Measure.hasGradientAt_vecLogPartition`,
-  `MeasureTheory.Measure.analyticAt_vecMeanMap`: on the interior of `ρ.vecIntegrableExpSet T`, the
-  mean map is the gradient of the log-partition function, and it is analytic.
+* `MeasureTheory.Measure.analyticAt_vecMeanMap`: the mean map is analytic on the interior of
+  `TauCeti.naturalParameterSpace ρ T`.
 * `MeasureTheory.Measure.inner_fderiv_vecMeanMap`, `MeasureTheory.Measure.hasFDerivAt_vecMeanMap`:
   the derivative of the mean map at `η` is the covariance of the statistic under `ρ_η`, as the
   covariance of the real variables `⟪u, T⟫` and `⟪v, T⟫` and as the operator of the bilinear form
   `ProbabilityTheory.covarianceBilin`.
-* `MeasureTheory.Measure.inner_fderiv_vecMeanMap_comm`,
-  `MeasureTheory.Measure.inner_fderiv_vecMeanMap_self_pos`: it is symmetric, and positive definite
-  in a minimal family.
-* `MeasureTheory.Measure.inner_vecMeanMap_sub_vecMeanMap_pos`,
-  `MeasureTheory.Measure.injOn_vecMeanMap`: the mean map of a minimal family is strictly monotone,
-  and injective, on the interior of `ρ.vecIntegrableExpSet T`.
+* `MeasureTheory.Measure.isInvertible_fderiv_vecMeanMap`, `MeasureTheory.Measure.injOn_vecMeanMap`:
+  on the interior of `TauCeti.naturalParameterSpace ρ T`, the mean map of a minimal family has an
+  invertible derivative and is injective.
 * `MeasureTheory.Measure.bijOn_vecNatParam`, `MeasureTheory.Measure.isOpen_vecExpFamilyMeans`,
   `MeasureTheory.Measure.analyticAt_vecNatParam`, `MeasureTheory.Measure.hasFDerivAt_vecNatParam`:
   in a minimal family, the natural parameter is a bijection from the set of the means, which is
-  open, to the interior of `ρ.vecIntegrableExpSet T`. It is analytic, and its derivative is the
-  inverse of that of the mean map.
+  open, to the interior of `TauCeti.naturalParameterSpace ρ T`. It is analytic, and its derivative
+  is the inverse of that of the mean map.
 * `MeasureTheory.Measure.isMinimalVecExpFamily_real_iff`,
   `MeasureTheory.Measure.vecExpFamilyMeans_eq_expFamilyMeans`,
   `MeasureTheory.Measure.vecNatParam_eq_natParam`: for a real statistic, the family is minimal if
@@ -76,6 +68,11 @@ In all of them, `E` is finite-dimensional.
   function of the means and of the weights.
 
 ## Implementation notes
+
+The statements up to the injectivity of the mean map are consequences of those of Tau Ceti on the
+integral `∫ T ∂ρ_η`. Tau Ceti also has that the mean map is the gradient of the log-partition
+function (`TauCeti.hasFDerivAt_logPartition`) and that it is strictly monotone in a minimal family
+(`TauCeti.IsMinimalExponentialFamily.inner_integral_lt_of_ne`).
 
 The definitions and most of the statements are adapted from the files `VectorStatistic/MeanMap.lean`
 and `VectorStatistic/Real.lean` of
@@ -94,62 +91,54 @@ and `VectorStatistic/Real.lean` of
 
 public section
 
-open ProbabilityTheory InnerProductSpace Set Filter
+open ProbabilityTheory InnerProductSpace Set Filter TauCeti
 
-open scoped Topology RealInnerProductSpace
+open scoped RealInnerProductSpace
 
 namespace MeasureTheory.Measure
 
 variable {𝓧 E : Type*} {m𝓧 : MeasurableSpace 𝓧} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-  {ρ : Measure 𝓧} {T : 𝓧 → E} {η η' m u : E} {t : ℝ}
+  {ρ : Measure 𝓧} {T : 𝓧 → E} {η m u : E} {t : ℝ}
 
 /-! ### Minimal families -/
-
-/-- The exponential family generated by a measure `ρ` and a statistic `T` is minimal: `T` is not
-`ρ`-almost everywhere in an affine hyperplane `{y | ⟪u, y⟫ = c}`, `u ≠ 0`. For a real statistic,
-this means that `T` is not `ρ`-almost everywhere constant (`isMinimalVecExpFamily_real_iff`). -/
-def IsMinimalVecExpFamily (ρ : Measure 𝓧) (T : 𝓧 → E) : Prop :=
-  ∀ u : E, u ≠ 0 → ∀ c : ℝ, ¬ (fun x ↦ ⟪u, T x⟫) =ᵐ[ρ] fun _ ↦ c
-
-lemma isMinimalVecExpFamily_iff :
-    ρ.IsMinimalVecExpFamily T ↔ ∀ u : E, u ≠ 0 → ∀ c : ℝ, ¬ (fun x ↦ ⟪u, T x⟫) =ᵐ[ρ] fun _ ↦ c :=
-  Iff.rfl
 
 /-- The exponential family of a real statistic is minimal if and only if the statistic is not
 almost everywhere constant. -/
 lemma isMinimalVecExpFamily_real_iff {T : 𝓧 → ℝ} :
-    ρ.IsMinimalVecExpFamily T ↔ ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c := by
-  rw [isMinimalVecExpFamily_iff]
-  refine ⟨fun h c hc ↦ h 1 one_ne_zero c (by simpa using hc), fun h u hu c hc ↦ h (c / u) ?_⟩
+    IsMinimalExponentialFamily ρ T ↔ ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c := by
+  rw [isMinimalExponentialFamily_iff]
+  refine ⟨fun h c hc ↦ h 1 one_ne_zero c (by simpa [EventuallyEq] using hc),
+    fun h u hu c hc ↦ h (c / u) ?_⟩
   filter_upwards [hc] with x hx
   rw [eq_div_iff hu, ← hx]
   simp
 
 /-- If the family generated by a measure `ν ≪ ρ` is minimal, that generated by `ρ` is too. -/
-lemma IsMinimalVecExpFamily.of_absolutelyContinuous (hν : ν.IsMinimalVecExpFamily T)
-    (h : ν ≪ ρ) : ρ.IsMinimalVecExpFamily T :=
-  isMinimalVecExpFamily_iff.2 fun u hu c hc ↦
-    isMinimalVecExpFamily_iff.1 hν u hu c (h.ae_le hc)
+lemma _root_.TauCeti.IsMinimalExponentialFamily.of_absolutelyContinuous
+    (hν : IsMinimalExponentialFamily ν T) (h : ν ≪ ρ) : IsMinimalExponentialFamily ρ T :=
+  isMinimalExponentialFamily_iff.2 fun u hu c hc ↦
+    isMinimalExponentialFamily_iff.1 hν u hu c (h.ae_le hc)
 
 /-- The families generated by `ρ` and by one of its members `ρ_η` are minimal together. -/
-lemma isMinimalVecExpFamily_vecExpFamily_iff (hη : η ∈ ρ.vecIntegrableExpSet T) :
-    (ρ.vecExpFamily T η).IsMinimalVecExpFamily T ↔ ρ.IsMinimalVecExpFamily T := by
-  have h_ae : ae (ρ.vecExpFamily T η) = ae ρ :=
+lemma isMinimalVecExpFamily_vecExpFamily_iff (hη : η ∈ naturalParameterSpace ρ T) :
+    IsMinimalExponentialFamily (exponentialFamilyMeasure ρ T η) T ↔
+      IsMinimalExponentialFamily ρ T := by
+  have h_ae : ae (exponentialFamilyMeasure ρ T η) = ae ρ :=
     (vecExpFamily_absolutelyContinuous ρ T η).ae_le.antisymm
       (absolutelyContinuous_vecExpFamily hη).ae_le
-  simp only [isMinimalVecExpFamily_iff, h_ae]
+  simp only [isMinimalExponentialFamily_iff, h_ae]
 
 /-! ### The mean map -/
 
 /-- The mean map of the exponential family generated by a measure `ρ` and a statistic `T`: the mean
 `∫ T ∂ρ_η` of the statistic under the member with natural parameter `η`. In finite dimension, it is
-the gradient of the log-partition function on the interior of `ρ.vecIntegrableExpSet T`
-(`hasGradientAt_vecLogPartition`). -/
+the gradient of the log-partition function on the interior of `naturalParameterSpace ρ T`
+(`TauCeti.hasFDerivAt_logPartition`). -/
 noncomputable def vecMeanMap (ρ : Measure 𝓧) (T : 𝓧 → E) (η : E) : E :=
-  ∫ x, T x ∂(ρ.vecExpFamily T η)
+  ∫ x, T x ∂(exponentialFamilyMeasure ρ T η)
 
 lemma vecMeanMap_def (ρ : Measure 𝓧) (T : 𝓧 → E) (η : E) :
-    ρ.vecMeanMap T η = ∫ x, T x ∂(ρ.vecExpFamily T η) := (rfl)
+    ρ.vecMeanMap T η = ∫ x, T x ∂(exponentialFamilyMeasure ρ T η) := (rfl)
 
 @[simp]
 lemma vecMeanMap_zero_measure (T : 𝓧 → E) : (0 : Measure 𝓧).vecMeanMap T = 0 := by
@@ -160,159 +149,73 @@ section FiniteDimensional
 
 variable [FiniteDimensional ℝ E]
 
-/-- The mean map is the gradient of the log-partition function on the interior of
-`ρ.vecIntegrableExpSet T`. -/
-theorem hasGradientAt_vecLogPartition (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) :
-    HasGradientAt (ρ.vecLogPartition T) (ρ.vecMeanMap T η) η :=
-  hasGradientAt_iff_hasFDerivAt.2 (hasFDerivAt_vecLogPartition hη)
-
 /-- On the line through `η` in the direction `u`, the derivative of the cumulant generating
 function of `⟪u, T⟫` under `ρ_η` is `t ↦ ⟪u, m(η + t • u)⟫`, with `m` the mean map. -/
-lemma deriv_cgf_inner_vecExpFamily (hη : η ∈ ρ.vecIntegrableExpSet T)
-    (hηt : η + t • u ∈ interior (ρ.vecIntegrableExpSet T)) :
-    deriv (cgf (fun x ↦ ⟪u, T x⟫) (ρ.vecExpFamily T η)) t = ⟪u, ρ.vecMeanMap T (η + t • u)⟫ := by
+lemma deriv_cgf_inner_vecExpFamily (hη : η ∈ naturalParameterSpace ρ T)
+    (hηt : η + t • u ∈ interior (naturalParameterSpace ρ T)) :
+    deriv (cgf (fun x ↦ ⟪u, T x⟫) (exponentialFamilyMeasure ρ T η)) t =
+      ⟪u, ρ.vecMeanMap T (η + t • u)⟫ := by
   rw [← integral_expFamily (mem_interior_integrableExpSet_inner_vecExpFamily hη hηt),
-    ← vecExpFamily_add_smul hη, integral_inner (integrable_vecExpFamily hηt), vecMeanMap_def]
+    ← vecExpFamily_add_smul hη,
+    integral_inner ((memLp_exponentialFamilyMeasure hηt 1).integrable le_rfl), vecMeanMap_def]
 
-/-- **The mean map is analytic** on the interior of `ρ.vecIntegrableExpSet T`. -/
-theorem analyticAt_vecMeanMap (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) :
+/-- **The mean map is analytic** on the interior of `naturalParameterSpace ρ T`. -/
+theorem analyticAt_vecMeanMap (hη : η ∈ interior (naturalParameterSpace ρ T)) :
     AnalyticAt ℝ (ρ.vecMeanMap T) η := by
-  let b := stdOrthonormalBasis ℝ E
-  have h : (fun η ↦ ∑ i, fderiv ℝ (ρ.vecLogPartition T) η (b i) • b i) =ᶠ[𝓝 η]
-      ρ.vecMeanMap T := by
-    filter_upwards [isOpen_interior.mem_nhds hη] with η' hη'
-    simp_rw [fderiv_vecLogPartition hη', innerSL_apply_apply, real_inner_comm (b _)]
-    exact b.sum_repr' _
-  refine AnalyticAt.congr (Finset.analyticAt_fun_sum _ fun i _ ↦ ?_) h
-  exact (((ContinuousLinearMap.apply ℝ ℝ (b i)).analyticAt _).comp
-    (analyticAt_vecLogPartition hη).fderiv).smul analyticAt_const
+  rw [funext (vecMeanMap_def ρ T)]
+  exact analyticOnNhd_integral_exponentialFamilyMeasure η hη
 
 /-! ### The derivative of the mean map -/
 
-/-- The second derivative of the log-partition function is the derivative of the mean map. -/
-lemma fderiv_fderiv_vecLogPartition (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) (u v : E) :
-    fderiv ℝ (fderiv ℝ (ρ.vecLogPartition T)) η u v = ⟪fderiv ℝ (ρ.vecMeanMap T) η u, v⟫ := by
-  have h : fderiv ℝ (ρ.vecLogPartition T) =ᶠ[𝓝 η] innerSL ℝ ∘ ρ.vecMeanMap T := by
-    filter_upwards [isOpen_interior.mem_nhds hη] with η' hη' using fderiv_vecLogPartition hη'
-  have h' := (innerSL ℝ).hasFDerivAt.comp η (analyticAt_vecMeanMap hη).differentiableAt.hasFDerivAt
-  rw [h.fderiv_eq, h'.fderiv, ContinuousLinearMap.comp_apply, innerSL_apply_apply]
-
-/-- The derivative of the mean map at an interior point `η` of `ρ.vecIntegrableExpSet T` is
-symmetric. -/
-lemma inner_fderiv_vecMeanMap_comm (hη : η ∈ interior (ρ.vecIntegrableExpSet T))
-    (u v : E) :
-    ⟪fderiv ℝ (ρ.vecMeanMap T) η u, v⟫ = ⟪fderiv ℝ (ρ.vecMeanMap T) η v, u⟫ := by
-  rw [← fderiv_fderiv_vecLogPartition hη, ← fderiv_fderiv_vecLogPartition hη]
-  exact (analyticAt_vecLogPartition hη).contDiffAt.isSymmSndFDerivAt_of_omega u v
+/-- **The derivative of the mean map is the covariance of the statistic**: for `η` in the interior
+of `naturalParameterSpace ρ T`, `⟪Dm(η) u, v⟫` is the covariance of `⟪u, T⟫` and `⟪v, T⟫` under
+`ρ_η`. -/
+theorem inner_fderiv_vecMeanMap (hη : η ∈ interior (naturalParameterSpace ρ T)) (u v : E) :
+    ⟪fderiv ℝ (ρ.vecMeanMap T) η u, v⟫ =
+      cov[fun x ↦ ⟪u, T x⟫, fun x ↦ ⟪v, T x⟫; exponentialFamilyMeasure ρ T η] := by
+  rw [funext (vecMeanMap_def ρ T), fderiv_integral_exponentialFamilyMeasure_inner hη,
+    fderiv_fderiv_logPartition_apply hη]
 
 /-- The quadratic form of the derivative of the mean map at `η` is the variance under `ρ_η` of the
 linear functions of the statistic. -/
-lemma inner_fderiv_vecMeanMap_self (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) (u : E) :
-    ⟪fderiv ℝ (ρ.vecMeanMap T) η u, u⟫ = Var[fun x ↦ ⟪u, T x⟫; ρ.vecExpFamily T η] := by
-  rcases eq_zero_or_neZero ρ with rfl | hρ
-  · simp
-  have := isProbabilityMeasure_vecExpFamily (interior_subset hη)
-  have h_line : HasDerivAt (fun t : ℝ ↦ η + t • u) u 0 := by
-    simpa using ((hasDerivAt_id (0 : ℝ)).smul_const u).const_add η
-  have h_mem : ∀ᶠ t : ℝ in 𝓝 0, η + t • u ∈ interior (ρ.vecIntegrableExpSet T) :=
-    h_line.continuousAt.eventually (isOpen_interior.mem_nhds (by simpa using hη))
-  -- Near `0`, `t ↦ ⟪u, m(η + t u)⟫` is the derivative of the cumulant generating function.
-  have h_eq : deriv (cgf (fun x ↦ ⟪u, T x⟫) (ρ.vecExpFamily T η)) =ᶠ[𝓝 0]
-      fun t ↦ ⟪u, ρ.vecMeanMap T (η + t • u)⟫ := by
-    filter_upwards [h_mem] with t ht using deriv_cgf_inner_vecExpFamily (interior_subset hη) ht
-  have h_deriv : HasDerivAt (fun t : ℝ ↦ ⟪u, ρ.vecMeanMap T (η + t • u)⟫)
-      ⟪u, fderiv ℝ (ρ.vecMeanMap T) η u⟫ 0 := by
-    have h : HasFDerivAt (ρ.vecMeanMap T) (fderiv ℝ (ρ.vecMeanMap T) η) (η + (0 : ℝ) • u) := by
-      simpa using (analyticAt_vecMeanMap hη).differentiableAt.hasFDerivAt
-    simpa [Function.comp_def] using
-      ((innerSL ℝ u).hasFDerivAt.comp _ h).comp_hasDerivAt (0 : ℝ) h_line
-  have h_var := variance_expFamily (zero_mem_interior_integrableExpSet_inner_vecExpFamily hη u)
-  rw [expFamily_zero, iteratedDeriv_succ, iteratedDeriv_one] at h_var
-  rw [h_var, h_eq.deriv_eq, h_deriv.deriv, real_inner_comm]
-
-/-- **The derivative of the mean map is the covariance of the statistic**: for `η` in the interior
-of `ρ.vecIntegrableExpSet T`, `⟪Dm(η) u, v⟫` is the covariance of `⟪u, T⟫` and `⟪v, T⟫` under
-`ρ_η`. -/
-theorem inner_fderiv_vecMeanMap (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) (u v : E) :
-    ⟪fderiv ℝ (ρ.vecMeanMap T) η u, v⟫ =
-      cov[fun x ↦ ⟪u, T x⟫, fun x ↦ ⟪v, T x⟫; ρ.vecExpFamily T η] := by
-  have h_memLp (w : E) : MemLp (fun x ↦ ⟪w, T x⟫) 2 (ρ.vecExpFamily T η) :=
-    (memLp_vecExpFamily hη 2).const_inner w
-  -- Both sides are symmetric in `u` and `v`, with the same quadratic form.
-  have h := inner_fderiv_vecMeanMap_self hη (u + v)
-  simp_rw [inner_add_left] at h
-  rw [variance_fun_add (h_memLp u) (h_memLp v), ← inner_fderiv_vecMeanMap_self hη,
-    ← inner_fderiv_vecMeanMap_self hη] at h
-  simp only [map_add, inner_add_left, inner_add_right] at h
-  linarith [inner_fderiv_vecMeanMap_comm hη u v]
+lemma inner_fderiv_vecMeanMap_self (hη : η ∈ interior (naturalParameterSpace ρ T)) (u : E) :
+    ⟪fderiv ℝ (ρ.vecMeanMap T) η u, u⟫ =
+      Var[fun x ↦ ⟪u, T x⟫; exponentialFamilyMeasure ρ T η] := by
+  rw [inner_fderiv_vecMeanMap hη, covariance_self]
+  exact (memLp_exponentialFamilyMeasure hη 1).aestronglyMeasurable.const_inner.aemeasurable
 
 /-- **The derivative of the mean map is the covariance operator of the statistic**: the operator of
 the bilinear form `covarianceBilin` of the law of `T` under `ρ_η`. -/
 theorem hasFDerivAt_vecMeanMap [MeasurableSpace E] [BorelSpace E]
-    (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) :
+    (hη : η ∈ interior (naturalParameterSpace ρ T)) :
     HasFDerivAt (ρ.vecMeanMap T)
-      (continuousLinearMapOfBilin (covarianceBilin ((ρ.vecExpFamily T η).map T))) η := by
-  have hT := (memLp_vecExpFamily hη 2).aestronglyMeasurable.aemeasurable
-  have h_memLp : MemLp id 2 ((ρ.vecExpFamily T η).map T) :=
-    (memLp_map_measure_iff aestronglyMeasurable_id hT).2 (memLp_vecExpFamily hη 2)
+      (continuousLinearMapOfBilin (covarianceBilin ((exponentialFamilyMeasure ρ T η).map T)))
+      η := by
+  have hT := (memLp_exponentialFamilyMeasure hη 2).aestronglyMeasurable.aemeasurable
+  have h_memLp : MemLp id 2 ((exponentialFamilyMeasure ρ T η).map T) :=
+    (memLp_map_measure_iff aestronglyMeasurable_id hT).2 (memLp_exponentialFamilyMeasure hη 2)
   convert (analyticAt_vecMeanMap hη).differentiableAt.hasFDerivAt using 1
   ext1 u
   refine (unique_continuousLinearMapOfBilin _ fun v ↦ ?_).symm
   rw [inner_fderiv_vecMeanMap hη, covarianceBilin_apply_eq_cov h_memLp,
     covariance_map_fun (by fun_prop) (by fun_prop) hT]
 
-/-- **The derivative of the mean map of a minimal family is positive definite.** -/
-theorem inner_fderiv_vecMeanMap_self_pos (hT : ρ.IsMinimalVecExpFamily T)
-    (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) (hu : u ≠ 0) :
-    0 < ⟪fderiv ℝ (ρ.vecMeanMap T) η u, u⟫ := by
-  have hη₀ := interior_subset hη
-  have : NeZero ρ :=
-    ⟨by rintro rfl; exact isMinimalVecExpFamily_iff.1 hT u hu 0 (by simp [EventuallyEq])⟩
-  have := isProbabilityMeasure_vecExpFamily hη₀
-  have h0 := zero_mem_interior_integrableExpSet_inner_vecExpFamily hη u
-  rw [inner_fderiv_vecMeanMap_self hη, ← expFamily_zero (ρ.vecExpFamily T η) fun x ↦ ⟪u, T x⟫,
-    variance_expFamily h0]
-  rw [← isMinimalVecExpFamily_vecExpFamily_iff hη₀, isMinimalVecExpFamily_iff] at hT
-  exact iteratedDeriv_two_cgf_pos (hT u hu) h0
-
 /-- The derivative of the mean map of a minimal family is invertible. -/
-lemma isInvertible_fderiv_vecMeanMap (hT : ρ.IsMinimalVecExpFamily T)
-    (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) :
+lemma isInvertible_fderiv_vecMeanMap (hT : IsMinimalExponentialFamily ρ T)
+    (hη : η ∈ interior (naturalParameterSpace ρ T)) :
     (fderiv ℝ (ρ.vecMeanMap T) η).IsInvertible := by
-  have h_inj : Function.Injective (fderiv ℝ (ρ.vecMeanMap T) η : E →ₗ[ℝ] E) := by
-    refine (injective_iff_map_eq_zero _).2 fun u hu ↦ ?_
-    by_contra hu0
-    have h := inner_fderiv_vecMeanMap_self_pos hT hη hu0
-    rw [ContinuousLinearMap.coe_coe] at hu
-    simp [hu] at h
-  exact ⟨(LinearEquiv.ofInjectiveEndo _ h_inj).toContinuousLinearEquiv, by ext; simp⟩
+  obtain ⟨D, hD⟩ := hT.exists_hasStrictFDerivAt_integral hη
+  rw [funext (vecMeanMap_def ρ T), hD.hasFDerivAt.fderiv]
+  exact ContinuousLinearMap.isInvertible_equiv
 
 /-! ### Injectivity of the mean map -/
 
-/-- **The mean map of a minimal family is strictly monotone** on the interior of
-`ρ.vecIntegrableExpSet T`: `⟪m(η') - m(η), η' - η⟫ > 0` for `η ≠ η'`. -/
-theorem inner_vecMeanMap_sub_vecMeanMap_pos (hT : ρ.IsMinimalVecExpFamily T)
-    (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) (hη' : η' ∈ interior (ρ.vecIntegrableExpSet T))
-    (h : η ≠ η') : 0 < ⟪ρ.vecMeanMap T η' - ρ.vecMeanMap T η, η' - η⟫ := by
-  have hη₀ := interior_subset hη
-  -- On the line through `η` and `η'`, `⟪η' - η, m⟫` is the derivative of the cumulant generating
-  -- function of `⟪η' - η, T⟫` under `ρ_η`, which is strictly increasing.
-  have h0 : η + (0 : ℝ) • (η' - η) ∈ interior (ρ.vecIntegrableExpSet T) := by simpa using hη
-  have h1 : η + (1 : ℝ) • (η' - η) ∈ interior (ρ.vecIntegrableExpSet T) := by simpa using hη'
-  rw [← isMinimalVecExpFamily_vecExpFamily_iff hη₀, isMinimalVecExpFamily_iff] at hT
-  have h_lt := strictMonoOn_deriv_cgf (hT (η' - η) (sub_ne_zero.2 h.symm))
-    (mem_interior_integrableExpSet_inner_vecExpFamily hη₀ h0)
-    (mem_interior_integrableExpSet_inner_vecExpFamily hη₀ h1) zero_lt_one
-  rw [deriv_cgf_inner_vecExpFamily hη₀ h0, deriv_cgf_inner_vecExpFamily hη₀ h1] at h_lt
-  simpa [real_inner_comm (η' - η), inner_sub_right] using h_lt
-
 /-- **The mean map of a minimal family is injective** on the interior of
-`ρ.vecIntegrableExpSet T`. -/
-theorem injOn_vecMeanMap (hT : ρ.IsMinimalVecExpFamily T) :
-    InjOn (ρ.vecMeanMap T) (interior (ρ.vecIntegrableExpSet T)) := by
-  intro η hη η' hη' h
-  by_contra hne
-  simpa [h] using inner_vecMeanMap_sub_vecMeanMap_pos hT hη hη' hne
+`naturalParameterSpace ρ T`. -/
+theorem injOn_vecMeanMap (hT : IsMinimalExponentialFamily ρ T) :
+    InjOn (ρ.vecMeanMap T) (interior (naturalParameterSpace ρ T)) := by
+  rw [funext (vecMeanMap_def ρ T)]
+  exact hT.injOn_integral
 
 end FiniteDimensional
 
@@ -320,35 +223,35 @@ end FiniteDimensional
 
 /-- The set of the means of the exponential family generated by a measure `ρ` and a statistic `T`:
 the means `∫ T ∂ρ_η` of the members `ρ_η` with natural parameter `η` in the interior of
-`ρ.vecIntegrableExpSet T`. In finite dimension, it is open when the family is minimal
+`naturalParameterSpace ρ T`. In finite dimension, it is open when the family is minimal
 (`isOpen_vecExpFamilyMeans`). -/
 noncomputable def vecExpFamilyMeans (ρ : Measure 𝓧) (T : 𝓧 → E) : Set E :=
-  ρ.vecMeanMap T '' interior (ρ.vecIntegrableExpSet T)
+  ρ.vecMeanMap T '' interior (naturalParameterSpace ρ T)
 
-/-- The natural parameter `η(m)` of the member of mean `m` of the exponential family of `ρ` and
-`T`: an inverse of the mean map on the interior of `ρ.vecIntegrableExpSet T`. The member of mean `m`
-is `ρ.vecExpFamily T (ρ.vecNatParam T m)`. The value is meaningful for `m ∈ ρ.vecExpFamilyMeans T`
-only. -/
+/-- The natural parameter `η(m)` of the member of mean `m` of the exponential family of `ρ` and `T`:
+an inverse of the mean map on the interior of `naturalParameterSpace ρ T`. The member of mean `m` is
+`exponentialFamilyMeasure ρ T (ρ.vecNatParam T m)`. The value is meaningful for
+`m ∈ ρ.vecExpFamilyMeans T` only. -/
 noncomputable def vecNatParam (ρ : Measure 𝓧) (T : 𝓧 → E) (m : E) : E :=
-  Function.invFunOn (ρ.vecMeanMap T) (interior (ρ.vecIntegrableExpSet T)) m
+  Function.invFunOn (ρ.vecMeanMap T) (interior (naturalParameterSpace ρ T)) m
 
 lemma vecExpFamilyMeans_def (ρ : Measure 𝓧) (T : 𝓧 → E) :
-    ρ.vecExpFamilyMeans T = ρ.vecMeanMap T '' interior (ρ.vecIntegrableExpSet T) := (rfl)
+    ρ.vecExpFamilyMeans T = ρ.vecMeanMap T '' interior (naturalParameterSpace ρ T) := (rfl)
 
 lemma vecNatParam_def (ρ : Measure 𝓧) (T : 𝓧 → E) (m : E) :
     ρ.vecNatParam T m =
-      Function.invFunOn (ρ.vecMeanMap T) (interior (ρ.vecIntegrableExpSet T)) m := (rfl)
+      Function.invFunOn (ρ.vecMeanMap T) (interior (naturalParameterSpace ρ T)) m := (rfl)
 
 lemma mem_vecExpFamilyMeans_iff :
-    m ∈ ρ.vecExpFamilyMeans T ↔ ∃ η ∈ interior (ρ.vecIntegrableExpSet T), ρ.vecMeanMap T η = m :=
+    m ∈ ρ.vecExpFamilyMeans T ↔ ∃ η ∈ interior (naturalParameterSpace ρ T), ρ.vecMeanMap T η = m :=
   Iff.rfl
 
-lemma vecMeanMap_mem_vecExpFamilyMeans (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) :
+lemma vecMeanMap_mem_vecExpFamilyMeans (hη : η ∈ interior (naturalParameterSpace ρ T)) :
     ρ.vecMeanMap T η ∈ ρ.vecExpFamilyMeans T :=
   mem_image_of_mem _ hη
 
 lemma vecNatParam_mem_interior_vecIntegrableExpSet (hm : m ∈ ρ.vecExpFamilyMeans T) :
-    ρ.vecNatParam T m ∈ interior (ρ.vecIntegrableExpSet T) :=
+    ρ.vecNatParam T m ∈ interior (naturalParameterSpace ρ T) :=
   Function.invFunOn_mem hm
 
 /-- The mean map sends the natural parameter of a mean `m` to `m`: the statistic `T` has mean `m`
@@ -364,22 +267,23 @@ variable [FiniteDimensional ℝ E]
 
 /-- The natural parameter of the mean of `ρ_η` is `η`, in a minimal family. -/
 @[simp]
-lemma vecNatParam_vecMeanMap (hT : ρ.IsMinimalVecExpFamily T)
-    (hη : η ∈ interior (ρ.vecIntegrableExpSet T)) :
+lemma vecNatParam_vecMeanMap (hT : IsMinimalExponentialFamily ρ T)
+    (hη : η ∈ interior (naturalParameterSpace ρ T)) :
     ρ.vecNatParam T (ρ.vecMeanMap T η) = η :=
   (injOn_vecMeanMap hT).leftInvOn_invFunOn hη
 
 /-- **Mean parametrization**: in a minimal family, the natural parameter `m ↦ η(m)` is a bijection
-from the set of the means to the interior of `ρ.vecIntegrableExpSet T`. The members `ρ_η` with `η`
+from the set of the means to the interior of `naturalParameterSpace ρ T`. The members `ρ_η` with `η`
 in that interior are thus the members `ρ_η(m)` of the means `m`. -/
-theorem bijOn_vecNatParam (hT : ρ.IsMinimalVecExpFamily T) :
-    BijOn (ρ.vecNatParam T) (ρ.vecExpFamilyMeans T) (interior (ρ.vecIntegrableExpSet T)) :=
+theorem bijOn_vecNatParam (hT : IsMinimalExponentialFamily ρ T) :
+    BijOn (ρ.vecNatParam T) (ρ.vecExpFamilyMeans T) (interior (naturalParameterSpace ρ T)) :=
   (injOn_vecMeanMap hT).bijOn_image.symm
     ⟨fun _ ↦ vecMeanMap_vecNatParam, fun _ ↦ vecNatParam_vecMeanMap hT⟩
 
-/-- The mean map of a minimal family is an open map on the interior of `ρ.vecIntegrableExpSet T`. -/
-private lemma isOpenMap_domRestrict_vecMeanMap (hT : ρ.IsMinimalVecExpFamily T) :
-    IsOpenMap ((interior (ρ.vecIntegrableExpSet T)).domRestrict (ρ.vecMeanMap T)) := by
+/-- The mean map of a minimal family is an open map on the interior of `naturalParameterSpace ρ T`.
+-/
+private lemma isOpenMap_domRestrict_vecMeanMap (hT : IsMinimalExponentialFamily ρ T) :
+    IsOpenMap ((interior (naturalParameterSpace ρ T)).domRestrict (ρ.vecMeanMap T)) := by
   refine isOpenMap_iff_nhds_le.2 fun ⟨η, hη⟩ ↦ ?_
   obtain ⟨A, hA⟩ := isInvertible_fderiv_vecMeanMap hT hη
   have h : HasStrictFDerivAt (ρ.vecMeanMap T) (A : E →L[ℝ] E) η :=
@@ -389,32 +293,33 @@ private lemma isOpenMap_domRestrict_vecMeanMap (hT : ρ.IsMinimalVecExpFamily T)
   exact le_rfl
 
 /-- The mean map of a minimal family, as an open partial homeomorphism from the interior of
-`ρ.vecIntegrableExpSet T` to the set of the means. Its inverse is `ρ.vecNatParam T`. -/
-private noncomputable def vecMeanOpenPartialHomeomorph (hT : ρ.IsMinimalVecExpFamily T) :
+`naturalParameterSpace ρ T` to the set of the means. Its inverse is `ρ.vecNatParam T`. -/
+private noncomputable def vecMeanOpenPartialHomeomorph (hT : IsMinimalExponentialFamily ρ T) :
     OpenPartialHomeomorph E E :=
   .ofContinuousOpenRestrict
-    ((injOn_vecMeanMap hT).toPartialEquiv (ρ.vecMeanMap T) (interior (ρ.vecIntegrableExpSet T)))
+    ((injOn_vecMeanMap hT).toPartialEquiv (ρ.vecMeanMap T) (interior (naturalParameterSpace ρ T)))
     (fun _ hη ↦ (analyticAt_vecMeanMap hη).continuousAt.continuousWithinAt)
     (isOpenMap_domRestrict_vecMeanMap hT) isOpen_interior
 
-private lemma vecMeanOpenPartialHomeomorph_target (hT : ρ.IsMinimalVecExpFamily T) :
+private lemma vecMeanOpenPartialHomeomorph_target (hT : IsMinimalExponentialFamily ρ T) :
     (vecMeanOpenPartialHomeomorph hT).target = ρ.vecExpFamilyMeans T := rfl
 
-private lemma coe_vecMeanOpenPartialHomeomorph (hT : ρ.IsMinimalVecExpFamily T) :
+private lemma coe_vecMeanOpenPartialHomeomorph (hT : IsMinimalExponentialFamily ρ T) :
     ⇑(vecMeanOpenPartialHomeomorph hT) = ρ.vecMeanMap T := rfl
 
-private lemma coe_vecMeanOpenPartialHomeomorph_symm (hT : ρ.IsMinimalVecExpFamily T) :
+private lemma coe_vecMeanOpenPartialHomeomorph_symm (hT : IsMinimalExponentialFamily ρ T) :
     ⇑(vecMeanOpenPartialHomeomorph hT).symm = ρ.vecNatParam T := rfl
 
 /-- **The means of a minimal family form an open set.** -/
-theorem isOpen_vecExpFamilyMeans (hT : ρ.IsMinimalVecExpFamily T) :
+theorem isOpen_vecExpFamilyMeans (hT : IsMinimalExponentialFamily ρ T) :
     IsOpen (ρ.vecExpFamilyMeans T) := by
   rw [← vecMeanOpenPartialHomeomorph_target hT]
   exact (vecMeanOpenPartialHomeomorph hT).open_target
 
 /-- **The natural parameter is an analytic function of the mean** in a minimal family. In
 particular it is smooth on the open set of the means. -/
-theorem analyticAt_vecNatParam (hT : ρ.IsMinimalVecExpFamily T) (hm : m ∈ ρ.vecExpFamilyMeans T) :
+theorem analyticAt_vecNatParam (hT : IsMinimalExponentialFamily ρ T)
+    (hm : m ∈ ρ.vecExpFamilyMeans T) :
     AnalyticAt ℝ (ρ.vecNatParam T) m := by
   have hη := vecNatParam_mem_interior_vecIntegrableExpSet hm
   obtain ⟨A, hA⟩ := isInvertible_fderiv_vecMeanMap hT hη
@@ -426,7 +331,7 @@ theorem analyticAt_vecNatParam (hT : ρ.IsMinimalVecExpFamily T) (hm : m ∈ ρ.
 
 /-- The derivative of the natural parameter in the mean is the inverse of the derivative of the mean
 map, that is of the covariance of the statistic (`hasFDerivAt_vecMeanMap`), in a minimal family. -/
-theorem hasFDerivAt_vecNatParam (hT : ρ.IsMinimalVecExpFamily T)
+theorem hasFDerivAt_vecNatParam (hT : IsMinimalExponentialFamily ρ T)
     (hm : m ∈ ρ.vecExpFamilyMeans T) :
     HasFDerivAt (ρ.vecNatParam T) (fderiv ℝ (ρ.vecMeanMap T) (ρ.vecNatParam T m)).inverse m := by
   have hη := vecNatParam_mem_interior_vecIntegrableExpSet hm
@@ -452,13 +357,13 @@ lemma vecMeanMap_eq_deriv_cgf {T : 𝓧 → ℝ} {η : ℝ} (hη : η ∈ interi
 /-- For a real statistic, the set of the means is `ρ.expFamilyMeans T`. -/
 lemma vecExpFamilyMeans_eq_expFamilyMeans (ρ : Measure 𝓧) (T : 𝓧 → ℝ) :
     ρ.vecExpFamilyMeans T = ρ.expFamilyMeans T := by
-  rw [vecExpFamilyMeans_def, expFamilyMeans_def, vecIntegrableExpSet_eq_integrableExpSet]
+  rw [vecExpFamilyMeans_def, expFamilyMeans_def, naturalParameterSpace_eq_integrableExpSet]
   exact image_congr fun _ ↦ vecMeanMap_eq_deriv_cgf
 
 /-- For a real statistic, the natural parameter of a mean is `ρ.natParam T`. -/
 lemma vecNatParam_eq_natParam (ρ : Measure 𝓧) (T : 𝓧 → ℝ) : ρ.vecNatParam T = ρ.natParam T := by
   ext m
-  rw [vecNatParam_def, natParam_def, vecIntegrableExpSet_eq_integrableExpSet,
+  rw [vecNatParam_def, natParam_def, naturalParameterSpace_eq_integrableExpSet,
     EqOn.invFunOn_eq fun _ ↦ vecMeanMap_eq_deriv_cgf]
 
 section Analytic

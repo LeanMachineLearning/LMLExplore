@@ -64,7 +64,7 @@ is the largest norm of a coordinate.
 
 public section
 
-open MeasureTheory Learning Metric Module
+open MeasureTheory Learning Metric Module TauCeti
 
 open scoped ENNReal NNReal
 
@@ -82,7 +82,7 @@ mixture of the likelihoods under `π` is at least the mass of the ball of radius
 times the maximum likelihood times `exp (-L n s ^ 2)`. -/
 lemma exists_forall_ofReal_exp_mul_measure_closedBall_le_lintegral
     [∀ a, OpensMeasurableSpace (E a)] (hK : IsCompact K)
-    (hKρ : ∀ η ∈ K, ∀ a, η a ∈ interior ((ρ a).vecIntegrableExpSet (T a))) :
+    (hKρ : ∀ η ∈ K, ∀ a, η a ∈ interior (naturalParameterSpace (ρ a) (T a))) :
     ∃ L : ℝ≥0, ∃ ε : ℝ, 0 < ε ∧ ∀ (π : Measure ((a : α) → E a)) (x : Σ n : ℕ, Hist Unit α 𝓨 n),
       ∀ η ∈ K, IsExpFamilyMLE ρ T x η → ∀ s ≤ ε,
         ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T η x - L * x.1 * s ^ 2)) *
@@ -90,7 +90,7 @@ lemma exists_forall_ofReal_exp_mul_measure_closedBall_le_lintegral
           ∫⁻ φ, ENNReal.ofReal (Real.exp (expFamilyLogLikelihood ρ T φ x)) ∂π := by
   obtain ⟨ε, hε, hKε⟩ := hK.exists_cthickening_subset_open
     (isOpen_set_pi Set.finite_univ fun a _ ↦ isOpen_interior
-      (s := (ρ a).vecIntegrableExpSet (T a))) fun η hη a _ ↦ hKρ η hη a
+      (s := naturalParameterSpace (ρ a) (T a))) fun η hη a _ ↦ hKρ η hη a
   obtain ⟨L, hL⟩ := exists_forall_expFamilyLogLikelihood_sub_le (hK.cthickening (r := ε))
     fun η hη a ↦ hKε hη a (Set.mem_univ a)
   refine ⟨L, ε, hε, fun π x η hη h_max s hs ↦ ?_⟩
@@ -113,7 +113,7 @@ rounds with a maximum likelihood estimate in `K`, the mixture of the likelihoods
 least the maximum likelihood times `exp (-(d / 2) log n - C)`. -/
 theorem exists_forall_ofReal_exp_le_lintegral_expFamilyLogLikelihood
     [∀ a, OpensMeasurableSpace (E a)] {π : Measure ((a : α) → E a)} (hK : IsCompact K)
-    (hKρ : ∀ η ∈ K, ∀ a, η a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+    (hKρ : ∀ η ∈ K, ∀ a, η a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     {c R : ℝ} {d : ℕ} (hc : 0 < c) (hR : 0 < R)
     (hπ : ∀ η ∈ K, ∀ r ∈ Set.Icc 0 R, ENNReal.ofReal (c * r ^ d) ≤ π (closedBall η r)) :
     ∃ C : ℝ, ∀ x : Σ n : ℕ, Hist Unit α 𝓨 n, ∀ η ∈ K, IsExpFamilyMLE ρ T x η →
@@ -168,14 +168,14 @@ integrable exponential moments, a mass at least a constant times `r ^ d` to the 
 theorem exists_measure_forall_isCompact_ofReal_mul_pow_le [∀ a, BorelSpace (E a)]
     [∀ a, SFinite (ρ a)] (hT : ∀ a, AEMeasurable (T a) (ρ a)) :
     ∃ π : Measure ((a : α) → E a), π Set.univ ≤ 1 ∧
-      (∀ᵐ φ ∂π, ∀ a, φ a ∈ (ρ a).vecIntegrableExpSet (T a)) ∧
+      (∀ᵐ φ ∂π, ∀ a, φ a ∈ naturalParameterSpace (ρ a) (T a)) ∧
       ∀ K : Set ((a : α) → E a), IsCompact K →
-        (∀ η ∈ K, ∀ a, η a ∈ interior ((ρ a).vecIntegrableExpSet (T a))) →
+        (∀ η ∈ K, ∀ a, η a ∈ interior (naturalParameterSpace (ρ a) (T a))) →
         ∃ c : ℝ, 0 < c ∧ ∃ R : ℝ, 0 < R ∧ ∀ η ∈ K, ∀ r ∈ Set.Icc 0 R,
           ENNReal.ofReal (c * r ^ ∑ a, finrank ℝ (E a)) ≤ π (closedBall η r) := by
   obtain ⟨π, hπ, hball⟩ := Measure.exists_isProbabilityMeasure_chargesSmallBallsLike
     (Measure.addHaar : Measure ((a : α) → E a))
-  set U : Set ((a : α) → E a) := {φ | ∀ a, φ a ∈ (ρ a).vecIntegrableExpSet (T a)}
+  set U : Set ((a : α) → E a) := {φ | ∀ a, φ a ∈ naturalParameterSpace (ρ a) (T a)}
   have hU : MeasurableSet U := by
     simp only [U, Set.ofPred_forall]
     exact MeasurableSet.iInter fun a ↦
@@ -183,7 +183,7 @@ theorem exists_measure_forall_isCompact_ofReal_mul_pow_le [∀ a, BorelSpace (E 
   refine ⟨π.restrict U, (Measure.restrict_apply_le _ _).trans prob_le_one, ae_restrict_mem hU,
     fun K hK hKρ ↦ ?_⟩
   have hKU : K ⊆ interior U := by
-    have hU_pi : U = Set.univ.pi fun a ↦ (ρ a).vecIntegrableExpSet (T a) := by ext; simp [U]
+    have hU_pi : U = Set.univ.pi fun a ↦ naturalParameterSpace (ρ a) (T a) := by ext; simp [U]
     rw [hU_pi, interior_pi_set Set.finite_univ]
     exact fun η hη a _ ↦ hKρ η hη a
   have h := hball.exists_ofReal_mul_pow_finrank_le_restrict hK hKU

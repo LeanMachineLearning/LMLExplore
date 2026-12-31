@@ -59,7 +59,7 @@ The maximal inequality is adapted from
 
 public section
 
-open MeasureTheory ProbabilityTheory Finset LMLExplore Module
+open MeasureTheory ProbabilityTheory Finset LMLExplore Module TauCeti
 
 open scoped RealInnerProductSpace
 
@@ -116,20 +116,20 @@ theorem IsAlgEnvSeq.hasBernsteinIncrements_statNoise_bandit {Ω : Type*} {mΩ : 
 /-- **The increments of the noise of a bandit with arms in exponential families have Bernstein tails
 given the past, uniformly on compact sets.** Let the statistics `T a` of finitely many arms be
 measurable, with values in finite-dimensional real inner product spaces `E a`, and let `K a` be
-compact sets of natural parameters in the interiors of `(ρ a).vecIntegrableExpSet (T a)`. There is a
-constant `c > 0` such that, along every run, under a finite measure, of any algorithm against a
+compact sets of natural parameters in the interiors of `naturalParameterSpace (ρ a) (T a)`. There is
+a constant `c > 0` such that, along every run, under a finite measure, of any algorithm against a
 stochastic bandit whose arms have the laws of natural parameters `η a ∈ K a`, the increments of the
 noise of the statistics, centered at their means, have Bernstein tails given the past and the action
 of the current round, with the constants `2 D` and `c`, where `D` is the maximum of `1` and the sum
 of the dimensions of the spaces `E a`. -/
 theorem exists_forall_hasBernsteinIncrements_statNoise_vecExpFamily {ρ : α → Measure 𝓨}
     (hT : ∀ a, Measurable (T a)) {K : (a : α) → Set (E a)} (hK : ∀ a, IsCompact (K a))
-    (hKρ : ∀ a, K a ⊆ interior ((ρ a).vecIntegrableExpSet (T a))) :
+    (hKρ : ∀ a, K a ⊆ interior (naturalParameterSpace (ρ a) (T a))) :
     ∃ c > 0, ∀ {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω) [IsFiniteMeasure P]
       (alg : Algorithm Unit α 𝓨) (ν : Kernel α 𝓨) [IsMarkovKernel ν] (O : ℕ → Ω → Unit)
       (A : ℕ → Ω → α) (Y : ℕ → Ω → 𝓨) (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P)
       (η : (a : α) → E a),
-      (∀ a, η a ∈ K a) → (∀ a, ν a = (ρ a).vecExpFamily (T a) (η a)) →
+      (∀ a, η a ∈ K a) → (∀ a, ν a = exponentialFamilyMeasure (ρ a) (T a) (η a)) →
         HasBernsteinIncrements h.filtrationAction
           (statNoise T (fun a ↦ (ρ a).vecMeanMap (T a) (η a)) A Y)
           ((max 1 (∑ a, finrank ℝ (E a)) : ℕ) * 2) c P := by
