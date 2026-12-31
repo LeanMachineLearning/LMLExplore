@@ -6,15 +6,15 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.Kernel.Dobrushin
-public import LMLExplore.Probability.Kernel.Matrix
 public import Mathlib.LinearAlgebra.Matrix.Irreducible.Defs
+public import TauCeti.Probability.Kernel.Matrix.Transition
 
 /-!
 # Primitive Markov chains on finite spaces
 
 A Markov kernel `κ` on a finite space is *primitive* when its transition matrix
-`κ.toMatrix` is primitive in the sense of Mathlib's `Matrix.IsPrimitive`: some power of it has
-only positive entries. Such a kernel has Dobrushin coefficient `δ(κ ^ m) < 1` for some `m > 0`,
+`κ.transitionMatrix` is primitive in the sense of Mathlib's `Matrix.IsPrimitive`: some power of it
+has only positive entries. Such a kernel has Dobrushin coefficient `δ(κ ^ m) < 1` for some `m > 0`,
 hence is uniformly ergodic.
 
 ## Main statements
@@ -28,7 +28,6 @@ hence is uniformly ergodic.
 public section
 
 open MeasureTheory
-open scoped NNReal
 
 namespace ProbabilityTheory.Kernel
 
@@ -38,15 +37,14 @@ variable {α : Type*} {mα : MeasurableSpace α} {κ : Kernel α α} [IsMarkovKe
 /-- **Primitive chains**: a Markov kernel on a finite space whose transition matrix is primitive
 (some power has only positive entries) has `δ(κ ^ m) < 1` for some `m > 0`. -/
 theorem exists_tvContraction_pow_lt_one_of_isPrimitive
-    (h : (κ.toMatrix.map ((↑) : ℝ≥0 → ℝ)).IsPrimitive) :
+    (h : κ.transitionMatrix.IsPrimitive) :
     ∃ m > 0, tvContraction (κ ^ m) < 1 := by
   obtain ⟨m, hm, hpos⟩ := h.exists_pos_pow
   -- the entries of the `m`-th power of the matrix are the masses of `κ ^ m`
-  have hmat : κ.toMatrix.map ((↑) : ℝ≥0 → ℝ) ^ m = (κ ^ m).toMatrix.map (↑) :=
-    (toMatrix_map_coe_pow κ m).symm
   have hpow (x y : α) : 0 < (κ ^ m) x {y} := by
     have hxy := hpos x y
-    rw [hmat, Matrix.map_apply, NNReal.coe_pos, toMatrix_apply, ENNReal.toNNReal_pos_iff] at hxy
+    rw [← transitionMatrix_pow, transitionMatrix_apply, measureReal_def,
+      ENNReal.toReal_pos_iff] at hxy
     exact hxy.1
   exact ⟨m, hm, tvContraction_lt_one_iff.2 fun x y ↦ ⟨x, hpow x x, hpow y x⟩⟩
 
@@ -54,7 +52,7 @@ theorem exists_tvContraction_pow_lt_one_of_isPrimitive
 transition matrix is primitive is uniformly ergodic. For a geometric rate of convergence, see
 `exists_tvContraction_pow_lt_one_of_isPrimitive` and `tvDist_pow_apply_le_two_mul_pow_div`. -/
 theorem isUniformlyErgodic_of_isPrimitive [Nonempty α]
-    (h : (κ.toMatrix.map ((↑) : ℝ≥0 → ℝ)).IsPrimitive) :
+    (h : κ.transitionMatrix.IsPrimitive) :
     IsUniformlyErgodic κ :=
   let ⟨_, _, hm⟩ := exists_tvContraction_pow_lt_one_of_isPrimitive h
   isUniformlyErgodic_of_tvContraction_pow_lt_one hm
