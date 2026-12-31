@@ -138,8 +138,6 @@ theorem softmax_npgParam_succ (t : ℕ) (s : 𝓢) (a : 𝓐) :
   rw [npgParam_succ]
   exact softmax_add_apply _ _ a
 
-variable [Nonempty 𝓐]
-
 /-- The logarithms of the probabilities of natural policy gradient: `log π_{t+1} (a | s)` is
 `log π_t (a | s) + η / (1 - γ) * A^{π_t} (s, a) - log Z_t s`. -/
 theorem log_softmax_npgParam_succ (t : ℕ) (s : 𝓢) (a : 𝓐) :
@@ -148,9 +146,11 @@ theorem log_softmax_npgParam_succ (t : ℕ) (s : 𝓢) (a : 𝓐) :
         npgLogPartition M γ η t s := by
   have hZ : 0 < ∑ b, softmax (npgParam M γ η t s) b *
       exp (η / (1 - γ) * M.advantage γ (softmaxPolicy (npgParam M γ η t)) (s, b)) :=
-    sum_pos (fun b _ ↦ mul_pos (softmax_pos _ b) (Real.exp_pos _)) univ_nonempty
+    sum_pos (fun b _ ↦ mul_pos (softmax_pos _ b) (Real.exp_pos _)) ⟨a, mem_univ a⟩
   rw [softmax_npgParam_succ, Real.log_div (mul_pos (softmax_pos _ a) (Real.exp_pos _)).ne' hZ.ne',
     Real.log_mul (softmax_pos _ a).ne' (Real.exp_pos _).ne', Real.log_exp, npgLogPartition_def]
+
+variable [Nonempty 𝓐]
 
 /-! ### The update in one state -/
 

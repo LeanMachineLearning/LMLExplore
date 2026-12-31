@@ -62,7 +62,8 @@ the action drops out, since the advantage has mean zero under `π_θ`.
 public section
 
 open MeasureTheory ProbabilityTheory Learning Learning.MDP
-open TauCeti (softmax softmax_pos softmaxJacobian softmaxJacobian_mulVec hasFDerivAt_softmax)
+open TauCeti (softmax softmax_pos softmaxJacobian sum_softmaxJacobian_mulVec_smul
+  hasFDerivAt_softmax)
 open scoped NNReal
 
 namespace LMLExplore.ReinforcementLearning
@@ -102,19 +103,15 @@ theorem hasFDerivAt_integral_value_softmaxPolicy (hγ : γ < 1)
   rw [integral_fintype .of_finite]
   simp only [smul_apply, FunLike.coe_sum, Finset.sum_apply, ContinuousLinearMap.coe_comp,
     Function.comp_apply, ContinuousLinearMap.proj_apply, smul_eq_mul,
-    LinearMap.coe_toContinuousLinearMap', Matrix.toLin'_apply', Matrix.mulVecLin_apply,
-    softmaxJacobian_mulVec, dotProduct]
+    LinearMap.coe_toContinuousLinearMap', Matrix.toLin'_apply', Matrix.mulVecLin_apply]
   congr 1
   refine Finset.sum_congr rfl fun s _ ↦ ?_
-  set T := ∑ b, softmax (θ s) b * u s b
-  calc d.real {s} * ∑ a, M.advantage γ (softmaxPolicy θ) (s, a) * (softmax (θ s) a * (u s a - T))
-      = d.real {s} * (∑ a, softmax (θ s) a * M.advantage γ (softmaxPolicy θ) (s, a) * u s a -
-          (∑ a, softmax (θ s) a * M.advantage γ (softmaxPolicy θ) (s, a)) * T) := by
-        rw [Finset.sum_mul, ← Finset.sum_sub_distrib]
-        exact congrArg _ (Finset.sum_congr rfl fun a _ ↦ by ring)
-    _ = _ := by
-        rw [hA, zero_mul, sub_zero, Finset.mul_sum]
-        exact Finset.sum_congr rfl fun a _ ↦ by ring
+  -- the Jacobian centres the advantage at its mean under `π_θ`, which is zero
+  have h := sum_softmaxJacobian_mulVec_smul (softmax (θ s)) (u s)
+    (fun a ↦ M.advantage γ (softmaxPolicy θ) (s, a))
+  simp only [smul_eq_mul, hA, sub_zero] at h
+  simp_rw [mul_comm (M.advantage γ (softmaxPolicy θ) (s, _)), h, Finset.mul_sum]
+  exact Finset.sum_congr rfl fun a _ ↦ by ring
 
 variable [DecidableEq 𝓢] [DecidableEq 𝓐]
 
