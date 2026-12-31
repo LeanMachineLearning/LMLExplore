@@ -123,6 +123,9 @@ Corollary 3.26]; such an e-process can then be chosen with `(1/n) 𝔼[log (E n)
   rate on every countable class, the time mixture of the numeraires against a prior with an atom
   at each of its probability measures
   (`ProbabilityTheory.ae_tendsto_log_timeMixture_numeraire_sum_dirac_div_bipolarRate`).
+* `ProbabilityTheory.isGreatest_tendsto_log_div_bipolarRate`: the bipolar rate at a probability
+  measure `Q` is the largest almost sure limit of `(1/n) log (E n)`, under the i.i.d. law of `Q`,
+  over the e-processes `E` for the i.i.d. null.
 * `ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_klInf_tfae`: one e-process for the
   i.i.d. null has `(1/n) log (E n) → klInf Q S₁` almost surely at every alternative of `𝒬`, or
   almost surely and in expectation, exactly when `bipolarRate Q S₁ = klInf Q S₁` on `𝒬` and some
@@ -797,6 +800,25 @@ theorem exists_isEProcess_attainsBipolarRate_of_countable
   obtain ⟨j, rfl⟩ : Q ∈ Set.range f := hf ▸ ⟨h𝒬Q, hQ⟩
   exact ae_tendsto_log_timeMixture_numeraire_sum_dirac_div_bipolarRate hS₁ f j
 
+/-- **The bipolar rate is the largest almost sure growth rate of an e-process.** Among the almost
+sure limits `c` of `(1/n) log (E n)` under the i.i.d. law of a probability measure `Q`, for
+e-processes `E` for the i.i.d. null of a set `S₁` of probability measures, in the filtration
+`Filtration.piLT` of the observations, the largest is `bipolarRate Q S₁`. -/
+theorem isGreatest_tendsto_log_div_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+    IsGreatest {c : EReal | ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
+        IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧
+        ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
+          Tendsto (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop (𝓝 c)}
+      (bipolarRate Q S₁) := by
+  refine ⟨?_, ?_⟩
+  · obtain ⟨E, hE, hatt⟩ :=
+      exists_isEProcess_attainsBipolarRate_of_countable hS₁ (Set.countable_singleton Q)
+    exact ⟨E, hE, hatt.ae_tendsto Q (Set.mem_singleton Q)⟩
+  · rintro c ⟨E, hE, hc⟩
+    obtain ⟨ω, hω, hle⟩ := (hc.and (hE.ae_limsup_log_div_le_bipolarRate Q hS₁)).exists
+    exact hω.limsup_eq.ge.trans hle
+
 /-! ### Attaining the smallest relative entropy to the null -/
 
 /-- **One e-process attains the smallest relative entropy to the null** [Ram26, Corollary 3.26].
@@ -840,10 +862,9 @@ theorem exists_isEProcess_ae_tendsto_log_div_klInf_tfae (hS₁ : ∀ P ∈ S₁,
     rintro ⟨E, hE, h⟩
     -- the e-process grows at most at the bipolar rate, so `klInf Q S₁ ≤ bipolarRate Q S₁`
     have hrate (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) :
-        bipolarRate Q S₁ = klInf Q S₁ := by
-      refine le_antisymm (bipolarRate_le_klInf Q hS₁) ?_
-      obtain ⟨ω, hω, hle⟩ := ((h Q hQ).and (hE.ae_limsup_log_div_le_bipolarRate Q hS₁)).exists
-      exact hω.limsup_eq.ge.trans hle
+        bipolarRate Q S₁ = klInf Q S₁ :=
+      le_antisymm (bipolarRate_le_klInf Q hS₁)
+        ((isGreatest_tendsto_log_div_bipolarRate Q hS₁).2 ⟨E, hE, h Q hQ⟩)
     refine ⟨hrate, E, hE, ⟨fun Q _ hQ ↦ ?_⟩⟩
     rw [hrate Q hQ]
     exact h Q hQ
