@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.OnlineLearning.ExponentialWeights
+public import LMLExplore.Analysis.SpecialFunctions.Softmax.Basic
 public import LMLExplore.ReinforcementLearning.PolicyOptimization.DirectPolicy
 
 /-!
@@ -18,7 +18,7 @@ parameter `θ : 𝓢 → 𝓐 → ℝ` defines the stationary **softmax policy**
 Softmax policies are the policies of policy gradient methods with the softmax parametrization and
 of natural policy gradient [AKLM21, §§5.1, 5.3]. The
 multiplicative update `π_θ (a | s) ↦ π_θ (a | s) * exp (u s a)`, normalized, is the softmax policy
-of `θ + u` (`LMLExplore.OnlineLearning.softmax_add_apply`).
+of `θ + u` (`LMLExplore.softmax_add_apply`).
 
 ## Main definitions
 
@@ -41,7 +41,8 @@ of `θ + u` (`LMLExplore.OnlineLearning.softmax_add_apply`).
 
 public section
 
-open MeasureTheory ProbabilityTheory LMLExplore.OnlineLearning
+open MeasureTheory ProbabilityTheory
+open TauCeti (softmax softmax_pos)
 
 namespace LMLExplore.ReinforcementLearning
 
@@ -71,13 +72,14 @@ average `∑ a, softmax (θ s) a • f a`. -/
 lemma integral_softmaxPolicy {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [CompleteSpace E] (θ : 𝓢 → 𝓐 → ℝ) (s : 𝓢) (f : 𝓐 → E) :
     ∫ a, f a ∂(softmaxPolicy θ s) = ∑ a, softmax (θ s) a • f a :=
-  integral_directPolicy (p := fun s ↦ softmax (θ s)) (softmax_nonneg (θ s)) f
+  integral_directPolicy (p := fun s ↦ softmax (θ s)) (fun a ↦ (softmax_pos (θ s) a).le) f
 
 /-- The probability that the softmax policy plays the action `a` at the state `s` is
 `softmax (θ s) a`. -/
 @[simp]
 lemma measureReal_softmaxPolicy_singleton (θ : 𝓢 → 𝓐 → ℝ) (s : 𝓢) (a : 𝓐) :
     (softmaxPolicy θ s).real {a} = softmax (θ s) a :=
-  measureReal_directPolicy_singleton (p := fun s ↦ softmax (θ s)) (softmax_nonneg (θ s)) a
+  measureReal_directPolicy_singleton (p := fun s ↦ softmax (θ s))
+    (fun b ↦ (softmax_pos (θ s) b).le) a
 
 end LMLExplore.ReinforcementLearning

@@ -70,6 +70,7 @@ infinite learning rate) are adapted from the formalization of [DKM19] in the LML
 public section
 
 open Finset Real
+open TauCeti (softmax)
 
 namespace LMLExplore.OnlineLearning
 

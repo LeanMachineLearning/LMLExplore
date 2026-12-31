@@ -50,7 +50,7 @@ written through the partial derivatives, as `√(∑ s, ∑ a, (∂V / ∂θ s a
 The gradient follows from the policy gradient theorem in its advantage form
 (`Learning.MDP.hasFDerivAt_integral_value_advantage`) and the Jacobian
 `diag (π_θ (· | s)) - π_θ (· | s) π_θ (· | s)ᵀ` of the softmax
-(`LMLExplore.OnlineLearning.hasFDerivAt_softmax`): the term of the Jacobian that is constant in
+(`TauCeti.hasFDerivAt_softmax`): the term of the Jacobian that is constant in
 the action drops out, since the advantage has mean zero under `π_θ`.
 
 ## References
@@ -61,7 +61,8 @@ the action drops out, since the advantage has mean zero under `π_θ`.
 
 public section
 
-open MeasureTheory ProbabilityTheory Learning Learning.MDP LMLExplore.OnlineLearning
+open MeasureTheory ProbabilityTheory Learning Learning.MDP
+open TauCeti (softmax softmax_pos softmaxJacobian softmaxJacobian_mulVec hasFDerivAt_softmax)
 open scoped NNReal
 
 namespace LMLExplore.ReinforcementLearning
@@ -83,14 +84,16 @@ theorem hasFDerivAt_integral_value_softmaxPolicy (hγ : γ < 1)
           softmax (θ s) a * M.advantage γ (softmaxPolicy θ) (s, a)) •
           (ContinuousLinearMap.proj a).comp
             (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : 𝓢 ↦ 𝓐 → ℝ) s)) θ := by
+  classical
   set d := (M.occupancy γ (Algorithm.markov fun _ ↦ softmaxPolicy θ) μ).fst
   -- the action probabilities `θ' ↦ π_θ' (a | s)` have the Jacobian of the softmax at `θ s`
   have hπ (s : 𝓢) (a : 𝓐) : HasFDerivAt (fun θ' ↦ (softmaxPolicy θ' s).real {a})
-      ((softmax (θ s) a • (ContinuousLinearMap.proj a -
-        ∑ b, softmax (θ s) b • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : 𝓐 ↦ ℝ) b)).comp
+      (((ContinuousLinearMap.proj a).comp
+        (softmaxJacobian (softmax (θ s))).toLin'.toContinuousLinearMap).comp
         (ContinuousLinearMap.proj s)) θ := by
     simp_rw [measureReal_softmaxPolicy_singleton]
-    exact (hasFDerivAt_softmax (θ s) a).comp θ (hasFDerivAt_apply (𝕜 := ℝ) s θ)
+    exact (hasFDerivAt_pi'.1 (hasFDerivAt_softmax (θ s)) a).comp θ
+      (hasFDerivAt_apply (𝕜 := ℝ) s θ)
   -- the advantage has mean zero under `π_θ`
   have hA (s : 𝓢) : ∑ a, softmax (θ s) a * M.advantage γ (softmaxPolicy θ) (s, a) = 0 := by
     simpa [integral_softmaxPolicy] using integral_advantage (π := softmaxPolicy θ) hγ hR s
@@ -98,7 +101,9 @@ theorem hasFDerivAt_integral_value_softmaxPolicy (hγ : γ < 1)
     (ContinuousLinearMap.ext fun u ↦ ?_)
   rw [integral_fintype .of_finite]
   simp only [smul_apply, FunLike.coe_sum, Finset.sum_apply, ContinuousLinearMap.coe_comp,
-    Function.comp_apply, sub_apply, ContinuousLinearMap.proj_apply, smul_eq_mul]
+    Function.comp_apply, ContinuousLinearMap.proj_apply, smul_eq_mul,
+    LinearMap.coe_toContinuousLinearMap', Matrix.toLin'_apply', Matrix.mulVecLin_apply,
+    softmaxJacobian_mulVec, dotProduct]
   congr 1
   refine Finset.sum_congr rfl fun s _ ↦ ?_
   set T := ∑ b, softmax (θ s) b * u s b
@@ -153,7 +158,7 @@ theorem iInf_softmax_mul_integral_value_sub_integral_value_le (hγ : γ < 1)
     fderiv ℝ (fun θ' ↦ ∫ s, M.value γ (softmaxPolicy θ') s ∂μ) θ (Pi.single s (Pi.single a 1))
   set c := ⨅ s, softmax (θ s) (σ s)
   have h1γ : (0 : ℝ) < (1 - γ : ℝ)⁻¹ := inv_pos.2 (sub_pos.2 (by exact_mod_cast hγ))
-  have hc0 : 0 ≤ c := le_ciInf fun s ↦ softmax_nonneg (θ s) (σ s)
+  have hc0 : 0 ≤ c := le_ciInf fun s ↦ (softmax_pos (θ s) (σ s)).le
   have hc (s : 𝓢) : c ≤ softmax (θ s) (σ s) := ciInf_le (Finite.bddBelow_range _) s
   -- Step 1: the performance difference lemma against `π_θ`, along the occupancy measure of `σ`
   have hPD : ∫ s, M.value γ (Kernel.deterministic σ .of_discrete) s ∂ρ -
@@ -164,7 +169,7 @@ theorem iInf_softmax_mul_integral_value_sub_integral_value_le (hγ : γ < 1)
   have hg (s : 𝓢) : c * ((1 - γ : ℝ)⁻¹ * (d.real {s} * |A s|)) ≤ |g s (σ s)| := by
     simp only [g]
     rw [fderiv_integral_value_softmaxPolicy_single hγ hR θ s (σ s), abs_mul,
-      abs_of_nonneg (mul_nonneg (mul_nonneg h1γ.le measureReal_nonneg) (softmax_nonneg _ _))]
+      abs_of_nonneg (mul_nonneg (mul_nonneg h1γ.le measureReal_nonneg) (softmax_pos _ _).le)]
     have := mul_le_mul_of_nonneg_right (hc s)
       (mul_nonneg h1γ.le (mul_nonneg (measureReal_nonneg (μ := d) (s := {s})) (abs_nonneg (A s))))
     linarith [this]

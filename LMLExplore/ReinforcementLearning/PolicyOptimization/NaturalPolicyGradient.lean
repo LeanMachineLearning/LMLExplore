@@ -9,6 +9,7 @@ public import LMLExplore.InformationTheory.KullbackLeibler.Finite
 public import LMLExplore.MarkovDecisionProcess.Optimality
 public import LMLExplore.MarkovDecisionProcess.PerformanceDifference
 public import LMLExplore.ReinforcementLearning.PolicyOptimization.SoftmaxPolicy.Basic
+import LMLExplore.OnlineLearning.ExponentialWeights
 
 /-!
 # Natural policy gradient
@@ -75,6 +76,7 @@ public section
 
 open MeasureTheory ProbabilityTheory Finset Learning Learning.MDP LMLExplore.OnlineLearning
 open Real (log exp)
+open TauCeti (softmax softmax_pos sum_softmax)
 open scoped NNReal
 
 namespace LMLExplore.ReinforcementLearning
@@ -125,8 +127,6 @@ lemma softmax_npgParam_zero (s : 𝓢) :
     softmax (npgParam M γ η 0 s) = fun _ ↦ (Fintype.card 𝓐 : ℝ)⁻¹ := by
   simp
 
-variable [Nonempty 𝓐]
-
 /-- **The policy form of natural policy gradient** [AKLM21, Lemma 5.1]: the policy `π_{t+1}` is
 the multiplicative-weights update of `π_t` on the advantage `η / (1 - γ) * A^{π_t}`,
 `π_{t+1} (a | s) = π_t (a | s) * exp (η / (1 - γ) * A^{π_t} (s, a)) / Z_t s`. -/
@@ -137,6 +137,8 @@ theorem softmax_npgParam_succ (t : ℕ) (s : 𝓢) (a : 𝓐) :
         exp (η / (1 - γ) * M.advantage γ (softmaxPolicy (npgParam M γ η t)) (s, b)) := by
   rw [npgParam_succ]
   exact softmax_add_apply _ _ a
+
+variable [Nonempty 𝓐]
 
 /-- The logarithms of the probabilities of natural policy gradient: `log π_{t+1} (a | s)` is
 `log π_t (a | s) + η / (1 - γ) * A^{π_t} (s, a) - log Z_t s`. -/
@@ -187,8 +189,9 @@ theorem npgLogPartition_le_mul_integral_advantage (t : ℕ) (s : 𝓢) :
     npgLogPartition M γ η t s ≤ η / (1 - γ) *
       ∫ a, M.advantage γ (softmaxPolicy (npgParam M γ η t)) (s, a)
         ∂(softmaxPolicy (npgParam M γ η (t + 1)) s) := by
-  have h := sum_mul_log_div_nonneg (softmax_nonneg (npgParam M γ η (t + 1) s))
-    (softmax_nonneg (npgParam M γ η t s)) (fun a h ↦ absurd h (softmax_pos _ a).ne') (by simp)
+  have h := sum_mul_log_div_nonneg (fun a ↦ (softmax_pos (npgParam M γ η (t + 1) s) a).le)
+    (fun a ↦ (softmax_pos (npgParam M γ η t s) a).le) (fun a h ↦ absurd h (softmax_pos _ a).ne')
+    (by simp)
   have h_log (a : 𝓐) : log (softmax (npgParam M γ η (t + 1) s) a / softmax (npgParam M γ η t s) a) =
       η / (1 - γ) * M.advantage γ (softmaxPolicy (npgParam M γ η t)) (s, a) -
         npgLogPartition M γ η t s := by
