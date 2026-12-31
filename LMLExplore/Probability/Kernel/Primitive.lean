@@ -8,6 +8,7 @@ module
 public import LMLExplore.Probability.Kernel.Dobrushin
 public import Mathlib.LinearAlgebra.Matrix.Irreducible.Defs
 public import TauCeti.Probability.Kernel.Matrix.Transition
+import TauCeti.Probability.MarkovChain.Primitive
 
 /-!
 # Primitive Markov chains on finite spaces
@@ -27,8 +28,6 @@ hence is uniformly ergodic.
 
 public section
 
-open MeasureTheory
-
 namespace ProbabilityTheory.Kernel
 
 variable {α : Type*} {mα : MeasurableSpace α} {κ : Kernel α α} [IsMarkovKernel κ]
@@ -39,13 +38,7 @@ variable {α : Type*} {mα : MeasurableSpace α} {κ : Kernel α α} [IsMarkovKe
 theorem exists_tvContraction_pow_lt_one_of_isPrimitive
     (h : κ.transitionMatrix.IsPrimitive) :
     ∃ m > 0, tvContraction (κ ^ m) < 1 := by
-  obtain ⟨m, hm, hpos⟩ := h.exists_pos_pow
-  -- the entries of the `m`-th power of the matrix are the masses of `κ ^ m`
-  have hpow (x y : α) : 0 < (κ ^ m) x {y} := by
-    have hxy := hpos x y
-    rw [← transitionMatrix_pow, transitionMatrix_apply, measureReal_def,
-      ENNReal.toReal_pos_iff] at hxy
-    exact hxy.1
+  obtain ⟨m, hm, hpow⟩ := isPrimitive_transitionMatrix_iff_exists_pos_pow.1 h
   exact ⟨m, hm, tvContraction_lt_one_iff.2 fun x y ↦ ⟨x, hpow x x, hpow y x⟩⟩
 
 /-- **Primitive chains are uniformly ergodic**: a Markov kernel on a nonempty finite space whose

@@ -9,6 +9,7 @@ public import TauCeti.Probability.Kernel.ClosedClass.Basic
 public import TauCeti.Probability.Kernel.Matrix.Transition
 
 import LMLExplore.Analysis.Matrix.LimitingMatrix
+import TauCeti.LinearAlgebra.Matrix.MulVec.Basic
 
 /-!
 # Harmonic functions of a Markov kernel on a finite space
@@ -78,18 +79,6 @@ theorem add_one_sub_transitionMatrix_mulVec_eq_iff [DecidableEq α] [IsFiniteKer
   simp only [sub_mulVec, one_mulVec, ← add_sub_assoc, sub_eq_iff_eq_add, funext_iff, Pi.add_apply,
     transitionMatrix_mulVec]
 
-variable {κ}
-
-/-- A function harmonic for `κ` is harmonic for every power of `κ`. -/
-theorem transitionMatrix_pow_mulVec_eq [IsFiniteKernel κ] {g : α → ℝ}
-    (hg : κ.transitionMatrix *ᵥ g = g) (n : ℕ) :
-    (κ ^ n).transitionMatrix *ᵥ g = g := by
-  classical
-  rw [transitionMatrix_pow]
-  induction n with
-  | zero => simp
-  | succ n ih => rw [pow_succ, ← Matrix.mulVec_mulVec, hg, ih]
-
 end Fintype
 
 /-! ### Harmonic functions -/
@@ -120,14 +109,16 @@ reachable from `z`. -/
 theorem eq_of_reaches_of_isMaxOn (hg : ∀ x, ∫ y, g y ∂κ x = g x) {s : Set α}
     (hs : κ.IsClosedSet s) {z w : α} (hz : z ∈ s) (hmax : IsMaxOn g s z) (hzw : κ.Reaches z w) :
     g w = g z := by
+  classical
   have := Fintype.ofFinite α
-  replace hg : κ.transitionMatrix *ᵥ g = g :=
-    (transitionMatrix_mulVec κ g).trans (funext hg)
+  -- `g` is an eigenvector of the transition matrix for the eigenvalue `1`
+  have heig : κ.transitionMatrix *ᵥ g = (1 : ℝ) • g := by
+    rw [transitionMatrix_mulVec, one_smul, funext hg]
   obtain ⟨n, hn⟩ := (reaches_def z w).1 hzw
   -- `g z` is the `κ ^ n z`-average of `g`, whose terms are at most `g z`
   have havg : ∑ t, ((κ ^ n) z).real {t} * (g z - g t) = 0 := by
-    have h := congrFun (transitionMatrix_pow_mulVec_eq hg n) z
-    rw [transitionMatrix_mulVec_apply] at h
+    have h := congrFun (Matrix.pow_mulVec_eq_pow_smul heig n) z
+    rw [← transitionMatrix_pow, transitionMatrix_mulVec_apply, one_pow, one_smul] at h
     simp only [mul_sub, sum_sub_distrib, ← sum_mul]
     rw [sum_measureReal_singleton, coe_univ, probReal_univ, one_mul, h, sub_self]
   have hterm (t : α) : 0 ≤ ((κ ^ n) z).real {t} * (g z - g t) := by
