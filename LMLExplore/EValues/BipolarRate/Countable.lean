@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Saturation
 public import LMLExplore.EValues.Null.PointwiseClosure
-import LMLExplore.EValues.BipolarRate.GeneralizedNullLaws
+import LMLExplore.EValues.BipolarRate.Design.Saturation.PointwiseClosure
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 
 /-!
@@ -32,11 +32,10 @@ is the bipolar rate `log 2` and `klDiv Q` is `log 2 - 1 / 2` [EVR26, Note 43, Se
   effective null of the `n`-sample null, by Fatou's lemma for sums, so `R` is in the i.i.d.
   saturation of `S₁` (`ProbabilityTheory.pointwiseClosure_subset_iidSaturation`) and
   `d ≤ klIntegral Q₁ R` (`ProbabilityTheory.bipolarRate_le_klIntegral_of_mem_iidSaturation`).
-* **Lower bound and attainment.** Some generalized null law `ν` has `klIntegral Q₁ R ≤ d` for the
-  countably additive part `R` of `ν 0`, read on `𝓧`
-  (`exists_mem_generalizedNullLaws_klIntegral_countablyAdditivePart_le_bipolarRate`), and `R` is in
-  the pointwise closure of `S₁`
-  (`ProbabilityTheory.map_countablyAdditivePart_mem_pointwiseClosure`).
+* **Lower bound and attainment.** The growth of the designs is attained in the pointwise closure of
+  a set of instances
+  (`ProbabilityTheory.exists_mem_instancePointwiseClosure_sum_mul_klIntegral_eq_designGrowth`), and
+  with one source this growth is at most `d`.
 
 ## Main statements
 
@@ -53,9 +52,9 @@ is the bipolar rate `log 2` and `klDiv Q` is `log 2 - 1 / 2` [EVR26, Note 43, Se
 `∑ x, Q₁ {x} log (Q₁ {x} / R {x})`, read as `+∞` when `R {x} = 0 < Q₁ {x}` for some `x`; the
 statements here use `klIntegral Q₁ R` instead, and the series form is neither proved nor used.
 The note takes a convergent subsequence of minimizers for the lower bound; here the lower bound and
-the attainment are the case of the generalized null laws [DS26, Theorem 4.16] in which their
-countably additive parts are i.i.d. laws, and the compactness of the generalized null laws gives
-the minimizer. The statements are adapted from `EValuesResearch/Results/CountableAlphabetRate.lean`
+the attainment are the case of one source of the growth of the designs, whose minimizer is above
+the member of the design saturation that attains the growth on every measurable space. The
+statements are adapted from `EValuesResearch/Results/CountableAlphabetRate.lean`
 (commit `83205cb`) in the paper project `RemyDegenne/evalues_research`, rewritten on the API of
 LMLExplore, with the upper bound through the i.i.d. saturation. The statement of the last section is
 the general form of a step of the proof of the example of the weakly closed null on `ℕ` in
@@ -91,15 +90,17 @@ theorem exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral (Q₁ : Measure �
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hne : S₁.Nonempty) :
     ∃ R ∈ pointwiseClosure S₁, bipolarRate Q₁ S₁ = klIntegral Q₁ R := by
   have hS₁' : ∀ P ∈ S₁, P univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
-  -- the countably additive part of the first block of a generalized null law at the bipolar rate
-  -- is in the pointwise closure, and the bipolar rate is at most the divergence to every member of
-  -- the pointwise closure
-  obtain ⟨ν, hν, hle⟩ :=
-    exists_mem_generalizedNullLaws_klIntegral_countablyAdditivePart_le_bipolarRate Q₁ hS₁ hne
-  have hR := map_countablyAdditivePart_mem_pointwiseClosure
-    (fun P hP ↦ have := hS₁ P hP; inferInstance) hν
-  exact ⟨_, hR, le_antisymm (bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁'
-    (pointwiseClosure_subset_iidSaturation hS₁' hR)) hle⟩
+  -- one source, with observations of law `Q₁`, against the instances of one source with law in `S₁`
+  have hΛ : ∀ ν ∈ (fun P (_ : Unit) ↦ P) '' S₁, ∀ a, IsProbabilityMeasure (ν a) :=
+    forall_mem_image.2 fun P hP _ ↦ hS₁ P hP
+  obtain ⟨ν, hν, h⟩ := exists_mem_instancePointwiseClosure_sum_mul_klIntegral_eq_designGrowth
+    (fun _ : Unit ↦ Q₁) hΛ (hne.image _) 1
+  have hR : ν () ∈ pointwiseClosure S₁ := by
+    simpa [image_image] using apply_mem_pointwiseClosure_of_mem_instancePointwiseClosure hν ()
+  refine ⟨ν (), hR, le_antisymm (bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁'
+    (pointwiseClosure_subset_iidSaturation hS₁' hR)) ?_⟩
+  simpa [image_image] using h.trans_le (designGrowth_le_mul_bipolarRate_of_forall_ne (a := ())
+    (forall_mem_image.2 hS₁') (hne.image _) (by simp) 1)
 
 /-- **The bipolar rate on a countable alphabet** [DS26, Theorem 4.14]. On a countable space
 with measurable singletons, the bipolar rate of a probability measure `Q₁` against the i.i.d. null

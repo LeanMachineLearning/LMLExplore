@@ -58,7 +58,8 @@ measures, `m` independent tables of `r` have the law of the table of `m • r`.
   which gives `c ^ (∑ a, n a)`.
 * `ProbabilityTheory.measurePreserving_designLaw_perm`: the invariance under the permutations of the
   observations of each source.
-* `ProbabilityTheory.measurePreserving_designLaw_single`: the law of a table of one observation;
+* `ProbabilityTheory.measurePreserving_designLaw_single`: the law of a table of one observation,
+  and `ProbabilityTheory.designLaw_single_preimage_eval`: its mass of the tables with entry in `B`;
   `ProbabilityTheory.measurePreserving_designLaw_unique`: the law of a table for one source.
 * `ProbabilityTheory.measurePreserving_designCompEquiv`: the table of a design that observes only
   sources in the range of an injective map `f` has the law of a table for the sources `b` with the
@@ -291,6 +292,13 @@ lemma measurePreserving_designLaw_single [DecidableEq α] (μ : α → Measure �
   rw [designLaw_def]
   -- `MeasurableEquiv.piUnique` is the evaluation at `default`, which is `p` by definition
   exact h1
+
+/-- The only entry of the table of one observation of the source `a` is in a measurable set `B` with
+mass `μ a B`, for any measures of the sources. -/
+lemma designLaw_single_preimage_eval [DecidableEq α] (μ : α → Measure 𝓧) {a : α}
+    (p : Σ b, Fin ((Pi.single a 1 : α → ℕ) b)) {B : Set 𝓧} (hB : MeasurableSet B) :
+    designLaw μ (Pi.single a 1) ((fun y ↦ y p) ⁻¹' B) = μ a B :=
+  (measurePreserving_designLaw_single μ p).measure_preimage hB.nullMeasurableSet
 
 /-- **One source.** The table of a design for one source is a sample of `n default` independent
 observations of the source, for any measure of the source. -/

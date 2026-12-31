@@ -45,12 +45,16 @@ and no limit in general, but their parts charged by the `θ i` have limits, and 
   finite, some family `S` with `∑ a, x a * klIntegral (μ a) (S a) ≤ designGrowth μ Λ x` is such that
   the laws of all the tables under `S` are below the limits of their laws under the members of `Λ`,
   along one ultrafilter.
+* `ProbabilityTheory.le_ultrafilterContent_of_designLaw_le`: then each `S a` is below the limit of
+  the laws of the source `a` under the members of `Λ`.
 * `ProbabilityTheory.exists_mem_designSaturation_sum_mul_klIntegral_eq_designGrowth`: the growth is
   attained in the design saturation.
 * `ProbabilityTheory.designGrowth_eq_iInf_designSaturation`: the growth is the infimum over the
   design saturation.
 * `ProbabilityTheory.designRate_eq_iSup_iInf_designSaturation`: with at least one source, the rate
   of the designs is the supremum of these infima over the probability vectors.
+* `ProbabilityTheory.designRate_eq_iSup_designGrowth`: with at least one source, the rate of the
+  designs is the supremum of the growths of the designs proportional to the probability vectors.
 
 ## Implementation notes
 
@@ -99,11 +103,8 @@ private lemma tendsto_measure_of_forall_tendsto_designLaw {l : Filter ι}
       Tendsto (fun i ↦ designLaw (θ i) n B) l (𝓝 (designLaw μ n B))) {a : α} (ha : a ∈ s)
     {B : Set 𝓧} (hB : MeasurableSet B) : Tendsto (fun i ↦ θ i a B) l (𝓝 (μ a B)) := by
   classical
-  have h (ρ : α → Measure 𝓧) :=
-    measurePreserving_designLaw_single ρ (a := a) ⟨a, 0, by simp⟩
-  have h1 := hθ (Pi.single a 1) (fun b hb ↦ by grind) _ ((h μ).measurable hB)
-  rw [(h μ).measure_preimage hB.nullMeasurableSet] at h1
-  exact h1.congr fun i ↦ (h (θ i)).measure_preimage hB.nullMeasurableSet
+  simpa only [designLaw_single_preimage_eval _ _ hB] using
+    hθ (Pi.single a 1) (fun b hb ↦ by grind) _ (measurable_pi_apply ⟨a, 0, by simp⟩ hB)
 
 omit [∀ i a, IsProbabilityMeasure (θ i a)] in
 /-- If the laws of the tables under the `θ i` converge along an ultrafilter, for the designs that
@@ -288,6 +289,16 @@ theorem exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le (μ : α → M
     refine sum_mul_klIntegral_le_of_tendsto ?_ hkl fun a ha ↦ hSkl a ha
     simpa using tendsto_const_nhds.add ((ENNReal.tendsto_coe.2 hε).mono_left h𝓤)
 
+/-- If the law of the table of every design under `S` is below the limit of its laws under the `ν i`
+along an ultrafilter, then every `S a` is below the limit of the `ν i a` on the measurable sets. -/
+theorem le_ultrafilterContent_of_designLaw_le {ι : Type*} {𝓤 : Ultrafilter ι}
+    {ν : ι → α → Measure 𝓧} {S : α → Measure 𝓧} (h : ∀ n B, MeasurableSet B →
+      designLaw S n B ≤ ultrafilterContent 𝓤 (fun i ↦ designLaw (ν i) n) B) (a : α) {B : Set 𝓧}
+    (hB : MeasurableSet B) : S a B ≤ ultrafilterContent 𝓤 (fun i ↦ ν i a) B := by
+  classical
+  simpa only [ultrafilterContent_apply, designLaw_single_preimage_eval _ _ hB] using
+    h (Pi.single a 1) _ (measurable_pi_apply ⟨a, 0, by simp⟩ hB)
+
 /-- **The growth of the designs is attained in the design saturation** [EVR26, Note 58, Theorem 2].
 For an instance `μ` of probability measures, a nonempty set `Λ` of instances of probability measures
 and `x : α → ℝ≥0`, some member `S` of the design saturation of `Λ` satisfies
@@ -338,9 +349,24 @@ theorem designRate_eq_iSup_iInf_designSaturation [Nonempty α] (μ : α → Meas
     fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) (iSup₂_le fun w hw ↦ ?_)
   rcases Λ.eq_empty_or_nonempty with rfl | hne
   · simp [designRate_empty]
-  obtain ⟨hw0, hw1⟩ := LMLExplore.mem_simplex_iff.1 hw
-  lift w to α → ℝ≥0 using hw0
-  exact (designGrowth_eq_iInf_designSaturation μ hΛ hne w).ge.trans
-    (designGrowth_le_designRate_of_sum_eq_one (NNReal.eq (by push_cast; exact hw1)))
+  have h := designGrowth_toNNReal_le_designRate (μ := μ) (Λ := Λ) hw
+  simpa only [designGrowth_eq_iInf_designSaturation μ hΛ hne,
+    Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw).1 _)] using h
+
+/-- **The rate of the designs is the supremum of the growths over the probability vectors.** For an
+instance `μ` of probability measures and a set `Λ` of instances of probability measures, the rate of
+the designs is the supremum of the growths of the designs proportional to the probability vectors
+`w`. There is at least one source: with none, the supremum over the empty simplex is `⊥`, while the
+rate of the designs is `0`. -/
+theorem designRate_eq_iSup_designGrowth [Nonempty α] (μ : α → Measure 𝓧)
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
+    designRate μ Λ = ⨆ w ∈ LMLExplore.simplex α, designGrowth μ Λ (fun a ↦ (w a).toNNReal) := by
+  refine le_antisymm ?_ (iSup₂_le fun w hw ↦ designGrowth_toNNReal_le_designRate hw)
+  rcases Λ.eq_empty_or_nonempty with rfl | hne
+  · obtain ⟨w, hw⟩ := LMLExplore.simplex_nonempty α
+    exact le_iSup₂_of_le w hw (by simp)
+  refine (designRate_eq_iSup_iInf_designSaturation μ hΛ).trans_le (iSup₂_mono fun w hw ↦ ?_)
+  simp_rw [designGrowth_eq_iInf_designSaturation μ hΛ hne,
+    Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw).1 _), le_refl]
 
 end ProbabilityTheory

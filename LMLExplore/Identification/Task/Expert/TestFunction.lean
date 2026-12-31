@@ -330,9 +330,7 @@ theorem exists_isExpert_determinesDesignRate_of_testEnvelope_eq [Nonempty α] [C
     task.exists_ratTestFun_lt_iInf_weightedKLInf hθ ht0 ht
   set x : α → ℝ≥0 := fun a ↦ (w a).toNNReal
   -- Step 5: the expert of the design `n_m` proportional to `w` and the level `m ℓ`, for `m` large
-  have hx : ∑ a, x a = 1 := by
-    rw [← Real.toNNReal_sum_of_nonneg fun a _ ↦ (LMLExplore.mem_simplex_iff.1 hw).1 a,
-      (LMLExplore.mem_simplex_iff.1 hw).2, Real.toNNReal_one]
+  have hx : ∑ a, x a = 1 := LMLExplore.sum_toNNReal_eq_one_of_mem_simplex hw
   have hP : Tendsto (fun m ↦ (designLaw μ (proportionalDesign x 0 m)).real
       (testBoxEvent (ratTestFun D) (ratCentre r) δ (proportionalDesign x 0 m))) atTop (𝓝 1) :=
     (ENNReal.tendsto_toReal ENNReal.one_ne_top).comp

@@ -70,9 +70,8 @@ private lemma exists_mem_iidSaturation_klIntegral_le_of_isProbabilityMeasure (Q�
   obtain ⟨S, hS, hSx⟩ := exists_mem_designSaturation_sum_mul_klIntegral_eq_designGrowth
     (fun _ : Unit ↦ Q₁) hΛ (hne.image _) 1
   refine ⟨S (), by simpa [mem_designSaturation_iff_of_unique, image_image] using hS, ?_⟩
-  have h := hSx.trans_le (designGrowth_le_designRate_of_sum_eq_one (by simp))
-  rw [designRate_unique _ fun ν hν a ↦ (hΛ ν hν a).measure_univ.le] at h
-  simpa [image_image] using h
+  simpa [image_image] using hSx.trans_le (designGrowth_le_mul_bipolarRate_of_forall_ne (a := ())
+    (fun ν hν ↦ (hΛ ν hν ()).measure_univ.le) (hne.image _) (by simp) 1)
 
 /-- **The bipolar rate is attained in the i.i.d. saturation** [EVR26, Note 58, Theorem 1]. For a
 probability measure `Q₁` on an arbitrary measurable space and a null `S₁` of measures of mass at

@@ -180,11 +180,11 @@ theorem image_pointwiseClosure :
       closure ((fun (κ : Kernel α β) a b ↦ κ a {b}) '' K) := by
   refine Subset.antisymm (image_subset_iff.2 fun κ hκ ↦ mem_pointwiseClosure_iff.1 hκ)
     fun r hr ↦ ?_
-  have h : (fun a b ↦ ofFunOfCountable
-      (fun a ↦ Measure.sum fun b ↦ r a b • Measure.dirac b) a {b}) = r := by
-    ext a b
-    rw [ofFunOfCountable_apply, Measure.sum_smul_dirac_singleton]
-  exact ⟨_, mem_pointwiseClosure_iff.2 (by rwa [h]), h⟩
+  rw [← image_image (fun (ν : α → Measure β) a b ↦ ν a {b}) DFunLike.coe K,
+    ← image_instancePointwiseClosure] at hr
+  obtain ⟨ν, hν, rfl⟩ := hr
+  have h : ⇑(ofFunOfCountable ν) = ν := funext (ofFunOfCountable_apply ν)
+  exact ⟨ofFunOfCountable ν, mem_pointwiseClosure_iff_coe_mem.2 (by rwa [h]), by simp only [h]⟩
 
 /-- **Compactness of the pointwise closure**: for a countable source and spaces with measurable
 singletons, the matrices of the members of the pointwise closure form a compact set, for the product
