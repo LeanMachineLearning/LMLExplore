@@ -9,7 +9,7 @@ public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 import LMLExplore.Algebra.BigOperators.Intervals
 import LMLExplore.Data.Fintype.BigOperators
-import LMLExplore.Data.Int.Interval
+import TauCeti.Data.Int.Interval
 import LMLExplore.Data.Nat.Mod
 import LMLExplore.MeasureTheory.Measure.Weighted
 import LMLExplore.Probability.Martingale.Finite
@@ -517,13 +517,14 @@ private lemma card_shift_noWin_le (H : Fin (n + 1) → Fin (n + 1)) {j : ℕ} (h
     rcases lt_or_gt_of_ne hne with h' | h'
     · exact (hlt u' u hu h').ne h.symm
     · exact (hlt u u' hu' h').ne h
-  have hcard := Int.card_le_toNat_of_forall_lt_add (S := G.image φ) (d := (n : ℤ) + 1 - j)
+  have hcard := (G.image φ).cast_card_le_of_forall_sub_le (d := (n : ℤ) - j) (by omega)
     fun x hx y hy hxy ↦ by
       obtain ⟨u, hu, rfl⟩ := Finset.mem_image.1 hx
       obtain ⟨u', hu', rfl⟩ := Finset.mem_image.1 hy
       simp only [G, Finset.mem_filter, Finset.mem_univ, true_and] at hu hu'
       rcases le_or_gt u' u with h | h
-      · exact hle u u' hu h
+      · rw [Int.cast_id, Int.cast_id]
+        linarith [hle u u' hu h]
       · exact absurd hxy (not_le.2 (hlt u' u hu h))
   rw [Finset.card_image_of_injOn hinj] at hcard
   omega

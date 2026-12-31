@@ -8,6 +8,7 @@ module
 public import LMLExplore.Bandits.Regret
 public import LMLExplore.NumberTheory.Harmonic.Basic
 public import Mathlib.NumberTheory.Harmonic.Bounds
+import TauCeti.NumberTheory.Harmonic.Basic
 
 /-!
 # The complexities `H₁` and `H₂` of best arm identification
@@ -87,7 +88,7 @@ lemma one_half_le_logBar {K : ℕ} (hK : K ≠ 0) : 1 / 2 ≤ logBar K := by
 lemma logBar_mono : Monotone logBar := fun m n hmn ↦ by
   rw [logBar, logBar]
   gcongr
-  exact_mod_cast harmonic_mono hmn
+  exact_mod_cast TauCeti.harmonic_monotone hmn
 
 /-- `log‾ K ≤ log (2 K)`, from `H_K ≤ 1 + log K` and `1 / 2 ≤ log 2`. -/
 lemma logBar_le_log_two_mul {K : ℕ} (hK : K ≠ 0) : logBar K ≤ Real.log (2 * K) := by

@@ -8,7 +8,7 @@ module
 public import LMLExplore.Bandits.IndexAlgorithm
 public import LMLExplore.Identification.Tracking
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
-import LMLExplore.Data.Nat.Cast.Order.Ring
+import TauCeti.Algebra.Order.Ring.Basic
 
 /-!
 # The cumulative tracking sampling rule
@@ -227,7 +227,8 @@ lemma mul_trackingSlack (K n : ℕ) (c u v z : ℝ) :
 @[gcongr]
 lemma trackingSlack_mono (K n : ℕ) {u u' v v' z z' : ℝ} (hu : u ≤ u') (hv : v ≤ v')
     (hz : z ≤ z') : trackingSlack K n u v z ≤ trackingSlack K n u' v' z' := by
-  have hK : (0 : ℝ) ≤ K * (K - 1) := K.cast_mul_cast_sub_one_nonneg
+  have hK : (0 : ℝ) ≤ K * (K - 1) :=
+    TauCeti.natCast_mul_nonneg fun h ↦ sub_nonneg.2 (Nat.one_le_cast.2 h)
   have hlog : 0 ≤ Real.log ((n : ℝ) / K + 1) :=
     Real.log_nonneg (le_add_of_nonneg_left (by positivity))
   rw [trackingSlack_def, trackingSlack_def]

@@ -8,7 +8,6 @@ module
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 public import TauCeti.Probability.Kernel.Reachability
 public import TauCeti.Probability.MarkovChain.Occupation
-import LMLExplore.Combinatorics.Enumerative.SuccessorArray
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.MarkovChain.RecurrentClass
@@ -193,8 +192,7 @@ theorem ae_forall_invariant_tendsto_visitCount_transition_div [Countable α] (κ
   have hpair (k : ℕ) : (if (x k, x (k + 1)) = (b, a) then (1 : ℝ) else 0) =
       (if x k = b then 1 else 0) * if x (k + 1) = a then 1 else 0 := by
     by_cases h1 : x k = b <;> by_cases h2 : x (k + 1) = a <;> simp [h1, h2]
-  simp_rw [visitCount_eq_sum]
-  push_cast
+  simp_rw [visitCount_eq_count, Nat.count_eq_card_filter_range, Finset.natCast_card_filter]
   simp_rw [hpair, mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, smul_eq_mul]
   ring
 

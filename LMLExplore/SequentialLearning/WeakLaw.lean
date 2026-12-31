@@ -7,9 +7,9 @@ module
 
 public import LMLExplore.SequentialLearning.Algorithm
 public import Mathlib.Probability.StrongLaw
-import LMLExplore.Data.Nat.Log
 import LMLExplore.Probability.StrongLaw
 import LMLExplore.SequentialLearning.Bandit.Feedback
+import TauCeti.Data.Nat.Log
 
 /-!
 # A weak law of large numbers along bandit runs, uniform in the algorithm, and an almost sure bound
@@ -332,7 +332,7 @@ theorem IsAlgEnvSeq.ae_eventually_sum_sub_integral_le_mul [Finite α]
   _ ≤ ε / 2 * ((2 ^ k : ℕ) : ℝ) := hnot n (Nat.le_pow_clog one_lt_two n)
   _ ≤ ε / 2 * ((2 * n : ℕ) : ℝ) := by
       gcongr
-      exact Nat.pow_clog_le_mul two_ne_zero ((pow_pos two_pos K).trans_le hn).ne'
+      exact (Nat.pow_clog_lt_mul_self one_lt_two ((pow_pos two_pos K).trans_le hn)).le
   _ = ε * n := by push_cast; ring
 
 end Learning

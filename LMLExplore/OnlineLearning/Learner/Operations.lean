@@ -614,7 +614,7 @@ lemma run_skipZero_nth (c : ℕ → C) (g : ℕ → G) {k n : ℕ} (hk : k < cou
     A.skipZero.run c g (nth (g · ≠ 0) k) =
       A.run (fun i ↦ c (nth (g · ≠ 0) i)) (fun i ↦ g (nth (g · ≠ 0) i)) k := by
   rw [run_skipZero, run_def]
-  exact A.play_congr (count_nth_of_lt_count hk) (fun _ _ ↦ rfl) _
+  exact A.play_congr (count_nth fun hf ↦ hk.trans_le (count_le_card hf n)) (fun _ _ ↦ rfl) _
 
 variable (L : G → X → ℝ)
 
@@ -635,9 +635,10 @@ lemma regret_run_skipZero (hL : ∀ x, L 0 x = 0) (c : ℕ → C) (g : ℕ → G
   · obtain ⟨htn, hgt⟩ := mem_filter.mp ht
     exact mem_range.mpr (count_strict_mono hgt (mem_range.mp htn))
   · have hk := mem_range.mp hk
-    exact mem_filter.mpr ⟨mem_range.mpr (nth_lt_of_lt_count hk), nth_mem_of_lt_count hk⟩
+    exact mem_filter.mpr ⟨mem_range.mpr (nth_lt_of_lt_count hk),
+      nth_mem k fun hf ↦ hk.trans_le (count_le_card hf n)⟩
   · exact nth_count (mem_filter.mp ht).2
-  · exact count_nth_of_lt_count (mem_range.mp hk)
+  · exact count_nth fun hf ↦ (mem_range.mp hk).trans_le (count_le_card hf n)
   · obtain ⟨htn, hgt⟩ := mem_filter.mp ht
     rw [← run_skipZero_nth A c g (count_strict_mono hgt (mem_range.mp htn)), nth_count hgt]
 
