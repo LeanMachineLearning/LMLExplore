@@ -12,9 +12,9 @@ import LMLExplore.Data.Finset.Pi
 import LMLExplore.InformationTheory.KullbackLeibler.ChainRule
 import LMLExplore.InformationTheory.KullbackLeibler.DataProcessing
 import LMLExplore.MeasureTheory.Constructions.Cylinders
-import LMLExplore.Probability.ProductMeasure
 import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.MapSequence
 import Statlib.Divergence.FDiv.TrimApprox
+import Statlib.ForMathlib.Probability.Process.Filtration
 import TauCeti.MeasureTheory.Measure.Dirac
 import TauCeti.Probability.Independence.InfinitePi
 
