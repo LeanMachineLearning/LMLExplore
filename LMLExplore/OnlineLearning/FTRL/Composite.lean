@@ -156,7 +156,7 @@ level `(t + 1) * lam` of the opposite of the cumulative gradient `θ = ∑ s < t
 theorem isMinOn_norm_sq_div_add_mul_sum_abs_add_inner_iff {η : ℝ} (hη : 0 < η) {c : ℝ}
     (hc : 0 ≤ c) (θ y : EuclideanSpace ℝ α) :
     IsMinOn (fun x ↦ ‖x‖ ^ 2 / (2 * η) + c * ∑ a, |x a| + ⟪θ, x⟫) univ y ↔
-      y = WithLp.toLp 2 (fun a ↦ η * softThreshold c (-θ a)) := by
+      y = WithLp.toLp 2 (fun a ↦ η * TauCeti.softThreshold c (-θ a)) := by
   -- completing the square: the objective is the proximal objective of `η * c * ∑ a, |· a|` from
   -- `-(η • θ)`, divided by `η`, plus a constant
   have h_sq (x : EuclideanSpace ℝ α) : ‖x‖ ^ 2 / (2 * η) + c * ∑ a, |x a| + ⟪θ, x⟫ =
@@ -165,9 +165,9 @@ theorem isMinOn_norm_sq_div_add_mul_sum_abs_add_inner_iff {η : ℝ} (hη : 0 < 
       abs_of_pos hη, real_inner_comm]
     field_simp
     ring
-  have h_soft : (fun a ↦ softThreshold (η * c) ((-(η • θ)) a)) =
-      fun a ↦ η * softThreshold c (-θ a) := funext fun a ↦ by
-    rw [← softThreshold_mul hη.le]
+  have h_soft : (fun a ↦ TauCeti.softThreshold (η * c) ((-(η • θ)) a)) =
+      fun a ↦ η * TauCeti.softThreshold c (-θ a) := funext fun a ↦ by
+    rw [← TauCeti.softThreshold_mul hη.le]
     simp
   rw [← h_soft, ← isMinOn_mul_sum_abs_add_norm_sub_sq_iff (mul_nonneg hη.le hc),
     isMinOn_univ_iff, isMinOn_univ_iff]

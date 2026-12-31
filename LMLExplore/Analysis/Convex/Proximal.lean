@@ -6,8 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.InnerProductSpace.PiL2
-public import Mathlib.Basic.Real.Sign
 public import TauCeti.Analysis.GradientFlow.MoreauYosida.Basic
+public import TauCeti.Statistics.Nonparametric.GaussianSequence.SoftThreshold
 import LMLExplore.Analysis.Convex.Bregman.Euclidean
 import LMLExplore.Analysis.InnerProductSpace.Projection.Minimal
 
@@ -24,16 +24,12 @@ the projections of `z` onto `V`. On a complete convex set of a real inner produc
 exactly one of them.
 
 On `EuclideanSpace ℝ α`, the proximal step of the `ℓ¹` norm `lam * ∑ a, |x a|` is computed
-coordinatewise by *soft thresholding*
-`softThreshold c z = sign z * max (|z| - c) 0` at the level `c = η * lam`: it sets to `0` the
+coordinatewise by *soft thresholding* (`TauCeti.softThreshold`),
+`softThreshold c z = sign z * max (|z| - c) 0`, at the level `c = η * lam`: it sets to `0` the
 coordinates of absolute value at most `c` and moves the others by `c` towards `0` [Ora,
 Example 7.24]. Proximal steps are the updates of FTRL with composite losses, in which a fixed
 convex part `r` of the losses is kept exact instead of being linearized, and soft thresholding
 is the reason why the `ℓ¹` term produces sparse plays.
-
-## Main definitions
-
-* `softThreshold c z`: the soft thresholding of `z : ℝ` at the level `c`.
 
 ## Main statements
 
@@ -165,77 +161,27 @@ end InnerProductSpace
 
 section SoftThreshold
 
-variable {c z : ℝ}
-
-/-- The **soft thresholding** of `z : ℝ` at the level `c`: `sign z * max (|z| - c) 0`. For
-`c ≥ 0` it is `0` when `|z| ≤ c`, and it is `z` moved by `c` towards `0` otherwise. It is the
-proximal step of `c * |·|` (`mul_abs_softThreshold_add_le`). -/
-noncomputable def softThreshold (c z : ℝ) : ℝ :=
-  Real.sign z * max (|z| - c) 0
-
-/-- The defining formula of soft thresholding. -/
-theorem softThreshold_def (c z : ℝ) : softThreshold c z = Real.sign z * max (|z| - c) 0 :=
-  (rfl)
-
-/-- Soft thresholding vanishes on the points of absolute value at most the level. -/
-@[simp]
-theorem softThreshold_of_abs_le (h : |z| ≤ c) : softThreshold c z = 0 := by
-  rw [softThreshold_def, max_eq_right (sub_nonpos.2 h), mul_zero]
-
-/-- Soft thresholding at any level sends `0` to `0`. -/
-@[simp]
-theorem softThreshold_zero_right (c : ℝ) : softThreshold c 0 = 0 := by
-  rw [softThreshold_def, Real.sign_zero, zero_mul]
-
-/-- Above a nonnegative level `c`, soft thresholding subtracts `c`. -/
-theorem softThreshold_of_lt (hc : 0 ≤ c) (h : c < z) : softThreshold c z = z - c := by
-  have hz : 0 < z := hc.trans_lt h
-  rw [softThreshold_def, Real.sign_of_pos hz, abs_of_pos hz, max_eq_left (by linarith), one_mul]
-
-/-- Below `-c`, for a nonnegative level `c`, soft thresholding adds `c`. -/
-theorem softThreshold_of_lt_neg (hc : 0 ≤ c) (h : z < -c) : softThreshold c z = z + c := by
-  have hz : z < 0 := h.trans_le (neg_nonpos.2 hc)
-  rw [softThreshold_def, Real.sign_of_neg hz, abs_of_neg hz, max_eq_left (by linarith)]
-  ring
-
-/-- Soft thresholding is odd. -/
-@[simp]
-theorem softThreshold_neg (c z : ℝ) : softThreshold c (-z) = -softThreshold c z := by
-  rw [softThreshold_def, softThreshold_def, Real.sign_neg, abs_neg, neg_mul]
-
-/-- Soft thresholding is positively homogeneous in the level and the point together. -/
-theorem softThreshold_mul {η : ℝ} (hη : 0 ≤ η) (c z : ℝ) :
-    softThreshold (η * c) (η * z) = η * softThreshold c z := by
-  rcases hη.eq_or_lt with rfl | hη
-  · rw [zero_mul, zero_mul, zero_mul, softThreshold_zero_right]
-  have hmax : max (η * (|z| - c)) 0 = η * max (|z| - c) 0 := by
-    rw [mul_max_of_nonneg _ _ hη.le, mul_zero]
-  rw [softThreshold_def, softThreshold_def, abs_mul, abs_of_pos hη, ← mul_sub, hmax]
-  rcases lt_trichotomy z 0 with hz | rfl | hz
-  · rw [Real.sign_of_neg (mul_neg_of_pos_of_neg hη hz), Real.sign_of_neg hz]
-    ring
-  · simp [Real.sign_zero]
-  · rw [Real.sign_of_pos (mul_pos hη hz), Real.sign_of_pos hz]
-    ring
+variable {c : ℝ}
 
 /-- **Soft thresholding is the proximal step of `c * |·|`** [Ora, Example 7.24]. For a level
 `c ≥ 0`, the point `s = softThreshold c z` minimizes `x ↦ c * |x| + (x - z) ^ 2 / 2`, with
 quadratic growth: `c * |s| + (s - z) ^ 2 / 2 + (x - s) ^ 2 / 2 ≤ c * |x| + (x - z) ^ 2 / 2` for
 every `x`. -/
 theorem mul_abs_softThreshold_add_le (hc : 0 ≤ c) (z x : ℝ) :
-    c * |softThreshold c z| + (softThreshold c z - z) ^ 2 / 2 + (x - softThreshold c z) ^ 2 / 2 ≤
+    c * |TauCeti.softThreshold c z| + (TauCeti.softThreshold c z - z) ^ 2 / 2 +
+        (x - TauCeti.softThreshold c z) ^ 2 / 2 ≤
       c * |x| + (x - z) ^ 2 / 2 := by
   -- in each case, the inequality reduces to `z - s ∈ c * ∂|·|(s)`, tested against `x`
   rcases le_or_gt |z| c with h | h
-  · rw [softThreshold_of_abs_le h]
+  · rw [TauCeti.softThreshold_of_abs_le h]
     have hxz : x * z ≤ |x| * c :=
       (le_abs_self _).trans ((abs_mul x z).trans_le (mul_le_mul_of_nonneg_left h (abs_nonneg x)))
     simp only [abs_zero, mul_zero, zero_add]
     nlinarith
   rcases lt_abs.1 h with h | h
-  · rw [softThreshold_of_lt hc h, abs_of_pos (by linarith)]
+  · rw [TauCeti.softThreshold_of_le hc h.le, abs_of_pos (by linarith)]
     nlinarith [le_abs_self x]
-  · rw [softThreshold_of_lt_neg hc (by linarith), abs_of_neg (by linarith)]
+  · rw [TauCeti.softThreshold_of_le_neg hc (by linarith), abs_of_neg (by linarith)]
     nlinarith [neg_abs_le x]
 
 end SoftThreshold
@@ -249,9 +195,9 @@ variable {α : Type*} [Fintype α] {c : ℝ}
 `c * ∑ a, |s a| + ‖s - z‖ ^ 2 / 2 + ‖x - s‖ ^ 2 / 2 ≤ c * ∑ a, |x a| + ‖x - z‖ ^ 2 / 2` for every
 `x`. -/
 theorem mul_sum_abs_softThreshold_add_le (hc : 0 ≤ c) (z x : EuclideanSpace ℝ α) :
-    c * ∑ a, |softThreshold c (z a)| +
-        ‖WithLp.toLp 2 (fun a ↦ softThreshold c (z a)) - z‖ ^ 2 / 2 +
-        ‖x - WithLp.toLp 2 (fun a ↦ softThreshold c (z a))‖ ^ 2 / 2 ≤
+    c * ∑ a, |TauCeti.softThreshold c (z a)| +
+        ‖WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a)) - z‖ ^ 2 / 2 +
+        ‖x - WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a))‖ ^ 2 / 2 ≤
       c * ∑ a, |x a| + ‖x - z‖ ^ 2 / 2 := by
   simp only [EuclideanSpace.real_norm_sq_eq, PiLp.sub_apply, mul_sum, sum_div,
     ← sum_add_distrib]
@@ -263,8 +209,8 @@ theorem mul_sum_abs_softThreshold_add_le (hc : 0 ≤ c) (z x : EuclideanSpace �
 thresholding of `z` at the level `c`. -/
 theorem isMinOn_mul_sum_abs_add_norm_sub_sq_iff (hc : 0 ≤ c) (z y : EuclideanSpace ℝ α) :
     IsMinOn (fun x ↦ c * ∑ a, |x a| + ‖x - z‖ ^ 2 / 2) univ y ↔
-      y = WithLp.toLp 2 (fun a ↦ softThreshold c (z a)) := by
-  set s := WithLp.toLp 2 (fun a ↦ softThreshold c (z a)) with hs
+      y = WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a)) := by
+  set s := WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a)) with hs
   have hgrowth := mul_sum_abs_softThreshold_add_le hc z
   rw [← hs] at hgrowth
   refine ⟨fun hy ↦ ?_, fun hy ↦ hy ▸ isMinOn_univ_iff.2 fun x ↦ ?_⟩
@@ -278,7 +224,7 @@ theorem isMinOn_mul_sum_abs_add_norm_sub_sq_iff (hc : 0 ≤ c) (z y : EuclideanS
       (le_antisymm h0 (sq_nonneg _))))
   · have h := hgrowth x
     simp only [s] at h ⊢
-    linarith [sq_nonneg ‖x - WithLp.toLp 2 (fun a ↦ softThreshold c (z a))‖]
+    linarith [sq_nonneg ‖x - WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold c (z a))‖]
 
 /-- **The resolvent of the `ℓ¹` norm** [Ora, Example 7.24]. For a step `η > 0` and a weight
 `lam ≥ 0`, the resolvent `J_η z` of `x ↦ lam * ∑ a, |x a|` on `EuclideanSpace ℝ α` is the single
@@ -287,7 +233,7 @@ theorem moreauYosidaResolvent_mul_sum_abs {η : ℝ≥0} (hη : 0 < η) {lam : �
     (z : EuclideanSpace ℝ α) :
     TauCeti.moreauYosidaResolvent (fun x : EuclideanSpace ℝ α ↦ ((lam * ∑ a, |x a| : ℝ) : EReal))
         η z =
-      {WithLp.toLp 2 (fun a ↦ softThreshold (η * lam) (z a))} := by
+      {WithLp.toLp 2 (fun a ↦ TauCeti.softThreshold (η * lam) (z a))} := by
   ext y
   rw [mem_moreauYosidaResolvent_coe_iff hη, mem_singleton_iff]
   refine Iff.trans ?_ (isMinOn_mul_sum_abs_add_norm_sub_sq_iff (mul_nonneg η.val_nonneg hlam) z y)
