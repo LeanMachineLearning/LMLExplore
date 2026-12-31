@@ -12,9 +12,8 @@ public import Mathlib.Data.Finset.Max
 public import Mathlib.Data.Rat.Cast.Order
 public import Mathlib.NumberTheory.Harmonic.Defs
 public import Mathlib.Tactic.Ring
-import Mathlib.Basic.ENNReal.BigOperators
-import Mathlib.Data.Rat.BigOperators
 import Mathlib.NumberTheory.Harmonic.Int
+import TauCeti.NumberTheory.Harmonic.FinsetRecursion
 
 /-!
 # Harmonic numbers as sums of reversed inverses and of inverse ranks, and in `ℝ≥0∞`
@@ -38,7 +37,6 @@ the Benjamini–Hochberg procedure for an arbitrary dependence of the p-values.
   `∑_{j < m} 1 / (m + 1 - j) = H_{m + 1} - 1`.
 * `LMLExplore.sum_range_inv_sub_eq_harmonic_sub_one`: `∑_{j < K - 1} 1 / (K - j) = H_K - 1` for
   `K ≠ 0`.
-* `harmonic_mono`: the harmonic numbers are monotone.
 * `Finset.sum_inv_card_filter_le_le_harmonic`: `∑_{b ∈ s} 1 / #{c ∈ s | f c ≤ f b} ≤ H_{#s}`.
 * `ENNReal.ofReal_harmonic_eq_sum_range`: in `ℝ≥0∞`, `H_K = ∑_{j < K} 1 / (j + 1)`.
 * `ENNReal.ofReal_harmonic_ne_zero`: in `ℝ≥0∞`, `H_K ≠ 0` for `K ≠ 0`.
@@ -80,12 +78,6 @@ theorem sum_range_inv_sub_eq_harmonic_sub_one {K : ℕ} (hK : K ≠ 0) :
 
 end LMLExplore
 
-/-- The harmonic numbers are monotone. -/
-theorem harmonic_mono : Monotone harmonic :=
-  monotone_nat_of_le_succ fun n ↦ by
-    rw [harmonic_succ]
-    exact le_add_of_nonneg_right (inv_nonneg.2 (Nat.cast_nonneg _))
-
 namespace Finset
 
 variable {ι β 𝕜 : Type*} [LinearOrder β] [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜]
@@ -119,10 +111,9 @@ namespace ENNReal
 /-- The harmonic number `H_K`, read in `ℝ≥0∞`, is the sum of the inverses of `1, …, K`. -/
 theorem ofReal_harmonic_eq_sum_range (K : ℕ) :
     ENNReal.ofReal (harmonic K) = ∑ j ∈ range K, ((j : ℝ≥0∞) + 1)⁻¹ := by
-  rw [harmonic, Rat.cast_sum, ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ by positivity]
-  refine sum_congr rfl fun j _ ↦ ?_
-  rw [Rat.cast_inv, Rat.cast_natCast, ENNReal.ofReal_inv_of_pos (by positivity),
-    ENNReal.ofReal_natCast, Nat.cast_succ]
+  induction K with
+  | zero => simp
+  | succ K ih => rw [TauCeti.ofReal_harmonic_succ, ih, sum_range_succ, Nat.cast_succ]
 
 /-- The harmonic numbers `H_K`, `K ≠ 0`, read in `ℝ≥0∞`, do not vanish. -/
 theorem ofReal_harmonic_ne_zero {K : ℕ} (hK : K ≠ 0) : ENNReal.ofReal (harmonic K) ≠ 0 := by
