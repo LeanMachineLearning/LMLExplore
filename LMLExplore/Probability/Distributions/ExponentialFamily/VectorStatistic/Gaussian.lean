@@ -26,10 +26,10 @@ member of natural parameter `(μ / v, (1 - v⁻¹) / 2)`. The log-partition func
 The relative entropy between two members is the Bregman divergence of `ψ`
 (`MeasureTheory.Measure.klDiv_vecExpFamily`), and evaluating that Bregman divergence at the
 natural parameters gives
-`KL(𝒩(μ, v), 𝒩(μ', v')) = (log (v' / v) + (v + (μ - μ')²) / v' - 1) / 2`, the closed form of
-`LMLExplore.klDiv_gaussianReal_gaussianReal`. This is the model of Gaussian bandit arms with
-unknown means and variances, whose sufficient statistics are the sums of the observations and of
-their squares.
+`KL(𝒩(μ, v), 𝒩(μ', v')) = (log (v' / v) + (v + (μ - μ')²) / v' - 1) / 2`, which equals the closed
+form `(v / v' - 1 - log (v / v')) / 2 + (μ - μ')² / (2 v')` of
+`Real.klDiv_gaussianReal_gaussianReal`. This is the model of Gaussian bandit arms with unknown means
+and variances, whose sufficient statistics are the sums of the observations and of their squares.
 
 ## Main definitions
 
