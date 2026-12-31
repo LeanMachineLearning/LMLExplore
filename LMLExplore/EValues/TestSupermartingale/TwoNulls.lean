@@ -16,6 +16,7 @@ import LMLExplore.EValues.EffectiveSet.CountableMixture
 import LMLExplore.EValues.TestBet
 import LMLExplore.EValues.TestSupermartingale.ConvexHull
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
+import LMLExplore.MeasureTheory.Measure.Real
 import TauCeti.Data.EReal.Operations
 
 /-!
@@ -158,10 +159,8 @@ theorem klBer_div_maxEPower_le_lintegral_min_hittingAfter [Countable 𝓧]
       ((hM.isLevelStoppingTime_hittingAfter α).measure_lt_top_le Q₀ (infinitePi_mem_iidNull hQ))
     rw [hA, mem_compl_iff, mem_ofPred_eq, not_le] at hω
     exact hω.trans_le le_top
-  have hQA : 1 - a ≤ Q₀.real A := by
-    have h := ENNReal.toReal_le_of_le_ofReal ha0 hAc
-    rw [← measureReal_def, probReal_compl_eq_one_sub hAm] at h
-    linarith
+  have hQA : 1 - a ≤ Q₀.real A :=
+    one_sub_le_measureReal_of_measure_compl_le ha0 hAc
   -- Wald's inequality for the simple null `{R}`, for a countable mixture `R` of `H₁`
   have hW : ∀ R ∈ sigmaConvexHull H₁, ∀ Y : (ℕ → 𝓧) → ℝ≥0∞,
       IsEVar Y {(Measure.infinitePi fun _ : ℕ ↦ R).restrict s} →

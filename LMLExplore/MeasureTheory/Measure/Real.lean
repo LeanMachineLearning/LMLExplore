@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.Real
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 
 /-!
 # The union bound in high-probability form
@@ -78,14 +79,12 @@ lemma measureReal_iUnion_le_of_le_div_card [Fintype ι] {s : ι → Set Ω} {δ 
 
 /-- **High-probability form of a bound on a bad event**: if the complement of `s` has probability at
 most `δ`, for `δ ≥ 0`, then `s` has probability at least `1 - δ`. The set need not be
-measurable. -/
+measurable. This is the real-valued form of `MeasureTheory.one_sub_le_prob_of_prob_compl_le`. -/
 lemma one_sub_le_measureReal_of_measure_compl_le [IsProbabilityMeasure μ] {s : Set Ω} {δ : ℝ}
     (hδ : 0 ≤ δ) (h : μ sᶜ ≤ ENNReal.ofReal δ) : 1 - δ ≤ μ.real s := by
-  have h_univ : 1 ≤ μ.real s + μ.real sᶜ := by
-    have h := measureReal_union_le (μ := μ) s sᶜ
-    rwa [union_compl_self, probReal_univ] at h
-  have h_compl : μ.real sᶜ ≤ δ := ENNReal.toReal_le_of_le_ofReal hδ h
-  linarith
+  have h' := one_sub_le_prob_of_prob_compl_le h
+  rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ hδ] at h'
+  exact (ENNReal.ofReal_le_iff_le_toReal (measure_ne_top _ _)).1 h'
 
 /-- **Union bound**, in high-probability form: if each of the finitely many events `s i` has
 probability at most `δ / card ι`, then with probability at least `1 - δ` none of them happens.

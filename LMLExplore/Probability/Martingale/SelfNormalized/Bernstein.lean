@@ -9,7 +9,9 @@ public import LMLExplore.Analysis.InnerProductSpace.DesignOperator
 public import LMLExplore.Probability.Martingale.Freedman
 import LMLExplore.Analysis.InnerProductSpace.EllipticalPotential
 import LMLExplore.Analysis.PSeries
+import LMLExplore.MeasureTheory.Function.ConditionalExpectation.PullOut
 import LMLExplore.MeasureTheory.Measure.Real
+import LMLExplore.Probability.Process.Adapted
 import Mathlib.Analysis.Real.Pi.Bounds
 
 /-!
@@ -181,14 +183,6 @@ variable {Ω E : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabili
   [FiniteDimensional ℝ E] {𝓕 : Filtration ℕ mΩ} {x : ℕ → Ω → E} {η : ℕ → Ω → ℝ} {V₀ : E →L[ℝ] E}
   {σ R δ : ℝ}
 
-/-- The sum `S_t = ∑_{s < t} η s • x s` is `𝓕 t`-measurable. -/
-private lemma measurable_sum_smul (hx : ∀ t, Measurable[𝓕 t] (x t))
-    (hη : ∀ t, Measurable[𝓕 (t + 1)] (η t)) (t : ℕ) :
-    Measurable[𝓕 t] fun ω ↦ ∑ s ∈ range t, η s ω • x s ω :=
-  Finset.measurable_fun_sum _ fun s hs ↦
-    ((hη s).mono (𝓕.mono (mem_range.1 hs)) le_rfl).smul
-      ((hx s).mono (𝓕.mono (mem_range.1 hs).le) le_rfl)
-
 /-- The first sum at a fixed time `t`: with probability at least `1 - exp (-L)`, either some
 `‖S_s‖²_{V_s⁻¹}` with `s < t` exceeds `B²`, or the sum of the terms linear in the noise is less than
 `√(2 σ² (4 B² D) L) + R B L / 3`. -/
@@ -213,7 +207,8 @@ private lemma measure_sqrt_add_le_sum_mul_two_mul_div_le
     2 * ⟪x s ω, W s ω (S s ω)⟫_ℝ / (1 + ⟪x s ω, W s ω (x s ω)⟫_ℝ) else 0 with hw
   have hwm (s : ℕ) : Measurable[𝓕 s] (w s) := by
     have hxs : ∀ i < s, Measurable[𝓕 s] (x i) := fun i hi ↦ (hx i).mono (𝓕.mono hi.le) le_rfl
-    have hS : Measurable[𝓕 s] (S s) := measurable_sum_smul hx hη s
+    have hS : Measurable[𝓕 s] (S s) :=
+      adapted_sum_range (fun k ↦ (hη k).smul ((hx k).mono (𝓕.mono k.le_succ) le_rfl)) s
     exact Measurable.ite
       (measurableSet_le (measurable_inner_ringInverse_designOp_of_forall_lt hxs V₀ hS hS)
         measurable_const)
@@ -272,14 +267,11 @@ private lemma measure_add_sqrt_add_le_sum_sq_mul_le
   have hZb (s : ℕ) : ∀ᵐ ω ∂P, ((fun ω ↦ η s ω ^ 2) * u s) ω ≤ R ^ 2 :=
     (hη2 s).mono fun ω hω ↦ (mul_le_of_le_one_right (sq_nonneg _) (hu s ω).2).trans hω
   -- the conditional means are at most `σ² u s`
-  have hZc (s : ℕ) : ∀ᵐ ω ∂P, P[(fun ω ↦ η s ω ^ 2) * u s | 𝓕 s] ω ≤ σ ^ 2 * u s ω := by
-    have hint : Integrable ((fun ω ↦ η s ω ^ 2) * u s) P :=
-      .of_bound ((hZm s).mono (𝓕.le _) le_rfl).aestronglyMeasurable (R ^ 2)
-        ((hZb s).mono fun ω hω ↦ by rwa [Real.norm_of_nonneg (hZ0 s ω)])
-    filter_upwards [condExp_mul_of_stronglyMeasurable_right (hum s).stronglyMeasurable hint
-      (hη2i s), h_var s] with ω h₁ h₂
-    rw [h₁]
-    exact mul_le_mul_of_nonneg_right h₂ (hu s ω).1
+  have hZc (s : ℕ) : P[(fun ω ↦ η s ω ^ 2) * u s | 𝓕 s] ≤ᵐ[P] fun ω ↦ σ ^ 2 * u s ω :=
+    condExp_mul_le_mul_of_condExp_le (hum s).stronglyMeasurable.aestronglyMeasurable
+      (ae_of_all _ fun ω ↦ (hu s ω).1)
+      (.of_bound ((hZm s).mono (𝓕.le _) le_rfl).aestronglyMeasurable (R ^ 2)
+        ((hZb s).mono fun ω hω ↦ by rwa [Real.norm_of_nonneg (hZ0 s ω)])) (hη2i s) (h_var s)
   refine (measure_mono_ae ?_).trans (measure_exists_add_sqrt_add_le_sum_and_sum_condExp_le_le
     (v := σ ^ 2 * D) (L := L) (pow_pos hR 2) hZm (fun s ↦ ae_of_all _ (hZ0 s)) hZb)
   filter_upwards [hdet, ae_all_iff.2 hZc] with ω hD hc h

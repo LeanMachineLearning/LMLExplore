@@ -15,6 +15,7 @@ public import Mathlib.MeasureTheory.Function.L2Space
 public import Mathlib.Probability.Moments.Basic
 import Mathlib.Probability.CondVar
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.MeasureTheory.Function.ConditionalExpectation.PullOut
 
 /-!
 # Freedman's inequality
@@ -395,8 +396,13 @@ theorem measure_exists_add_sqrt_add_le_sum_and_sum_condExp_le_le [IsProbabilityM
       refine condExp_mono (hZL n).integrable_sq (((hZL n).integrable one_le_two).smul b) ?_
       filter_upwards [hZ0 n, hZb n] with ω h₀ h₁
       simpa [sq] using mul_le_mul_of_nonneg_right h₁ h₀
+    -- the left-hand side is the conditional variance of `Z n`
+    have hcondVar : μ[fun ω ↦ X n ω ^ 2 | ℱ n] = Var[Z n; μ | ℱ n] := by
+      simp only [condVar, X, Pi.pow_def]
+    rw [hcondVar]
     filter_upwards [condVar_ae_le_condExp_sq (ℱ.le n) (hZL n), hsq, condExp_smul b (Z n) (ℱ n)]
       with ω h₁ h₂ h₃
+    rw [Pi.smul_apply, smul_eq_mul] at h₃
     exact h₁.trans (h₂.trans_eq h₃)
   refine (measure_mono_ae ?_).trans (measure_exists_sqrt_add_le_sum_and_sum_condExp_sq_le_le
     (v := b * v) (L := L) hb (fun n ↦ (hZ n).sub
@@ -442,16 +448,15 @@ theorem measure_exists_sqrt_add_le_sum_mul_and_sum_sq_le_le [IsProbabilityMeasur
     filter_upwards [condExp_mul_of_stronglyMeasurable_right (hc n).stronglyMeasurable
       ((hL2 n).integrable one_le_two) ((hNL n).integrable one_le_two), h_mean n] with ω h₁ h₂
     simp [h₁, h₂]
-  have hvar (n : ℕ) : ∀ᵐ ω ∂μ, μ[fun ω ↦ (N n * c n) ω ^ 2 | ℱ n] ω ≤ σ ^ 2 * c n ω ^ 2 := by
+  have hvar (n : ℕ) : μ[fun ω ↦ (N n * c n) ω ^ 2 | ℱ n] ≤ᵐ[μ] fun ω ↦ σ ^ 2 * c n ω ^ 2 := by
     have heq : (fun ω ↦ (N n * c n) ω ^ 2) = (fun ω ↦ N n ω ^ 2) * fun ω ↦ c n ω ^ 2 := by
       ext ω
       simp [mul_pow]
     have hint := (hL2 n).integrable_sq
     rw [heq] at hint ⊢
-    filter_upwards [condExp_mul_of_stronglyMeasurable_right ((hc n).pow_const 2).stronglyMeasurable
-      hint (hNL n).integrable_sq, h_var n] with ω h₁ h₂
-    rw [h₁]
-    exact mul_le_mul_of_nonneg_right h₂ (sq_nonneg _)
+    exact condExp_mul_le_mul_of_condExp_le
+      ((hc n).pow_const 2).stronglyMeasurable.aestronglyMeasurable
+      (ae_of_all _ fun ω ↦ sq_nonneg (c n ω)) hint (hNL n).integrable_sq (h_var n)
   refine (measure_mono_ae ?_).trans (measure_exists_sqrt_add_le_sum_and_sum_condExp_sq_le_le
     (v := σ ^ 2 * v) (L := L) hRB hm (fun n ↦ (hL2 n).integrable_sq) (fun n ↦ (hmean n).le)
     fun n ↦ (hb n).mono fun ω hω ↦ (le_abs_self _).trans hω)
