@@ -31,10 +31,17 @@ The bounds of FTRL for linear losses on a normed space, in
   points of the stability terms [Ora, Remark 7.4].
 * `regret_le_ftrl`: the FTRL inequality, when the last point does at least as well as the
   comparator on the last objective.
-* `sum_le_of_isMinOn_sum`: the **be-the-leader lemma** [Ora, Lemma 1.2]: the minimizers of the
-  cumulative losses including the current round have nonpositive regret.
-* `regret_le_sum_sub_of_isMinOn_sum`: the regret of follow-the-leader is at most
-  `∑ t < n, (ℓ t (x t) - ℓ t (x (t + 1)))`.
+* `regret_shift_le_sub_add_sum_sub_of_isMinOn`: the **be-the-regularized-leader**
+  bound [Ora, Remark 15.32]: if all `x (t + 1)` for `t < n` lie in `V`,
+  `x t` minimizes `F t` on `V` for `t ≤ n`, and `u ∈ V`, then the shifted
+  regret satisfies
+  `∑ t < n, (ℓ t (x (t + 1)) - ℓ t u) ≤ ψ n u - ψ 0 (x 0)
+  + ∑ t < n, (ψ t (x (t + 1)) - ψ (t + 1) (x (t + 1)))`.
+* `sum_le_of_isMinOn_sum`: the **be-the-leader lemma** [Ora, Lemma 1.2]: the
+  minimizers of the cumulative losses including the current round have
+  nonpositive regret.
+* `regret_le_sum_sub_of_isMinOn_sum`: the regret of follow-the-leader is at
+  most `∑ t < n, (ℓ t (x t) - ℓ t (x (t + 1)))`.
 
 ## Implementation notes
 
@@ -86,6 +93,30 @@ theorem regret_le_ftrl (ψ ℓ : ℕ → α → ℝ) (x z : ℕ → α) {u : α}
   rw [regret_eq_ftrl ψ ℓ x z u n]
   linarith
 
+/-- **Be-the-regularized-leader** [Ora, Remark 15.32]. If each `x (t + 1)`, for `t < n`, lies in
+`V` and each `x t`, for `t ≤ n`, minimizes over `V` the objective
+`F t = ψ t + ∑ s < t, ℓ s`, then the regret of the shifted plays `x (t + 1)` against every
+`u ∈ V` after `n` rounds is at most
+`ψ n u - ψ 0 (x 0) + ∑ t < n, (ψ t (x (t + 1)) - ψ (t + 1) (x (t + 1)))`. -/
+theorem regret_shift_le_sub_add_sum_sub_of_isMinOn {V : Set α} (ψ ℓ : ℕ → α → ℝ) (x : ℕ → α)
+    {u : α} {n : ℕ} (hx : ∀ t < n, x (t + 1) ∈ V)
+    (hmin : ∀ t ≤ n, IsMinOn (fun a ↦ ψ t a + ∑ s ∈ range t, ℓ s a) V (x t)) (hu : u ∈ V) :
+    regret ℓ (fun t ↦ x (t + 1)) u n ≤ ψ n u - ψ 0 (x 0) +
+      ∑ t ∈ range n, (ψ t (x (t + 1)) - ψ (t + 1) (x (t + 1))) := by
+  have hx_last : ψ n (x n) + ∑ s ∈ range n, ℓ s (x n) ≤ ψ n u + ∑ s ∈ range n, ℓ s u :=
+    isMinOn_iff.mp (hmin n le_rfl) u hu
+  have h := regret_le_ftrl ψ ℓ x (fun t ↦ x (t + 1)) hx_last
+  have h_sum : ∑ t ∈ range n, ((ψ t (x t) + ∑ s ∈ range t, ℓ s (x t)) -
+        (ψ (t + 1) (x (t + 1)) + ∑ s ∈ range (t + 1), ℓ s (x (t + 1))) + ℓ t (x (t + 1))) ≤
+      ∑ t ∈ range n, (ψ t (x (t + 1)) - ψ (t + 1) (x (t + 1))) := by
+    apply sum_le_sum
+    intro t ht
+    have ht : t < n := mem_range.mp ht
+    have h_le := isMinOn_iff.mp (hmin t (le_of_lt ht)) (x (t + 1)) (hx t ht)
+    rw [sum_range_succ]
+    linarith
+  linarith
+
 /-- **Be-the-leader** [Ora, Lemma 1.2, Remark 15.32]. If each `w t`, for `t < n`, lies in `V` and
 minimizes over `V` the cumulative loss `∑ s ≤ t, ℓ s` of the rounds up to and including `t`, then
 `∑ t < n, ℓ t (w t) ≤ ∑ t < n, ℓ t u` for every `u ∈ V`: the regret of the leaders that know the
@@ -94,26 +125,29 @@ theorem sum_le_of_isMinOn_sum {V : Set α} (ℓ : ℕ → α → ℝ) (w : ℕ �
     (hw : ∀ t < n, w t ∈ V) (hmin : ∀ t < n, IsMinOn (fun a ↦ ∑ s ∈ range (t + 1), ℓ s a) V (w t))
     (hu : u ∈ V) :
     ∑ t ∈ range n, ℓ t (w t) ≤ ∑ t ∈ range n, ℓ t u := by
-  have hx : (0 : ℝ) + ∑ s ∈ range n, ℓ s (w (n - 1)) ≤ 0 + ∑ s ∈ range n, ℓ s u := by
-    rcases n with _ | n
-    · simp
-    simpa using isMinOn_iff.mp (hmin n n.lt_succ_self) u hu
-  -- the FTRL inequality with no regularizer, the follow-the-leader points `w (t - 1)` in the
-  -- stability terms and the be-the-leader points `w t` in the regret
-  have h := regret_le_ftrl (fun _ _ ↦ 0) ℓ (fun t ↦ w (t - 1)) w hx
-  -- each round compares the leader `w (t - 1)` of the first `t` rounds with `w t` on these rounds
-  have h_round : ∀ t ∈ range n, (0 + ∑ s ∈ range t, ℓ s (w (t - 1))) -
-      (0 + ∑ s ∈ range (t + 1), ℓ s (w (t + 1 - 1))) + ℓ t (w t) ≤ 0 := by
+  have hx : ∀ t < n, (fun t ↦ w (t - 1)) (t + 1) ∈ V := by
     intro t ht
-    have ht := mem_range.mp ht
-    rw [Nat.add_sub_cancel, sum_range_succ]
-    rcases t with _ | t
-    · simp
-    have h_le := isMinOn_iff.mp (hmin t (by omega)) (w (t + 1)) (hw (t + 1) ht)
-    simp only [Nat.add_sub_cancel] at h_le ⊢
-    linarith
-  rw [regret_eq_sum_sub_sum] at h
-  linarith [sum_nonpos h_round]
+    simp only [Nat.add_sub_cancel]
+    exact hw t ht
+  have hmin_shift : ∀ t ≤ n, IsMinOn
+      (fun a ↦ (fun _ _ ↦ (0 : ℝ)) t a + ∑ s ∈ range t, ℓ s a) V ((fun t ↦ w (t - 1)) t) := by
+    intro t ht
+    rcases t with _ | k
+    · have hfun : (fun a ↦ (fun _ _ ↦ (0 : ℝ)) 0 a + ∑ s ∈ range 0, ℓ s a) =
+          fun _ ↦ (0 : ℝ) := by
+        funext a
+        simp
+      rw [hfun]
+      exact isMinOn_const
+    · have hk : k < n := Nat.lt_of_succ_le ht
+      simp only [Nat.add_sub_cancel, zero_add]
+      exact hmin k hk
+  have h := regret_shift_le_sub_add_sum_sub_of_isMinOn (fun _ _ ↦ (0 : ℝ)) ℓ
+    (fun t ↦ w (t - 1)) hx hmin_shift hu
+  have h' : regret ℓ w u n ≤ 0 := by
+    simpa using h
+  rw [regret_eq_sum_sub_sum] at h'
+  exact sub_nonpos.mp h'
 
 /-- **The regret of follow-the-leader** [Ora, Lemma 1.2 and the proof of Theorem 1.3]. If each
 `x (t + 1)`, for `t < n`, lies in `V` and minimizes over `V` the cumulative loss
@@ -126,5 +160,4 @@ theorem regret_le_sum_sub_of_isMinOn_sum {V : Set α} (ℓ : ℕ → α → ℝ)
   have h := sum_le_of_isMinOn_sum ℓ (fun t ↦ x (t + 1)) hx hmin hu
   rw [regret_eq_sum_sub_sum, sum_sub_distrib]
   linarith
-
 end LMLExplore.OnlineLearning
