@@ -14,7 +14,6 @@ import LMLExplore.EValues.DependentNulls.StoppingTime
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.SequenceNull.LikelihoodRatio
 import LMLExplore.EValues.SequenceNull.Rate
-import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.LevelCrossing
 
 /-!
@@ -167,9 +166,12 @@ private lemma lintegral_markovPathRate_le_linearGrowthInf_seqLogGrowth [IsProbab
     filter_upwards [ae_forall_wordProb_ne_zero (markovChainLaw ν η)] with ω hω
     -- the largest probability under the null is at most `1`
     refine ENNReal.log_inv_le_natCast_mul_of_pow_le ((hc m ω (hω _)).trans ?_)
-    simpa using ENNReal.div_le_div_left (maxWordProb_le_one
-      (Set.forall_mem_range.2 fun i ↦ (markovChainLaw_univ (μ i) (κ i)).trans_le (hμ i)) (m + 1) ω)
-        (wordProb (markovChainLaw ν η) (m + 1) ω)
+    have hmass (i : _) : markovChainLaw (μ i) (κ i) Set.univ ≤ 1 := by
+      rw [Measure.markovChainLaw_eq_comp, Measure.comp_apply_univ]
+      exact hμ i
+    simpa using ENNReal.div_le_div_left
+      (maxWordProb_le_one (Set.forall_mem_range.2 hmass) (m + 1) ω)
+      (wordProb (markovChainLaw ν η) (m + 1) ω)
 
 /-- **The expected evidence per letter against a null of Markov laws tends to the mean rate.** Let
 `Q` be the law of a Markov chain on a finite set, with an initial probability measure `ν` and

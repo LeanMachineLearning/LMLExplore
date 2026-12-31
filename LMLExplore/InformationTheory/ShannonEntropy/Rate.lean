@@ -13,7 +13,6 @@ public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.InformationTheory.ShannonEntropy.MarkovCrossEntropy
 import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
-import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.PathLaw.Shift
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.Probability.MarkovChain.Stationary
@@ -413,7 +412,7 @@ theorem entropyRate_markovChainLaw [Nonempty A] {π : Measure A} [IsProbabilityM
     entropyRate (markovChainLaw π η) =
       condEntropy (fun ω ↦ ω 1) (fun ω ↦ ω 0) (markovChainLaw π η) := by
   have h : HasCondDistrib (fun ω : ℕ → A ↦ ω 1) (fun ω ↦ ω 0) η (markovChainLaw π η) :=
-    Measure.hasCondDistrib_eval_succ_eval_markovChainLaw 0
+    ⟨by fun_prop, markovChainLaw_map_pair_succ _ _ 0⟩
   rw [entropyRate_markovChainLaw_eq_lintegral hπ hH, h.condEntropy_eq]
   conv_lhs => rw [← markovChainLaw_map_eval_zero π η,
     lintegral_map η.measurable_shannonEntropy (measurable_pi_apply 0)]
