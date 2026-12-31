@@ -9,6 +9,8 @@ public import LMLExplore.Data.Finset.Card
 public import LMLExplore.Identification.Task.Basic
 public import Mathlib.Data.Matrix.Mul
 
+import TauCeti.Data.Finset.Max
+
 /-!
 # Classical identification tasks
 
@@ -668,10 +670,10 @@ a set of `m` arms with the largest values. In particular every model has a corre
 lemma nonempty_epsTopMSets (hε : 0 ≤ ε) (hm : m ≤ Fintype.card α) (μ : α → ℝ) :
     (epsTopMSets μ m ε).Nonempty := by
   classical
-  obtain ⟨t, -, ht, ht'⟩ := Finset.exists_subset_card_eq_forall_le μ
-    (s := Finset.univ) (j := m) (by rwa [Finset.card_univ])
+  obtain ⟨t, -, ht, ht'⟩ := Finset.exists_subset_card_eq_forall_le Finset.univ
+    (fun a ↦ OrderDual.toDual (μ a)) (n := m) (by rwa [Finset.card_univ])
   exact ⟨t, mem_epsTopMSets_of_forall_le hε ht fun a ha c hc ↦
-    ht' a ha c (Finset.mem_sdiff.2 ⟨Finset.mem_univ c, hc⟩)⟩
+    OrderDual.toDual_le_toDual.1 (ht' a ha c (Finset.mem_univ c) hc)⟩
 
 /-- For `ε ≥ 0`, if the set `s` of `m` arms is not `(ε, m)`-optimal for `μ` and every value of `μ`
 on the set `t` of `m` arms is at least every value outside `t`, then some arm `b ∈ s` outside `t`

@@ -8,7 +8,7 @@ module
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import LMLExplore.Probability.HasLaw
 public import LMLExplore.Probability.Moments.Tilted
-import TauCeti.Probability.Moments.Tilted
+import TauCeti.Probability.Moments.Tilted.Basic
 
 /-!
 # Exponential families

@@ -208,7 +208,7 @@ private lemma mul_sub_le_add_mul [IsProbabilityMeasure π] [IsProbabilityMeasure
     calc (1 - (1 - (1 - c) ^ (n * M).succ)) * B ^ M
     _ ≤ (1 - c) ^ (n * M) * B ^ M := by
       gcongr
-      exact tsub_tsub_le.trans (pow_le_pow_right_of_le_one' tsub_le_self (Nat.le_succ _))
+      exact tsub_tsub_le.trans (pow_le_pow_right_of_le_one tsub_le_self (Nat.le_succ _))
     _ = ((1 - c) ^ n * B) ^ M := by rw [pow_mul, mul_pow]
     _ ≤ 1 := pow_le_one₀ zero_le hn
   have h3 := h.trans (add_le_add_left (ENNReal.log_monotone h2) _)

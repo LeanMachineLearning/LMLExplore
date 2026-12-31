@@ -10,7 +10,6 @@ public import Mathlib.Analysis.Convex.Cone.Basic
 import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
 import LMLExplore.Analysis.Convex.Cone.Dual
 import LMLExplore.Geometry.Convex.Cone.Pointed
-import Mathlib.Topology.Algebra.Monoid
 
 /-!
 # The finitary bipolar theorem, and intersections of constraint nulls
@@ -106,7 +105,7 @@ def finitaryValidCone (G : Set (X → ℝ)) : ProperCone ℝ (X → ℝ) where
   smul_mem' c κ h q hq := by
     simp only [← Nonneg.coe_smul, Pi.smul_apply, smul_eq_mul, mul_left_comm _ (c : ℝ),
       ← Finsupp.mul_sum]
-    exact mul_nonpos_of_nonneg_of_nonpos c.property (h q hq)
+    exact mul_nonpos_of_nonneg_of_nonpos c.val_nonneg (h q hq)
   isClosed' := by
     simp only [ofPred_forall]
     exact isClosed_biInter fun q _ ↦ isClosed_le
@@ -183,8 +182,8 @@ theorem coe_finitaryValidCone_eq_closure_of_subset {S : Set (X → ℝ)}
     (hGS : G ⊆ PointedCone.hull ℝ S) (hS : S ⊆ finitaryValidCone G) :
     (finitaryValidCone G : Set (X → ℝ)) =
       closure ((PointedCone.hull ℝ S : Set (X → ℝ)) - Ici 0) := by
-  set D : PointedCone ℝ (X → ℝ) := PointedCone.hull ℝ S ⊔ -PointedCone.positive ℝ (X → ℝ)
-  rw [← PointedCone.coe_sup_neg_positive]
+  set D : PointedCone ℝ (X → ℝ) := PointedCone.hull ℝ S ⊔ -PointedCone.nonneg ℝ (X → ℝ)
+  rw [← PointedCone.coe_sup_neg_nonneg]
   refine subset_antisymm ?_ ((finitaryValidCone G).isClosed.closure_subset_iff.2 ?_)
   · -- the closure of `D` is a closed convex cone containing `G` and the nonpositive functions
     refine (finitaryValidCone_le_iff (C := Submodule.closure D)).2 ⟨fun g hg ↦ ?_, fun κ hκ ↦ ?_⟩

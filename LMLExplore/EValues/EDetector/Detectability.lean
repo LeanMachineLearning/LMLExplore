@@ -17,6 +17,7 @@ import LMLExplore.EValues.PowerOne.Uniform
 import LMLExplore.EValues.PowerOne.FiniteBlock
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Change detectability in i.i.d. models
@@ -124,7 +125,8 @@ private lemma isEDetector_and_isCalibratedAlarmFamily {m : ℕ → ℕ} (hm : �
     let D := calibrateDetector (ENNReal.ofReal (1 + η))⁻¹
       (blockRestartDetector m G fun i ↦ 2⁻¹ ^ (i + 1))
     IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η := by
   have hR := isEDetector_blockRestartDetector hm hG ENNReal.tsum_geometric_two_add_one.le
   exact ⟨hR.calibrateDetector (ENNReal.inv_le_one.2 (ENNReal.one_le_ofReal.2 (by linarith))),
@@ -145,12 +147,13 @@ theorem exists_isEDetector_lordenDelay_le_of_bets {m : ℕ → ℕ} (hm : ∀ i,
     (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (m i)))
     {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (i : ℕ) (a : ℝ), 0 < a → ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         a ≤ ∫ x, g i x ∂Measure.pi (fun _ : Fin (m i) ↦ Q) → ∀ γ : ℝ, 1 ≤ γ →
           ∀ T₁ : Set (Measure 𝓧),
-            lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
+            lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
               ENNReal.ofReal
                 (m i * (Real.log γ + C i + Real.log (1 + η⁻¹) + (i + 1) * Real.log 2) / a) := by
   obtain ⟨hD, hD0, hcal⟩ := isEDetector_and_isCalibratedAlarmFamily hm hge hη.le
@@ -282,15 +285,18 @@ theorem exists_isEDetector_lordenDelay_le_of_scores (hS₁ : ∀ P ∈ S₁, IsP
     (hnull : ∀ j, ∀ P ∈ S₁, ∫ x, h j x ∂Measure.pi (fun _ : Fin (N j) ↦ P) ≤ 0) :
     ∃ B : Measure 𝓧 → ℝ, ∀ η : ℝ, 0 < η → ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
       IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         (∃ j, 0 < ∫ x, h j x ∂Measure.pi (fun _ : Fin (N j) ↦ Q)) →
           (∃ A : ℝ, ∀ γ : ℝ, 1 ≤ γ →
-            lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
+            lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
               ENNReal.ofReal (A + B Q * Real.log γ)) ∧
-          ∀ᶠ γ in atTop, lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q <
-            robustARL (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) (iidNull S₁) := by
+          ∀ᶠ γ in atTop, lordenDelay
+            (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q <
+            robustARL (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1)
+              (iidNull S₁) := by
   obtain ⟨len, g, hlen, hgm, hgb, hge, hgpos⟩ := exists_bets_of_scores hS₁ hh hb hnull
   -- for each alternative, the index of a bet of positive mean
   have hi (Q : Measure 𝓧) : ∃ i, IsProbabilityMeasure Q →
@@ -311,7 +317,7 @@ theorem exists_isEDetector_lordenDelay_le_of_scores (hS₁ : ∀ P ∈ S₁, IsP
   set a := ∫ x, g (i Q) x ∂Measure.pi (fun _ : Fin (len (i Q)) ↦ Q)
   set K := Real.log 2 + Real.log (1 + η⁻¹) + (i Q + 1) * Real.log 2
   have hA (γ : ℝ) (hγ : 1 ≤ γ) :
-      lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
+      lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
         ENNReal.ofReal (len (i Q) * K / a + len (i Q) / a * Real.log γ) :=
     (hdelay (i Q) a (hi Q hQ hj) Q le_rfl γ hγ S₁).trans_eq (by congr 1; ring)
   exact ⟨⟨_, hA⟩, hcal.eventually_lt_robustARL (isProbabilityMeasure_of_mem_iidNull hS₁)
@@ -432,16 +438,18 @@ theorem exists_isEDetector_lordenDelay_le_of_add_le_integral
     (hφm : Measurable φ) (hφ : ∀ x, φ x ∈ Icc (0 : ℝ) 1) {q δ : ℝ} (hδ : 0 < δ)
     (hφP : ∀ P ∈ S₁, ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ q) {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       (∃ C : ℝ, ∀ γ : ℝ, 1 ≤ γ → ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         q + δ ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q) →
-          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
+          lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
             ENNReal.ofReal (C * (1 + Real.log γ))) ∧
       ∀ᶠ γ in atTop, ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         q + δ ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q) →
-          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q <
-            robustARL (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) (iidNull S₁) := by
+          lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q <
+            robustARL (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1)
+              (iidNull S₁) := by
   obtain ⟨v, hv, hv1, hve, hvQ⟩ := exists_bet_of_add_le_integral hS₁ hφm hφ hδ hφP
   -- the e-detector of the constant family of bets `exp v`, of which only the first one is used
   obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_bets
@@ -457,7 +465,7 @@ theorem exists_isEDetector_lordenDelay_le_of_add_le_integral
   set C := n * (1 + K) / a
   have hC (γ : ℝ) (hγ : 1 ≤ γ) (Q : Measure 𝓧) [IsProbabilityMeasure Q]
       (hQ : q + δ ≤ ∫ x, φ x ∂Measure.pi (fun _ : Fin n ↦ Q)) :
-      lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
+      lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
         ENNReal.ofReal (C * (1 + Real.log γ)) := by
     refine (hdelay 0 a ha Q (hvQ Q hQ) γ hγ S₁).trans (ENNReal.ofReal_le_ofReal ?_)
     calc n * (Real.log γ + 1 + Real.log (1 + η⁻¹) + ((0 : ℕ) + 1) * Real.log 2) / a
@@ -571,10 +579,11 @@ theorem exists_isEDetector_lordenDelay_le_of_pi_eq_zero (hS₁ : ∀ P ∈ S₁,
     (hB : ∀ j, MeasurableSet (B j))
     (hnull : ∀ j, ∀ P ∈ S₁, Measure.pi (fun _ : Fin (n j) ↦ P) (B j) = 0) {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q] (j : ℕ) (c : ℝ≥0∞),
-        lordenDelay (hittingAfter D (Ici c) 1) S₁ Q ≤
+        lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici c) 1) S₁ Q ≤
           2 * n j / Measure.pi (fun _ : Fin (n j) ↦ Q) (B j) := by
   classical
   -- the bets equal to `∞` on `B j` and to `1` elsewhere
@@ -607,8 +616,8 @@ theorem exists_isEDetector_lordenDelay_le_of_pi_eq_zero (hS₁ : ∀ P ∈ S₁,
     rw [htop, ENNReal.mul_top (by simp), ENNReal.mul_top]
     · exact le_top
     · exact (tsub_pos_of_lt (ENNReal.inv_lt_one.2 (ENNReal.one_lt_ofReal.2 (by linarith)))).ne'
-  · calc n j * ∫⁻ y, ENat.toENNReal (hittingAfter (fun q y ↦ ∑ r ∈ Finset.range q,
-          (B j).indicator (1 : (Fin (n j) → 𝓧) → ℝ) (seqBlock (n j) r y)) (Ici 1) 0 y)
+  · calc n j * ∫⁻ y, ENat.toENNReal (Function.hittingAfter (fun q ↦ ∑ r ∈ Finset.range q,
+          (B j).indicator (1 : (Fin (n j) → 𝓧) → ℝ) (seqBlock (n j) r y)) (Ici 1) 0)
           ∂Measure.infinitePi fun _ : ℕ ↦ Q
     _ ≤ n j * ENNReal.ofReal ((1 + 1) / (Measure.pi fun _ : Fin (n j) ↦ Q).real (B j)) := by
       gcongr

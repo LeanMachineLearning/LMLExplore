@@ -22,7 +22,6 @@ import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
 import LeanMachineLearning.ForMathlib.Probability.HasLaw
 import Mathlib.Analysis.PSeries
-import Mathlib.MeasureTheory.Integral.Pi
 import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.MeasureTheory.Integral.Lebesgue.Subsequence
 import TauCeti.Probability.PopulationSampling.Finite
@@ -444,14 +443,6 @@ theorem ae_tendsto_integral_pi_empiricalMeasureOfFintype [IsProbabilityMeasure Q
   simp only [integral_indicator_one hA] at h
   filter_upwards [h] with ω hω
   exact (ENNReal.tendsto_toReal_iff (by finiteness) (by finiteness)).1 hω
-
-/-- The empirical measure of the first `n + 1` terms of a sequence is that of the family of these
-terms, indexed by `Fin (n + 1)`. -/
-lemma empiricalMeasure_eq_empiricalMeasureOfFintype (x : ℕ → α) (n : ℕ) :
-    empiricalMeasure x n = empiricalMeasureOfFintype fun i : Fin (n + 1) ↦ x i := by
-  refine ProbabilityMeasure.toMeasure_injective ?_
-  rw [empiricalMeasure_toMeasure, empiricalMeasureOfFintype_toMeasure, Fintype.card_fin,
-    Fin.sum_univ_eq_sum_range fun i ↦ ((n + 1 : ℕ) : ℝ≥0∞)⁻¹ • Measure.dirac (x i)]
 
 /-- **Empirical measures at two sample sizes.** For `m ≤ n`, the empirical measures of the first
 `m + 1` and of the first `n + 1` terms of a sequence are at total variation distance at most

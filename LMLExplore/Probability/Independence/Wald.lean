@@ -107,16 +107,16 @@ theorem iIndepFun.lintegral_hittingAfter_sum_le (hX : iIndepFun X μ)
     (hXm : ∀ j, Measurable (X j)) {a C : ℝ} (ha : 0 < a) (haX : ∀ j, a ≤ ∫ ω, X j ω ∂μ)
     (hXC : ∀ j, ∀ᵐ ω ∂μ, X j ω ≤ C) (b : ℝ) :
     ∫⁻ ω, ENat.toENNReal
-        (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0 ω) ∂μ ≤
+        (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0) ∂μ ≤
       ENNReal.ofReal ((b + C) / a) := by
   have := hX.isProbabilityMeasure
   set S : ℕ → Ω → ℝ := fun k ω ↦ ∑ j ∈ Finset.range k, X j ω
-  set N : Ω → WithTop ℕ := hittingAfter S (Set.Ici b) 0
+  set N : Ω → WithTop ℕ := fun ω ↦ Function.hittingAfter (S · ω) (Set.Ici b) 0
   -- the event that the step `j` is taken, a function of the steps before `j`
   set A : ℕ → Set Ω := fun j ↦ {ω | ∀ k ≤ j, S k ω < b}
   have hNA (j : ℕ) : {ω | (j : WithTop ℕ) < N ω} = A j := by
     ext ω
-    rw [Set.mem_ofPred_eq, ← not_le, Nat.cast_withTop, hittingAfter_le_iff]
+    rw [Set.mem_ofPred_eq, ← not_le, Nat.cast_withTop, Function.hittingAfter_le_iff]
     simp [A]
   have hN : IsStoppingTime (Filtration.naturalLT X hXm) N :=
     Filtration.isStoppingTime_naturalLT_hittingAfter_sum hXm measurableSet_Ici 0
@@ -183,14 +183,14 @@ theorem iIndepFun.lintegral_hittingAfter_sum_le_of_le_integral_min (hX : iIndepF
     (hXm : ∀ j, Measurable (X j)) {a c : ℝ} (ha : 0 < a)
     (haX : ∀ j, a ≤ ∫ ω, min (X j ω) c ∂μ) (b : ℝ) :
     ∫⁻ ω, ENat.toENNReal
-        (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0 ω) ∂μ ≤
+        (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0) ∂μ ≤
       ENNReal.ofReal ((b + c) / a) := by
   refine (lintegral_mono fun ω ↦ ?_).trans
     (iIndepFun.lintegral_hittingAfter_sum_le (X := fun j ω ↦ min (X j ω) c)
       (hX.comp (fun _ x ↦ min x c) fun _ ↦ measurable_id.min measurable_const)
       (fun j ↦ (hXm j).min measurable_const) ha haX
       (fun _ ↦ ae_of_all _ fun _ ↦ min_le_right _ _) b)
-  refine ENat.toENNReal_le.2 (hittingAfter_apply_le_of_forall_mem fun k _ hk ↦ ?_)
+  refine ENat.toENNReal_le.2 (Function.hittingAfter_le_of_forall_mem fun k _ hk ↦ ?_)
   exact le_trans hk (Finset.sum_le_sum fun j _ ↦ min_le_left _ _)
 
 end ProbabilityTheory

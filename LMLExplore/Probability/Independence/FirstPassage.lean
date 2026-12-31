@@ -14,7 +14,6 @@ import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Independence.Wald
-import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 
 /-!
@@ -77,10 +76,10 @@ theorem iIndepFun.ofReal_le_mul_lintegral_hittingAfter_sum (hX : iIndepFun X μ)
     (hp : ∀ j, ∫⁻ ω, ENNReal.ofReal (X j ω) ∂μ = p)
     (hq : ∀ j, ∫⁻ ω, ENNReal.ofReal (-X j ω) ∂μ = q) (hqp : q < p) (b : ℝ) :
     ENNReal.ofReal b ≤ (p - q) * ∫⁻ ω, ENat.toENNReal
-        (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0 ω) ∂μ := by
+        (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0) ∂μ := by
   have := hX.isProbabilityMeasure
   set S : ℕ → Ω → ℝ := fun k ω ↦ ∑ j ∈ Finset.range k, X j ω
-  set N : Ω → WithTop ℕ := hittingAfter S (Set.Ici b) 0
+  set N : Ω → WithTop ℕ := fun ω ↦ Function.hittingAfter (S · ω) (Set.Ici b) 0
   have hN : IsStoppingTime (Filtration.naturalLT X hXm) N :=
     Filtration.isStoppingTime_naturalLT_hittingAfter_sum hXm measurableSet_Ici 0
   rcases le_or_gt b 0 with hb | hb
@@ -104,7 +103,7 @@ theorem iIndepFun.ofReal_le_mul_lintegral_hittingAfter_sum (hX : iIndepFun X μ)
     filter_upwards [hfin] with ω hω
     obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.1 hω
     have hSn : b ≤ ∑ j ∈ Finset.range n, X j ω := by
-      have := hittingAfter_mem_set_of_ne_top hω
+      have := Function.hittingAfter_mem_of_ne_top hω
       simp only [N, ← hn] at this
       simpa using this
     rw [hF (fun x ↦ ENNReal.ofReal (-x)) ω n hn.symm, hF ENNReal.ofReal ω n hn.symm,
@@ -133,7 +132,7 @@ theorem iIndepFun.lintegral_hittingAfter_sum_lt_top (hX : iIndepFun X μ)
     (hXm : ∀ j, Measurable (X j)) (hident : ∀ j, IdentDistrib (X j) (X 0) μ μ)
     (hqp : ∫⁻ ω, ENNReal.ofReal (-X 0 ω) ∂μ < ∫⁻ ω, ENNReal.ofReal (X 0 ω) ∂μ) (b : ℝ) :
     ∫⁻ ω, ENat.toENNReal
-      (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0 ω) ∂μ < ∞ := by
+      (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0) ∂μ < ∞ := by
   have := hX.isProbabilityMeasure
   obtain ⟨n, hn⟩ := ((tendsto_order.1 (tendsto_ofReal_integral_min (hXm 0).aemeasurable)).1 0
     (tsub_pos_iff_lt.2 hqp)).exists
@@ -150,14 +149,14 @@ theorem iIndepFun.tendsto_lintegral_hittingAfter_sum_div (hX : iIndepFun X μ)
     (hXm : ∀ j, Measurable (X j)) (hident : ∀ j, IdentDistrib (X j) (X 0) μ μ)
     (hqp : ∫⁻ ω, ENNReal.ofReal (-X 0 ω) ∂μ < ∫⁻ ω, ENNReal.ofReal (X 0 ω) ∂μ) :
     Tendsto (fun b : ℝ ↦ (∫⁻ ω, ENat.toENNReal
-        (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0 ω) ∂μ) /
+        (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0) ∂μ) /
           ENNReal.ofReal b) atTop
       (𝓝 (∫⁻ ω, ENNReal.ofReal (X 0 ω) ∂μ - ∫⁻ ω, ENNReal.ofReal (-X 0 ω) ∂μ)⁻¹) := by
   have := hX.isProbabilityMeasure
   set p := ∫⁻ ω, ENNReal.ofReal (X 0 ω) ∂μ
   set q := ∫⁻ ω, ENNReal.ofReal (-X 0 ω) ∂μ
   set T : ℝ → ℝ≥0∞ := fun b ↦ ∫⁻ ω, ENat.toENNReal
-    (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0 ω) ∂μ
+    (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0) ∂μ
   have hp (j : ℕ) : ∫⁻ ω, ENNReal.ofReal (X j ω) ∂μ = p :=
     ((hident j).comp ENNReal.measurable_ofReal).lintegral_eq
   have hq (j : ℕ) : ∫⁻ ω, ENNReal.ofReal (-X j ω) ∂μ = q :=
@@ -208,7 +207,7 @@ theorem iIndepFun.isEquivalent_toReal_lintegral_hittingAfter_sum (hX : iIndepFun
     (hXm : ∀ j, Measurable (X j)) (hident : ∀ j, IdentDistrib (X j) (X 0) μ μ)
     (hint : Integrable (X 0) μ) (hpos : 0 < ∫ ω, X 0 ω ∂μ) :
     (fun b : ℝ ↦ (∫⁻ ω, ENat.toENNReal
-        (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0 ω) ∂μ).toReal)
+        (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, X j ω) (Set.Ici b) 0) ∂μ).toReal)
       ~[atTop] fun b ↦ b / ∫ ω, X 0 ω ∂μ := by
   have := hX.isProbabilityMeasure
   set D := ∫ ω, X 0 ω ∂μ

@@ -18,6 +18,7 @@ import LMLExplore.MeasureTheory.Measure.Portmanteau
 import LMLExplore.MeasureTheory.Measure.Real
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Convex
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Weakly compact nulls of stationary laws whose evidence is logarithmic, or has no rate

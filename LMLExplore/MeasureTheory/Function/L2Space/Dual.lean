@@ -39,7 +39,7 @@ theorem Lp.nonneg_of_forall_integral_mul_nonneg {𝓧 : Type*} {m𝓧 : Measurab
     {μ : Measure 𝓧} {g : Lp ℝ 2 μ} (h : ∀ p : Lp ℝ 2 μ, 0 ≤ p → 0 ≤ ∫ x, g x * p x ∂μ) :
     0 ≤ g := by
   have hg : AEFinStronglyMeasurable g μ :=
-    (Lp.memLp g).aefinStronglyMeasurable two_ne_zero ENNReal.ofNat_ne_top
+    (Lp.memLp g).aefinStronglyMeasurable ENNReal.ofNat_ne_top
   refine (Lp.coeFn_nonneg g).1 <| hg.ae_nonneg_of_forall_setIntegral_nonneg
     (fun s _ hμs ↦ integrableOn_Lp_of_measure_ne_top g one_le_two hμs.ne) fun s hs hμs ↦ ?_
   -- the integral over `s` is the integral against the indicator of `s`

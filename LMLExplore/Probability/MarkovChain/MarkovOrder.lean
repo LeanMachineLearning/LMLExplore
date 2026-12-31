@@ -204,8 +204,8 @@ theorem isMarkovLaw_zero_iff {κ : Kernel (Fin 0 → A) A} [IsMarkovKernel κ]
       (measurable_pi_apply 0)
     simp only [Function.comp_def, shift_iterate_apply, Nat.zero_add, id] at h_indep
     rw [h_const]
-    exact h_indep.hasCondDistrib_const (by fun_prop)
-      ⟨(measurable_pi_apply n).aemeasurable, Measure.infinitePi_map_eval _ _⟩
+    exact (indepFun_iff_hasCondDistrib_const_of_hasLaw (by fun_prop)
+      ⟨(measurable_pi_apply n).aemeasurable, Measure.infinitePi_map_eval _ _⟩).1 h_indep
   refine ⟨fun hP ↦ hP.ext h ?_, fun hP ↦ by rwa [hP]⟩
   simp [initSeg_zero]
 

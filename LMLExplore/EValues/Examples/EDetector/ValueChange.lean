@@ -61,17 +61,17 @@ variable {𝓧 : Type*} {ω : ℕ → 𝓧}
 /-- The number of observations up to the first one that differs from the previous one, this one
 included, and `⊤` for a constant sequence [Ram26, Example 4.18]. -/
 noncomputable def valueChangeAlarm (ω : ℕ → 𝓧) : WithTop ℕ :=
-  hittingAfter (fun n (ω : ℕ → 𝓧) ↦ (ω (n - 1), ω n)) (diagonal 𝓧)ᶜ 1 ω + 1
+  Function.hittingAfter (fun n ↦ (ω (n - 1), ω n)) (diagonal 𝓧)ᶜ 1 + 1
 
 /-- The alarm is one plus the first index `n ≥ 1` with `ω (n - 1) ≠ ω n`. -/
 theorem valueChangeAlarm_def (ω : ℕ → 𝓧) : valueChangeAlarm ω =
-    hittingAfter (fun n (ω : ℕ → 𝓧) ↦ (ω (n - 1), ω n)) (diagonal 𝓧)ᶜ 1 ω + 1 :=
+    Function.hittingAfter (fun n ↦ (ω (n - 1), ω n)) (diagonal 𝓧)ᶜ 1 + 1 :=
   (rfl)
 
 /-- The alarm is never raised exactly when successive observations are equal. -/
 theorem valueChangeAlarm_eq_top_iff : valueChangeAlarm ω = ⊤ ↔ ∀ n, ω n = ω (n + 1) := by
   rw [valueChangeAlarm_def, WithTop.add_eq_top, or_iff_left WithTop.one_ne_top,
-    hittingAfter_eq_top_iff]
+    Function.hittingAfter_eq_top_iff]
   refine ⟨fun h n ↦ by simpa using h (n + 1) (Nat.le_add_left 1 n), fun h n hn ↦ ?_⟩
   obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le' hn
   simpa using h n
@@ -81,7 +81,7 @@ at the second one. -/
 theorem valueChangeAlarm_le_of_ne {n : ℕ} (h : ω n ≠ ω (n + 1)) :
     valueChangeAlarm ω ≤ (n + 2 : ℕ) := by
   rw [valueChangeAlarm_def]
-  exact add_le_add_left (hittingAfter_le_of_mem (Nat.le_add_left 1 n) (by simpa using h)) 1
+  exact add_le_add_left (Function.hittingAfter_le_of_mem (Nat.le_add_left 1 n) (by simpa using h)) 1
 
 variable [MeasurableSpace 𝓧] [MeasurableEq 𝓧]
 

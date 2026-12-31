@@ -108,7 +108,7 @@ lemma smoothExitProb_nonneg (ρ : ContDiffBump (0 : ℝ)) (K : Set ℝ) (T : Set
 /-- The norm of the smoothed exit probability is at most `1`. -/
 lemma norm_smoothExitProb_le_one (ρ : ContDiffBump (0 : ℝ)) (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) :
     ‖smoothExitProb ρ K T m‖ ≤ 1 :=
-  ρ.norm_normed_convolution_le (norm_exitProb_le_one K T) m
+  ρ.norm_normed_convolution_le (ae_of_all _ (norm_exitProb_le_one K T)) m
 
 /-- The smoothed exit probability is at most `1`. -/
 lemma smoothExitProb_le_one (ρ : ContDiffBump (0 : ℝ)) (K : Set ℝ) (T : Set ℝ≥0) (m : ℝ) :

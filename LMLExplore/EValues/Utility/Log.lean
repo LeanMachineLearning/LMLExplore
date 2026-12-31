@@ -10,8 +10,8 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Basic.ENNReal.Real
 import LMLExplore.MeasureTheory.Integral.EReal
-import LMLExplore.Topology.Instances.EReal.Lemmas
 import Statlib.EValues.NumeraireExistence
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # Expected logarithms of nonnegative functions with bounded means

@@ -105,12 +105,13 @@ lemma averageCDF_def (G : ℕ → Measure ℝ) (t : ℕ) :
 @[simp]
 lemma averageCDF_apply (G : ℕ → Measure ℝ) (t : ℕ) (v : ℝ) :
     averageCDF G t v = (∑ s ∈ range t, cdf (G s) v) / t := by
-  simp [averageCDF_def, div_eq_inv_mul]
+  simp [averageCDF_def, div_eq_inv_mul, NNReal.smul_def]
 
 /-- The average of no distribution function is `0`. -/
 @[simp]
 lemma averageCDF_zero (G : ℕ → Measure ℝ) : averageCDF G 0 = 0 := by
-  simp [averageCDF_def]
+  ext v
+  simp
 
 /-- `t` times the average of the first `t` distribution functions is their sum. -/
 lemma mul_averageCDF (G : ℕ → Measure ℝ) (t : ℕ) (v : ℝ) :
@@ -318,10 +319,10 @@ theorem measurableSet_exists_empiricalCDF_averageCDF_mem {φ : ℝ → ℝ → �
 
 /-! ### Cuts of the line -/
 
-/-- The quantile of a level `u ∈ (0, 1)` of the average of the distribution functions of `t` random
+/-- The quantile of a level `u` of the average of the distribution functions of `t` random
 measures is measurable for every σ-algebra for which this average is measurable at all points. -/
 lemma measurable_quantile_measure_averageCDF
-    (hH : ∀ v, Measurable fun ω ↦ averageCDF (H · ω) t v) {u : ℝ} (hu : u ∈ Set.Ioo 0 1) :
+    (hH : ∀ v, Measurable fun ω ↦ averageCDF (H · ω) t v) (u : ℝ) :
     Measurable fun ω ↦ (averageCDF (H · ω) t).measure.quantile u := by
   rcases eq_or_ne t 0 with rfl | ht
   · simp
@@ -329,10 +330,8 @@ lemma measurable_quantile_measure_averageCDF
   have hmeas : Measurable fun ω ↦ (averageCDF (H · ω) t).measure :=
     StieltjesFunction.measurable_measure hH (fun ω ↦ tendsto_averageCDF_atBot (H · ω) t)
       fun ω ↦ tendsto_averageCDF_atTop (H · ω) ht
-  have hpair : Measurable fun ω : Ω ↦ (ω, (⟨u, hu⟩ : Set.Ioo (0 : ℝ) 1)) :=
-    measurable_id.prodMk measurable_const
-  have hquantile := Measure.measurable_quantile_cdf_family _ hmeas hprob
-  simpa only [Function.comp_def] using hquantile.comp hpair
+  exact (Measure.measurable_quantile_cdf_family _ hmeas hprob).comp (f := fun ω ↦ (ω, u))
+    (by fun_prop)
 
 /-- **Cuts of the line.** Let `F` be the average of the distribution functions of `t` random
 measures. For `k ≠ 0` there are `k - 1` random points, in nondecreasing order, that cut the line
@@ -350,7 +349,7 @@ theorem exists_measurable_cut_averageCDF (hH : ∀ v, Measurable fun ω ↦ aver
     refine ⟨by positivity, (div_lt_one hk').2 ?_⟩
     exact_mod_cast Nat.add_lt_of_lt_sub i.isLt
   refine ⟨fun i ω ↦ (averageCDF (H · ω) t).measure.quantile ((i + 1 : ℕ) / k),
-    fun i ↦ measurable_quantile_measure_averageCDF hH (hlevel i), fun ω ↦ ⟨fun i j hij ↦ ?_,
+    fun i ↦ measurable_quantile_measure_averageCDF hH _, fun ω ↦ ⟨fun i j hij ↦ ?_,
     fun I hI h ↦ hI.measureReal_le_one_div_of_forall_quantile_notMem hk fun i hi hik ↦ ?_⟩⟩
   · refine Measure.monotoneOn_quantile _ (hlevel i) (hlevel j) ?_
     gcongr

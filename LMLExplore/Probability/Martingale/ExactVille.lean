@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Martingale.Centering
 public import LMLExplore.Probability.Martingale.OptionalStopping
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # The exact Ville identity
@@ -193,20 +194,21 @@ theorem setLIntegral_eq_add_stoppedValueLimsup_min (hM : IsENNSupermartingale M 
 /-- The hitting time after `m` of `[b, ∞]` by an `ℝ≥0∞`-valued supermartingale is a stopping
 time. -/
 private theorem isStoppingTime_hittingAfter_Ici (hM : IsENNSupermartingale M ℱ S) (b : ℝ≥0∞) :
-    IsStoppingTime ℱ (hittingAfter M (Ici b) m) :=
+    IsStoppingTime ℱ (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) m) :=
   hM.adapted.isStoppingTime_hittingAfter measurableSet_Ici
 
 /-- On a set where the hitting time `T` of `[b, ∞]` is finite, `M` at `T` is `b` plus the
 overshoot `M T - b`. -/
 private theorem setLIntegral_stoppedValueLimsup_hittingAfter (b : ℝ≥0∞) {t : Set Ω}
-    (ht : MeasurableSet t) (htT : t ⊆ {ω | hittingAfter M (Ici b) m ω ≠ ⊤}) :
-    ∫⁻ ω in t, stoppedValueLimsup M (hittingAfter M (Ici b) m) ω ∂P =
-      b * P t + ∫⁻ ω in t, (stoppedValueLimsup M (hittingAfter M (Ici b) m) ω - b) ∂P := by
+    (ht : MeasurableSet t) (htT : t ⊆ {ω | Function.hittingAfter (M · ω) (Ici b) m ≠ ⊤}) :
+    ∫⁻ ω in t, stoppedValueLimsup M (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) m) ω ∂P =
+      b * P t + ∫⁻ ω in t, (stoppedValueLimsup M (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) m)
+        ω - b) ∂P := by
   rw [← setLIntegral_const, ← lintegral_add_left measurable_const]
   refine setLIntegral_congr_fun ht fun ω hω ↦ ?_
-  have hb : b ≤ stoppedValueLimsup M (hittingAfter M (Ici b) m) ω := by
-    rw [stoppedValueLimsup_eq_stoppedValue (htT hω)]
-    exact hittingAfter_mem_set_of_ne_top (htT hω)
+  have hb : b ≤ stoppedValueLimsup M (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) m) ω := by
+    rw [stoppedValueLimsup_eq_stoppedValue (by exact htT hω)]
+    exact Function.hittingAfter_mem_of_ne_top (htT hω)
   exact (add_tsub_cancel_of_le hb).symm
 
 /-- **The exact Ville identity** [dlP+26, Theorem 1], from time `m` on an `ℱ m`-measurable set
@@ -220,17 +222,17 @@ theorem setLIntegral_eq_exact_ville_horizon (hM : IsENNSupermartingale M ℱ S) 
     [IsFiniteMeasure P] (h0 : ∫⁻ ω, M 0 ω ∂P ≠ ∞) (b : ℝ≥0∞) (hmN : m ≤ N)
     (hs : MeasurableSet[ℱ m] s) :
     ∫⁻ ω in s, M m ω ∂P =
-      b * P (s ∩ {ω | hittingAfter M (Ici b) m ω ≤ N}) +
-      ∫⁻ ω in s ∩ {ω | hittingAfter M (Ici b) m ω ≤ N},
-        (stoppedValueLimsup M (hittingAfter M (Ici b) m) ω - b) ∂P +
+      b * P (s ∩ {ω | Function.hittingAfter (M · ω) (Ici b) m ≤ N}) +
+      ∫⁻ ω in s ∩ {ω | Function.hittingAfter (M · ω) (Ici b) m ≤ N},
+        (stoppedValueLimsup M (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) m) ω - b) ∂P +
       ∫⁻ ω in s, stoppedValueLimsup (fun n ω ↦ ENNReal.ofReal
         (predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P m ω -
           predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P n ω))
-        (fun ω ↦ min (hittingAfter M (Ici b) m ω) N) ω ∂P +
-      ∫⁻ ω in s ∩ {ω | (N : WithTop ℕ) < hittingAfter M (Ici b) m ω}, M N ω ∂P := by
+        (fun ω ↦ min (Function.hittingAfter (M · ω) (Ici b) m) N) ω ∂P +
+      ∫⁻ ω in s ∩ {ω | (N : WithTop ℕ) < Function.hittingAfter (M · ω) (Ici b) m}, M N ω ∂P := by
   have hT := hM.isStoppingTime_hittingAfter_Ici (m := m) b
   rw [hM.setLIntegral_eq_add_stoppedValueLimsup_min hP h0 hT
-    (fun ω ↦ (Nat.cast_withTop m).trans_le (le_hittingAfter ω)) hmN hs,
+    (fun ω ↦ (Nat.cast_withTop m).trans_le (Function.start_le_hittingAfter _ _ _)) hmN hs,
     setLIntegral_stoppedValueLimsup_hittingAfter b
       ((ℱ.le m _ hs).inter (ℱ.le N _ (hT.measurableSet_le_natCast N)))
       (fun ω hω ↦ WithTop.ne_top_of_le_natCast hω.2)]
@@ -244,13 +246,14 @@ of `M k - E[M (k + 1) | ℱ k]`) and the remainder `M N` over `{N < T}`. -/
 theorem lintegral_zero_eq_exact_ville_horizon (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
     [IsFiniteMeasure P] (h0 : ∫⁻ ω, M 0 ω ∂P ≠ ∞) (b : ℝ≥0∞) (N : ℕ) :
     ∫⁻ ω, M 0 ω ∂P =
-      b * P {ω | hittingAfter M (Ici b) 0 ω ≤ N} +
-      ∫⁻ ω in {ω | hittingAfter M (Ici b) 0 ω ≤ N},
-        (stoppedValueLimsup M (hittingAfter M (Ici b) 0) ω - b) ∂P +
+      b * P {ω | Function.hittingAfter (M · ω) (Ici b) 0 ≤ N} +
+      ∫⁻ ω in {ω | Function.hittingAfter (M · ω) (Ici b) 0 ≤ N},
+        (stoppedValueLimsup M (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) 0) ω - b) ∂P +
       ∫⁻ ω, stoppedValueLimsup (fun n ω ↦ ENNReal.ofReal
         (-predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P n ω))
-        (fun ω ↦ min (hittingAfter M (Ici b) 0 ω) N) ω ∂P +
-      ∫⁻ ω in {ω | (N : WithTop ℕ) < hittingAfter M (Ici b) 0 ω}, M N ω ∂P := by
+        (fun ω ↦ min (Function.hittingAfter (M · ω) (Ici b) 0) N) ω ∂P +
+      ∫⁻ ω in {ω | (N : WithTop ℕ) < Function.hittingAfter (M · ω) (Ici b) 0},
+        M N ω ∂P := by
   simpa using hM.setLIntegral_eq_exact_ville_horizon hP h0 b N.zero_le MeasurableSet.univ
 
 /-- The remainders `∫⁻ ω in s ∩ {N < T}, M N ω ∂P` are nonincreasing after time `m`, hence
@@ -314,18 +317,20 @@ integral of `M m` over `s` is the sum of the level reached `b * P (s ∩ {T < �
 theorem setLIntegral_eq_exact_ville (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
     [IsFiniteMeasure P] (h0 : ∫⁻ ω, M 0 ω ∂P ≠ ∞) (b : ℝ≥0∞) (hs : MeasurableSet[ℱ m] s) :
     ∫⁻ ω in s, M m ω ∂P =
-      b * P (s ∩ {ω | hittingAfter M (Ici b) m ω ≠ ⊤}) +
-      ∫⁻ ω in s ∩ {ω | hittingAfter M (Ici b) m ω ≠ ⊤},
-        (stoppedValueLimsup M (hittingAfter M (Ici b) m) ω - b) ∂P +
+      b * P (s ∩ {ω | Function.hittingAfter (M · ω) (Ici b) m ≠ ⊤}) +
+      ∫⁻ ω in s ∩ {ω | Function.hittingAfter (M · ω) (Ici b) m ≠ ⊤},
+        (stoppedValueLimsup M (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) m) ω - b) ∂P +
       ∫⁻ ω in s, stoppedValueLimsup (fun n ω ↦ ENNReal.ofReal
         (predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P m ω -
-          predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P n ω)) (hittingAfter M (Ici b) m) ω ∂P +
-      ⨅ N ≥ m, ∫⁻ ω in s ∩ {ω | (N : WithTop ℕ) < hittingAfter M (Ici b) m ω}, M N ω ∂P := by
+          predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P n ω))
+            (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) m) ω ∂P +
+      ⨅ N ≥ m, ∫⁻ ω in s ∩ {ω | (N : WithTop ℕ) < Function.hittingAfter (M · ω) (Ici b) m},
+        M N ω ∂P := by
   have hT := hM.isStoppingTime_hittingAfter_Ici (m := m) b
-  have hTtop : MeasurableSet {ω | hittingAfter M (Ici b) m ω ≠ ⊤} := by
+  have hTtop : MeasurableSet {ω | Function.hittingAfter (M · ω) (Ici b) m ≠ ⊤} := by
     exact (hT.measurable' (measurableSet_singleton ⊤)).compl
   rw [hM.setLIntegral_eq_add_stoppedValueLimsup_add_iInf hP h0 hT
-      (fun ω ↦ (Nat.cast_withTop m).trans_le (le_hittingAfter ω)) hs,
+      (fun ω ↦ (Nat.cast_withTop m).trans_le (Function.start_le_hittingAfter _ _ _)) hs,
     setLIntegral_stoppedValueLimsup_hittingAfter b ((ℱ.le m _ hs).inter hTtop)
       inter_subset_right]
 
@@ -338,12 +343,14 @@ the remainders. -/
 theorem lintegral_zero_eq_exact_ville (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
     [IsFiniteMeasure P] (h0 : ∫⁻ ω, M 0 ω ∂P ≠ ∞) (b : ℝ≥0∞) :
     ∫⁻ ω, M 0 ω ∂P =
-      b * P {ω | hittingAfter M (Ici b) 0 ω ≠ ⊤} +
-      ∫⁻ ω in {ω | hittingAfter M (Ici b) 0 ω ≠ ⊤},
-        (stoppedValueLimsup M (hittingAfter M (Ici b) 0) ω - b) ∂P +
+      b * P {ω | Function.hittingAfter (M · ω) (Ici b) 0 ≠ ⊤} +
+      ∫⁻ ω in {ω | Function.hittingAfter (M · ω) (Ici b) 0 ≠ ⊤},
+        (stoppedValueLimsup M (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) 0) ω - b) ∂P +
       ∫⁻ ω, stoppedValueLimsup (fun n ω ↦ ENNReal.ofReal
-        (-predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P n ω)) (hittingAfter M (Ici b) 0) ω ∂P +
-      ⨅ N : ℕ, ∫⁻ ω in {ω | (N : WithTop ℕ) < hittingAfter M (Ici b) 0 ω}, M N ω ∂P := by
+        (-predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P n ω))
+          (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) 0) ω ∂P +
+      ⨅ N : ℕ, ∫⁻ ω in {ω | (N : WithTop ℕ) < Function.hittingAfter (M · ω) (Ici b) 0},
+        M N ω ∂P := by
   simpa using hM.setLIntegral_eq_exact_ville (m := 0) hP h0 b MeasurableSet.univ
 
 /-- **Equality in Ville's inequality.** For an `ℝ≥0∞`-valued supermartingale with finite initial
@@ -352,13 +359,15 @@ expectation under a finite measure, a level `b` and the first time `T` after `m`
 overshoot, the predictable decrease and the remainder of the exact Ville identity vanish. -/
 theorem mul_measure_inter_eq_setLIntegral_iff (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
     [IsFiniteMeasure P] (h0 : ∫⁻ ω, M 0 ω ∂P ≠ ∞) (b : ℝ≥0∞) (hs : MeasurableSet[ℱ m] s) :
-    b * P (s ∩ {ω | hittingAfter M (Ici b) m ω ≠ ⊤}) = ∫⁻ ω in s, M m ω ∂P ↔
-      ∫⁻ ω in s ∩ {ω | hittingAfter M (Ici b) m ω ≠ ⊤},
-        (stoppedValueLimsup M (hittingAfter M (Ici b) m) ω - b) ∂P = 0 ∧
+    b * P (s ∩ {ω | Function.hittingAfter (M · ω) (Ici b) m ≠ ⊤}) = ∫⁻ ω in s, M m ω ∂P ↔
+      ∫⁻ ω in s ∩ {ω | Function.hittingAfter (M · ω) (Ici b) m ≠ ⊤},
+        (stoppedValueLimsup M (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) m) ω - b) ∂P = 0 ∧
       ∫⁻ ω in s, stoppedValueLimsup (fun n ω ↦ ENNReal.ofReal
         (predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P m ω -
-          predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P n ω)) (hittingAfter M (Ici b) m) ω ∂P = 0 ∧
-      ⨅ N ≥ m, ∫⁻ ω in s ∩ {ω | (N : WithTop ℕ) < hittingAfter M (Ici b) m ω}, M N ω ∂P = 0 := by
+          predictablePart (fun n ω ↦ (M n ω).toReal) ℱ P n ω))
+            (fun ω ↦ Function.hittingAfter (M · ω) (Ici b) m) ω ∂P = 0 ∧
+      ⨅ N ≥ m, ∫⁻ ω in s ∩ {ω | (N : WithTop ℕ) < Function.hittingAfter (M · ω) (Ici b) m},
+        M N ω ∂P = 0 := by
   have hfin : ∫⁻ ω in s, M m ω ∂P ≠ ∞ :=
     ((setLIntegral_le_lintegral s _).trans (hM.lintegral_le hP m.zero_le)).trans_lt h0.lt_top |>.ne
   rw [hM.setLIntegral_eq_exact_ville hP h0 b hs, add_assoc, add_assoc] at hfin ⊢
@@ -370,9 +379,9 @@ initial expectation: the exact Ville identity without its overshoot, decrease an
 private theorem mul_measure_inter_exists_le_le (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S)
     [IsFiniteMeasure P] (h0 : ∫⁻ ω, M 0 ω ∂P ≠ ∞) (b : ℝ≥0∞) (hs : MeasurableSet[ℱ m] s) :
     b * P (s ∩ {ω | ∃ n ≥ m, b ≤ M n ω}) ≤ ∫⁻ ω in s, M m ω ∂P := by
-  have hset : {ω | ∃ n ≥ m, b ≤ M n ω} = {ω | hittingAfter M (Ici b) m ω ≠ ⊤} := by
+  have hset : {ω | ∃ n ≥ m, b ≤ M n ω} = {ω | Function.hittingAfter (M · ω) (Ici b) m ≠ ⊤} := by
     ext ω
-    simp [hittingAfter_eq_top_iff]
+    simp [Function.hittingAfter_eq_top_iff]
   rw [hset, hM.setLIntegral_eq_exact_ville hP h0 b hs, add_assoc, add_assoc]
   exact le_self_add
 

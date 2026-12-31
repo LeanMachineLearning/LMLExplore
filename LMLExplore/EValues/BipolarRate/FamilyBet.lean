@@ -13,8 +13,6 @@ import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
-import LMLExplore.Data.EReal.Inv
-import LMLExplore.EValues.EVariable
 import LMLExplore.Topology.Instances.EReal.Lemmas
 
 /-!
@@ -284,7 +282,8 @@ private theorem hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ le
     (hL0 : 0 ≤ L) (hL : ENNReal.log α⁻¹ ≤ L) {k : ℕ} {ω : ℕ → 𝓧}
     (hk : L + ((i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))) ≤
       ∑ j ∈ Finset.range k, v (seqBlock (len i) j ω)) :
-    hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω ≤ (k * len i : ℕ) := by
+    Function.hittingAfter (timeMixture (familyBet len g) · ω) (Set.Ici α⁻¹) 0 ≤
+      (k * len i : ℕ) := by
   set A := (i + 1) * Real.log 2 + (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ)))
   -- `A > 0`, as `log (2 / δ) ≥ 1 - δ / 2`
   have hA : 0 < A := by
@@ -299,7 +298,7 @@ private theorem hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ le
     rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at this
     linarith
   -- after `k` blocks of `len i` observations, the time mixture has reached `α⁻¹`
-  refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
+  refine Function.hittingAfter_le_of_mem (Nat.zero_le _) ?_
   rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
   refine hL.trans (le_trans ?_ (EReal.sub_le_of_le_add ((le_log_familyBet i (k * len i) ω).trans
     (log_le_log_timeMixture_add _ (Nat.mul_ne_zero hk1 (Nat.one_le_iff_ne_zero.1 hlen)) ω))))
@@ -317,7 +316,7 @@ theorem lintegral_hittingAfter_timeMixture_familyBet_le (Q : Measure 𝓧) [IsPr
     {i : ℕ} (hlen : 1 ≤ len i) {δ : ℝ} (hδ : 0 < δ) {v : (Fin (len i) → 𝓧) → ℝ}
     (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C) (hvg : ∀ x, v x ≤ g i x - δ) {a : ℝ}
     (ha : 0 < a) (hva : a ≤ ∫ x, v x ∂Measure.pi fun _ : Fin (len i) ↦ Q) (α : ℝ≥0∞) :
-    ∫⁻ ω, ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
+    ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (timeMixture (familyBet len g) · ω) (Set.Ici α⁻¹) 0)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
       ENNReal.ofReal (len i * ((i + 1) * Real.log 2 +
           (2 * Real.log (len i) + (2 * δ + 2 * Real.log (2 / δ))) + C) / a) +
@@ -334,8 +333,9 @@ theorem lintegral_hittingAfter_timeMixture_familyBet_le (Q : Measure 𝓧) [IsPr
     rw [hL, EReal.coe_ennreal_toReal htop, EReal.coe_toENNReal_eq_max]
     exact le_max_right _ _
   -- the time mixture reaches `α⁻¹` once the walk of the values of `v` reaches `L + A`
-  calc ∫⁻ ω, ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
-      ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+  calc ∫⁻ ω, ENat.toENNReal
+        (Function.hittingAfter (timeMixture (familyBet len g) · ω) (Set.Ici α⁻¹) 0)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
   _ ≤ ENNReal.ofReal (len i * (L + A + C) / a) :=
     lintegral_toENNReal_le_of_le_sum_seqBlock (fun _ ↦ Q) (Nat.one_le_iff_ne_zero.1 hlen) hv hvC
       ha (fun _ ↦ hva) fun k ω hk ↦
@@ -358,7 +358,8 @@ theorem exists_lintegral_hittingAfter_timeMixture_familyBet_le (Q : Measure 𝓧
     [IsProbabilityMeasure Q] {i : ℕ} (hlen : 1 ≤ len i) (hg : Measurable (g i)) {C : ℝ}
     (hgC : ∀ x, g i x ≤ C) (hpos : 0 < ∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q)) :
     ∃ A B : ℝ, ∀ α : ℝ≥0∞,
-      ∫⁻ ω, ENat.toENNReal (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
+      ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (timeMixture (familyBet len g) · ω) (Set.Ici α⁻¹)
+        0)
           ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
         ENNReal.ofReal A + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal B := by
   -- `g i` has a positive integral, so it is integrable

@@ -13,7 +13,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Basic.ENNReal.Real
 import Mathlib.Data.Fintype.Order
 import Mathlib.MeasureTheory.Integral.Bochner.Set
-import Mathlib.MeasureTheory.Integral.IntegrableOn
+import TauCeti.MeasureTheory.Integral.Bochner.Finset
 import TauCeti.MeasureTheory.Integral.Lebesgue.Truncation
 
 /-!
@@ -57,8 +57,8 @@ that are close outside a small set, under combinations of measures and under Dir
 * `MeasureTheory.ae_eq_const_of_ae_le_of_le_integral`: under a probability measure, an integrable
   real function that is almost surely at most `c` and has expectation at least `c` is almost surely
   equal to `c`.
-* `MeasureTheory.integral_sub_const`, `MeasureTheory.integral_const_sub`: under a probability
-  measure, the integral of `f - c` is `∫ f - c`, and that of `c - f` is `c - ∫ f`.
+* `MeasureTheory.integral_sub_const`: under a probability measure, the integral of `f - c` is
+  `∫ f - c`.
 * `MeasureTheory.norm_integral_sub_le_of_norm_sub_le_const`: under a probability measure, the
   integral of an almost everywhere strongly measurable function with values in a Banach space, at
   distance at most `D` of `c` almost surely, is at distance at most `D` of `c`.
@@ -330,12 +330,6 @@ lemma integral_sub_const (hf : Integrable f P) (c : E) :
     ∫ ω, (f ω - c) ∂P = ∫ ω, f ω ∂P - c := by
   rw [integral_sub hf (integrable_const c), integral_const, probReal_univ, one_smul]
 
-/-- Under a probability measure, the integral of a constant minus an integrable function is the
-constant minus the integral of the function. -/
-lemma integral_const_sub (c : E) (hf : Integrable f P) :
-    ∫ ω, (c - f ω) ∂P = c - ∫ ω, f ω ∂P := by
-  rw [integral_sub (integrable_const c) hf, integral_const, probReal_univ, one_smul]
-
 /-- Under a probability measure, if an almost everywhere strongly measurable function with values in
 a Banach space is almost surely at distance at most `D` of `c`, then its integral is at distance at
 most `D` of `c`. -/
@@ -353,14 +347,15 @@ has mean at least `1 - m`. -/
 lemma one_sub_le_integral_one_sub {Y : Ω → ℝ} {m : ℝ} (hYm : AEMeasurable Y P)
     (hY : ∀ᵐ ω ∂P, Y ω ∈ Set.Icc 0 1) (h : ∫ ω, Y ω ∂P ≤ m) :
     1 - m ≤ ∫ ω, 1 - Y ω ∂P := by
-  rw [integral_const_sub 1 (.of_mem_Icc 0 1 hYm hY)]
+  rw [integral_const_sub (.of_mem_Icc 0 1 hYm hY), probReal_univ, one_smul]
   linarith
 
 /-- Under a probability measure, the expectation of a constant minus a finite sum of integrable
 real functions is the constant minus the sum of their expectations. -/
 lemma integral_const_sub_sum (c : ℝ) {g : ι → Ω → ℝ} (hg : ∀ i ∈ s, Integrable (g i) P) :
     ∫ ω, (c - ∑ i ∈ s, g i ω) ∂P = c - ∑ i ∈ s, ∫ ω, g i ω ∂P := by
-  rw [integral_const_sub c (integrable_finsetSum _ hg), integral_finsetSum _ hg]
+  rw [integral_const_sub (integrable_finsetSum _ hg), probReal_univ, one_smul,
+    integral_finsetSum _ hg]
 
 /-- If almost surely `∑ i ∈ s, Z i ≤ B + c ∑ i ∈ s, V i` with `c ≥ 0`, where the `Z i` and `V i`
 are integrable and the expectations of the `V i` sum to at most `C`, then the expectation of

@@ -8,11 +8,11 @@ module
 public import Mathlib.Analysis.SpecialFunctions.Gamma.BohrMollerup
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import Mathlib.Analysis.Complex.ExponentialBounds
-import Mathlib.Analysis.Convex.Deriv
 import Mathlib.Analysis.Real.Pi.Bounds
 import LMLExplore.Analysis.Convex.Slope
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.NegMulLog
+import TauCeti.Analysis.SpecialFunctions.Gamma.LogConvex
 
 /-!
 # Inequalities for the Gamma function
@@ -54,7 +54,8 @@ parameter-free and universal online algorithms use [Ora, Appendix A.2.2].
 
 ## Main statements
 
-* `Real.mul_Gamma_le_rpow_mul_Gamma_add`, `Real.Gamma_add_le_rpow_mul_Gamma`: Wendel's inequality.
+* `Real.mul_Gamma_le_rpow_mul_Gamma_add`: the lower half of Wendel's inequality. The upper half is
+  Tau Ceti's `Real.Gamma_add_le_rpow_mul_Gamma`.
 * `Real.Gamma_add_le_add_sub_half_rpow_mul_Gamma`: [Ora, Lemma A.11].
 * `Real.Gamma_add_le_add_rpow_mul_Gamma`: `Γ(x + s) ≤ (x + s) ^ s * Γ(x)` for every `s ≥ 0`.
 * `Real.sqrt_pi_le_two_mul_Gamma_natCast_div_two`: `√π ≤ 2 Γ(m / 2)` for every integer `m ≥ 1`.
@@ -110,23 +111,6 @@ theorem mul_Gamma_le_rpow_mul_Gamma_add (hx : 0 < x) (hs₀ : 0 ≤ s) (hs₁ : 
     _ = (x + s) ^ (1 - s) * (Gamma (x + s) ^ s * Gamma (x + s) ^ (1 - s)) := by ring
     _ = (x + s) ^ (1 - s) * Gamma (x + s) := by
       rw [← rpow_add hG, add_sub_cancel, rpow_one]
-
-/-- **Wendel's inequality, upper half**: for `x > 0` and `s ∈ [0, 1]`, `Γ(x + s) ≤ x ^ s * Γ(x)`.
-By log-convexity, `Γ(x + s) ≤ Γ(x) ^ (1 - s) * Γ(x + 1) ^ s`. -/
-theorem Gamma_add_le_rpow_mul_Gamma (hx : 0 < x) (hs₀ : 0 ≤ s) (hs₁ : s ≤ 1) :
-    Gamma (x + s) ≤ x ^ s * Gamma x := by
-  have hG := Gamma_pos_of_pos hx
-  rcases hs₀.eq_or_lt with rfl | hs₀
-  · simp
-  rcases hs₁.eq_or_lt with rfl | hs₁
-  · rw [rpow_one, Gamma_add_one hx.ne']
-  have h := Gamma_mul_add_mul_le_rpow_Gamma_mul_rpow_Gamma (s := x) (t := x + 1) hx
-    (by linarith) (sub_pos.2 hs₁) hs₀ (by ring)
-  rw [Gamma_add_one hx.ne', mul_rpow hx.le hG.le] at h
-  calc Gamma (x + s) = Gamma ((1 - s) * x + s * (x + 1)) := by ring_nf
-    _ ≤ Gamma x ^ (1 - s) * (x ^ s * Gamma x ^ s) := h
-    _ = x ^ s * (Gamma x ^ (1 - s) * Gamma x ^ s) := by ring
-    _ = x ^ s * Gamma x := by rw [← rpow_add hG, sub_add_cancel, rpow_one]
 
 /-- **The growth of `Γ` over a shift of at least `1 / 2`** [Ora, Lemma A.11]: for `x > 0` and
 `s ≥ 1 / 2`, `Γ(x + s) ≤ (x + s - 1 / 2) ^ s * Γ(x)`. [Ora, Lemma A.11] is the case `x = T + 1 / 2`

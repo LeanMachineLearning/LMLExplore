@@ -12,6 +12,7 @@ public import Mathlib.Algebra.Order.Field.GeomSum
 public import Mathlib.Analysis.SpecificLimits.Basic
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
+import TauCeti.Data.Finset.Max
 
 /-!
 # Median elimination
@@ -924,7 +925,7 @@ lemma measure_notMem_halve_streamStats_le {ν : Kernel α ℝ} [IsMarkovKernel �
       3 * ENNReal.ofReal (exp (-(t j * (#S / 4 + 2 : ℕ)) / (4 * σ2 * complexityTwo ν))) := by
   -- The set `S'` of the `#S - 1 - ⌊#S / 4⌋` arms of `S` other than `a'` with the largest gaps.
   obtain ⟨S', hS'_sub, hS'_card, hS'_top⟩ := Finset.exists_subset_card_eq_forall_le
-    (Bandits.gap ν) (s := S.erase a') (j := #S - 1 - #S / 4)
+    (S.erase a') (fun a ↦ OrderDual.toDual (Bandits.gap ν a)) (n := #S - 1 - #S / 4)
     (by rw [card_erase_of_mem ha'S]; omega)
   have hS_pos : 0 < #S := card_pos.2 ⟨a', ha'S⟩
   refine measure_notMem_halve_le ha'S hS'_sub (by omega) fun b hb ↦ ?_
@@ -939,8 +940,8 @@ lemma measure_notMem_halve_streamStats_le {ν : Kernel α ℝ} [IsMarkovKernel �
       rcases eq_or_ne c a' with hca | hca
       · rw [hca, Bandits.gap_eq_sub_of_forall_lt ha' a', sub_self]
         exact hΔ.le
-      · exact hS'_top b hb c (mem_sdiff.2 ⟨mem_erase.2 ⟨hca, (mem_sdiff.1 hc).1⟩,
-          (mem_sdiff.1 hc).2⟩)
+      · exact OrderDual.toDual_le_toDual.1
+          (hS'_top b hb c (mem_erase.2 ⟨hca, (mem_sdiff.1 hc).1⟩) (mem_sdiff.1 hc).2)
     have h_card : #S / 4 + 2 ≤ #(insert b (S \ S')) := by
       have hS'S : S' ⊆ S := hS'_sub.trans (erase_subset _ _)
       rw [card_insert_of_notMem fun h ↦ (mem_sdiff.1 h).2 hb, card_sdiff_of_subset hS'S]

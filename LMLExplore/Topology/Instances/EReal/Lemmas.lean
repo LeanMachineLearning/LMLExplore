@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Topology.Instances.EReal.Lemmas
 import Mathlib.Analysis.SpecificLimits.Basic
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # Continuity of functions on the extended reals, limits of sums, and growth rates
@@ -23,7 +24,6 @@ fixed number of indices have a growth rate, then `u` has the same growth rate.
 ## Main statements
 
 * `EReal.continuous_of_continuous_coe_of_tendsto`: the continuity criterion above.
-* `EReal.Tendsto.add`: the limit of a sum is the sum of the limits, unless they are `⊤` and `⊥`.
 * `EReal.tendsto_add_coe_div_natCast`: adding a real constant to `u i` does not change the limit of
   `u i / n i` when `n i → ∞`.
 * `EReal.le_liminf_div_natCast_of_le`: the lower bound on growth rates above.
@@ -60,13 +60,6 @@ theorem continuous_of_continuous_coe_of_tendsto {Y : Type*} [TopologicalSpace Y]
   | top =>
     rw [← continuousWithinAt_compl_self, ContinuousWithinAt, EReal.nhdsWithin_top]
     exact tendsto_map'_iff.2 htop
-
-/-- If `f → a` and `g → b` in `EReal`, and `(a, b)` is neither `(⊤, ⊥)` nor `(⊥, ⊤)`, then
-`f + g → a + b`. -/
-protected theorem Tendsto.add {α : Type*} {l : Filter α} {f g : α → EReal} {a b : EReal}
-    (hf : Tendsto f l (𝓝 a)) (hg : Tendsto g l (𝓝 b)) (h₁ : a ≠ ⊤ ∨ b ≠ ⊥)
-    (h₂ : a ≠ ⊥ ∨ b ≠ ⊤) : Tendsto (fun x ↦ f x + g x) l (𝓝 (a + b)) :=
-  (continuousAt_add h₁ h₂).tendsto.comp (hf.prodMk_nhds hg)
 
 /-- Adding a real constant `c` to extended reals `u i` does not change the limit of the quotients
 `u i / n i`, along a filter for which the natural numbers `n i` tend to infinity. -/

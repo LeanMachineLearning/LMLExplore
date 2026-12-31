@@ -277,7 +277,8 @@ theorem integral_apply_centerMass_le_of_indepFun [IsFiniteMeasure P] {V : Set E}
           ∑ t ∈ range n, α t :=
   integral_apply_centerMass_le_integral_add_integral_regret_div hf hFV hα hαn x u ξ
     (κ := fun _ ↦ Kernel.const (E × E) ρ)
-    (fun t ht ↦ (hind t ht).hasCondDistrib_const ((hx t ht).prodMk hu) (hρ t ht))
+    (fun t ht ↦ (indepFun_iff_hasCondDistrib_const_of_hasLaw ((hx t ht).prodMk hu) (hρ t ht)).1
+      (hind t ht))
     (fun _ _ ↦ ae_of_all _ fun _ _ _ ↦ by rw [Kernel.const_apply]) hxV huV hfx hfu hint
 
 end NormedSpace

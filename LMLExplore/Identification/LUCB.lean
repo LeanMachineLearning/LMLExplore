@@ -12,6 +12,8 @@ public import LMLExplore.MeasureTheory.Order.MeasurableArg
 public import LMLExplore.Probability.Moments.SubGaussian.Bounded
 public import LMLExplore.SequentialLearning.SubGaussianDeviation
 
+import TauCeti.Data.Finset.Max
+
 /-!
 # The stopping rule of LUCB
 
@@ -257,9 +259,10 @@ theorem measureReal_histOutputMeasure_lucb_le_card_mul {env : Environment Unit �
         {p | p.1 ∈ (lucb alg lcb ucb hlcb hucb ε m).stopSet ∧
           p.2 ∉ epsTopMSets μ m ε} ≤ Fintype.card α * S := by
   -- A set `t` of `m` arms with the largest means.
-  obtain ⟨t, -, ht, ht'⟩ := exists_subset_card_eq_forall_le μ (s := univ) (j := m)
-    (by rwa [card_univ])
-  have ht'' : ∀ a ∈ t, ∀ c ∉ t, μ c ≤ μ a := fun a ha c hc ↦ ht' a ha c (by simp [hc])
+  obtain ⟨t, -, ht, ht'⟩ := exists_subset_card_eq_forall_le univ
+    (fun a ↦ OrderDual.toDual (μ a)) (n := m) (by rwa [card_univ])
+  have ht'' : ∀ a ∈ t, ∀ c ∉ t, μ c ≤ μ a := fun a ha c hc ↦
+    OrderDual.toDual_le_toDual.1 (ht' a ha c (mem_univ c) hc)
   -- The deviation event of the arm `a`: underestimation if `a ∈ t`, overestimation otherwise.
   set E : α → Set Ω := fun a ↦ {ω | ∃ n, pullCount X a n ω ≠ 0 ∧
     (a ∈ t ∧ ucb n (history O X Y n ω) a < μ a ∨ a ∉ t ∧ μ a < lcb n (history O X Y n ω) a)}

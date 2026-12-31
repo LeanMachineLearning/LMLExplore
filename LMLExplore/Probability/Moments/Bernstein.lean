@@ -10,7 +10,6 @@ public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Moments.Basic
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Probability.Moments.Basic
-import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
 import TauCeti.MeasureTheory.Measure.Tail
 import TauCeti.Probability.Moments.Basic
 
@@ -212,7 +211,9 @@ theorem measureReal_sqrt_add_le_sum_le_of_ae_le (h_indep : iIndepFun X μ) {b v 
     sum_nonneg fun i _ ↦ integral_nonneg fun ω ↦ sq_nonneg _
   rcases (hm0.trans hv).eq_or_lt with rfl | hv0
   · -- Zero second moments: the sum vanishes almost surely, below the level `b L / 3 > 0`.
-    have hzero := TauCeti.ae_sum_eq_zero_of_sum_integral_sq_eq_zero hX (le_antisymm hv hm0)
+    have hzero : ∀ᵐ ω ∂μ, ∑ i ∈ s, X i ω = 0 :=
+      ((TauCeti.sum_integral_sq_eq_zero_iff fun i hi ↦ (hX i hi).integrable_sq).1
+        (le_antisymm hv hm0)).mono fun ω hω ↦ sum_eq_zero hω
     have hnull : μ.real {ω | √(2 * 0 * L) + b * L / 3 ≤ ∑ i ∈ s, X i ω} = 0 := by
       rw [measureReal_eq_zero_iff]
       refine measure_mono_null (fun ω hω ↦ ?_) (ae_iff.1 hzero)

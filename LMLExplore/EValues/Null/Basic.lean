@@ -287,7 +287,7 @@ theorem measure_univ_le_one_of_mem_image2_prod (hS : ∀ P ∈ S, P univ ≤ 1)
   rintro _ ⟨P, hP, Q, hQ, rfl⟩
   have : IsFiniteMeasure Q := ⟨(hT Q hQ).trans_lt ENNReal.one_lt_top⟩
   rw [← univ_prod_univ, Measure.prod_prod]
-  exact mul_le_one' (hS P hP) (hT Q hQ)
+  exact mul_le_one (hS P hP) (hT Q hQ)
 
 end Prod
 

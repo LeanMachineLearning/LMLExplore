@@ -9,11 +9,9 @@ public import LMLExplore.ReinforcementLearning.TemporalDifference.MeanPath
 public import LMLExplore.ReinforcementLearning.TemporalDifference.TDUpdate
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Independence.Basic
-import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 import LeanMachineLearning.ForMathlib.Probability.Independence.Basic
 import LMLExplore.MeasureTheory.Function.L2Space.Basic
 import LMLExplore.Probability.HasCondDistrib
-import LMLExplore.Probability.Process.Filtration
 import LMLExplore.ReinforcementLearning.LearningRate
 
 /-!
@@ -166,7 +164,7 @@ theorem integral_norm_sub_sq_succ_le [CompleteSpace E] (hP : P.Invariant ν)
         2 * α t ^ 2 * ∫ o, ‖tdUpdate φ R γ θ' o‖ ^ 2 ∂(ν ⊗ₘ P) := by
   have hmom := aemeasurable_and_memLp_norm hφ hθ hθ₀ hθ₀' (fun t ↦ (hO t).aemeasurable)
   obtain ⟨hX, hX'⟩ := hmom t
-  have hcd := (hind t).hasCondDistrib_const hX (hO t)
+  have hcd := (indepFun_iff_hasCondDistrib_const_of_hasLaw hX (hO t)).1 (hind t)
   set g : E × (𝓢 × 𝓢) → ℝ := fun p ↦ ‖θ' - (p.1 + α t • tdUpdate φ R γ p.1 p.2)‖ ^ 2 with hg
   have hgm : Measurable g :=
     (((measurable_add_smul_tdUpdate (α t)).const_sub θ').norm).pow_const 2

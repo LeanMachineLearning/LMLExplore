@@ -11,6 +11,7 @@ public import LMLExplore.EValues.PostHoc
 import LMLExplore.EValues.EProcess.SequentialTest
 public import Mathlib.Probability.Independence.Integration
 import LMLExplore.Probability.Independence.Basic
+import TauCeti.Data.Finset.Max
 
 /-!
 # Closed testing with e-values
@@ -385,11 +386,11 @@ theorem adjustedEValue_eq_iInf_of_exchange [Finite ι] (he : ExchangeMonotone (e
   refine le_antisymm (le_iInf₂ fun T _ ↦ le_iInf fun _ ↦ adjustedEValue_le (mem_insert_self k T))
     (le_adjustedEValue_iff.2 fun S hS ↦ ?_)
   -- Compare `S` with `k` together with a set of `#S - 1` smallest values other than `k`.
-  obtain ⟨T, hTk, hT, hTx⟩ := exists_subset_card_eq_forall_le (fun i ↦ OrderDual.toDual (x i))
+  obtain ⟨T, hTk, hT, hTx⟩ := exists_subset_card_eq_forall_le _ x
     (card_le_card (erase_subset_erase k (subset_univ S)))
   have hkT : k ∉ T := fun h ↦ notMem_erase k univ (hTk h)
   replace hTx : ∀ i ∈ T, ∀ j ∉ T, j ≠ k → x i ≤ x j := fun i hi j hj hjk ↦
-    hTx i hi j (mem_sdiff.2 ⟨mem_erase.2 ⟨hjk, mem_univ j⟩, hj⟩)
+    hTx i hi j (mem_erase.2 ⟨hjk, mem_univ j⟩) hj
   refine iInf₂_le_of_le T hkT (iInf_le_of_le hTx (he.le_of_card_eq ?_ fun i hi j hj ↦ ?_))
   · rw [card_insert_of_notMem hkT, hT, card_erase_add_one hS]
   · simp only [mem_sdiff, mem_insert, not_or] at hi hj

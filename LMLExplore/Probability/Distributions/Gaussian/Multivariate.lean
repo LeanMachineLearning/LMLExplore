@@ -8,7 +8,7 @@ module
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Topology.Algebra.ContinuousAffineMap
-public import TauCeti.Probability.Moments.Covariance
+public import TauCeti.Probability.Moments.Covariance.Basic
 import LMLExplore.Probability.Moments.Covariance.Bilin
 import Mathlib.Analysis.InnerProductSpace.EuclideanDist
 import Mathlib.Probability.Distributions.Gaussian.Fernique

@@ -623,8 +623,9 @@ theorem logConcave_lintegral_gaussianPDF_mean
     (hπ : ∀ ⦃t : ℝ⦄, 0 ≤ t → t ≤ 1 → π.HasPrekopaLeindler t) (v : ℝ≥0) :
     TauCeti.LogConcave fun x ↦ ∫⁻ θ, gaussianPDF θ v x ∂π :=
   -- the linear map exchanges the observation and the mean: its value at `(x, θ)` is `(θ, x)`
-  ((logConcave_uncurry_gaussianPDF v).comp_linearMap
-    (LinearEquiv.prodComm ℝ ℝ ℝ).toLinearMap).lintegral_prod_right hπ (by fun_prop)
+  ((logConcave_uncurry_gaussianPDF v).comp_affineMap
+    (LinearEquiv.prodComm ℝ ℝ ℝ).toLinearMap.toAffineMap).lintegral_prod_right hπ
+    (Measurable.comp (g := fun p : ℝ × ℝ ↦ gaussianPDF p.1 v p.2) (by fun_prop) measurable_swap)
 
 /-- **The posterior variance for a log-concave prior**: if the measure `π`, possibly of infinite
 mass, has the Prékopa–Leindler property at every weight `0 ≤ t ≤ 1`, for instance if it has a
@@ -681,7 +682,8 @@ theorem logConcave_lintegral_gaussianPDF_mean_conv [SFinite π']
     Measurable.lintegral_prod_left' (f := fun p : ℝ × ℝ ↦ gaussianPDF p.1 v p.2) (by fun_prop)
   simp_rw [lintegral_gaussianPDF_mean_conv]
   -- the value of the linear map at `(x, θ)` is `x - θ`, by definition
-  exact (hπ'.comp_linearMap (LinearMap.fst ℝ ℝ ℝ - LinearMap.snd ℝ ℝ ℝ)).lintegral_prod_right hπ
+  exact (hπ'.comp_affineMap
+    (LinearMap.fst ℝ ℝ ℝ - LinearMap.snd ℝ ℝ ℝ).toAffineMap).lintegral_prod_right hπ
     (hm.comp (measurable_fst.sub measurable_snd))
 
 end ProbabilityTheory

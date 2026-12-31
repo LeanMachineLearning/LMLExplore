@@ -10,7 +10,7 @@ public import LMLExplore.EValues.Null.PointwiseClosure
 public import LMLExplore.MeasureTheory.Measure.SingletonLLR
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Countable
-import LMLExplore.Topology.Instances.EReal.Lemmas
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # The least favorable laws of a null

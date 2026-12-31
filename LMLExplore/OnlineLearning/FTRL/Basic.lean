@@ -14,6 +14,7 @@ public import LMLExplore.OnlineLearning.FTRL.Stability
 public import Mathlib.Topology.Order.Compact
 import LMLExplore.Analysis.Convex.Extrema
 import LMLExplore.Analysis.Real.Sqrt
+import TauCeti.Analysis.Convex.Strong
 
 /-!
 # Follow the regularized leader

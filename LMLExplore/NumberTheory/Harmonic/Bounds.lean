@@ -9,6 +9,8 @@ public import LMLExplore.Algebra.BigOperators.Intervals
 public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.NumberTheory.Harmonic.Bounds
 
+import TauCeti.Analysis.SpecialFunctions.Log.Basic
+
 /-!
 # Real-valued bounds on the harmonic sums
 

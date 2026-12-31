@@ -7,8 +7,8 @@ module
 
 public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 public import LMLExplore.Data.Finset.Card
-import LMLExplore.EValues.EVariable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import TauCeti.Data.Finset.Max
 
 /-!
 # The closed e-BH procedure
@@ -287,9 +287,12 @@ theorem exists_isMeanConsistent_forall_card_le [Finite ι] (e : ι → ℝ≥0�
   have := Fintype.ofFinite ι
   obtain ⟨R, hR, hRmax⟩ := exists_max_image ({R | IsMeanConsistent e α R} : Finset (Finset ι))
     card ⟨∅, by simp⟩
-  obtain ⟨T, -, hT, hTe⟩ := exists_subset_card_eq_forall_le e (card_le_univ R)
-  refine ⟨T, ((mem_filter.1 hR).2).of_forall_le hT fun i hi j hj ↦ hTe i hi j (by simpa),
-    fun R' hR' ↦ hT ▸ hRmax R' (by simpa using hR'), fun i hi j hj ↦ hTe i hi j (by simpa)⟩
+  obtain ⟨T, -, hT, hTe⟩ := exists_subset_card_eq_forall_le univ (fun i ↦ OrderDual.toDual (e i))
+    (card_le_univ R)
+  have hTe' : ∀ i ∈ T, ∀ j ∉ T, e j ≤ e i := fun i hi j hj ↦
+    OrderDual.toDual_le_toDual.1 (hTe i hi j (mem_univ j) hj)
+  exact ⟨T, ((mem_filter.1 hR).2).of_forall_le hT hTe',
+    fun R' hR' ↦ hT ▸ hRmax R' (by simpa using hR'), hTe'⟩
 
 /-- **A largest mean-consistent set among the largest e-values contains the e-BH rejection
 set**: closed e-BH improves e-BH in power [XSF+26, Theorem 17]. -/

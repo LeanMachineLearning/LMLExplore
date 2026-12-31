@@ -38,8 +38,6 @@ that of its type.
 
 ## Main statements
 
-* `Real.prod_le_sum_div_card_pow`: for `z ≥ 0` on `s`,
-  `∏ i ∈ s, z i ≤ ((∑ i ∈ s, z i) / #s) ^ #s`.
 * `Real.prod_rpow_le_prod_div_sum_rpow`: for `x, u ≥ 0` on `s` with `∑ i ∈ s, u i ≤ 1`,
   `∏ i ∈ s, u i ^ x i ≤ ∏ i ∈ s, (x i / ∑ j ∈ s, x j) ^ x i` [Ora, Lemma 10.3].
 * `Real.sum_rpow_le_card_rpow_mul_rpow_sum`: the power mean inequality for an exponent
@@ -61,22 +59,6 @@ public section
 open Finset
 
 namespace Real
-
-/-- **AM-GM inequality**, product form: for `z ≥ 0` on `s`,
-`∏ i ∈ s, z i ≤ ((∑ i ∈ s, z i) / #s) ^ #s`. -/
-theorem prod_le_sum_div_card_pow {ι : Type*} (s : Finset ι) {z : ι → ℝ}
-    (hz : ∀ i ∈ s, 0 ≤ z i) :
-    ∏ i ∈ s, z i ≤ ((∑ i ∈ s, z i) / #s) ^ #s := by
-  rcases s.eq_empty_or_nonempty with rfl | hs
-  · simp
-  have hcard : (0 : ℝ) < #s := by exact_mod_cast hs.card_pos
-  have h := Real.geom_mean_le_arith_mean s (fun _ ↦ 1) z (fun _ _ ↦ zero_le_one)
-    (by simpa using hcard) hz
-  simp only [Real.rpow_one, sum_const, nsmul_eq_mul, mul_one, one_mul] at h
-  have hprod : 0 ≤ ∏ i ∈ s, z i := prod_nonneg hz
-  calc ∏ i ∈ s, z i = ((∏ i ∈ s, z i) ^ ((#s : ℝ)⁻¹)) ^ #s :=
-        (Real.rpow_inv_natCast_pow hprod hs.card_pos.ne').symm
-    _ ≤ ((∑ i ∈ s, z i) / #s) ^ #s := by gcongr
 
 /-- **Hölder's inequality for two terms**, with exponents `p, q ≥ 0` summing to `1`: the weighted
 geometric mean `(a, b) ↦ a ^ p * b ^ q` is superadditive on the nonnegative quadrant,

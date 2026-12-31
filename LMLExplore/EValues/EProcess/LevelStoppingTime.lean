@@ -15,6 +15,7 @@ import LMLExplore.MeasureTheory.Measure.Prod
 import LMLExplore.Probability.Process.AuxiliaryVariables
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Probability.ProductMeasure.MarkovProperty
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Sequential tests as stopping times
@@ -30,22 +31,22 @@ against which tests of power one exist, are stated.
 
 This file relates it to the other instruments of anytime-valid inference
 (`ProbabilityTheory.IsTimeUniform`, `ProbabilityTheory.IsSequentialTest`,
-`ProbabilityTheory.IsPProcess`, `ProbabilityTheory.IsEProcess`). A stopping time `τ` is a
-level-`α` sequential test exactly when the events `{τ ≤ n}` are time-uniformly valid at level `α`,
-and the first time at which one of time-uniformly valid events occurs is a sequential test. So
-`τ` is a level-`α` sequential test exactly when the adapted `{0, 1}`-valued process `𝟙{τ ≤ n}`,
-which rejects from time `τ` on, is a level-`α` sequential test in the sense of
-`IsSequentialTest`; conversely the rejection events of a `{0, 1}`-valued sequential test `φ` are
-those of the first time `hittingAfter φ {1} 0` at which it rejects, and the first rejection time
-of `𝟙{τ ≤ n}` is `τ` (`MeasureTheory.hittingAfter_indicator_setOf_le_apply`). For every null,
-the first time an e-process reaches `α⁻¹` is a level-`α` sequential test, at every level `α`, `0`
-included, by Ville's inequality for e-processes; for `α ≠ ∞` every level-`α` sequential test is of
-this form, with the e-process `α⁻¹ * 𝟙{τ ≤ n}` [RW, Proposition 7.8]. The first time a p-process
-is at most `α` is a level-`α` sequential test [RRLK, Proposition 11]. The minimum of two
-sequential tests for one null is a sequential test at the sum of their levels, and their maximum
-is a sequential test for the union of their nulls at the common level: these are Bonferroni's
-correction and the intersection-union principle for time-uniformly valid events. Bonferroni's
-correction also applies to countably many sequential tests.
+`ProbabilityTheory.IsPProcess`, `ProbabilityTheory.IsEProcess`). A stopping time `τ` is a level-`α`
+sequential test exactly when the events `{τ ≤ n}` are time-uniformly valid at level `α`, and the
+first time at which one of time-uniformly valid events occurs is a sequential test. So `τ` is a
+level-`α` sequential test exactly when the adapted `{0, 1}`-valued process `𝟙{τ ≤ n}`, which rejects
+from time `τ` on, is a level-`α` sequential test in the sense of `IsSequentialTest`; conversely the
+rejection events of a `{0, 1}`-valued sequential test `φ` are those of the first time
+`Function.hittingAfter (φ · ω) {1} 0` at which it rejects, and the first rejection time of
+`𝟙{τ ≤ n}` is `τ` (`MeasureTheory.hittingAfter_indicator_setOf_le_apply`). For every null, the first
+time an e-process reaches `α⁻¹` is a level-`α` sequential test, at every level `α`, `0` included, by
+Ville's inequality for e-processes; for `α ≠ ∞` every level-`α` sequential test is of this form,
+with the e-process `α⁻¹ * 𝟙{τ ≤ n}` [RW, Proposition 7.8]. The first time a p-process is at most `α`
+is a level-`α` sequential test [RRLK, Proposition 11]. The minimum of two sequential tests for one
+null is a sequential test at the sum of their levels, and their maximum is a sequential test for the
+union of their nulls at the common level: these are Bonferroni's correction and the
+intersection-union principle for time-uniformly valid events. Bonferroni's correction also applies
+to countably many sequential tests.
 
 Two kinds of sequential tests look at the data in stages. A test that looks at the data once
 rejects at the time `n` if an e-variable known at this time is at least `α⁻¹`. For i.i.d.
@@ -183,7 +184,8 @@ at level `α`, the first time at which one of them occurs, `⊤` where none does
 sequential test. -/
 theorem IsTimeUniform.isLevelStoppingTime_hittingAfter {A : ℕ → Set Ω}
     (h : IsTimeUniform A ℱ S α) :
-    IsLevelStoppingTime (hittingAfter (fun n ↦ (A n).indicator fun _ ↦ (1 : ℝ)) {1} 0) ℱ S α where
+    IsLevelStoppingTime (fun ω ↦ Function.hittingAfter (fun n ↦ (A n).indicator (fun _ ↦ (1 : ℝ)) ω)
+      {1} 0) ℱ S α where
   isStoppingTime := Adapted.isStoppingTime_hittingAfter
     (fun n ↦ measurable_const.indicator (h.measurableSet n)) (measurableSet_singleton 1)
   measure_lt_top_le P hP := by
@@ -421,14 +423,15 @@ theorem IsLevelStoppingTime.isSequentialTest (hτ : IsLevelStoppingTime τ ℱ S
   isLevelStoppingTime_iff_isSequentialTest.1 hτ
 
 /-- **The first rejection time of a sequential test.** A `{0, 1}`-valued adapted process `φ` is a
-level-`α` sequential test exactly when the first time `hittingAfter φ {1} 0` at which it rejects is
-a level-`α` sequential test, as a stopping time: both reject on the same event. -/
+level-`α` sequential test exactly when the first time `Function.hittingAfter (φ · ω) {1} 0` at which
+it rejects is a level-`α` sequential test, as a stopping time: both reject on the same event. -/
 theorem isSequentialTest_iff_isLevelStoppingTime_hittingAfter (hφ : Adapted ℱ φ)
     (h01 : ∀ n ω, φ n ω = 0 ∨ φ n ω = 1) :
-    IsSequentialTest φ ℱ S α ↔ IsLevelStoppingTime (hittingAfter φ {1} 0) ℱ S α := by
-  have h_lt_top : {ω | hittingAfter φ {1} 0 ω < ⊤} = {ω | ∃ n, φ n ω = 1} := by
+    IsSequentialTest φ ℱ S α ↔ IsLevelStoppingTime (fun ω ↦ Function.hittingAfter (φ · ω) {1} 0) ℱ S
+      α := by
+  have h_lt_top : {ω | Function.hittingAfter (φ · ω) {1} 0 < ⊤} = {ω | ∃ n, φ n ω = 1} := by
     ext ω
-    simp [hittingAfter_lt_top_iff]
+    simp [Function.hittingAfter_lt_top_iff]
   refine ⟨fun h ↦ ⟨hφ.isStoppingTime_hittingAfter (measurableSet_singleton 1), ?_⟩,
     fun h ↦ ⟨hφ, h01, ?_⟩⟩
   · simpa only [h_lt_top] using h.measure_exists_eq_one_le
@@ -437,7 +440,7 @@ theorem isSequentialTest_iff_isLevelStoppingTime_hittingAfter (hφ : Adapted ℱ
 /-- The first time at which a level-`α` sequential test `φ` rejects is a level-`α` sequential
 test, as a stopping time. -/
 theorem IsSequentialTest.isLevelStoppingTime_hittingAfter (hφ : IsSequentialTest φ ℱ S α) :
-    IsLevelStoppingTime (hittingAfter φ {1} 0) ℱ S α :=
+    IsLevelStoppingTime (fun ω ↦ Function.hittingAfter (φ · ω) {1} 0) ℱ S α :=
   (isSequentialTest_iff_isLevelStoppingTime_hittingAfter hφ.adapted hφ.eq_zero_or_eq_one).1 hφ
 
 /-! ### Sequential tests from e-variables, e-processes and p-processes -/
@@ -458,10 +461,10 @@ theorem IsEVar.isLevelStoppingTime_ite {X : Ω → ℝ≥0∞} (hX : IsEVar X S)
 level-`α` sequential test, at every level `α`, `0` included: this is Ville's inequality for
 e-processes, through the p-process `E⁻¹`. -/
 theorem IsEProcess.isLevelStoppingTime_hittingAfter (hE : IsEProcess E ℱ S) (α : ℝ≥0∞) :
-    IsLevelStoppingTime (hittingAfter E (Ici α⁻¹) 0) ℱ S α where
+    IsLevelStoppingTime (fun ω ↦ Function.hittingAfter (E · ω) (Ici α⁻¹) 0) ℱ S α where
   isStoppingTime := hE.adapted.isStoppingTime_hittingAfter measurableSet_Ici
   measure_lt_top_le P hP := by
-    simpa [hittingAfter_lt_top_iff, ENNReal.inv_le_iff_inv_le] using
+    simpa [Function.hittingAfter_lt_top_iff, ENNReal.inv_le_iff_inv_le] using
       hE.isPProcess_inv.measure_exists_le_le hP α
 
 /-- **The e-process of a sequential test** [RW, Proposition 7.8]. A level-`α` sequential test `τ`
@@ -474,7 +477,8 @@ theorem IsLevelStoppingTime.isEProcess_inv_mul_indicator (hτ : IsLevelStoppingT
 level `α ≠ ∞`, a random time is a level-`α` sequential test exactly when it is the first time some
 e-process reaches `α⁻¹`. -/
 theorem isLevelStoppingTime_iff_exists_isEProcess (hα : α ≠ ∞) :
-    IsLevelStoppingTime τ ℱ S α ↔ ∃ E, IsEProcess E ℱ S ∧ τ = hittingAfter E (Ici α⁻¹) 0 := by
+    IsLevelStoppingTime τ ℱ S α ↔ ∃ E, IsEProcess E ℱ S ∧ τ =
+      (fun ω ↦ Function.hittingAfter (E · ω) (Ici α⁻¹) 0) := by
   refine ⟨fun hτ ↦ ⟨_, hτ.isEProcess_inv_mul_indicator, ?_⟩, fun ⟨E, hE, hτE⟩ ↦
     hτE ▸ hE.isLevelStoppingTime_hittingAfter α⟩
   -- `α⁻¹ * 𝟙{τ ≤ n}` reaches `α⁻¹` exactly from time `τ` on, since `α⁻¹ ≠ 0`
@@ -491,14 +495,14 @@ theorem IsEProcess.exists_isLevelStoppingTime_ae_lt_top (hE : IsEProcess E ℱ S
   filter_upwards [hQ] with ω hω
   -- the threshold `α⁻¹` is finite, so it is exceeded by some value of the unbounded process
   obtain ⟨n, hn⟩ := lt_iSup_iff.1 (hω ▸ ENNReal.inv_lt_top.2 (pos_iff_ne_zero.2 hα))
-  exact hittingAfter_lt_top_iff.2 ⟨n, Nat.zero_le n, mem_Ici.2 hn.le⟩
+  exact Function.hittingAfter_lt_top_iff.2 ⟨n, Nat.zero_le n, mem_Ici.2 hn.le⟩
 
 /-- **Thresholding a p-process** [RRLK, Proposition 11 (1)]. The first time a p-process is at
 most `α` is a level-`α` sequential test. -/
 theorem IsPProcess.isLevelStoppingTime_hittingAfter (hp : IsPProcess p ℱ S) (α : ℝ≥0∞) :
-    IsLevelStoppingTime (hittingAfter p (Iic α) 0) ℱ S α where
+    IsLevelStoppingTime (fun ω ↦ Function.hittingAfter (p · ω) (Iic α) 0) ℱ S α where
   isStoppingTime := hp.adapted.isStoppingTime_hittingAfter measurableSet_Iic
   measure_lt_top_le P hP := by
-    simpa [hittingAfter_lt_top_iff] using hp.measure_exists_le_le hP α
+    simpa [Function.hittingAfter_lt_top_iff] using hp.measure_exists_le_le hP α
 
 end ProbabilityTheory

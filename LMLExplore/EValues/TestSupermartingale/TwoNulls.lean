@@ -16,7 +16,6 @@ import LMLExplore.EValues.EffectiveSet.CountableMixture
 import LMLExplore.EValues.TestBet
 import LMLExplore.EValues.TestSupermartingale.ConvexHull
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
-import TauCeti.Data.EReal.Operations
 
 /-!
 # Tests between two nulls
@@ -105,12 +104,13 @@ theorem klBer_div_maxEPower_le_lintegral_min_hittingAfter [Countable 𝓧]
     (hM' : IsTestSupermartingale M' Filtration.piLT (iidNull H₁)) {α β : ℝ≥0∞}
     (hαβ : α + β ≤ 1) {Q : Measure 𝓧} [IsProbabilityMeasure Q] (hQ : Q ∈ H₀) :
     klBer (1 - α.toReal) β.toReal / (maxEPower Q H₁).toENNReal ≤
-      ∫⁻ ω, ENat.toENNReal (min (hittingAfter M (Ici α⁻¹) 0 ω)
-        (hittingAfter M' (Ici β⁻¹) 0 ω) : WithTop ℕ) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
+      ∫⁻ ω, ENat.toENNReal (min (Function.hittingAfter (M · ω) (Ici α⁻¹) 0)
+        (Function.hittingAfter (M' · ω) (Ici β⁻¹) 0) : WithTop ℕ) ∂Measure.infinitePi
+          (fun _ : ℕ ↦ Q) := by
   classical
   set Q₀ := Measure.infinitePi (fun _ : ℕ ↦ Q)
-  set τ := hittingAfter M (Ici α⁻¹) 0
-  set τ' := hittingAfter M' (Ici β⁻¹) 0
+  set τ := fun ω ↦ Function.hittingAfter (M · ω) (Ici α⁻¹) 0
+  set τ' := fun ω ↦ Function.hittingAfter (M' · ω) (Ici β⁻¹) 0
   have hτ : IsStoppingTime Filtration.piLT τ :=
     hM.adapted.isStoppingTime_hittingAfter measurableSet_Ici
   have hτ' : IsStoppingTime Filtration.piLT τ' :=
@@ -218,7 +218,8 @@ theorem measure_min_hittingAfter_lt_top_le_of_mem_effectiveSet
     (hM' : IsTestSupermartingale M' Filtration.piLT (iidNull H₁)) (α β : ℝ≥0∞)
     {Q : Measure 𝓧} [IsProbabilityMeasure Q] (hQ₀ : Q ∈ H₀) (hQ₁ : Q ∈ effectiveSet H₁) :
     Measure.infinitePi (fun _ : ℕ ↦ Q)
-      {ω | min (hittingAfter M (Ici α⁻¹) 0 ω) (hittingAfter M' (Ici β⁻¹) 0 ω) < ⊤} ≤ α + β :=
+      {ω | min (Function.hittingAfter (M · ω) (Ici α⁻¹) 0)
+        (Function.hittingAfter (M' · ω) (Ici β⁻¹) 0) < ⊤} ≤ α + β :=
   (((hM.isLevelStoppingTime_hittingAfter α).anti_set
     (singleton_subset_iff.2 (infinitePi_mem_iidNull hQ₀))).min
     (isLevelStoppingTime_hittingAfter_infinitePi_of_mem_effectiveSet hH₁ hpos hM' hQ₁
@@ -240,7 +241,8 @@ theorem measure_min_hittingAfter_lt_top_le_of_tendsto [Countable 𝓧]
     (hR : ∀ᶠ i in l, R i ∈ convexHull ℝ≥0∞ H₁)
     (hQR : ∀ x, Tendsto (fun i ↦ R i {x}) l (𝓝 (Q {x}))) :
     Measure.infinitePi (fun _ : ℕ ↦ Q)
-      {ω | min (hittingAfter M (Ici α⁻¹) 0 ω) (hittingAfter M' (Ici β⁻¹) 0 ω) < ⊤} ≤ α + β := by
+      {ω | min (Function.hittingAfter (M · ω) (Ici α⁻¹) 0)
+        (Function.hittingAfter (M' · ω) (Ici β⁻¹) 0) < ⊤} ≤ α + β := by
   -- `Q` is in the effective null of `H₁`, by Fatou's lemma for sums
   exact measure_min_hittingAfter_lt_top_le_of_mem_effectiveSet hH₁ hpos hM hM' α β hQ
     (mem_effectiveSet_of_measure_le_liminf (hR.mono fun i hi ↦ convexHull_subset_effectiveSet hi)

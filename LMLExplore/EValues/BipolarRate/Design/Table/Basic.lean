@@ -10,7 +10,6 @@ public import LMLExplore.Probability.ProductMeasure.Table
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Independence.InfinitePi
-import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
@@ -197,7 +196,7 @@ lemma designLaw_withDensity (μ : α → Measure 𝓧) [∀ a, SigmaFinite (μ a
 of the table of the design `n`. -/
 lemma designLaw_smul {c : α → ℝ≥0∞} (hc : ∀ a, c a ≠ ∞) (μ : α → Measure 𝓧) (n : α → ℕ) :
     designLaw (fun a ↦ c a • μ a) n = (∏ a, c a ^ n a) • designLaw μ n := by
-  rw [designLaw_def, designLaw_def, Measure.pi_smul fun p : Σ a, Fin (n a) ↦ hc p.1,
+  rw [designLaw_def, designLaw_def, Measure.pi_smul_of_ne_top fun p : Σ a, Fin (n a) ↦ hc p.1,
     Fintype.prod_sigma]
   simp
 

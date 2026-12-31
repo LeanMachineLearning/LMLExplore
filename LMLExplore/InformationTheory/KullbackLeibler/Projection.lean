@@ -94,8 +94,8 @@ protected theorem fitLaw (hg : MeasurePreserving g π π) (hg' : MeasurePreservi
       ← Measure.map_map hf hg.measurable, hg.map_eq]
   have hinv : (μ.rnDeriv (π.map f) ∘ f) ∘ g =ᵐ[π] μ.rnDeriv (π.map f) ∘ f :=
     (hfg.fun_comp _).trans (ae_eq_comp hf.aemeasurable (hg'.rnDeriv_comp_aeEq hg'f))
-  have hmap := Measure.map_withDensity_comp (μ := π) hg.measurable
-    ((Measure.measurable_rnDeriv μ (π.map f)).comp hf)
+  have hmap := Measure.map_withDensity_comp (μ := π) hg.measurable.aemeasurable
+    ((Measure.measurable_rnDeriv μ (π.map f)).comp hf).aemeasurable
   rw [hg.map_eq, withDensity_congr_ae hinv] at hmap
   refine ⟨hg.measurable, ?_⟩
   simpa only [Measure.fitLaw_def, Function.comp_def] using hmap

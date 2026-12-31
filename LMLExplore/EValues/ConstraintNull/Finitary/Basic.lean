@@ -15,16 +15,12 @@ public import Mathlib.MeasureTheory.Measure.FiniteMeasure
 public import Mathlib.Topology.Metrizable.Basic
 import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
 import LMLExplore.Analysis.Convex.Cone.Dual
-import LMLExplore.Analysis.Convex.Simplex
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.LinearAlgebra.FiniteDimensional.Lemmas
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
-import Mathlib.Algebra.BigOperators.Finsupp.Basic
 import Mathlib.MeasureTheory.Function.LpSpace.ContinuousFunctions
-import Mathlib.MeasureTheory.Integral.BoundedContinuousFunction
 import Mathlib.MeasureTheory.Measure.Prokhorov
-import Mathlib.Topology.Algebra.Module.FiniteDimension
 
 /-!
 # Finitary complete classes of constraint nulls
@@ -442,7 +438,7 @@ theorem exists_mem_finSuppConstraintLaws_pos_of_sum_le_neg_one
       (1 + C)⁻¹ * (C * (p.sum fun y a ↦ a * F y) + r.sum fun y a ↦ a * F y) := by
     simp only [← Finsupp.linearCombination_apply, ← smul_eq_mul, map_smul, map_add]
   refine ⟨(1 + C)⁻¹ • (C • p + r), mem_finSuppConstraintLaws_iff.2 ⟨fun y ↦ ?_, ?_, ?_⟩, ?_⟩
-  · simp only [Finsupp.smul_apply, Finsupp.add_apply, smul_eq_mul]
+  · simp only [smul_apply, add_apply, smul_eq_mul]
     exact mul_nonneg (by positivity) (add_nonneg (mul_nonneg hC0 (hp0 y)) (hr0 y))
   · have h := hsum fun _ ↦ 1
     simp only [mul_one, hp1, hr1] at h
@@ -461,7 +457,7 @@ theorem exists_mem_finSuppConstraintLaws_pos_of_sum_le_neg_one
     have h1 : C * (p.sum fun y a ↦ a * s t y) + (r.sum fun y a ↦ a * s t y) ≤ 0 := by
       nlinarith [hps t, hC t]
     nlinarith [mul_nonpos_of_nonneg_of_nonpos c.coe_nonneg h1]
-  · simp only [Finsupp.smul_apply, Finsupp.add_apply, smul_eq_mul]
+  · simp only [smul_apply, add_apply, smul_eq_mul]
     exact mul_pos (by positivity) (add_pos_of_nonneg_of_pos (mul_nonneg hC0 (hp0 x)) hrx)
 
 end Charged
@@ -623,7 +619,7 @@ private lemma integrable_section (hs : ∀ x, Continuous fun t ↦ s t x) (ν : 
 
 private lemma continuous_integralVec (hs : ∀ x, Continuous fun t ↦ s t x) :
     Continuous (integralVec s) :=
-  continuous_pi fun x ↦ FiniteMeasure.continuous_integral_boundedContinuousFunction
+  continuous_pi fun x ↦ FiniteMeasure.continuous_integral
     (sectionBCF hs x)
 
 /-- Against a measure of mass at most `1`, the integral of a generator section is at most its
@@ -741,7 +737,7 @@ private noncomputable def integralCone (hs : ∀ x, Continuous fun t ↦ s t x) 
     rintro c _ ⟨ν, rfl⟩
     refine ⟨(c : ℝ).toNNReal • ν, funext fun x ↦ ?_⟩
     simp only [integralVec_apply, FiniteMeasure.toMeasure_smul, integral_smul_nnreal_measure,
-      ← Nonneg.coe_smul, Pi.smul_apply, NNReal.smul_def, Real.coe_toNNReal _ c.property]
+      ← Nonneg.coe_smul, Pi.smul_apply, NNReal.smul_def, Real.coe_toNNReal _ c.val_nonneg]
 
 /-- The cone `{ℓ + ∫ s t ∂ν}` of the members `ℓ` of `L` plus the integrals of the generators. -/
 private noncomputable def generatorCone (L : Submodule ℝ (X → ℝ))

@@ -96,12 +96,12 @@ variable (α : Type*) [MeasurableSpace α]
 /-- The bounded measurable real functions on `α`, as a subalgebra of `ℓ^∞(α, ℝ)`. -/
 noncomputable def boundedMeasurable : Subalgebra ℝ ℓ^∞(α, ℝ) where
   carrier := {f | Measurable ⇑f}
-  mul_mem' hf hg := by simpa [lp.infty_coeFn_mul] using hf.mul hg
+  mul_mem' hf hg := by simpa [FunLike.coe_mul] using hf.mul hg
   add_mem' {f g} hf hg := by
-    rw [mem_ofPred_eq, lp.coeFn_add]
+    rw [mem_ofPred_eq, FunLike.coe_add]
     exact hf.add hg
   algebraMap_mem' c := by
-    rw [mem_ofPred_eq, Algebra.algebraMap_eq_smul_one, lp.coeFn_smul, lp.infty_coeFn_one]
+    rw [mem_ofPred_eq, Algebra.algebraMap_eq_smul_one, FunLike.coe_smul, FunLike.coe_one]
     exact measurable_const.const_smul c
 
 variable {α}
@@ -146,41 +146,38 @@ theorem ext {f g : boundedMeasurable α}
     (h : ∀ x, (f : ℓ^∞(α, ℝ)) x = (g : ℓ^∞(α, ℝ)) x) : f = g :=
   Subtype.ext <| lp.ext <| funext h
 
-@[simp]
+/-! The lemmas on the coercions of `0`, `1`, `-f`, `f + g`, `f - g`, `f * g` and `c • f` are not
+`@[simp]`: `simp` proves them in two steps, with the general lemmas on the coercion of a subobject
+and on the coercion of `ℓ^∞(α, ℝ)` to functions. -/
+
 theorem coeFn_zero : ⇑((0 : boundedMeasurable α) : ℓ^∞(α, ℝ)) = 0 :=
   rfl
 
-@[simp]
 theorem coeFn_one : ⇑((1 : boundedMeasurable α) : ℓ^∞(α, ℝ)) = 1 :=
   rfl
 
-@[simp]
 theorem coeFn_neg (f : boundedMeasurable α) :
     ⇑((-f : boundedMeasurable α) : ℓ^∞(α, ℝ)) = -⇑(f : ℓ^∞(α, ℝ)) :=
   rfl
 
-@[simp]
 theorem coeFn_add (f g : boundedMeasurable α) :
     ⇑((f + g : boundedMeasurable α) : ℓ^∞(α, ℝ)) = ⇑(f : ℓ^∞(α, ℝ)) + ⇑(g : ℓ^∞(α, ℝ)) :=
   rfl
 
-@[simp]
 theorem coeFn_sub (f g : boundedMeasurable α) :
     ⇑((f - g : boundedMeasurable α) : ℓ^∞(α, ℝ)) = ⇑(f : ℓ^∞(α, ℝ)) - ⇑(g : ℓ^∞(α, ℝ)) :=
   rfl
 
-@[simp]
 theorem coeFn_mul (f g : boundedMeasurable α) :
     ⇑((f * g : boundedMeasurable α) : ℓ^∞(α, ℝ)) = ⇑(f : ℓ^∞(α, ℝ)) * ⇑(g : ℓ^∞(α, ℝ)) :=
   rfl
 
-@[simp]
 theorem coeFn_smul (c : ℝ) (f : boundedMeasurable α) :
     ⇑((c • f : boundedMeasurable α) : ℓ^∞(α, ℝ)) = c • ⇑(f : ℓ^∞(α, ℝ)) :=
   rfl
 
 /-- The value of `f - c • 1` at `x` is `f x - c`. Not `@[simp]`: its left-hand side is not in
-simp normal form, since `coeFn_sub` rewrites it. -/
+simp normal form, since `simp` rewrites the coercion of a difference. -/
 theorem sub_smul_one_apply (f : boundedMeasurable α) (c : ℝ) (x : α) :
     ((f - c • 1 : boundedMeasurable α) : ℓ^∞(α, ℝ)) x = (f : ℓ^∞(α, ℝ)) x - c := by
   simp only [coeFn_sub, coeFn_smul, coeFn_one, Pi.sub_apply, Pi.smul_apply, Pi.one_apply,

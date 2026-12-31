@@ -158,7 +158,8 @@ Theorem 5.5]. -/ theorem exists_isEProcess_ae_tendsto_log_div_bipolarRate
 space, a null `S₁` of probability measures and an s-finite measure `ρ`, there is one e-process
 `E` for the i.i.d. laws of the members of `S₁`, in the filtration `Filtration.piLT` of the
 observations, nondecreasing in time, whose tests are at the rate of every alternative dominated by
-`ρ`. The first time `τ α = hittingAfter E (Set.Ici α⁻¹) 0` at which `E` reaches `α⁻¹` is a
+`ρ`. The first time `τ α ω = Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0` at which `E` reaches
+`α⁻¹` is a
 sequential test of level `α` (`IsEProcess.isLevelStoppingTime_hittingAfter`), and for every
 probability measure `Q₁ ≪ ρ`, under the i.i.d. law of `Q₁`, `τ α / log (1/α)` tends to
 `1 / bipolarRate Q₁ S₁` as `α → 0`, almost surely and in expectation. No sequential test of level
@@ -173,11 +174,11 @@ theorem exists_isEProcess_tendsto_hittingAfter_div_log [MeasurableSpace.Countabl
       IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧ Monotone E ∧
       ∀ (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁], Q₁ ≪ ρ →
         (∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁),
-          Tendsto (fun α : ℝ≥0∞ ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+          Tendsto (fun α : ℝ≥0∞ ↦ ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) /
               (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
             (𝓝 (bipolarRate Q₁ S₁).toENNReal⁻¹)) ∧
         Tendsto (fun α : ℝ≥0∞ ↦
-            (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω)
+            (∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0)
               ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)) / (ENNReal.log α⁻¹).toENNReal)
           (𝓝[>] 0) (𝓝 (bipolarRate Q₁ S₁).toENNReal⁻¹) := by
   obtain ⟨len, g, -, hgm, hgb, hge, hsup⟩ :=

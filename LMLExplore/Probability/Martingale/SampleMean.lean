@@ -15,6 +15,7 @@ import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Probability.Exchangeability.Law
 import LMLExplore.Probability.Martingale.Upcrossing
 import Statlib.ForMathlib.Probability.Process.Filtration
+import TauCeti.MeasureTheory.Integral.Bochner.Finset
 import TauCeti.Probability.Martingale.Crossings.Pathwise
 import TauCeti.Probability.Martingale.MaximalInequality.Basic
 
@@ -255,7 +256,9 @@ theorem mul_lintegral_upcrossings_sampleMean_le [IsProbabilityMeasure μ] (hμ :
   -- the expectation at time `0` is at least `(b - m)⁺`, by convexity
   have h₁ : (b - m)⁺ ≤ ∫ ω, (b - sampleMean N ω)⁺ ∂μ := by
     have hm : ∫ ω, sampleMean N ω ∂μ = m := integral_sampleMean hμ hint N
-    rw [← hm, ← integral_const_sub b (integrable_sampleMean hμ hint N)]
+    have hsub : ∫ ω, (b - sampleMean N ω) ∂μ = b - m := by
+      rw [integral_const_sub (integrable_sampleMean hμ hint N), probReal_univ, one_smul, hm]
+    rw [← hsub]
     exact posPart_integral_le_integral_posPart _
   -- `𝔼(b - X₀)⁺ - (b - m)⁺ ≤ 𝔼|X₀ - m|`, the positive part being `1`-Lipschitz
   have h₂ : ∫ ω, (b - ω 0)⁺ ∂μ - (b - m)⁺ ≤ ∫ ω, |ω 0 - m| ∂μ := by

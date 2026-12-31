@@ -88,9 +88,9 @@ private lemma one_le_lintegral_hittingAfter_of_measure_le_div [IsProbabilityMeas
     (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν) (hΛne : Λ.Nonempty)
     (hfix : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ → ∀ n : ℕ,
       trajMeasure alg (Environment.bandit ν)
-        {ω | hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≤ n} ≤
+        {ω | Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≤ n} ≤
           n / ENNReal.ofReal γ) :
-    1 ≤ ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P := by
+    1 ≤ ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P := by
   obtain ⟨ν, hν⟩ := hΛne
   have := hΛ ν hν
   -- if `S` contained the empty history, the alarm would always be raised at time `0`
@@ -109,14 +109,15 @@ private lemma log_add_log_add_mul_log_le_designRate_mul [Fintype α] [StandardBo
     (hΛne : Λ.Nonempty) (hγ : 0 < γ) (hS : MeasurableSet S)
     (hfix : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ → ∀ n : ℕ,
       trajMeasure alg (Environment.bandit ν)
-        {ω | hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≤ n} ≤
+        {ω | Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≤ n} ≤
           n / ENNReal.ofReal γ)
-    (hE : ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P ≠ ⊤)
+    (hE : ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P ≠ ⊤)
     {ρ : ℝ} (hρ0 : 0 < ρ) (hρ1 : ρ < 1) :
     ((Real.log γ + Real.log ((1 - ρ) / ρ) + (∫⁻ ω, ENat.toENNReal
-        (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P).toReal * Real.log ρ : ℝ) : EReal) ≤
+        (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P).toReal * Real.log ρ : ℝ) : EReal) ≤
       designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) *
-        ((∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P : ℝ≥0∞) : EReal) := by
+        ((∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P : ℝ≥0∞) :
+          EReal) := by
   have hc : 0 < (1 - ρ) / ρ := div_pos (by linarith) hρ0
   have hTm := measurable_hittingAfter_sigmaHistory h.measurable_obs h.measurable_action
     h.measurable_feedback hS
@@ -139,7 +140,7 @@ private lemma log_add_log_add_mul_log_le_designRate_mul [Fintype α] [StandardBo
     simp only [G, fst_stoppedValue_sigmaHistory, WithTop.untopA_eq_toNat hω]
   -- Step 2: its expected logarithm is `log (γ (1 - ρ) / ρ) + E log ρ`
   have hlog : ∫ᵉ ω, ENNReal.log (G (stoppedValue (sigmaHistory O A R)
-      (hittingAfter (sigmaHistory O A R) S 0) ω)) ∂P = _ :=
+      (fun ω ↦ Function.hittingAfter (sigmaHistory O A R · ω) S 0) ω)) ∂P = _ :=
     (eintegral_congr_ae (hT.mono fun ω hω ↦ by
       simp only [G, fst_stoppedValue_sigmaHistory, WithTop.untopA_eq_toNat hω])).trans
       (eintegral_log_ofReal_mul_pow_toNat hTm.aemeasurable hE (mul_pos hγ hc) hρ0)
@@ -160,18 +161,20 @@ theorem IsAlgEnvSeq.log_le_designRate_mul_add_mul_log_sub [Fintype α] [Standard
     (hγ : 0 < γ) (hS : MeasurableSet S)
     (hfix : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ → ∀ n : ℕ,
       trajMeasure alg (Environment.bandit ν)
-        {ω | hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≤ n} ≤
+        {ω | Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≤ n} ≤
           n / ENNReal.ofReal γ)
-    (hE : ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P ≠ ⊤)
+    (hE : ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P ≠ ⊤)
     (hD : designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) ≠ ⊤) :
     Real.log γ ≤
       (designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ)).toReal *
-        (∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P).toReal +
-      ((∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P).toReal *
-          Real.log (∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P).toReal -
-        ((∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P).toReal - 1) *
+        (∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P).toReal +
+      ((∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P).toReal *
+          Real.log (∫⁻ ω, ENat.toENNReal
+            (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P).toReal -
+        ((∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P).toReal -
+          1) *
           Real.log ((∫⁻ ω, ENat.toENNReal
-            (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P).toReal - 1)) := by
+            (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P).toReal - 1)) := by
   have : Nonempty α := nonempty_of_isProbabilityMeasure (alg.policyZero ())
   have hΛne := Set.image_nonempty.1 (nonempty_of_designRate_ne_top hD)
   have hE1 := one_le_lintegral_hittingAfter_of_measure_le_div (O := O) (A := A) (R := R) (P := P)
@@ -201,16 +204,18 @@ theorem IsAlgEnvSeq.log_le_designRate_mul_add_two_mul_log [Fintype α] [Standard
     (hΛne : Λ.Nonempty) (hγ : 0 < γ) (hS : MeasurableSet S)
     (hfix : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ → ∀ n : ℕ,
       trajMeasure alg (Environment.bandit ν)
-        {ω | hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≤ n} ≤
+        {ω | Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≤ n} ≤
           n / ENNReal.ofReal γ) :
     (Real.log γ : EReal) ≤
       designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) *
-        ((∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P : ℝ≥0∞) : EReal) +
-      2 * ENNReal.log (1 + ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P) := by
+        ((∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P : ℝ≥0∞) :
+          EReal) +
+      2 * ENNReal.log (1 + ∫⁻ ω, ENat.toENNReal
+        (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P) := by
   have hE1 := one_le_lintegral_hittingAfter_of_measure_le_div (O := O) (A := A) (R := R) (P := P)
     hΛ hΛne hfix
   have hsharp := h.log_le_designRate_mul_add_mul_log_sub hΛ hγ hS hfix
-  set E := ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P
+  set E := ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P
   set D := designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ)
   have hD0 : D ≠ ⊥ := ne_bot_of_le_ne_bot EReal.zero_ne_bot (designRate_nonneg _ _)
   -- the right side is `⊤` if `E` or `D*` is infinite, both of its terms being nonnegative

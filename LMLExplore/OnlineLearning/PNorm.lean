@@ -12,6 +12,7 @@ import LMLExplore.Analysis.Convex.PNorm
 import LMLExplore.Analysis.Normed.Group.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import TauCeti.Analysis.Convex.StrictConvexSpace
+import TauCeti.Analysis.Normed.Lp.PiLp.Basic
 
 /-!
 # `p`-norm algorithms

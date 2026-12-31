@@ -11,9 +11,9 @@ public import Mathlib.Dynamics.Ergodic.Ergodic
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Dynamics.BirkhoffSum.Average
 import LMLExplore.Dynamics.BirkhoffSum.Pointwise
-import LMLExplore.Probability.Kernel.Basic
-import LMLExplore.Topology.Instances.EReal.Lemmas
 import Statlib.ForMathlib.EReal
+import TauCeti.Probability.Kernel.Sub
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # The cross-entropy of a transition kernel, and likelihoods along a stationary sequence
@@ -104,7 +104,7 @@ lemma measurable_toENNReal_log_inv_initSeg [MeasurableEq A] (κ : Kernel (Fin k 
     [IsSFiniteKernel κ] :
     Measurable fun ω : ℕ → A ↦ (ENNReal.log (κ (initSeg k ω) {ω k})⁻¹).toENNReal :=
   ENNReal.continuous_toENNReal_log_inv.measurable.comp
-    (κ.measurable_apply_singleton.comp (by fun_prop : Measurable fun ω ↦ (initSeg k ω, ω k)))
+    ((κ.comap (initSeg k) (by fun_prop)).measurable_apply_singleton (measurable_pi_apply k))
 
 /-- If the cross-entropy of an s-finite kernel `κ` under a measure `Q` is finite, then the
 transition from the first `k` letters to the next one has a positive probability under `κ`, for

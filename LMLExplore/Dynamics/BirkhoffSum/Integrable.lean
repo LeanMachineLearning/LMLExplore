@@ -8,8 +8,8 @@ module
 public import Mathlib.Dynamics.BirkhoffSum.Basic
 public import Mathlib.Dynamics.Ergodic.MeasurePreserving
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
-import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
 import Mathlib.MeasureTheory.Integral.Bochner.Set
+import TauCeti.Dynamics.BirkhoffSum.Integrable
 
 /-!
 # Birkhoff sums of functions in `ℒᵖ`, and the integral of a Birkhoff sum
@@ -21,8 +21,6 @@ sums of an integrable function along a measure-preserving map are integrable.
 
 * `MeasureTheory.MeasurePreserving.memLp_birkhoffSum`: the Birkhoff sums of a function in `ℒᵖ` are
   in `ℒᵖ`.
-* `MeasureTheory.MeasurePreserving.integral_birkhoffSum`: the integral of the Birkhoff sum of
-  length `n` of an integrable function is `n` times the integral of the function.
 * `MeasureTheory.MeasurePreserving.integral_birkhoffSum_indicator_one`: the mean number of the first
   `n` points of an orbit that are in a set `s` of finite measure is `n` times the measure of `s`.
 
@@ -48,22 +46,6 @@ theorem memLp_birkhoffSum {p : ℝ≥0∞} (hT : MeasurePreserving T μ μ) (hf 
   memLp_finsetSum _ fun i _ ↦ hf.comp_measurePreserving (hT.iterate i)
 
 variable [NormedSpace ℝ E]
-
-/-- If `T` preserves the measure `μ`, the integral of the Birkhoff sum of length `n` of an
-integrable function `f` is `n` times the integral of `f`. -/
-theorem integral_birkhoffSum (hT : MeasurePreserving T μ μ) (hf : Integrable f μ) (n : ℕ) :
-    ∫ x, birkhoffSum T f n x ∂μ = n • ∫ x, f x ∂μ := by
-  have h (i : ℕ) : ∫ x, f (T^[i] x) ∂μ = ∫ x, f x ∂μ := by
-    have hi := hT.iterate i
-    have hfi : AEStronglyMeasurable f (μ.map T^[i]) := by
-      rw [hi.map_eq]
-      exact hf.aestronglyMeasurable
-    rw [← integral_map hi.aemeasurable hfi, hi.map_eq]
-  have hi (i : ℕ) : Integrable (fun x ↦ f (T^[i] x)) μ :=
-    (hT.iterate i).integrable_comp_of_integrable hf
-  simp only [birkhoffSum]
-  rw [integral_finsetSum _ fun i _ ↦ hi i]
-  simp [h]
 
 /-- If `T` preserves the measure `μ`, the integral of the number of visits of the first `n` points
 of an orbit to a measurable set `s` of finite measure is `n` times the measure of `s`. -/

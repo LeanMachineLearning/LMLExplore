@@ -9,6 +9,8 @@ public import LMLExplore.EValues.EVariable
 public import LMLExplore.Probability.Martingale.ExactVille
 public import LMLExplore.Probability.Martingale.SnellEnvelope
 
+import TauCeti.Probability.Process.Stopping
+
 /-!
 # E-processes
 

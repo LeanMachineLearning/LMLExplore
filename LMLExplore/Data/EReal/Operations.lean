@@ -11,9 +11,9 @@ import Mathlib.Topology.Instances.EReal.Lemmas
 /-!
 # Operations with real constants and suprema in `EReal`
 
-Tau Ceti's `EReal.iSup_sub_coe` and `EReal.iInf_sub_coe` let a real constant subtracted from every
-term of a family in `EReal` be pulled out of the supremum or infimum. This file records the same
-statements for addition, which conjugates of translated functions use, that a supremum subtracted
+Tau Ceti's `EReal.iInf_sub_coe` lets a real constant subtracted from every term of a family in
+`EReal` be pulled out of the infimum. This file records the same statement for addition, for the
+infimum and the supremum, which conjugates of translated functions use, that a supremum subtracted
 from a real constant is an infimum, and the passage from a nonnegative extended real `d`
 with `c d < x`, for a real `c > 0`, to the real number `d.toReal`, and from `1 < c d` to a real
 `L > 0` below `d` with `1 < c L`. The coercion from `ℝ≥0∞` to
@@ -42,8 +42,10 @@ namespace EReal
 /-- Adding a real constant commutes with a supremum in `EReal`; both sides are `⊥` when the index
 type is empty. -/
 theorem iSup_add_coe {ι : Sort*} (g : ι → EReal) (c : ℝ) :
-    ⨆ i, (g i + (c : EReal)) = (⨆ i, g i) + (c : EReal) := by
-  simpa [sub_eq_add_neg] using iSup_sub_coe g (-c)
+    ⨆ i, (g i + (c : EReal)) = (⨆ i, g i) + (c : EReal) :=
+  -- adding `c` is left adjoint to subtracting `c`
+  (GaloisConnection.l_iSup (l := (· + (c : EReal))) (u := (· - (c : EReal))) fun _ _ ↦
+    (le_sub_iff_add_le (.inl (coe_ne_bot c)) (.inl (coe_ne_top c))).symm).symm
 
 /-- Adding a real constant commutes with an infimum in `EReal`; both sides are `⊤` when the index
 type is empty. -/
@@ -55,7 +57,8 @@ theorem iInf_add_coe {ι : Sort*} (g : ι → EReal) (c : ℝ) :
 `⊤` when the index type is empty. -/
 theorem coe_sub_iSup {ι : Sort*} (c : ℝ) (g : ι → EReal) :
     (c : EReal) - ⨆ i, g i = ⨅ i, ((c : EReal) - g i) := by
-  simp only [← neg_sub_coe, ← iSup_sub_coe]
+  rw [← neg_sub_coe, sub_eq_add_neg, ← coe_neg, ← iSup_add_coe]
+  simp only [coe_neg, ← sub_eq_add_neg, ← neg_sub_coe _ c]
   exact negOrderIso.map_iSup _
 
 /-- The coercion from `ℝ≥0∞` to `EReal` commutes with the supremum of a family indexed by a

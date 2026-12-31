@@ -15,7 +15,7 @@ import LMLExplore.Probability.Martingale.SubGaussian
 import LMLExplore.Probability.ProductMeasure.Blocks
 import TauCeti.Algebra.BigOperators.Finset.Range
 import TauCeti.Probability.Distributions.Dirac
-import TauCeti.Probability.Distributions.Uniform.Finite
+import TauCeti.Probability.Distributions.Uniform.Finite.Basic
 
 /-!
 # Dependent observations for which the empirical distribution function is far from its target

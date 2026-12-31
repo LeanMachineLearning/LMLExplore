@@ -271,7 +271,7 @@ private lemma tsum_measure_stage_eq_top (hX : iIndepFun X P)
   simp only [hm, mul_zero, sub_zero] at hk
   rw [norm_of_nonneg (by positivity), ← ENNReal.toReal_ofReal (pow_nonneg hq0 _),
     ENNReal.ofReal_pow hq0]
-  exact ENNReal.toReal_mono (measure_ne_top _ _) ((pow_le_pow_left' hk.le _).trans
+  exact ENNReal.toReal_mono (measure_ne_top _ _) ((pow_le_pow_left hk.le _).trans
     (hX.measure_lt_sum_range_pow_le hid (L k) _ (hM k)))
 
 /-- For i.i.d. variables of mean `0` and variance `v ≠ 0`, let the stage `k` consist of `M k` blocks

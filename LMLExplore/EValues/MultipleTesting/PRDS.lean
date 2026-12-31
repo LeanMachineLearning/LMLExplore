@@ -9,8 +9,8 @@ public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 import LMLExplore.Probability.Independence.Basic
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.MeasureTheory.Measure.Basic
-import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
+import TauCeti.MeasureTheory.MeasurableSpace.Pi.SplitAt
 
 /-!
 # Positive regression dependence and the lemma of Blanchard and Roquain
@@ -422,19 +422,21 @@ theorem isPRDS_of_indepFun [IsFiniteMeasure P] (hp : ∀ j, Measurable (p j))
   classical
   intro i hi D hDm hD s t hst
   -- The vector of p-values is `φ (p i, (p j)_{j ≠ i})`, monotone in `p i`.
-  set φ := (Equiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm
-  -- `Equiv.piSplitAt i _ x` is `(x i, fun j ↦ x j)` by definition (`Equiv.piSplitAt_apply`).
-  have hpφ (ω : Ω) : φ (p i ω, fun j : {j // j ≠ i} ↦ p j ω) = (p · ω) :=
-    (Equiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm_apply_apply (p · ω)
+  set φ := (MeasurableEquiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm
+  have hpφ (ω : Ω) : φ (p i ω, fun j : {j // j ≠ i} ↦ p j ω) = (p · ω) := by
+    rw [← MeasurableEquiv.piSplitAt_apply i (p · ω)]
+    exact MeasurableEquiv.symm_apply_apply _ _
   have hD' : {ω | (p · ω) ∈ D} = {ω | (p i ω, fun j : {j // j ≠ i} ↦ p j ω) ∈ φ ⁻¹' D} := by
     ext ω
     simp only [Set.mem_ofPred_eq, Set.mem_preimage, hpφ]
   rw [hD']
   refine (h i hi).measure_inter_mul_le (hp i)
     (measurable_pi_iff.2 fun j : {j // j ≠ i} ↦ hp j).aemeasurable
-    (measurable_piSplitAt_symm i hDm)
+    (φ.measurable hDm)
     (fun x x' y hxx' hx ↦ hD (fun j ↦ ?_) hx) hst
-  by_cases hj : j = i <;> simp [hj, hxx']
+  rcases eq_or_ne j i with rfl | hj
+  · simpa [φ] using hxx'
+  · simp [φ, hj]
 
 /-- **The lemma of Blanchard and Roquain** [Goe26, Theorem 5]: if the p-values `p` are PRDS on a
 set `N` containing `i`, and `p i` is a p-variable for `P`, then for every measurable coordinatewise

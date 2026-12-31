@@ -11,7 +11,6 @@ public import LMLExplore.Probability.MarkovChain.HittingTime
 public import Statlib.Divergence.KullbackLeibler.CondKL
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 
-import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.MarkovChain
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.Stopping
@@ -45,8 +44,8 @@ the invariant one, then `a (n + 1) ≤ d n`, for every `η` on a countably gener
 
 ## Main statements
 
-* `ProbabilityTheory.eintegral_log_le_klDiv_add_lintegral_occupation`: the bound with the occupation
-  measure of the alternative, on a countably generated space.
+* `ProbabilityTheory.eintegral_log_le_klDiv_add_lintegral_occupationMeasure`: the bound with the
+  occupation measure of the alternative, on a countably generated space.
 * `ProbabilityTheory.eintegral_log_le_klDiv_add_condKL_mul`: the Wald inequality for an irreducible
   alternative on a countable space, for a variable known at a stopping time.
 * `ProbabilityTheory.IsEProcess.eintegral_log_stoppedValue_le_klDiv_add_condKL_mul`: the Wald
@@ -105,12 +104,14 @@ of the chain `(μ, κ)`. Under the law of the chain `(ν, η)`, the expected log
 `klDiv ν μ`, plus the integral of `x ↦ klDiv (η x) (κ x)` for the occupation measure before `τ - 1`,
 which is the mean of the sum of the `klDiv (η (ω n)) (κ (ω n))` over the `n < τ ω - 1`. The stopping
 time may be infinite. -/
-theorem eintegral_log_le_klDiv_add_lintegral_occupation [MeasurableSpace.CountablyGenerated A]
-    [IsProbabilityMeasure μ] (hτ : IsStoppingTime Filtration.piLT τ)
+theorem eintegral_log_le_klDiv_add_lintegral_occupationMeasure
+    [MeasurableSpace.CountablyGenerated A] [IsProbabilityMeasure μ]
+    (hτ : IsStoppingTime Filtration.piLT τ)
     (hY : Measurable[hτ.measurableSpace] Y) (hYμ : ∫⁻ ω, Y ω ∂markovChainLaw μ κ ≤ 1) :
     ∫ᵉ ω, ENNReal.log (Y ω) ∂markovChainLaw ν η ≤
       ((klDiv ν μ + ∫⁻ x, klDiv (η x) (κ x)
-        ∂(markovChainLaw ν η).occupation (fun n ω ↦ ω n) (fun ω ↦ τ ω - 1) : ℝ≥0∞) : EReal) := by
+        ∂(markovChainLaw ν η).occupationMeasure (fun n ω ↦ ω n) (fun ω ↦ τ ω - 1) : ℝ≥0∞) :
+        EReal) := by
   have hσ := hτ.sub_one Filtration.piLT_add_one
   rw [← klDiv_trim_stoppingTime_markovChainLaw ν μ η κ hσ]
   exact eintegral_log_le_klDiv_trim hσ.measurableSpace_le
@@ -161,7 +162,7 @@ theorem eintegral_log_le_klDiv_add_condKL_mul [IsProbabilityMeasure μ] (hπ : �
       rfl | ⟨σ, -, rfl⟩
     · simp
     · simp [lintegral_add_right]
-  refine (eintegral_log_le_klDiv_add_lintegral_occupation hτ hY hYμ).trans ?_
+  refine (eintegral_log_le_klDiv_add_lintegral_occupationMeasure hτ hY hYμ).trans ?_
   rw [hτ1, ← klDiv_trim_stoppingTime_markovChainLaw ν μ η κ hσ]
   exact EReal.coe_ennreal_le_coe_ennreal_iff.2 (klDiv_trim_stoppingTime_markovChainLaw_le hπ hσ)
 

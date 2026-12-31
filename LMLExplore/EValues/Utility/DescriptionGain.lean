@@ -477,7 +477,7 @@ private lemma descriptionGain_le_of_forall_mix_le [SigmaFinite μ] [IsFiniteMeas
     calc (S' : EReal) < ((s * g₀ + (1 - s) * (a + mR) - η : ℝ) : EReal)
           - ((Rn.real univ - Q.real univ : ℝ) : EReal) := by
           rw [← EReal.coe_sub, EReal.coe_lt_coe_iff, hRn_real]
-          have hs' : (0 : ℝ) ≤ s := s.property
+          have hs' : (0 : ℝ) ≤ s := s.val_nonneg
           have h1 : (s : ℝ) * (a - (g₀ - m₀)) ≤ (s : ℝ) * |a - (g₀ - m₀)| :=
             mul_le_mul_of_nonneg_left (le_abs_self _) hs'
           have h2 : (1 - (s : ℝ)) * ((Qs n).real univ - R.real univ) ≤ (1 - (s : ℝ)) * η :=
@@ -552,7 +552,7 @@ private lemma exists_mem_bot_lt_descriptionGain [SigmaFinite μ] [IsFiniteMeasur
     rw [ae_all_iff]
     intro k
     have hle : w k • Qs (φ k) ≤ Q₀ := Measure.le_sum (fun k ↦ w k • Qs (φ k)) k
-    filter_upwards [hPμ.ae_le (Measure.rnDeriv_le_rnDeriv_of_le hle),
+    filter_upwards [hPμ.ae_le (Measure.rnDeriv_mono_left hle),
       hPμ.ae_le (Measure.rnDeriv_smul_left_of_ne_top (Qs (φ k)) μ
         (by simp [w] : w k ≠ ∞))] with ω h1 h2
     rw [h2] at h1

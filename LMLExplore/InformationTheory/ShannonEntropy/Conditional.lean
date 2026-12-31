@@ -133,7 +133,7 @@ theorem _root_.ProbabilityTheory.IdentDistrib.condEntropy_eq {Ω' : Type*} {mΩ'
 theorem _root_.ProbabilityTheory.IndepFun.condEntropy_eq_shannonEntropy_map {μ : Measure Ω}
     [IsProbabilityMeasure μ] (h : IndepFun X Y μ) (hX : AEMeasurable X μ) (hY : AEMeasurable Y μ) :
     condEntropy Y X μ = shannonEntropy (μ.map Y) := by
-  simp [(h.hasCondDistrib_const hX (hasLaw_map hY)).condEntropy_eq]
+  simp [(h.hasCondDistrib_const hX hY).condEntropy_eq]
 
 /-- A random variable `X` with values in a space of at most one point gives no information:
 `H(Y | X) = H(Y)`. -/

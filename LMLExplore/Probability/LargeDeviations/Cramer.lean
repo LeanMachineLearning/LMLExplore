@@ -11,6 +11,8 @@ public import LMLExplore.Probability.Distributions.ExponentialFamily.RateFunctio
 public import LMLExplore.Probability.LargeDeviations.Chernoff
 public import LMLExplore.MeasureTheory.Constructions.Pi
 
+import TauCeti.MeasureTheory.Constructions.Pi.Cond
+
 /-!
 # Cramér's theorem on `ℝ`
 
@@ -403,12 +405,12 @@ private lemma toReal_rateFunction_cond_le [IsFiniteMeasure ν] {B : Set ℝ} (hB
   linarith
 
 /-- Restricting the factors of a product measure to `B`: `ν(B)^n ν[|B]^n(A) ≤ ν^n(A)`. -/
-private lemma pow_mul_pi_cond_le [IsFiniteMeasure ν] {B : Set ℝ} (hB0 : ν B ≠ 0) (n : ℕ)
+private lemma pow_mul_pi_cond_le [IsFiniteMeasure ν] (B : Set ℝ) (n : ℕ)
     (A : Set (Fin n → ℝ)) :
     ν B ^ n * (Measure.pi fun _ : Fin n ↦ ν[|B]) A ≤ (Measure.pi fun _ : Fin n ↦ ν) A := by
   calc ν B ^ n * (Measure.pi fun _ : Fin n ↦ ν[|B]) A
   _ = ((Measure.pi fun _ : Fin n ↦ ν).restrict (Set.univ.pi fun _ ↦ B)) A := by
-    rw [Measure.restrict_pi_pi, Measure.pi_restrict_eq_pow_smul_pi_cond hB0 (measure_ne_top _ _),
+    rw [Measure.restrict_pi_pi, Measure.pi_restrict_eq_pow_smul_pi_cond _ _ (measure_ne_top _ _),
       Fintype.card_fin, smul_apply, smul_eq_mul]
   _ ≤ (Measure.pi fun _ : Fin n ↦ ν) A := Measure.restrict_apply_le _ _
 
@@ -441,7 +443,7 @@ private lemma eventually_ofReal_exp_le_of_truncation [IsProbabilityMeasure ν]
   have h_rate := toReal_rateFunction_cond_le hB0 (fun t ↦ integrableOn_exp_mul_Icc t _ _) hM
   obtain ⟨-, h_ev⟩ := eventually_exp_le_measure_abs_sum_sub_le h_int' hlt' hgt' hδ hε
   filter_upwards [h_ev] with n hn
-  refine le_trans ?_ (pow_mul_pi_cond_le hB0 n _)
+  refine le_trans ?_ (pow_mul_pi_cond_le B n _)
   calc ENNReal.ofReal (exp (-(n * r)))
   _ ≤ ENNReal.ofReal (p ^ n) *
       ENNReal.ofReal (exp (-(n * ((rateFunction id ν[|B] x).toReal + ε)))) := by

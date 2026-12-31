@@ -17,6 +17,7 @@ import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.Stopping
 import Mathlib.Probability.IdentDistrib
 import Mathlib.Probability.Kernel.Representation
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Stopping times with auxiliary variables

@@ -145,9 +145,9 @@ lemma measurableSet_notStoppedSet (hS : MeasurableSet S) (n : ℕ) :
 time of `S` is larger than `n`, that is round `n` is played. -/
 lemma history_mem_notStoppedSet_iff :
     history O X Y n ω ∈ notStoppedSet S n ↔
-      (n : WithTop ℕ) < hittingAfter (sigmaHistory O X Y) S 0 ω := by
+      (n : WithTop ℕ) < Function.hittingAfter (sigmaHistory O X Y · ω) S 0 := by
   rw [← not_le]
-  refine Iff.trans ?_ (not_congr hittingAfter_le_iff).symm
+  refine Iff.trans ?_ (not_congr Function.hittingAfter_le_iff).symm
   simp only [mem_notStoppedSet_iff, mem_Icc, zero_le, true_and, not_exists, not_and]
   exact forall₂_congr fun m hm ↦ by rw [sigmaHistory_eq_prefix hm]
 
@@ -156,13 +156,14 @@ lemma history_mem_notStoppedSet_iff :
 rounds before the hitting time of `S`, when that hitting time is almost surely finite. -/
 lemma tsum_setLIntegral_notStoppedSet {P : Measure Ω} (hO : ∀ n, Measurable (O n))
     (hX : ∀ n, Measurable (X n)) (hY : ∀ n, Measurable (Y n)) (hS : MeasurableSet S)
-    (hτ : ∀ᵐ ω ∂P, hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤)
+    (hτ : ∀ᵐ ω ∂P, Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤)
     {f : ℕ → Ω → ℝ≥0∞} (hf : ∀ t, Measurable (f t)) :
     ∑' t, ∫⁻ ω in history O X Y t ⁻¹' notStoppedSet S t, f t ω ∂P =
-      ∫⁻ ω, ∑ t ∈ Finset.range (ENat.toNat (hittingAfter (sigmaHistory O X Y) S 0 ω)), f t ω
+      ∫⁻ ω, ∑ t ∈ Finset.range (ENat.toNat (Function.hittingAfter (sigmaHistory O X Y · ω) S 0)), f
+        t ω
         ∂P := by
   have h_set (t : ℕ) : history O X Y t ⁻¹' notStoppedSet S t =
-      {ω | (t : WithTop ℕ) < hittingAfter (sigmaHistory O X Y) S 0 ω} :=
+      {ω | (t : WithTop ℕ) < Function.hittingAfter (sigmaHistory O X Y · ω) S 0} :=
     Set.ext fun _ ↦ history_mem_notStoppedSet_iff
   simp_rw [h_set]
   exact (lintegral_sum_range_toNat_eq_tsum
@@ -203,9 +204,9 @@ private lemma notStoppedSet_subset_notStoppedBeforeSet :
 time of `S` is at least `n`. -/
 lemma history_mem_notStoppedBeforeSet_iff :
     history O X Y n ω ∈ notStoppedBeforeSet S n ↔
-      (n : WithTop ℕ) ≤ hittingAfter (sigmaHistory O X Y) S 0 ω := by
+      (n : WithTop ℕ) ≤ Function.hittingAfter (sigmaHistory O X Y · ω) S 0 := by
   rw [← not_lt]
-  refine Iff.trans ?_ (not_congr hittingAfter_lt_iff).symm
+  refine Iff.trans ?_ (not_congr Function.hittingAfter_lt_iff).symm
   simp only [notStoppedBeforeSet, mem_ofPred_eq, mem_Ico, zero_le, true_and, not_exists, not_and]
   exact forall₂_congr fun m hm ↦ by rw [sigmaHistory_eq_prefix hm.le]
 
@@ -274,10 +275,11 @@ history is the history of the first `n` rounds: the event that the stopped histo
 `τ = n` is the event that the `n`-round history has no strict prefix in `S` and lies in `S ∩ B`. -/
 lemma preimage_stoppedValue_inter_preimage_hittingAfter_eq_preimage_history
     (B : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)) (n : ℕ) :
-    stoppedValue (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) ⁻¹' B ∩
-        hittingAfter (sigmaHistory O X Y) S 0 ⁻¹' {(n : WithTop ℕ)} =
+    stoppedValue (sigmaHistory O X Y) (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0)
+      ⁻¹' B ∩
+        (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) ⁻¹' {(n : WithTop ℕ)} =
       history O X Y n ⁻¹' (notStoppedBeforeSet S n ∩ Sigma.mk n ⁻¹' (S ∩ B)) := by
-  set τ := hittingAfter (sigmaHistory O X Y) S 0 with hτ_def
+  set τ := (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) with hτ_def
   set F := stoppedValue (sigmaHistory O X Y) τ with hF_def
   have hF_of (ω : Ω) (hω : τ ω = n) : F ω = sigmaHistory O X Y n ω :=
     stoppedValue_of_eq_natCast hω
@@ -289,11 +291,11 @@ lemma preimage_stoppedValue_inter_preimage_hittingAfter_eq_preimage_history
     have hne : τ ω ≠ ⊤ := by simp [hτn]
     have h_mem : F ω ∈ S := by
       rw [hF_def]
-      exact hittingAfter_mem_set_of_ne_top hne
+      exact Function.hittingAfter_mem_of_ne_top hne
     rw [hF_of ω hτn] at hFB h_mem
     exact ⟨hτn.ge, h_mem, hFB⟩
   · rintro ⟨hle, hS', hB'⟩
-    have hτn : τ ω = n := le_antisymm (hittingAfter_le_of_mem (Nat.zero_le n) hS') hle
+    have hτn : τ ω = n := le_antisymm (Function.hittingAfter_le_of_mem (Nat.zero_le n) hS') hle
     rw [hF_of ω hτn]
     exact ⟨hB', hτn⟩
 
@@ -311,7 +313,7 @@ lemma IsAlgEnvSeq.setLIntegral_stoppedHistMeasure_eq_tsum
     h.measurable_feedback hS
   have hF := measurable_stoppedValue_sigmaHistory h.measurable_obs h.measurable_action
     h.measurable_feedback hτ
-  set τ := hittingAfter (sigmaHistory O X Y) S 0
+  set τ := fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0
   set F := stoppedValue (sigmaHistory O X Y) τ
   have hD (n : ℕ) : MeasurableSet (notStoppedBeforeSet S n ∩ Sigma.mk n ⁻¹' S) :=
     (measurableSet_notStoppedBeforeSet hS n).inter (measurable_sigmaMk n hS)
@@ -347,11 +349,13 @@ private lemma measure_stoppedValue_preimage_inter_eq_coe (hS : MeasurableSet S)
     (h_eq : ∀ n, ∀ x ∈ notStoppedSet S n, stepKernel alg env n x = stepKernel alg' env' n x)
     {B : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)} (hB : MeasurableSet B) (n : ℕ) :
     trajMeasure alg env (stoppedValue (sigmaHistory IT.obs IT.action IT.feedback)
-        (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0) ⁻¹' B ∩
-          hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ⁻¹' {(n : WithTop ℕ)}) =
+        (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0) ⁻¹' B ∩
+          (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0) ⁻¹'
+            {(n : WithTop ℕ)}) =
       trajMeasure alg' env' (stoppedValue (sigmaHistory IT.obs IT.action IT.feedback)
-        (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0) ⁻¹' B ∩
-          hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ⁻¹' {(n : WithTop ℕ)}) := by
+        (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0) ⁻¹' B ∩
+          (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0) ⁻¹'
+            {(n : WithTop ℕ)}) := by
   rw [preimage_stoppedValue_inter_preimage_hittingAfter_eq_preimage_history]
   exact measure_history_preimage_eq (IT.isAlgEnvSeq_trajMeasure alg env)
     (IT.isAlgEnvSeq_trajMeasure alg' env') hS h_eq ((measurableSet_notStoppedBeforeSet hS n).inter
@@ -365,13 +369,16 @@ private lemma measure_stoppedValue_preimage_inter_eq_top (hS : MeasurableSet S)
     (h_eq : ∀ n, ∀ x ∈ notStoppedSet S n, stepKernel alg env n x = stepKernel alg' env' n x)
     {B : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)} (hB : MeasurableSet B) :
     trajMeasure alg env (stoppedValue (sigmaHistory IT.obs IT.action IT.feedback)
-        (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0) ⁻¹' B ∩
-          hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ⁻¹' {⊤}) =
+        (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0) ⁻¹' B ∩
+          (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0) ⁻¹'
+            {⊤}) =
       trajMeasure alg' env' (stoppedValue (sigmaHistory IT.obs IT.action IT.feedback)
-        (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0) ⁻¹' B ∩
-          hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ⁻¹' {⊤}) := by
-  set τ := hittingAfter (sigmaHistory (IT.obs (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)) IT.action
-    IT.feedback) S 0 with hτ_def
+        (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0) ⁻¹' B ∩
+          (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0) ⁻¹'
+            {⊤}) := by
+  set τ := (fun ω ↦ Function.hittingAfter
+      (sigmaHistory (IT.obs (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)) IT.action
+    IT.feedback · ω) S 0) with hτ_def
   set F := stoppedValue (sigmaHistory (IT.obs (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)) IT.action
     IT.feedback) τ with hF_def
   set c := (⊤ : WithTop ℕ).untopA with hc_def
@@ -427,8 +434,8 @@ theorem stoppedHistMeasure_congr (hS : MeasurableSet S)
     IT.measurable_obs IT.measurable_action IT.measurable_feedback hS
   have hF := measurable_stoppedValue_sigmaHistory IT.measurable_obs IT.measurable_action
     IT.measurable_feedback hτ
-  set τ := hittingAfter (sigmaHistory (IT.obs (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)) IT.action
-    IT.feedback) S 0
+  set τ := fun ω ↦ Function.hittingAfter (sigmaHistory (IT.obs (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)) IT.action
+    IT.feedback · ω) S 0
   set F := stoppedValue (sigmaHistory (IT.obs (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)) IT.action
     IT.feedback) τ
   ext B hB
@@ -562,7 +569,6 @@ lemma map_stoppedProcess_sigmaHistory_eq_map_truncHist {P : Measure Ω}
   exact (truncHist_stoppedValue_sigmaHistory hω M).symm
 
 /-- The history stopped at the time `0` is the empty history. -/
-@[simp]
 lemma stoppedProcess_sigmaHistory_zero (τ : Ω → WithTop ℕ) :
     stoppedProcess (sigmaHistory O X Y) τ 0 = fun _ ↦ ⟨0, default⟩ := by
   funext ω
@@ -572,7 +578,8 @@ lemma stoppedProcess_sigmaHistory_zero (τ : Ω → WithTop ℕ) :
 rounds. -/
 lemma stoppedProcess_sigmaHistory_of_mem_notStoppedSet {M : ℕ}
     (hω : history O X Y M ω ∈ notStoppedSet S M) :
-    stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) M ω =
+    stoppedProcess (sigmaHistory O X Y) (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0)
+      M ω =
       sigmaHistory O X Y M ω :=
   stoppedProcess_eq_of_le (history_mem_notStoppedSet_iff.1 hω).le
 
@@ -580,7 +587,8 @@ lemma stoppedProcess_sigmaHistory_of_mem_notStoppedSet {M : ℕ}
 `M + 1` rounds. -/
 lemma stoppedProcess_sigmaHistory_succ_of_mem_notStoppedSet {M : ℕ}
     (hω : history O X Y M ω ∈ notStoppedSet S M) :
-    stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) (M + 1) ω =
+    stoppedProcess (sigmaHistory O X Y) (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0)
+      (M + 1) ω =
       sigmaHistory O X Y (M + 1) ω := by
   refine stoppedProcess_eq_of_le ?_
   have h_lt := history_mem_notStoppedSet_iff.1 hω
@@ -590,23 +598,26 @@ lemma stoppedProcess_sigmaHistory_succ_of_mem_notStoppedSet {M : ℕ}
 the time `M`. -/
 lemma stoppedProcess_sigmaHistory_succ_of_notMem_notStoppedSet {M : ℕ}
     (hω : history O X Y M ω ∉ notStoppedSet S M) :
-    stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) (M + 1) ω =
-      stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) M ω := by
-  have h_le : hittingAfter (sigmaHistory O X Y) S 0 ω ≤ M :=
+    stoppedProcess (sigmaHistory O X Y) (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0)
+      (M + 1) ω =
+      stoppedProcess (sigmaHistory O X Y)
+        (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) M ω := by
+  have h_le : Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≤ M :=
     not_lt.1 (history_mem_notStoppedSet_iff.not.1 hω)
-  rw [stoppedProcess_eq_of_ge (i := M) h_le,
-    stoppedProcess_eq_of_ge (i := M + 1) (h_le.trans (by simp))]
+  rw [stoppedProcess_eq_of_ge (i := M) (by exact h_le),
+    stoppedProcess_eq_of_ge (i := M + 1) (by exact h_le.trans (by simp))]
 
 /-- If round `M` is not played, the history stopped at the time `M` is not a history of `M` rounds
 in `notStoppedSet S M`. -/
 lemma stoppedProcess_sigmaHistory_notMem_image_notStoppedSet {M : ℕ}
     (hω : history O X Y M ω ∉ notStoppedSet S M) :
-    stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) M ω ∉
+    stoppedProcess (sigmaHistory O X Y) (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0)
+      M ω ∉
       Sigma.mk M '' notStoppedSet S M := by
-  have h_le : hittingAfter (sigmaHistory O X Y) S 0 ω ≤ M :=
+  have h_le : Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≤ M :=
     not_lt.1 (history_mem_notStoppedSet_iff.not.1 hω)
   obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.1 (h_le.trans_lt (WithTop.coe_lt_top M)).ne
-  rw [stoppedProcess_eq_of_ge (i := M) h_le, ← hk]
+  rw [stoppedProcess_eq_of_ge (i := M) (by exact h_le), ← hk]
   simp only [WithTop.untopA, WithTop.untopD_coe, sigmaHistory_apply]
   rintro ⟨x, hx, hxk⟩
   -- The rule `S` stops after exactly `M` rounds, so the history of these rounds lies outside
@@ -621,9 +632,11 @@ that round `M` is not played and of the image by `Sigma.mk M` of the law of the 
 first `M` rounds, restricted to `notStoppedSet S M`. -/
 lemma map_stoppedProcess_sigmaHistory_eq_add (hO : ∀ n, Measurable (O n))
     (hX : ∀ n, Measurable (X n)) (hY : ∀ n, Measurable (Y n)) (hS : MeasurableSet S) (M : ℕ) :
-    P.map (stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) M) =
+    P.map (stoppedProcess (sigmaHistory O X Y)
+      (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) M) =
       (P.restrict (history O X Y M ⁻¹' notStoppedSet S M)ᶜ).map
-          (stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) M) +
+          (stoppedProcess (sigmaHistory O X Y)
+            (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) M) +
         ((P.map (history O X Y M)).restrict (notStoppedSet S M)).map (Sigma.mk M) := by
   have hH := measurable_history hO hX hY M
   have hE : MeasurableSet (history O X Y M ⁻¹' notStoppedSet S M) :=
@@ -643,9 +656,11 @@ by `Sigma.mk (M + 1)` of the law of the history of the first `M + 1` rounds on t
 round `M` is played. -/
 lemma map_stoppedProcess_sigmaHistory_succ_eq_add (hO : ∀ n, Measurable (O n))
     (hX : ∀ n, Measurable (X n)) (hY : ∀ n, Measurable (Y n)) (hS : MeasurableSet S) (M : ℕ) :
-    P.map (stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) (M + 1)) =
+    P.map (stoppedProcess (sigmaHistory O X Y)
+      (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) (M + 1)) =
       (P.restrict (history O X Y M ⁻¹' notStoppedSet S M)ᶜ).map
-          (stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) M) +
+          (stoppedProcess (sigmaHistory O X Y)
+            (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) M) +
         ((P.restrict (history O X Y M ⁻¹' notStoppedSet S M)).map (history O X Y (M + 1))).map
           (Sigma.mk (M + 1)) := by
   have hE : MeasurableSet (history O X Y M ⁻¹' notStoppedSet S M) :=
@@ -666,7 +681,8 @@ lemma map_restrict_stoppedProcess_sigmaHistory_apply_image_notStoppedSet
     (hO : ∀ n, Measurable (O n)) (hX : ∀ n, Measurable (X n)) (hY : ∀ n, Measurable (Y n))
     (hS : MeasurableSet S) (M : ℕ) :
     (P.restrict (history O X Y M ⁻¹' notStoppedSet S M)ᶜ).map
-        (stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) M)
+        (stoppedProcess (sigmaHistory O X Y)
+          (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) M)
       (Sigma.mk M '' notStoppedSet S M) = 0 := by
   have hm := measurable_stoppedProcess_sigmaHistory hO hX hY
     (measurable_hittingAfter_sigmaHistory hO hX hY hS) M
@@ -708,24 +724,24 @@ lemma fst_stoppedValue_sigmaHistory (τ : Ω → WithTop ℕ) (ω : Ω) :
 /-- The stopping rule `{x | x.1 = n}`, which stops after exactly `n` rounds, hits at `n`. -/
 @[simp]
 lemma hittingAfter_sigmaHistory_setOf_fst_eq (n : ℕ) (ω : Ω) :
-    hittingAfter (sigmaHistory O X Y) {x | x.1 = n} 0 ω = n :=
-  hittingAfter_eq_coe_iff.2 ⟨n.zero_le, fst_sigmaHistory n ω, fun _ hj ↦ hj.2.ne⟩
+    Function.hittingAfter (sigmaHistory O X Y · ω) {x | x.1 = n} 0 = n :=
+  Function.hittingAfter_eq_coe_iff.2 ⟨n.zero_le, fst_sigmaHistory n ω, fun _ hj ↦ hj.2.ne⟩
 
 /-- The stopping rule `S` stops before the first round exactly when it contains the empty
 history. -/
 @[simp]
 lemma hittingAfter_sigmaHistory_eq_zero_iff :
-    hittingAfter (sigmaHistory O X Y) S 0 ω = 0 ↔
+    Function.hittingAfter (sigmaHistory O X Y · ω) S 0 = 0 ↔
       (⟨0, default⟩ : Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) ∈ S := by
   -- the `0` of `WithTop ℕ` is the coercion of the natural number `0`
-  refine (hittingAfter_eq_coe_iff (i := 0)).trans ?_
+  refine (Function.hittingAfter_eq_coe_iff (t := 0)).trans ?_
   simp [sigmaHistory_apply, history_zero]
 
 /-- The history stopped by the stopping rule `{x | x.1 = n}` is the history of the first `n`
 rounds. -/
-@[simp]
 lemma stoppedValue_sigmaHistory_hittingAfter_setOf_fst_eq (n : ℕ) :
-    stoppedValue (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) {x | x.1 = n} 0) =
+    stoppedValue (sigmaHistory O X Y)
+      (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) {x | x.1 = n} 0) =
       sigmaHistory O X Y n := by
   ext1 ω
   rw [stoppedValue, hittingAfter_sigmaHistory_setOf_fst_eq, WithTop.untopA_natCast]
@@ -759,7 +775,7 @@ lemma stoppedHistMeasure_setOf_fst_eq_image_sigmaMk (alg : Algorithm 𝓞 𝓐 �
 almost surely under its law. -/
 lemma IsAlgEnvSeq.ae_hittingAfter_ne_top_iff (h : IsAlgEnvSeq O X Y alg env P)
     (hS : MeasurableSet S) :
-    (∀ᵐ ω ∂P, hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤) ↔
+    (∀ᵐ ω ∂P, Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤) ↔
       ∀ᵐ x ∂stoppedHistMeasure alg env S, x ∈ S := by
   simp_rw [← stoppedValue_hittingAfter_zero_mem_iff]
   exact (h.hasLaw_stoppedValue_sigmaHistory hS).ae_iff (measurableSet_setOfPred.1 hS)
@@ -768,19 +784,20 @@ lemma IsAlgEnvSeq.ae_hittingAfter_ne_top_iff (h : IsAlgEnvSeq O X Y alg env P)
 expectation on `S` under the law of the stopped history. -/
 lemma IsAlgEnvSeq.setLIntegral_comp_stoppedValue_sigmaHistory (h : IsAlgEnvSeq O X Y alg env P)
     (hS : MeasurableSet S) {f : (Σ n, Hist 𝓞 𝓐 𝓨 n) → ℝ≥0∞} (hf : Measurable f) :
-    ∫⁻ ω in {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤},
-        f (stoppedValue (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) ω) ∂P =
+    ∫⁻ ω in {ω | Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤},
+        f (stoppedValue (sigmaHistory O X Y)
+          (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) ω) ∂P =
       ∫⁻ x in S, f x ∂stoppedHistMeasure alg env S := by
-  have hτ : MeasurableSet {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤} :=
+  have hτ : MeasurableSet {ω | Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤} :=
     (measurableSet_singleton ⊤).compl.preimage (measurable_hittingAfter_sigmaHistory
       h.measurable_obs h.measurable_action h.measurable_feedback hS)
   rw [← lintegral_indicator hτ, ← lintegral_indicator hS,
     ← (h.hasLaw_stoppedValue_sigmaHistory hS).lintegral_comp (hf.indicator hS).aemeasurable]
   refine lintegral_congr fun ω ↦ ?_
-  by_cases hω : hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤
-  · rw [indicator_of_mem (s := {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤}) hω,
+  by_cases hω : Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤
+  · rw [indicator_of_mem (s := {ω | Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤}) hω,
       indicator_of_mem (stoppedValue_hittingAfter_zero_mem_iff.2 hω)]
-  · rw [indicator_of_notMem (s := {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤}) hω,
+  · rw [indicator_of_notMem (s := {ω | Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤}) hω,
       indicator_of_notMem (mt stoppedValue_hittingAfter_zero_mem_iff.1 hω)]
 
 /-- The probability that the history of a run is in `S` after some round is the probability that the
@@ -789,9 +806,9 @@ lemma IsAlgEnvSeq.measure_exists_history_mem (h : IsAlgEnvSeq O X Y alg env P)
     (hS : MeasurableSet S) :
     P {ω | ∃ n, ⟨n, history O X Y n ω⟩ ∈ S} = stoppedHistMeasure alg env S S := by
   have h_event : {ω | ∃ n, ⟨n, history O X Y n ω⟩ ∈ S} =
-      {ω | hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤} := by
+      {ω | Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤} := by
     ext ω
-    simp [← lt_top_iff_ne_top, hittingAfter_lt_top_iff, sigmaHistory_apply]
+    simp [← lt_top_iff_ne_top, Function.hittingAfter_lt_top_iff, sigmaHistory_apply]
   rw [h_event, ← setLIntegral_one, ← setLIntegral_one,
     ← h.setLIntegral_comp_stoppedValue_sigmaHistory hS measurable_const]
 
@@ -810,8 +827,8 @@ lemma IsAlgEnvSeq.measure_exists_inv_le_le (h : IsAlgEnvSeq O X Y alg env P)
 /-- If the hitting time of `S` is almost surely finite, its expectation is the expected length of
 the stopped history under its law. -/
 lemma IsAlgEnvSeq.lintegral_toENNReal_hittingAfter (h : IsAlgEnvSeq O X Y alg env P)
-    (hS : MeasurableSet S) (hτ : ∀ᵐ ω ∂P, hittingAfter (sigmaHistory O X Y) S 0 ω ≠ ⊤) :
-    ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O X Y) S 0 ω) ∂P =
+    (hS : MeasurableSet S) (hτ : ∀ᵐ ω ∂P, Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤) :
+    ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O X Y · ω) S 0) ∂P =
       ∫⁻ x, (x.1 : ℝ≥0∞) ∂stoppedHistMeasure alg env S := by
   refine (lintegral_congr_ae (hτ.mono fun ω hω ↦ ?_)).trans
     ((h.hasLaw_stoppedValue_sigmaHistory hS).lintegral_comp (f := fun x ↦ (x.1 : ℝ≥0∞))
@@ -839,7 +856,7 @@ its expected number of occurrences in the stopped history, under the law of the 
 history. Where `S` never stops, the hitting time is `⊤` and both counts are `0`. -/
 lemma IsAlgEnvSeq.lintegral_pullCount_hittingAfter [DecidableEq 𝓐] [MeasurableSingletonClass 𝓐]
     (h : IsAlgEnvSeq O X Y alg env P) (hS : MeasurableSet S) (a : 𝓐) :
-    ∫⁻ ω, (pullCount X a (hittingAfter (sigmaHistory O X Y) S 0 ω).untopA ω : ℝ≥0∞) ∂P =
+    ∫⁻ ω, (pullCount X a (Function.hittingAfter (sigmaHistory O X Y · ω) S 0).untopA ω : ℝ≥0∞) ∂P =
       ∫⁻ x, (pullCount' x.1 x.2 a : ℝ≥0∞) ∂stoppedHistMeasure alg env S := by
   have hf : Measurable fun x : (Σ n, Hist 𝓞 𝓐 𝓨 n) ↦ (pullCount' x.1 x.2 a : ℝ≥0∞) :=
     measurable_from_nat.comp (measurable_sigma_pullCount' a)

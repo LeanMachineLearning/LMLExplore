@@ -302,7 +302,7 @@ value is nonnegative. -/
 theorem optQValue_nonneg (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hr : ∀ p, 0 ≤ meanReward M.R p) (p : 𝓢 × 𝓐) : 0 ≤ M.optQValue γ p := by
   rw [optQValue_def]
-  exact add_nonneg (hr p) (mul_nonneg γ.property (integral_nonneg (optValue_nonneg hγ hR hr)))
+  exact add_nonneg (hr p) (mul_nonneg γ.val_nonneg (integral_nonneg (optValue_nonneg hγ hR hr)))
 
 /-- **The optimality equation for action values**: with countably many actions, bounded rewards and
 `γ < 1`, the optimal action value satisfies `Q* = r + γ P (s' ↦ ⨆ a, Q* (s', a))`. -/

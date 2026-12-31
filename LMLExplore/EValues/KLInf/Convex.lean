@@ -12,7 +12,7 @@ import LMLExplore.Data.EReal.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Convex
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.RNDeriv
-import LMLExplore.Topology.Instances.EReal.Lemmas
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # The smallest relative entropy to a convex null

@@ -9,7 +9,6 @@ public import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
 public import Mathlib.MeasureTheory.Constructions.Polish.Basic
 public import Mathlib.Topology.Semicontinuity.Basic
 import LMLExplore.MeasureTheory.Constructions.Polish.Novikov
-import Mathlib.Analysis.SpecificLimits.Basic
 import TauCeti.MeasureTheory.Constructions.Polish.Analytic
 
 /-!
@@ -294,7 +293,7 @@ theorem exists_measurable_forall_le_of_analyticSet [TopologicalSpace Y] [Measura
       exact hc.le.trans (h y)
   obtain ⟨w, hw, hAw⟩ := hA.exists_measurable_forall_mem
     (F := {q : (V × γ) × W | q.1.2 ≤ g (q.1.1, q.2)})
-    (hg.IsClosed_hypograph.preimage
+    (hg.isClosed_hypograph.preimage
       (f := fun q : (V × γ) × W ↦ ((q.1.1, q.2), q.1.2)) (by fun_prop))
     fun x ↦ (hfg x).imp fun _ ↦ hle.2
   exact ⟨w, hw, fun x ↦ hle.1 (hAw x)⟩

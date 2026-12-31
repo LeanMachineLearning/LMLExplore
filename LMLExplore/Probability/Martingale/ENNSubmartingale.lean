@@ -109,7 +109,7 @@ theorem mul_measure_inter_le_setLIntegral (hM : IsENNSubmartingale M ℱ S) (hP 
     C * P ({ω | ∃ n ∈ Finset.Icc m N, C ≤ M n ω} ∩ G) ≤
       ∫⁻ ω in {ω | ∃ n ∈ Finset.Icc m N, C ≤ M n ω} ∩ G, M N ω ∂P := by
   -- split `A` according to the first time `τ` from `m` on at which `M` reaches `C`
-  set τ : Ω → ℕ := hittingBtwn M (Set.Ici C) m N
+  set τ : Ω → ℕ := fun ω ↦ Function.hittingBtwn (M · ω) (Set.Ici C) m N
   set B : ℕ → Set Ω := fun k ↦ τ ⁻¹' {k} ∩ ({ω | C ≤ M k ω} ∩ G)
   have hBG : ∀ k ∈ Finset.Icc m N, MeasurableSet[ℱ k] (B k) := fun k hk ↦ by
     have hτ := (Adapted.isStoppingTime_hittingBtwn (s := Set.Ici C) (n := m) (n' := N)
@@ -123,8 +123,8 @@ theorem mul_measure_inter_le_setLIntegral (hM : IsENNSubmartingale M ℱ S) (hP 
       Set.mem_singleton_iff, exists_prop]
     refine ⟨fun ⟨⟨n, hn, hCn⟩, hωG⟩ ↦ ?_, fun ⟨k, hk, _, hCk, hωG⟩ ↦ ⟨⟨k, hk, hCk⟩, hωG⟩⟩
     have hn' := Finset.mem_Icc.1 hn
-    exact ⟨τ ω, Finset.mem_Icc.2 (hittingBtwn_mem_Icc (hn'.1.trans hn'.2) ω), rfl,
-      hittingBtwn_mem_set (s := Set.Ici C) ⟨n, hn', hCn⟩, hωG⟩
+    exact ⟨τ ω, Finset.mem_Icc.2 (Function.hittingBtwn_mem_Icc (hn'.1.trans hn'.2)), rfl,
+      Function.hittingBtwn_mem (f := (M · ω)) (A := Set.Ici C) ⟨n, hn', hCn⟩, hωG⟩
   have hdisj : Set.PairwiseDisjoint (↑(Finset.Icc m N)) B :=
     (Set.pairwiseDisjoint_fiber τ _).mono fun _ ↦ Set.inter_subset_left
   rw [hunion, measure_biUnion_finset hdisj hmeas, lintegral_biUnion_finset hdisj hmeas,

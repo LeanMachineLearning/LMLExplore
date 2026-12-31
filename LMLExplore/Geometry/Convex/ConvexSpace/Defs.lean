@@ -185,7 +185,7 @@ theorem weights_convexCombPair_sum_ofReal_mul (s t : ℝ) (hs : 0 ≤ s) (ht : 0
     h Finset.subset_union_left, h Finset.subset_union_right]
   simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
-  simp only [weights_convexCombPair, Finsupp.add_apply, Finsupp.smul_apply, smul_eq_mul]
+  simp only [weights_convexCombPair, add_apply, smul_apply, smul_eq_mul]
   rw [ENNReal.ofReal_add (mul_nonneg hs (w.weights_nonneg x)) (mul_nonneg ht (w'.weights_nonneg x)),
     ENNReal.ofReal_mul hs, ENNReal.ofReal_mul ht]
   ring

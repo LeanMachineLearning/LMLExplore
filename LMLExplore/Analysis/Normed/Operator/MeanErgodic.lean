@@ -42,6 +42,8 @@ proof of Mathlib's `LinearMap.tendsto_birkhoffAverage_of_ker_subset_closure`.
 
 ## Main statements
 
+* `LMLExplore.IsPowerBounded.tendsto_birkhoffAverage_apply_sub`: the difference of the Cesàro means
+  at `T x` and at `x` converges to `0`.
 * `LMLExplore.IsPowerBounded.exists_tendsto_birkhoffAverage_iff`: the Cesàro means at
   `x` converge iff `x ∈ ker (1 - T) ⊔ closure (range (1 - T))`.
 * `LMLExplore.IsPowerBounded.disjoint_ker_topologicalClosure_range`: the sum is direct.
@@ -185,13 +187,20 @@ lemma lipschitzWith_birkhoffAverage (hT : IsPowerBounded T) (N : ℕ) :
   rw [← NNReal.coe_le_coe, coe_nnNorm, Real.coe_toNNReal _ hT.iSup_norm_pow_nonneg]
   exact hT.norm_smul_sum_pow_le N
 
+/-- The difference of the Cesàro means of a power-bounded operator `T` at `T x` and at `x` converges
+to `0`. -/
+theorem tendsto_birkhoffAverage_apply_sub (hT : IsPowerBounded T) (x : E) :
+    Tendsto (fun n ↦ birkhoffAverage 𝕜 T _root_.id n (T x) - birkhoffAverage 𝕜 T _root_.id n x)
+      atTop (𝓝 0) :=
+  tendsto_birkhoffAverage_apply_sub_birkhoffAverage 𝕜 T (fun _ ↦ x) (g := _root_.id)
+    ((hT.isBounded_range_iterate x).subset (Set.range_subset_iff.2 fun p ↦ ⟨p.1, rfl⟩)) tendsto_id
+
 /-- **The Cesàro limit is invariant under `T`**: if the Cesàro means at `x` converge to `y`, so do
 the Cesàro means at `T x`. In operator form, `Π T = Π`. -/
 theorem tendsto_birkhoffAverage_apply (hT : IsPowerBounded T)
     (h : Tendsto (birkhoffAverage 𝕜 T _root_.id · x) atTop (𝓝 y)) :
     Tendsto (birkhoffAverage 𝕜 T _root_.id · (T x)) atTop (𝓝 y) := by
-  have := (tendsto_birkhoffAverage_apply_sub_birkhoffAverage 𝕜
-    (g := _root_.id) (hT.isBounded_range_iterate x)).add h
+  have := (hT.tendsto_birkhoffAverage_apply_sub (𝕜 := 𝕜) x).add h
   simpa using this
 
 /-- **The Cesàro limit is a fixed point**: if the Cesàro means at `x` converge to `y`, then
@@ -213,8 +222,7 @@ theorem tendsto_birkhoffAverage_of_mem_topologicalClosure_range (hT : IsPowerBou
   rw [← SetLike.mem_coe, Submodule.topologicalClosure_coe] at hx
   refine closure_minimal ?_ hclosed hx
   rintro _ ⟨z, rfl⟩
-  have := (tendsto_birkhoffAverage_apply_sub_birkhoffAverage 𝕜
-    (g := _root_.id) (hT.isBounded_range_iterate z)).neg
+  have := (hT.tendsto_birkhoffAverage_apply_sub (𝕜 := 𝕜) z).neg
   simp only [neg_sub, neg_zero] at this
   refine this.congr fun N ↦ ?_
   rw [coe_coe, one_sub_apply, birkhoffAverage_apply_sub]

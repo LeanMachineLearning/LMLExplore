@@ -7,6 +7,8 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 
+import TauCeti.Analysis.SpecialFunctions.Pow.NNReal
+
 /-!
 # Continuity of the powers of extended nonnegative reals in the exponent
 
@@ -15,7 +17,6 @@ A complement to `Mathlib/Analysis/SpecialFunctions/Pow/Continuity.lean`, which h
 
 ## Main statements
 
-* `ENNReal.continuous_const_rpow`: `y ↦ x ^ y` is continuous for `x ≠ 0, ∞`.
 * `ENNReal.continuousAt_const_rpow`: for every `x`, it is continuous at the exponents `y ≠ 0`.
 -/
 
@@ -26,14 +27,6 @@ open scoped ENNReal Topology
 
 namespace ENNReal
 
-/-- The power `y ↦ x ^ y` with a base `x ≠ 0, ∞` is continuous. -/
-@[fun_prop]
-theorem continuous_const_rpow {x : ℝ≥0∞} (h0 : x ≠ 0) (htop : x ≠ ∞) :
-    Continuous fun y : ℝ ↦ x ^ y := by
-  have hx : 0 < x.toReal := toReal_pos h0 htop
-  refine (ENNReal.continuous_ofReal.comp (Real.continuous_const_rpow hx.ne')).congr fun y ↦ ?_
-  rw [Function.comp_apply, ← ofReal_rpow_of_pos hx, ofReal_toReal htop]
-
 /-- The power `y ↦ x ^ y` is continuous at every exponent `y ≠ 0`, for every base `x`. For `x = 0`
 and `x = ∞` it is constant on the positive and on the negative exponents. -/
 theorem continuousAt_const_rpow {x : ℝ≥0∞} {y : ℝ} (hy : y ≠ 0) :
@@ -41,7 +34,7 @@ theorem continuousAt_const_rpow {x : ℝ≥0∞} {y : ℝ} (hy : y ≠ 0) :
   by_cases hx : x = 0 ∨ x = ∞
   swap
   · rw [not_or] at hx
-    exact (continuous_const_rpow hx.1 hx.2).continuousAt
+    exact (continuous_const_rpow x hx.1 hx.2).continuousAt
   refine ContinuousAt.congr (f := fun _ ↦ x ^ y) continuousAt_const ?_
   rcases hx with rfl | rfl <;> rcases hy.lt_or_gt with h | h
   · filter_upwards [eventually_lt_nhds h] with z hz

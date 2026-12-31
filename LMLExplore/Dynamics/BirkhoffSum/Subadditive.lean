@@ -14,16 +14,15 @@ import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.Data.EReal.Operations
 import LMLExplore.Dynamics.BirkhoffSum.Average
-import LMLExplore.Dynamics.BirkhoffSum.Integrable
 import LMLExplore.Dynamics.BirkhoffSum.Pointwise
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Integral.Scheffe
-import LMLExplore.Topology.Instances.EReal.Lemmas
 import LMLExplore.Analysis.Subadditive
-import Mathlib.Dynamics.BirkhoffSum.Integrable
 import Mathlib.Dynamics.Ergodic.Function
-import Statlib.ForMathlib.EReal
+import TauCeti.Dynamics.BirkhoffSum.Integrable
+import TauCeti.Probability.Ergodic.PointwiseErgodic
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # Kingman's subadditive ergodic theorem
@@ -42,7 +41,7 @@ integral. The functions take the value `-∞` in the applications to the logarit
 products of matrices. For real functions `g n`, the theorems apply to the coercions
 `fun n x ↦ (g n x : EReal)`. For the Birkhoff sums `g n = birkhoffSum T f n` of a function, which
 satisfy the subadditivity with equality, the convergence is Birkhoff's theorem
-(`MeasureTheory.MeasurePreserving.ae_tendsto_birkhoffAverage_condExp`).
+(`MeasureTheory.MeasurePreserving.ae_tendsto_birkhoffAverage_condExp_of_sigmaFinite`).
 
 The almost everywhere statement for a map that need not be ergodic asks that the restriction of `μ`
 to the invariant sets be σ-finite (`[SigmaFinite (μ.trim (MeasurableSpace.invariants_le T))]`), as
@@ -636,7 +635,7 @@ private lemma ae_tendsto_div_condExp_sub (hT : MeasurePreserving T μ μ) {f : �
     (hgk : ∀ᵐ x ∂μ, ∀ n ≠ 0, g n x = (birkhoffSum T f n x : ℝ) - (k n x : EReal)) :
     ∀ᵐ x ∂μ, Tendsto (fun n : ℕ ↦ g n x / n) atTop
       (𝓝 ((μ[f | MeasurableSpace.invariants T] x : EReal) - superadditiveLimit T μ k x)) := by
-  filter_upwards [hgk, hT.ae_tendsto_birkhoffAverage_condExp hf,
+  filter_upwards [hgk, hT.ae_tendsto_birkhoffAverage_condExp_of_sigmaFinite hf,
     hT.ae_tendsto_div_of_superadditive hk hsup] with x hx1 hx2 hx3
   have h := EReal.Tendsto.add (EReal.tendsto_coe.2 hx2) (EReal.tendsto_coe_ennreal.2 hx3).neg
     (.inl (EReal.coe_ne_top _)) (.inl (EReal.coe_ne_bot _))

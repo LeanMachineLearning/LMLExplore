@@ -7,10 +7,8 @@ module
 
 public import LMLExplore.Probability.Kernel.Composition.Pi
 public import Statlib.Divergence.KullbackLeibler.CondKL
-import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
-import LMLExplore.Probability.Kernel.Composition.KernelLemmas
 import Statlib.ForMathlib.InformationTheory.KullbackLeibler.ChainRule
-import Statlib.ForMathlib.InformationTheory.KullbackLeibler.DataProcessing
+import TauCeti.Probability.Kernel.Composition.KernelLemmas
 
 /-!
 # Relative entropy and conditionally independent coordinates
@@ -87,9 +85,7 @@ private lemma klDiv_compProd_pi_eq_condKL_add {κ η : ∀ i, Kernel Ω (𝓨 i)
       condKL (κ i) (η i) ρ.fst + klDiv ρ (ρ.fst ⊗ₘ Kernel.pi κ) := by
   classical
   -- `e` separates the coordinate `i` from the others
-  let e : (∀ j, 𝓨 j) ≃ᵐ 𝓨 i × ∀ j : {j // j ≠ i}, 𝓨 j :=
-    ⟨Equiv.piSplitAt i 𝓨, (measurable_pi_apply i).prodMk (by fun_prop),
-      measurable_piSplitAt_symm i⟩
+  let e : (∀ j, 𝓨 j) ≃ᵐ 𝓨 i × ∀ j : {j // j ≠ i}, 𝓨 j := MeasurableEquiv.piSplitAt i 𝓨
   set ρ' := ρ.map (Prod.map id e)
   have hρ' : ρ'.fst = ρ.fst := by
     rw [Measure.fst, Measure.map_map (by fun_prop) (by fun_prop)]
@@ -97,8 +93,8 @@ private lemma klDiv_compProd_pi_eq_condKL_add {κ η : ∀ i, Kernel Ω (𝓨 i)
     rfl
   have hκ' : ρ'.map (fun p ↦ (p.1, p.2.1)) = ρ'.fst ⊗ₘ κ i := by
     rw [hρ', ← hκ, Measure.map_map (by fun_prop) (by fun_prop)]
-    -- the first component of `e y` is `y i`, by definition of `Equiv.piSplitAt`
-    rfl
+    congr 1 with p : 1
+    simp [e]
   have he (θ : ∀ j, Kernel Ω (𝓨 j)) [∀ j, IsMarkovKernel (θ j)] :
       klDiv ρ (ρ.fst ⊗ₘ Kernel.pi θ) =
         klDiv ρ' (ρ'.fst ⊗ₘ (θ i ×ₖ Kernel.pi fun j : {j // j ≠ i} ↦ θ j)) := by

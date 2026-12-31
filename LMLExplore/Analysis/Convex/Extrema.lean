@@ -20,8 +20,6 @@ At an interior point `x` of `s`, the condition is `f' = 0`.
 
 ## Main statements
 
-* `ConvexOn.isMinOn_iff_forall_apply_sub_nonneg`: for `f` convex on `s` with derivative `f'`
-  within `s` at `x ∈ s`, `x` minimizes `f` over `s` iff `0 ≤ f' (y - x)` for all `y ∈ s`.
 * `ConvexOn.isMinOn_iff_eq_zero`: for `f` convex on a neighbourhood `s` of `x` with derivative `f'`
   at `x`, `x` minimizes `f` over `s` iff `f' = 0`.
 * `ConvexOn.isMinOn_clm_add_iff_eq_neg`: for the same `f` and a continuous linear form `ℓ`, `x`
@@ -39,18 +37,6 @@ open scoped Topology
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : Set E} {f : E → ℝ}
   {f' : E →L[ℝ] ℝ} {x : E}
-
-/-- **First-order optimality for convex functions** [LS, (26.2)]. If `f` is convex on `s` and has
-derivative `f'` within `s` at `x ∈ s`, then `x` minimizes `f` over `s` if and only if
-`0 ≤ f' (y - x)` for every `y ∈ s`. -/
-theorem ConvexOn.isMinOn_iff_forall_apply_sub_nonneg (hf : ConvexOn ℝ s f) (hx : x ∈ s)
-    (hf' : HasFDerivWithinAt f f' s x) :
-    IsMinOn f s x ↔ ∀ y ∈ s, 0 ≤ f' (y - x) := by
-  refine ⟨fun h y hy ↦ h.isLocalMinOn.hasFDerivWithinAt_nonneg hf'
-    (sub_mem_posTangentConeAt_of_segment_subset (hf.1.segment_subset hx hy)),
-    fun h ↦ isMinOn_iff.2 fun y hy ↦ ?_⟩
-  have := (hasSubgradientWithinAt_iff_le.1 (hf'.hasSubgradientWithinAt hf hx)) y hy
-  linarith [h y hy]
 
 /-- **First-order optimality for convex functions at an interior point.** If `f` is convex on a
 neighbourhood `s` of `x` and has derivative `f'` at `x`, then `x` minimizes `f` over `s` if and only

@@ -29,17 +29,3 @@ theorem MeasureTheory.measurable_fun_sum_prod {γ δ : Type*} [MeasurableSpace �
     {f : (α ⊕ β) × γ → δ} (hl : Measurable fun p : α × γ ↦ f (Sum.inl p.1, p.2))
     (hr : Measurable fun p : β × γ ↦ f (Sum.inr p.1, p.2)) : Measurable f :=
   (MeasurableEquiv.sumProdDistrib α β γ).symm.measurable_comp_iff.1 (measurable_fun_sum hl hr)
-
-namespace Sum
-
-/-- A sum has measurable singletons when both of its summands do. -/
-instance instMeasurableSingletonClass [MeasurableSingletonClass α] [MeasurableSingletonClass β] :
-    MeasurableSingletonClass (α ⊕ β) where
-  measurableSet_singleton x := by
-    rcases x with a | b
-    · rw [← Set.image_singleton]
-      exact (measurableSet_singleton a).inl_image
-    · rw [← Set.image_singleton]
-      exact (measurableSet_singleton b).inr_image
-
-end Sum

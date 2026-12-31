@@ -10,8 +10,6 @@ public import LMLExplore.Probability.QuasiSure
 import LMLExplore.Algebra.Order.Archimedean.Basic
 import LMLExplore.Analysis.Convex.Cone.Dual
 import LMLExplore.EValues.EVariable
-import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
-import Mathlib.Topology.Algebra.Module.FiniteDimension
 
 /-!
 # The complete class theorem for finitely many constraints
@@ -370,13 +368,13 @@ theorem exists_mem_nonredundantWeights_le_of_noArbitrageOn (h : NoArbitrageOn a 
   set L : (ι → ℝ) →ₗ[ℝ] Y → ℝ := Fintype.linearCombination ℝ fun i (y : Y) ↦ a i y
   have hL (π : ι → ℝ) (y : Y) : L π y = ∑ i, π i * a i y := by
     simp [L, Fintype.linearCombination_apply, Finset.sum_apply]
-  set K := (PointedCone.positive ℝ (ι → ℝ)).map L
+  set K := (PointedCone.nonneg ℝ (ι → ℝ)).map L
   have hK {κ : Y → ℝ} : κ ∈ K ↔ ∃ π ∈ nonredundantWeights a Y, L π = κ := by
     rw [PointedCone.mem_map]
     refine ⟨fun ⟨π, hπ, hπκ⟩ ↦ ?_,
-      fun ⟨π, hπ, hπκ⟩ ↦ ⟨π, (PointedCone.mem_positive ℝ _).2 hπ.1, hπκ⟩⟩
+      fun ⟨π, hπ, hπκ⟩ ↦ ⟨π, (PointedCone.mem_nonneg ℝ _).2 hπ.1, hπκ⟩⟩
     obtain ⟨π', hπ', heq⟩ := exists_mem_nonredundantWeights_sum_mul_eq (a := a) (Y := Y)
-      ((PointedCone.mem_positive ℝ _).1 hπ)
+      ((PointedCone.mem_nonneg ℝ _).1 hπ)
     exact ⟨π', hπ', funext fun y ↦ by rw [← hπκ, hL, hL, heq y y.property]⟩
   -- Step 2: without arbitrage, its box at a finite set `F₀ ⊆ Y` is compact [LRR26, Lemma 7.2].
   obtain ⟨F₀, hF₀, hS⟩ := exists_finset_isCompact_nonredundantWeights_inter h
@@ -390,7 +388,7 @@ theorem exists_mem_nonredundantWeights_le_of_noArbitrageOn (h : NoArbitrageOn a 
   -- box [EVR26, Note 56, proof of Theorem 2] applies on `Y`.
   have hGK : range (fun i (y : Y) ↦ a i y) ⊆ K := by
     rintro _ ⟨i, rfl⟩
-    refine ⟨Pi.single i 1, (PointedCone.mem_positive ℝ _).2 (Pi.single_nonneg.2 zero_le_one), ?_⟩
+    refine ⟨Pi.single i 1, (PointedCone.mem_nonneg ℝ _).2 (Pi.single_nonneg.2 zero_le_one), ?_⟩
     simp [L, Fintype.linearCombination_apply_single]
   obtain ⟨κ, hκ, hfκ⟩ := PointedCone.exists_le_of_forall_sum_mul_nonpos hGK hbox
     (φ := fun y ↦ f y) fun A w hw hw1 hwG ↦

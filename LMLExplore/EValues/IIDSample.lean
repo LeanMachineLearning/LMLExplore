@@ -5,12 +5,14 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Combinatorics.SimpleGraph.MotzkinStraus
 public import LMLExplore.EValues.Null.Basic
+public import Mathlib.Combinatorics.SimpleGraph.Clique
+public import Mathlib.Data.Matrix.Mul
 import LMLExplore.Analysis.SpecialFunctions.Choose
 import LMLExplore.Data.Fintype.CardEmbedding
 import LMLExplore.Probability.Process.EmpiricalMeasure
 import Statlib.ForMathlib.MeasureTheory.Constructions.Pi
+import TauCeti.Combinatorics.SimpleGraph.AdjMatrix.MotzkinStraus
 
 /-!
 # The e-variables of an i.i.d. sample
@@ -35,9 +37,9 @@ This file describes these e-variables exactly [EVR26, Note 11].
   form only sees the symmetrization of `A_H`.
 * **Graphs.** For a finite graph with clique number `ω ≥ 1`, `c` times the indicator that the two
   observations are adjacent is an e-variable exactly when `c ≤ ω / (ω - 1)`, by the
-  Motzkin–Straus theorem (`SimpleGraph.dotProduct_mulVec_adjMatrix_le`). Deciding whether a
-  function of two i.i.d. observations is an e-variable therefore decides whether a graph has a
-  clique of a given size.
+  Motzkin–Straus theorem (Tau Ceti's `SimpleGraph.dotProduct_mulVec_adjMatrix_le_cliqueNum`).
+  Deciding whether a function of two i.i.d. observations is an e-variable therefore decides whether
+  a graph has a clique of a given size.
 
 ## Main statements
 
@@ -266,11 +268,11 @@ theorem isEVar_mul_indicator_adj_iff {V : Type*} [Finite V] [Nonempty V] [Measur
   have := Fintype.ofFinite V
   have hω₀ : (0 : ℝ) < G.cliqueNum := by
     exact_mod_cast Nat.pos_of_ne_zero G.cliqueNum_ne_zero_of_finite
-  -- the right side is the inverse of the Motzkin–Straus bound `(ω - 1) / ω`
+  -- the right side is the inverse of the Motzkin–Straus bound `1 - 1 / ω`
   have h_rhs : (G.cliqueNum : ℝ≥0∞) / ((G.cliqueNum : ℝ≥0∞) - 1) =
-      (ENNReal.ofReal ((G.cliqueNum - 1) / G.cliqueNum))⁻¹ := by
-    rw [ENNReal.ofReal_div_of_pos hω₀, ENNReal.ofReal_sub _ zero_le_one, ENNReal.ofReal_one,
-      ENNReal.ofReal_natCast, ENNReal.inv_div (.inl (by simp))
+      (ENNReal.ofReal (1 - 1 / G.cliqueNum))⁻¹ := by
+    rw [one_sub_div hω₀.ne', ENNReal.ofReal_div_of_pos hω₀, ENNReal.ofReal_sub _ zero_le_one,
+      ENNReal.ofReal_one, ENNReal.ofReal_natCast, ENNReal.inv_div (.inl (by simp))
       (.inl (by exact_mod_cast G.cliqueNum_ne_zero_of_finite))]
   -- the expectation under the i.i.d. law of weights `u` is `c` times the quadratic form of the
   -- adjacency matrix
@@ -289,7 +291,7 @@ theorem isEVar_mul_indicator_adj_iff {V : Type*} [Finite V] [Nonempty V] [Measur
   rw [sampleNull_def, isEVar_pi_iff_sum_prod_mul_le_one, h_rhs, ENNReal.le_inv_iff_mul_le]
   constructor
   · intro h
-    obtain ⟨w, hw, hw₁, hw_eq⟩ := G.exists_dotProduct_mulVec_adjMatrix_eq
+    obtain ⟨w, hw, hw₁, hw_eq⟩ := G.exists_dotProduct_mulVec_adjMatrix_eq_cliqueNum
     obtain ⟨u, hu, hu_eq⟩ := exists_sum_eq_one_toReal_eq hw hw₁
     have h_le := h u hu
     rwa [h_sum u (toReal_of_sum_eq_one hu).1, hu_eq, hw_eq] at h_le
@@ -298,6 +300,6 @@ theorem isEVar_mul_indicator_adj_iff {V : Type*} [Finite V] [Nonempty V] [Measur
     rw [h_sum u hfin]
     refine le_trans ?_ hc
     gcongr
-    exact G.dotProduct_mulVec_adjMatrix_le _ hw hw₁
+    simpa [hw₁] using G.dotProduct_mulVec_adjMatrix_le_of_nonneg _ hw
 
 end ProbabilityTheory

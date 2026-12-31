@@ -216,7 +216,7 @@ lemma iInf_lintegral_rpow_neg_eq_measure_eq_one [IsFiniteMeasure P] {f : Ω → 
       simp_rw [hpow]
       refine tendsto_lintegral_of_dominated_convergence' 1 (fun n ↦ hf.inv.pow_const n)
         (fun n ↦ ?_) (by simp) ?_
-      · filter_upwards [h] with ω hω using pow_le_one' (ENNReal.inv_le_one.2 hω) n
+      · filter_upwards [h] with ω hω using pow_le_one (ENNReal.inv_le_one.2 hω) n
       · filter_upwards [h] with ω hω
         rcases hω.eq_or_lt with h1 | h1
         · simp [← h1]

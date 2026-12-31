@@ -9,7 +9,6 @@ public import LMLExplore.Probability.Kernel.MixingTime
 public import TauCeti.Probability.MarkovChain.MarkovProperty
 
 import LMLExplore.Probability.MarkovChain.MarkovProperty
-import Statlib.Divergence.TotalVariation
 
 /-!
 # Decoupling the past and the far future of a Markov chain
@@ -36,9 +35,9 @@ distance to stationarity `d(τ) = ⨆ x, tvDist ((κ ^ τ) x) ν / 2`, which is 
   at most `c`: the mean of `f` changes by at most `c * δ(κ ^ τ)` when the future is replaced by
   an independent copy.
 * From an invariant initial law `ν`, the same three bounds with `d(τ)` in place of `δ(κ ^ τ)`:
-  - `Measure.tvDist_map_prefix_shift_iterate_markovChainLaw_le_two_mul_distToStationary`;
-  - `HasLaw.tvDist_map_prefix_processShift_le_two_mul_distToStationary`;
-  - `HasLaw.abs_integral_prefix_processShift_sub_integral_prod_le_mul_distToStationary`.
+  - `Measure.tvDist_map_prefix_shift_iterate_markovChainLaw_le_two_mul_tvToStationary`;
+  - `HasLaw.tvDist_map_prefix_processShift_le_two_mul_tvToStationary`;
+  - `HasLaw.abs_integral_prefix_processShift_sub_integral_prod_le_mul_tvToStationary`.
 
 ## Implementation notes
 
@@ -46,7 +45,7 @@ By the Markov property at time `t`
 (`MeasureTheory.Measure.markovChainLaw_map_prefix_shift_iterate_eq_compProd`), the joint law is
 `π ⊗ₘ ρ`, with `π` the law of the prefix and `ρ` the kernel that runs `τ` steps of `κ` from the
 last state of a prefix and then the chain. The decoupling bound
-`MeasureTheory.tvDist_compProd_prod_comp_le_two_mul_dobrushinCoeff`,
+`MeasureTheory.tvDist_compProd_prod_comp_le_two_mul_tvContraction`,
 `tvDist (π ⊗ₘ ρ) (π.prod (ρ ∘ₘ π)) ≤ 2 * δ(ρ)`, and the submultiplicativity of the Dobrushin
 coefficient give the bound `2 * δ(ρ) ≤ 2 * δ(κ ^ τ)`. From an invariant law `ν`, the law of the
 future path is the chain started from `ν`, and comparing `ρ` with it from each prefix
@@ -104,7 +103,7 @@ theorem tvDist_map_prefix_shift_iterate_markovChainLaw_le (t τ : ℕ) :
         fun x ↦ ((fun i : Fin (t + 1) ↦ x i.val), (shift α)^[t + τ] x))
       (((markovChainLaw ν κ).map fun x (i : Fin (t + 1)) ↦ x i.val).prod
         ((markovChainLaw ν κ).map (shift α)^[t + τ])) ≤
-      2 * Kernel.dobrushinCoeff (κ ^ τ) := by
+      2 * Kernel.tvContraction (κ ^ τ) := by
   have hpre : Measurable fun (x : ℕ → α) (i : Fin (t + 1)) ↦ x i.val := by fun_prop
   have hlast : Measurable fun w : Fin (t + 1) → α ↦ w (Fin.last t) := measurable_pi_apply _
   set π := (markovChainLaw ν κ).map fun x (i : Fin (t + 1)) ↦ x i.val
@@ -119,31 +118,31 @@ theorem tvDist_map_prefix_shift_iterate_markovChainLaw_le (t τ : ℕ) :
       (measurable_shift_iterate _)]
   -- Step 3: decouple, and bound the Dobrushin coefficient of `ρ` by that of `κ ^ τ`
   rw [hjoint, hsnd]
-  exact (tvDist_compProd_prod_comp_le_two_mul_dobrushinCoeff ρ).trans
-    (mul_le_mul_of_nonneg_left ((Kernel.dobrushinCoeff_comp_le_right _ _).trans
-      (Kernel.dobrushinCoeff_comap_le hlast)) zero_le_two)
+  exact (tvDist_compProd_prod_comp_le_two_mul_tvContraction ρ).trans
+    (mul_le_mul_of_nonneg_left ((Kernel.tvContraction_comp_le_right _ _).trans
+      (Kernel.tvContraction_comap_le hlast)) zero_le_two)
 
 /-- **The β-mixing bound of a stationary Markov chain**: if `ν` is invariant for `κ`, under
 `markovChainLaw ν κ` the joint law of the past `(X 0, …, X t)` and of the future path
 `(X (t + τ + k))ₖ` is within `2 * d(τ)` in total variation of the product of their laws, where
 `d` is the distance to stationarity from `ν`. -/
-theorem tvDist_map_prefix_shift_iterate_markovChainLaw_le_two_mul_distToStationary
+theorem tvDist_map_prefix_shift_iterate_markovChainLaw_le_two_mul_tvToStationary
     (hκ : κ.Invariant ν) (t τ : ℕ) :
     tvDist ((markovChainLaw ν κ).map
         fun x ↦ ((fun i : Fin (t + 1) ↦ x i.val), (shift α)^[t + τ] x))
       (((markovChainLaw ν κ).map fun x (i : Fin (t + 1)) ↦ x i.val).prod
         ((markovChainLaw ν κ).map (shift α)^[t + τ])) ≤
-      2 * Kernel.distToStationary κ ν τ := by
+      2 * Kernel.tvToStationary κ ν τ := by
   -- Step 1: from the invariant law, the future path is the chain started from `ν`
   have hfut : (markovChainLaw ν κ).map (shift α)^[t + τ] = κ.markovChainKernel ∘ₘ ν := by
     rw [markovChainLaw_map_shift_iterate, (hκ.pow (t + τ)).def, markovChainLaw_eq_comp]
   rw [map_prefix_shift_iterate_markovChainLaw_eq_compProd, hfut, ← Measure.compProd_const]
   -- Step 2: from a prefix ending at `x`, the future path is the chain started from `(κ ^ τ) x`,
   -- within `tvDist ((κ ^ τ) x) ν ≤ 2 * d(τ)` of the chain started from `ν`
-  refine (tvDist_compProd_right_le (ε := 2 * Kernel.distToStationary κ ν τ)
+  refine (tvDist_compProd_right_le (ε := 2 * Kernel.tvToStationary κ ν τ)
     (ae_of_all _ fun w ↦ ?_)).trans_eq (by simp)
   rw [Kernel.const_apply, Kernel.comp_apply, Kernel.comap_apply]
-  exact (tvDist_comp_le _ _ _).trans (Kernel.tvDist_pow_apply_le_two_mul_distToStationary τ _)
+  exact (tvDist_comp_le _ _ _).trans (Kernel.tvDist_pow_apply_le_two_mul_tvToStationary τ _)
 
 end MeasureTheory.Measure
 
@@ -183,7 +182,7 @@ theorem tvDist_map_prefix_processShift_le (h : HasLaw (fun ω n ↦ X n ω) (mar
     (t τ : ℕ) :
     tvDist (μ.map fun ω ↦ ((fun i : Fin (t + 1) ↦ X i ω), processShift X (t + τ) ω))
       ((μ.map fun ω (i : Fin (t + 1)) ↦ X i ω).prod (μ.map (processShift X (t + τ)))) ≤
-      2 * Kernel.dobrushinCoeff (κ ^ τ) :=
+      2 * Kernel.tvContraction (κ ^ τ) :=
   (tvDist_map_prefix_processShift_eq h t τ).trans_le
     (Measure.tvDist_map_prefix_shift_iterate_markovChainLaw_le ν κ t τ)
 
@@ -191,13 +190,13 @@ theorem tvDist_map_prefix_processShift_le (h : HasLaw (fun ω n ↦ X n ω) (mar
 invariant for `κ` and the path of `X` has law `markovChainLaw ν κ`, the joint law of the past
 `(X 0, …, X t)` and of the future path `processShift X (t + τ)` is within `2 * d(τ)` in total
 variation of the product of their laws, where `d` is the distance to stationarity from `ν`. -/
-theorem tvDist_map_prefix_processShift_le_two_mul_distToStationary (hκ : κ.Invariant ν)
+theorem tvDist_map_prefix_processShift_le_two_mul_tvToStationary (hκ : κ.Invariant ν)
     (h : HasLaw (fun ω n ↦ X n ω) (markovChainLaw ν κ) μ) (t τ : ℕ) :
     tvDist (μ.map fun ω ↦ ((fun i : Fin (t + 1) ↦ X i ω), processShift X (t + τ) ω))
       ((μ.map fun ω (i : Fin (t + 1)) ↦ X i ω).prod (μ.map (processShift X (t + τ)))) ≤
-      2 * Kernel.distToStationary κ ν τ :=
+      2 * Kernel.tvToStationary κ ν τ :=
   (tvDist_map_prefix_processShift_eq h t τ).trans_le
-    (Measure.tvDist_map_prefix_shift_iterate_markovChainLaw_le_two_mul_distToStationary ν κ hκ t τ)
+    (Measure.tvDist_map_prefix_shift_iterate_markovChainLaw_le_two_mul_tvToStationary ν κ hκ t τ)
 
 /-- The test-function form of a bound `2 * ε` on the total variation distance between the joint
 law of the past and the future and the product of their laws: the mean of a function `f` whose
@@ -237,7 +236,7 @@ theorem abs_integral_prefix_processShift_sub_integral_prod_le
     |∫ ω, f ((fun i : Fin (t + 1) ↦ X i ω), processShift X (t + τ) ω) ∂μ -
         ∫ p, f p ∂((μ.map fun ω (i : Fin (t + 1)) ↦ X i ω).prod
           (μ.map (processShift X (t + τ))))| ≤
-      c * Kernel.dobrushinCoeff (κ ^ τ) :=
+      c * Kernel.tvContraction (κ ^ τ) :=
   abs_integral_prefix_processShift_sub_integral_prod_le_of_tvDist_le h t τ hf hfc
     (tvDist_map_prefix_processShift_le h t τ)
 
@@ -247,14 +246,14 @@ invariant for `κ`, the path of `X` has law `markovChainLaw ν κ` and `f` is a 
 function of a prefix and a path whose values differ by at most `c`, the mean of `f` at the past
 `(X 0, …, X t)` and the future path `processShift X (t + τ)` differs by at most `c * d(τ)` from
 its integral against the product of the laws of the past and the future. -/
-theorem abs_integral_prefix_processShift_sub_integral_prod_le_mul_distToStationary
+theorem abs_integral_prefix_processShift_sub_integral_prod_le_mul_tvToStationary
     (hκ : κ.Invariant ν) (h : HasLaw (fun ω n ↦ X n ω) (markovChainLaw ν κ) μ) (t τ : ℕ)
     {f : (Fin (t + 1) → α) × (ℕ → α) → ℝ} (hf : Measurable f) {c : ℝ} (hfc : ∀ p q, f p - f q ≤ c) :
     |∫ ω, f ((fun i : Fin (t + 1) ↦ X i ω), processShift X (t + τ) ω) ∂μ -
         ∫ p, f p ∂((μ.map fun ω (i : Fin (t + 1)) ↦ X i ω).prod
           (μ.map (processShift X (t + τ))))| ≤
-      c * Kernel.distToStationary κ ν τ :=
+      c * Kernel.tvToStationary κ ν τ :=
   abs_integral_prefix_processShift_sub_integral_prod_le_of_tvDist_le h t τ hf hfc
-    (tvDist_map_prefix_processShift_le_two_mul_distToStationary hκ h t τ)
+    (tvDist_map_prefix_processShift_le_two_mul_tvToStationary hκ h t τ)
 
 end ProbabilityTheory.HasLaw

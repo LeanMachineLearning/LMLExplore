@@ -219,9 +219,9 @@ transition kernels `κ i`. The first time `τ α` at which the ratio of the prob
 limit is infinite if `𝐝 = 0` with a positive probability. -/
 theorem tendsto_lintegral_hittingAfter_wordProb_div_maxWordProb_div_log [IsProbabilityMeasure ν]
     (hμ : ∀ i, μ i Set.univ ≤ 1) :
-    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter (fun n ω ↦
-        wordProb (markovChainLaw ν η) n ω /
-          maxWordProb (Set.range fun i ↦ markovChainLaw (μ i) (κ i)) n ω) (Set.Ici α⁻¹) 0 ω)
+    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal
+      (Function.hittingAfter (fun n ↦ wordProb (markovChainLaw ν η) n ω /
+          maxWordProb (Set.range fun i ↦ markovChainLaw (μ i) (κ i)) n ω) (Set.Ici α⁻¹) 0)
         ∂markovChainLaw ν η) / (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
       (𝓝 (∫⁻ ω, (η.markovPathRate μ κ ω)⁻¹ ∂markovChainLaw ν η)) := by
   have hfin (i : ι) : IsFiniteMeasure (μ i) := ⟨(hμ i).trans_lt ENNReal.one_lt_top⟩

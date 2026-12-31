@@ -9,8 +9,6 @@ public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
 public import Mathlib.Topology.MetricSpace.Polish
 public import Mathlib.Topology.Semicontinuity.Basic
 import LMLExplore.Topology.Compactness.SigmaCompact
-import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
-import Mathlib.Topology.UniformSpace.Compact
 import TauCeti.MeasureTheory.MeasurableSpace.Selection
 
 /-!
@@ -32,8 +30,8 @@ bets `w` that dominate a given bet, it takes one with the largest value at a wel
 
 * `IsClosed.measurableSet_setOf_exists_mem`: for `F` closed and `s` σ-compact, the points `z` such
   that `(z, w) ∈ F` for some `w ∈ s` form a measurable set.
-* `IsClosed.exists_measurable_forall_mem`: a closed relation has a measurable selection, defined on
-  the whole space and valid wherever the relation has a solution.
+* `IsClosed.exists_measurable_forall_mem_of_exists`: a closed relation has a measurable
+  selection, defined on the whole space and valid wherever the relation has a solution.
 * `IsClosed.exists_measurable_forall_mem_isMaxOn`: a measurable choice of the maximizers of an upper
   semicontinuous function under closed constraints, with a measurable maximal value.
 * `IsClosed.exists_measurable_infDist_eq_dist`: a measurable choice of the projections on a nonempty
@@ -89,7 +87,7 @@ variable [PolishSpace W] [SigmaCompactSpace W] [MeasurableSpace W] [BorelSpace W
 /-- **Measurable selection from a closed relation**: for a closed `F ⊆ Z × W`, with `Z` a space
 whose open sets are measurable and `W` a nonempty σ-compact Polish space, there is a measurable
 `g : Z → W` such that `(z, g z) ∈ F` for every `z` for which some `w` satisfies `(z, w) ∈ F`. -/
-theorem IsClosed.exists_measurable_forall_mem [Nonempty W] (hF : IsClosed F) :
+theorem IsClosed.exists_measurable_forall_mem_of_exists [Nonempty W] (hF : IsClosed F) :
     ∃ g : Z → W, Measurable g ∧ ∀ z, (∃ w, (z, w) ∈ F) → (z, g z) ∈ F := by
   classical
   have hD : MeasurableSet {z | ∃ w, (z, w) ∈ F} := by
@@ -138,7 +136,7 @@ theorem IsClosed.exists_measurable_forall_mem_isMaxOn {Ω γ : Type*} [Measurabl
   · exact ⟨isEmptyElim, measurable_of_empty _, measurable_of_empty _, isEmptyElim⟩
   have : Nonempty W := ⟨m (Classical.arbitrary Ω)⟩
   -- Select a `w` whose value is at least the maximal one.
-  obtain ⟨g, hg, hgG⟩ := hG.exists_measurable_forall_mem
+  obtain ⟨g, hg, hgG⟩ := hG.exists_measurable_forall_mem_of_exists
   have hgF (ω : Ω) := hgG (z ω, f (z ω) (m ω)) ⟨m ω, hmF ω, le_rfl⟩
   refine ⟨fun ω ↦ g (z ω, f (z ω) (m ω)), hg.comp (hz.prodMk hval), ?_,
     fun ω ↦ ⟨(hgF ω).1, fun w hw ↦ (hm ω w hw).trans (hgF ω).2⟩⟩
@@ -155,5 +153,5 @@ theorem IsClosed.exists_measurable_infDist_eq_dist {X : Type*} [MetricSpace X] [
   have hF : IsClosed {p : X × X | p.2 ∈ s ∧ Metric.infDist p.1 s = dist p.1 p.2} :=
     (hs.preimage continuous_snd).inter
       (isClosed_eq ((Metric.continuous_infDist_pt s).comp continuous_fst) continuous_dist)
-  obtain ⟨g, hg, hgF⟩ := hF.exists_measurable_forall_mem
+  obtain ⟨g, hg, hgF⟩ := hF.exists_measurable_forall_mem_of_exists
   exact ⟨g, hg, fun x ↦ hgF x (hs.exists_infDist_eq_dist hne x)⟩

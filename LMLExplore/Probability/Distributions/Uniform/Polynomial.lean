@@ -164,7 +164,7 @@ theorem measure_pi_exists_mem_degreeLT_forall_mem_graphOn_le [Finite K]
       ≤ (Nat.card K : ℝ≥0∞) ^ d * (Nat.card K : ℝ≥0∞)⁻¹ ^ (d + 1) := by
         gcongr ?_ * ?_
         · exact_mod_cast ncard_functionsDegreeLT_le K d
-        · exact pow_le_pow_right_of_le_one' hK1 hd
+        · exact pow_le_pow_right_of_le_one hK1 hd
     _ = (Nat.card K : ℝ≥0∞)⁻¹ := by
         rw [pow_succ, ← mul_assoc, ← mul_pow, ENNReal.mul_inv_cancel hK0 (by simp), one_pow,
           one_mul]

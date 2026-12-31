@@ -21,7 +21,6 @@ import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Measure.Convex
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import Mathlib.Analysis.Convex.Integral
-import Mathlib.MeasureTheory.Function.L2Space
 import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
 import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import Mathlib.MeasureTheory.SpecificCodomains.Pi
@@ -271,12 +270,12 @@ theorem meanNull_singleton_eq_constraintNull [Finite ι] (b : Module.Basis ι �
   constructor
   · rintro ⟨hi, h⟩
     have h0 (i : ι) : ∫ x, b.repr (Φ x - m) i ∂μ = 0 := by
-      rw [hmean hi, h, sub_self, map_zero, Finsupp.zero_apply]
+      rw [hmean hi, h, sub_self, map_zero, zero_apply]
     exact ⟨fun i ↦ ⟨hint.1 hi i, (h0 i).le⟩, fun i ↦ ⟨hint.1 hi i, (h0 i).ge⟩⟩
   · rintro ⟨h, h'⟩
     have hi := hint.2 fun i ↦ (h i).1
     refine ⟨hi, sub_eq_zero.1 (b.ext_elem fun i ↦ ?_)⟩
-    rw [← hmean hi, map_zero, Finsupp.zero_apply, le_antisymm (h i).2 (h' i).2]
+    rw [← hmean hi, map_zero, zero_apply, le_antisymm (h i).2 (h' i).2]
 
 end Null
 
@@ -376,7 +375,7 @@ theorem preimage_meanSpan (hΦ : Measurable Φ) (hS : Convex ℝ S) :
     simp [smul_sub, ← Finset.sum_smul, hw]
   have hgx (p) : g p x = ∑ i ∈ t, w i * g p i := by
     rcases p with p | p <;> simp only [hg, Sum.elim_inl, Sum.elim_inr, hx', map_sum, map_smul,
-      Finsupp.finsetSum_apply, Finsupp.smul_apply, smul_eq_mul, mul_neg, Finset.sum_neg_distrib]
+      sum_apply, smul_apply, smul_eq_mul, mul_neg, Finset.sum_neg_distrib]
   have hgm : ∀ p, Measurable (g p) := measurable_sumElim_repr_sub _ hΦ m
   refine mem_effectiveDomain_constraintNull_of_forall_sum_mul_eq_zero hgm fun ρ _ hρ ↦ ?_
   simp only [hgx, Finset.mul_sum, mul_left_comm (ρ _)]

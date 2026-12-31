@@ -17,24 +17,22 @@ import LMLExplore.Dynamics.BirkhoffSum.Basic
 import LMLExplore.Dynamics.Ergodic.ConditionalExpectation
 import LMLExplore.MeasureTheory.Function.ConditionalLExpectation
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
-import LMLExplore.Probability.HasLaw
 import Mathlib.Dynamics.BirkhoffSum.Maximal
 import Mathlib.Dynamics.BirkhoffSum.QuasiMeasurePreserving
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.LebesgueBochner
-import Mathlib.MeasureTheory.Function.ConditionalExpectation.Real
-import Mathlib.Probability.IdentDistrib
+import TauCeti.Probability.Ergodic.PointwiseErgodic
 
 /-!
 # Birkhoff's pointwise ergodic theorem
 
 Let `T` be a map that preserves a measure `μ`, and let `f` be an integrable real function. The
 averages `(1/n) ∑ k < n, f (T^k x)` along the orbit of `x` (Mathlib's `birkhoffAverage`) converge
-for almost every `x` to the conditional expectation of `f` given the σ-algebra of the invariant
-sets (Mathlib's `MeasurableSpace.invariants T`). For a finite measure and a function of `Lᵖ`,
-`1 ≤ p < ∞`, the convergence also holds in `Lᵖ`, in particular in `L¹` for an integrable function.
-The almost everywhere convergence holds for every almost everywhere measurable function with values
-in `ℝ≥0∞`, of finite or infinite integral, with Mathlib's conditional Lebesgue expectation as the
-limit.
+for almost every `x` to the conditional expectation of `f` given the σ-algebra of the invariant sets
+(Mathlib's `MeasurableSpace.invariants T`). For a finite measure, Tau Ceti has this theorem for the
+functions with values in a Banach space, and the convergence in `Lᵖ`, `1 ≤ p < ∞`
+(`TauCeti.Probability.Ergodic.PointwiseErgodic`). The almost everywhere convergence holds for every
+almost everywhere measurable function with values in `ℝ≥0∞`, of finite or infinite integral, with
+Mathlib's conditional Lebesgue expectation as the limit.
 
 If `T` is ergodic for a finite measure, the limits are the averages `⨍ x, f x ∂μ` and
 `⨍⁻ x, f x ∂μ`, which are the integrals of `f` when `μ` is a probability measure
@@ -47,15 +45,13 @@ and is what the conditional expectation given the invariant sets needs to be def
 
 ## Main statements
 
-* `MeasureTheory.MeasurePreserving.ae_tendsto_birkhoffAverage_condExp`: the pointwise ergodic
-  theorem for an integrable real function [Bir31].
-* `MeasureTheory.MeasurePreserving.tendsto_eLpNorm_birkhoffAverage_sub_condExp`: the convergence in
-  `Lᵖ`, `1 ≤ p < ∞`, for a finite measure.
+* `MeasureTheory.MeasurePreserving.ae_tendsto_birkhoffAverage_condExp_of_sigmaFinite`: the pointwise
+  ergodic theorem for an integrable real function [Bir31]. For a finite measure and a function with
+  values in a Banach space, it is Tau Ceti's
+  `MeasureTheory.MeasurePreserving.ae_tendsto_birkhoffAverage_condExp`.
 * `MeasureTheory.MeasurePreserving.ae_tendsto_birkhoffAverage_condLExp`: the pointwise ergodic
   theorem for a function with values in `ℝ≥0∞`.
-* `Ergodic.ae_tendsto_birkhoffAverage_average`,
-  `Ergodic.tendsto_eLpNorm_birkhoffAverage_sub_average`,
-  `Ergodic.ae_tendsto_birkhoffAverage_laverage`: the same theorems for a map ergodic for a finite
+* `Ergodic.ae_tendsto_birkhoffAverage_laverage`: the same theorem for a map ergodic for a finite
   measure, with a constant limit.
 * `Ergodic.ae_tendsto_birkhoffAverage_atTop`: for a map ergodic for a finite measure, the averages
   of a real function whose positive part has an infinite integral and whose negative part has a
@@ -72,25 +68,17 @@ and is what the conditional expectation given the invariant sets needs to be def
 
 ## Implementation notes
 
-The proof goes through the maximal ergodic theorem of Mathlib
-(`setIntegral_birkhoffSumSup_nonneg`), applied to the restriction of
-`f - μ[f | invariants T] - ε` to the set where its Birkhoff sums are not bounded above. That set is
-invariant and the integral of the function over it is `-ε` times its measure, so it is null. The
-convergence in `Lᵖ` follows by uniform integrability, since the functions `f ∘ T^[k]` have the same
-law. A function `f` with values in `ℝ≥0∞` is treated on the invariant sets where its conditional
-expectation is bounded, and as a supremum of functions of finite integral elsewhere.
+The proof goes through the maximal ergodic theorem of Mathlib (`setIntegral_birkhoffSumSup_nonneg`),
+applied to the restriction of `f - μ[f | invariants T] - ε` to the set where its Birkhoff sums are
+not bounded above. That set is invariant and the integral of the function over it is `-ε` times its
+measure, so it is null. A function `f` with values in `ℝ≥0∞` is treated on the invariant sets where
+its conditional expectation is bounded, and as a supremum of functions of finite integral elsewhere.
 
-Tau Ceti has the convergence in `L²`, and in `L¹` for a function of `L²`, from the mean ergodic
-theorem (`TauCeti.Probability.tendsto_eLpNorm_birkhoffAverage_sub_condExp`,
-`TauCeti.Probability.tendsto_integral_abs_birkhoffAverage_sub_condExp`).
-
-The real case and its ergodic version are adapted from
-`EValuesResearch/ForLMLExplore/Dynamics/BirkhoffSum/Pointwise.lean` in
+The real case is adapted from `EValuesResearch/ForLMLExplore/Dynamics/BirkhoffSum/Pointwise.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`. The two statements on all the functions of a
-finite-valued map are adapted from
-`EValuesResearch/ForLMLExplore/InformationTheory/StepCount.lean` and
-`EValuesResearch/ForLMLExplore/InformationTheory/TypicalSequence.lean` of that project, at the same
-commit.
+finite-valued map are adapted from `EValuesResearch/ForLMLExplore/InformationTheory/StepCount.lean`
+and `EValuesResearch/ForLMLExplore/InformationTheory/TypicalSequence.lean` of that project, at the
+same commit.
 
 ## References
 
@@ -218,7 +206,8 @@ private lemma ae_eventually_birkhoffAverage_lt_condExp_add (hT : MeasurePreservi
 whose restriction to the invariant sets is σ-finite, in particular a finite measure, and an
 integrable real function `f`, the averages of `f` along almost every orbit of `T` converge to the
 conditional expectation of `f` given the invariant sets. -/
-theorem ae_tendsto_birkhoffAverage_condExp (hT : MeasurePreserving T μ μ) (hf : Integrable f μ) :
+theorem ae_tendsto_birkhoffAverage_condExp_of_sigmaFinite (hT : MeasurePreserving T μ μ)
+    (hf : Integrable f μ) :
     ∀ᵐ x ∂μ, Tendsto (fun n ↦ birkhoffAverage ℝ T f n x) atTop
       (𝓝 (μ[f | MeasurableSpace.invariants T] x)) := by
   filter_upwards [hT.ae_eventually_birkhoffAverage_lt_condExp_add hf,
@@ -229,25 +218,6 @@ theorem ae_tendsto_birkhoffAverage_condExp (hT : MeasurePreserving T μ μ) (hf 
   rw [birkhoffAverage_neg_apply, hx3, Pi.neg_apply] at hn2
   rw [Real.dist_eq, abs_lt]
   constructor <;> linarith
-
-omit [SigmaFinite (μ.trim (MeasurableSpace.invariants_le T))] in
-/-- **The ergodic theorem in `Lᵖ`.** For a map `T` that preserves a finite measure and a real
-function `f` of `Lᵖ`, `1 ≤ p < ∞`, the Birkhoff averages of `f` converge in `Lᵖ` to the conditional
-expectation of `f` given the invariant sets. The case `p = 1` is that of an integrable function. -/
-theorem tendsto_eLpNorm_birkhoffAverage_sub_condExp [IsFiniteMeasure μ]
-    (hT : MeasurePreserving T μ μ) {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞) (hf : MemLp f p μ) :
-    Tendsto (fun n ↦ eLpNorm (birkhoffAverage ℝ T f n - μ[f | MeasurableSpace.invariants T]) p μ)
-      atTop (𝓝 0) := by
-  have hident (k : ℕ) : ProbabilityTheory.IdentDistrib (f ∘ T^[k]) (f ∘ T^[0]) μ μ :=
-    (hT.iterate k).hasLaw.identDistrib_comp hf.aemeasurable
-  have hui : UniformIntegrable (birkhoffAverage ℝ T f) p μ := by
-    convert uniformIntegrable_average hp
-      (ProbabilityTheory.MemLp.uniformIntegrable_of_identDistrib (j := 0) hp hp' hf hident)
-      using 2 with n
-    ext x
-    simp [birkhoffAverage, birkhoffSum]
-  exact tendsto_Lp_finite_of_tendsto_ae hp hp' hui.aestronglyMeasurable (hf.condExp hp)
-    hui.unifIntegrable (hT.ae_tendsto_birkhoffAverage_condExp (hf.integrable hp))
 
 end Real
 
@@ -264,7 +234,7 @@ private lemma ae_tendsto_birkhoffAverage_condLExp_of_lintegral_ne_top
       (𝓝 (μ⁻[f | MeasurableSpace.invariants T] x)) := by
   have hfin : ∀ᵐ x ∂μ, f x ≠ ∞ := (ae_lt_top' hf hfi).mono fun x hx ↦ hx.ne
   filter_upwards [ae_all_iff.2 fun k ↦ (hT.iterate k).quasiMeasurePreserving.ae hfin,
-    hT.ae_tendsto_birkhoffAverage_condExp ((integrable_toReal_iff hf hfin).2 hfi),
+    hT.ae_tendsto_birkhoffAverage_condExp_of_sigmaFinite ((integrable_toReal_iff hf hfin).2 hfi),
     toReal_condLExp (MeasurableSpace.invariants T) hf hfi, condLExp_ne_top hfi]
     with x hx1 hx2 hx3 hx4
   simp only [birkhoffAverage_nnreal_eq_ofReal_toReal fun k _ ↦ hx1 k]
@@ -361,26 +331,6 @@ namespace Ergodic
 open MeasureTheory
 
 variable [IsFiniteMeasure μ] {f : α → ℝ}
-
-/-- **Birkhoff's pointwise ergodic theorem for an ergodic map** [Bir31]. For a map `T` that is
-ergodic for a finite measure `μ` and an integrable real function `f`, the averages of `f` along
-almost every orbit of `T` converge to `⨍ y, f y ∂μ`, the integral of `f` if `μ` is a probability
-measure. -/
-theorem ae_tendsto_birkhoffAverage_average (hT : Ergodic T μ) (hf : Integrable f μ) :
-    ∀ᵐ x ∂μ, Tendsto (fun n ↦ birkhoffAverage ℝ T f n x) atTop (𝓝 (⨍ y, f y ∂μ)) := by
-  filter_upwards [hT.toMeasurePreserving.ae_tendsto_birkhoffAverage_condExp hf,
-    hT.toPreErgodic.condExp_invariants_ae_eq_average f] with x hx hfx
-  rwa [← hfx]
-
-/-- **The ergodic theorem in `Lᵖ` for an ergodic map.** For a map `T` that is ergodic for a finite
-measure `μ` and a real function `f` of `Lᵖ`, `1 ≤ p < ∞`, the Birkhoff averages of `f` converge in
-`Lᵖ` to the constant `⨍ y, f y ∂μ`. -/
-theorem tendsto_eLpNorm_birkhoffAverage_sub_average (hT : Ergodic T μ) {p : ℝ≥0∞} (hp : 1 ≤ p)
-    (hp' : p ≠ ∞) (hf : MemLp f p μ) :
-    Tendsto (fun n ↦ eLpNorm (birkhoffAverage ℝ T f n - fun _ ↦ ⨍ y, f y ∂μ) p μ) atTop (𝓝 0) :=
-  (hT.toMeasurePreserving.tendsto_eLpNorm_birkhoffAverage_sub_condExp hp hp' hf).congr fun _ ↦
-    eLpNorm_congr_ae
-      ((EventuallyEq.refl _ _).sub (hT.toPreErgodic.condExp_invariants_ae_eq_average f))
 
 /-- **Birkhoff's pointwise ergodic theorem for an ergodic map and functions with values in
 `[0, ∞]`.** For a map `T` that is ergodic for a finite measure `μ` and an almost everywhere

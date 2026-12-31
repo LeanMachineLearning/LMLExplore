@@ -13,7 +13,6 @@ public import Mathlib.Basic.ENNReal.Holder
 import Mathlib.Analysis.Normed.Lp.LpEquiv
 import Mathlib.Analysis.Normed.Operator.Mul
 import TauCeti.Analysis.Normed.Lp.Dual
-import TauCeti.Analysis.Normed.Lp.PiLp
 
 /-!
 # Finite `ℓᵖ` spaces: the squared norm, linear maps and duality
@@ -41,7 +40,6 @@ allowed.
 
 * `PiLp.apply_eq_sum_smul_apply_single`: `L x = ∑ i, x i • L (PiLp.single p i 1)`.
 * `PiLp.norm_sq_eq_sum_rpow`: `‖x‖ ^ 2 = (∑ i, ‖x i‖ ^ p) ^ (2 / p)` for `0 < p < ∞`.
-* `PiLp.norm_le_sum_norm`: `‖x‖ ≤ ∑ i, ‖x i‖`.
 * `PiLp.opNorm_le_card_rpow_mul`: a linear form on `PiLp q (fun _ : ι ↦ 𝕜)` whose values at the
   basis vectors have norm at most `C` has operator norm at most `k ^ (1 / p) * C`, with `k` the
   cardinality of `ι`.
@@ -75,14 +73,6 @@ theorem norm_sq_eq_sum_rpow {ι : Type*} [Fintype ι] {p : ℝ≥0∞} {E : ι �
     ‖x‖ ^ 2 = (∑ i, ‖x i‖ ^ p.toReal) ^ (2 / p.toReal) := by
   rw [norm_eq_sum hp, ← Real.rpow_two,
     ← Real.rpow_mul (sum_nonneg fun _ _ ↦ by positivity), one_div_mul_eq_div]
-
-/-- The `ℓᵖ` norm is at most the sum of the norms of the coordinates, which is the `ℓ¹` norm. -/
-theorem norm_le_sum_norm {ι : Type*} [Fintype ι] {p : ℝ≥0∞} [Fact (1 ≤ p)] {E : ι → Type*}
-    [∀ i, SeminormedAddCommGroup (E i)] (x : PiLp p E) : ‖x‖ ≤ ∑ i, ‖x i‖ := by
-  classical
-  calc ‖x‖ = ‖∑ i, single p i (x i)‖ := by rw [univ_sum_single]
-    _ ≤ ∑ i, ‖single p i (x i)‖ := norm_sum_le _ _
-    _ = ∑ i, ‖x i‖ := by simp only [norm_single]
 
 variable {𝕜 ι : Type*} [RCLike 𝕜] [Fintype ι]
 

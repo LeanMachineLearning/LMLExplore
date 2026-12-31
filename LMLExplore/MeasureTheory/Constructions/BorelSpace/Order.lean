@@ -61,7 +61,7 @@ values in `s`. -/
 theorem UpperSemicontinuousOn.measurable_comp {f : α → δ} {s : Set α}
     (hf : UpperSemicontinuousOn f s) {g : γ → α} (hg : Measurable g) (hgs : ∀ x, g x ∈ s) :
     Measurable (f ∘ g) :=
-  (upperSemicontinuousOn_iff_restrict.2 hf).measurable.comp (hg.subtype_mk (h := hgs))
+  (upperSemicontinuous_restrict_iff.2 hf).measurable.comp (hg.subtype_mk (h := hgs))
 
 section MonotoneOn
 

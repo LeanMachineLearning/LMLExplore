@@ -90,7 +90,7 @@ private lemma lintegral_mul_lintegral_eq_of_prod_le_comp_prod [SFinite m] (hN : 
     rw [lintegral_prod_mul hN.aemeasurable hN.aemeasurable, hmN, one_mul]
   have hκ : ∫⁻ p, N p.1 * N p.2 ∂((κ ×ₖ κ) ∘ₘ π) ≤ 1 := by
     rw [lintegral_comp_prod_mul κ κ hN hN]
-    exact (lintegral_mono_ae (hκN.mono fun k hk ↦ mul_le_one' hk hk)).trans_eq (by simp)
+    exact (lintegral_mono_ae (hκN.mono fun k hk ↦ mul_le_one hk hk)).trans_eq (by simp)
   have hrestrict := restrict_support_eq_of_le_of_lintegral_le h (by fun_prop) (by simp [hm])
     (hκ.trans_eq hm.symm)
   have hfg : support (fun p : 𝓧 × 𝓧 ↦ f p.1 * g p.2) ⊆ support fun p ↦ N p.1 * N p.2 :=

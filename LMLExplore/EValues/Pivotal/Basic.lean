@@ -14,8 +14,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Bochner.Set
-import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
-import Mathlib.MeasureTheory.Integral.Prod
+import TauCeti.MeasureTheory.Measure.TotalVariation.Integral
 
 /-!
 # Pivotal exact e-variables

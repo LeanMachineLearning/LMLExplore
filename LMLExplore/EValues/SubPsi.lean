@@ -530,7 +530,7 @@ theorem isEProcess (h : IsSubPsiProcess S V ψ Λ l₀ ℱ 𝒩)
   calc l₀⁻¹ * ∫⁻ ω, L 0 ω ∂P ≤ l₀⁻¹ * ∫⁻ _, l₀ ∂P := mul_le_mul_right (lintegral_mono_ae hL0) _
     _ ≤ 1 := by
       rw [lintegral_const, ← mul_assoc]
-      exact mul_le_one' (ENNReal.inv_mul_le_one l₀) (h𝒩 P hP)
+      exact mul_le_one (ENNReal.inv_mul_le_one l₀) (h𝒩 P hP)
 
 /-- **Ville's inequality for a sub-ψ process** [HRMS20, §2.3], conditionally on `ℱ 0`: for every
 `t ∈ Λ`, every real `c` and every `ℱ 0`-measurable set `s`, the probability that `s` holds and

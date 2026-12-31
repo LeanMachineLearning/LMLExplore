@@ -9,8 +9,8 @@ public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.WithDensity
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
-import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import TauCeti.MeasureTheory.Measure.WithDensity
+import TauCeti.MeasureTheory.Measure.WithDensity.Trim
 
 /-!
 # Measures with density: comparisons on a sub-σ-algebra and normalization
@@ -40,9 +40,9 @@ of `f⁻¹` against `ν` is at most the mass of `μ`, which is its integral agai
 * `MeasureTheory.withDensity_trim_le_withDensity_trim_iff`,
   `MeasureTheory.withDensity_trim_eq_withDensity_trim_iff`: the set-integral comparisons over the
   `m`-measurable sets are the comparisons of the trimmed measures with densities.
-* `MeasureTheory.lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le`,
-  `MeasureTheory.lintegral_mul_eq_lintegral_mul_of_forall_setLIntegral_eq`: they extend to
-  `m`-measurable weights.
+* `MeasureTheory.lintegral_mul_eq_lintegral_mul_of_forall_setLIntegral_eq`: the equalities extend
+  to `m`-measurable weights, as the inequalities do by Tau Ceti's
+  `MeasureTheory.lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le`.
 * `MeasureTheory.setLIntegral_mul_le_setLIntegral_mul_of_forall_setLIntegral_le`,
   `MeasureTheory.setLIntegral_mul_eq_setLIntegral_mul_of_forall_setLIntegral_eq`: the same over an
   `m`-measurable set.
@@ -143,18 +143,6 @@ theorem lintegral_mul_eq_lintegral_trim_withDensity (hm : m ≤ mΩ) (hf : AEMea
     (hY.mono hm le_rfl).aemeasurable]
   simp_rw [Pi.mul_apply, mul_comm]
 
-/-- If the set integrals of `f` are at most those of `g` over the `m`-measurable sets, then
-`∫⁻ Y * f ≤ ∫⁻ Y * g` for every `m`-measurable `Y : Ω → ℝ≥0∞`: the factor `Y`, known given `m`,
-can be pulled out. -/
-theorem lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le (hm : m ≤ mΩ)
-    (hf : AEMeasurable f μ) (hg : AEMeasurable g μ)
-    (h : ∀ s, MeasurableSet[m] s → ∫⁻ ω in s, f ω ∂μ ≤ ∫⁻ ω in s, g ω ∂μ)
-    (hY : Measurable[m] Y) :
-    ∫⁻ ω, Y ω * f ω ∂μ ≤ ∫⁻ ω, Y ω * g ω ∂μ := by
-  rw [lintegral_mul_eq_lintegral_trim_withDensity hm hf hY,
-    lintegral_mul_eq_lintegral_trim_withDensity hm hg hY]
-  exact lintegral_mono' ((withDensity_trim_le_withDensity_trim_iff hm).2 h) le_rfl
-
 /-- If the set integrals of `f` and `g` agree over the `m`-measurable sets, then
 `∫⁻ Y * f = ∫⁻ Y * g` for every `m`-measurable `Y : Ω → ℝ≥0∞`. -/
 theorem lintegral_mul_eq_lintegral_mul_of_forall_setLIntegral_eq (hm : m ≤ mΩ)
@@ -176,7 +164,7 @@ theorem setLIntegral_mul_le_setLIntegral_mul_of_forall_setLIntegral_le (hm : m �
     ∫⁻ ω in s, Y ω * f ω ∂μ ≤ ∫⁻ ω in s, Y ω * g ω ∂μ := by
   rw [← lintegral_indicator (hm s hs), ← lintegral_indicator (hm s hs)]
   simp_rw [indicator_mul_left]
-  exact lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le hm hf hg h (hY.indicator hs)
+  exact lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le hm hf hg (hY.indicator hs) h
 
 /-- If the set integrals of `f` and `g` agree over the `m`-measurable sets, then
 `∫⁻ ω in s, Y ω * f ω ∂μ = ∫⁻ ω in s, Y ω * g ω ∂μ` for every `m`-measurable `Y : Ω → ℝ≥0∞` and
@@ -411,7 +399,7 @@ theorem MeasurePreserving.map_withDensity_of_involutive {T : Ω → Ω}
   have hfT : Measurable fun ω ↦ f (T ω) := hf.comp hT.measurable
   -- Tau Ceti's `Measure.map_withDensity_comp` for the density `f ∘ T`, read with `T ∘ T = id`
   simpa [Function.comp_def, hTT _, hT.map_eq] using
-    Measure.map_withDensity_comp (μ := μ) hT.measurable hfT
+    Measure.map_withDensity_comp (μ := μ) hT.measurable.aemeasurable hfT.aemeasurable
 
 /-- For a measure-preserving involution `T` of `μ`, the measure of density `(f + f ∘ T) / 2` with
 respect to `μ` is the average of `μ.withDensity f` and its image under `T`. -/

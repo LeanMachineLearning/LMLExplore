@@ -12,8 +12,6 @@ import Mathlib.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.Moments.SubGaussian.Maximum
-import Mathlib.Analysis.SpecificLimits.Basic
-import Mathlib.Probability.Independence.Basic
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import TauCeti.MeasureTheory.Integral.Pi
 
@@ -191,7 +189,7 @@ protected theorem guessesBet [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
           ((MeasurableEquiv.piFinProdFin 𝓧 M m).symm x) where
   length_ne_zero := mul_ne_zero hM hE.length_ne_zero
   confidence_ne_zero := by
-    refine (tsub_pos_iff_lt.2 (pow_lt_one' ?_ hK)).ne'
+    refine (tsub_pos_iff_lt.2 (pow_lt_one ?_ hK)).ne'
     exact ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero hE.confidence_ne_zero
   measurable := by
     -- the bet of the guess `k` on one block is measurable in the seeds, the guesses and the block

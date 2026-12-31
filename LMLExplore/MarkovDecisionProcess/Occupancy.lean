@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Kernel.TotalVariation
 
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import Statlib.Divergence.TotalVariation
+import TauCeti.MeasureTheory.Measure.TotalVariation.Countable
 
 /-!
 # Discounted occupancy measures of a Markov decision process

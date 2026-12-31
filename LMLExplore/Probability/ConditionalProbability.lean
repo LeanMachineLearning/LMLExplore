@@ -12,8 +12,8 @@ public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.HasLaw
 import LeanMachineLearning.ForMathlib.Probability.ConditionalProbability
-import Mathlib.MeasureTheory.Measure.AEMeasurable
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
+import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 
 /-!
 # Conditional probability measures

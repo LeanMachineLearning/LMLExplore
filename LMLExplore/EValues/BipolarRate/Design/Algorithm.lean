@@ -10,7 +10,6 @@ public import LMLExplore.EValues.BipolarRate.Design.Round
 public import LMLExplore.SequentialLearning.Environments.SeededBandit
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Data.ENat.Basic
-import LMLExplore.EValues.EVariable
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.HasLaw
@@ -300,13 +299,15 @@ private lemma Represents.exists_isStoppingTime_setLIntegral_stoppedValue_le [Cou
     (hGΛ : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ →
       ∫⁻ x in S, G x ∂stoppedHistMeasure alg (Environment.seededBandit π ν) S ≤ 1) :
     ∃ hτ : IsStoppingTime R.runFiltration
-        (hittingAfter (sigmaHistory R.obs R.action R.feedback) S 0),
+        (fun ω ↦ Function.hittingAfter (sigmaHistory R.obs R.action R.feedback · ω) S 0),
       Measurable[hτ.measurableSpace] (fun ω ↦ G (stoppedValue
         (sigmaHistory R.obs R.action R.feedback)
-        (hittingAfter (sigmaHistory R.obs R.action R.feedback) S 0) ω)) ∧
-      ∀ ν ∈ Λ, ∫⁻ ω in {ω | hittingAfter (sigmaHistory R.obs R.action R.feedback) S 0 ω ≠ ⊤},
+        (fun ω ↦ Function.hittingAfter (sigmaHistory R.obs R.action R.feedback · ω) S 0) ω)) ∧
+      ∀ ν ∈ Λ, ∫⁻ ω in {ω | Function.hittingAfter (sigmaHistory R.obs R.action R.feedback · ω) S 0 ≠
+        ⊤},
         G (stoppedValue (sigmaHistory R.obs R.action R.feedback)
-          (hittingAfter (sigmaHistory R.obs R.action R.feedback) S 0) ω) ∂arrayLaw ρ ν ≤ 1 := by
+          (fun ω ↦ Function.hittingAfter (sigmaHistory R.obs R.action R.feedback · ω) S 0) ω)
+            ∂arrayLaw ρ ν ≤ 1 := by
   have hadapted := R.adapted_sigmaHistory_runFiltration
   have hτ := hadapted.isStoppingTime_hittingAfter (n := 0) hS
   refine ⟨hτ, hG.comp (hadapted.measurable_stoppedValue hτ), fun ν hν ↦ ?_⟩
@@ -347,11 +348,11 @@ theorem IsAlgEnvSeq.eintegral_log_le_designRate_mul_lintegral_seededBandit [Fint
     {G : (Σ n, Hist 𝓢 α 𝓧 n) → ℝ≥0∞} (hG : Measurable G)
     (hGΛ : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ →
       ∫⁻ x in S, G x ∂stoppedHistMeasure alg (Environment.seededBandit π ν) S ≤ 1)
-    (hτ : ∀ᵐ ω ∂P, hittingAfter (sigmaHistory O A R) S 0 ω ≠ ⊤) :
+    (hτ : ∀ᵐ ω ∂P, Function.hittingAfter (sigmaHistory O A R · ω) S 0 ≠ ⊤) :
     ∫ᵉ ω, ENNReal.log (G (stoppedValue (sigmaHistory O A R)
-        (hittingAfter (sigmaHistory O A R) S 0) ω)) ∂P ≤
+        (fun ω ↦ Function.hittingAfter (sigmaHistory O A R · ω) S 0) ω)) ∂P ≤
       designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) *
-        ((∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P : ℝ≥0∞) :
+        ((∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P : ℝ≥0∞) :
           EReal) := by
   classical
   obtain ⟨s⟩ : Nonempty 𝓢 := π.nonempty_of_neZero
@@ -390,11 +391,11 @@ theorem IsAlgEnvSeq.eintegral_log_le_designGrowth_seededBandit [Fintype α] [Dec
     {G : (Σ n, Hist 𝓢 α 𝓧 n) → ℝ≥0∞} (hG : Measurable G)
     (hGΛ : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ →
       ∫⁻ x in S, G x ∂stoppedHistMeasure alg (Environment.seededBandit π ν) S ≤ 1)
-    (hτ : ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P ≠ ⊤) :
+    (hτ : ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P ≠ ⊤) :
     ∫ᵉ ω, ENNReal.log (G (stoppedValue (sigmaHistory O A R)
-        (hittingAfter (sigmaHistory O A R) S 0) ω)) ∂P ≤
+        (fun ω ↦ Function.hittingAfter (sigmaHistory O A R · ω) S 0) ω)) ∂P ≤
       designGrowth (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) fun a ↦
-        (∫⁻ ω, (pullCount A a (hittingAfter (sigmaHistory O A R) S 0 ω).untopA ω : ℝ≥0∞)
+        (∫⁻ ω, (pullCount A a (Function.hittingAfter (sigmaHistory O A R · ω) S 0).untopA ω : ℝ≥0∞)
           ∂P).toNNReal := by
   obtain ⟨s⟩ : Nonempty 𝓢 := π.nonempty_of_neZero
   have : Nonempty α := nonempty_of_isProbabilityMeasure (alg.policyZero s)
@@ -442,11 +443,11 @@ theorem IsAlgEnvSeq.eintegral_log_le_designRate_mul_lintegral [Fintype α] [Stan
     {G : (Σ n, Hist Unit α 𝓧 n) → ℝ≥0∞} (hG : Measurable G)
     (hGΛ : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ →
       ∫⁻ x in S, G x ∂stoppedHistMeasure alg (Environment.bandit ν) S ≤ 1)
-    (hτ : ∀ᵐ ω ∂P, hittingAfter (sigmaHistory O A R) S 0 ω ≠ ⊤) :
+    (hτ : ∀ᵐ ω ∂P, Function.hittingAfter (sigmaHistory O A R · ω) S 0 ≠ ⊤) :
     ∫ᵉ ω, ENNReal.log (G (stoppedValue (sigmaHistory O A R)
-        (hittingAfter (sigmaHistory O A R) S 0) ω)) ∂P ≤
+        (fun ω ↦ Function.hittingAfter (sigmaHistory O A R · ω) S 0) ω)) ∂P ≤
       designRate (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) *
-        ((∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P : ℝ≥0∞) :
+        ((∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P : ℝ≥0∞) :
           EReal) := by
   simp only [← Environment.seededBandit_unit (Measure.dirac ())] at h hGΛ
   exact h.eintegral_log_le_designRate_mul_lintegral_seededBandit hΛ hΛne hS hG hGΛ hτ
@@ -470,11 +471,11 @@ theorem IsAlgEnvSeq.eintegral_log_le_designGrowth [Fintype α] [DecidableEq α]
     {G : (Σ n, Hist Unit α 𝓧 n) → ℝ≥0∞} (hG : Measurable G)
     (hGΛ : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ →
       ∫⁻ x in S, G x ∂stoppedHistMeasure alg (Environment.bandit ν) S ≤ 1)
-    (hτ : ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P ≠ ⊤) :
+    (hτ : ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P ≠ ⊤) :
     ∫ᵉ ω, ENNReal.log (G (stoppedValue (sigmaHistory O A R)
-        (hittingAfter (sigmaHistory O A R) S 0) ω)) ∂P ≤
+        (fun ω ↦ Function.hittingAfter (sigmaHistory O A R · ω) S 0) ω)) ∂P ≤
       designGrowth (fun a ↦ κ a) ((fun (ν : Kernel α 𝓧) a ↦ ν a) '' Λ) fun a ↦
-        (∫⁻ ω, (pullCount A a (hittingAfter (sigmaHistory O A R) S 0 ω).untopA ω : ℝ≥0∞)
+        (∫⁻ ω, (pullCount A a (Function.hittingAfter (sigmaHistory O A R · ω) S 0).untopA ω : ℝ≥0∞)
           ∂P).toNNReal := by
   simp only [← Environment.seededBandit_unit (Measure.dirac ())] at h hGΛ
   exact h.eintegral_log_le_designGrowth_seededBandit hΛ hS hG hGΛ hτ

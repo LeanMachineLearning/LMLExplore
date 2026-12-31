@@ -7,8 +7,8 @@ module
 
 public import LMLExplore.EValues.MultipleTesting.PRDS
 import LMLExplore.Basic.ENNReal.Inv
-import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Probability.Independence.Basic
+import TauCeti.MeasureTheory.MeasurableSpace.Pi.SplitAt
 
 /-!
 # The Benjamini–Hochberg procedure under independence
@@ -109,7 +109,7 @@ private lemma lintegral_ite_mem_eBH_inv_eq [IsProbabilityMeasure P] {i : ι}
   -- Step 1: the number of rejections of BH with the p-value of `i` set to `0` is a measurable
   -- function `c` of the other p-values, which is at least `1` and at most `K`.
   set c : ({j // j ≠ i} → ℝ≥0∞) → ℝ≥0∞ :=
-    fun y ↦ #(eBH ((Equiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm (∞, fun j ↦ (y j)⁻¹)) α)
+    fun y ↦ #(eBH ((MeasurableEquiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm (∞, fun j ↦ (y j)⁻¹)) α)
   have hc : Measurable c := (measurable_card_eBH α).comp (by fun_prop)
   have hc₀ (y) : c y ≠ 0 :=
     Nat.cast_ne_zero.2 (card_ne_zero_of_mem (mem_eBH_of_eq_top hα₀ (i := i) (by simp)))
@@ -123,9 +123,9 @@ private lemma lintegral_ite_mem_eBH_inv_eq [IsProbabilityMeasure P] {i : ι}
       ((measurable_const.mul (hc.comp measurable_snd)).mul measurable_fst.inv))
     (hc.comp measurable_snd).inv measurable_const
   have hupdate (ω : Ω) : Function.update (fun j ↦ (p j ω)⁻¹) i ∞ =
-      (Equiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm (∞, fun j ↦ (p j ω)⁻¹) := by
+      (MeasurableEquiv.piSplitAt i fun _ ↦ ℝ≥0∞).symm (∞, fun j ↦ (p j ω)⁻¹) := by
     funext j
-    simp [Function.update_apply, Equiv.piSplitAt_symm_apply]
+    rcases eq_or_ne j i with rfl | hj <;> simp [*]
   have hterm (ω : Ω) : (if i ∈ eBH (fun j ↦ (p j ω)⁻¹) α then
       (#(eBH (fun j ↦ (p j ω)⁻¹) α) : ℝ≥0∞)⁻¹ else 0) = f (p i ω, fun j ↦ p j ω) := by
     rw [ite_mem_eBH_inv_card_eq_update_top, hupdate]

@@ -8,9 +8,8 @@ module
 public import LMLExplore.SequentialLearning.Comap
 public import LMLExplore.SequentialLearning.Environments.KeyDetermined
 public import LeanMachineLearning.SequentialLearning.StationaryEnv
-import LMLExplore.Probability.HasCondDistrib
-import LMLExplore.Probability.Kernel.Composition.KernelLemmas
 import LMLExplore.SequentialLearning.Algorithm
+import TauCeti.Probability.Kernel.Composition.KernelLemmas
 
 /-!
 # Stochastic bandits with seeds

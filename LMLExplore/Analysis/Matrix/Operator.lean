@@ -83,19 +83,23 @@ theorem toContinuousLinAlgEquiv'_inv (M : Matrix S S 𝕜) :
     toContinuousLinAlgEquiv' 𝕜 M⁻¹ = (toContinuousLinAlgEquiv' 𝕜 M)⁻¹ʳ := by
   rw [nonsing_inv_eq_ringInverse, map_ringInverse]
 
+/-- `toContinuousLinAlgEquiv'` as a continuous linear equivalence, by the automatic continuity of
+linear maps in finite dimension. -/
+private noncomputable def toContinuousLinearEquivAux :
+    Matrix S S 𝕜 ≃L[𝕜] ((S → 𝕜) →L[𝕜] (S → 𝕜)) :=
+  (toContinuousLinAlgEquiv' 𝕜).toLinearEquiv.toContinuousLinearEquiv
+
 /-- Convergence of matrices is convergence of their actions in operator norm. -/
 theorem tendsto_toContinuousLinAlgEquiv'_iff {α : Type*} {l : Filter α} {f : α → Matrix S S 𝕜}
     {M : Matrix S S 𝕜} :
     Tendsto (fun x ↦ toContinuousLinAlgEquiv' 𝕜 (f x)) l (𝓝 (toContinuousLinAlgEquiv' 𝕜 M)) ↔
       Tendsto f l (𝓝 M) :=
-  ((toContinuousLinAlgEquiv' 𝕜).toLinearEquiv.toContinuousLinearEquiv
-    |>.toHomeomorph.isInducing.tendsto_nhds_iff).symm
+  ((toContinuousLinearEquivAux (𝕜 := 𝕜)).toHomeomorph.isInducing.tendsto_nhds_iff).symm
 
 /-- A sequence of matrices is summable exactly when their actions are. -/
 theorem summable_toContinuousLinAlgEquiv'_iff {ι : Type*} {f : ι → Matrix S S 𝕜} :
     Summable (fun i ↦ toContinuousLinAlgEquiv' 𝕜 (f i)) ↔ Summable f :=
-  ((toContinuousLinAlgEquiv' 𝕜).toLinearEquiv.toContinuousLinearEquiv
-    |>.summable)
+  (toContinuousLinearEquivAux (𝕜 := 𝕜)).summable
 
 /-- A series of matrices has sum `M` exactly when the series of their actions has sum the action
 of `M`. -/
@@ -103,13 +107,12 @@ theorem hasSum_toContinuousLinAlgEquiv'_iff {ι : Type*} {f : ι → Matrix S S 
     {M : Matrix S S 𝕜} :
     HasSum (fun i ↦ toContinuousLinAlgEquiv' 𝕜 (f i)) (toContinuousLinAlgEquiv' 𝕜 M) ↔
       HasSum f M :=
-  ((toContinuousLinAlgEquiv' 𝕜).toLinearEquiv.toContinuousLinearEquiv
-    |>.hasSum')
+  (toContinuousLinearEquivAux (𝕜 := 𝕜)).hasSum'
 
 /-- The action of the sum of a series of matrices is the sum of their actions. -/
 theorem toContinuousLinAlgEquiv'_tsum {ι : Type*} (f : ι → Matrix S S 𝕜) :
     toContinuousLinAlgEquiv' 𝕜 (∑' i, f i) = ∑' i, toContinuousLinAlgEquiv' 𝕜 (f i) :=
-  (toContinuousLinAlgEquiv' 𝕜).toLinearEquiv.toContinuousLinearEquiv.map_tsum
+  (toContinuousLinearEquivAux (𝕜 := 𝕜)).map_tsum
 
 end Field
 

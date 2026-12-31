@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Saturation
 import LMLExplore.EValues.EffectiveSet.Map
 import LMLExplore.MeasureTheory.Constructions.Pi
-import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
+import TauCeti.MeasureTheory.MeasurableSpace.Embedding
 
 /-!
 # The i.i.d. saturation along a measurable embedding
@@ -68,7 +68,7 @@ theorem map_mem_iidSaturation_iff (hφ : MeasurableEmbedding φ) {R : Measure �
   have h_pi (n : ℕ) : (Measure.pi fun _ : Fin n ↦ R.map φ) ∈ effectiveSet (sampleNull S n) ↔
       (Measure.pi fun _ : Fin n ↦ R) ∈ effectiveSet (sampleNull (Measure.comap φ '' S) n) := by
     rw [← Measure.pi_map_piMap _ fun _ ↦ hφ, hφ.sampleNull_image_comap,
-      (measurableEmbedding_piMap fun _ ↦ hφ).map_mem_effectiveSet_iff]
+      (MeasurableEmbedding.piMap (fun _ ↦ hφ) (Set.to_countable _)).map_mem_effectiveSet_iff]
   simp_rw [mem_iidSaturation_iff, h_fin, h_pi]
 
 /-- For a measurable embedding `φ`, the restriction `R.comap φ` of a member `R` of the i.i.d.

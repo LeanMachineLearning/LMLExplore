@@ -9,7 +9,6 @@ public import LMLExplore.Bandits.LaiRobbins
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Probability.Kernel.Basic
 import LMLExplore.SequentialLearning.DivergenceDecomposition
-import LMLExplore.SequentialLearning.StoppedHistory
 
 /-!
 # The regret of consistent algorithms that starve the best arm
@@ -94,12 +93,14 @@ theorem klBer_le_lintegral_pullCount_mul_klDiv_of_stop (hκ : ∀ b ≠ a, κ b 
     ((measurableEmbedding_sigmaMk u).measurableSet_image.2 hU)
   set H := sigmaHistory (Ω := ℕ → Round Unit α 𝓧) IT.obs IT.action IT.feedback
   have hHn (ω) : H n ω ∈ S := Or.inl (fst_sigmaHistory n ω)
-  have hτn (ω) : hittingAfter H S 0 ω ≤ n := hittingAfter_le_of_mem n.zero_le (hHn ω)
-  have hτ (ω) : hittingAfter H S 0 ω ≠ ⊤ := ((hτn ω).trans_lt (WithTop.coe_lt_top n)).ne
+  have hτn (ω) : Function.hittingAfter (H · ω) S 0 ≤ n :=
+    Function.hittingAfter_le_of_mem n.zero_le (hHn ω)
+  have hτ (ω) : Function.hittingAfter (H · ω) S 0 ≠ ⊤ :=
+      ((hτn ω).trans_lt (WithTop.coe_lt_top n)).ne
   -- outside of `U`, the rule stops at `n`
   have hτU (ω) (hω : history IT.obs IT.action IT.feedback u ω ∉ U) :
-      hittingAfter H S 0 ω = n := by
-    refine hittingAfter_eq_coe_iff.2 ⟨n.zero_le, hHn ω, ?_⟩
+      Function.hittingAfter (H · ω) S 0 = n := by
+    refine Function.hittingAfter_eq_coe_iff.2 ⟨n.zero_le, hHn ω, ?_⟩
     rintro j ⟨-, hj⟩ (h | ⟨h, hh, heq⟩)
     · exact hj.ne h
     · obtain rfl : u = j := congrArg Sigma.fst heq
@@ -111,7 +112,7 @@ theorem klBer_le_lintegral_pullCount_mul_klDiv_of_stop (hκ : ∀ b ≠ a, κ b 
   have hlaw (κ₀ : Kernel α 𝓧) [IsMarkovKernel κ₀] :
       (stoppedHistMeasure alg (Environment.bandit κ₀) S).real (Sigma.mk n '' E) =
         (trajMeasure alg (Environment.bandit κ₀)).real
-          (stoppedValue H (hittingAfter H S 0) ⁻¹' (Sigma.mk n '' E)) := by
+          (stoppedValue H (fun ω ↦ Function.hittingAfter (H · ω) S 0) ⁻¹' (Sigma.mk n '' E)) := by
     have h := (IT.isAlgEnvSeq_trajMeasure alg
       (Environment.bandit κ₀)).hasLaw_stoppedValue_sigmaHistory hS
     rw [measureReal_def, ← h.map_eq, Measure.map_apply_of_aemeasurable h.aemeasurable hEm,
@@ -125,7 +126,7 @@ theorem klBer_le_lintegral_pullCount_mul_klDiv_of_stop (hκ : ∀ b ≠ a, κ b 
           rw [hlaw]
           refine (measureReal_mono ?_).trans hEκ'
           rintro ω ⟨h, hh, heq⟩
-          have hfst : n = (hittingAfter H S 0 ω).untopA := congrArg Sigma.fst heq
+          have hfst : n = (Function.hittingAfter (H · ω) S 0).untopA := congrArg Sigma.fst heq
           rw [stoppedValue, ← hfst] at heq
           rw [sigma_mk_injective heq] at hh
           exact hh
@@ -137,14 +138,14 @@ theorem klBer_le_lintegral_pullCount_mul_klDiv_of_stop (hκ : ∀ b ≠ a, κ b 
     _ ≤ klDiv (stoppedHistMeasure alg (Environment.bandit κ) S)
           (stoppedHistMeasure alg (Environment.bandit κ') S) := klBer_measureReal_le_klDiv hEm
     _ ≤ _ := klDiv_stoppedHistMeasure_le hS (ae_of_all _ hτ)
-    _ = (∫⁻ ω, (pullCount IT.action a (ENat.toNat (hittingAfter H S 0 ω)) ω : ℝ≥0∞)
+    _ = (∫⁻ ω, (pullCount IT.action a (ENat.toNat (Function.hittingAfter (H · ω) S 0)) ω : ℝ≥0∞)
           ∂trajMeasure alg (Environment.bandit κ)) * klDiv (κ a) (κ' a) :=
         Finset.sum_eq_single_of_mem a (mem_univ a) fun b _ hb ↦ by simp [hκ b hb]
     _ ≤ _ := by
         gcongr with ω
         refine ENat.toNat_le_of_le_natCast ?_
         split_ifs with hω
-        · exact hittingAfter_le_of_mem u.zero_le (Or.inr ⟨_, hω, rfl⟩)
+        · exact Function.hittingAfter_le_of_mem u.zero_le (Or.inr ⟨_, hω, rfl⟩)
         · exact hτn ω
 
 /-- **Lower bound on the number of pulls before an early stop.** Let the bandits `κ` and `κ'`

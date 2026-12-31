@@ -9,6 +9,7 @@ public import LMLExplore.Analysis.SpecificLimits.Normed
 public import LMLExplore.Probability.Kernel.Dobrushin
 
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import TauCeti.MeasureTheory.Integral.Bochner.Finset
 
 /-!
 # The Poisson equation of a uniformly ergodic kernel
@@ -67,20 +68,20 @@ variable {α : Type*} {mα : MeasurableSpace α} {κ : Kernel α α} [IsMarkovKe
 
 /-- **Bounded harmonic functions are constant.** If `δ(κ ^ m) < 1` for some `m`, every bounded
 measurable function `h` with `κ h = h` is constant. -/
-theorem exists_eq_smul_one_of_integralCLM_eq (hm : dobrushinCoeff (κ ^ m) < 1)
+theorem exists_eq_smul_one_of_integralCLM_eq (hm : tvContraction (κ ^ m) < 1)
     {h : boundedMeasurable α} (hh : κ.integralCLM h = h) :
     ∃ c : ℝ, h = c • 1 := by
   refine boundedMeasurable.orderUnitOsc_one_eq_zero_iff.1
     (le_antisymm ?_ (orderUnitOsc_nonneg _ _))
   -- `osc h = osc (κ ^ n h) ≤ δ(κ ^ n) osc h`, and `δ(κ ^ n) → 0`
-  have hle (n : ℕ) : orderUnitOsc 1 h ≤ dobrushinCoeff (κ ^ n) * orderUnitOsc 1 h := by
+  have hle (n : ℕ) : orderUnitOsc 1 h ≤ tvContraction (κ ^ n) * orderUnitOsc 1 h := by
     have hpow : (κ ^ n).integralCLM h = h := by
       induction n with
       | zero => exact integralCLM_pow_zero h
       | succ n ih => rw [integralCLM_pow_succ, ih, hh]
     simpa [hpow] using orderUnitOsc_integralCLM_le (κ := κ ^ n) h
-  have hlim : Tendsto (fun n ↦ dobrushinCoeff (κ ^ n) * orderUnitOsc 1 h) atTop (𝓝 0) := by
-    simpa using (tendsto_dobrushinCoeff_pow κ hm).mul_const (orderUnitOsc 1 h)
+  have hlim : Tendsto (fun n ↦ tvContraction (κ ^ n) * orderUnitOsc 1 h) atTop (𝓝 0) := by
+    simpa using (tendsto_tvContraction_pow κ hm).mul_const (orderUnitOsc 1 h)
   exact ge_of_tendsto' hlim hle
 
 /-! ### Geometric decay of the deviations -/
@@ -91,30 +92,30 @@ sup norm. -/
 theorem norm_integralCLM_pow_sub_smul_one_le (hπ : κ.Invariant π) (f : boundedMeasurable α)
     (n : ℕ) :
     ‖(κ ^ n).integralCLM f - (∫ x, (f : ℓ^∞(α, ℝ)) x ∂π) • 1‖ ≤
-      dobrushinCoeff (κ ^ n) * orderUnitOsc 1 f := by
-  have hc : 0 ≤ dobrushinCoeff (κ ^ n) * orderUnitOsc 1 f :=
-    mul_nonneg (dobrushinCoeff_nonneg _) (orderUnitOsc_nonneg _ _)
+      tvContraction (κ ^ n) * orderUnitOsc 1 f := by
+  have hc : 0 ≤ tvContraction (κ ^ n) * orderUnitOsc 1 f :=
+    mul_nonneg (tvContraction_nonneg _) (orderUnitOsc_nonneg _ _)
   refine boundedMeasurable.norm_le_of_forall_le hc fun x ↦ ?_
   -- `∫ f dπ = ∫ (κ ^ n f) dπ` by invariance, and the values of `κ ^ n f` differ by at most
   -- `δ(κ ^ n) osc f`
   set F := ((κ ^ n).integralCLM f : ℓ^∞(α, ℝ))
   have hF : ∫ y, F y ∂π = ∫ y, (f : ℓ^∞(α, ℝ)) y ∂π := (hπ.pow n).integral_integralCLM f
   have hdiff : F x - ∫ y, F y ∂π = ∫ y, (F x - F y) ∂π :=
-    (integral_const_sub _ (boundedMeasurable.integrable _ _)).symm
-  have hle : |∫ y, (F x - F y) ∂π| ≤ dobrushinCoeff (κ ^ n) * orderUnitOsc 1 f := by
+    by rw [integral_const_sub (boundedMeasurable.integrable _ _), probReal_univ, one_smul]
+  have hle : |∫ y, (F x - F y) ∂π| ≤ tvContraction (κ ^ n) * orderUnitOsc 1 f := by
     rw [← Real.norm_eq_abs]
     refine (norm_integral_le_of_norm_le_const (.of_forall fun y ↦ ?_)).trans_eq
       (by rw [probReal_univ, mul_one])
     rw [Real.norm_eq_abs]
-    simpa only [F, integralCLM_apply] using abs_integral_sub_integral_le_dobrushinCoeff_mul
+    simpa only [F, integralCLM_apply] using abs_integral_sub_integral_le_tvContraction_mul
       (boundedMeasurable.measurable f) (boundedMeasurable.sub_apply_le_orderUnitOsc_one f) x y
   rw [boundedMeasurable.sub_smul_one_apply, ← hF]
   exact hdiff ▸ hle
 
 /-- If `δ(κ ^ 0) < 1`, every bounded measurable function has oscillation zero: `κ ^ 0` is the
 identity kernel, which contracts no oscillation unless all of them vanish. -/
-private lemma orderUnitOsc_eq_zero_of_dobrushinCoeff_pow_zero_lt_one
-    (hm : dobrushinCoeff (κ ^ 0) < 1) (f : boundedMeasurable α) :
+private lemma orderUnitOsc_eq_zero_of_tvContraction_pow_zero_lt_one
+    (hm : tvContraction (κ ^ 0) < 1) (f : boundedMeasurable α) :
     orderUnitOsc 1 f = 0 := by
   have h := orderUnitOsc_integralCLM_le (κ := κ ^ 0) f
   rw [integralCLM_pow_zero] at h
@@ -125,9 +126,9 @@ private lemma orderUnitOsc_eq_zero_of_dobrushinCoeff_pow_zero_lt_one
 private lemma norm_integralCLM_pow_sub_smul_one_le_pow_div (hπ : κ.Invariant π)
     (f : boundedMeasurable α) (m n : ℕ) :
     ‖(κ ^ n).integralCLM f - (∫ x, (f : ℓ^∞(α, ℝ)) x ∂π) • 1‖ ≤
-      dobrushinCoeff (κ ^ m) ^ (n / m) * orderUnitOsc 1 f :=
+      tvContraction (κ ^ m) ^ (n / m) * orderUnitOsc 1 f :=
   (norm_integralCLM_pow_sub_smul_one_le hπ f n).trans
-    (mul_le_mul_of_nonneg_right (dobrushinCoeff_pow_le_pow_div κ m n) (orderUnitOsc_nonneg _ _))
+    (mul_le_mul_of_nonneg_right (tvContraction_pow_le_pow_div κ m n) (orderUnitOsc_nonneg _ _))
 
 /-! ### The solution of the Poisson equation -/
 
@@ -150,18 +151,18 @@ lemma poissonSolution_def (κ : Kernel α α) [IsMarkovKernel κ] (π : Measure 
 `∑ n, (κ ^ n f - (∫ f dπ) • 1)` defining the solution of the Poisson equation converges
 absolutely. -/
 theorem summable_norm_integralCLM_pow_sub_smul_one (hπ : κ.Invariant π)
-    (hm : dobrushinCoeff (κ ^ m) < 1) (f : boundedMeasurable α) :
+    (hm : tvContraction (κ ^ m) < 1) (f : boundedMeasurable α) :
     Summable fun n ↦ ‖(κ ^ n).integralCLM f - (∫ x, (f : ℓ^∞(α, ℝ)) x ∂π) • 1‖ := by
   -- pass to `m + 1 ≠ 0`, whose Dobrushin coefficient is at most that of `κ ^ m`
-  have hm' : dobrushinCoeff (κ ^ (m + 1)) < 1 :=
-    (antitone_dobrushinCoeff_pow κ (Nat.le_succ m)).trans_lt hm
+  have hm' : tvContraction (κ ^ (m + 1)) < 1 :=
+    (antitone_tvContraction_pow κ (Nat.le_succ m)).trans_lt hm
   refine .of_nonneg_of_le (fun _ ↦ norm_nonneg _)
     (norm_integralCLM_pow_sub_smul_one_le_pow_div hπ f (m + 1)) ?_
-  exact ((hasSum_pow_div_of_lt_one (dobrushinCoeff_nonneg _) hm').summable).mul_right _
+  exact ((hasSum_pow_div_of_lt_one (tvContraction_nonneg _) hm').summable).mul_right _
 
 /-- If `δ(κ ^ m) < 1` for some `m` and `π` is an invariant probability measure of `κ`, the series
 `∑ n, (κ ^ n f - (∫ f dπ) • 1)` converges, in sup norm, to `poissonSolution κ π f`. -/
-theorem hasSum_poissonSolution (hπ : κ.Invariant π) (hm : dobrushinCoeff (κ ^ m) < 1)
+theorem hasSum_poissonSolution (hπ : κ.Invariant π) (hm : tvContraction (κ ^ m) < 1)
     (f : boundedMeasurable α) :
     HasSum (fun n ↦ (κ ^ n).integralCLM f - (∫ x, (f : ℓ^∞(α, ℝ)) x ∂π) • 1)
       (poissonSolution κ π f) :=
@@ -170,26 +171,26 @@ theorem hasSum_poissonSolution (hπ : κ.Invariant π) (hm : dobrushinCoeff (κ 
 /-- **Bound on the solution of the Poisson equation.** If `δ(κ ^ m) < 1` and `π` is an invariant
 probability measure of `κ`, then `g = poissonSolution κ π f` satisfies
 `‖g‖ ≤ m osc f / (1 - δ(κ ^ m))`. -/
-theorem norm_poissonSolution_le (hπ : κ.Invariant π) (hm : dobrushinCoeff (κ ^ m) < 1)
+theorem norm_poissonSolution_le (hπ : κ.Invariant π) (hm : tvContraction (κ ^ m) < 1)
     (f : boundedMeasurable α) :
-    ‖poissonSolution κ π f‖ ≤ m * orderUnitOsc 1 f / (1 - dobrushinCoeff (κ ^ m)) := by
+    ‖poissonSolution κ π f‖ ≤ m * orderUnitOsc 1 f / (1 - tvContraction (κ ^ m)) := by
   rcases Nat.eq_zero_or_pos m with rfl | hm₀
   · -- for `m = 0`, every bounded measurable function is constant, so that the terms vanish
-    have hf := orderUnitOsc_eq_zero_of_dobrushinCoeff_pow_zero_lt_one hm f
+    have hf := orderUnitOsc_eq_zero_of_tvContraction_pow_zero_lt_one hm f
     have h0 : poissonSolution κ π f = 0 := by
       rw [poissonSolution_def]
       refine (tsum_congr fun n ↦ norm_le_zero_iff.1 ?_).trans tsum_zero
       simpa [hf] using norm_integralCLM_pow_sub_smul_one_le hπ f n
     simp [h0]
   have : NeZero m := ⟨hm₀.ne'⟩
-  have hρ := hasSum_pow_div_of_lt_one (dobrushinCoeff_nonneg (κ ^ m)) hm (m := m)
+  have hρ := hasSum_pow_div_of_lt_one (tvContraction_nonneg (κ ^ m)) hm (m := m)
   refine ((hasSum_poissonSolution hπ hm f).norm_le_of_bounded (hρ.mul_right (orderUnitOsc 1 f))
     (norm_integralCLM_pow_sub_smul_one_le_pow_div hπ f m)).trans_eq ?_
   ring
 
 /-- **The Poisson equation.** If `δ(κ ^ m) < 1` and `π` is an invariant probability measure of
 `κ`, then `g = poissonSolution κ π f` solves `g - κ g = f - (∫ f dπ) • 1`. -/
-theorem poissonSolution_sub_integralCLM (hπ : κ.Invariant π) (hm : dobrushinCoeff (κ ^ m) < 1)
+theorem poissonSolution_sub_integralCLM (hπ : κ.Invariant π) (hm : tvContraction (κ ^ m) < 1)
     (f : boundedMeasurable α) :
     poissonSolution κ π f - κ.integralCLM (poissonSolution κ π f) =
       f - (∫ x, (f : ℓ^∞(α, ℝ)) x ∂π) • 1 := by
@@ -220,7 +221,7 @@ theorem Invariant.eq_integral_of_sub_integralCLM_eq (hπ : κ.Invariant π)
 measure of `κ`, every bounded solution `(u, c)` of `u - κ u = f - c • 1` has `c = ∫ f dπ`, and `u`
 differs from `poissonSolution κ π f` by a constant. -/
 theorem eq_integral_and_exists_eq_poissonSolution_add (hπ : κ.Invariant π)
-    (hm : dobrushinCoeff (κ ^ m) < 1) {f u : boundedMeasurable α} {c : ℝ}
+    (hm : tvContraction (κ ^ m) < 1) {f u : boundedMeasurable α} {c : ℝ}
     (hu : u - κ.integralCLM u = f - c • 1) :
     c = ∫ x, (f : ℓ^∞(α, ℝ)) x ∂π ∧ ∃ b : ℝ, u = poissonSolution κ π f + b • 1 := by
   have hc := hπ.eq_integral_of_sub_integralCLM_eq hu

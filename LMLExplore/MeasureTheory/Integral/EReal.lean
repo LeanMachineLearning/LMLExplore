@@ -11,11 +11,11 @@ public import Mathlib.MeasureTheory.Constructions.BorelSpace.WithTop
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Data.ENat.Basic
 import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
+import TauCeti.Data.ENat.ENNReal
 
 /-!
 # Finite sums, differences, monotone convergence and Fatou's lemma for the extended integral
@@ -490,8 +490,10 @@ theorem eintegral_log_ofReal_mul_pow_toNat {Ω : Type*} [MeasurableSpace Ω] {μ
   have hlog (ω : Ω) : ENNReal.log (ENNReal.ofReal c * ENNReal.ofReal r ^ ENat.toNat (f ω)) =
       ((Real.log c + (ENat.toENNReal (f ω)).toReal * Real.log r : ℝ) : EReal) := by
     rw [← ENNReal.ofReal_pow hr.le, ← ENNReal.ofReal_mul hc.le,
-      ENNReal.log_ofReal_of_pos (by positivity), Real.log_mul hc.ne' (by positivity)]
-    simp
+      ENNReal.log_ofReal_of_pos (by positivity), Real.log_mul hc.ne' (by positivity),
+      Real.log_pow]
+    exact congrArg (fun t : ℝ ↦ ((Real.log c + t * Real.log r : ℝ) : EReal))
+      (ENat.toReal_toENNReal (f ω)).symm
   have hint := (integrable_toReal_of_lintegral_ne_top hfe hfμ).mul_const (Real.log r)
   have hint' : Integrable (fun ω ↦ Real.log c + (ENat.toENNReal (f ω)).toReal * Real.log r) μ :=
     (integrable_const _).add hint

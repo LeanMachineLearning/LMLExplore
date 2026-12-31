@@ -82,10 +82,10 @@ theorem ae_forall_invariant_tendsto_visitCount_div [Countable α] (κ : Kernel �
   obtain ⟨m, rfl⟩ := hy.nonempty
   have hclass := hrec m hyrec
   rw [hclass] at hπx
-  have hhit : hittingAfter (fun n (x : ℕ → α) ↦ x n) {b} 0 x ≠ ⊤ ↔ ∃ n, x n = b := by
-    simp [hittingAfter_eq_top_iff]
+  have hhit : Function.hittingAfter x {b} 0 ≠ ⊤ ↔ ∃ n, x n = b := by
+    simp [Function.hittingAfter_eq_top_iff]
   -- the limit given by Tau Ceti's theorem is `π {b}`
-  have hlim : (if hittingAfter (fun n (x : ℕ → α) ↦ x n) {b} 0 x ≠ ⊤ then
+  have hlim : (if Function.hittingAfter x {b} 0 ≠ ⊤ then
       (κ.meanReturnTime b)⁻¹.toReal else 0) = π.real {b} := by
     by_cases hb : b ∈ κ.communicatingClass (x m)
     · have hbinf : {k | x k = b}.Infinite := by rwa [← hclass] at hb

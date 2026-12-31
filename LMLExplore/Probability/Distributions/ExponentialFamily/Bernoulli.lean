@@ -5,12 +5,11 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Analysis.SpecialFunctions.Sigmoid
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Basic
 public import LMLExplore.Probability.Distributions.ExponentialFamily.UpperConfidence
+public import Mathlib.Analysis.SpecialFunctions.Sigmoid
 public import Mathlib.Probability.Distributions.Beta
-import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 import TauCeti.Analysis.SpecialFunctions.Sigmoid
 import TauCeti.MeasureTheory.Measure.WithDensity
 import TauCeti.Probability.Distributions.Bernoulli.Basic
@@ -150,7 +149,8 @@ theorem expFamilyMeans_bernoulliMeasure_sigmoid (η₀ : ℝ) :
     Ber((1 : ℝ), 0, unitInterval.sigmoid η₀).expFamilyMeans id = Ioo 0 1 := by
   have h : deriv (cgf id Ber((1 : ℝ), 0, unitInterval.sigmoid η₀)) = Real.sigmoid ∘ (η₀ + ·) :=
     funext (deriv_cgf_bernoulliMeasure_sigmoid η₀)
-  rw [Measure.expFamilyMeans_def, integrableExpSet_bernoulliMeasure, interior_univ, image_univ, h,
+  rw [Measure.expFamilyMeans_def, TauCeti.Probability.integrableExpSet_bernoulliMeasure,
+    interior_univ, image_univ, h,
     (add_left_surjective η₀).range_comp, Real.range_sigmoid]
 
 /-- The member of mean `m ∈ (0, 1)` of the exponential family of `Ber((1 : ℝ), 0, sigmoid η₀)` is
@@ -361,7 +361,7 @@ member of natural parameter `η`. -/
 theorem jeffreysPrior_bernoulliMeasure_sigmoid (η₀ : ℝ) :
     Ber((1 : ℝ), 0, unitInterval.sigmoid η₀).jeffreysPrior id = volume.withDensity fun η ↦
       ENNReal.ofReal √(Real.sigmoid (η₀ + η) * (1 - Real.sigmoid (η₀ + η))) := by
-  simp [Measure.jeffreysPrior_def, integrableExpSet_bernoulliMeasure]
+  simp [Measure.jeffreysPrior_def]
 
 /-- The unnormalized posterior density of the exponential family of
 `Ber((1 : ℝ), 0, sigmoid η₀)` for its Jeffreys prior, after `s` observations of sum `S`, is
@@ -479,7 +479,8 @@ theorem map_deriv_cgf_expFamilyPosterior_bernoulliMeasure_sigmoid_jeffreysPrior
   have hc0 : ENNReal.ofReal (exp (-(η₀ * S) - s * log (1 - Real.sigmoid η₀)) *
       beta (S + 1 / 2) (s - S + 1 / 2)) ≠ 0 :=
     (ENNReal.ofReal_pos.2 (mul_pos (exp_pos _) (beta_pos (by linarith) (by linarith)))).ne'
-  rw [Measure.expFamilyPosterior_def, integrableExpSet_bernoulliMeasure, interior_univ,
+  rw [Measure.expFamilyPosterior_def, TauCeti.Probability.integrableExpSet_bernoulliMeasure,
+    interior_univ,
     ← preimage_univ (f := deriv (cgf id Ber((1 : ℝ), 0, unitInterval.sigmoid η₀))),
     ← cond_map hf.aemeasurable MeasurableSet.univ,
     map_deriv_cgf_withDensity_jeffreysPrior_bernoulliMeasure_sigmoid η₀ hS0 hS1,

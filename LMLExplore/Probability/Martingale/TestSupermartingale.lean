@@ -10,6 +10,7 @@ public import LMLExplore.Probability.Martingale.Basic
 public import LMLExplore.Probability.Process.Adapted
 public import LMLExplore.Probability.Process.Stopping
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import TauCeti.MeasureTheory.Measure.WithDensity.Trim
 
 /-!
 # Test supermartingales and wealth processes
@@ -694,8 +695,8 @@ theorem IsENNSupermartingale.isCondEVar_div (hM : IsENNSupermartingale M ℱ S) 
         by_cases hω : ω ∈ s <;> simp [hω, div_eq_mul_inv, mul_comm]
     _ ≤ ∫⁻ ω, s.indicator (fun ω ↦ (M k ω)⁻¹) ω * M k ω ∂P :=
         lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le (ℱ.le k)
-          (hM.measurable (k + 1)).aemeasurable (hM.measurable k).aemeasurable
-          (hM.setLIntegral_succ_le P hP k) hY
+          (hM.measurable (k + 1)).aemeasurable (hM.measurable k).aemeasurable hY
+          (hM.setLIntegral_succ_le P hP k)
     _ ≤ ∫⁻ ω, s.indicator 1 ω ∂P := lintegral_mono fun ω ↦ by
         by_cases hω : ω ∈ s <;> simp [hω, ENNReal.inv_mul_le_one]
     _ = P s := lintegral_indicator_one (ℱ.le k s hs)
