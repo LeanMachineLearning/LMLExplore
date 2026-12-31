@@ -7,15 +7,17 @@ module
 
 public import LMLExplore.Analysis.Matrix.LimitingMatrix
 public import LMLExplore.MarkovDecisionProcess.StateMatrix
+public import LMLExplore.Probability.Kernel.Matrix
 public import LMLExplore.Topology.Instances.NNReal.Lemmas
+import TauCeti.Probability.MarkovChain.FundamentalMatrix
 
 /-!
 # The gain and the bias of a stationary policy
 
 Let `M : MDP 𝓢 𝓐 ℝ` be an MDP with a finite state space and `π` a stationary policy. The states
-of a run of `π` form a Markov chain with transition matrix `P_π`
-(`Learning.MDP.stateMatrix`), and the policy earns the mean reward `r_π = M.policyReward π` in
-each state. This Markov reward process `(P_π, r_π)` has
+of a run of `π` form a Markov chain with transition matrix
+`P_π = (M.stateKernel π).transitionMatrix`, and the policy earns the mean reward
+`r_π = M.policyReward π` in each state. This Markov reward process `(P_π, r_π)` has
 * the *gain* `g^π = P*_π r_π`, with `P*_π` the limiting matrix of `P_π`: the long-run average
   expected reward `lim_N N⁻¹ ∑ n < N, P_π ^ n r_π`;
 * the *bias* `h^π = D_π r_π`, with `D_π` the deviation matrix of `P_π`: the Cesàro limit of the
@@ -81,18 +83,19 @@ variable [Fintype 𝓢] [DecidableEq 𝓢]
 its transition matrix: the long-run average expected reward of `π` from each state
 (`Learning.MDP.tendsto_cesaro_gain`). -/
 noncomputable def gain : 𝓢 → ℝ :=
-  (M.stateMatrix π).limitingMatrix *ᵥ M.policyReward π
+  (M.stateKernel π).transitionMatrix.limitingMatrix *ᵥ M.policyReward π
 
-lemma gain_def : M.gain π = (M.stateMatrix π).limitingMatrix *ᵥ M.policyReward π :=
+lemma gain_def : M.gain π = (M.stateKernel π).transitionMatrix.limitingMatrix *ᵥ M.policyReward π :=
   (rfl)
 
 /-- The *bias* `h^π = D_π r_π` of the stationary policy `π`, with `D_π` the deviation matrix of
 its transition matrix: the Cesàro limit of the total expected reward of `π` in excess of its gain
 (`Learning.MDP.tendsto_cesaro_sum_sub_gain`). -/
 noncomputable def bias : 𝓢 → ℝ :=
-  (M.stateMatrix π).deviationMatrix *ᵥ M.policyReward π
+  (M.stateKernel π).transitionMatrix.deviationMatrix *ᵥ M.policyReward π
 
-lemma bias_def : M.bias π = (M.stateMatrix π).deviationMatrix *ᵥ M.policyReward π :=
+lemma bias_def :
+    M.bias π = (M.stateKernel π).transitionMatrix.deviationMatrix *ᵥ M.policyReward π :=
   (rfl)
 
 end Defs
@@ -116,9 +119,10 @@ theorem tendsto_cesaro_gain (s : 𝓢) :
       (𝓝 (M.gain π s)) := by
   rw [gain_def]
   refine (((M.continuous_mulVec_policyReward_apply π s).tendsto _).comp
-    (tendsto_cesaro_limitingMatrix (M.stateMatrix_mem_rowStochastic π))).congr fun N ↦ ?_
+    (tendsto_cesaro_limitingMatrix
+    (M.stateKernel π).transitionMatrix_mem_rowStochastic)).congr fun N ↦ ?_
   simp only [Function.comp_apply, smul_mulVec, sum_mulVec, Pi.smul_apply, Finset.sum_apply,
-    smul_eq_mul, stateMatrix_pow_mulVec_apply]
+    smul_eq_mul, ← Kernel.transitionMatrix_pow, Kernel.transitionMatrix_mulVec]
 
 /-- The gain is the limit of the Cesàro means of the expected rewards. -/
 theorem gain_eq_limUnder (s : 𝓢) :
@@ -127,27 +131,29 @@ theorem gain_eq_limUnder (s : 𝓢) :
   (M.tendsto_cesaro_gain π s).limUnder_eq.symm
 
 /-- The gain is harmonic for the transition matrix: `P_π g^π = g^π`. -/
-theorem stateMatrix_mulVec_gain : M.stateMatrix π *ᵥ M.gain π = M.gain π := by
-  rw [gain_def, mulVec_mulVec, mul_limitingMatrix (M.stateMatrix_mem_rowStochastic π)]
+theorem transitionMatrix_mulVec_gain :
+    (M.stateKernel π).transitionMatrix *ᵥ M.gain π = M.gain π := by
+  rw [gain_def, mulVec_mulVec,
+    mul_limitingMatrix (M.stateKernel π).transitionMatrix_mem_rowStochastic]
 
 /-- **The first evaluation equation** [P, Theorem 8.2.6]: the gain is harmonic,
 `∫ g^π ∂(P_π s) = g^π s`. -/
 theorem integral_gain (s : 𝓢) : ∫ s', M.gain π s' ∂(M.stateKernel π s) = M.gain π s := by
-  rw [← stateMatrix_mulVec_apply, stateMatrix_mulVec_gain]
+  rw [← congrFun (Kernel.transitionMatrix_mulVec _ _) s, transitionMatrix_mulVec_gain]
 
 /-- **The second evaluation equation** [P, Theorem 8.2.6]:
 `g^π s + h^π s = r_π s + ∫ h^π ∂(P_π s)`. -/
 theorem gain_add_bias (s : 𝓢) :
     M.gain π s + M.bias π s = M.policyReward π s + ∫ s', M.bias π s' ∂(M.stateKernel π s) := by
-  refine (M.stateKernel π).add_one_sub_toMatrix_map_coe_mulVec_eq_iff.1 ?_ s
-  rw [← stateMatrix_def]
+  refine (M.stateKernel π).add_one_sub_transitionMatrix_mulVec_eq_iff.1 ?_ s
   exact ((eq_limitingMatrix_mulVec_and_eq_deviationMatrix_mulVec_iff
-    (M.stateMatrix_mem_rowStochastic π)).1 ⟨gain_def .., bias_def ..⟩).2.1
+    (M.stateKernel π).transitionMatrix_mem_rowStochastic).1 ⟨gain_def .., bias_def ..⟩).2.1
 
 /-- **The normalization of the bias** [P, Theorem 8.2.6]: `P*_π h^π = 0`. -/
-theorem limitingMatrix_mulVec_bias : (M.stateMatrix π).limitingMatrix *ᵥ M.bias π = 0 :=
+theorem limitingMatrix_mulVec_bias :
+    (M.stateKernel π).transitionMatrix.limitingMatrix *ᵥ M.bias π = 0 :=
   ((eq_limitingMatrix_mulVec_and_eq_deviationMatrix_mulVec_iff
-    (M.stateMatrix_mem_rowStochastic π)).1 ⟨gain_def .., bias_def ..⟩).2.2
+    (M.stateKernel π).transitionMatrix_mem_rowStochastic).1 ⟨gain_def .., bias_def ..⟩).2.2
 
 /-- **The evaluation equations** [P, Theorem 8.2.6]: `(g^π, h^π)` is the unique pair `(g, h)`
 with `P_π g = g`, `g + h = r_π + P_π h` and `P*_π h = 0`. -/
@@ -155,23 +161,23 @@ theorem eq_gain_and_eq_bias_iff {g h : 𝓢 → ℝ} :
     g = M.gain π ∧ h = M.bias π ↔
       (∀ s, ∫ s', g s' ∂(M.stateKernel π s) = g s) ∧
       (∀ s, g s + h s = M.policyReward π s + ∫ s', h s' ∂(M.stateKernel π s)) ∧
-      (M.stateMatrix π).limitingMatrix *ᵥ h = 0 := by
-  rw [← Kernel.one_sub_toMatrix_map_coe_mulVec_eq_zero_iff,
-    ← Kernel.add_one_sub_toMatrix_map_coe_mulVec_eq_iff, ← stateMatrix_def, gain_def, bias_def]
+      (M.stateKernel π).transitionMatrix.limitingMatrix *ᵥ h = 0 := by
+  rw [← Kernel.one_sub_transitionMatrix_mulVec_eq_zero_iff,
+    ← Kernel.add_one_sub_transitionMatrix_mulVec_eq_iff, gain_def, bias_def]
   exact eq_limitingMatrix_mulVec_and_eq_deviationMatrix_mulVec_iff
-    (M.stateMatrix_mem_rowStochastic π)
+    (M.stateKernel π).transitionMatrix_mem_rowStochastic
 
 /-- **All solutions of the first two evaluation equations** [P, Theorem 8.2.6]: the pairs `(g, h)`
 with `P_π g = g` and `g + h = r_π + P_π h` are those with `g = g^π` and `h = h^π + P*_π h`. So
 they determine the gain, and the bias up to the function `P*_π h`, which is harmonic. -/
 theorem eq_gain_and_eq_bias_add_iff {g h : 𝓢 → ℝ} :
-    g = M.gain π ∧ h = M.bias π + (M.stateMatrix π).limitingMatrix *ᵥ h ↔
+    g = M.gain π ∧ h = M.bias π + (M.stateKernel π).transitionMatrix.limitingMatrix *ᵥ h ↔
       (∀ s, ∫ s', g s' ∂(M.stateKernel π s) = g s) ∧
       (∀ s, g s + h s = M.policyReward π s + ∫ s', h s' ∂(M.stateKernel π s)) := by
-  rw [← Kernel.one_sub_toMatrix_map_coe_mulVec_eq_zero_iff,
-    ← Kernel.add_one_sub_toMatrix_map_coe_mulVec_eq_iff, ← stateMatrix_def, gain_def, bias_def]
+  rw [← Kernel.one_sub_transitionMatrix_mulVec_eq_zero_iff,
+    ← Kernel.add_one_sub_transitionMatrix_mulVec_eq_iff, gain_def, bias_def]
   exact eq_limitingMatrix_mulVec_and_eq_deviationMatrix_mulVec_add_iff
-    (M.stateMatrix_mem_rowStochastic π)
+    (M.stateKernel π).transitionMatrix_mem_rowStochastic
 
 /-- **The gain is constant on closed classes** [P, Proposition 8.2.1]: it takes the same value at
 all the states of a closed communicating class of the state chain of `π`. -/
@@ -182,8 +188,10 @@ theorem gain_eq_of_mem_communicatingClass {s s' : 𝓢}
 
 /-- When every state reaches every other state under `π`, the gain of `π` is constant. -/
 theorem gain_eq_of_forall_reaches (h : ∀ s s', (M.stateKernel π).Reaches s s') (s s' : 𝓢) :
-    M.gain π s' = M.gain π s :=
-  Kernel.eq_of_integral_eq_of_forall_reaches (M.integral_gain π) h s s'
+    M.gain π s' = M.gain π s := by
+  have := Kernel.isIrreducible_count_iff_forall_reaches.2 h
+  obtain ⟨c, hc⟩ := Kernel.transitionMatrix_mulVec_eq_self_iff.1 (M.transitionMatrix_mulVec_gain π)
+  rw [hc]
 
 /-- **The bias is the Cesàro limit of the excess total reward** [P, Proposition 8.2.2]:
 `h^π s = lim_N N⁻¹ ∑ n < N, ∑ k < n, (∫ r_π ∂(P_π ^ k s) - g^π s)`. -/
@@ -194,9 +202,10 @@ theorem tendsto_cesaro_sum_sub_gain (s : 𝓢) :
   rw [bias_def]
   refine (((M.continuous_mulVec_policyReward_apply π s).tendsto _).comp
     (tendsto_cesaro_sum_pow_sub_limitingMatrix
-    (M.stateMatrix_mem_rowStochastic π))).congr fun N ↦ ?_
+    (M.stateKernel π).transitionMatrix_mem_rowStochastic)).congr fun N ↦ ?_
   simp only [Function.comp_apply, smul_mulVec, sum_mulVec, sub_mulVec, Pi.smul_apply,
-    Finset.sum_apply, Pi.sub_apply, smul_eq_mul, stateMatrix_pow_mulVec_apply, gain_def]
+    Finset.sum_apply, Pi.sub_apply, smul_eq_mul, ← Kernel.transitionMatrix_pow,
+    Kernel.transitionMatrix_mulVec, gain_def]
 
 /-- **The bias is the Cesàro limit of the total reward when the gain is zero**
 [P, Proposition 8.2.2]: `h^π s = lim_N N⁻¹ ∑ n < N, ∑ k < n, ∫ r_π ∂(P_π ^ k s)`. -/
@@ -214,16 +223,17 @@ deviation matrix on `𝓢 → ℝ` for the sup norm,
 the bias `h^π = D_π r_π`. -/
 theorem value_eq_laurent {γ : ℝ≥0} {u : ℝ} (hγ₀ : 0 < γ) (hγ₁ : γ < 1)
     (hu : u = (1 - γ) / γ)
-    (hD : u * ‖toContinuousLinAlgEquiv' ℝ (M.stateMatrix π).deviationMatrix‖ < 1) :
+    (hD : u * ‖toContinuousLinAlgEquiv' ℝ (M.stateKernel π).transitionMatrix.deviationMatrix‖ < 1) :
     M.value γ π = (1 + u) • (u⁻¹ • M.gain π + ∑' n : ℕ,
-      (-u) ^ n • ((M.stateMatrix π).deviationMatrix ^ (n + 1) *ᵥ M.policyReward π)) := by
-  have hP := M.stateMatrix_mem_rowStochastic π
+      (-u) ^ n •
+        ((M.stateKernel π).transitionMatrix.deviationMatrix ^ (n + 1) *ᵥ M.policyReward π)) := by
+  have hP := (M.stateKernel π).transitionMatrix_mem_rowStochastic
+  set Dπ := (M.stateKernel π).transitionMatrix.deviationMatrix
   have hu₀ : 0 < u := hu ▸ div_pos (sub_pos.2 (NNReal.coe_lt_one.2 hγ₁)) (NNReal.coe_pos.2 hγ₀)
-  have hS := summable_neg_pow_smul_pow_succ (A := (M.stateMatrix π).deviationMatrix)
+  have hS := summable_neg_pow_smul_pow_succ (A := Dπ)
     (by rwa [abs_of_pos hu₀])
-  have hv : HasSum (fun n : ℕ ↦ ((-u) ^ n • (M.stateMatrix π).deviationMatrix ^ (n + 1)) *ᵥ
-      M.policyReward π) ((∑' n : ℕ, (-u) ^ n • (M.stateMatrix π).deviationMatrix ^ (n + 1)) *ᵥ
-      M.policyReward π) :=
+  have hv : HasSum (fun n : ℕ ↦ ((-u) ^ n • Dπ ^ (n + 1)) *ᵥ M.policyReward π)
+      ((∑' n : ℕ, (-u) ^ n • Dπ ^ (n + 1)) *ᵥ M.policyReward π) :=
     hS.hasSum.map (mulVec.addMonoidHomLeft (M.policyReward π))
       (continuous_id.matrix_mulVec continuous_const)
   simp only [smul_mulVec] at hv
@@ -237,7 +247,8 @@ theorem tendsto_one_sub_mul_value (s : 𝓢) :
     Tendsto (fun γ : ℝ≥0 ↦ (1 - (γ : ℝ)) * M.value γ π s) (𝓝[<] 1) (𝓝 (M.gain π s)) := by
   rw [gain_def]
   refine ((((M.continuous_mulVec_policyReward_apply π s).tendsto _).comp
-    (tendsto_one_sub_smul_inv_one_sub_smul_limitingMatrix (M.stateMatrix_mem_rowStochastic π))).comp
+    (tendsto_one_sub_smul_inv_one_sub_smul_limitingMatrix
+    (M.stateKernel π).transitionMatrix_mem_rowStochastic)).comp
     (NNReal.tendsto_coe_nhdsLT 1)).congr' ?_
   filter_upwards [self_mem_nhdsWithin] with γ hγ
   simp [M.value_eq_inv_mulVec π (Set.mem_Iio.1 hγ), smul_mulVec]
@@ -250,7 +261,8 @@ theorem tendsto_value_sub_inv_one_sub_mul_gain (s : 𝓢) :
   rw [bias_def]
   refine ((((M.continuous_mulVec_policyReward_apply π s).tendsto _).comp
     (tendsto_inv_smul_one_sub_smul_inv_one_sub_smul_sub_deviationMatrix
-      (M.stateMatrix_mem_rowStochastic π))).comp (NNReal.tendsto_coe_nhdsLT 1)).congr' ?_
+      (M.stateKernel π).transitionMatrix_mem_rowStochastic)).comp
+    (NNReal.tendsto_coe_nhdsLT 1)).congr' ?_
   filter_upwards [self_mem_nhdsWithin] with γ hγ
   have hγ' : 1 - (γ : ℝ) ≠ 0 := sub_ne_zero.2 (NNReal.coe_lt_one.2 (Set.mem_Iio.1 hγ)).ne'
   simp only [Function.comp_apply, smul_mulVec, sub_mulVec, Pi.smul_apply, Pi.sub_apply,

@@ -8,10 +8,10 @@ module
 public import LMLExplore.EValues.PairwiseBetting.Basic
 public import LMLExplore.Probability.MarkovChain.TransitionEstimate
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Probability.Kernel.Matrix
 import LMLExplore.Probability.MarkovChain.BlockAverage
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
+import TauCeti.Probability.Kernel.Matrix.Transition
 import TauCeti.Probability.MarkovChain.Filtered.Basic
 
 /-!
@@ -286,7 +286,9 @@ private lemma sum_twoStepMass (a b : α) :
       ∑ c, twoStepMass (fun b c ↦ (κ b).real {c}) a (c, b) = ((κ ^ 2) a).real {b} := by
   constructor
   · simp [← Finset.mul_sum]
-  · simpa using (Kernel.pow_add_apply_real_singleton κ 1 1 a b).symm
+  · classical
+    rw [← Kernel.transitionMatrix_apply, Kernel.transitionMatrix_pow, pow_two, Matrix.mul_apply]
+    simp
 
 /-- **The rate is positive unless the stationary chain is i.i.d.** [SR24, Theorem 2.1]. For a
 uniformly ergodic Markov chain, the growth rate of pairwise betting is positive exactly when the law
