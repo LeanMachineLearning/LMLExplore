@@ -115,6 +115,14 @@ lemma measurable_windowBet (hT : Measurable T) (n : ℕ) (t : ℝ) : Measurable 
   measurable_const.add ((measurable_const.indicator
     (measurableSet_le hT measurable_const)).const_mul _)
 
+/-- The bet that a random time is at most `n` is jointly measurable in this time and in the outcome:
+for a time `τ a` that is jointly measurable in a parameter `a` and in the outcome, and for an
+outcome `x a` that is a measurable function of `a`. -/
+lemma _root_.Measurable.windowBet {Θ : Type*} {mΘ : MeasurableSpace Θ} {τ : Θ → Ω → WithTop ℕ}
+    {x : Θ → Ω} (hτ : Measurable (Function.uncurry τ)) (hx : Measurable x) (n : ℕ) (t : ℝ) :
+    Measurable fun a ↦ ProbabilityTheory.windowBet (τ a) n t (x a) :=
+  (measurable_windowBet hτ n t).comp (measurable_id.prodMk hx)
+
 /-- For a stopping time `T` of a filtration, the bet that `T` is at most `n` is measurable for the
 σ-algebra of the events known at the time `min T n`. -/
 lemma measurable_windowBet_of_isStoppingTime {ℱ : Filtration ℕ mΩ} (hT : IsStoppingTime ℱ T)
@@ -247,6 +255,15 @@ theorem isEVar_renewalBet_windowBet (hT : IsStoppingTime Filtration.piLT T)
     (isEVar_windowBet (measure_univ_le_one_of_mem_iidNull S₁) hT.measurable'
       (forall_mem_iidNull.2 hP)) N
 
+/-- If `r D ≤ t (1 - D / (n + 1)) - log 2` for real numbers `D ≥ 1` and `r, t ≥ 0`, then `n ≥ 1`:
+the window of the bets below is not empty. -/
+lemma one_le_of_mul_le_mul_one_sub_div_sub_log_two {r : ℝ} (hr₀ : 0 ≤ r) (ht : 0 ≤ t) (hD1 : 1 ≤ D)
+    (hr : r * D ≤ t * (1 - D / (n + 1)) - Real.log 2) : 1 ≤ n := by
+  refine Nat.one_le_iff_ne_zero.2 fun h0 ↦ ?_
+  simp only [h0, Nat.cast_zero, zero_add, div_one] at hr
+  nlinarith [Real.log_pos one_lt_two, mul_nonneg hr₀ (zero_le_one.trans hD1),
+    mul_nonneg ht (sub_nonneg.2 hD1)]
+
 /-- **Rounds of an alarm, growth** [EVR26, Note 61]. A round lasts until the alarm `T ≥ 1` and at
 most `n` observations, and its payoff is the bet that `T` is at most `n`. If the mean of `T`
 under the i.i.d. law of a probability measure `Q` is at most `D`, and
@@ -264,11 +281,7 @@ theorem add_one_mul_sub_le_eintegral_log_renewalBet_windowBet (Q : Measure 𝓧)
   have hD1 : 1 ≤ D :=
     ENNReal.one_le_ofReal.1 ((one_le_lintegral_toENNReal (ae_of_all _ hT1)).trans hD)
   have hD₀ : 0 ≤ D := zero_le_one.trans hD1
-  -- for `n = 0`, the lower bound on `r D` would be `t (1 - D) - log 2 < 0`
-  have hn : 1 ≤ n := by
-    refine Nat.one_le_iff_ne_zero.2 fun h0 ↦ ?_
-    simp only [h0, Nat.cast_zero, zero_add, div_one] at hr
-    nlinarith [Real.log_pos one_lt_two, mul_nonneg hr₀ hD₀, mul_nonneg ht (sub_nonneg.2 hD1)]
+  have hn : 1 ≤ n := one_le_of_mul_le_mul_one_sub_div_sub_log_two hr₀ ht hD1 hr
   obtain ⟨hσm, hσ⟩ := measurable_toNat_min_and_dependsOnBefore hT n
   have h := add_one_mul_sub_le_eintegral_log_renewalBet_of_ae_le hσ hσm
     (measurable_windowBet hT.measurable' n t) (fun ω ↦ ENat.one_le_toNat_min (hT1 ω) hn)

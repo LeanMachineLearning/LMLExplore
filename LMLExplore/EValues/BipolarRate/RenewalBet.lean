@@ -47,6 +47,10 @@ do no better, since the Wald inequality at the bipolar rate
 
 ## Main statements
 
+* `Measurable.renewalBet`: the bet is jointly measurable in the round and in the observations, for
+  rounds that depend measurably on a parameter.
+* `ProbabilityTheory.pow_le_renewalBet`, `ProbabilityTheory.renewalBet_le_pow_mul`: for a payoff
+  with values in `[δ, B]` and `δ ≤ 1 ≤ B`, the bet has values in `[δ ^ (n + 1), B ^ n * δ]`.
 * `ProbabilityTheory.lintegral_renewalBet_le_one`: if `V` has mean at most `1` under an i.i.d. law,
   so has the bet.
 * `ProbabilityTheory.isEVar_renewalBet`: if `V` is an e-variable for an i.i.d. null, so is the bet.
@@ -110,11 +114,46 @@ lemma renewalBet_def (σ : (ℕ → 𝓧) → ℕ) (V : (ℕ → 𝓧) → ℝ�
 lemma renewalBet_zero (ω : ℕ → 𝓧) : renewalBet σ V δ 0 ω = δ := by
   simp [renewalBet_def]
 
+/-- The bet made of successive rounds is jointly measurable in the duration and in the payoff of the
+rounds and in the observations: for a duration `σ a` and a payoff `V a` that are jointly measurable
+in a parameter `a` and in the observations, and for observations `x a` that are a measurable
+function of `a`. -/
+lemma _root_.Measurable.renewalBet {Ω : Type*} {mΩ : MeasurableSpace Ω} {σ : Ω → (ℕ → 𝓧) → ℕ}
+    {V : Ω → (ℕ → 𝓧) → ℝ≥0∞} {x : Ω → ℕ → 𝓧} (hσ : Measurable (Function.uncurry σ))
+    (hV : Measurable (Function.uncurry V)) (hx : Measurable x) (n : ℕ) :
+    Measurable fun a ↦ ProbabilityTheory.renewalBet (σ a) (V a) δ n (x a) :=
+  (measurable_apply_of_countable (fun j ↦ hσ.restartPayoff hV hx j)
+    (hσ.restartCount hx n)).mul_const δ
+
 /-- The bet made of successive rounds is measurable. -/
 lemma measurable_renewalBet (hσm : Measurable σ) (hVm : Measurable V) (n : ℕ) :
     Measurable (renewalBet σ V δ n) :=
-  (measurable_apply_of_countable (measurable_restartPayoff hσm hVm)
-    (measurable_restartCount hσm n)).mul_const δ
+  Measurable.renewalBet (σ := fun _ : ℕ → 𝓧 ↦ σ) (V := fun _ : ℕ → 𝓧 ↦ V)
+    (hσm.comp measurable_snd) (hVm.comp measurable_snd) measurable_id n
+
+/-- If the payoff of a round is at least `δ`, with `δ ≤ 1`, the bet on `n` observations made of
+successive rounds pays at least `δ ^ (n + 1)`. -/
+lemma pow_le_renewalBet (hδ1 : δ ≤ 1) (hδ : ∀ ω, δ ≤ V ω) (n : ℕ) (ω : ℕ → 𝓧) :
+    δ ^ (n + 1) ≤ renewalBet σ V δ n ω := by
+  rw [renewalBet_def, restartPayoff_eq_prod, pow_succ]
+  gcongr
+  calc δ ^ n
+  _ ≤ δ ^ (Finset.range (restartCount σ n ω)).card := by
+    rw [Finset.card_range]
+    exact pow_le_pow_right_of_le_one' hδ1 (restartCount_le n ω)
+  _ ≤ _ := Finset.pow_card_le_prod _ _ _ fun j _ ↦ hδ _
+
+/-- If the payoff of a round is at most `B`, with `1 ≤ B`, the bet on `n` observations made of
+successive rounds pays at most `B ^ n * δ`. -/
+lemma renewalBet_le_pow_mul {B : ℝ≥0∞} (hB1 : 1 ≤ B) (hB : ∀ ω, V ω ≤ B) (n : ℕ) (ω : ℕ → 𝓧) :
+    renewalBet σ V δ n ω ≤ B ^ n * δ := by
+  rw [renewalBet_def, restartPayoff_eq_prod]
+  gcongr
+  calc _ ≤ B ^ (Finset.range (restartCount σ n ω)).card :=
+    Finset.prod_le_pow_card _ _ _ fun j _ ↦ hB _
+  _ ≤ B ^ n := by
+    rw [Finset.card_range]
+    exact pow_le_pow_right₀ hB1 (restartCount_le n ω)
 
 /-- The bet on `n` observations made of successive rounds is a function of these observations. -/
 lemma dependsOn_renewalBet (hσ : DependsOnBefore σ σ) (hV : DependsOnBefore σ V)
@@ -232,7 +271,8 @@ private lemma eintegral_log_renewalBet (hσm : Measurable σ) (hVm : Measurable 
   have hS : Measurable fun ω ↦ ∑ j ∈ Finset.range (restartCount σ n ω),
       (ENNReal.log (V ((shift 𝓧)^[restartTime σ j ω] ω) / δ)).toENNReal :=
     measurable_sum_range_apply
-      (fun j ↦ measurable_comp_shift_iterate (fun _ ↦ hl) (measurable_restartTime hσm j)) hK
+      (fun j ↦ measurable_comp_shift_iterate (fun _ ↦ hl) (measurable_restartTime hσm j)
+        measurable_id) hK
   set m := 1 + ∫⁻ ω, (restartCount σ n ω : ℝ≥0∞) ∂μ
   have hint : ∫ᵉ ω, ENNReal.log δ * ((1 + restartCount σ n ω : ℝ≥0∞) : EReal) ∂μ =
       ENNReal.log δ * (m : EReal) := by
@@ -278,7 +318,7 @@ private lemma eintegral_log_renewalBet_add_eq (hσ : DependsOnBefore σ σ)
     have hR : Measurable fun ω ↦ l ((shift 𝓧)^[restartTime σ (restartCount σ n ω) ω] ω) :=
       measurable_comp_shift_iterate (fun _ ↦ hl)
         (measurable_apply_of_countable (measurable_restartTime hσm)
-          (measurable_restartCount hσm n))
+          (measurable_restartCount hσm n)) measurable_id
     rwa [lintegral_add_right _ hR] at h
   calc ∫ᵉ ω, ENNReal.log (renewalBet σ V δ n ω) ∂μ + (R : EReal)
   _ = ((S + R : ℝ≥0∞) : EReal) + ENNReal.log δ * m := by

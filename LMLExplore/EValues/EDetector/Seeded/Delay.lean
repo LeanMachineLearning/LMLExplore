@@ -54,6 +54,10 @@ observations before the change.
   `k` are replaced by an independent i.i.d. sequence of law `Q`.
 * `ProbabilityTheory.prod_changeLaw_apply_eq_prod_infinitePi`: an event of time `k` has the same
   probability with and without a change after `k` observations.
+* `ProbabilityTheory.prod_changeLaw_inter_le`: if the sets of small `P`-measure have a small
+  `Q`-measure, at one scale, an event of time `k + m` of a small conditional probability given an
+  event of time `k` keeps a small conditional probability with a change after `k` observations, with
+  explicit constants.
 * `ProbabilityTheory.seededLordenDelay_le_iff`, `ProbabilityTheory.seededPollakDelay_le_iff`: the
   bounds on the delays, as bounds on integrals over events.
 * `ProbabilityTheory.seededLordenDelay_mono_filtration`: the delay of Lorden does not decrease when
@@ -87,7 +91,10 @@ measures.
 The definitions and proofs are adapted from
 `EValuesResearch/ForLMLExplore/EValues/EDetector/Seeded.lean` in `RemyDegenne/evalues_research` at
 commit `6db2ef6`, and `ProbabilityTheory.seededPollakDelay_comp_prodMap` from a step of a proof of
-`SeedReduction.lean` in the same folder.
+`SeedReduction.lean` in the same folder. `ProbabilityTheory.prod_changeLaw_inter_le` is adapted from
+a step of a proof of
+`EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/ExponentialTail.lean` in the same
+repository, at the same commit.
 
 ## References
 
@@ -196,6 +203,55 @@ theorem prod_changeLaw_apply_eq_prod_infinitePi [SFinite π] [IsProbabilityMeasu
     π.prod (changeLaw P Q k) A = π.prod (Measure.infinitePi fun _ : ℕ ↦ P) A := by
   simpa using setLIntegral_prod_changeLaw (π := π) (P := P) (Q := Q) hA
     (measurable_const (a := (1 : ℝ≥0∞)))
+
+/-- **An event after an event of time `k`, with a change after `k` observations.** For an event `A`
+of the auxiliary variables of `𝓖 k` and of the first `k` observations, the probability of `B ∩ A`
+with a change from `P` to `Q` after `k` observations is the integral over `ω ∈ A`, without a change,
+of the probability under the i.i.d. law of `Q` that the point `ω`, with other observations after the
+first `k`, is in `B`. -/
+theorem prod_changeLaw_inter_eq_setLIntegral [SFinite π] [IsProbabilityMeasure P]
+    [IsProbabilityMeasure Q] {A B : Set (𝓢 × (ℕ → 𝓧))}
+    (hA : MeasurableSet[𝓖.prod Filtration.piLT k] A) (hB : MeasurableSet B) :
+    π.prod (changeLaw P Q k) (B ∩ A) =
+      ∫⁻ ω in A, Measure.infinitePi (fun _ : ℕ ↦ Q) {y | (ω.1, appendSeq (initSeg k ω.2) y) ∈ B}
+        ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ P) := by
+  rw [← Measure.restrict_apply hB, ← lintegral_indicator_one hB,
+    setLIntegral_prod_changeLaw hA (measurable_one.indicator hB)]
+  exact lintegral_congr fun ω ↦ lintegral_indicator_one
+    (hB.preimage (by fun_prop : Measurable fun y ↦ (ω.1, appendSeq (initSeg k ω.2) y)))
+
+/-- **An event that is likely with a change is likely without it.** Let the measurable sets of
+`P`-measure at most `θ` have `Q`-measure at most `η`. For an event `A` of time `k` and an event `B`
+of time `k + m`, the probability of `B ∩ A` with a change from `P` to `Q` after `k` observations is
+at most `m η a + (θ⁻¹) ^ m b`, where `a` and `b` are the probabilities of `A` and of `B ∩ A` without
+a change. -/
+theorem prod_changeLaw_inter_le [SFinite π] [IsProbabilityMeasure P] [IsProbabilityMeasure Q]
+    {θ η : ℝ≥0∞} (h : ∀ s, MeasurableSet s → P s ≤ θ → Q s ≤ η) {m : ℕ}
+    {A B : Set (𝓢 × (ℕ → 𝓧))} (hA : MeasurableSet[𝓖.prod Filtration.piLT k] A)
+    (hB : MeasurableSet[𝓖.prod Filtration.piLT (k + m)] B) :
+    π.prod (changeLaw P Q k) (B ∩ A) ≤
+      m * η * π.prod (Measure.infinitePi fun _ : ℕ ↦ P) A +
+        θ⁻¹ ^ m * π.prod (Measure.infinitePi fun _ : ℕ ↦ P) (B ∩ A) := by
+  have hB' : MeasurableSet B := (𝓖.prod Filtration.piLT).le _ _ hB
+  have hm (ω : 𝓢 × (ℕ → 𝓧)) :
+      MeasurableSet[Filtration.piLT m] {y | (ω.1, appendSeq (initSeg k ω.2) y) ∈ B} :=
+    ((𝓖.measurable_prod_prodMk_left Filtration.piLT (k + m) ω.1).comp
+      ((measurable_piLT_appendSeq k m).comp (measurable_const.prodMk measurable_id))) hB
+  calc π.prod (changeLaw P Q k) (B ∩ A)
+  _ ≤ ∫⁻ ω in A, (m * η + θ⁻¹ ^ m * Measure.infinitePi (fun _ : ℕ ↦ P)
+        {y | (ω.1, appendSeq (initSeg k ω.2) y) ∈ B})
+          ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ P) := by
+    rw [prod_changeLaw_inter_eq_setLIntegral hA hB']
+    refine lintegral_mono fun ω ↦ ?_
+    simpa using infinitePi_le_sum_add_prod_inv_mul_infinitePi_of_piLT (θ := fun _ ↦ θ)
+      (η := fun _ ↦ η) (fun _ _ ↦ h) (hm ω)
+  _ = _ := by
+    have hBm : Measurable fun ω : 𝓢 × (ℕ → 𝓧) ↦ Measure.infinitePi (fun _ : ℕ ↦ P)
+        {y | (ω.1, appendSeq (initSeg k ω.2) y) ∈ B} :=
+      measurable_measure_prodMk_left (hB'.preimage (f := fun p : (𝓢 × (ℕ → 𝓧)) × (ℕ → 𝓧) ↦
+        (p.1.1, appendSeq (initSeg k p.1.2) p.2)) (by fun_prop))
+    rw [lintegral_add_left measurable_const, setLIntegral_const, lintegral_const_mul _ hBm,
+      ← prod_changeLaw_inter_eq_setLIntegral hA hB', changeLaw_self]
 
 /-! ### The delays of Lorden and of Pollak -/
 
