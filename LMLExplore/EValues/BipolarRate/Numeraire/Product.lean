@@ -8,9 +8,9 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 import LMLExplore.EValues.Numeraire
 import LMLExplore.EValues.Numeraire.LogOptimal
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # Numeraires of the i.i.d. null that are products of copies of one bet
@@ -135,7 +135,7 @@ theorem pi_ripr_eq_withDensity (Q₁ : Measure 𝓧) [IsFiniteMeasure Q₁]
     hN.ripr_eq hS₁ ▸ inferInstance
   rw [hN.ripr_eq hS₁, Measure.pi_withDensity fun _ ↦ hN.measurable.fun_inv.aemeasurable]
   refine withDensity_congr_ae ?_
-  filter_upwards [Measure.ae_pi_of_forall_ae fun _ : Fin n ↦ hN.ae_ne_zero hS₁] with x hx
+  filter_upwards [Measure.ae_pi_of_ae fun _ : Fin n ↦ hN.ae_ne_zero hS₁] with x hx
   exact (ENNReal.prod_inv_distrib fun i _ _ _ _ ↦ .inl (hx i)).symm
 
 /-- **The projection of a product law is the product of the projections exactly when the numeraire

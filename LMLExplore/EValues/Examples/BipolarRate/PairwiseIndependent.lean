@@ -9,6 +9,7 @@ public import LMLExplore.EValues.BipolarRate.Saturation
 public import Mathlib.Probability.ProductMeasure
 public import Mathlib.Probability.UniformOn
 import LMLExplore.Probability.ProductMeasure
+import TauCeti.Probability.Independence.InfinitePi
 
 /-!
 # A null of conditional laws given pairwise independent bits
@@ -86,8 +87,8 @@ theorem bipolarRate_prod_infinitePi_uniformOn_cond_eq_zero (ν : Measure 𝓨)
     rw [indepSet_iff_measure_inter_eq_mul (measurableSet_setOf_snd_eq_true j)
       (measurableSet_setOf_snd_eq_true k) (ν.prod B)]
     simp only [hF, ← preimage_inter, hsnd]
-    exact (indepSet_eval_preimage_infinitePi _ hjk (measurableSet_singleton true)
-      (measurableSet_singleton true)).measure_inter_eq_mul
+    exact ((TauCeti.Probability.iIndepFun_eval_infinitePi _).indepFun
+      hjk).measure_inter_preimage_eq_mul _ _ (measurableSet_singleton _) (measurableSet_singleton _)
   have hS : ∀ P ∈ range fun k : ℕ ↦ (ν.prod B)[|{x | x.2 k = true}], P univ ≤ 1 := by
     rintro _ ⟨k, rfl⟩
     have := cond_isProbabilityMeasure (μ := ν.prod B) (s := {x | x.2 k = true}) (by simp [hQF k])

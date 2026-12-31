@@ -18,6 +18,7 @@ import Mathlib.Probability.Independence.InfinitePi
 import Mathlib.Probability.UniformOn
 import TauCeti.MeasureTheory.Measure.Haar.InfinitePi
 import TauCeti.MeasureTheory.Measure.PiWithDensity
+import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Topology.MetricSpace.PiNat
 
 /-!
@@ -264,7 +265,7 @@ theorem exists_mutuallySingular_forall_pi_eq_zero {X : Type*} [MeasurableSpace X
   have hAF := ae_pi_map_apply_eq_zero (ρ := ν) hF (hac PUnit) (B := univ.pi fun _ ↦ Aᶜ)
     (by simpa [-pi_univ] using hνA)
   have hinj := ae_pi_map_apply_eq_zero (ρ := ν) hF (hac (ULift Bool))
-    (Measure.ae_injective_pi fun _ ↦ ν)
+    (TauCeti.Probability.ae_injective_pi fun _ ↦ ν)
   obtain ⟨ω, hBω, hAω, hinjω, hω⟩ := (hBF.and (hAF.and (hinj.and hsing))).exists
   have hQA : ν.map (F ω) Aᶜ = 0 := by simpa using hAω
   refine ⟨ν.map (F ω), inferInstance, ⟨fun x ↦ ?_⟩, ?_, hQA, hBω⟩

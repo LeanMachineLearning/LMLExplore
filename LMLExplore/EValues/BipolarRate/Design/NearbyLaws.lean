@@ -10,7 +10,6 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.Partition
 import LMLExplore.InformationTheory.KullbackLeibler.Exchangeable.CondLaw
 import LMLExplore.InformationTheory.KullbackLeibler.Projection
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.MeasureTheory.Integral.Pi
@@ -163,7 +162,7 @@ private lemma exists_measure_map_eq_and_klDiv_le (μ : α → Measure 𝓧)
   have hpres (ν : α → Measure 𝓧) (hν : ∀ a, IsProbabilityMeasure (ν a)) {σ} (hσ : σ ∈ H) :
       MeasurePreserving (fun y : Fin N × (Σ a, Fin (r a)) → 𝓧 ↦ y ∘ σ)
         (Measure.pi fun p ↦ ν p.2.1) (Measure.pi fun p ↦ ν p.2.1) := by
-    have h := measurePreserving_pi_comp_equiv (fun p : Fin N × (Σ a, Fin (r a)) ↦ ν p.2.1) σ
+    have h := TauCeti.measurePreserving_pi_comp_equiv (fun p : Fin N × (Σ a, Fin (r a)) ↦ ν p.2.1) σ
     have hc (p : Fin N × (Σ a, Fin (r a))) : (σ p).2.1 = p.2.1 := congrFun (hH.1 hσ) p
     simp only [hc] at h
     exact h

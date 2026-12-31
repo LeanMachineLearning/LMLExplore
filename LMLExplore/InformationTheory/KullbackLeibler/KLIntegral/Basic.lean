@@ -19,6 +19,7 @@ import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.MeasureTheory.Measure.Typeclasses.SFinite
 import Statlib.Divergence.KullbackLeibler.CondKL
 import TauCeti.InformationTheory.KullbackLeibler.Variational
+import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 import TauCeti.MeasureTheory.Measure.WithDensity
 
@@ -541,7 +542,7 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
   by_cases h0 : ∃ i, ν i = 0
   · -- a factor `ν i` is zero, and both sides are `⊤`
     obtain ⟨i, hi⟩ := h0
-    rw [Measure.pi_eq_zero hi, klIntegral_zero_right,
+    rw [Measure.pi_eq_zero_of_eq_zero hi, klIntegral_zero_right,
       ← Finset.add_sum_erase _ _ (Finset.mem_univ i), hi, klIntegral_zero_right,
       EReal.top_add_of_ne_bot]
     exact EReal.sum_ne_bot.2 fun j _ ↦ klIntegral_ne_bot _ _
