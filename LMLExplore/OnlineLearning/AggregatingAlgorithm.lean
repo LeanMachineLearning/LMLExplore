@@ -66,6 +66,7 @@ with the uniform prior, the Gibbs measures are the exponential weights
 public section
 
 open MeasureTheory Real Set Finset InformationTheory
+open TauCeti (softmax)
 
 namespace LMLExplore.OnlineLearning
 

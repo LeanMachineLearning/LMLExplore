@@ -90,6 +90,7 @@ implicit-exploration estimates [LS, Lemma 12.4] bounds the estimated regret agai
 public section
 
 open MeasureTheory ProbabilityTheory Learning Finset Real LMLExplore.OnlineLearning
+open TauCeti (softmax softmax_pos sum_softmax)
 
 namespace LMLExplore.Bandits
 
@@ -174,7 +175,7 @@ lemma exp4IXExpertWeights_zero (h : Hist 𝓞 α ℝ 0) :
     exp4IXExpertWeights adv η γ 0 h = fun _ ↦ (Fintype.card β : ℝ)⁻¹ := by
   simp [exp4IXExpertWeights_def]
 
-lemma exp4IXExpertWeights_pos [Nonempty β] (n : ℕ) (h : Hist 𝓞 α ℝ n) (m : β) :
+lemma exp4IXExpertWeights_pos (n : ℕ) (h : Hist 𝓞 α ℝ n) (m : β) :
     0 < exp4IXExpertWeights adv η γ n h m :=
   softmax_pos _ m
 
@@ -186,7 +187,7 @@ lemma exp4IXWeights_nonneg (n : ℕ) (h : Hist 𝓞 α ℝ n) (o : 𝓞) (a : α
     0 ≤ exp4IXWeights adv η γ n h o a := by
   rw [exp4IXWeights_apply]
   exact Finset.sum_nonneg fun m _ ↦
-    mul_nonneg (softmax_nonneg _ m) ((mem_simplex_iff.1 (adv o m).property).1 a)
+    mul_nonneg (softmax_pos _ m).le ((mem_simplex_iff.1 (adv o m).property).1 a)
 
 lemma exp4IXWeights_mem_simplex [Nonempty β] (n : ℕ) (h : Hist 𝓞 α ℝ n) (o : 𝓞) :
     exp4IXWeights adv η γ n h o ∈ simplex α :=
@@ -202,12 +203,12 @@ lemma exp4IXExpertWeights_mul_le_exp4IXWeights (n : ℕ) (h : Hist 𝓞 α ℝ n
   rw [exp4IXWeights_apply]
   exact Finset.single_le_sum
     (f := fun m' ↦ exp4IXExpertWeights adv η γ n h m' * (adv o m' : α → ℝ) a)
-    (fun m' _ ↦ mul_nonneg (softmax_nonneg _ m') ((mem_simplex_iff.1 (adv o m').property).1 a))
+    (fun m' _ ↦ mul_nonneg (softmax_pos _ m').le ((mem_simplex_iff.1 (adv o m').property).1 a))
     (mem_univ m)
 
 /-- The advice of every expert vanishes on the arms of weight zero in Exp4-IX, as every expert has
 positive weight. -/
-lemma adv_apply_eq_zero_of_exp4IXWeights_eq_zero [Nonempty β] {n : ℕ} {h : Hist 𝓞 α ℝ n} {o : 𝓞}
+lemma adv_apply_eq_zero_of_exp4IXWeights_eq_zero {n : ℕ} {h : Hist 𝓞 α ℝ n} {o : 𝓞}
     {a : α} (ha : exp4IXWeights adv η γ n h o a = 0) (m : β) : (adv o m : α → ℝ) a = 0 := by
   have hle := exp4IXExpertWeights_mul_le_exp4IXWeights (adv := adv) (η := η) (γ := γ) n h o m a
   rw [ha] at hle
@@ -377,7 +378,7 @@ lemma sum_exp4IXExpertWeights_mul_dotProduct_sq_le (n : ℕ) (h : Hist 𝓞 α �
   calc ∑ m, exp4IXExpertWeights adv η γ n h m * ((adv o m : α → ℝ) ⬝ᵥ v) ^ 2
   _ ≤ ∑ m, exp4IXExpertWeights adv η γ n h m * (adv o m : α → ℝ) ⬝ᵥ (v ^ 2) :=
       Finset.sum_le_sum fun m _ ↦ mul_le_mul_of_nonneg_left
-        (sq_dotProduct_le_dotProduct_sq_of_mem_simplex (adv o m).property v) (softmax_nonneg _ m)
+        (sq_dotProduct_le_dotProduct_sq_of_mem_simplex (adv o m).property v) (softmax_pos _ m).le
   _ = ∑ a, exp4IXWeights adv η γ n h o a * v a ^ 2 := by
       simp only [sum_exp4IXExpertWeights_mul_dotProduct, Pi.pow_apply]
 

@@ -79,6 +79,7 @@ objective is obtained here from the Gibbs variational principle
 public section
 
 open Finset Real
+open TauCeti (softmax softmax_pos softmax_add_const)
 
 namespace LMLExplore.OnlineLearning
 

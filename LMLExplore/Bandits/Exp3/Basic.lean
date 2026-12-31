@@ -79,7 +79,7 @@ lemma exp4IXWeights_single (n : ℕ) (h : Hist 𝓞 α ℝ n) (o : 𝓞) :
   exact (pi_eq_sum_univ' _).symm
 
 /-- With the experts `α` that each recommend one arm, every arm has positive weight in Exp4-IX. -/
-lemma exp4IXWeights_single_pos [Nonempty α] (n : ℕ) (h : Hist 𝓞 α ℝ n) (o : 𝓞) (a : α) :
+lemma exp4IXWeights_single_pos (n : ℕ) (h : Hist 𝓞 α ℝ n) (o : 𝓞) (a : α) :
     0 < exp4IXWeights singleAdvice η γ n h o a := by
   rw [exp4IXWeights_single]
   exact exp4IXExpertWeights_pos n h a
@@ -120,7 +120,7 @@ end Algorithm
 
 namespace Exp3
 
-variable [Nonempty α] {Ω : Type*} {n : ℕ}
+variable {Ω : Type*} {n : ℕ}
 
 /-- **Pathwise bound on the estimated regret of Exp3.** Along every sequence of observations `O`,
 actions `A` and feedbacks `Y ≤ 1` of the rounds `t < n`, with `P t` the weights of Exp3 at round

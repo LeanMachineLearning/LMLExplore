@@ -49,6 +49,7 @@ for `ε` the bound on the gap.
 public section
 
 open Finset Matrix Real
+open TauCeti (softmax)
 
 namespace LMLExplore.OnlineLearning
 

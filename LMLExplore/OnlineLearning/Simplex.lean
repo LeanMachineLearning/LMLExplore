@@ -84,6 +84,7 @@ switches.
 public section
 
 open Finset Real WithLp
+open TauCeti (softmax softmax_apply softmax_pos)
 
 namespace LMLExplore.OnlineLearning
 
