@@ -7,7 +7,6 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.KLInf.Basic
-import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.AttainsRate
 import LMLExplore.EValues.EProcess.Closure
 
@@ -60,17 +59,15 @@ theorem bipolarRate_union (Q : Measure 𝓧) [IsProbabilityMeasure Q] {S T : Set
     bipolarRate Q (S ∪ T) = min (bipolarRate Q S) (bipolarRate Q T) := by
   refine le_antisymm (le_min (bipolarRate_anti Set.subset_union_left)
     (bipolarRate_anti Set.subset_union_right)) ?_
-  obtain ⟨E, hE, hEQ⟩ := exists_isEProcess_attainsBipolarRate_of_countable hS
-    (Set.countable_singleton Q)
-  obtain ⟨F, hF, hFQ⟩ := exists_isEProcess_attainsBipolarRate_of_countable hT
-    (Set.countable_singleton Q)
+  obtain ⟨E, hE, hEQ⟩ := (isGreatest_tendsto_log_div_bipolarRate Q hS).1
+  obtain ⟨F, hF, hFQ⟩ := (isGreatest_tendsto_log_div_bipolarRate Q hT).1
   have hEF : IsEProcess (E ⊓ F) Filtration.piLT (iidNull (S ∪ T)) := by
     rw [iidNull_union]
     exact hE.inf hF
   have hST : ∀ P ∈ S ∪ T, IsProbabilityMeasure P := fun P hP ↦ hP.elim (hS P) (hT P)
-  have h := hEF.ae_limsup_log_div_le_bipolarRate Q hST
-  obtain ⟨ω, h1, h2, h3⟩ := (h.and ((hEQ.ae_tendsto Q rfl).and (hFQ.ae_tendsto Q rfl))).exists
-  refine le_of_eq_of_le (Tendsto.limsup_eq ((h2.min h3).congr fun n ↦ ?_)).symm h1
+  refine (isGreatest_tendsto_log_div_bipolarRate Q hST).2 ⟨E ⊓ F, hEF, ?_⟩
+  filter_upwards [hEQ, hFQ] with ω h1 h2
+  refine (h1.min h2).congr fun n ↦ ?_
   have hmono : Monotone fun x : ℝ≥0∞ ↦ ENNReal.log x / (n : EReal) :=
     (EReal.monotone_div_right_of_nonneg (by positivity)).comp ENNReal.log_monotone
   exact (hmono.map_min).symm

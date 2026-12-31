@@ -125,7 +125,8 @@ Corollary 3.26]; such an e-process can then be chosen with `(1/n) 𝔼[log (E n)
   (`ProbabilityTheory.ae_tendsto_log_timeMixture_numeraire_sum_dirac_div_bipolarRate`).
 * `ProbabilityTheory.isGreatest_tendsto_log_div_bipolarRate`: the bipolar rate at a probability
   measure `Q` is the largest almost sure limit of `(1/n) log (E n)`, under the i.i.d. law of `Q`,
-  over the e-processes `E` for the i.i.d. null.
+  over the e-processes `E` for the i.i.d. null, an almost sure, attained form of the optimality of
+  the bipolar rate in [RR26, Lemma 3.3 and Theorem 3.5].
 * `ProbabilityTheory.exists_isEProcess_ae_tendsto_log_div_klInf_tfae`: one e-process for the
   i.i.d. null has `(1/n) log (E n) → klInf Q S₁` almost surely at every alternative of `𝒬`, or
   almost surely and in expectation, exactly when `bipolarRate Q S₁ = klInf Q S₁` on `𝒬` and some
@@ -209,6 +210,7 @@ commit `6db2ef6`, and `ProbabilityTheory.attainsBipolarRate_tsum_mul` generalize
   procedure*, Proposition 1.
 * [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
   detectability in i.i.d. models*, arXiv:2609.05752v2.
+* [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 -/
 
 public section
@@ -803,7 +805,10 @@ theorem exists_isEProcess_attainsBipolarRate_of_countable
 /-- **The bipolar rate is the largest almost sure growth rate of an e-process.** Among the almost
 sure limits `c` of `(1/n) log (E n)` under the i.i.d. law of a probability measure `Q`, for
 e-processes `E` for the i.i.d. null of a set `S₁` of probability measures, in the filtration
-`Filtration.piLT` of the observations, the largest is `bipolarRate Q S₁`. -/
+`Filtration.piLT` of the observations, the largest is `bipolarRate Q S₁`. This is an almost sure,
+attained form of the optimality of the bipolar rate in [RR26, Lemma 3.3 and Theorem 3.5], which
+bound the growth of the e-processes in expectation and attain every rate below the bipolar
+rate. -/
 theorem isGreatest_tendsto_log_div_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
     IsGreatest {c : EReal | ∃ E : ℕ → (ℕ → 𝓧) → ℝ≥0∞,
