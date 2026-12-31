@@ -40,10 +40,10 @@ relative entropies. So `Ψ_x(μ)` is at most the growth. The rate is at least th
 designs proportional to every probability vector
 (`ProbabilityTheory.designGrowth_toNNReal_le_designRate`).
 
-The table of a design `r` lives on a finite alphabet, where the bipolar rate is the smallest
-relative entropy to the null (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`), so by the
-tensorization of the relative entropy (`ProbabilityTheory.klDiv_designLaw`) its bipolar rate is
-`⨅ ν ∈ Λ, ∑ a, r a * klDiv (μ a) (ν a)`.
+The table of a design `r` lives on a finite alphabet, where the bipolar rate is the infimum of the
+relative entropies to the members of the null (`ProbabilityTheory.bipolarRate_eq_klInf_of_finite`),
+so by the tensorization of the relative entropy (`ProbabilityTheory.klDiv_designLaw`) its bipolar
+rate is `⨅ ν ∈ Λ, ∑ a, r a * klDiv (μ a) (ν a)`.
 
 ## Main statements
 

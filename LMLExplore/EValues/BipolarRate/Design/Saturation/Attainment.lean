@@ -353,11 +353,11 @@ theorem designRate_eq_iSup_iInf_designSaturation [Nonempty α] (μ : α → Meas
   simpa only [designGrowth_eq_iInf_designSaturation μ hΛ hne,
     Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw).1 _)] using h
 
-/-- **The rate of the designs is the largest growth over the probability vectors.** For an instance
-`μ` of probability measures and a set `Λ` of instances of probability measures, the rate of the
-designs is the supremum of the growths of the designs proportional to the probability vectors `w`.
-There is at least one source: with none, the supremum over the empty simplex is `⊥`, while the rate
-of the designs is `0`. -/
+/-- **The rate of the designs is the supremum of the growths over the probability vectors.** For an
+instance `μ` of probability measures and a set `Λ` of instances of probability measures, the rate of
+the designs is the supremum of the growths of the designs proportional to the probability vectors
+`w`. There is at least one source: with none, the supremum over the empty simplex is `⊥`, while the
+rate of the designs is `0`. -/
 theorem designRate_eq_iSup_designGrowth [Nonempty α] (μ : α → Measure 𝓧)
     [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
     designRate μ Λ = ⨆ w ∈ LMLExplore.simplex α, designGrowth μ Λ (fun a ↦ (w a).toNNReal) := by
