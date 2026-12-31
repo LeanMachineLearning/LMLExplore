@@ -161,6 +161,14 @@ theorem isFiniteKernel_of_mem_pointwiseClosure [Countable β] [MeasurableSinglet
     IsFiniteKernel κ :=
   ⟨c, hc.lt_top, fun a ↦ measure_univ_le_of_mem_pointwiseClosure (fun η hη ↦ hK η hη a) hκ⟩
 
+/-- On a countable target with measurable singletons, the members of the pointwise closure of a set
+of Markov kernels are finite kernels. -/
+theorem isFiniteKernel_of_mem_pointwiseClosure_of_isMarkovKernel [Countable β]
+    [MeasurableSingletonClass β] (hK : ∀ η ∈ K, IsMarkovKernel η) (hκ : κ ∈ pointwiseClosure K) :
+    IsFiniteKernel κ :=
+  isFiniteKernel_of_mem_pointwiseClosure
+    (fun η hη _ ↦ have := hK η hη; prob_le_one) ENNReal.one_ne_top hκ
+
 section Compact
 
 variable [Countable α] [MeasurableSingletonClass α] [MeasurableSingletonClass β]

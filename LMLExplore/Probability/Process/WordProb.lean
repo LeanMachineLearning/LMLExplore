@@ -132,6 +132,12 @@ lemma wordProb_eq_map [MeasurableSingletonClass A] (P : Measure (ℕ → A)) (n 
 lemma wordProb_zero (P : Measure (ℕ → A)) (ω : ℕ → A) : wordProb P 0 ω = P univ := by
   simp [wordProb_def]
 
+/-- The probability of the first letter of `ω` is its mass under the law of the first letter. -/
+lemma wordProb_one [MeasurableSingletonClass A] (P : Measure (ℕ → A)) (ω : ℕ → A) :
+    wordProb P 1 ω = P.map (fun η ↦ η 0) {ω 0} := by
+  rw [Measure.map_apply (measurable_pi_apply 0) (measurableSet_singleton _), wordProb_def]
+  simp [preimage]
+
 /-- A longer word has a smaller probability. -/
 lemma antitone_wordProb (P : Measure (ℕ → A)) (ω : ℕ → A) : Antitone fun n ↦ wordProb P n ω :=
   fun _ _ hmn ↦ measure_mono fun _ hη i hi ↦ hη i (hi.trans_le hmn)
