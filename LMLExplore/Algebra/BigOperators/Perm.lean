@@ -7,7 +7,6 @@ module
 
 public import Mathlib.Algebra.BigOperators.Field
 public import Mathlib.GroupTheory.Perm.Basic
-public import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 public import Mathlib.Data.Fintype.Perm
 import TauCeti.Algebra.BigOperators.Perm
 
