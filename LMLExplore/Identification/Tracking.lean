@@ -5,9 +5,9 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.Analysis.Real.Sqrt
-public import LMLExplore.SequentialLearning.FiniteActions
 public import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.Algebra.Order.BigOperators.Group.Finset
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
@@ -150,10 +150,11 @@ private lemma sum_max_sum_sub_pullCount_le (p : ℕ → α → ℝ) (hp0 : ∀ k
               if b = a then 1 else 0) := by
             refine sum_le_sum fun a _ ↦ ?_
             have hle := le_max_left (∑ s ∈ range k, p s a - pullCount A a k ω) 0
-            rw [cast_pullCount_add_one, sum_range_succ]
+            rw [pullCount_add_one, sum_range_succ]
+            push_cast
             split_ifs with hba
             · subst hba
-              rw [cast_pullCount_action_add_one, sum_range_succ] at hb
+              rw [pullCount_action_eq_pullCount_add_one, Nat.cast_add_one, sum_range_succ] at hb
               exact max_le (by linarith) (by linarith)
             · have hle' := le_max_right (∑ s ∈ range k, p s a - pullCount A a k ω) 0
               exact max_le (by linarith) (by linarith [hp0 k a])
@@ -162,10 +163,10 @@ private lemma sum_max_sum_sub_pullCount_le (p : ℕ → α → ℝ) (hp0 : ∀ k
         _ ≤ Fintype.card α - 1 := ih
     · -- The played arm `b` is no longer in deficit, and every other deficit is at most the
       -- deficit of `b` before it was played, which is less than `1`.
-      rw [not_le, cast_pullCount_action_add_one] at hb
+      rw [not_le, pullCount_action_eq_pullCount_add_one, Nat.cast_add_one] at hb
       rw [← add_sum_erase _ _ (mem_univ b)]
       have hb0 : max (∑ s ∈ range (k + 1), p s b - pullCount A b (k + 1) ω) 0 = 0 := by
-        rw [cast_pullCount_action_add_one]
+        rw [pullCount_action_eq_pullCount_add_one, Nat.cast_add_one]
         exact max_eq_right (by linarith)
       rw [hb0, zero_add, ← card_univ_erase_real b, card_eq_sum_ones, Nat.cast_sum, Nat.cast_one]
       refine sum_le_sum fun a ha ↦ max_le ?_ zero_le_one
@@ -390,7 +391,7 @@ private lemma pullCount_sub_mul_le_max {l : α → ℝ} {ε : ℝ} {n₀ : ℕ} 
     have : (pullCount A b n₀ ω : ℝ) ≤ n₀ := by exact_mod_cast pullCount_le b n₀ ω
     linarith
   | succ n hn ih =>
-    rw [cast_pullCount_add_one]
+    rw [pullCount_add_one]
     push_cast
     split_ifs with hb
     · have := hA n hn
@@ -611,7 +612,7 @@ theorem pullCount_le_sum_add_one_of_cumulativeTracking (p : ℕ → α → ℝ) 
   | succ k ih =>
     by_cases ha : A k ω = a
     · subst ha
-      rw [cast_pullCount_action_add_one]
+      rw [pullCount_action_eq_pullCount_add_one, Nat.cast_add_one]
       linarith [pullCount_action_le_sum_of_cumulativeTracking p hp0 hp1 (hA k)]
     · rw [pullCount_eq_pullCount_of_action_ne ha, sum_range_succ]
       linarith [ih a, hp0 k a]

@@ -9,7 +9,6 @@ public import LeanMachineLearning.SequentialLearning.FeedbackMartingale
 public import Mathlib.Probability.Moments.SubGaussian
 import LeanMachineLearning.ForMathlib.Probability.Moments.SubGaussian
 import LMLExplore.SequentialLearning.Bandit.Feedback
-import LMLExplore.SequentialLearning.FiniteActions
 
 /-!
 # The noise of a run, as a vector indexed by the arms
@@ -92,7 +91,7 @@ lemma meanSum_bandit (O : ℕ → Ω → Unit) (a : 𝓐) (n : ℕ) (ω : Ω) :
   induction n with
   | zero => simp
   | succ n ih =>
-    rw [meanSum_add_one, Pi.add_apply, ih, LMLExplore.cast_pullCount_add_one, add_smul]
+    rw [meanSum_add_one, Pi.add_apply, ih, pullCount_add_one, Nat.cast_add, add_smul]
     by_cases h : A n ω = a <;> simp [h]
 
 /-- Against the stochastic bandit `ν`, the noise of the arm `a` in the first `n` rounds is the
