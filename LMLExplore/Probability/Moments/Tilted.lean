@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Moments.Tilted
+import LMLExplore.MeasureTheory.Measure.Real
 import TauCeti.Analysis.Calculus.DerivativeTest
 
 /-!
@@ -204,16 +205,13 @@ lemma exp_mul_le_measureReal_abs_sub_deriv_cgf_le [NeZero μ]
   have := isProbabilityMeasure_tilted h_int
   -- Chebyshev's inequality under the tilted measure, where `X` has mean `m` and variance `Λ''(t)`.
   have h_tilt : 1 - iteratedDeriv 2 (cgf X μ) t / c ^ 2 ≤ (μ.tilted (t * X ·)).real A := by
-    have h_compl : (μ.tilted (t * X ·)).real Aᶜ ≤ iteratedDeriv 2 (cgf X μ) t / c ^ 2 := by
-      rw [← variance_tilted_mul ht]
-      refine ENNReal.toReal_le_of_le_ofReal (div_nonneg (variance_nonneg _ _) (sq_nonneg c)) ?_
-      refine (measure_mono fun ω hω ↦ ?_).trans
-        (meas_ge_le_variance_div_sq (memLp_tilted_mul ht 2) hc)
-      simp only [A, mem_compl_iff, mem_ofPred_eq, not_le] at hω
-      simp only [mem_ofPred_eq, integral_tilted_mul_self ht]
-      exact hω.le
-    rw [measureReal_compl₀ (hA.mono_ac (tilted_absolutelyContinuous _ _)), probReal_univ] at h_compl
-    linarith
+    rw [← variance_tilted_mul ht]
+    refine LMLExplore.one_sub_le_measureReal_of_measure_compl_le
+      (div_nonneg (variance_nonneg _ _) (sq_nonneg c)) ((measure_mono fun ω hω ↦ ?_).trans
+        (meas_ge_le_variance_div_sq (memLp_tilted_mul ht 2) hc))
+    simp only [A, mem_compl_iff, mem_ofPred_eq, not_le] at hω
+    simp only [mem_ofPred_eq, integral_tilted_mul_self ht]
+    exact hω.le
   -- On `A`, `t X` is within `|t| c` of `t m`, which bounds the density of the tilted measure.
   have h_bounds := tilted_mul_apply_mem_Icc h_int hA (a := t * m - |t| * c) (b := t * m + |t| * c)
     fun ω hω ↦ by

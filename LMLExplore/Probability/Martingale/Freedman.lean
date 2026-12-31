@@ -13,7 +13,9 @@ public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.MeasureTheory.Function.L2Space
 public import Mathlib.Probability.Moments.Basic
+import Mathlib.Probability.CondVar
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.MeasureTheory.Function.ConditionalExpectation.PullOut
 
 /-!
 # Freedman's inequality
@@ -74,6 +76,14 @@ logarithmic factor `K`.
   `P(∃ n, a ≤ S n ∧ W n ≤ σ²) ≤ exp (-(σ² / b ^ 2) h (b a / σ²))` for `a, σ² ≥ 0`.
 * `LMLExplore.measure_exists_le_sum_and_sum_condExp_sq_le_le`: **Freedman's inequality**
   `P(∃ n, a ≤ S n ∧ W n ≤ σ²) ≤ exp (-a ^ 2 / (2 (σ² + a b / 3)))` for `a, σ² ≥ 0`.
+* `LMLExplore.measure_exists_sqrt_add_le_sum_and_sum_condExp_sq_le_le`: the high-probability form
+  `P(∃ n, √(2 v L) + b L / 3 ≤ S n ∧ W n ≤ v) ≤ exp (-L)`.
+* `LMLExplore.measure_exists_add_sqrt_add_le_sum_and_sum_condExp_le_le`: for increments
+  `Z n ∈ [0, b]`, `P(∃ n, v + √(2 b v L) + b L / 3 ≤ ∑ k < n, Z k ∧ ∑ k < n, E[Z k | ℱ k] ≤ v)` is
+  at most `exp (-L)`.
+* `LMLExplore.measure_exists_sqrt_add_le_sum_mul_and_sum_sq_le_le`: the high-probability form for
+  the increments `N n * c n`, with predictable weights `c n` and conditional second moments of `N n`
+  at most `σ²`.
 * `LMLExplore.measure_exists_mul_sum_condExp_sq_add_log_div_le_sum_le`: the fixed-`η` form
   `P(∃ n, η W n + log (1 / δ) / η ≤ S n) ≤ δ` for `η X n ≤ 1`.
 * `LMLExplore.measure_exists_three_mul_sqrt_add_lt_sum_le`: the peeled form
@@ -330,6 +340,130 @@ theorem measure_exists_le_sum_and_sum_condExp_sq_le_le [IsProbabilityMeasure μ]
     · obtain ⟨n, hS, hW⟩ := hω
       exact ⟨n, hS, hW.trans (Set.mem_Ioi.1 hs).le⟩
   · exact hpos σ2 hσ2
+
+/-- **Freedman's inequality, high-probability form** [Fre75], the martingale analogue of
+[BLM13, Theorem 2.10]. Let `X n` be `ℱ (n + 1)`-measurable, with `X n ^ 2` integrable,
+`E[X n | ℱ n] ≤ 0` and `X n ≤ b` almost surely, with `b > 0`. For all real `v` and `L`, the
+probability that, for some `n`, `√(2 v L) + b L / 3 ≤ ∑ k < n, X k` while
+`∑ k < n, E[X k ^ 2 | ℱ k] ≤ v`, is at most `exp (-L)`. -/
+theorem measure_exists_sqrt_add_le_sum_and_sum_condExp_sq_le_le [IsProbabilityMeasure μ] {v L : ℝ}
+    (hb : 0 < b) (hX : ∀ n, Measurable[ℱ (n + 1)] (X n))
+    (hX2 : ∀ n, Integrable (fun ω ↦ X n ω ^ 2) μ) (h_mean : ∀ n, μ[X n | ℱ n] ≤ᵐ[μ] 0)
+    (h_bdd : ∀ n, ∀ᵐ ω ∂μ, X n ω ≤ b) :
+    μ {ω | ∃ n, √(2 * v * L) + b * L / 3 ≤ ∑ k ∈ range n, X k ω ∧
+      ∑ k ∈ range n, μ[fun ω ↦ X k ω ^ 2 | ℱ k] ω ≤ v} ≤ ENNReal.ofReal (exp (-L)) := by
+  rcases le_or_gt L 0 with hL | hL
+  · exact prob_le_one.trans (ENNReal.one_le_ofReal.2 (one_le_exp (neg_nonneg.2 hL)))
+  -- a parameter `l` with `L ≤ l (√(2 v L) + b L / 3) - ψ_b(l) v`
+  obtain ⟨l, hl, hlL⟩ : ∃ l, 0 < l ∧
+      L ≤ l * (√(2 * v * L) + b * L / 3) - v * ((exp (l * b) - 1 - l * b) / b ^ 2) := by
+    rcases lt_or_ge 0 v with hv | hv
+    · exact exists_pos_le_mul_sqrt_add_sub_mul_exp_sub_one_sub hb hv hL
+    · refine ⟨3 / b, by positivity, ?_⟩
+      have h₁ : 3 / b * (b * L / 3) = L := by field_simp
+      have h₂ := mul_nonneg (div_pos three_pos hb).le (sqrt_nonneg (2 * v * L))
+      nlinarith [mul_nonneg (neg_nonneg.2 hv) (exp_sub_one_sub_id_div_sq_nonneg (3 / b * b) b)]
+  refine (measure_mono fun ω hω ↦ ?_).trans
+    (measure_exists_le_mul_sum_sub_mul_sum_condExp_sq_le hb hl.le le_rfl hX hX2 h_mean h_bdd L)
+  obtain ⟨n, hS, hW⟩ := hω
+  refine ⟨n, hlL.trans (sub_le_sub ?_ ?_)⟩
+  · exact mul_le_mul_of_nonneg_left hS hl.le
+  · rw [mul_comm v]
+    exact mul_le_mul_of_nonneg_left hW (exp_sub_one_sub_id_div_sq_nonneg _ _)
+
+/-- **Freedman's inequality for nonnegative increments.** Let `Z n` be `ℱ (n + 1)`-measurable with
+`0 ≤ Z n ≤ b` almost surely, `b > 0`. For all real `v` and `L`, the probability that, for some
+`n`, `v + √(2 b v L) + b L / 3 ≤ ∑ k < n, Z k` while `∑ k < n, E[Z k | ℱ k] ≤ v`, is at most
+`exp (-L)`. -/
+theorem measure_exists_add_sqrt_add_le_sum_and_sum_condExp_le_le [IsProbabilityMeasure μ]
+    {Z : ℕ → Ω → ℝ} {v L : ℝ} (hb : 0 < b) (hZ : ∀ n, Measurable[ℱ (n + 1)] (Z n))
+    (hZ0 : ∀ n, 0 ≤ᵐ[μ] Z n) (hZb : ∀ n, ∀ᵐ ω ∂μ, Z n ω ≤ b) :
+    μ {ω | ∃ n, v + √(2 * (b * v) * L) + b * L / 3 ≤ ∑ k ∈ range n, Z k ω ∧
+      ∑ k ∈ range n, μ[Z k | ℱ k] ω ≤ v} ≤ ENNReal.ofReal (exp (-L)) := by
+  have hZL (n : ℕ) : MemLp (Z n) 2 μ :=
+    memLp_of_bounded ((hZ0 n).and (hZb n)) ((hZ n).mono (ℱ.le _) le_rfl).aestronglyMeasurable 2
+  have hcond0 (n : ℕ) : 0 ≤ᵐ[μ] μ[Z n | ℱ n] := condExp_nonneg (hZ0 n)
+  -- the centered increments, whose conditional second moments are at most `b E[Z n | ℱ n]`
+  set X : ℕ → Ω → ℝ := fun n ↦ Z n - μ[Z n | ℱ n]
+  have hXL (n : ℕ) : MemLp (X n) 2 μ := (hZL n).sub ((hZL n).condExp one_le_two)
+  have hXmean (n : ℕ) : μ[X n | ℱ n] =ᵐ[μ] 0 := by
+    filter_upwards [condExp_sub ((hZL n).integrable one_le_two)
+      (integrable_condExp (μ := μ) (m := ℱ n) (f := Z n)) (ℱ n)] with ω hω
+    rw [hω, Pi.sub_apply, condExp_of_stronglyMeasurable (ℱ.le n) stronglyMeasurable_condExp
+      integrable_condExp, sub_self, Pi.zero_apply]
+  have hXvar (n : ℕ) : μ[fun ω ↦ X n ω ^ 2 | ℱ n] ≤ᵐ[μ] fun ω ↦ b * μ[Z n | ℱ n] ω := by
+    have hsq : μ[Z n ^ 2 | ℱ n] ≤ᵐ[μ] μ[b • Z n | ℱ n] := by
+      refine condExp_mono (hZL n).integrable_sq (((hZL n).integrable one_le_two).smul b) ?_
+      filter_upwards [hZ0 n, hZb n] with ω h₀ h₁
+      simpa [sq] using mul_le_mul_of_nonneg_right h₁ h₀
+    -- the left-hand side is the conditional variance of `Z n`
+    have hcondVar : μ[fun ω ↦ X n ω ^ 2 | ℱ n] = Var[Z n; μ | ℱ n] := by
+      simp only [condVar, X, Pi.pow_def]
+    rw [hcondVar]
+    filter_upwards [condVar_ae_le_condExp_sq (ℱ.le n) (hZL n), hsq, condExp_smul b (Z n) (ℱ n)]
+      with ω h₁ h₂ h₃
+    rw [Pi.smul_apply, smul_eq_mul] at h₃
+    exact h₁.trans (h₂.trans_eq h₃)
+  refine (measure_mono_ae ?_).trans (measure_exists_sqrt_add_le_sum_and_sum_condExp_sq_le_le
+    (v := b * v) (L := L) hb (fun n ↦ (hZ n).sub
+      (stronglyMeasurable_condExp.measurable.mono (ℱ.mono n.le_succ) le_rfl))
+    (fun n ↦ (hXL n).integrable_sq) (fun n ↦ (hXmean n).le) fun n ↦ ?_)
+  · filter_upwards [ae_all_iff.2 hXvar] with ω hω ⟨n, hS, hW⟩
+    refine ⟨n, ?_, ?_⟩
+    · simp only [Pi.sub_apply, sum_sub_distrib]
+      linarith
+    · refine (sum_le_sum fun k _ ↦ hω k).trans ?_
+      rw [← mul_sum]
+      exact mul_le_mul_of_nonneg_left hW hb.le
+  · filter_upwards [hcond0 n, hZb n] with ω h₀ h₁
+    simp only [Pi.sub_apply, Pi.zero_apply] at h₀ ⊢
+    linarith
+
+/-- **Freedman's inequality for predictable weights.** Let `N n` be `ℱ (n + 1)`-measurable, with
+`E[N n | ℱ n] = 0`, `E[N n ^ 2 | ℱ n] ≤ σ²` and `|N n| ≤ R` almost surely, and let the weights
+`c n` be `ℱ n`-measurable with `|c n| ≤ B`, where `R B > 0`. For all real `v` and `L`, the
+probability that, for some `n`, `√(2 σ² v L) + R B L / 3 ≤ ∑ k < n, N k * c k` while
+`∑ k < n, c k ^ 2 ≤ v`, is at most `exp (-L)`. -/
+theorem measure_exists_sqrt_add_le_sum_mul_and_sum_sq_le_le [IsProbabilityMeasure μ]
+    {N c : ℕ → Ω → ℝ} {σ R B v L : ℝ} (hRB : 0 < R * B) (hN : ∀ n, Measurable[ℱ (n + 1)] (N n))
+    (h_mean : ∀ n, μ[N n | ℱ n] =ᵐ[μ] 0)
+    (h_var : ∀ n, μ[fun ω ↦ N n ω ^ 2 | ℱ n] ≤ᵐ[μ] fun _ ↦ σ ^ 2)
+    (h_bdd : ∀ n, ∀ᵐ ω ∂μ, |N n ω| ≤ R) (hc : ∀ n, Measurable[ℱ n] (c n))
+    (hcB : ∀ n, ∀ᵐ ω ∂μ, |c n ω| ≤ B) :
+    μ {ω | ∃ n, √(2 * (σ ^ 2 * v) * L) + R * B * L / 3 ≤ ∑ k ∈ range n, N k ω * c k ω ∧
+      ∑ k ∈ range n, c k ω ^ 2 ≤ v} ≤ ENNReal.ofReal (exp (-L)) := by
+  have hNL (n : ℕ) : MemLp (N n) 2 μ :=
+    memLp_of_bounded ((h_bdd n).mono fun ω hω ↦ abs_le.1 hω)
+      ((hN n).mono (ℱ.le _) le_rfl).aestronglyMeasurable 2
+  have hm (n : ℕ) : Measurable[ℱ (n + 1)] (N n * c n) :=
+    (hN n).mul ((hc n).mono (ℱ.mono n.le_succ) le_rfl)
+  have hb (n : ℕ) : ∀ᵐ ω ∂μ, |(N n * c n) ω| ≤ R * B := by
+    filter_upwards [h_bdd n, hcB n] with ω h₁ h₂
+    rw [Pi.mul_apply, abs_mul]
+    exact mul_le_mul h₁ h₂ (abs_nonneg _) ((abs_nonneg _).trans h₁)
+  have hL2 (n : ℕ) : MemLp (N n * c n) 2 μ :=
+    memLp_of_bounded ((hb n).mono fun ω hω ↦ abs_le.1 hω)
+      ((hm n).mono (ℱ.le _) le_rfl).aestronglyMeasurable 2
+  have hmean (n : ℕ) : μ[N n * c n | ℱ n] =ᵐ[μ] 0 := by
+    filter_upwards [condExp_mul_of_stronglyMeasurable_right (hc n).stronglyMeasurable
+      ((hL2 n).integrable one_le_two) ((hNL n).integrable one_le_two), h_mean n] with ω h₁ h₂
+    simp [h₁, h₂]
+  have hvar (n : ℕ) : μ[fun ω ↦ (N n * c n) ω ^ 2 | ℱ n] ≤ᵐ[μ] fun ω ↦ σ ^ 2 * c n ω ^ 2 := by
+    have heq : (fun ω ↦ (N n * c n) ω ^ 2) = (fun ω ↦ N n ω ^ 2) * fun ω ↦ c n ω ^ 2 := by
+      ext ω
+      simp [mul_pow]
+    have hint := (hL2 n).integrable_sq
+    rw [heq] at hint ⊢
+    exact condExp_mul_le_mul_of_condExp_le
+      ((hc n).pow_const 2).stronglyMeasurable.aestronglyMeasurable
+      (ae_of_all _ fun ω ↦ sq_nonneg (c n ω)) hint (hNL n).integrable_sq (h_var n)
+  refine (measure_mono_ae ?_).trans (measure_exists_sqrt_add_le_sum_and_sum_condExp_sq_le_le
+    (v := σ ^ 2 * v) (L := L) hRB hm (fun n ↦ (hL2 n).integrable_sq) (fun n ↦ (hmean n).le)
+    fun n ↦ (hb n).mono fun ω hω ↦ (le_abs_self _).trans hω)
+  filter_upwards [ae_all_iff.2 hvar] with ω hω ⟨n, hS, hW⟩
+  refine ⟨n, hS, (sum_le_sum fun k _ ↦ hω k).trans ?_⟩
+  rw [← mul_sum]
+  exact mul_le_mul_of_nonneg_left hW (sq_nonneg _)
 
 /-- **Freedman's inequality, fixed-`η` form.** Let `X n` be `ℱ (n + 1)`-measurable, with `X n ^ 2`
 integrable, `E[X n | ℱ n] ≤ 0` and `η X n ≤ 1` almost surely, with `η > 0`. For `δ > 0`, the

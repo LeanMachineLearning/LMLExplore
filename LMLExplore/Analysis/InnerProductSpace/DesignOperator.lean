@@ -7,9 +7,11 @@ module
 
 public import LMLExplore.Analysis.InnerProductSpace.Positive
 public import LMLExplore.Analysis.InnerProductSpace.RankOne
+public import LMLExplore.MeasureTheory.Constructions.BorelSpace.RingInverse
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.ContinuousLinearMap
 public import TauCeti.Analysis.InnerProductSpace.Frame.Basic
 public import TauCeti.Analysis.InnerProductSpace.Spectrum
+import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
 import LMLExplore.Analysis.Normed.Group.Basic
 
 /-!
@@ -52,7 +54,12 @@ eigenvalues. The ridge regularizer `λ • 1` is one for `λ > 0`
 * `LMLExplore.mul_inner_ringInverse_designOp_apply_le`: `λ ‖v‖²_{V_t(λ)⁻¹} ≤ ‖v‖²` for `λ > 0`.
 * `LMLExplore.ringInverse_designOp_succ`: the rank-one update of the inverse
   (Sherman–Morrison formula), and `LMLExplore.inner_ringInverse_designOp_succ`: its consequence
-  `‖x t‖²_{V_{t+1}⁻¹} = u / (1 + u)` with `u = ‖x t‖²_{V_t⁻¹}`.
+  `‖x t‖²_{V_{t+1}⁻¹} = u / (1 + u)` with `u = ‖x t‖²_{V_t⁻¹}`, which is at most `1`
+  (`LMLExplore.inner_ringInverse_designOp_succ_le_one`).
+* `LMLExplore.inner_ringInverse_designOp_succ_add_smul`: the value of
+  `‖S + c • x t‖²_{V_{t+1}⁻¹} - ‖S‖²_{V_t⁻¹}`, and
+  `LMLExplore.inner_ringInverse_designOp_sum_smul_le`: the resulting upper bound on
+  `‖∑_{s < t} c s • x s‖²_{V_t⁻¹}`.
 * `LMLExplore.det_designOp_succ`: `det V_{t+1} = det V_t * (1 + ‖x t‖²_{V_t⁻¹})`, and
   `LMLExplore.det_designOp_eq_mul_prod`: `det V_t = det V₀ * ∏_{s < t} (1 + ‖x s‖²_{V_s⁻¹})`.
 * `LMLExplore.trace_designOp`: `trace V_t(V₀) = trace V₀ + ∑_{s < t} ‖x s‖²`, and
@@ -64,7 +71,9 @@ eigenvalues. The ridge regularizer `λ • 1` is one for `λ > 0`
   `log (det V_t(λ) / λ ^ d) ≤ d log (1 + t L² / (λ d))`, the logarithmic form of
   `LMLExplore.det_designOp_div_pow_le`: `det V_t(λ) / λ ^ d ≤ (1 + t L² / (λ d)) ^ d` [LS, (20.9)].
 * `Measurable.designOp`: in finite dimension, `V_t(V₀)` depends measurably on the vectors, so the
-  design operators of random vectors are random operators.
+  design operators of random vectors are random operators;
+  `LMLExplore.measurable_designOp_of_forall_lt` only asks it of the vectors `x s` with `s < t`, and
+  so does `LMLExplore.measurable_inner_ringInverse_designOp_of_forall_lt` for `⟪y, V_t(V₀)⁻¹ z⟫`.
 
 The design operator, its determinant recursion `det_designOp_succ` and the bound
 `det_designOp_div_pow_le` follow the matrix versions `regGram`, `det_regGram_succ` and
@@ -216,6 +225,30 @@ theorem ringInverse_designOp_succ (hV₀ : V₀.IsPositive) (hV₀u : IsUnit V�
     (isPositive_designOp hV₀ x t).isSymmetric (x t) (x t)
     ((isPositive_designOp hV₀ x t).one_add_inner_ringInverse_pos _).ne'
 
+/-- The weighted norm of a vector moved along the current vector, after the update: for a positive
+definite regularizer `V₀`, `S : E` and `c : ℝ`, with `u = ‖x t‖²_{V_t⁻¹}` and
+`p = ⟪x t, V_t⁻¹ S⟫`,
+`‖S + c • x t‖²_{V_{t+1}⁻¹} = ‖S‖²_{V_t⁻¹} + (2 c p - p² + c² u) / (1 + u)`. -/
+theorem inner_ringInverse_designOp_succ_add_smul (hV₀ : V₀.IsPositive) (hV₀u : IsUnit V₀)
+    (x : ℕ → E) (t : ℕ) (S : E) (c : ℝ) :
+    ⟪S + c • x t, Ring.inverse (designOp V₀ x (t + 1)) (S + c • x t)⟫_ℝ =
+      ⟪S, Ring.inverse (designOp V₀ x t) S⟫_ℝ +
+        (2 * c * ⟪x t, Ring.inverse (designOp V₀ x t) S⟫_ℝ -
+          ⟪x t, Ring.inverse (designOp V₀ x t) S⟫_ℝ ^ 2 +
+          c ^ 2 * ⟪x t, Ring.inverse (designOp V₀ x t) (x t)⟫_ℝ) /
+          (1 + ⟪x t, Ring.inverse (designOp V₀ x t) (x t)⟫_ℝ) := by
+  have hpos := (isPositive_designOp hV₀ x t).one_add_inner_ringInverse_pos (x t)
+  -- `V_t⁻¹` is symmetric
+  have hsymm (v w : E) : ⟪v, Ring.inverse (designOp V₀ x t) w⟫_ℝ =
+      ⟪w, Ring.inverse (designOp V₀ x t) v⟫_ℝ := by
+    rw [← (isPositive_designOp hV₀ x t).ringInverse.inner_left_eq_inner_right, real_inner_comm]
+  rw [ringInverse_designOp_succ hV₀ hV₀u]
+  simp only [sub_apply, smul_apply, rankOne_apply, map_add, map_smul, inner_add_left,
+    inner_add_right, inner_sub_right, real_inner_smul_left, real_inner_smul_right,
+    real_inner_comm _ (Ring.inverse (designOp V₀ x t) (x t)), hsymm S (x t)]
+  field_simp
+  ring
+
 /-- The weighted norm of the current vector after the update: for a positive definite regularizer
 `V₀`, `‖x t‖²_{V_{t+1}⁻¹} = u / (1 + u)` with `u = ‖x t‖²_{V_t⁻¹}`. -/
 theorem inner_ringInverse_designOp_succ (hV₀ : V₀.IsPositive) (hV₀u : IsUnit V₀)
@@ -223,12 +256,41 @@ theorem inner_ringInverse_designOp_succ (hV₀ : V₀.IsPositive) (hV₀u : IsUn
     ⟪x t, Ring.inverse (designOp V₀ x (t + 1)) (x t)⟫_ℝ =
       ⟪x t, Ring.inverse (designOp V₀ x t) (x t)⟫_ℝ /
         (1 + ⟪x t, Ring.inverse (designOp V₀ x t) (x t)⟫_ℝ) := by
-  have hpos := (isPositive_designOp hV₀ x t).one_add_inner_ringInverse_pos (x t)
-  rw [ringInverse_designOp_succ hV₀ hV₀u, sub_apply, smul_apply, rankOne_apply, inner_sub_right,
-    inner_smul_right, inner_smul_right]
-  rw [real_inner_comm (Ring.inverse (designOp V₀ x t) (x t))] at ⊢ hpos
-  field_simp
-  ring
+  simpa using inner_ringInverse_designOp_succ_add_smul hV₀ hV₀u x t 0 1
+
+/-- For a positive definite regularizer `V₀`, `‖x t‖²_{V_{t+1}⁻¹} ≤ 1`. -/
+theorem inner_ringInverse_designOp_succ_le_one (hV₀ : V₀.IsPositive) (hV₀u : IsUnit V₀)
+    (x : ℕ → E) (t : ℕ) : ⟪x t, Ring.inverse (designOp V₀ x (t + 1)) (x t)⟫_ℝ ≤ 1 := by
+  rw [inner_ringInverse_designOp_succ hV₀ hV₀u]
+  exact (div_le_one ((isPositive_designOp hV₀ x t).one_add_inner_ringInverse_pos (x t))).2
+    (by linarith)
+
+/-- For a positive definite regularizer `V₀`, the weighted norm of the sums
+`S_t = ∑_{s < t} c s • x s` satisfies
+`‖S_t‖²_{V_t⁻¹} ≤ ∑_{s < t} c s * (2 ⟪x s, V_s⁻¹ S_s⟫ / (1 + ‖x s‖²_{V_s⁻¹})) +
+∑_{s < t} (c s)² ‖x s‖²_{V_{s+1}⁻¹}`. -/
+theorem inner_ringInverse_designOp_sum_smul_le (hV₀ : V₀.IsPositive) (hV₀u : IsUnit V₀)
+    (x : ℕ → E) (c : ℕ → ℝ) (t : ℕ) :
+    ⟪∑ s ∈ range t, c s • x s,
+        Ring.inverse (designOp V₀ x t) (∑ s ∈ range t, c s • x s)⟫_ℝ ≤
+      ∑ s ∈ range t, c s *
+          (2 * ⟪x s, Ring.inverse (designOp V₀ x s) (∑ i ∈ range s, c i • x i)⟫_ℝ /
+            (1 + ⟪x s, Ring.inverse (designOp V₀ x s) (x s)⟫_ℝ)) +
+        ∑ s ∈ range t, c s ^ 2 * ⟪x s, Ring.inverse (designOp V₀ x (s + 1)) (x s)⟫_ℝ := by
+  induction t with
+  | zero => simp
+  | succ t ih =>
+    have hpos := (isPositive_designOp hV₀ x t).one_add_inner_ringInverse_pos (x t)
+    rw [sum_range_succ (fun s ↦ c s • x s), inner_ringInverse_designOp_succ_add_smul hV₀ hV₀u,
+      sum_range_succ, sum_range_succ, inner_ringInverse_designOp_succ hV₀ hV₀u x t]
+    set u := ⟪x t, Ring.inverse (designOp V₀ x t) (x t)⟫_ℝ
+    set p := ⟪x t, Ring.inverse (designOp V₀ x t) (∑ s ∈ range t, c s • x s)⟫_ℝ
+    have hstep : (2 * c t * p - p ^ 2 + c t ^ 2 * u) / (1 + u) ≤
+        c t * (2 * p / (1 + u)) + c t ^ 2 * (u / (1 + u)) := by
+      rw [← mul_div_assoc, ← mul_div_assoc, ← add_div]
+      gcongr
+      nlinarith [sq_nonneg p]
+    linarith
 
 /-- If `∑_{s < t} ⟪x s, w⟫² = 0`, then `w` is orthogonal to the span of `x 0, …, x (t - 1)`. -/
 theorem span_le_orthogonal_singleton_of_sum_inner_sq_eq_zero {x : ℕ → E} {t : ℕ} {w : E}
@@ -391,15 +453,30 @@ section Measurable
 variable [MeasurableSpace E] [BorelSpace E] {β : Type*}
   {mβ : MeasurableSpace β} {x : β → ℕ → E}
 
+/-- In finite dimension, the design operator `V_t(V₀)` is measurable as soon as the vectors it
+contains, those of index `s < t`, are. -/
+theorem measurable_designOp_of_forall_lt {x : ℕ → β → E} {t : ℕ}
+    (hx : ∀ s < t, Measurable (x s)) (V₀ : E →L[ℝ] E) :
+    Measurable fun b ↦ designOp V₀ (fun s ↦ x s b) t := by
+  simp_rw [designOp_def]
+  refine measurable_const.add (Finset.measurable_sum _ fun s hs ↦ ?_)
+  have hc : Continuous fun u : E ↦ rankOne ℝ u u := (rankOne ℝ).continuous.clm_apply continuous_id
+  exact hc.measurable.comp (hx s (mem_range.1 hs))
+
+/-- In finite dimension, `⟪y, V_t(V₀)⁻¹ z⟫` is measurable as soon as `y`, `z` and the vectors of
+index `s < t` are. -/
+theorem measurable_inner_ringInverse_designOp_of_forall_lt {x : ℕ → β → E} {y z : β → E} {t : ℕ}
+    (hx : ∀ s < t, Measurable (x s)) (V₀ : E →L[ℝ] E) (hy : Measurable y) (hz : Measurable z) :
+    Measurable fun b ↦ ⟪y b, Ring.inverse (designOp V₀ (fun s ↦ x s b) t) (z b)⟫_ℝ :=
+  hy.inner (isBoundedBilinearMap_apply.continuous.measurable2
+    (measurable_designOp_of_forall_lt hx V₀).ringInverse hz)
+
 /-- In finite dimension, the design operator `V_t(V₀)` of a measurable family of sequences of
 vectors is measurable. -/
 @[fun_prop]
 theorem _root_.Measurable.designOp (hx : Measurable x) (V₀ : E →L[ℝ] E) (t : ℕ) :
-    Measurable fun b ↦ designOp V₀ (x b) t := by
-  simp_rw [designOp_def]
-  refine measurable_const.add (Finset.measurable_sum _ fun s _ ↦ ?_)
-  have hc : Continuous fun u : E ↦ rankOne ℝ u u := (rankOne ℝ).continuous.clm_apply continuous_id
-  exact hc.measurable.comp ((measurable_pi_apply s).comp hx)
+    Measurable fun b ↦ designOp V₀ (x b) t :=
+  measurable_designOp_of_forall_lt (fun s _ ↦ (measurable_pi_apply s).comp hx) V₀
 
 end Measurable
 

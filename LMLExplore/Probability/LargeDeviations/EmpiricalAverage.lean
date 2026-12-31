@@ -13,6 +13,7 @@ public import Statlib.Divergence.KullbackLeibler.Basic
 public import Statlib.ForMathlib.MeasureTheory.Integral.Pi
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Constructions.Pi
+import LMLExplore.MeasureTheory.Measure.Real
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
@@ -360,13 +361,9 @@ lemma one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le {k : ℕ} {f : Fin
       simp only [Finset.sum_div]
       refine Finset.sum_congr rfl fun i _ ↦ ?_
       field_simp
-  have h := ENNReal.toReal_le_of_le_ofReal
+  exact LMLExplore.one_sub_le_measureReal_of_measure_compl_le
     (div_nonneg (Finset.sum_nonneg fun i _ ↦ div_nonneg (variance_nonneg _ _) (by positivity))
       (Nat.cast_nonneg _)) hle
-  rw [← measureReal_def] at h
-  have hu : 1 ≤ Qm.real A + Qm.real Aᶜ := by
-    simpa using measureReal_union_le (μ := Qm) A Aᶜ
-  linarith
 
 /-- **Weak law of large numbers around nearby means.** If the means under `Q` of finitely many
 square-integrable functions `f i` are within `δ'` of the `a i`, with `δ' < δ`, then with
