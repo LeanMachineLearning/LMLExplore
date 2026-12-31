@@ -29,10 +29,10 @@ and product bounds, and a least upper bound at threshold one.
 
 ## Main definitions
 
-- `EBHCompControlsPRDSGlobalNullFDR`: the predicate asserting that
-  an e-BH comparison controls the false discovery rate at level `α`
-  under the global null for PRDS configurations under the restricted
-  uniform law.
+- `EBHCompControlsPRDSGlobalNullFDR`: the predicate on `ι`, `α`, `ψ` asserting that
+  under the restricted real uniform measure on `[0, 1]`, for every jointly
+  PRDS family of p-variables `p` with all hypotheses null, e-BH on
+  `ψ ∘ p` at procedure level `1` has FDR at most `α`.
 ## Main statements
 
 * `isEMerging_fdp_univ_eBH_div_of_lintegral_le`: for a finite
@@ -71,17 +71,27 @@ and product bounds, and a least upper bound at threshold one.
   level `1` is pointwise contained in e-BH on reciprocal p-values at
   level `α`.
 * `eBH_comp_subset_eBH_inv_of_cutoff_bounds`: the forward-cutoff form.
-  For nonzero `α` (top is allowed) and `p i ≤ 1` for every hypothesis
-  `i`, forward cutoff bounds together with the threshold-product bound
-  and `c 1 ≤ α` imply the same pointwise inclusion of e-BH applied to
-  `ψ ∘ p` at level `1` in e-BH applied to the reciprocal p-values at
-  level `α`.
+  Let `c : ℝ≥0∞ → ℝ≥0∞` be a cutoff function, `K = Fintype.card ι`,
+  and, for `1 ≤ k ≤ K`, let `t = K / k`. The forward-cutoff bound
+  states that `x ≤ 1` and `t ≤ ψ x` imply `x ≤ c t`. The
+  threshold-product bound states that `t * c t ≤ c 1`. For nonzero
+  `α` (top is allowed), `p i ≤ 1` for every hypothesis `i`, the
+  forward-cutoff bound, the threshold-product bound, and `c 1 ≤ α`
+  imply the pointwise inclusion of e-BH applied to `ψ ∘ p` at level
+  `1` in e-BH applied to the reciprocal p-values at level `α`.
 * `eBH_comp_subset_eBH_inv_of_cutoffs`: the generalized form of
-  [WR22, Proposition 5, condition (29)]. For antitone `ψ`, nonzero
-  `α` (top is allowed), and `p i ≤ 1` for every hypothesis `i`,
-  global-null PRDS FDR control under the restricted uniform law,
-  together with the forward cutoff bounds, the product bound, and
-  an `IsLUB` at threshold one, implies the rejection-set inclusion.
+  [WR22, Proposition 5, condition (29)]. Let `c : ℝ≥0∞ → ℝ≥0∞`
+  be a cutoff function, `K = Fintype.card ι` (the empty type is
+  allowed), and, for `1 ≤ k ≤ K`, let `t = K / k`. The
+  forward-cutoff bound states that `x ≤ 1` and `t ≤ ψ x` imply
+  `x ≤ c t`. The threshold-product bound states that
+  `t * c t ≤ c 1`. For antitone `ψ`, nonzero `α` (top is allowed),
+  and `p i ≤ 1` for every hypothesis `i`, global-null PRDS FDR
+  control under the restricted uniform law at level `α`, together
+  with the forward-cutoff bound, the threshold-product bound, and
+  an `IsLUB` at threshold one, implies the pointwise inclusion of
+  e-BH applied to `ψ ∘ p` at level `1` in e-BH applied to the
+  reciprocal p-values at level `α`.
 ## References
 
 * [WR22] R. Wang and A. Ramdas, *False discovery rate control with e-values*,
@@ -363,7 +373,7 @@ theorem eBH_comp_subset_eBH_inv_of_cutoff_bounds
     _ ≤ c 1 := hprod k hk1 hkK
     _ ≤ α := hc1
 /-- Generalized finite-threshold form of [WR22, Proposition 5,
-condition (29)]: deterministic inclusion of transformed e-BH in e-BH
+condition (29)]: pointwise inclusion of transformed e-BH in e-BH
 on reciprocal p-values at level `α`. The level `α` is nonzero, `ψ` is
 antitone, and every p-value satisfies `p i ≤ 1`. Transformed e-BH at
 level `1` controls global-null FDR at `α` for all PRDS p-configurations
