@@ -8,6 +8,7 @@ module
 public import LMLExplore.Algebra.BigOperators.Intervals
 public import LMLExplore.Bandits.LinearBandit.PhasedElimination.Basic
 public import LMLExplore.Probability.Martingale.SubGaussian
+import LMLExplore.MeasureTheory.Measure.Real
 
 /-!
 # The regret of phased elimination
@@ -607,19 +608,12 @@ theorem le_measureReal_linearRegret_le [IsProbabilityMeasure P]
     (hs : ∀ S hS, #(D.design S hS).weights.support ≤ s) (n : ℕ) :
     1 - 2 * δ ≤ P.real {ω | linearRegret (fun _ ↦ φ) θ O A n ω ≤
       32 * √(σ2 * finrank ℝ E * n * log (Fintype.card α * (n * (n + 1)) / δ)) + 8 * s} := by
-  set G := {ω | linearRegret (fun _ ↦ φ) θ O A n ω ≤
-    32 * √(σ2 * finrank ℝ E * n * log (Fintype.card α * (n * (n + 1)) / δ)) + 8 * s}
-  have hGc : P Gᶜ ≤ ENNReal.ofReal (2 * δ) := by
-    refine (measure_mono_ae ?_).trans
-      (measure_exists_width_le_abs_inner_estimate_sub_le h henv hσ hδ n)
-    filter_upwards [action_ae_all_eq h] with ω hA hω
-    by_contra hnot
-    simp only [not_exists, not_and, not_le] at hnot
-    exact hω (linearRegret_le_of_forall hA hgap hδ hδ1 hs hnot)
-  have h1 : 1 ≤ P.real G + P.real Gᶜ := by
-    simpa [Set.union_compl_self, probReal_univ] using measureReal_union_le (μ := P) G Gᶜ
-  have h2 : P.real Gᶜ ≤ 2 * δ := ENNReal.toReal_le_of_le_ofReal (by positivity) hGc
-  linarith
+  refine one_sub_le_measureReal_of_measure_compl_le (by positivity) ((measure_mono_ae ?_).trans
+    (measure_exists_width_le_abs_inner_estimate_sub_le h henv hσ hδ n))
+  filter_upwards [action_ae_all_eq h] with ω hA hω
+  by_contra hnot
+  simp only [not_exists, not_and, not_le] at hnot
+  exact hω (linearRegret_le_of_forall hA hgap hδ hδ1 hs hnot)
 
 /-- **The expected regret of phased elimination** [LS, Theorem 22.1]: under the assumptions of
 `le_measureReal_linearRegret_le`, the expected regret after `n` rounds is at most

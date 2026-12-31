@@ -14,7 +14,8 @@ High-probability statements are proved by bounding the probability of a bad even
 finitely many indices and taking a union bound. This file records that step once: if each of the
 events `s i`, `i : ι` with `ι` finite, has mass at most `δ / card ι`, then their union has mass at
 most `δ`, and under a probability measure, with probability at least `1 - δ` none of them happens.
-The events need not be measurable. It also records the
+The events need not be measurable. It also records the passage from a bound `δ` on the probability
+of a bad event to the bound `1 - δ` on that of its complement, the
 intersection of two high-probability events: if `s` and `t` have probabilities at least `1 - a` and
 `1 - b`, then `s ∩ t` has probability at least `1 - a - b`, and that the masses of the traces in a
 set of the cells of a finite measurable partition sum to the mass of the set. Finally, it records
@@ -32,6 +33,8 @@ masses are finite, and that `μ ≤ c • ν` bounds the real mass of `μ` by `c
   masses at most `δ / card ι` have a union of mass at most `δ`.
 * `LMLExplore.one_sub_le_measureReal_compl_iUnion`: the union bound over a finite type, with
   confidence `δ / card ι` for each index.
+* `LMLExplore.one_sub_le_measureReal_of_measure_compl_le`: if `sᶜ` has probability at most `δ`, then
+  `s` has probability at least `1 - δ`.
 * `LMLExplore.one_sub_sub_le_measureReal_inter`: two events of probabilities at least `1 - a` and
   `1 - b` both happen with probability at least `1 - a - b`.
 * `LMLExplore.sum_measureReal_preimage_singleton_inter`: the masses of the traces in a set `C` of
@@ -73,16 +76,27 @@ lemma measureReal_iUnion_le_of_le_div_card [Fintype ι] {s : ι → Set Ω} {δ 
   · rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
       mul_div_cancel₀ _ (Nat.cast_ne_zero.2 Fintype.card_ne_zero)]
 
+/-- **High-probability form of a bound on a bad event**: if the complement of `s` has probability at
+most `δ`, for `δ ≥ 0`, then `s` has probability at least `1 - δ`. The set need not be
+measurable. -/
+lemma one_sub_le_measureReal_of_measure_compl_le [IsProbabilityMeasure μ] {s : Set Ω} {δ : ℝ}
+    (hδ : 0 ≤ δ) (h : μ sᶜ ≤ ENNReal.ofReal δ) : 1 - δ ≤ μ.real s := by
+  have h_univ : 1 ≤ μ.real s + μ.real sᶜ := by
+    have h := measureReal_union_le (μ := μ) s sᶜ
+    rwa [union_compl_self, probReal_univ] at h
+  have h_compl : μ.real sᶜ ≤ δ := ENNReal.toReal_le_of_le_ofReal hδ h
+  linarith
+
 /-- **Union bound**, in high-probability form: if each of the finitely many events `s i` has
 probability at most `δ / card ι`, then with probability at least `1 - δ` none of them happens.
 The events need not be measurable. -/
 lemma one_sub_le_measureReal_compl_iUnion [IsProbabilityMeasure μ] [Fintype ι] {s : ι → Set Ω}
     {δ : ℝ} (hδ : 0 ≤ δ) (hs : ∀ i, μ.real (s i) ≤ δ / Fintype.card ι) :
     1 - δ ≤ μ.real (⋃ i, s i)ᶜ := by
-  have h_univ : 1 ≤ μ.real (⋃ i, s i) + μ.real (⋃ i, s i)ᶜ := by
-    have h := measureReal_union_le (μ := μ) (⋃ i, s i) (⋃ i, s i)ᶜ
-    rwa [union_compl_self, probReal_univ] at h
-  linarith [measureReal_iUnion_le_of_le_div_card hδ hs]
+  refine one_sub_le_measureReal_of_measure_compl_le hδ ?_
+  rw [compl_compl]
+  exact (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top _ _) hδ).2
+    (measureReal_iUnion_le_of_le_div_card hδ hs)
 
 /-- **Intersection of two high-probability events**: if `s` has probability at least `1 - a` and
 the measurable event `t` has probability at least `1 - b`, then `s ∩ t` has probability at least
