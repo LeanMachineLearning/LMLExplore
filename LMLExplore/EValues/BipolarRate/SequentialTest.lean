@@ -12,7 +12,6 @@ public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.TestSupermartingale.IID
-import LMLExplore.Probability.Process.HittingTime
 
 /-!
 # Sequential tests whose expected number of observations attains the bipolar rate
@@ -188,7 +187,7 @@ theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, 
     have := hS₁ P hP
     refine (measure_mono fun ω hω ↦ ?_).trans
       ((measure_exists_le_seqBlockProd_le P hVm (hvP P hP) α⁻¹).trans_eq (inv_inv α))
-    obtain ⟨n, -, hn⟩ := Function.hittingAfter_lt_top_iff.1 hω
+    have hn := Function.hittingAfter_mem_of_ne_top (Set.mem_ofPred.1 hω).ne
     exact ⟨_, hn⟩
   -- the expected number of observations is at most `m * (b + C) / a`, `b = log (1/α)`
   set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁

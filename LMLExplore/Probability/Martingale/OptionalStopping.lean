@@ -163,13 +163,13 @@ theorem setLIntegral_stoppedValueLimsup_le_of_le_const (hM : IsENNSupermartingal
   have hstep (k : ℕ) : ∫⁻ ω in s, g (k + 1) ω ∂P ≤ ∫⁻ ω in s, g k ω ∂P := by
     set A := {ω | σ ω ≤ k} ∩ {ω | (k : WithTop ℕ) < τ ω}
     have hAk : MeasurableSet[ℱ k] A :=
-      (hσ.measurableSet_le_natCast k).inter (hτ.measurableSet_natCast_lt k)
+      (hσ.measurableSet_le_natCast k).inter (hτ.measurableSet_gt k)
     have hA : MeasurableSet A := ℱ.le k _ hAk
     have hsA : MeasurableSet[ℱ k] (s ∩ A) := by
       have hsk := ((hσ.measurableSet s).1 hs).2 k
       rw [← Nat.cast_withTop] at hsk
       rw [← inter_assoc]
-      exact hsk.inter (hτ.measurableSet_natCast_lt k)
+      exact hsk.inter (hτ.measurableSet_gt k)
     have hg_succ : EqOn (g (k + 1)) (M (k + 1)) (s ∩ A) := fun ω hω ↦
       stoppedValueLimsup_of_eq_natCast (max_min_succ_of_le_of_lt hω.2.1 hω.2.2).1
     have hg : EqOn (g k) (M k) (s ∩ A) := fun ω hω ↦
@@ -194,7 +194,7 @@ theorem setLIntegral_stoppedValue_le (hM : IsENNSupermartingale M ℱ S) (hP : P
     {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ) (hτ_top : ∀ ω, τ ω ≠ ⊤)
     (hjτ : ∀ ω, (j : WithTop ℕ) ≤ τ ω) (hs : MeasurableSet[ℱ j] s) :
     ∫⁻ ω in s, stoppedValue M τ ω ∂P ≤ ∫⁻ ω in s, M j ω ∂P := by
-  have hσ : IsStoppingTime ℱ fun _ ↦ (j : WithTop ℕ) := isStoppingTime_natCast j
+  have hσ : IsStoppingTime ℱ fun _ ↦ (j : WithTop ℕ) := isStoppingTime_const _ j
   have hmin_top (N : ℕ) (ω : Ω) : min (τ ω) N ≠ ⊤ :=
     WithTop.ne_top_of_le_natCast (min_le_right _ _)
   -- bounded case at `min τ N` for `N ≥ j`, then Fatou's lemma: `M (min τ N)` is eventually
@@ -202,14 +202,14 @@ theorem setLIntegral_stoppedValue_le (hM : IsENNSupermartingale M ℱ S) (hP : P
   have hN : ∀ᶠ N : ℕ in atTop,
       ∫⁻ ω in s, stoppedValue M (fun ω ↦ min (τ ω) N) ω ∂P ≤ ∫⁻ ω in s, M j ω ∂P := by
     filter_upwards [eventually_ge_atTop j] with N hjN
-    have h := hM.setLIntegral_stoppedValueLimsup_le_of_le_const hP hσ (hτ.min_natCast N)
-      (fun ω ↦ le_min (hjτ ω) (by exact_mod_cast hjN)) (fun ω ↦ min_le_right _ _)
+    have h := hM.setLIntegral_stoppedValueLimsup_le_of_le_const (τ := fun ω ↦ min (τ ω) N) hP hσ
+      (hτ.min_const N) (fun ω ↦ le_min (hjτ ω) (by exact_mod_cast hjN)) (fun ω ↦ min_le_right _ _)
       (hσ.le_measurableSpace_of_const_le (fun _ ↦ (Nat.cast_withTop j).ge) s hs)
     rwa [stoppedValueLimsup_of_forall_ne_top _ (hmin_top N), stoppedValueLimsup_const] at h
   refine lintegral_le_of_tendsto_of_eventually_le (l := atTop)
     (f := fun N : ℕ ↦ stoppedValue M (fun ω ↦ min (τ ω) N))
     (fun N ↦ (measurable_stoppedValue_of_countable (fun _ ↦ hM.adapted.measurable)
-      (hτ.min_natCast N).measurable').aemeasurable)
+      (hτ.min_const N).measurable').aemeasurable)
     (ae_of_all _ fun ω ↦ tendsto_const_nhds.congr' ?_) hN
   obtain ⟨b, hb⟩ := WithTop.exists_eq_natCast_of_ne_top (hτ_top ω)
   filter_upwards [eventually_ge_atTop b] with N hN
@@ -242,7 +242,7 @@ theorem setLIntegral_stoppedValueLimsup_le (hM : IsENNSupermartingale M ℱ S) (
     ⟨hω.1, WithTop.ne_top_of_le_natCast hω.2⟩
   have hF_meas (N : ℕ) : Measurable (F N) :=
     (measurable_stoppedValueLimsup hM.measurable
-      (hτ.min_natCast N).measurable').indicator (hsN N)
+      (hτ.min_const N).measurable').indicator (hsN N)
   have hF_le (N : ℕ) :
       ∫⁻ ω, F N ω ∂P ≤ ∫⁻ ω in s \ {ω | σ ω = ⊤}, stoppedValueLimsup M σ ω ∂P := by
     rw [lintegral_indicator (hsN N)]
@@ -283,7 +283,7 @@ theorem lintegral_stoppedValueLimsup_le (hM : IsENNSupermartingale M ℱ S) (hP 
     [IsFiniteMeasure P] (h0 : ∫⁻ ω, M 0 ω ∂P ≠ ∞) (hτ : IsStoppingTime ℱ τ) :
     ∫⁻ ω, stoppedValueLimsup M τ ω ∂P ≤ ∫⁻ ω, M 0 ω ∂P := by
   have h := hM.setLIntegral_stoppedValueLimsup_le hP h0 (σ := fun _ ↦ ((0 : ℕ) : WithTop ℕ))
-    (isStoppingTime_natCast 0) hτ (fun _ ↦ by simp) MeasurableSet.univ
+    (isStoppingTime_const _ 0) hτ (fun _ ↦ by simp) MeasurableSet.univ
   rwa [stoppedValueLimsup_const, Measure.restrict_univ] at h
 
 /-- The set integrals of the almost sure limit of an `ℝ≥0∞`-valued supermartingale with finite
@@ -292,7 +292,7 @@ initial expectation under a finite measure, over an `ℱ n`-measurable set, are 
 theorem setLIntegral_limsup_le (hM : IsENNSupermartingale M ℱ S) (hP : P ∈ S) [IsFiniteMeasure P]
     (h0 : ∫⁻ ω, M 0 ω ∂P ≠ ∞) {n : ℕ} (hs : MeasurableSet[ℱ n] s) :
     ∫⁻ ω in s, limsup (fun k ↦ M k ω) atTop ∂P ≤ ∫⁻ ω in s, M n ω ∂P := by
-  have hσ : IsStoppingTime ℱ fun _ ↦ (n : WithTop ℕ) := isStoppingTime_natCast n
+  have hσ : IsStoppingTime ℱ fun _ ↦ (n : WithTop ℕ) := isStoppingTime_const _ n
   have h := hM.setLIntegral_stoppedValueLimsup_le hP h0 (τ := fun _ ↦ ⊤) hσ (fun _ ↦ by simp)
     (fun _ ↦ le_top) (hσ.le_measurableSpace_of_const_le (fun _ ↦ (Nat.cast_withTop n).ge) s hs)
   rwa [stoppedValueLimsup_const, stoppedValueLimsup_top] at h

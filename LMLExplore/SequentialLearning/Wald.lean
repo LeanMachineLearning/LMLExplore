@@ -224,7 +224,7 @@ private lemma map_restrict_lt_eq_smul (hτ : IsStoppingTime 𝓕 τ)
       P ({ω | (t : WithTop ℕ) < τ ω} ∩ A t ⁻¹' {a}) • μ := by
   rw [Measure.restrict_restrict (𝓕.le t _ (hA t)), Set.inter_comm]
   exact (hκ t).map_restrict_eq_smul (𝓕.le t) (hY t)
-    ((hτ.measurableSet_natCast_lt t).inter (hA t)) ((hμ t).mono fun ω hω hωs ↦ hω hωs.2)
+    ((hτ.measurableSet_gt t).inter (hA t)) ((hμ t).mono fun ω hω hωs ↦ hω hωs.2)
 
 omit [DecidableEq 𝓐] in
 /-- A function that is a.e.-strongly measurable for `μ` is so for the law of the feedback of round
@@ -367,7 +367,7 @@ theorem IsAlgEnvSeq.integral_sum_feedback_eq_integral_sum_means [IsFiniteMeasure
       ∫ ω, ∑ t ∈ range (ENat.toNat (τ ω)), env.means O A Y (A t ω) t ω ∂P := by
   -- `S t = {t < τ}` is known when the action of round `t` is chosen
   set S : ℕ → Set Ω := fun t ↦ {ω | (t : WithTop ℕ) < τ ω}
-  have hS_F (t : ℕ) : MeasurableSet[h.filtrationAction t] (S t) := hτ.measurableSet_natCast_lt t
+  have hS_F (t : ℕ) : MeasurableSet[h.filtrationAction t] (S t) := hτ.measurableSet_gt t
   have hS (t : ℕ) : MeasurableSet (S t) := h.filtrationAction.le t _ (hS_F t)
   have hτ_meas := hτ.measurable'
   have hτ_fin : ∀ᵐ ω ∂P, τ ω ≠ ⊤ :=

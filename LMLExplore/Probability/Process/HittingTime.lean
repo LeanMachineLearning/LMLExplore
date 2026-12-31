@@ -16,7 +16,8 @@ import TauCeti.Probability.Process.Stopping
 # Hitting times of a sequence of events
 
 The first time after `n` at which a sequence of events `E i` occurs is the hitting time of `{1}` by
-the indicators of the events. It is finite exactly when some event `E i` with `n ≤ i` occurs.
+the indicators of the events. By Mathlib's `Function.hittingAfter_eq_top_iff`, it is finite exactly
+when some event `E i` with `n ≤ i` occurs.
 
 More generally, the hitting time after `n` at `ω` of a set `s` by a process `u` depends only on the
 sequence of events `u i ω ∈ s`, `i ≥ n`: it is finite exactly when one of these events occurs, and
@@ -36,8 +37,6 @@ occurs.
 
 ## Main statements
 
-* `Function.hittingAfter_lt_top_iff`: a hitting time is finite exactly when the path lies in the set
-  at some time after the starting time.
 * `Function.hittingAfter_eq_of_forall_mem_iff`: a path that lies in the set exactly from a time `t`
   on hits it at `t`.
 * `Function.hittingAfter_congr`: the hitting times of two paths agree when the paths lie in their
@@ -51,17 +50,12 @@ occurs.
   `n`.
 * `MeasureTheory.stoppedValue_hittingAfter_zero_mem_iff`: a process lies in a set at its hitting
   time after `0` of that set exactly when the hitting time is finite.
-* `MeasureTheory.hittingAfter_indicator_lt_top_iff`: the hitting time of the indicators of a
-  sequence of events is finite exactly on the union of the events after the starting time.
 * `MeasureTheory.hittingAfter_indicator_setOf_le_apply`: a random time `τ` is the first time at
   which the indicators of the events `{τ ≤ i}` equal `1`.
 * `MeasureTheory.hittingAfter_mul_indicator_setOf_le_apply`: a random time `τ` is the first time
   at which `c * 𝟙{τ ≤ i}` reaches a level `c ≠ 0`.
 * `MeasureTheory.measurable_hittingBtwn`: the hitting time between two times of a measurable set by
   a sequence of measurable functions is measurable.
-* `MeasureTheory.measurable_hittingAfter`: the hitting time of a measurable set by a sequence of
-  measurable functions is measurable, and `MeasureTheory.aemeasurable_hittingAfter` is the same with
-  almost everywhere measurable functions.
 * `MeasureTheory.measure_iUnion_eq_iSup_isStoppingTime`: the measure of the union of an adapted
   sequence of events is the supremum of the measures of the events read at the bounded stopping
   times [RRLK, Lemma 2].
@@ -99,12 +93,6 @@ namespace Function
 /-! ### Hitting times of a path -/
 
 variable {ι β : Type*} [ConditionallyCompleteLinearOrder ι]
-
-/-- The hitting time after `n` of a set `s` by a path `f` is finite exactly when the path lies in
-`s` at some time `i ≥ n`. -/
-theorem hittingAfter_lt_top_iff {f : ι → β} {s : Set β} {n : ι} :
-    hittingAfter f s n < ⊤ ↔ ∃ i, n ≤ i ∧ f i ∈ s := by
-  simp [lt_top_iff_ne_top, hittingAfter_eq_top_iff]
 
 /-- If, from time `n` on, a path lies in `s` exactly at the times `i ≥ t`, for some `t ≥ n` in
 `WithTop ι`, then its hitting time of `s` after `n` is `t`. With `t = ⊤`, the path never lies in `s`
@@ -197,15 +185,6 @@ theorem stoppedValue_hittingAfter_zero_mem_iff {β : Type*} {u : ℕ → Ω → 
   ⟨fun h htop ↦ Function.hittingAfter_eq_top_iff.1 htop _ (Nat.zero_le _) h,
     Function.hittingAfter_mem_of_ne_top⟩
 
-/-- The hitting time after `n` of `{1}` by the indicators of a sequence of events `E i` is finite
-exactly when some event `E i` with `n ≤ i` occurs. -/
-theorem hittingAfter_indicator_lt_top_iff (E : ι → Set Ω) (n : ι) (ω : Ω) :
-    Function.hittingAfter (fun i ↦ (E i).indicator (fun _ ↦ (1 : ℝ)) ω) {1} n < ⊤ ↔
-      ∃ i, n ≤ i ∧ ω ∈ E i := by
-  rw [Function.hittingAfter_lt_top_iff]
-  refine exists_congr fun i ↦ and_congr_right fun _ ↦ ?_
-  by_cases h : ω ∈ E i <;> simp [h]
-
 /-- The hitting time between `n` and `m` of a measurable set by a sequence of measurable functions
 is measurable. -/
 theorem measurable_hittingBtwn {mΩ : MeasurableSpace Ω} {β : Type*} [MeasurableSpace β]
@@ -215,23 +194,6 @@ theorem measurable_hittingBtwn {mΩ : MeasurableSpace Ω} {β : Type*} [Measurab
   refine measurable_of_Iic fun i ↦ ?_
   simpa only [WithTop.coe_le_coe, Set.preimage, Set.mem_Iic] using
     𝒢.le i _ (Adapted.isStoppingTime_hittingBtwn (f := 𝒢) hu hs i)
-
-/-- The hitting time after `n` of a measurable set by a sequence of measurable functions is
-measurable. -/
-theorem measurable_hittingAfter {mΩ : MeasurableSpace Ω} {β : Type*} [MeasurableSpace β]
-    {u : ℕ → Ω → β} (hu : ∀ i, Measurable (u i)) {s : Set β} (hs : MeasurableSet s) {n : ℕ} :
-    Measurable (fun ω ↦ Function.hittingAfter (u · ω) s n) :=
-  (Adapted.isStoppingTime_hittingAfter (f := Filtration.const ℕ mΩ le_rfl) hu hs).measurable'
-
-/-- The hitting time after `n` of a measurable set by a sequence of almost everywhere measurable
-functions is almost everywhere measurable. -/
-theorem aemeasurable_hittingAfter {mΩ : MeasurableSpace Ω} {μ : Measure Ω} {β : Type*}
-    [MeasurableSpace β] {u : ℕ → Ω → β} (hu : ∀ i, AEMeasurable (u i) μ) {s : Set β}
-    (hs : MeasurableSet s) {n : ℕ} :
-    AEMeasurable (fun ω ↦ Function.hittingAfter (u · ω) s n) μ := by
-  refine ⟨_, measurable_hittingAfter (fun i ↦ (hu i).measurable_mk) hs (n := n), ?_⟩
-  filter_upwards [ae_all_iff.2 fun i ↦ (hu i).ae_eq_mk] with ω hω
-  exact Function.hittingAfter_congr fun i _ ↦ by rw [hω i]
 
 /-- **A random time is the first time it has passed.** For `τ : Ω → WithTop ι` with `n ≤ τ ω`, the
 first time after `n` at which the indicator of the event `{τ ≤ i}` equals `1` is `τ ω`. -/
@@ -347,9 +309,10 @@ theorem stoppedEvent_hittingAfter_indicator (A : ℕ → Set Ω) :
       ⋃ n, A n := by
   refine Set.Subset.antisymm stoppedEvent_subset_iUnion fun ω hω ↦ ?_
   obtain ⟨k, hk⟩ := Set.mem_iUnion.1 hω
-  have h_lt := (hittingAfter_indicator_lt_top_iff A 0 ω).2 ⟨k, zero_le, hk⟩
-  have h_mem := Function.hittingAfter_mem_of_ne_top h_lt.ne
-  rw [mem_stoppedEvent_of_ne_top (by exact h_lt.ne)]
+  have h_top : Function.hittingAfter (fun n ↦ (A n).indicator (fun _ ↦ (1 : ℝ)) ω) {1} 0 ≠ ⊤ :=
+    fun h ↦ Function.hittingAfter_eq_top_iff.1 h k k.zero_le (by simp [hk])
+  have h_mem := Function.hittingAfter_mem_of_ne_top h_top
+  rw [mem_stoppedEvent_of_ne_top (by exact h_top)]
   by_contra h
   simp [h] at h_mem
 

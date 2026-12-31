@@ -194,7 +194,7 @@ this follows from validity at the bounded stopping times `min τ N`, with no hyp
 theorem isEVar_stoppedValue_liminf (hE : IsEProcess E ℱ S) (hτ : IsStoppingTime ℱ τ) :
     IsEVar (fun ω ↦ if τ ω = ⊤ then liminf (fun n ↦ E n ω) atTop else stoppedValue E τ ω) S := by
   have hτN (N : ℕ) : IsEVar (stoppedValue E fun ω ↦ min (τ ω) N) S :=
-    hE.isEVar_stoppedValue_of_le (hτ.min_natCast N) fun _ ↦ min_le_right _ _
+    hE.isEVar_stoppedValue_of_le (hτ.min_const N) fun _ ↦ min_le_right _ _
   simp_rw [← liminf_stoppedValue_min]
   refine ⟨Measurable.liminf fun N ↦ (hτN N).measurable, fun P hP ↦ ?_⟩
   calc ∫⁻ ω, liminf (fun N : ℕ ↦ stoppedValue E (fun ω ↦ min (τ ω) N) ω) atTop ∂P
@@ -416,7 +416,7 @@ theorem isEProcess_shift_iff (h₀ : 𝒢 0 = ⊥) (h : ∀ n, 𝒢 (n + 1) = �
   · exact (adapted_shift_iff h (hE₀ ▸ measurable_const)).1 hE.adapted
   -- `τ` is `0` everywhere, or `σ + 1` for a stopping time `σ` of `ℱ`
   rcases hτ.eq_zero_or_exists_eq_add_one h₀ h with rfl | ⟨σ, hσ, rfl⟩
-  · rw [stoppedValue_zero, hE₀]
+  · rw [Pi.zero_def, ← WithTop.coe_zero, stoppedValue_const, hE₀]
     exact isEVar_one hS
   · have hσ_top (ω : Ω) : σ ω ≠ ⊤ := fun h' ↦ hτ_top ω (by simp [h'])
     rw [← stoppedValue_add_one E hσ_top]

@@ -12,17 +12,16 @@ import Mathlib.MeasureTheory.Function.FactorsThrough
 import TauCeti.Probability.Process.Stopping
 
 /-!
-# Stopping times valued in `WithTop ℕ` and stopped adapted processes
+# Stopping times valued in `WithTop ℕ` and adapted processes
 
 A stopping time of a filtration indexed by `ℕ` takes values in `WithTop ℕ`, which Mathlib equips
 with its Borel σ-algebra, and `IsStoppingTime.measurable'` is measurability for that σ-algebra.
-This file restates Mathlib's stopping-time API for `WithTop ℕ`-valued times at the cast
-`(n : WithTop ℕ)` of a natural number.
+Mathlib states its lemmas on stopping times, such as `IsStoppingTime.measurableSet_gt`,
+`IsStoppingTime.min_const` and `isStoppingTime_const`, at the coercion `WithTop.some n`. The cast
+`(n : WithTop ℕ)` of a natural number unfolds to it (`Nat.cast_withTop`), so they apply to the cast.
 
-A process that is adapted, in the sense of measurability, to a filtration indexed by a discrete
-order stays adapted when it is stopped at a stopping time; Mathlib states this for strongly adapted
-processes. Finally, two stopping times can be glued along an event known at an earlier stopping
-time, which is how a statistician switches between two stopping rules after seeing the data.
+Two stopping times can be glued along an event known at an earlier stopping time, which is how a
+statistician switches between two stopping rules after seeing the data.
 A statistician can also wait until time `n`, and then apply to the data that come after `n` a
 stopping time chosen from the information at `n`: this is again a stopping time.
 
@@ -39,9 +38,6 @@ which the process dominates its lift.
   time, and the map is measurable between the σ-algebras of the two stopping times;
   `MeasureTheory.IsStoppingTime.measurableSpace_comp_eq_comap`: if a filtration indexed by `ℕ` is
   the inverse image of the other one by the map, so is the σ-algebra of the composed stopping time.
-* `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
-  `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
-  times, stated at the cast `(n : WithTop ℕ)` rather than the coercion `WithTop.some n`.
 * `MeasureTheory.IsStoppingTime.measurable_toNat`: the natural number `ENat.toNat (τ ω)` is
   measurable.
 * `MeasureTheory.iUnion_setOf_le_natCast`: a time `τ : Ω → WithTop ℕ` is finite exactly on the
@@ -75,7 +71,6 @@ which the process dominates its lift.
   when its shift `fun n ↦ M (n + 1)` is adapted to `ℱ`.
 * `MeasureTheory.IsStoppingTime.eq_of_forall_le`: a stopping time of the coordinate filtration
   `Filtration.piLE` is determined, where it is finite, by the coordinates up to it.
-* `MeasureTheory.Adapted.stoppedProcess_of_discrete`: a stopped adapted process is adapted.
 * `MeasureTheory.IsStoppingTime.iInf_nat`: the infimum of countably many stopping times of a
   filtration indexed by `ℕ` is a stopping time.
 * `MeasureTheory.IsStoppingTime.piecewise_of_stoppingTime_le`: two stopping times at least a
@@ -101,23 +96,11 @@ sequence and of an integer `Z`. `MeasureTheory.exists_isStoppingTime_forall_mem_
 
 public section
 
-open TopologicalSpace
 open scoped ENNReal
 
 namespace MeasureTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω}
-
-/-- If the indexing order has the discrete topology, then the stopped process of an adapted
-process with values in a second-countable pseudo-metrizable Borel space is adapted. This is the
-measurable form of Mathlib's `StronglyAdapted.stoppedProcess_of_discrete`. -/
-theorem Adapted.stoppedProcess_of_discrete {ι γ : Type*} [Nonempty ι] [LinearOrder ι]
-    [TopologicalSpace ι] [SecondCountableTopology ι] [OrderTopology ι] [MeasurableSpace ι]
-    [BorelSpace ι] [DiscreteTopology ι] [TopologicalSpace γ] [PseudoMetrizableSpace γ]
-    [SecondCountableTopology γ] [MeasurableSpace γ] [BorelSpace γ] {f : Filtration ι mΩ}
-    {u : ι → Ω → γ} (hu : Adapted f u) {τ : Ω → WithTop ι} (hτ : IsStoppingTime f τ) :
-    Adapted f (stoppedProcess u τ) :=
-  (hu.stronglyAdapted.stoppedProcess_of_discrete hτ).adapted
 
 /-! ### Stopping times composed with a map -/
 
@@ -179,40 +162,17 @@ theorem IsStoppingTime.measurableSpace_comp_eq_comap {ℱ : Filtration ℕ mΩ} 
 
 end Comp
 
-/-! ### Stopping times in `WithTop ℕ` at the cast of a natural number
-
-Mathlib's stopping-time API is stated at the coercion `WithTop.some n`, while statements about
-`WithTop ℕ`-valued times use the cast `(n : WithTop ℕ)`; the following lemmas convert between them
-by `Nat.cast_withTop`. -/
+/-! ### Finite values of times in `WithTop ℕ` -/
 
 section NatCast
 
 variable {ℱ : Filtration ℕ mΩ} {τ : Ω → WithTop ℕ}
-
-/-- For a stopping time with values in `WithTop ℕ`, `{ω | n < τ ω}` is `ℱ n`-measurable, at the
-cast `(n : WithTop ℕ)`. -/
-theorem IsStoppingTime.measurableSet_natCast_lt (hτ : IsStoppingTime ℱ τ) (n : ℕ) :
-    MeasurableSet[ℱ n] {ω | (n : WithTop ℕ) < τ ω} := by
-  rw [Nat.cast_withTop]
-  exact hτ.measurableSet_gt n
 
 /-- For a stopping time `τ` with values in `WithTop ℕ`, the natural number `ENat.toNat (τ ω)`, which
 is `τ ω` when it is finite, is measurable. -/
 theorem IsStoppingTime.measurable_toNat (hτ : IsStoppingTime ℱ τ) :
     Measurable fun ω ↦ ENat.toNat (τ ω) :=
   (measurable_of_countable fun n : WithTop ℕ ↦ ENat.toNat n).comp hτ.measurable'
-
-/-- The constant time `(n : WithTop ℕ)` is a stopping time. -/
-theorem isStoppingTime_natCast (n : ℕ) : IsStoppingTime ℱ fun _ ↦ (n : WithTop ℕ) := by
-  rw [Nat.cast_withTop]
-  exact isStoppingTime_const ℱ n
-
-/-- The minimum of a stopping time with values in `WithTop ℕ` and the cast `(n : WithTop ℕ)` is a
-stopping time. -/
-theorem IsStoppingTime.min_natCast (hτ : IsStoppingTime ℱ τ) (n : ℕ) :
-    IsStoppingTime ℱ fun ω ↦ min (τ ω) n := by
-  rw [Nat.cast_withTop]
-  exact hτ.min_const n
 
 /-- A time with values in `WithTop ℕ` is finite exactly where it is at most some `n : ℕ`. -/
 theorem iUnion_setOf_le_natCast (τ : Ω → WithTop ℕ) :

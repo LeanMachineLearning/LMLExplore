@@ -263,7 +263,7 @@ private lemma isStoppedTreeLaw_natCast (H : Set (Measure 𝓧)) (ν : Measure �
     IsStoppedTreeLaw H ν m n ω
       (Measure.infinitePi fun i ↦ if i < n then Measure.dirac (ω i) else ν, fun _ ↦ n) where
   isTreeLaw := .infinitePi n ω
-  isStoppingTime := isStoppingTime_natCast n
+  isStoppingTime := isStoppingTime_const _ n
   le_time _ := le_rfl
   time_le _ := Nat.cast_le.2 (n.le_add_right m)
 
@@ -281,7 +281,7 @@ private lemma finitaryEnvelopeWithin_le_iSup_lintegral (hE : ∀ n, DependsOn (E
     refine le_iSup_of_le ⟨_, hq⟩ (le_of_eq ?_)
     rw [lintegral_congr_ae (g := fun _ ↦ E n ω), lintegral_const, measure_univ, mul_one]
     filter_upwards [hq.isTreeLaw.ae_forall_lt_eq] with ω' h
-    exact (stoppedValue_of_eq_natCast (τ := fun _ ↦ (n : WithTop ℕ)) rfl).trans (hE n h)
+    exact (stoppedValue_of_eq (τ := fun _ ↦ n) rfl).trans (hE n h)
   induction m generalizing n ω with
   | zero => simpa using hstop 0 n ω
   | succ m ih =>

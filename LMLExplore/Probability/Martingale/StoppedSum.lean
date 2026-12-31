@@ -11,7 +11,6 @@ public import Mathlib.Probability.Process.Stopping
 import LMLExplore.MeasureTheory.Function.L2Space.Basic
 import LMLExplore.MeasureTheory.Integral.RandomSum
 import LMLExplore.Probability.Martingale.L2Convergence
-import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 import TauCeti.MeasureTheory.Function.LpSeminorm.Lintegral
 
@@ -83,7 +82,7 @@ theorem IsStoppingTime.lintegral_sum_range_condLExp [IsFiniteMeasure P] (hτ : I
   rw [lintegral_sum_range_toNat_eq_tsum hτm hτ_top fun t ↦ (hg t).restrict,
     lintegral_sum_range_toNat_eq_tsum hτm hτ_top fun t ↦
       ((measurable_condLExp _ _ _).mono (ℱ.le t) le_rfl).aemeasurable]
-  exact tsum_congr fun t ↦ setLIntegral_condLExp (ℱ.le t) P (g t) (hτ.measurableSet_natCast_lt t)
+  exact tsum_congr fun t ↦ setLIntegral_condLExp (ℱ.le t) P (g t) (hτ.measurableSet_gt t)
 
 section Increments
 
@@ -94,7 +93,7 @@ variable {E : Type*} [NormedAddCommGroup E] {ζ : ℕ → Ω → E}
 private lemma IsStoppingTime.aestronglyMeasurable_indicator_natCast_lt (hτ : IsStoppingTime ℱ τ)
     (hζ : ∀ t, AEStronglyMeasurable[ℱ (t + 1)] (ζ t) P) (t : ℕ) :
     AEStronglyMeasurable[ℱ (t + 1)] ({ω | (t : WithTop ℕ) < τ ω}.indicator (ζ t)) P :=
-  ⟨_, (hζ t).stronglyMeasurable_mk.indicator (ℱ.mono t.le_succ _ (hτ.measurableSet_natCast_lt t)),
+  ⟨_, (hζ t).stronglyMeasurable_mk.indicator (ℱ.mono t.le_succ _ (hτ.measurableSet_gt t)),
     (hζ t).ae_eq_mk.indicator⟩
 
 /-- The sum of the second moments of the stopped increments is the expected sum of the conditional
@@ -109,7 +108,7 @@ private lemma IsStoppingTime.tsum_lintegral_enorm_sq_indicator_natCast_lt [IsFin
   rw [hτ.lintegral_sum_range_condLExp hτ_top hg,
     lintegral_sum_range_toNat_eq_tsum hτ.measurable'.aemeasurable hτ_top fun t ↦ (hg t).restrict]
   refine tsum_congr fun t ↦ ?_
-  rw [← lintegral_indicator (ℱ.le t _ (hτ.measurableSet_natCast_lt t))]
+  rw [← lintegral_indicator (s := {ω | t < τ ω}) (ℱ.le t _ (hτ.measurableSet_gt t))]
   refine lintegral_congr fun ω ↦ ?_
   by_cases ht : (t : WithTop ℕ) < τ ω <;> simp [Set.indicator, ht]
 
