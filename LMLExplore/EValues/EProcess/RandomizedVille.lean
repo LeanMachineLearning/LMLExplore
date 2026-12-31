@@ -115,11 +115,11 @@ theorem IsEProcess.measure_exists_inv_le_or_le_mul_stoppedValueLimsup_le (hE : I
       exact ⟨nonpos_iff_eq_zero.1 (hE.measure_exists_inv_le_le hP 0),
         nonpos_iff_eq_zero.1 (hp.measure_le_le P hP 0)⟩
   -- Step 1: the stopping time `ρ = min τ T`, with `T` the first time `E` reaches `α⁻¹`
-  set T := hittingAfter E (Ici α⁻¹) 0
+  set T := fun ω ↦ Function.hittingAfter (E · ω) (Ici α⁻¹) 0
   have hT : IsStoppingTime ℱ T := hE.adapted.isStoppingTime_hittingAfter measurableSet_Ici
   have hT_mem {ω : Ω} (h : T ω ≠ ⊤) : α⁻¹ ≤ stoppedValueLimsup E T ω := by
     rw [stoppedValueLimsup_eq_stoppedValue h]
-    exact hittingAfter_mem_set_of_ne_top h
+    exact Function.hittingAfter_mem_of_ne_top h
   -- Step 2: the rejection event is contained in `{min p 1 ≤ α * E ρ}`
   have h_sub : {ω | (∃ n : ℕ, n < τ ω ∧ α⁻¹ ≤ E n ω) ∨ p ω ≤ α * stoppedValueLimsup E τ ω} ⊆
       {ω | min (p ω) 1 ≤ α * stoppedValueLimsup E (fun ω ↦ min (τ ω) (T ω)) ω} := by
@@ -134,7 +134,8 @@ theorem IsEProcess.measure_exists_inv_le_or_le_mul_stoppedValueLimsup_le (hE : I
       rw [not_lt] at hTτ
       rw [mem_ofPred_eq, stoppedValueLimsup_congr (τ' := τ) (min_eq_left hTτ)]
       rcases hω with ⟨n, hnτ, hn⟩ | hω
-      · exact absurd ((hittingAfter_le_of_mem (zero_le : 0 ≤ n) hn).trans_lt hnτ) hTτ.not_gt
+      · exact absurd ((Function.hittingAfter_le_of_mem (zero_le : 0 ≤ n) hn).trans_lt hnτ)
+          hTτ.not_gt
       · exact (min_le_left _ _).trans hω
   -- Step 3: randomized optional stopping at `ρ`, with the p-variable `min p 1`
   have hp_indep : Indep (MeasurableSpace.comap (fun ω ↦ min (p ω) 1) inferInstance)

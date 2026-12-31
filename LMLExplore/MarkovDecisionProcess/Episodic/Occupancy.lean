@@ -8,6 +8,7 @@ module
 public import LMLExplore.MarkovDecisionProcess.Episodic.Value.Basic
 public import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
+import TauCeti.Probability.Kernel.Composition.IntegralCompProd
 
 /-!
 # Occupancy measures of Markov policies in an episodic MDP

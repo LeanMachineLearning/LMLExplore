@@ -139,8 +139,8 @@ under every member `P` of the null. -/
 theorem mul_measure_hittingAfter_extend_le_lintegral_sub (ht : StrictMono t)
     (hM : IsEDetector M (ℱ.comp ht.monotone) S) (hP : P ∈ S) (c : ℝ≥0∞) (n : ℕ)
     {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime ℱ σ) :
-    c * P {ω | hittingAfter (Function.extend t M 0) (Ici c) n ω ≤ σ ω ∧
-        hittingAfter (Function.extend t M 0) (Ici c) n ω < ⊤} ≤
+    c * P {ω | Function.hittingAfter (Function.extend t M 0 · ω) (Ici c) n ≤ σ ω ∧
+        Function.hittingAfter (Function.extend t M 0 · ω) (Ici c) n < ⊤} ≤
       ∫⁻ ω, (ENat.toENNReal (σ ω) - t 0) ∂P :=
   mul_measure_hittingAfter_le_of_forall_isStoppingTime (hM.adapted.extend ht) hσ
     (fun _ hτ ⟨_, hτN⟩ hτσ ↦ (hM.lintegral_stoppedValue_extend_le ht hτ
@@ -153,15 +153,17 @@ e-detector for the reduced filtration of a strictly increasing sequence `t` of b
 optional-horizon ARL-valid for `ℱ` at the scale `t 0 + c`. -/
 theorem isOptionallyARLValid_hittingAfter_extend (ht : StrictMono t)
     (hM : IsEDetector M (ℱ.comp ht.monotone) S) (hc : c ≠ 0) :
-    IsOptionallyARLValid (hittingAfter (Function.extend t M 0) (Ici c) 1) ℱ S (t 0 + c) := by
+    IsOptionallyARLValid (fun ω ↦ Function.hittingAfter (Function.extend t M 0 · ω) (Ici c) 1) ℱ S
+      (t 0 + c) := by
   have hT := isAlarm_hittingAfter (hM.adapted.extend ht) (measurableSet_Ici (a := c))
   refine ⟨hT, fun σ hσ P hP ↦ ?_⟩
-  set T := hittingAfter (Function.extend t M 0) (Ici c) 1
+  set T := fun ω ↦ Function.hittingAfter (Function.extend t M 0 · ω) (Ici c) 1
   set A := {ω | T ω ≤ σ ω ∧ T ω < ⊤}
   have hA : MeasurableSet A := hT.isStoppingTime.measurableSet_le_and_lt_top hσ
   -- a finite alarm is at the end of a block, so it is not before `t 0`
   have hAσ (ω : Ω) (hω : ω ∈ A) : (t 0 : ℝ≥0∞) ≤ ENat.toENNReal (σ ω) := by
-    have hTω : c ≤ Function.extend t M 0 (T ω).untopA ω := hittingAfter_mem_set_of_ne_top hω.2.ne
+    have hTω : c ≤ Function.extend t M 0 (T ω).untopA ω :=
+      Function.hittingAfter_mem_of_ne_top hω.2.ne
     obtain ⟨k, hk⟩ : ∃ k, t k = (T ω).untopA := by
       by_contra h
       rw [Function.extend_apply' _ _ _ h] at hTω
@@ -257,7 +259,8 @@ along blocks reaches `c` is optional-horizon ARL-valid for `ℱ` at the scale `t
 theorem isOptionallyARLValid_hittingAfter_blockShiryaevRoberts (ht : StrictMono t)
     (hF_meas : ∀ k, Measurable[ℱ (t (k + 1))] (F k)) (hF : ∀ k, IsCondEVar (F k) (ℱ (t k)) S)
     (hc : c ≠ 0) :
-    IsOptionallyARLValid (hittingAfter (blockShiryaevRoberts t F) (Ici c) 1) ℱ S (t 0 + c) := by
+    IsOptionallyARLValid (fun ω ↦ Function.hittingAfter (blockShiryaevRoberts t F · ω) (Ici c) 1) ℱ
+      S (t 0 + c) := by
   rw [blockShiryaevRoberts_def]
   exact (isEDetector_comp_shiryaevRoberts_prod_Ico ht hF_meas
     hF).isOptionallyARLValid_hittingAfter_extend ht hc
@@ -277,21 +280,22 @@ at most `m * N` observations after `t j`, where `N ≥ 1` is the first number of
 `j` on over which the product of the factors is at least `c`. -/
 theorem toENNReal_hittingAfter_blockShiryaevRoberts_sub_le (ht : StrictMono t) {m j : ℕ}
     (htm : ∀ i, t (j + i) ≤ t j + i * m) (F : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) (ω : Ω) :
-    ENat.toENNReal (hittingAfter (blockShiryaevRoberts t F) (Ici c) 1 ω) - t j ≤
+    ENat.toENNReal (Function.hittingAfter (blockShiryaevRoberts t F · ω) (Ici c) 1) - t j ≤
       m * ENat.toENNReal
-        (hittingAfter (fun n ω ↦ ∏ i ∈ Finset.range n, F (j + i) ω) (Ici c) 1 ω) := by
+        (Function.hittingAfter (fun n ↦ ∏ i ∈ Finset.range n, F (j + i) ω) (Ici c) 1) := by
   have hm : m ≠ 0 := by
     rintro rfl
     exact (htm 1).not_gt (by simpa using ht j.lt_succ_self)
   rw [← ENat.toENNReal_withTop_natCast (t j), ← ENat.toENNReal_withTop_sub]
-  refine toENNReal_le_mul_toENNReal_hittingAfter hm fun i hi hic ↦ tsub_le_iff_left.2 ?_
+  refine Function.toENNReal_le_mul_toENNReal_hittingAfter hm fun i hi hic ↦ tsub_le_iff_left.2 ?_
   -- the statistic is at least `c` at the end `t (j + i)` of the `i` blocks
   have hc : c ≤ blockShiryaevRoberts t F (t (j + i)) ω := by
     refine le_trans ?_ (prod_Ico_le_blockShiryaevRoberts ht.injective F
       (Nat.lt_add_of_pos_right hi) ω)
     rw [Finset.prod_Ico_eq_prod_range, Nat.add_sub_cancel_left]
     exact hic
-  exact (hittingAfter_le_of_mem ((hi.trans (Nat.le_add_left i j)).trans ht.le_apply) hc).trans
+  exact (Function.hittingAfter_le_of_mem
+    ((hi.trans (Nat.le_add_left i j)).trans ht.le_apply) hc).trans
     ((Nat.cast_le.2 (htm i)).trans_eq (Nat.cast_add _ _))
 
 /-- **The delay of the Shiryaev–Roberts alarm along blocks** [EVR26, Note 61]. Let the factors `F k`
@@ -304,7 +308,8 @@ theorem lintegral_hittingAfter_blockShiryaevRoberts_sub_le {μ : Measure Ω} (ht
     {m j : ℕ} (htm : ∀ i, t (j + i) ≤ t j + i * m) (hF : iIndepFun (fun i ↦ F (j + i)) μ)
     (hFm : ∀ i, Measurable (F (j + i))) {a C : ℝ} (ha : 0 < a)
     (haF : ∀ i, (a : EReal) ≤ ∫ᵉ ω, min (ENNReal.log (F (j + i) ω)) C ∂μ) {b : ℝ} (hb : 1 ≤ b) :
-    ∫⁻ ω, (ENat.toENNReal (hittingAfter (blockShiryaevRoberts t F) (Ici (ENNReal.ofReal b)) 1 ω)
+    ∫⁻ ω, (ENat.toENNReal
+      (Function.hittingAfter (blockShiryaevRoberts t F · ω) (Ici (ENNReal.ofReal b)) 1)
         - t j) ∂μ ≤ ENNReal.ofReal (m * (Real.log b + C) / a) := by
   refine (lintegral_mono fun ω ↦
     toENNReal_hittingAfter_blockShiryaevRoberts_sub_le ht htm F _ ω).trans ?_

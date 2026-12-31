@@ -16,7 +16,8 @@ A countable product of measurable embeddings of the coordinates is a measurable 
 
 Mathlib's `MeasurableEquiv.piCongrRight e` is the measurable equivalence of the products
 `∀ i, X i` and `∀ i, Y i` given by a family `e` of measurable equivalences of the coordinates. This
-file gives its underlying function and its inverse, as Mathlib does for `Equiv.piCongrRight`.
+file gives its inverse, as Mathlib does for `Equiv.piCongrRight`
+(`MeasurableEquiv.piCongrRight_symm`).
 
 LML's `MeasurableEquiv.finSuccProd` splits off the last entry of a tuple. It maps the first `n + 1`
 terms of a sequence to its first `n` terms and its term `n` (`MeasurableEquiv.finSuccProd_initSeg`).
@@ -54,11 +55,6 @@ end MeasureTheory
 namespace MeasurableEquiv
 
 variable {ι : Type*} {X Y : ι → Type*} [∀ i, MeasurableSpace (X i)] [∀ i, MeasurableSpace (Y i)]
-
-/-- The equivalence `MeasurableEquiv.piCongrRight e` applies `e i` to the coordinate `i`. -/
-@[simp]
-lemma coe_piCongrRight (e : ∀ i, X i ≃ᵐ Y i) : ⇑(piCongrRight e) = fun x i ↦ e i (x i) :=
-  (rfl)
 
 /-- The inverse of `MeasurableEquiv.piCongrRight e` is given by the inverses of the `e i`. -/
 @[simp]

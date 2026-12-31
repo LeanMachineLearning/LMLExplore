@@ -13,7 +13,6 @@ import LMLExplore.MeasureTheory.Measure.Real
 import LMLExplore.MeasureTheory.Function.ConditionalExpectation.SetIntegral
 import LMLExplore.Probability.Moments.Bernstein
 import Mathlib.MeasureTheory.Function.ConditionalExpectation.CondJensen
-import Mathlib.Probability.Moments.Variance
 import TauCeti.Analysis.Real.Sqrt
 
 /-!
@@ -103,7 +102,7 @@ private lemma le_three_mul_add_of_sub_lt_sqrt_add {ui uk Zi Zk n L : ℝ} (hui :
   have hamgm (v : ℝ) (hv : 0 ≤ v) :
       √(2 * (4 * B ^ 2 * v * n) * L) ≤ (8 * B ^ 2 * L + n * v) / 2 := by
     rw [show 2 * (4 * B ^ 2 * v * n) * L = 8 * B ^ 2 * L * (n * v) by ring]
-    exact sqrt_mul_le_half_add (by positivity) (by positivity)
+    exact sqrt_mul_le_half_add (by positivity)
   rw [← sub_le_iff_le_add', le_div_iff₀ hn]
   linarith [hamgm ui hui, hamgm uk huk, mul_nonneg (sq_nonneg B) hL]
 

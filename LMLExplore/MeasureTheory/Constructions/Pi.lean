@@ -14,16 +14,12 @@ import LMLExplore.Algebra.BigOperators.Field
 import LMLExplore.Algebra.BigOperators.Group.Finset.Piecewise
 import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
-import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
 import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Analytic.Uniqueness
-import TauCeti.MeasureTheory.Constructions.Pi
-import TauCeti.MeasureTheory.MeasurableSpace.CountablyGenerated
-import TauCeti.MeasureTheory.Integral.Pi
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 import all Mathlib.MeasureTheory.Constructions.Pi
 
@@ -156,8 +152,6 @@ with positive probability exactly when it is not a point mass; this is adapted f
 * `MeasureTheory.Measure.tendsto_pi_singleton`: if the masses `P k i {x i}` of the coordinates of
   a point tend to those under finite measures `μ i`, the masses `Measure.pi (P k) {x}` tend to
   `Measure.pi μ {x}`.
-* `MeasureTheory.Measure.pi_mono`: if `μ i ≤ ν i` for every `i`, then
-  `Measure.pi μ ≤ Measure.pi ν`.
 * `MeasureTheory.Measure.withDensity_prod_le_pi`: if `(μ i).withDensity (f i) ≤ ν i` for every
   `i`, then `(Measure.pi μ).withDensity (fun x ↦ ∏ i, f i (x i)) ≤ Measure.pi ν`.
 * `MeasureTheory.Measure.map_pi_comp_eq_map_pi_map`:
@@ -165,11 +159,9 @@ with positive probability exactly when it is not a point mass; this is adapted f
 * `MeasureTheory.Measure.exists_seq_measurableSet_pi_apply_eq`: countably many measurable sets of
   finite powers of `α` are determined by countably many measurable sets of `α`, for products of
   copies of finite measures.
-* `MeasureTheory.Measure.pi_restrict_eq_pow_smul_pi_cond`:
-  `Measure.pi (fun _ ↦ μ.restrict B) = μ B ^ card ι • Measure.pi (fun _ ↦ μ[|B])`.
 * `MeasureTheory.Measure.pi_cond`:
   `Measure.pi (fun i ↦ (μ i)[|B i]) = (Measure.pi μ)[|univ.pi B]`.
-* `MeasureTheory.Measure.pi_smul`:
+* `MeasureTheory.Measure.pi_smul_of_ne_top`:
   `Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ` for finite constants `c i`.
 * `MeasureTheory.Measure.prod_smul_pi_le`:
   `(∏ i, c i) • Measure.pi μ ≤ Measure.pi (fun i ↦ c i • μ i)` for all constants `c i`.
@@ -329,36 +321,22 @@ lemma le_pi_iff {μ : ∀ i, Measure (Ω i)} {T : Measure (∀ i, Ω i)} :
     _ ≤ ∏ i, μ i (toMeasurable (μ i) (s i)) := h _ fun i ↦ measurableSet_toMeasurable _ _
     _ = ∏ i, μ i (s i) := by simp only [measure_toMeasurable]
 
-/-- The mass of a measurable box under a product of measures, σ-finite or not, is at most the
-product of the masses of its sides. For σ-finite measures it is an equality,
-`MeasureTheory.Measure.pi_pi`. -/
-lemma pi_pi_le (μ : ∀ i, Measure (Ω i)) {s : ∀ i, Set (Ω i)} (hs : ∀ i, MeasurableSet (s i)) :
-    Measure.pi μ (Set.univ.pi s) ≤ ∏ i, μ i (s i) :=
-  le_pi_iff.1 le_rfl s hs
-
 /-- A product of measures with a zero factor is `0`. -/
 lemma pi_eq_zero {μ : ∀ i, Measure (Ω i)} {i : ι} (h : μ i = 0) : Measure.pi μ = 0 := by
   rw [← measure_univ_eq_zero, ← nonpos_iff_eq_zero, ← Set.pi_univ]
-  exact (pi_pi_le μ fun _ ↦ .univ).trans_eq (Finset.prod_eq_zero (Finset.mem_univ i) (by simp [h]))
-
-/-- **Monotonicity of the product measure.** The product of measures is monotone in its factors: if
-`μ i ≤ ν i` for every `i`, then `Measure.pi μ ≤ Measure.pi ν`. -/
-@[gcongr]
-lemma pi_mono {μ ν : ∀ i, Measure (Ω i)} (h : ∀ i, μ i ≤ ν i) :
-    Measure.pi μ ≤ Measure.pi ν :=
-  le_pi_iff.2 fun s hs ↦ (pi_pi_le μ hs).trans (Finset.prod_le_prod fun i _ ↦ h i (s i))
+  exact (pi_pi_le μ _).trans_eq (Finset.prod_eq_zero (Finset.mem_univ i) (by simp [h]))
 
 /-- The product of the multiples `c i • μ i` is at least `∏ i, c i` times the product of the `μ i`.
-For finite constants it is an equality, `MeasureTheory.Measure.pi_smul`. -/
+For finite constants it is an equality, `MeasureTheory.Measure.pi_smul_of_ne_top`. -/
 lemma prod_smul_pi_le (c : ι → ℝ≥0∞) (μ : ∀ i, Measure (Ω i)) :
     (∏ i, c i) • Measure.pi μ ≤ Measure.pi fun i ↦ c i • μ i := le_pi_iff.2 fun s hs ↦ by
   simp only [smul_apply, smul_eq_mul, Finset.prod_mul_distrib]
   gcongr
-  exact pi_pi_le μ hs
+  exact pi_pi_le μ s
 
 /-- The product of the multiples `c i • μ i` by finite constants is `∏ i, c i` times the product of
 the `μ i`. -/
-lemma pi_smul {c : ι → ℝ≥0∞} (hc : ∀ i, c i ≠ ∞) (μ : ∀ i, Measure (Ω i)) :
+lemma pi_smul_of_ne_top {c : ι → ℝ≥0∞} (hc : ∀ i, c i ≠ ∞) (μ : ∀ i, Measure (Ω i)) :
     Measure.pi (fun i ↦ c i • μ i) = (∏ i, c i) • Measure.pi μ := by
   by_cases h0 : ∃ i, c i = 0
   · obtain ⟨i, hi⟩ := h0
@@ -378,8 +356,8 @@ lemma pi_smul {c : ι → ℝ≥0∞} (hc : ∀ i, c i ≠ ∞) (μ : ∀ i, Mea
 `ν`. -/
 lemma pi_const_smul {α : Type*} {mα : MeasurableSpace α} (ν : Measure α) (s : ℝ≥0) :
     Measure.pi (fun _ : ι ↦ s • ν) = s ^ Fintype.card ι • Measure.pi (fun _ : ι ↦ ν) := by
-  simp_rw [ENNReal.smul_def, pi_smul (fun _ ↦ ENNReal.coe_ne_top) (fun _ ↦ ν), Finset.prod_const,
-    Finset.card_univ, ENNReal.coe_pow]
+  simp_rw [ENNReal.smul_def, pi_smul_of_ne_top (fun _ ↦ ENNReal.coe_ne_top) (fun _ ↦ ν),
+    Finset.prod_const, Finset.card_univ, ENNReal.coe_pow]
 
 /-- The image of a product of measures, σ-finite or not, by measurable maps of the coordinates is at
 most the product of the images. If the images are σ-finite it is an equality,
@@ -392,7 +370,7 @@ lemma pi_map_pi_le (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i} (hf
     ext x
     simp
   rw [map_apply (by fun_prop) (.univ_pi hs), h]
-  refine (pi_pi_le μ fun i ↦ hf i (hs i)).trans_eq (Finset.prod_congr rfl fun i _ ↦ ?_)
+  refine (pi_pi_le μ _).trans_eq (Finset.prod_congr rfl fun i _ ↦ ?_)
   rw [map_apply (hf i) (hs i)]
 
 /-- **The restriction of a product along measurable embeddings** of the coordinates is the product
@@ -404,7 +382,7 @@ lemma pi_comap_piMap (μ : ∀ i, Measure (𝓨 i)) {f : ∀ i, Ω i → 𝓨 i}
   refine le_antisymm (le_pi_iff.2 fun s hs ↦ ?_) ?_
   · rw [hF.comap_apply, Set.piMap_image_univ_pi]
     simp_rw [(hf _).comap_apply]
-    exact pi_pi_le μ fun i ↦ (hf i).measurableSet_image.2 (hs i)
+    exact pi_pi_le μ _
   -- the other inequality, for the images by the embedding
   have h : (Measure.pi fun i ↦ (μ i).comap (f i)).map (Pi.map f) ≤ Measure.pi μ :=
     (pi_map_pi_le _ fun i ↦ (hf i).measurable).trans
@@ -429,11 +407,8 @@ lemma pi_map_piMap (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i}
       ext x
       simp
     rw [ae_iff, h_box, ← nonpos_iff_eq_zero]
-    refine (pi_pi_le _ fun j ↦ ?_).trans_eq (Finset.prod_eq_zero (Finset.mem_univ i) ?_)
-    · rcases eq_or_ne j i with rfl | hj
-      · simpa using (hf j).measurableSet_range
-      · simp [hj]
-    · simp [(hf i).map_apply]
+    exact (pi_pi_le _ _).trans_eq
+      (Finset.prod_eq_zero (Finset.mem_univ i) (by simp [(hf i).map_apply]))
   rw [← restrict_eq_self_of_ae_mem h_range, ← (measurableEmbedding_piMap hf).map_comap,
     pi_comap_piMap _ hf]
   simp_rw [(hf _).comap_map]
@@ -443,7 +418,9 @@ images. The measures need not be σ-finite. -/
 lemma pi_map_piCongrRight (μ : ∀ i, Measure (Ω i)) (e : ∀ i, Ω i ≃ᵐ 𝓨 i) :
     (Measure.pi μ).map (MeasurableEquiv.piCongrRight e) =
       Measure.pi fun i ↦ (μ i).map (e i) := by
-  rw [MeasurableEquiv.coe_piCongrRight]
+  -- the underlying function of `MeasurableEquiv.piCongrRight e`, by definition
+  have h_coe : ⇑(MeasurableEquiv.piCongrRight e) = Pi.map fun i ↦ ⇑(e i) := rfl
+  rw [h_coe]
   exact pi_map_piMap μ fun i ↦ (e i).measurableEmbedding
 
 /-- **Reindexing a product measure.** For an equivalence `e`, the map `x ↦ x ∘ e` carries the
@@ -460,9 +437,7 @@ lemma _root_.MeasureTheory.measurePreserving_pi_comp_equiv {ι' : Type*} [Fintyp
       ext x
       simp [e.surjective.forall]
     rw [map_apply hm (.univ_pi hs), h]
-    refine (pi_pi_le μ (e.surjective.forall.2 fun i ↦ ?_)).trans_eq ?_
-    · simpa using hs i
-    · simp [← e.prod_comp]
+    exact (pi_pi_le μ _).trans_eq (by simp [← e.prod_comp])
   -- the same inequality for the inverse map
   have h : (Measure.pi fun i ↦ μ (e i)).map (MeasurableEquiv.piCongrLeft Ω e) ≤ Measure.pi μ := by
     refine le_pi_iff.2 fun s hs ↦ ?_
@@ -471,7 +446,7 @@ lemma _root_.MeasureTheory.measurePreserving_pi_comp_equiv {ι' : Type*} [Fintyp
       ext x
       simp [e.surjective.forall, MeasurableEquiv.coe_piCongrLeft]
     rw [MeasurableEquiv.map_apply, h]
-    exact (pi_pi_le _ fun i ↦ hs (e i)).trans_eq (e.prod_comp fun i ↦ μ i (s i))
+    exact (pi_pi_le _ _).trans_eq (e.prod_comp fun i ↦ μ i (s i))
   have h_id : (fun (x : ∀ i, Ω i) i ↦ x (e i)) ∘ MeasurableEquiv.piCongrLeft Ω e = id := by
     ext x i
     simp [MeasurableEquiv.coe_piCongrLeft]
@@ -620,20 +595,6 @@ theorem exists_seq_measurableSet_pi_apply_eq {α : Type*} [MeasurableSpace α] {
     pi_map_pi fun _ ↦ hq.aemeasurable, hmap]
 
 open ProbabilityTheory in
-/-- Restricting every factor of a product of copies of `μ` to a set `B` of finite positive measure
-gives the product of the conditional measures `μ[|B]`, scaled by `μ(B) ^ card ι`. -/
-lemma pi_restrict_eq_pow_smul_pi_cond {α : Type*} {mα : MeasurableSpace α} {μ : Measure α}
-    [SigmaFinite μ] {B : Set α} (hB0 : μ B ≠ 0) (hB : μ B ≠ ⊤) :
-    Measure.pi (fun _ : ι ↦ μ.restrict B) =
-      μ B ^ Fintype.card ι • Measure.pi (fun _ : ι ↦ μ[|B]) := by
-  refine Measure.pi_eq fun s hs ↦ ?_
-  rw [smul_apply, Measure.pi_pi, smul_eq_mul, ← Finset.card_univ, ← Finset.prod_const,
-    ← Finset.prod_mul_distrib]
-  refine Finset.prod_congr rfl fun i _ ↦ ?_
-  rw [cond_apply' (hs i), Measure.restrict_apply (hs i), ← mul_assoc,
-    ENNReal.mul_inv_cancel hB0 hB, one_mul, Set.inter_comm]
-
-open ProbabilityTheory in
 /-- The product of the conditional measures `(μ i)[|B i]` on sets `B i` of finite measure is the
 product measure conditioned on the box `univ.pi B`. -/
 lemma pi_cond {μ : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (μ i)] {B : ∀ i, Set (Ω i)}
@@ -686,7 +647,7 @@ lemma pi_add_sum_pi_update_le [DecidableEq ι] (μ ν : ∀ i, Measure (Ω i)) :
   simp only [add_apply, _root_.sum_apply]
   calc Measure.pi μ (Set.univ.pi s) + ∑ i, Measure.pi (Function.update μ i (ν i)) (Set.univ.pi s)
   _ ≤ ∏ i, μ i (s i) + ∑ i, ∏ j, Function.update μ i (ν i) j (s j) := by
-    gcongr <;> exact pi_pi_le _ hs
+    gcongr <;> exact pi_pi_le _ s
   _ = ∏ i, μ i (s i) + ∑ i, ν i (s i) * ∏ j ∈ Finset.univ.erase i, μ j (s j) := by
     simp_rw [prod_update_apply]
   _ ≤ ∏ i, (μ i (s i) + ν i (s i)) := Finset.prod_add_sum_mul_prod_erase_le_prod_add _ _ _

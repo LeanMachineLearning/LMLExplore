@@ -45,7 +45,7 @@ from a state for the chain `Q`.
 The time `n` of the filtration `Filtration.piLE` knows the states `X 0, …, X n`: the states observed
 until `σ` are `X 0, …, X σ`, and `σ` counts the transitions. The equality holds in `[0, ∞]`, for
 every stopping time, which may be infinite. On a finite space, the masses of the occupation measure
-are known exactly (`TauCeti.Probability.IsMarkovChain.occupation_singleton_eq_mul_sub`).
+are known exactly (`TauCeti.Probability.IsMarkovChain.occupationMeasure_singleton_eq_mul_sub`).
 
 The upper bound is adapted from the proof of the Wald inequality in
 `EValuesResearch/Results/DependentNulls/MarkovWald.lean` in `RemyDegenne/evalues_research` at commit
@@ -83,11 +83,11 @@ theorem klDiv_trim_stoppingTime_markovChainLaw (ν μ : Measure α) [IsFiniteMea
     klDiv ((markovChainLaw ν η).trim hσ.measurableSpace_le)
         ((markovChainLaw μ κ).trim hσ.measurableSpace_le) =
       klDiv ν μ +
-        ∫⁻ x, klDiv (η x) (κ x) ∂(markovChainLaw ν η).occupation (fun n ω ↦ ω n) σ := by
+        ∫⁻ x, klDiv (η x) (κ x) ∂(markovChainLaw ν η).occupationMeasure (fun n ω ↦ ω n) σ := by
   rw [klDiv_trim_stoppingTime_eq_add_tsum hσ Measure.hasCondDistrib_eval_succ_markovChainLaw
       Measure.hasCondDistrib_eval_succ_markovChainLaw,
     markovChainLaw_map_eval_zero, markovChainLaw_map_eval_zero]
-  rw [Measure.occupation_def, lintegral_sum_measure]
+  rw [Measure.occupationMeasure_def, lintegral_sum_measure]
   refine congrArg _ (tsum_congr fun k ↦ ?_)
   rw [lintegral_map (Kernel.measurable_klDiv η κ) (measurable_pi_apply k)]
   simp
@@ -131,7 +131,7 @@ theorem klDiv_trim_stoppingTime_markovChainLaw_le [Countable α] [MeasurableSing
   rw [klDiv_trim_stoppingTime_markovChainLaw, condKL_eq_lintegral, mul_comm,
     ← smul_eq_mul, ← lintegral_smul_measure]
   gcongr
-  exact (isMarkovChain_markovChainLaw ν η).occupation_le_smul hσ hπ
+  exact (isMarkovChain_markovChainLaw ν η).occupationMeasure_le_smul hσ hπ
 
 omit [MeasurableSpace.CountablyGenerated α] in
 /-- **An upper bound on the relative entropy of the first states of two Markov chains.** On a

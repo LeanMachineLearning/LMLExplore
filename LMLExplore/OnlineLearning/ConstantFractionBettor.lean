@@ -13,7 +13,7 @@ import LMLExplore.Analysis.Normed.Group.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.OnlineLearning.FTRL.Stability
 import Mathlib.Analysis.Complex.ExponentialBounds
-import Mathlib.Analysis.Normed.Operator.Mul
+import Mathlib.Analysis.Convex.Strong.InnerProductSpace
 
 /-!
 # The constant-fraction bettor

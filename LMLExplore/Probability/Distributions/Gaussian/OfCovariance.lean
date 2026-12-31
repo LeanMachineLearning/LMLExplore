@@ -8,8 +8,6 @@ module
 public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Def
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 public import Mathlib.Probability.HasLaw
-import LMLExplore.Probability.Moments.Covariance.Matrix
-import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import TauCeti.Probability.Distributions.Gaussian.Multivariate
 
 /-!

@@ -10,6 +10,8 @@ public import LMLExplore.Probability.ProductMeasure
 public import LMLExplore.Probability.LargeDeviations.Pi
 public import LMLExplore.SequentialLearning.SumRewards
 
+import TauCeti.MeasureTheory.Measure.Prod.Extension
+
 /-!
 # Large deviations of the empirical means of a run under static allocations
 
@@ -336,7 +338,7 @@ theorem streamMeasure_le_measure_empMean_mem [Finite α]
       (by fun_prop : Measurable fun y : ℕ → α → ℝ ↦
         fun a ↦ (∑ i ∈ range (n a), y i a) / (n a : ℝ)) hU
   rw [← hZ.map_eq, Measure.map_apply_of_aemeasurable hZ.aemeasurable hG,
-    ← one_mul (P _), ← measure_univ (μ := streamMeasure ν), ← Measure.prod_preimage_fst]
+    ← mul_one (P _), ← measure_univ (μ := streamMeasure ν), ← Measure.prod_preimage_fst]
   -- The empirical mean of arm `a` is the mean of its first `N_{T,a}` rewards by count.
   refine measure_mono_ae ?_
   filter_upwards [Measure.quasiMeasurePreserving_fst.ae hS] with ω hω hG

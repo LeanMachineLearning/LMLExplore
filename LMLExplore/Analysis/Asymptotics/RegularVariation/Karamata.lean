@@ -11,7 +11,7 @@ public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 import LMLExplore.Analysis.Asymptotics.RegularVariation.UniformConvergence
 import LMLExplore.Topology.Order.LeftRightNhds
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
-import TauCeti.Probability.Density
+import TauCeti.MeasureTheory.Integral.Bochner.WithDensity
 
 /-!
 # Karamata's theorem for the integrals of a regularly varying function
@@ -383,8 +383,8 @@ theorem isEquivalent_measureReal_Ioi (hf : IsRegularlyVarying f ρ atTop) (hρ :
   refine (hf.isEquivalent_integral_Ioi hρ).congr_left ?_
   obtain ⟨X, hX⟩ := eventually_atTop.1 hf.eventually_pos
   filter_upwards [eventually_ge_atTop X] with x hx
-  refine (TauCeti.Probability.measureReal_withDensity_ofReal ?_ measurableSet_Ioi
-    hf.measurable.aemeasurable).symm
+  refine (TauCeti.MeasureTheory.measureReal_withDensity_ofReal ?_
+    measurableSet_Ioi.nullMeasurableSet hf.measurable.aemeasurable).symm
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with y hy
   exact (hX y (hx.trans (mem_Ioi.1 hy).le)).le
 
@@ -397,8 +397,8 @@ theorem isEquivalent_measureReal_Ioc_nhdsGT_zero (hf : IsRegularlyVarying f ρ (
       fun x ↦ x * f x / (ρ + 1) := by
   refine (hf.isEquivalent_integral_Ioc_nhdsGT_zero hρ).congr_left ?_
   filter_upwards [eventually_nhdsGT_forall_mem_Ioc_iff.2 hf.eventually_pos] with x hx
-  refine (TauCeti.Probability.measureReal_withDensity_ofReal ?_ measurableSet_Ioc
-    hf.measurable.aemeasurable).symm
+  refine (TauCeti.MeasureTheory.measureReal_withDensity_ofReal ?_
+    measurableSet_Ioc.nullMeasurableSet hf.measurable.aemeasurable).symm
   filter_upwards [ae_restrict_mem measurableSet_Ioc] with y hy
   exact (hx y hy).le
 
@@ -434,8 +434,8 @@ theorem isEquivalent_measureReal_Icc_neg_nhdsGT_zero (hf : IsRegularlyVarying f 
   have hgi' : IntervalIntegrable f volume (-x) 0 := by
     have h := (intervalIntegrable_iff_integrableOn_Ioc_of_le hx.le).2 hgi
     simpa using (IntervalIntegrable.iff_comp_neg (f := fun y ↦ f (-y))).1 h.symm
-  rw [TauCeti.Probability.measureReal_withDensity_ofReal ?_ measurableSet_Icc
-      hf.measurable.aemeasurable,
+  rw [TauCeti.MeasureTheory.measureReal_withDensity_ofReal ?_
+      measurableSet_Icc.nullMeasurableSet hf.measurable.aemeasurable,
     integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hx.le,
     ← intervalIntegral.integral_of_le hx.le, ← intervalIntegral.integral_of_le (by linarith),
     intervalIntegral.integral_comp_neg, neg_zero,

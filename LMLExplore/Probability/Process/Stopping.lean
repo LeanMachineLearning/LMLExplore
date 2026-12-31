@@ -9,6 +9,7 @@ public import Mathlib.Probability.Process.Stopping
 public import LMLExplore.Data.ENat.Basic
 public import TauCeti.Probability.Process.Filtration.Comp
 import Mathlib.MeasureTheory.Function.FactorsThrough
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Stopping times valued in `WithTop ℕ` and stopped adapted processes
@@ -38,8 +39,7 @@ which the process dominates its lift.
   time, and the map is measurable between the σ-algebras of the two stopping times;
   `MeasureTheory.IsStoppingTime.measurableSpace_comp_eq_comap`: if a filtration indexed by `ℕ` is
   the inverse image of the other one by the map, so is the σ-algebra of the composed stopping time.
-* `MeasureTheory.IsStoppingTime.measurableSet_le_natCast`,
-  `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
+* `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
   times, stated at the cast `(n : WithTop ℕ)` rather than the coercion `WithTop.some n`.
 * `MeasureTheory.IsStoppingTime.measurable_toNat`: the natural number `ENat.toNat (τ ω)` is
@@ -188,13 +188,6 @@ by `Nat.cast_withTop`. -/
 section NatCast
 
 variable {ℱ : Filtration ℕ mΩ} {τ : Ω → WithTop ℕ}
-
-/-- For a stopping time with values in `WithTop ℕ`, `{ω | τ ω ≤ n}` is `ℱ n`-measurable, at the
-cast `(n : WithTop ℕ)`. -/
-theorem IsStoppingTime.measurableSet_le_natCast (hτ : IsStoppingTime ℱ τ) (n : ℕ) :
-    MeasurableSet[ℱ n] {ω | τ ω ≤ n} := by
-  rw [Nat.cast_withTop]
-  exact hτ n
 
 /-- For a stopping time with values in `WithTop ℕ`, `{ω | n < τ ω}` is `ℱ n`-measurable, at the
 cast `(n : WithTop ℕ)`. -/

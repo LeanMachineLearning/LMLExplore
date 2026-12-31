@@ -25,7 +25,6 @@ measure `Q`, with atoms or not.
 
 * `ProbabilityTheory.dotProduct_covariance_mulVec`: the quadratic form of the matrix of the
   covariances is the variance of the linear combinations.
-* `ProbabilityTheory.posSemidef_covariance`: the matrix of the covariances is positive semidefinite.
 * `ProbabilityTheory.covariance_indicator_singleton_eq_diagonal_sub_vecMulVec`: the covariances of
   the indicators of the letters.
 
@@ -60,16 +59,6 @@ lemma dotProduct_covariance_mulVec [IsFiniteMeasure μ] [Fintype ι] {X : ι →
   simp only [covariance_const_mul_left, covariance_const_mul_right, dotProduct, Matrix.mulVec,
     Matrix.of_apply, Finset.mul_sum]
   exact Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ by ring
-
-/-- The matrix of the covariances of finitely many square integrable random variables is positive
-semidefinite. -/
-lemma posSemidef_covariance [IsFiniteMeasure μ] [Finite ι] {X : ι → Ω → ℝ}
-    (hX : ∀ i, MemLp (X i) 2 μ) : (Matrix.of fun i j ↦ cov[X i, X j; μ]).PosSemidef := by
-  have := Fintype.ofFinite ι
-  refine .of_dotProduct_mulVec_nonneg (Matrix.IsHermitian.ext fun i j ↦ ?_) fun a ↦ ?_
-  · simp [covariance_comm]
-  · rw [star_trivial, dotProduct_covariance_mulVec hX]
-    exact variance_nonneg _ _
 
 /-- **The covariances of the indicators of the letters** of a random letter of law `μ` are the
 entries of the matrix `diag(q) - q qᵀ`, with `q x = μ {x}`. This is the covariance matrix of the

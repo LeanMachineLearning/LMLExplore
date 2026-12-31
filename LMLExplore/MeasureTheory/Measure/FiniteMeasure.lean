@@ -92,7 +92,7 @@ theorem continuousOn_integral_of_continuousOn [TopologicalSpace Ω] [NormalSpace
   obtain ⟨g, -, hg⟩ := BoundedContinuousFunction.exists_norm_eq_domRestrict_eq_of_closed
     (BoundedContinuousFunction.ofNormedAddCommGroup (s.domRestrict f) hf.domRestrict C
       fun x ↦ hC _ (Set.mem_image_of_mem f x.property)) hs
-  refine (continuous_integral_boundedContinuousFunction g).continuousOn.congr
+  refine (continuous_integral g).continuousOn.congr
     fun μ hμ ↦ integral_congr_ae ?_
   filter_upwards [hμ] with x hx
   simpa using (DFunLike.congr_fun hg ⟨x, hx⟩).symm

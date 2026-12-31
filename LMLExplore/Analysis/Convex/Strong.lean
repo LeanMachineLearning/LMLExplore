@@ -10,10 +10,10 @@ public import LMLExplore.Analysis.Convex.Bregman.Taylor
 public import LMLExplore.Analysis.Normed.Operator.Basic
 public import LMLExplore.Topology.Semicontinuity.Basic
 public import TauCeti.Analysis.Convex.Strong
-public import Mathlib.Analysis.Convex.Strong
+public import Mathlib.Analysis.Convex.Strong.Basic
 public import Mathlib.Analysis.Normed.Module.FiniteDimension
 public import Mathlib.Topology.Semicontinuity.Basic
-import TauCeti.Analysis.Convex.Midpoint
+import TauCeti.Analysis.Convex.Midpoint.Basic
 
 /-!
 # Strong convexity through subgradients
@@ -49,8 +49,6 @@ midpoints compares `x + y` with `x - y`.
 
 ## Main statements
 
-* `StrongConvexOn.add`: [Ora, Theorem 4.6] the sum of an `m`-strongly convex and an `n`-strongly
-  convex function is `(m + n)`-strongly convex.
 * `StrongConvexOn.fun_sum`: a finite sum of `m i`-strongly convex functions is
   `(∑ i, m i)`-strongly convex.
 * `UniformConvexOn.subset`, `StrongConvexOn.subset`: uniform and strong convexity pass to convex
@@ -82,9 +80,10 @@ midpoints compares `x + y` with `x - y`.
 * `StrongConvexOn.exists_isMinOn_of_lowerSemicontinuous`: [Ora, Theorem 6.9] existence of the
   minimizer of a strongly convex function on a nonempty set `s`, not necessarily closed, whose
   extension by `⊤` off `s` is lower semicontinuous, in finite dimension.
-* `StrongConvexOn.exists_isMinOn`, `StrongConvexOn.existsUnique_isMinOn`: [Ora, Theorem 6.9]
-  existence and uniqueness of the minimizer of a lower semicontinuous strongly convex function on a
-  closed set, in finite dimension.
+* `StrongConvexOn.exists_isMinOn`: [Ora, Theorem 6.9] existence of the minimizer of a lower
+  semicontinuous strongly convex function on a closed set, in finite dimension. Existence and
+  uniqueness on a complete set, in any dimension, is Tau Ceti's
+  `StrongConvexOn.existsUnique_isMinOn`.
 * `StrongConvexOn.exists_isMinOn_add_continuousLinearMap`: the same existence for `f` plus a
   continuous linear map, as in the objectives of follow the regularized leader and mirror descent.
 * `LMLExplore.apply_sub_sub_div_le_of_mul_norm_sq_le`: `y (a - b) - D / η ≤ η / (2 m) * ‖y‖ ^ 2`
@@ -136,30 +135,11 @@ theorem subset {t : Set E} (hf : StrongConvexOn t m f) (hst : s ⊆ t) (hs : Con
     StrongConvexOn s m f :=
   UniformConvexOn.subset hf hst hs
 
-/-- **Sums of strongly convex functions** [Ora, Theorem 4.6]. The sum of an `m`-strongly convex
-function and an `n`-strongly convex function on `s` is `(m + n)`-strongly convex on `s`. -/
-theorem add (hf : StrongConvexOn s m f) (hg : StrongConvexOn s n g) :
-    StrongConvexOn s (m + n) (f + g) :=
-  (UniformConvexOn.add hf hg).mono fun r ↦ le_of_eq (by simp only [Pi.add_apply]; ring)
-
-/-- The sum of an `m`-strongly convex function and a convex function on `s` is `m`-strongly convex
-on `s`. -/
-theorem add_convexOn (hf : StrongConvexOn s m f) (hg : ConvexOn ℝ s g) :
-    StrongConvexOn s m (f + g) := by
-  simpa using hf.add (strongConvexOn_zero.2 hg)
-
 /-- The sum of an `m`-strongly convex function on `s` and a continuous linear map is
 `m`-strongly convex on `s`. -/
 theorem add_continuousLinearMap (hf : StrongConvexOn s m f) (L : E →L[ℝ] ℝ) :
     StrongConvexOn s m fun a ↦ f a + L a :=
   hf.add_convexOn (L.toLinearMap.convexOn hf.1)
-
-/-- A nonnegative multiple `c • f` of an `m`-strongly convex function on `s` is
-`(c * m)`-strongly convex on `s`. -/
-theorem smul {c : ℝ} (hc : 0 ≤ c) (hf : StrongConvexOn s m f) :
-    StrongConvexOn s (c * m) fun x ↦ c • f x :=
-  (UniformConvexOn.smul hc hf).mono fun r ↦
-    le_of_eq (by simp only [Pi.smul_apply, smul_eq_mul]; ring)
 
 /-- **Finite sums of strongly convex functions.** If each `f i`, for `i ∈ t`, is
 `m i`-strongly convex on the convex set `s`, then `∑ i ∈ t, f i` is `(∑ i ∈ t, m i)`-strongly
@@ -546,16 +526,6 @@ theorem exists_isMinOn_add_continuousLinearMap [FiniteDimensional ℝ E]
     ∃ x ∈ s, IsMinOn (f + ⇑L) s x :=
   (hf.add_continuousLinearMap L).exists_isMinOn hm hs hs_ne
     (hf_lsc.add (L.continuous.lowerSemicontinuous.lowerSemicontinuousOn s))
-
-/-- **Existence and uniqueness of the minimizer of a strongly convex function** [Ora,
-Theorem 6.9]. In finite dimension, a function that is `m`-strongly convex for some `m > 0` and
-lower semicontinuous on a nonempty closed set `s` has exactly one minimizer on `s`. -/
-theorem existsUnique_isMinOn [FiniteDimensional ℝ E] (hf : StrongConvexOn s m f) (hm : 0 < m)
-    (hs : IsClosed s) (hs_ne : s.Nonempty) (hf_lsc : LowerSemicontinuousOn f s) :
-    ∃! x, x ∈ s ∧ IsMinOn f s x := by
-  obtain ⟨x, hx, hxmin⟩ := hf.exists_isMinOn hm hs hs_ne hf_lsc
-  exact ⟨x, ⟨hx, hxmin⟩, fun y ⟨hy, hymin⟩ ↦
-    (hf.strictConvexOn hm).eq_of_isMinOn hymin hxmin hy hx⟩
 
 end StrongConvexOn
 

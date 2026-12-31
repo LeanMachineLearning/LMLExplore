@@ -19,7 +19,6 @@ import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.MarkovChain.Poisson
 import LMLExplore.Probability.MarkovChain.RecurrentClass
 import LMLExplore.Probability.MarkovChain.TransitionFrequency
-import TauCeti.Probability.Process.SuccessiveVisits
 
 /-!
 # The invariant law of the class in which the path of a Markov chain ends
@@ -156,8 +155,8 @@ private lemma ae_isProbabilityMeasure_and_invariant_limitLaw :
     ∀ᵐ x ∂markovChainLaw ν κ, IsProbabilityMeasure (κ.limitLaw x) ∧
       κ.Invariant (κ.limitLaw x) := by
   filter_upwards [κ.ae_exists_isClosedSet_setOf_infinite_eq ν] with x ⟨z, hz, hxz⟩
-  obtain ⟨π, ⟨hprob, hπ, hπz⟩, -⟩ := (isPositiveRecurrent_of_finite_communicatingClass
-    (Set.toFinite _) hz).existsUnique_invariant_communicatingClass
+  obtain ⟨π, ⟨hprob, hπ, hπz⟩, -⟩ :=
+    hz.existsUnique_invariant_probability_of_finite_communicatingClass (Set.toFinite _)
   rw [hπ.limitLaw_eq hxz (hxz ▸ hπz)]
   exact ⟨hprob, hπ⟩
 

@@ -13,13 +13,12 @@ import LMLExplore.Algebra.BigOperators.Intervals
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Dynamics.BirkhoffSum.Subadditive
-import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ExpGrowth
 import LMLExplore.MeasureTheory.Integral.Scheffe
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.Probability.ProductMeasure
-import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Dynamics.Ergodic.Function
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # The theorem of Shannon, McMillan and Breiman

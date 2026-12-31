@@ -13,8 +13,8 @@ public import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.ConditionalProbability
-import LMLExplore.Topology.Instances.EReal.Lemmas
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # Identifying the numeraire through the effective null

@@ -17,7 +17,6 @@ import LMLExplore.Analysis.SpecialFunctions.Integrals.Basic
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 import LMLExplore.Analysis.SumIntegralComparisons
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
 import Mathlib.Analysis.SumIntegralComparisons
 import TauCeti.Analysis.SpecialFunctions.Artanh
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
@@ -139,7 +138,6 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.summable_exp_neg_mul_rpow`: `∑ n, exp (-c n ^ p) < ∞` for `c, p > 0`.
 * `Real.summable_exp_neg_mul_sq_max_sub_div`: `∑ n, exp (-c (n ε - b)₊ ^ 2 / n) < ∞` for `c, ε > 0`.
 * `Real.exp_div_one_add_le_one_add`: `exp (x / (1 + l)) ≤ 1 + x` for `0 ≤ x ≤ 2 l`.
-* `Real.hasSum_pow_add_two_div_factorial`: `∑_j x ^ (j + 2) / (j + 2)! = exp x - 1 - x`.
 * `Real.exp_sub_one_sub_id_div_sq_nonneg`: `0 ≤ (exp x - 1 - x) / y ^ 2`.
 * `Real.monotoneOn_exp_sub_one_sub_id_div_sq`: `x ↦ (exp x - 1 - x) / x ^ 2` is monotone on
   `[0, ∞)`.
@@ -183,7 +181,6 @@ the form in which products of exponential bets and of likelihood ratios are writ
   on `s`.
 * `Real.prod_one_sub_mul_nonneg`: `0 ≤ ∏ i ∈ s, (1 - η i c)` for `η i, c ∈ [0, 1]`.
 * `Real.card_mul_exp_sum_div_card_le_sum_exp`: `#s exp ((∑ i ∈ s, x i) / #s) ≤ ∑ i ∈ s, exp (x i)`.
-* `Real.one_add_sq_div_two_le_cosh`: `1 + v ^ 2 / 2 ≤ cosh v`.
 * `Real.cosh_sub_one_le_sq`: `cosh v - 1 ≤ v ^ 2` for `v ^ 2 ≤ 2`.
 * `Real.sum_inv_two_pow_mul_exp_mul_sum_sign`: the moment generating function of a sum of `n`
   independent uniform signs is `cosh ^ n`.
@@ -204,7 +201,7 @@ the form in which products of exponential bets and of likelihood ratios are writ
 * `Real.two_mul_exp_sub_one_le_mul_exp_add_one` is adapted from
   `EValuesResearch/Results/DistributionBands/Chaining.lean` in `RemyDegenne/evalues_research` at
   commit `6db2ef6`.
-* `Real.one_add_sq_div_two_le_cosh`, `Real.sum_inv_two_pow_mul_exp_mul_sum_sign` and
+* `Real.sum_inv_two_pow_mul_exp_mul_sum_sign` and
   `Real.tendsto_mul_sub_sq_div_two_atTop` are adapted from the Lean proof in
   `EValuesResearch/Results/SubGaussianCompleteClass.lean` and
   `EValuesResearch/Results/SubGaussianCompleteClassAux.lean` (commit `dd4072f`) of the paper
@@ -449,15 +446,6 @@ theorem exp_div_one_add_le_one_add {x l : ℝ} (hx : 0 ≤ x) (hxl : x ≤ 2 * l
   refine le_trans ?_ (le_log_one_add_of_nonneg hx)
   rw [div_le_div_iff₀ (by linarith) (by linarith)]
   nlinarith [mul_nonneg hx (sub_nonneg.2 hxl)]
-
-/-- The tail of the exponential series after its affine part: `exp x - 1 - x` is the sum of
-`x ^ (j + 2) / (j + 2)!`. -/
-theorem hasSum_pow_add_two_div_factorial (x : ℝ) :
-    HasSum (fun j : ℕ ↦ x ^ (j + 2) / (j + 2).factorial) (exp x - 1 - x) := by
-  have h := NormedSpace.expSeries_div_hasSum_exp (𝔸 := ℝ) x
-  rw [← exp_eq_exp_ℝ] at h
-  rw [← hasSum_nat_add_iff' 2] at h
-  simpa [sum_range_succ, sub_sub] using h
 
 /-- The tail `exp x - 1 - x` of the exponential is nonnegative, so its quotient by a square is
 nonnegative. -/
@@ -834,19 +822,6 @@ theorem prod_one_sub_le_exp_neg_sum {ι : Type*} {s : Finset ι} {x : ι → ℝ
 theorem prod_one_sub_mul_nonneg {ι : Type*} {s : Finset ι} {η : ι → ℝ} {c : ℝ} (hc₀ : 0 ≤ c)
     (hc : c ≤ 1) (hη : ∀ i ∈ s, η i ∈ Set.Icc (0 : ℝ) 1) : 0 ≤ ∏ i ∈ s, (1 - η i * c) :=
   Finset.prod_nonneg fun i hi ↦ sub_nonneg.2 ((mul_le_of_le_one_left hc₀ (hη i hi).2).trans hc)
-
-/-- `cosh v` is at least `1 + v ^ 2 / 2`. -/
-theorem one_add_sq_div_two_le_cosh (v : ℝ) : 1 + v ^ 2 / 2 ≤ cosh v := by
-  have h1 : cosh v = 2 * sinh (v / 2) ^ 2 + 1 := by
-    conv_lhs => rw [show v = 2 * (v / 2) by ring]
-    rw [cosh_two_mul, cosh_sq]
-    ring
-  have h2 : (v / 2) ^ 2 ≤ sinh (v / 2) ^ 2 := by
-    rcases le_total 0 (v / 2) with h | h
-    · nlinarith [self_le_sinh_iff.2 h]
-    · nlinarith [sinh_le_self_iff.2 h]
-  rw [h1]
-  nlinarith
 
 /-- `cosh v - 1 ≤ v ^ 2` for `v ^ 2 ≤ 2`. -/
 theorem cosh_sub_one_le_sq {v : ℝ} (hv : v ^ 2 ≤ 2) : cosh v - 1 ≤ v ^ 2 := by

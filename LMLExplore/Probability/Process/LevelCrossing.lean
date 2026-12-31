@@ -21,7 +21,6 @@ import LMLExplore.Probability.Independence.FirstPassage
 import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Process.HittingTime
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
-import Mathlib.MeasureTheory.Integral.Lebesgue.Add
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 
 /-!
@@ -148,8 +147,8 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {E : ℕ → Ω → ℝ≥0∞}
 reaches `α⁻¹` at the latest at the time `k`. -/
 theorem hittingAfter_Ici_inv_le_natCast {c : ℝ} (hc : 0 < c) {ω : Ω} {α : ℝ≥0∞} (hα : α ≠ 0) {k : ℕ}
     (hk : (ENNReal.log α⁻¹).toReal / c ≤ k) (h : ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) :
-    hittingAfter E (Set.Ici α⁻¹) 0 ω ≤ k := by
-  refine hittingAfter_le_of_mem (Nat.zero_le k) ?_
+    Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0 ≤ k := by
+  refine Function.hittingAfter_le_of_mem (Nat.zero_le k) ?_
   rw [Set.mem_Ici, ← ENNReal.log_le_log_iff]
   refine le_trans ?_ h
   exact (EReal.le_coe_toReal (by simpa using hα)).trans
@@ -160,7 +159,8 @@ theorem hittingAfter_Ici_inv_le_natCast {c : ℝ} (hc : 0 < c) {ω : Ω} {α : �
 number of times `k` at which the logarithm of `E k ω` is smaller than `c k`. -/
 theorem toENNReal_hittingAfter_Ici_inv_le_ceil_add_encard {c : ℝ} (hc : 0 < c) {ω : Ω} {α : ℝ≥0∞}
     (hα : α ≠ 0) :
-    ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ≤ ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ +
+    ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) ≤ ⌈(ENNReal.log α⁻¹).toReal /
+      c⌉₊ +
       ENat.toENNReal {k : ℕ | ENNReal.log (E k ω) < ((c * k : ℝ) : EReal)}.encard := by
   set n₀ := ⌈(ENNReal.log α⁻¹).toReal / c⌉₊
   set B := {k : ℕ | ENNReal.log (E k ω) < ((c * k : ℝ) : EReal)}
@@ -174,9 +174,9 @@ theorem toENNReal_hittingAfter_Ici_inv_le_ceil_add_encard {c : ℝ} (hc : 0 < c)
     omega
   rw [Finset.mem_Icc] at hk
   have hkE : ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω) := by simpa [B] using hkB
-  have hle : hittingAfter E (Set.Ici α⁻¹) 0 ω ≤ (k : WithTop ℕ) :=
+  have hle : Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0 ≤ (k : WithTop ℕ) :=
     hittingAfter_Ici_inv_le_natCast hc hα ((Nat.le_ceil _).trans (by exact_mod_cast hk.1)) hkE
-  calc ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω)
+  calc ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0)
   _ ≤ ENat.toENNReal (k : WithTop ℕ) := ENat.toENNReal_le.2 hle
   _ = (k : ℝ≥0∞) := ENat.toENNReal_withTop_natCast k
   _ ≤ ((n₀ + hB.toFinset.card : ℕ) : ℝ≥0∞) := by exact_mod_cast hk.2
@@ -186,7 +186,7 @@ theorem toENNReal_hittingAfter_Ici_inv_le_ceil_add_encard {c : ℝ} (hc : 0 < c)
 times `k` at which the logarithm of `E k ω` is smaller than `c k`. -/
 theorem toENNReal_hittingAfter_Ici_inv_le_encard_add_mul {c : ℝ} (hc : 0 < c) {ω : Ω} {α : ℝ≥0∞}
     (hα : α ≠ 0) :
-    ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ≤
+    ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) ≤
       ENat.toENNReal {k : ℕ | ENNReal.log (E k ω) < ((c * k : ℝ) : EReal)}.encard + 1 +
         (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ := by
   refine (toENNReal_hittingAfter_Ici_inv_le_ceil_add_encard hc hα).trans ?_
@@ -217,7 +217,7 @@ logarithm of `E n ω` is at least `c n` for every `n ≥ n₀`, with `c > 0`, th
 for `α ≠ 0`, at the latest at the time `n₀ + ⌈log (1/α) / c⌉`. -/
 theorem hittingAfter_Ici_inv_le_add_ceil {c : ℝ} (hc : 0 < c) {ω : Ω} {n₀ : ℕ}
     (h : ∀ k ≥ n₀, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) {α : ℝ≥0∞} (hα : α ≠ 0) :
-    hittingAfter E (Set.Ici α⁻¹) 0 ω ≤ (n₀ + ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ : ℕ) := by
+    Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0 ≤ (n₀ + ⌈(ENNReal.log α⁻¹).toReal / c⌉₊ : ℕ) := by
   refine ENat.toENNReal_le.1 ?_
   rw [ENat.toENNReal_withTop_natCast]
   refine (toENNReal_hittingAfter_Ici_inv_le_ceil_add_encard hc hα).trans ?_
@@ -228,7 +228,7 @@ theorem hittingAfter_Ici_inv_le_add_ceil {c : ℝ} (hc : 0 < c) {ω : Ω} {n₀ 
 /-- The pathwise bound in `ℝ≥0∞`: `τ α ω ≤ n₀ + 1 + log (1/α) / c`. -/
 private lemma toENNReal_hittingAfter_le_add_mul {c : ℝ} (hc : 0 < c) {ω : Ω} {n₀ : ℕ}
     (h : ∀ k ≥ n₀, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) {α : ℝ≥0∞} (hα : α ≠ 0) :
-    ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ≤
+    ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) ≤
       (n₀ + 1 : ℝ≥0∞) + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ := by
   refine (toENNReal_hittingAfter_Ici_inv_le_encard_add_mul hc hα).trans ?_
   gcongr
@@ -242,7 +242,7 @@ logarithm of `E n ω` grows at least at the rate `L`, in the sense that
 [ARR26, Theorem 4.1]. -/
 theorem limsup_toENNReal_hittingAfter_div_log_le {L : EReal} {ω : Ω}
     (h : L ≤ liminf (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop) :
-    limsup (fun α ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+    limsup (fun α ↦ ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) /
       (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ L.toENNReal⁻¹ := by
   refine EReal.le_inv_toENNReal_iff.2 fun c hc hcL ↦ ?_
   obtain ⟨n₀, hn₀⟩ := eventually_atTop.1 ((eventually_lt_of_lt_liminf (hcL.trans_le h)).and
@@ -259,12 +259,12 @@ private lemma toENNReal_log_inv_mul_le_toENNReal_hittingAfter {c : ℝ} (hc : 0 
     (h : ∀ k ≥ n₀, ENNReal.log (E k ω) ≤ ((c * k : ℝ) : EReal)) {α : ℝ≥0∞}
     (hα : ∀ k < n₀, E k ω < α⁻¹) :
     (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹ ≤
-      ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) := by
-  by_cases htop : hittingAfter E (Set.Ici α⁻¹) 0 ω = ⊤
+      ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) := by
+  by_cases htop : Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0 = ⊤
   · exact le_top.trans_eq (ENat.toENNReal_eq_top.2 htop).symm
   obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top htop
   have hmem : α⁻¹ ≤ E n ω := by
-    simpa [hn] using hittingAfter_mem_set_of_ne_top htop
+    simpa [hn] using Function.hittingAfter_mem_of_ne_top htop
   have hn₀ : n₀ ≤ n := by
     by_contra hlt
     exact (hα n (not_le.1 hlt)).not_ge hmem
@@ -273,7 +273,7 @@ private lemma toENNReal_log_inv_mul_le_toENNReal_hittingAfter {c : ℝ} (hc : 0 
       (EReal.real_coe_toENNReal _)
   calc (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal c⁻¹
   _ ≤ ENNReal.ofReal (c * n) * ENNReal.ofReal c⁻¹ := by gcongr
-  _ = ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) := by
+  _ = ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) := by
     rw [hn, ← ENNReal.ofReal_mul (by positivity)]
     simp [mul_right_comm, hc.ne']
 
@@ -285,7 +285,7 @@ infinite; for `L ≤ 0` it is `⊤`. -/
 theorem inv_toENNReal_le_liminf_toENNReal_hittingAfter_div_log {L : EReal} {ω : Ω}
     (h : limsup (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop ≤ L)
     (hE : L ≠ ⊤ → ∀ n, E n ω ≠ ∞) :
-    L.toENNReal⁻¹ ≤ liminf (fun α ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+    L.toENNReal⁻¹ ≤ liminf (fun α ↦ ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) /
       (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) := by
   refine EReal.inv_toENNReal_le_iff.2 fun c hc hLc ↦ ?_
   obtain ⟨n₀, hn₀⟩ := eventually_atTop.1 ((eventually_lt_of_limsup_lt (h.trans_lt hLc)).and
@@ -309,7 +309,7 @@ theorem inv_toENNReal_le_liminf_toENNReal_hittingAfter_div_log {L : EReal} {ω :
 theorem tendsto_toENNReal_hittingAfter_div_log {L : EReal} {ω : Ω}
     (h : Tendsto (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop (𝓝 L))
     (hE : L ≠ ⊤ → ∀ n, E n ω ≠ ∞) :
-    Tendsto (fun α ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+    Tendsto (fun α ↦ ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) /
       (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) (𝓝 L.toENNReal⁻¹) :=
   tendsto_of_le_liminf_of_limsup_le
     (inv_toENNReal_le_liminf_toENNReal_hittingAfter_div_log h.limsup_eq.le hE)
@@ -327,19 +327,19 @@ theorem lintegral_inv_toENNReal_le_liminf_lintegral_hittingAfter_div_log {Q : Me
     (h : ∀ᵐ ω ∂Q, limsup (fun n : ℕ ↦ ENNReal.log (E n ω) / (n : EReal)) atTop ≤ L ω)
     (hE : ∀ᵐ ω ∂Q, L ω ≠ ⊤ → ∀ n, E n ω ≠ ∞) :
     ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q ≤
-      liminf (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+      liminf (fun α ↦ (∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) ∂Q) /
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) := by
   have hτ (α : ℝ≥0∞) :
-      AEMeasurable (fun ω ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω)) Q :=
+      AEMeasurable (fun ω ↦ ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0)) Q :=
     Measurable.of_discrete.comp_aemeasurable (aemeasurable_hittingAfter hEm measurableSet_Ici)
   -- Fatou's lemma, along the countably generated filter `𝓝[>] 0`
   calc ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q
-  _ ≤ ∫⁻ ω, liminf (fun α ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+  _ ≤ ∫⁻ ω, liminf (fun α ↦ ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) /
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ∂Q := by
     refine lintegral_mono_ae ?_
     filter_upwards [h, hE] with ω hω hωE
     exact inv_toENNReal_le_liminf_toENNReal_hittingAfter_div_log hω hωE
-  _ ≤ liminf (fun α ↦ ∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+  _ ≤ liminf (fun α ↦ ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) /
         (ENNReal.log α⁻¹).toENNReal ∂Q) (𝓝[>] 0) :=
     lintegral_liminf_le' fun α ↦ (hτ α).div_const _
   _ = _ := by simp_rw [div_eq_mul_inv, lintegral_mul_const'' _ (hτ _)]
@@ -354,7 +354,7 @@ theorem limsup_lintegral_hittingAfter_div_log_le_lintegral_inv_of_encard {Q : Me
     [IsFiniteMeasure Q] {c : Ω → ℝ} (hcm : AEMeasurable c Q)
     (h : ∫⁻ ω, ENat.toENNReal {k : ℕ | ENNReal.log (E k ω) < ((c ω * k : ℝ) : EReal)}.encard ∂Q
       ≠ ∞) :
-    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) ∂Q) /
       (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ ∫⁻ ω, (ENNReal.ofReal (c ω))⁻¹ ∂Q := by
   by_cases hc : ∀ᵐ ω ∂Q, 0 < c ω
   swap
@@ -380,7 +380,7 @@ private lemma limsup_lintegral_hittingAfter_div_log_le_of_min {Q : Measure Ω} [
     {L : Ω → EReal} (hL : AEMeasurable L Q) (hpos : ∀ᵐ ω ∂Q, 0 < L ω) {c K : ℝ} (hc : 0 < c)
     (h : ∫⁻ ω, ENat.toENNReal
       {k : ℕ | ENNReal.log (E k ω) < (c * k : ℝ) * min (L ω) K}.encard ∂Q ≠ ∞) :
-    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) ∂Q) /
       (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤
         (ENNReal.ofReal c)⁻¹ *
           (∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q + (ENNReal.ofReal K)⁻¹ * Q Set.univ) := by
@@ -417,7 +417,7 @@ theorem limsup_lintegral_hittingAfter_div_log_le_lintegral_inv {Q : Measure Ω} 
     {L : Ω → EReal} (hL : AEMeasurable L Q)
     (h : ∀ c : ℝ, 0 < c → c < 1 → ∀ K : ℝ, 0 < K → ∫⁻ ω, ENat.toENNReal
       {k : ℕ | ENNReal.log (E k ω) < (c * k : ℝ) * min (L ω) K}.encard ∂Q ≠ ∞) :
-    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) ∂Q) /
       (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q := by
   by_cases hI : ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q = ∞
   · rw [hI]
@@ -425,7 +425,8 @@ theorem limsup_lintegral_hittingAfter_div_log_le_lintegral_inv {Q : Measure Ω} 
   have hpos : ∀ᵐ ω ∂Q, 0 < L ω := by
     refine (ae_lt_top' (by fun_prop) hI).mono fun ω hω ↦ ?_
     simpa using EReal.toENNReal_ne_zero_iff.1 (ENNReal.inv_ne_top.1 hω.ne)
-  set X := limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+  set X := limsup (fun α ↦
+      (∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) ∂Q) /
     (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
   -- Step 1: `K → ∞` in the bound for the rate `c * min L K`
   have hXc : ∀ c : ℝ, 0 < c → c < 1 → X ≤ (ENNReal.ofReal c)⁻¹ * ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q := by
@@ -461,7 +462,7 @@ theorem limsup_lintegral_hittingAfter_div_log_le {Q : Measure Ω} [IsProbability
     {L : EReal} (h : ∀ c : ℝ, 0 < c → (c : EReal) < L → ∃ N : Ω → ℕ,
       ∫⁻ ω, (N ω : ℝ≥0∞) ∂Q ≠ ∞ ∧
         ∀ᵐ ω ∂Q, ∀ k ≥ N ω, ((c * k : ℝ) : EReal) ≤ ENNReal.log (E k ω)) :
-    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) ∂Q) /
+    limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) ∂Q) /
       (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤ L.toENNReal⁻¹ := by
   rcases le_or_gt L 0 with hL | hL
   · simp [EReal.toENNReal_of_nonpos hL]
@@ -491,19 +492,19 @@ first number `n ≥ 1` of factors whose product `∏ k < n, F k` is at least `c`
 `n ≥ 0` for which the sum `∑ k < n, X k` is at least `log c`. -/
 theorem hittingAfter_prod_le_hittingAfter_sum {F : ℕ → Ω → ℝ≥0∞} {X : ℕ → Ω → ℝ} {ω : Ω}
     (h : ∀ k, (X k ω : EReal) ≤ ENNReal.log (F k ω)) {c : ℝ} (hc : 1 < c) :
-    hittingAfter (fun n ω ↦ ∏ k ∈ Finset.range n, F k ω) (Set.Ici (ENNReal.ofReal c)) 1 ω ≤
-      hittingAfter (fun n ω ↦ ∑ k ∈ Finset.range n, X k ω) (Set.Ici (Real.log c)) 0 ω := by
-  rcases eq_or_ne (hittingAfter (fun n ω ↦ ∑ k ∈ Finset.range n, X k ω)
-    (Set.Ici (Real.log c)) 0 ω) ⊤ with htop | htop
+    Function.hittingAfter (fun n ↦ ∏ k ∈ Finset.range n, F k ω) (Set.Ici (ENNReal.ofReal c)) 1 ≤
+      Function.hittingAfter (fun n ↦ ∑ k ∈ Finset.range n, X k ω) (Set.Ici (Real.log c)) 0 := by
+  rcases eq_or_ne (Function.hittingAfter (fun n ↦ ∑ k ∈ Finset.range n, X k ω)
+      (Set.Ici (Real.log c)) 0) ⊤ with htop | htop
   · rw [htop]
     exact le_top
-  have hsum := Set.mem_Ici.1 (hittingAfter_mem_set_of_ne_top htop)
+  have hsum := Set.mem_Ici.1 (Function.hittingAfter_mem_of_ne_top htop)
   rw [← WithTop.natCast_untopA htop]
-  set n := (hittingAfter (fun n ω ↦ ∑ k ∈ Finset.range n, X k ω)
-    (Set.Ici (Real.log c)) 0 ω).untopA
+  set n := (Function.hittingAfter (fun n ↦ ∑ k ∈ Finset.range n, X k ω)
+    (Set.Ici (Real.log c)) 0).untopA
   -- the sum of no term is `0 < log c`
   have hn : n ≠ 0 := fun hn ↦ (Real.log_pos hc).not_ge (by simpa [hn] using hsum)
-  refine hittingAfter_le_of_mem (Nat.one_le_iff_ne_zero.2 hn)
+  refine Function.hittingAfter_le_of_mem (Nat.one_le_iff_ne_zero.2 hn)
     (Set.mem_Ici.2 (ENNReal.log_le_log_iff.1 ?_))
   calc ENNReal.log (ENNReal.ofReal c)
   _ = (Real.log c : EReal) := ENNReal.log_ofReal_of_pos (one_pos.trans hc)
@@ -522,8 +523,8 @@ surely nonzero. -/
 theorem iIndepFun.lintegral_hittingAfter_prod_le_of_le_eintegral_min {μ : Measure Ω}
     {F : ℕ → Ω → ℝ≥0∞} (hF : iIndepFun F μ) (hFm : ∀ k, Measurable (F k)) {a C : ℝ} (ha : 0 < a)
     (haF : ∀ k, (a : EReal) ≤ ∫ᵉ ω, min (ENNReal.log (F k ω)) C ∂μ) {b : ℝ} (hb : 1 ≤ b) :
-    ∫⁻ ω, ENat.toENNReal (hittingAfter (fun n ω ↦ ∏ k ∈ Finset.range n, F k ω)
-        (Set.Ici (ENNReal.ofReal b)) 1 ω) ∂μ ≤ ENNReal.ofReal ((Real.log b + C) / a) := by
+    ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (fun n ↦ ∏ k ∈ Finset.range n, F k ω)
+      (Set.Ici (ENNReal.ofReal b)) 1) ∂μ ≤ ENNReal.ofReal ((Real.log b + C) / a) := by
   have := hF.isProbabilityMeasure
   -- the truncated logarithms `X k`, as real numbers
   set g : ℝ≥0∞ → EReal := fun x ↦ min (ENNReal.log x) C
@@ -542,13 +543,14 @@ theorem iIndepFun.lintegral_hittingAfter_prod_le_of_le_eintegral_min {μ : Measu
   have hXC (k : ℕ) : ∀ᵐ ω ∂μ, X k ω ≤ C :=
     hXF.mono fun ω hω ↦ EReal.coe_le_coe_iff.1 ((hω k).trans_le (hgle _))
   -- for `c > b`, the product reaches `b` no later than the sum of the `X k` reaches `log c`
-  have key (c : ℝ) (hbc : b < c) : ∫⁻ ω, ENat.toENNReal (hittingAfter
-      (fun n ω ↦ ∏ k ∈ Finset.range n, F k ω) (Set.Ici (ENNReal.ofReal b)) 1 ω) ∂μ ≤
+  have key (c : ℝ) (hbc : b < c) :
+      ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (fun n ↦ ∏ k ∈ Finset.range n, F k ω)
+        (Set.Ici (ENNReal.ofReal b)) 1) ∂μ ≤
         ENNReal.ofReal ((Real.log c + C) / a) := by
     refine (lintegral_mono_ae (hXF.mono fun ω hω ↦ ENat.toENNReal_le.2 ?_)).trans
       ((hF.comp (fun _ x ↦ (g x).toReal) fun _ ↦ hgm.ereal_toReal).lintegral_hittingAfter_sum_le
         (fun k ↦ (hgm.comp (hFm k)).ereal_toReal) ha haX hXC (Real.log c))
-    exact (hittingAfter_apply_anti _ _ _
+    exact (Function.hittingAfter_set_antitone _ _
       (Set.Ici_subset_Ici.2 (ENNReal.ofReal_le_ofReal hbc.le))).trans
         (hittingAfter_prod_le_hittingAfter_sum (fun k ↦ (hω k).trans_le (min_le_left _ _))
           (hb.trans_lt hbc))
@@ -574,8 +576,8 @@ private lemma iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log_of_ae_ne_top
     (hident : ∀ j, IdentDistrib (X j) (X 0) μ μ) (hX0 : ∀ᵐ ω ∂μ, ∀ j, X j ω ≠ 0)
     (hXtop : ∀ᵐ ω ∂μ, ∀ j, X j ω ≠ ∞)
     (hqp : ∫⁻ ω, (-ENNReal.log (X 0 ω)).toENNReal ∂μ < ∫⁻ ω, (ENNReal.log (X 0 ω)).toENNReal ∂μ) :
-    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter
-        (fun n ω ↦ ∏ k ∈ Finset.range n, X k ω) (Set.Ici α⁻¹) 0 ω) ∂μ) /
+    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal
+      (Function.hittingAfter (fun n ↦ ∏ k ∈ Finset.range n, X k ω) (Set.Ici α⁻¹) 0) ∂μ) /
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
       (𝓝 (∫⁻ ω, (ENNReal.log (X 0 ω)).toENNReal ∂μ -
         ∫⁻ ω, (-ENNReal.log (X 0 ω)).toENNReal ∂μ)⁻¹) := by
@@ -602,7 +604,7 @@ private lemma iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log_of_ae_ne_top
   rw [Function.comp_apply, EReal.toENNReal_of_ne_top (by simpa using hα0.ne')]
   congr 1
   refine lintegral_congr_ae ((hX0.and hXtop).mono fun ω hω ↦ ?_)
-  refine congrArg ENat.toENNReal (hittingAfter_apply_congr fun k _ ↦ ?_)
+  refine congrArg ENat.toENNReal (Function.hittingAfter_congr fun k _ ↦ ?_)
   rw [Set.mem_Ici, Set.mem_Ici, ENNReal.le_prod_iff_toReal_log_le_sum
     (fun j _ ↦ ⟨hω.1 j, hω.2 j⟩) (ENNReal.inv_ne_zero.2 hα1.ne_top) (ENNReal.inv_ne_top.2 hα0.ne')]
 
@@ -613,8 +615,8 @@ private lemma iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log_of_measure_n
     (hX : iIndepFun X μ) (hXm : ∀ j, Measurable (X j))
     (hident : ∀ j, IdentDistrib (X j) (X 0) μ μ) (hX0 : ∀ᵐ ω ∂μ, ∀ j, X j ω ≠ 0)
     (htop : μ {ω | X 0 ω = ∞} ≠ 0) :
-    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter
-        (fun n ω ↦ ∏ k ∈ Finset.range n, X k ω) (Set.Ici α⁻¹) 0 ω) ∂μ) /
+    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal
+      (Function.hittingAfter (fun n ↦ ∏ k ∈ Finset.range n, X k ω) (Set.Ici α⁻¹) 0) ∂μ) /
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) (𝓝 0) := by
   have := hX.isProbabilityMeasure
   -- the walk `Z` of the indicators of the infinite factors, of positive drift
@@ -633,7 +635,8 @@ private lemma iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log_of_measure_n
     rw [h1, h2]
     exact pos_iff_ne_zero.2 htop
   -- its first passage time `G` above `1` has a finite mean, so it is finite almost surely
-  set G := hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, z (X j ω)) (Set.Ici (1 : ℝ)) 0
+  set G := fun ω ↦ Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, z (X j ω)) (Set.Ici (1 : ℝ))
+      0
   have hGint : ∫⁻ ω, ENat.toENNReal (G ω) ∂μ ≠ ∞ :=
     ((hX.comp (fun _ ↦ z) fun _ ↦ hzm).lintegral_hittingAfter_sum_lt_top hZm
       (fun j ↦ (hident j).comp hzm) hZpos 1).ne
@@ -652,7 +655,7 @@ private lemma iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log_of_measure_n
   · filter_upwards [hGfin, hX0] with ω hG hω0 k hk
     -- some factor before `G ω` is infinite, and the others are nonzero
     have hmem : (1 : ℝ) ≤ ∑ j ∈ Finset.range (G ω).untopA, z (X j ω) :=
-      hittingAfter_mem_set_of_ne_top hG
+      Function.hittingAfter_mem_of_ne_top hG
     obtain ⟨j, hj, hzj⟩ := Finset.exists_ne_zero_of_sum_ne_zero (one_pos.trans_le hmem).ne'
     have hXj : X j ω = ∞ := Set.mem_singleton_iff.1 (Set.mem_of_indicator_ne_zero hzj)
     have hjk : j ∈ Finset.range k := Finset.mem_range.2 ((Finset.mem_range.1 hj).trans_le hk)
@@ -672,8 +675,8 @@ and `τ α` is a sequential test of level `α`. -/
 theorem iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log (hX : iIndepFun X μ)
     (hXm : ∀ j, Measurable (X j)) (hident : ∀ j, IdentDistrib (X j) (X 0) μ μ)
     (hpos : 0 < ∫ᵉ ω, ENNReal.log (X 0 ω) ∂μ) :
-    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter
-        (fun n ω ↦ ∏ k ∈ Finset.range n, X k ω) (Set.Ici α⁻¹) 0 ω) ∂μ) /
+    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal
+      (Function.hittingAfter (fun n ↦ ∏ k ∈ Finset.range n, X k ω) (Set.Ici α⁻¹) 0) ∂μ) /
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
       (𝓝 (∫ᵉ ω, ENNReal.log (X 0 ω) ∂μ).toENNReal⁻¹) := by
   -- the mean of the logarithm is the difference of the means of its positive and negative parts

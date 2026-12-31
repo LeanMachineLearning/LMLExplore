@@ -55,8 +55,6 @@ means.
   `q = 1 → p = 1`, then `Ber(x, y, p) ≪ Ber(x, y, q)`.
 * `ProbabilityTheory.bernoulliMeasure_absolutelyContinuous_iff`: for `x ≠ y`,
   `Ber(x, y, p) ≪ Ber(x, y, q)` if and only if `q = 0 → p = 0` and `q = 1 → p = 1`.
-* `ProbabilityTheory.integrableExpSet_bernoulliMeasure`: every real function has exponential
-  moments of all orders under `Ber(x, y, p)`.
 * `ProbabilityTheory.tilted_bernoulliMeasure`: tilting `Ber(x, y, p)` by `exp ∘ f` gives
   `Ber(x, y, p')` with `p' = p exp (f x) / (p exp (f x) + (1 - p) exp (f y))`.
 * `LMLExplore.ae_eq_or_eq_bernoulliMeasure`: `Ber(x, y, p)`-almost every point is `x` or `y`, when
@@ -149,7 +147,7 @@ theorem exists_lintegral_id_eq_one {e : ℝ≥0∞} (he : e ≠ ∞) :
     · simpa using (ENNReal.toReal_le_toReal ENNReal.one_ne_top he).2 he1.le
     · rw [lintegral_bernoulliMeasure, mul_zero, add_zero, ENNReal.ofReal_inv_of_pos hpos,
         ENNReal.ofReal_toReal he, ENNReal.inv_mul_cancel he0 he]
-    · rw [bernoulliMeasure_apply_singleton_left he0]
+    · rw [bernoulliMeasure_apply_singleton_left _ he0, unitInterval.coe_toNNReal_eq_ofReal]
       exact (ENNReal.ofReal_pos.2 (inv_pos.2 hpos)).ne'
 
 /-- Every point with finite coordinates is charged by a product of probability measures on `ℝ≥0∞`
@@ -161,12 +159,6 @@ theorem exists_pi_lintegral_id_eq_one {ι : Type*} [Fintype ι] (e : ι → ℝ�
   refine ⟨μ, hμ, hmean, ?_⟩
   rw [Measure.pi_singleton]
   exact Finset.prod_ne_zero_iff.2 fun i _ ↦ hμe i
-
-/-- Every real function has exponential moments of all orders under a Bernoulli law. -/
-@[simp]
-lemma integrableExpSet_bernoulliMeasure [MeasurableSingletonClass X] (x y : X) (p : I)
-    (T : X → ℝ) : integrableExpSet T Ber(x, y, p) = Set.univ :=
-  Set.eq_univ_of_forall fun _ ↦ integrable_bernoulliMeasure x y p _
 
 /-- Tilting the Bernoulli law `Ber(x, y, p)` by `exp ∘ f` gives the Bernoulli law on the same two
 points with parameter `p exp (f x) / (p exp (f x) + (1 - p) exp (f y))`. -/

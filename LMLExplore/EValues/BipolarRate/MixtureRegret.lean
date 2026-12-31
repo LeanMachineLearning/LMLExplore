@@ -204,7 +204,7 @@ theorem tendsto_eintegral_log_numeraire_bind_div_bipolarRate (Q₁ : Measure �
       _ = ENNReal.ofReal ε := by
         rw [mul_comm, mul_assoc, ENNReal.mul_inv_cancel hB (measure_ne_top _ _), mul_one]
     have hl : ENNReal.log (ν .univ / ν B) = (ENNReal.log (ν .univ / ν B)).toReal :=
-      (EReal.coe_toReal (by simpa using ENNReal.div_ne_top (measure_ne_top ν _) hB)
+      (EReal.coe_toReal (by simpa using ENNReal.div_ne_top (measure_ne_top ν .univ) hB)
         (by simpa using ENNReal.div_ne_zero.2 ⟨(hB.bot_lt.trans_le (measure_mono
           (Set.subset_univ B))).ne', measure_ne_top ν B⟩)).symm
     refine ⟨(ENNReal.log (ν .univ / ν B)).toReal, fun n ↦

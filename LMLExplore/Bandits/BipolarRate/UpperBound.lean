@@ -155,8 +155,9 @@ lemma blockBetReaches_iff {c : ℝ≥0∞} {s : ℕ} {x : ℕ → 𝓧} :
 /-- The product of the bets reaches `c` among the first `s` terms if and only if the first number
 of blocks over which it reaches `c` is at most `s / m`. -/
 lemma blockBetReaches_iff_hittingAfter_le {c : ℝ≥0∞} {s : ℕ} {x : ℕ → 𝓧} :
-    BlockBetReaches V c s x ↔ hittingAfter (seqBlockProd m V) (Set.Ici c) 0 x ≤ (s / m : ℕ) := by
-  rw [blockBetReaches_iff, Nat.cast_withTop, hittingAfter_le_iff]
+    BlockBetReaches V c s x ↔ Function.hittingAfter (seqBlockProd m V · x) (Set.Ici c) 0 ≤
+      (s / m : ℕ) := by
+  rw [blockBetReaches_iff, Nat.cast_withTop, Function.hittingAfter_le_iff]
   simp
 
 /-- A lower level is reached, and it is reached among more terms. -/
@@ -230,12 +231,13 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
     [IsMarkovKernel κ]
     (h : IsAlgEnvSeq O A Y (blockBetAlgorithm a b x₀ hV c) (Environment.bandit κ) P)
     (hm : m ≠ 0) (hab : a ≠ b) (hc : Monotone c) (n : ℕ) :
-    ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P ≤ m * ∫⁻ x, ENat.toENNReal
-      (hittingAfter (seqBlockProd m V) (Set.Ici (c n)) 0 x) ∂Measure.infinitePi fun _ ↦ κ a := by
+    ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P ≤
+      m * ∫⁻ x, ENat.toENNReal (Function.hittingAfter (seqBlockProd m V · x) (Set.Ici (c n)) 0)
+        ∂Measure.infinitePi fun _ ↦ κ a := by
   have : Nonempty α := ⟨a⟩
   have hrow := Bandits.ArrayModel.hasLaw_row_arrayMeasure κ a
   set K : (ℕ → 𝓧) → ℝ≥0∞ := fun x ↦
-    ENat.toENNReal (hittingAfter (seqBlockProd m V) (Set.Ici (c n)) 0 x) with hK
+    ENat.toENNReal (Function.hittingAfter (seqBlockProd m V · x) (Set.Ici (c n)) 0) with hK
   have hKm : Measurable K := Measurable.of_discrete.comp
     (measurable_hittingAfter (fun k ↦ measurable_seqBlockProd hV k) measurableSet_Ici)
   -- the expected number of pulls depends only on the laws of the actions: pass to the array model
@@ -248,7 +250,7 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
   -- been pulled `k m` times, the product has reached every level `c t ≤ c n`, and `a` is no longer
   -- played
   rw [hK, ← ENat.toENNReal_withTop_natCast (pullCount _ a n ω)]
-  refine toENNReal_le_mul_toENNReal_hittingAfter hm fun k _ hk ↦ ?_
+  refine Function.toENNReal_le_mul_toENNReal_hittingAfter hm fun k _ hk ↦ ?_
   have hreach : BlockBetReaches V (c n) (k * m) fun i ↦ ω.2 i a :=
     blockBetReaches_iff.2 ⟨k, (Nat.mul_div_cancel k (Nat.pos_of_ne_zero hm)).ge, Set.mem_Ici.1 hk⟩
   have hle : pullCount (Bandits.ArrayModel.action (blockBetAlgorithm a b x₀ hV c)) a n ω ≤

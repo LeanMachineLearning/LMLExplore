@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.MinSampleSize
 public import LMLExplore.EValues.BipolarRate.Numeraire.Price
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
-import LMLExplore.Probability.Process.Stopping
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Sequential tests and the numeraires

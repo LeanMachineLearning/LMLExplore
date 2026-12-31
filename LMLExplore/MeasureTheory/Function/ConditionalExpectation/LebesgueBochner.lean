@@ -8,6 +8,8 @@ module
 public import LMLExplore.MeasureTheory.Measure.WithDensity
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
 
+import TauCeti.MeasureTheory.Measure.WithDensity.Trim
+
 /-!
 # Lower Lebesgue integrals against an upper bound of a conditional expectation
 
@@ -43,14 +45,14 @@ theorem lintegral_mul_ofReal_le_of_condExp_le (hm : m ≤ mΩ) [SigmaFinite (μ.
       ≤ ∫⁻ ω, g ω * ENNReal.ofReal (μ[f | m] ω) ∂μ :=
         lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le
           (f := fun ω ↦ ENNReal.ofReal (f ω)) (g := fun ω ↦ ENNReal.ofReal (μ[f | m] ω)) hm
-          hf.1.aemeasurable.ennreal_ofReal integrable_condExp.1.aemeasurable.ennreal_ofReal
-          (fun s hs ↦ by
+          hf.1.aemeasurable.ennreal_ofReal integrable_condExp.1.aemeasurable.ennreal_ofReal hg
+          fun s hs ↦ le_of_eq <| by
             -- `∫_s f = ∫_s μ[f | m]`, in `ℝ≥0∞`
             rw [← ofReal_integral_eq_lintegral_ofReal hf.integrableOn
                 (ae_restrict_of_ae hf_nonneg),
               ← ofReal_integral_eq_lintegral_ofReal integrable_condExp.integrableOn
                 (ae_restrict_of_ae (condExp_nonneg hf_nonneg)),
-              setIntegral_condExp hm hf hs]) hg
+              setIntegral_condExp hm hf hs]
     _ ≤ ∫⁻ ω, g ω * ENNReal.ofReal (h ω) ∂μ :=
         lintegral_mono_ae (hfh.mono fun ω hω ↦ by gcongr)
 

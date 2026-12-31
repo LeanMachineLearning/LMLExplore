@@ -10,6 +10,7 @@ public import LMLExplore.MarkovDecisionProcess.ReturnVariance
 public import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MarkovDecisionProcess.ValueIteration.Greedy
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import TauCeti.MeasureTheory.Measure.TotalVariation.Integral
 
 /-!
 # The simulation lemma

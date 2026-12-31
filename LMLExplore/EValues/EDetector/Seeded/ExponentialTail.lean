@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.EValues.EDetector.Seeded.Delay
 
+import TauCeti.Probability.Process.Stopping
+
 /-!
 # The exponential tail of an alarm with a finite delay
 
@@ -123,7 +125,7 @@ theorem measure_natCast_add_lt_le_mul [IsFiniteMeasure π] [IsProbabilityMeasure
       exact tsub_le_iff_left.2 h1
     _ ≤ μ (E ∩ A) := by
       rw [← mul_assoc, ← mul_pow]
-      exact mul_le_of_le_one_left' (pow_le_one' (ENNReal.mul_inv_le_one θ) m)
+      exact mul_le_of_le_one_left' (pow_le_one (ENNReal.mul_inv_le_one θ) m)
   calc μ {ω | ((k + m : ℕ) : WithTop ℕ) < T ω}
   _ ≤ μ (A \ E) := measure_mono fun ω hω ↦ by
     simp only [mem_ofPred_eq, A, E, mem_sdiff, not_le] at hω ⊢

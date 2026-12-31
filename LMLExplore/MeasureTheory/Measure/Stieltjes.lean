@@ -19,8 +19,7 @@ function, and the measure of a finite sum.
 ## Main statements
 
 * `StieltjesFunction.isCadlag`: a Stieltjes function is càdlàg.
-* `StieltjesFunction.smul_apply`, `StieltjesFunction.sum_apply`: the values of `c • f` and
-  of `∑ i ∈ s, f i`.
+* `StieltjesFunction.smul_apply`: the values of `c • f`.
 * `StieltjesFunction.measure_sum`: the measure of a finite sum is the sum of the measures.
 -/
 
@@ -44,15 +43,6 @@ protected theorem smul_apply (c : ℝ≥0) (f : StieltjesFunction R) (x : R) :
     (c • f) x = c * f x :=
   -- the scalar multiplication is defined by its values
   rfl
-
-/-- The values of a finite sum of Stieltjes functions. -/
-@[simp]
-protected theorem sum_apply (s : Finset ι) (f : ι → StieltjesFunction R) (x : R) :
-    (∑ i ∈ s, f i) x = ∑ i ∈ s, f i x := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert i s hi ih => simp [Finset.sum_insert hi, ih]
 
 /-- The measure of a finite sum of Stieltjes functions is the sum of their measures. -/
 @[simp]

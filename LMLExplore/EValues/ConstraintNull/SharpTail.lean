@@ -559,7 +559,7 @@ theorem exists_isEVar_of_isGreatest_meanZeroTwoPoint (hD : D ∈ 𝓝 0)
   have hψ0 := nonneg_of_isLittleO hψ2 hψpos
   have hppos := pos_of_isGreatest hD hψ hψ2 hσ2 hψpos hψD ht hp
   have hup (ε : ℝ) (hε : 0 < ε) : ∀ᶠ l in 𝓝 0, ψ l ≤ (σ2 + ε) * l ^ 2 / 2 := by
-    filter_upwards [hψ2.eventually_le_mul (.of_forall fun l ↦ sq_nonneg l)
+    filter_upwards [hψ2.eventually_le_mul_of_lt (.of_forall fun l ↦ sq_nonneg l)
       (by linarith : σ2 / 2 < (σ2 + ε) / 2)] with l hl
     linarith
   rcases tight_or_le_integral_sq hD hψ hψ2 hψ0 hψD ht hp with ⟨l, hlD, hl0, htight⟩ | hsq

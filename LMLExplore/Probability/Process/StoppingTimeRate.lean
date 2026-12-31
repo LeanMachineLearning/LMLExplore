@@ -10,15 +10,11 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
 public import Mathlib.Basic.Real.ENatENNReal
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
 public import Mathlib.Probability.Process.Stopping
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecialFunctions.Pow.NNReal
 import LMLExplore.Data.ENat.Basic
-import LMLExplore.Data.EReal.Basic
 import LMLExplore.Probability.Process.LevelCrossing
 import LMLExplore.Probability.Process.StoppedValue
 import Mathlib.MeasureTheory.Integral.Indicator
-import Mathlib.MeasureTheory.Integral.Lebesgue.Markov
-import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
 
 /-!
 # Random times at which a slowly growing process is large
@@ -152,11 +148,11 @@ theorem ae_inv_toENNReal_le_liminf_div_log {α : ℕ → ℝ≥0∞} {τ : ℕ �
           ENNReal.ofReal q * (ENNReal.log (α k)⁻¹).toENNReal := by
         rw [← ENNReal.inv_rpow, ENNReal.log_rpow, EReal.toENNReal_mul (by exact_mod_cast hq0.le),
           EReal.real_coe_toENNReal]
-      have hle : hittingAfter E (Set.Ici (α k ^ (q : ℝ))⁻¹) 0 ω ≤ τ k ω := by
+      have hle : Function.hittingAfter (E · ω) (Set.Ici (α k ^ (q : ℝ))⁻¹) 0 ≤ τ k ω := by
         by_cases hkτ : τ k ω = ⊤
         · simp [hkτ]
         rw [← WithTop.natCast_untopA hkτ]
-        exact hittingAfter_le_of_mem (Nat.zero_le _) (hk hkτ)
+        exact Function.hittingAfter_le_of_mem (Nat.zero_le _) (hk hkτ)
       rw [Function.comp_apply, hlog, div_eq_mul_inv,
         ENNReal.mul_inv (.inl hq0') (.inl ENNReal.ofReal_ne_top), mul_left_comm, ← mul_assoc,
         ← mul_assoc, ENNReal.mul_inv_cancel_right hq0' ENNReal.ofReal_ne_top, ← div_eq_mul_inv]

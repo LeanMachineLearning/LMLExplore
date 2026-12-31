@@ -8,7 +8,6 @@ module
 public import LMLExplore.Analysis.Asymptotics.HarmonicWeight
 public import Mathlib.MeasureTheory.Function.ConvergenceInMeasure
 public import Mathlib.MeasureTheory.Function.LpSpace.Basic
-import Mathlib.MeasureTheory.Function.LpSpace.Complete
 import Mathlib.MeasureTheory.Function.UniformIntegrable
 import TauCeti.MeasureTheory.Function.Lp.Basic
 
@@ -53,8 +52,9 @@ theorem TendstoInMeasure.exists_tendsto_toLp_of_norm_le {α E : Type*} {m : Meas
   have hmeas (n : ℕ) := (hf n).aestronglyMeasurable
   have hC' (n : ℕ) : ∀ᵐ ω ∂μ, ‖f n ω‖ ≤ ‖C‖ := (hC n).mono fun _ h ↦ h.trans (Real.le_norm_self C)
   have hg : MemLp g p μ :=
-    (eLpNorm_le_of_tendstoInMeasure (.of_forall fun n ↦ eLpNorm_mono_ae (hmeas n) (hC' n)) hfg
-      hmeas).trans_lt (memLp_const C)
+    (memLp_iff_eLpNorm_of_ne_zero (zero_lt_one.trans_le Fact.out).ne').2 <|
+      (eLpNorm_le_of_tendstoInMeasure (.of_forall fun n ↦ eLpNorm_mono_ae (hmeas n) (hC' n)) hfg
+        hmeas).trans_lt (memLp_const C).eLpNorm_lt_top
   have hui : UnifIntegrable f p μ :=
     unifIntegrable_of Fact.out hp hmeas fun ε _ ↦ ⟨‖C‖₊ + 1, fun n ↦ ?_⟩
   · exact ⟨hg, (Lp.tendsto_Lp_iff_tendsto_eLpNorm'' f hf g hg).2

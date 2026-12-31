@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Probability.Martingale.TestSupermartingale
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import TauCeti.MeasureTheory.Measure.WithDensity.Trim
 
 /-!
 # Demi-supermartingales and Ville's inequality
@@ -96,8 +97,8 @@ theorem IsENNSupermartingale.isDemiSupermartingale {ℱ : MeasureTheory.Filtrati
       (hM.adapted j).mono (ℱ.mono (Nat.lt_succ_iff.1 j.isLt)) le_rfl
   have hY : Measurable[ℱ n] fun ω ↦ g fun j : Fin (n + 1) ↦ M j ω := hg.comp hf
   simpa only [mul_comm (M _ _)] using lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le
-    (ℱ.le n) (hM.measurable (n + 1)).aemeasurable (hM.measurable n).aemeasurable
-    (fun s hs ↦ hM.setLIntegral_succ_le P hP n s hs) hY
+    (ℱ.le n) (hM.measurable (n + 1)).aemeasurable (hM.measurable n).aemeasurable hY
+    fun s hs ↦ hM.setLIntegral_succ_le P hP n s hs
 
 /-- **It suffices to check the demi-supermartingale condition for bounded `g`.** A measurable
 process is a demi-supermartingale under `S` if

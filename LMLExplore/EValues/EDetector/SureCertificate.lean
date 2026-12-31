@@ -16,6 +16,7 @@ import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure.MarkovProperty
 import TauCeti.MeasureTheory.Measure.PiWithDensity
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Sure certificates and bounded detection delays
@@ -152,8 +153,9 @@ variable {n : ι → ℕ} {B : (i : ι) → Set (Fin (n i) → 𝓧)}
 which, for some `i` with `n i ≤ t`, the last `n i` observations are in `B i`, and `⊤` if there is
 none. -/
 noncomputable def blockAlarm (B : (i : ι) → Set (Fin (n i) → 𝓧)) : (ℕ → 𝓧) → WithTop ℕ :=
-  hittingAfter (fun t ↦ {ω | ∃ i, n i ≤ t ∧ initSeg (n i) ((shift 𝓧)^[t - n i] ω) ∈ B i}.indicator
-    fun _ ↦ (1 : ℝ)) {1} 1
+  fun ω ↦ Function.hittingAfter
+    (fun t ↦ {ω | ∃ i, n i ≤ t ∧ initSeg (n i) ((shift 𝓧)^[t - n i] ω) ∈ B i}.indicator
+    (fun _ ↦ (1 : ℝ)) ω) {1} 1
 
 /-- The alarm `blockAlarm B` is raised exactly when, at some time `t ≥ 1`, the last observations
 are in one of the events `B i`. -/
@@ -167,7 +169,7 @@ theorem blockAlarm_lt_top_iff {ω : ℕ → 𝓧} :
 theorem blockAlarm_le_natCast_iff {ω : ℕ → 𝓧} {t : ℕ} :
     blockAlarm B ω ≤ t ↔
       ∃ s, 1 ≤ s ∧ s ≤ t ∧ ∃ i, n i ≤ s ∧ initSeg (n i) ((shift 𝓧)^[s - n i] ω) ∈ B i := by
-  rw [blockAlarm, Nat.cast_withTop, hittingAfter_le_iff]
+  rw [blockAlarm, Nat.cast_withTop, Function.hittingAfter_le_iff]
   simp [and_assoc]
 
 /-- Whatever the first `k` observations `x`, the alarm `blockAlarm B` is raised at the latest at the

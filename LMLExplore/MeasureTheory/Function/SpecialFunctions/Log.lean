@@ -7,9 +7,6 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.MeasureTheory.Function.L1Space.Integrable
-import Mathlib.Analysis.SpecialFunctions.Pow.Real
-import Mathlib.MeasureTheory.Function.LpSpace.Basic
-import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
 
 /-!
 # Integrability of truncated logarithms
@@ -37,11 +34,12 @@ theorem Integrable.memLp_log_max {α : Type*} {mα : MeasurableSpace α} {μ : M
   have hm : AEStronglyMeasurable (fun x ↦ Real.log (max (f x) c)) μ :=
     (hf.aemeasurable.max aemeasurable_const).log.aestronglyMeasurable
   rcases eq_or_ne p 0 with rfl | hp0
-  · exact memLp_zero_iff_aestronglyMeasurable.2 hm
+  · exact memLp_zero_iff.2 ⟨hm, measure_lt_top _ _⟩
   have hp' : 0 < p.toReal := ENNReal.toReal_pos hp0 hp
   -- the function `|f| ^ (1 / p)` is in `Lᵖ`
   have hfp : MemLp (fun x ↦ ‖f x‖ ^ p.toReal⁻¹) p μ := by
-    simpa using (memLp_one_iff_integrable.2 hf).norm_rpow_div p⁻¹
+    simpa using (memLp_one_iff_integrable.2 hf).norm_rpow_div (q := p⁻¹) (.inl one_ne_zero)
+      (ENNReal.inv_ne_top.2 hp0)
   refine ((memLp_const |Real.log c|).add (hfp.const_mul p.toReal)).mono' hm
     (ae_of_all _ fun x ↦ ?_)
   have hpow : 0 ≤ p.toReal * ‖f x‖ ^ p.toReal⁻¹ := by positivity

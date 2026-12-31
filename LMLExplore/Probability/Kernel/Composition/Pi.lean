@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.Kernel.Composition.Prod
+public import TauCeti.MeasureTheory.MeasurableSpace.Pi.SplitAt
 import LMLExplore.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Constructions.Pi
 
@@ -29,7 +30,8 @@ family.
 * `ProbabilityTheory.Kernel.map_eval_pi`: the coordinate `i` of a product of Markov kernels has the
   kernel `κ i`.
 * `ProbabilityTheory.Kernel.map_piSplitAt_pi`: `Kernel.pi κ` is the product `×ₖ` of the kernel `κ i`
-  and of the product of the other kernels, up to the equivalence `Equiv.piSplitAt i 𝓨`.
+  and of the product of the other kernels, up to the equivalence
+  `MeasurableEquiv.piSplitAt i 𝓨`.
 -/
 
 public section
@@ -82,11 +84,12 @@ lemma map_eval_pi [∀ i, IsMarkovKernel (κ i)] (i : ι) :
   rw [map_apply _ (measurable_pi_apply i), pi_apply]
   exact (measurePreserving_eval (fun i ↦ κ i x) i).map_eq
 
-/-- **Splitting off one kernel of a product.** The equivalence `Equiv.piSplitAt i 𝓨` sends a point
-of `∀ j, 𝓨 j` to the pair of its coordinate `i` and of its other coordinates. The image under it of
-a product of finite kernels is the product of the kernel `κ i` and of the product of the others. -/
+/-- **Splitting off one kernel of a product.** The equivalence `MeasurableEquiv.piSplitAt i 𝓨`
+sends a point of `∀ j, 𝓨 j` to the pair of its coordinate `i` and of its other coordinates. The
+image under it of a product of finite kernels is the product of the kernel `κ i` and of the product
+of the others. -/
 lemma map_piSplitAt_pi [DecidableEq ι] [∀ i, IsFiniteKernel (κ i)] (i : ι) :
-    (Kernel.pi κ).map (Equiv.piSplitAt i 𝓨) =
+    (Kernel.pi κ).map (MeasurableEquiv.piSplitAt i 𝓨) =
       κ i ×ₖ Kernel.pi fun j : {j // j ≠ i} ↦ κ j := by
   ext x : 1
   have h := TauCeti.measurePreserving_piSplitAt (fun i ↦ κ i x) i

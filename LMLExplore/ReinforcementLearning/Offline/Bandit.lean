@@ -10,7 +10,6 @@ public import LeanMachineLearning.SequentialLearning.SumRewards
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.HasCondDistrib
 import LMLExplore.Analysis.Convex.Integral
-import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 import LMLExplore.InformationTheory.KullbackLeibler.BretagnolleHuber
 import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.Probability.Moments.KLChernoff
@@ -472,10 +471,12 @@ theorem exists_mul_min_sqrt_le_integral_sub_integral [Nontrivial 𝓐] {C : ℝ}
   let P₁ := Measure.pi fun _ : Fin n ↦ μ ⊗ₘ lowerBoundKernel a₂ θ₁ m
   let P₂ := Measure.pi fun _ : Fin n ↦ μ ⊗ₘ lowerBoundKernel a₂ θ₂ m
   have hμ₂ : μ.real {a₂} = 1 / C := by
-    rw [measureReal_def, bernoulliMeasure_apply_singleton_left h12.symm p,
+    rw [measureReal_def, bernoulliMeasure_apply_singleton_left p h12.symm,
+      unitInterval.coe_toNNReal_eq_ofReal,
       ENNReal.toReal_ofReal p.property.1]
   have hμ₁ : μ.real {a₁} = 1 - 1 / C := by
-    rw [measureReal_def, bernoulliMeasure_apply_singleton_right h12.symm p,
+    rw [measureReal_def, bernoulliMeasure_apply_singleton_right p h12.symm,
+      unitInterval.coe_toNNReal_symm_eq_ofReal,
       ENNReal.toReal_ofReal (sub_nonneg.2 p.property.2)]
   have hE : MeasurableSet (â ⁻¹' {a₂}) := hâ (measurableSet_singleton a₂)
   -- Step 2: the estimator loses `Δ` when it misses `a₂` in the first instance, and when it

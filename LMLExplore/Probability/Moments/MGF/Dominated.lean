@@ -174,7 +174,7 @@ private lemma iIndepFun.integrable_exp_mul_sum_and_mgf_sum_le_pow
   have h_int (i : ι) (hi : i ∈ s) := (hX i hi).integrable_exp_mul ht hY
   have h_meas (i : ι) (hi : i ∈ s) : AEMeasurable (X i) P :=
     aemeasurable_of_aemeasurable_exp_mul ht0 (h_int i hi).aemeasurable
-  refine ⟨h_indep.integrable_exp_mul_sum_of_aemeasurable h_meas h_int, ?_⟩
+  refine ⟨h_indep.integrable_exp_mul_fun_sum h_int, ?_⟩
   rw [h_indep.mgf_sum_of_aemeasurable h_meas]
   calc ∏ i ∈ s, mgf (X i) P t ≤ ∏ _i ∈ s, mgf Y Q t :=
         prod_le_prod₀ (fun _ _ ↦ mgf_nonneg) fun i hi ↦ (hX i hi).mgf_le ht hY

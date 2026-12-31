@@ -94,11 +94,13 @@ theorem exists_isEDetector_lordenDelay_le_log_meanNull_Iic_of_lt_integral (hm : 
     (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → unitInterval) → ℝ≥0∞,
       IsEDetector D Filtration.piLT (iidNull (meanNull (↑) (Iic m))) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull (meanNull (↑) (Iic m))) η ∧
       ∀ (Q : Measure unitInterval) [IsProbabilityMeasure Q], m < ∫ x, (x : ℝ) ∂Q →
         ∀ γ : ℝ, 1 ≤ γ →
-          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) (meanNull (↑) (Iic m)) Q ≤
+          lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1)
+            (meanNull (↑) (Iic m)) Q ≤
             ENNReal.ofReal (16 / 3 / (∫ x, (x : ℝ) ∂Q - m) ^ 2 *
               Real.log (8 * (1 + η⁻¹) / (∫ x, (x : ℝ) ∂Q - m) * γ)) := by
   obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_log_of_integral_pos
@@ -121,11 +123,13 @@ theorem exists_isEDetector_lordenDelay_le_log_meanNull_Iic_of_add_le_integral
     (hm : m ∈ Icc (0 : ℝ) 1) {Δ : ℝ} (hΔ : 0 < Δ) (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → unitInterval) → ℝ≥0∞,
       IsEDetector D Filtration.piLT (iidNull (meanNull (↑) (Iic m))) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull (meanNull (↑) (Iic m))) η ∧
       ∀ (Q : Measure unitInterval) [IsProbabilityMeasure Q], m + Δ ≤ ∫ x, (x : ℝ) ∂Q →
         ∀ γ : ℝ, 1 ≤ γ →
-          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) (meanNull (↑) (Iic m)) Q ≤
+          lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1)
+            (meanNull (↑) (Iic m)) Q ≤
             ENNReal.ofReal (16 / 3 / Δ ^ 2 * Real.log (4 * (1 + η⁻¹) * γ)) := by
   obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_log_of_le_integral
     (fun _ ↦ isProbabilityMeasure_of_mem_meanNull) one_ne_zero

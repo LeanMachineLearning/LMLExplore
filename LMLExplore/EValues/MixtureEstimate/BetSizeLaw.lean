@@ -8,11 +8,9 @@ module
 public import LMLExplore.EValues.MixtureEstimate.Basic
 public import Mathlib.Topology.MetricSpace.HausdorffDistance
 import LMLExplore.MeasureTheory.Measure.WithDensity
-import Mathlib.Analysis.Normed.Module.Basic
-import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Measure.Haar.Unique
 import TauCeti.MeasureTheory.Group.Measure
-import TauCeti.Probability.Density
+import TauCeti.MeasureTheory.Integral.Bochner.WithDensity
 
 /-!
 # Symmetric mixing laws with a prescribed set of bet sizes
@@ -196,8 +194,9 @@ the mixing law is the integral of the weight on this set, divided by its integra
 lemma measureReal_betSizeLaw (hφ : ContinuousOn φ (Ici 0)) (hφ' : ∀ s ∈ U, 0 ≤ φ s) {S : Set ℝ}
     (hS : MeasurableSet S) :
     (betSizeLaw φ U).real S = (∫ l in S, betSizeWeight φ U l) / ∫ l, betSizeWeight φ U l := by
-  rw [betSizeLaw_def, TauCeti.Probability.measureReal_withDensity_ofReal (ae_of_all _ fun l ↦
-    div_nonneg (betSizeWeight_nonneg hφ' l) (integral_nonneg (betSizeWeight_nonneg hφ'))) hS
+  rw [betSizeLaw_def, TauCeti.MeasureTheory.measureReal_withDensity_ofReal (ae_of_all _ fun l ↦
+    div_nonneg (betSizeWeight_nonneg hφ' l) (integral_nonneg (betSizeWeight_nonneg hφ')))
+    hS.nullMeasurableSet
     ((continuous_betSizeWeight hφ U).measurable.div_const _).aemeasurable, integral_div]
 
 /-- If `φ` is continuous on `[0, ∞)`, then the size of almost every bet for the mixing law is in

@@ -368,7 +368,7 @@ does not depend on the level `y`. This generalizes the first bound of [EVR26, No
 where `X` is a sum of noises of a Gaussian bandit run. -/
 theorem lintegral_hittingAfter_le [IsFiniteMeasure μ] (h : HasBernsteinIncrements ℱ X A c μ)
     (hX : Submartingale X ℱ μ) (hc : 0 < c) (hD : 0 < D) (y : ℝ) :
-    ∫⁻ ω, ENat.toENNReal (hittingAfter (fun t ω ↦ D * t + X t ω) (Ici y) 0 ω) ∂μ ≤
+    ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (fun t ↦ D * t + X t ω) (Ici y) 0) ∂μ ≤
       ∫⁻ ω, ENNReal.ofReal ((y - X 0 ω) / D) ∂μ +
         ENNReal.ofReal (18 * A ^ 2 * (1 + (c * min D (D ^ 2))⁻¹) ^ 3) * μ univ := by
   have hm (t : ℕ) : Measurable fun ω ↦ D * t + X t ω :=
@@ -376,6 +376,6 @@ theorem lintegral_hittingAfter_le [IsFiniteMeasure μ] (h : HasBernsteinIncremen
   rw [lintegral_toENNReal_eq_tsum_measure_lt
     (measurable_hittingAfter hm measurableSet_Ici).aemeasurable]
   refine (tsum_le_tsum fun t ↦ measure_mono fun ω hω ↦ ?_).trans (h.tsum_measure_lt_le hX hc hD y)
-  exact not_le.1 (notMem_of_lt_hittingAfter hω t.zero_le)
+  exact not_le.1 (Function.notMem_of_lt_hittingAfter t.zero_le hω)
 
 end LMLExplore.HasBernsteinIncrements

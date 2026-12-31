@@ -12,6 +12,7 @@ public import LMLExplore.Probability.Kernel.Composition.KernelLemmas
 public import Mathlib.Probability.Independence.Conditional
 
 import LMLExplore.SequentialLearning.Algorithm
+import TauCeti.Probability.Kernel.Composition.KernelLemmas
 
 /-!
 # Key-determined environments

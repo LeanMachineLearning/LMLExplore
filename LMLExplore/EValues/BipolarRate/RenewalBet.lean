@@ -12,7 +12,6 @@ import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
-import LMLExplore.Probability.Process.StoppedValue
 
 /-!
 # Bets of fixed length from rounds of random duration
@@ -140,7 +139,7 @@ lemma pow_le_renewalBet (hδ1 : δ ≤ 1) (hδ : ∀ ω, δ ≤ V ω) (n : ℕ) 
   calc δ ^ n
   _ ≤ δ ^ (Finset.range (restartCount σ n ω)).card := by
     rw [Finset.card_range]
-    exact pow_le_pow_right_of_le_one' hδ1 (restartCount_le n ω)
+    exact pow_le_pow_right_of_le_one hδ1 (restartCount_le n ω)
   _ ≤ _ := Finset.pow_card_le_prod _ _ _ fun j _ ↦ hδ _
 
 /-- If the payoff of a round is at most `B`, with `1 ≤ B`, the bet on `n` observations made of

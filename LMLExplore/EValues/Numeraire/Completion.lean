@@ -11,7 +11,7 @@ import LMLExplore.Analysis.SpecialFunctions.Integrability.PosLog
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.KLInf.Convex
 import LMLExplore.MeasureTheory.Measure.WithDensity
-import LMLExplore.Topology.Instances.EReal.Lemmas
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # The dual formula for `klInf`, by completion of the reverse information projection

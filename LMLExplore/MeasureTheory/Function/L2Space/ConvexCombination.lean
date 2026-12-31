@@ -73,11 +73,11 @@ theorem exists_convexCombination_integral_negPart_le [∀ a, IsFiniteMeasure (m 
   -- the functions as points of the product of the spaces `L²(m a)`
   set F : ι → ∀ a, Lp ℝ 2 (m a) := fun i a ↦ (hf i a).toLp (f i a)
   have hF (i : ι) (a : α) : F i a =ᵐ[m a] f i a := (hf i a).coeFn_toLp
-  set K := PointedCone.positive ℝ (∀ a, Lp ℝ 2 (m a))
+  set K := PointedCone.nonneg ℝ (∀ a, Lp ℝ 2 (m a))
   have h0 := K.zero_mem_closure_sub_of_forall_exists_nonneg (convex_convexHull ℝ (range F))
     fun ℓ hℓ ↦ by
       obtain ⟨g, hg0, hg⟩ := L2.exists_nonneg_forall_eq_sum_integral_mul_of_nonneg ℓ
-        fun p hp ↦ hℓ p ((PointedCone.mem_positive ℝ _).2 hp)
+        fun p hp ↦ hℓ p ((PointedCone.mem_nonneg ℝ _).2 hp)
       have hq (a : α) : (fun x ↦ max (g a x) 0) =ᵐ[m a] g a := by
         filter_upwards [(Lp.coeFn_nonneg (g a)).2 (hg0 a)] with x hx
         exact max_eq_left hx
@@ -105,7 +105,7 @@ theorem exists_convexCombination_integral_negPart_le [∀ a, IsFiniteMeasure (m 
     rw [hva]
     filter_upwards [Lp.coeFn_sum_smul_ae_eq_of_ae_eq w fun i (_ : i ∈ s) ↦ hF i a,
       Lp.ae_max_neg_zero_le_norm_sub (∑ i ∈ s, w i • F i a)
-        ((PointedCone.mem_positive ℝ _).1 hp a)] with x h1 h2
+        ((PointedCone.mem_nonneg ℝ _).1 hp a)] with x h1 h2
     simpa only [h1, smul_eq_mul] using h2
   calc ∫ x, max (-∑ i ∈ s, w i * f i a x) 0 ∂m a
   _ ≤ ∫ x, ‖v a x‖ ∂m a := integral_mono_of_nonneg (ae_of_all _ fun x ↦ le_max_right _ _)

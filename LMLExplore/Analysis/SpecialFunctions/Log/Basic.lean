@@ -11,7 +11,6 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import LMLExplore.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
-import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
 import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 
@@ -30,7 +29,6 @@ import TauCeti.Analysis.SpecialFunctions.Log.OneDivSub
 * `Real.one_add_le_exp_sub_sq_div_two_mul_one_add`: the exponential form
   `1 + x ≤ exp (x - x² / (2 (1 + Y)))` of the upper bound, for every `x ≤ Y` with `0 ≤ Y`.
 * `Real.monotoneOn_log_one_add_mul_log_sq`: `x ↦ log (1 + x log² x)` is monotone on `[1, ∞)`.
-* `Real.log_natCast_le_log_natCast`: `log` is monotone on natural numbers.
 * `Real.one_le_log_natCast_of_three_le`: `1 ≤ log n` for a natural number `n ≥ 3`.
 * `Real.one_le_log_mul`: `1 ≤ log (x y)` for `x ≥ e` and `y ≥ 1`.
 * `Real.log_div_rpow_le_exp_neg_one`: `log x / x ^ p ≤ 1 / e` for `x ≥ 1` and `p ≥ 1`.
@@ -299,12 +297,6 @@ theorem monotoneOn_log_one_add_mul_log_sq :
   have hy0 : 0 ≤ y := by linarith
   dsimp only
   gcongr
-
-/-- The logarithm is monotone on natural numbers, including `0` where `log 0 = 0 = log 1`. -/
-theorem log_natCast_le_log_natCast {m n : ℕ} (h : m ≤ n) : log m ≤ log n := by
-  rcases Nat.eq_zero_or_pos m with rfl | hm
-  · simpa using log_natCast_nonneg n
-  · exact log_le_log (by positivity) (by exact_mod_cast h)
 
 /-- The logarithm of a natural number `n ≥ 3` is at least `1`, since `exp 1 < 3`. -/
 theorem one_le_log_natCast_of_three_le {n : ℕ} (hn : 3 ≤ n) : 1 ≤ log n := by

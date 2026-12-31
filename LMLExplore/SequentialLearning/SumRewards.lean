@@ -15,6 +15,7 @@ public import Mathlib.Probability.StrongLaw
 import LMLExplore.Probability.HasLaw
 import LMLExplore.SequentialLearning.Algorithm
 import Mathlib.Probability.Independence.Integration
+import TauCeti.MeasureTheory.Measure.Prod.Extension
 
 /-!
 # From a run of a sequential learning algorithm to the reward stream
@@ -964,7 +965,7 @@ theorem measure_exists_pullCount_armObs_pi_le
   calc P {ω | ∃ t, q (fun a ↦ pullCount A a t ω) (fun a ↦ armObs A R a t ω)}
   _ = P.prod (streamMeasure ν) (Prod.fst ⁻¹'
       {ω | ∃ t, q (fun a ↦ pullCount A a t ω) (fun a ↦ armObs A R a t ω)}) := by
-    rw [Measure.prod_preimage_fst, measure_univ, one_mul]
+    rw [Measure.prod_preimage_fst, measure_univ, mul_one]
   _ ≤ P.prod (streamMeasure ν) (Z ⁻¹' {x | ∃ s : α → ℕ, q s (fun a i ↦ x i a)}) := by
     -- at round `t`, the observations of each arm `a` are its first `pullCount A a t ω` rewards
     -- by count

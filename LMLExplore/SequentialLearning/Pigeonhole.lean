@@ -9,6 +9,8 @@ public import LMLExplore.SequentialLearning.FiniteActions
 public import LMLExplore.Analysis.Real.Sqrt
 public import LMLExplore.NumberTheory.Harmonic.Bounds
 
+import TauCeti.Analysis.SpecialFunctions.Log.Basic
+
 /-!
 # Pigeonhole sums of inverse counts
 

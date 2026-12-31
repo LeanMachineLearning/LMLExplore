@@ -358,8 +358,8 @@ theorem lintegral_hittingAfter_sum_seqBlock_le (μ : ℕ → Measure 𝓧)
     [∀ i, IsProbabilityMeasure (μ i)] {m : ℕ} {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v)
     {C : ℝ} (hvC : ∀ x, v x ≤ C) {a : ℝ} (ha : 0 < a)
     (hva : ∀ j, a ≤ ∫ x, v x ∂Measure.pi fun i : Fin m ↦ μ (j * m + i)) (b : ℝ) :
-    ∫⁻ ω, ENat.toENNReal (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω))
-        (Set.Ici b) 0 ω) ∂Measure.infinitePi μ ≤
+    ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω))
+      (Set.Ici b) 0) ∂Measure.infinitePi μ ≤
       ENNReal.ofReal ((b + C) / a) :=
   ((iIndepFun_seqBlock μ m).comp (fun _ ↦ v) fun _ ↦ hv).lintegral_hittingAfter_sum_le
     (fun j ↦ hv.comp (measurable_seqBlock m j)) ha
@@ -381,12 +381,13 @@ theorem lintegral_toENNReal_le_of_le_sum_seqBlock (μ : ℕ → Measure 𝓧)
     ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi μ ≤ ENNReal.ofReal (m * (b + C) / a) := by
   -- `τ` is at most `m` times the number of blocks over which the sum of `v` reaches `b`
   calc ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi μ
-  _ ≤ ∫⁻ ω, m * ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0 ω)
+  _ ≤ ∫⁻ ω, m * ENat.toENNReal
+        (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0)
         ∂Measure.infinitePi μ :=
-    lintegral_mono fun ω ↦ toENNReal_le_mul_toENNReal_hittingAfter hm fun k _ hk ↦ hτ k ω hk
-  _ = m * ∫⁻ ω, ENat.toENNReal (hittingAfter
-        (fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0 ω)
+    lintegral_mono fun ω ↦
+      Function.toENNReal_le_mul_toENNReal_hittingAfter hm fun k _ hk ↦ hτ k ω hk
+  _ = m * ∫⁻ ω, ENat.toENNReal
+        (Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) (Set.Ici b) 0)
         ∂Measure.infinitePi μ :=
     lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)
   _ ≤ m * ENNReal.ofReal ((b + C) / a) := by
@@ -403,15 +404,17 @@ theorem lintegral_hittingAfter_seqBlockProd_le (Q₁ : Measure 𝓧) [IsProbabil
     {m : ℕ} {v : (Fin m → 𝓧) → ℝ} (hv : Measurable v) {C : ℝ} (hvC : ∀ x, v x ≤ C)
     (ha : 0 < ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) {c : ℝ≥0∞} {b : ℝ}
     (hcb : ENNReal.log c = b) :
-    ∫⁻ ω, ENat.toENNReal (hittingAfter (seqBlockProd m fun x ↦ ENNReal.ofReal (Real.exp (v x)))
-        (Set.Ici c) 0 ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
+    ∫⁻ ω, ENat.toENNReal (Function.hittingAfter
+      (seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x))) · ω) (Set.Ici c) 0)
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
       ENNReal.ofReal ((b + C) / ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁) := by
   -- the sums of the values of `v` over blocks
   set S : ℕ → (ℕ → 𝓧) → ℝ := fun k ω ↦ ∑ j ∈ Finset.range k, v (seqBlock m j ω)
   -- the product of the bets over `k` blocks reaches `c` when the sum of `v` reaches `b`
-  have hN (ω : ℕ → 𝓧) : hittingAfter (seqBlockProd m fun x ↦ ENNReal.ofReal (Real.exp (v x)))
-      (Set.Ici c) 0 ω = hittingAfter S (Set.Ici b) 0 ω := by
-    refine hittingAfter_apply_congr fun k _ ↦ ?_
+  have hN (ω : ℕ → 𝓧) :
+      Function.hittingAfter (seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x))) · ω)
+        (Set.Ici c) 0 = Function.hittingAfter (S · ω) (Set.Ici b) 0 := by
+    refine Function.hittingAfter_congr fun k _ ↦ ?_
     rw [Set.mem_Ici, Set.mem_Ici]
     exact le_seqBlockProd_ofReal_exp_iff hcb
   -- Wald's bound for the number of blocks over which the sum of `v` reaches `b`
@@ -423,13 +426,13 @@ number of terms until the first one in a measurable set `s`, this term included,
 `(P s)⁻¹`, which is infinite when `P s = 0`. -/
 theorem lintegral_hittingAfter_eval_add_one (P : Measure 𝓧) [IsProbabilityMeasure P] {s : Set 𝓧}
     (hs : MeasurableSet s) :
-    ∫⁻ ω, (ENat.toENNReal (hittingAfter (fun n (ω : ℕ → 𝓧) ↦ ω n) s 0 ω) + 1)
+    ∫⁻ ω, (ENat.toENNReal (Function.hittingAfter ω s 0) + 1)
       ∂Measure.infinitePi (fun _ : ℕ ↦ P) = (P s)⁻¹ := by
   -- the first index of a term in `s` exceeds `n` when none of the first `n + 1` terms is in `s`
-  have hset (n : ℕ) : {ω : ℕ → 𝓧 | (n : WithTop ℕ) < hittingAfter (fun n ω ↦ ω n) s 0 ω} =
+  have hset (n : ℕ) : {ω : ℕ → 𝓧 | (n : WithTop ℕ) < Function.hittingAfter ω s 0} =
       (Finset.range (n + 1) : Set ℕ).pi fun _ ↦ sᶜ := by
     ext ω
-    rw [Set.mem_ofPred_eq, ← not_le, Nat.cast_withTop, hittingAfter_le_iff]
+    rw [Set.mem_ofPred_eq, ← not_le, Nat.cast_withTop, Function.hittingAfter_le_iff]
     simp [Set.mem_pi]
   rw [lintegral_add_right _ measurable_const,
     lintegral_toENNReal_eq_tsum_measure_lt
@@ -449,7 +452,7 @@ theorem lintegral_toENNReal_le_div_of_seqBlock_mem (P : Measure 𝓧) [IsProbabi
     (hτ : ∀ j ω, seqBlock m j ω ∈ B → τ ω ≤ ((j + 1) * m : ℕ)) :
     ∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤
       m / Measure.pi (fun _ : Fin m ↦ P) B := by
-  set σ : (ℕ → Fin m → 𝓧) → WithTop ℕ := hittingAfter (fun n ω ↦ ω n) B 0
+  set σ : (ℕ → Fin m → 𝓧) → WithTop ℕ := fun ω ↦ Function.hittingAfter ω B 0
   have hσ : Measurable fun z ↦ ENat.toENNReal (σ z) + 1 :=
     ((Measurable.of_discrete (f := fun t : WithTop ℕ ↦ ENat.toENNReal t)).comp
       (measurable_hittingAfter measurable_pi_apply hB)).add_const 1
@@ -461,7 +464,7 @@ theorem lintegral_toENNReal_le_div_of_seqBlock_mem (P : Measure 𝓧) [IsProbabi
       exact le_top
     · obtain ⟨j, hj⟩ := WithTop.exists_eq_natCast_of_ne_top htop
       have hjB : seqBlock m (σ fun j ↦ seqBlock m j ω).untopA ω ∈ B :=
-        hittingAfter_mem_set_of_ne_top htop
+        Function.hittingAfter_mem_of_ne_top htop
       rw [hj, WithTop.untopA_natCast] at hjB
       calc ENat.toENNReal (τ ω)
       _ ≤ ENat.toENNReal (((j + 1) * m : ℕ) : WithTop ℕ) := ENat.toENNReal_le.2 (hτ j ω hjB)
@@ -543,7 +546,6 @@ theorem tsum_measure_sum_seqBlock_lt_mul_ne_top (Q : Measure 𝓧) [IsProbabilit
 section StrongLaw
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  [MeasurableSpace E] [BorelSpace E]
 
 /-- **The strong law of large numbers along blocks.** Under the i.i.d. law of `Q`, the averages
 of an integrable function over the first `k` blocks of `m` terms tend almost surely to its

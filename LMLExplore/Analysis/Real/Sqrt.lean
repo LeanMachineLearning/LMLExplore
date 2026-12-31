@@ -12,7 +12,6 @@ public import Mathlib.Analysis.Calculus.Deriv.Mul
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Analysis.SpecialFunctions.Sqrt
 import TauCeti.Analysis.Real.Sqrt
-import TauCeti.Analysis.SpecialFunctions.Sqrt
 
 /-!
 # Square roots of quotients, increments of the square root and sums of inverse square roots
@@ -131,7 +130,7 @@ theorem sqrt_le_mul_of_one_le_sq_mul {c x : ℝ} (hc : 0 ≤ c) (h : 1 ≤ c ^ 2
 `√x √(x + 1) ≤ x + 1 / 2` for `x ≥ 0`. -/
 theorem sqrt_mul_sqrt_add_one_le {x : ℝ} (hx : 0 ≤ x) : √x * √(x + 1) ≤ x + 1 / 2 := by
   rw [← sqrt_mul hx]
-  linarith [sqrt_mul_le_half_add hx (by linarith : 0 ≤ x + 1)]
+  linarith [sqrt_mul_le_half_add (by linarith : 0 ≤ x + (x + 1))]
 
 /-- A lower bound on the increments of the square root: `1 / (2 √(x + 1)) ≤ √(x + 1) - √x` for
 `x ≥ 0`. -/

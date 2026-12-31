@@ -33,9 +33,9 @@ normalized sums converge in distribution, jointly in `i`, to the Gaussian vector
 
 ## Main statements
 
-* `ProbabilityTheory.tendstoInDistribution_inv_sqrt_smul_sum_sub`: the **central limit theorem** in
-  a finite-dimensional real inner product space, for any centered Gaussian limit `Z` with the
-  covariance of `X 0`. Such a `Z` exists by
+* `ProbabilityTheory.HasGaussianLaw.tendstoInDistribution_inv_sqrt_smul_sum_sub`: the **central
+  limit theorem** in a finite-dimensional real inner product space, for any centered Gaussian limit
+  `Z` with the covariance of `X 0`. Such a `Z` exists by
   `ProbabilityTheory.exists_isGaussian_covarianceBilin_eq`.
 * `ProbabilityTheory.tendstoInDistribution_inv_sqrt_smul_sum_sub_multivariateGaussian`: the theorem
   in `EuclideanSpace ℝ ι`, with the limit law given by the covariance matrix of `X 0`.
@@ -73,8 +73,9 @@ variable {Ω Ω' : Type*} {mΩ : MeasurableSpace Ω} {mΩ' : MeasurableSpace Ω'
 distributed and square integrable random vectors of a finite-dimensional real inner product space,
 and let `Z` be a centered Gaussian vector with the covariance of `X 0`, which may be degenerate.
 Then `(√n)⁻¹ • (∑ k < n, X k - n • 𝔼[X 0])` converges to `Z` in distribution. -/
-theorem tendstoInDistribution_inv_sqrt_smul_sum_sub {E : Type*} [NormedAddCommGroup E]
-    [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+theorem HasGaussianLaw.tendstoInDistribution_inv_sqrt_smul_sum_sub {E : Type*}
+    [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] [MeasurableSpace E]
+    [BorelSpace E]
     {X : ℕ → Ω → E} {Z : Ω' → E} (hZ : HasGaussianLaw Z P') (hZ0 : P'[Z] = 0)
     (hcov : covarianceBilin (P'.map Z) = covarianceBilin (P.map (X 0))) (hX : MemLp (X 0) 2 P)
     (hindep : iIndepFun X P) (hident : ∀ k, IdentDistrib (X k) (X 0) P P) :
@@ -82,7 +83,7 @@ theorem tendstoInDistribution_inv_sqrt_smul_sum_sub {E : Type*} [NormedAddCommGr
       (fun (n : ℕ) ω ↦ (√n)⁻¹ • (∑ k ∈ Finset.range n, X k ω - (n : ℝ) • P[X 0])) atTop Z
       (fun _ ↦ P) P' := by
   have hXm (k : ℕ) : AEMeasurable (X k) P := (hident k).aemeasurable_fst
-  refine TendstoInDistribution.of_inner hZ.aemeasurable (fun n ↦ ?_) fun t ↦ ?_
+  refine MeasureTheory.TendstoInDistribution.of_inner hZ.aemeasurable (fun n ↦ ?_) fun t ↦ ?_
   · exact ((Finset.aemeasurable_fun_sum _ fun k _ ↦ hXm k).sub_const _).fun_const_smul _
   have hi : Measurable fun x : E ↦ ⟪x, t⟫ := by fun_prop
   have hZt0 : P'[fun ω ↦ ⟪Z ω, t⟫] = 0 := by
@@ -126,7 +127,7 @@ theorem tendstoInDistribution_inv_sqrt_smul_sum_sub_multivariateGaussian {ι : T
     rw [TauCeti.covMatrix_apply, covariance_map_fun (by fun_prop) (by fun_prop) hXm,
       Matrix.of_apply]
   rw [hcov]
-  refine tendstoInDistribution_inv_sqrt_smul_sum_sub IsGaussian.hasGaussianLaw_id (by simp) ?_ hX
+  refine IsGaussian.hasGaussianLaw_id.tendstoInDistribution_inv_sqrt_smul_sum_sub (by simp) ?_ hX
     hindep hident
   rw [Measure.map_id, covarianceBilin_multivariateGaussian_covMatrix 0 hX']
 
@@ -174,7 +175,7 @@ theorem HasLaw.tendstoInDistribution_inv_sqrt_mul_sum_sub_gaussianOfCov {𝓧 : 
   have hmean (i : ι) : (∫ ω, F (X 0 ω) ∂P) i = ∫ x, f i x ∂Q := by
     rw [eval_integral_piLp fun i ↦ (hX 0).integrable_comp ((hf i).integrable one_le_two)]
     exact (hX 0).integral_comp (hf i).aestronglyMeasurable
-  have h := tendstoInDistribution_inv_sqrt_smul_sum_sub (X := fun k ↦ F ∘ X k) hW hW0 hcov hY2 hYi
+  have h := hW.tendstoInDistribution_inv_sqrt_smul_sum_sub (X := fun k ↦ F ∘ X k) hW0 hcov hY2 hYi
     hYd
   have hc : Continuous fun v : EuclideanSpace ℝ ι ↦ fun i ↦ v i := by fun_prop
   refine (h.continuous_comp hc).congr (fun n ↦ ae_of_all _ fun ω ↦ funext fun i ↦ ?_) .rfl

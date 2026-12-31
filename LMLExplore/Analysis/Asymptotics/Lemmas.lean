@@ -7,7 +7,6 @@ module
 
 public import Mathlib.Analysis.Asymptotics.AsymptoticEquivalent
 public import Mathlib.Analysis.Asymptotics.Lemmas
-import Mathlib.Order.Filter.AtTopBot.Archimedean
 import TauCeti.Analysis.Asymptotics.Lemmas
 
 /-!
@@ -17,8 +16,8 @@ import TauCeti.Analysis.Asymptotics.Lemmas
 
 * `Asymptotics.tendsto_div_of_eventually_mul_le`: if `g` is eventually positive, `c g ≤ f`
   eventually for every `c < L` and `f ≤ c g` eventually for every `c > L`, then `f / g → L`.
-* `Asymptotics.IsLittleO.eventually_le_mul`: if `f - L g = o(g)` and `g` is eventually nonnegative,
-  then `f ≤ c g` eventually for every `c > L`.
+* `Asymptotics.IsLittleO.eventually_le_mul_of_lt`: if `f - L g = o(g)` and `g` is eventually
+  nonnegative, then `f ≤ c g` eventually for every `c > L`.
 * `Asymptotics.eventually_forall_le_le_mul`: if `g n ≤ c n` for all large natural numbers `n`, with
   `c > 0`, then for all large `N`, `g n ≤ c N` for every `n ≤ N`.
 * `Asymptotics.IsEquivalent.isLittleO_sub_mul`: if `f / g → L`, with `g` eventually different from
@@ -59,7 +58,7 @@ theorem tendsto_div_of_eventually_mul_le {f g : ι → ℝ} {L : ℝ} (hg : ∀�
 
 /-- If `f - L g = o(g)` and `g` is eventually nonnegative, then `f ≤ c g` eventually for every
 `c > L`. -/
-theorem IsLittleO.eventually_le_mul {f g : ι → ℝ} {L c : ℝ}
+theorem IsLittleO.eventually_le_mul_of_lt {f g : ι → ℝ} {L c : ℝ}
     (h : (fun x ↦ f x - L * g x) =o[l] g) (hg : ∀ᶠ x in l, 0 ≤ g x) (hc : L < c) :
     ∀ᶠ x in l, f x ≤ c * g x := by
   filter_upwards [h.def (sub_pos.2 hc), hg] with x hx hgx

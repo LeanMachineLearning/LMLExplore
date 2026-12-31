@@ -8,12 +8,13 @@ module
 public import Mathlib.Probability.HasCondDistrib
 public import LeanMachineLearning.ForMathlib.Probability.HasCondDistrib
 public import TauCeti.Probability.Kernel.Composition.MeasureCompProd
-import LMLExplore.Probability.Kernel.Basic
 public import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 public import LMLExplore.Probability.Process.Filtration
-import LMLExplore.Probability.Kernel.Composition.KernelLemmas
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.Independence.Basic
+import TauCeti.Probability.Kernel.Composition.IntegralCompProd
+import TauCeti.Probability.Kernel.Composition.KernelLemmas
+import TauCeti.Probability.Kernel.Sub
 
 /-!
 # Conditional distributions: joint masses, integrals and composition-products
@@ -210,7 +211,7 @@ lemma HasCondDistrib.lintegral_div_apply_singleton_le [Countable 𝓨] [Measurab
     (h : HasCondDistrib Y X κ P) {g : 𝓧 × 𝓨 → ℝ≥0∞} (hg : Measurable g) :
     ∫⁻ ω, g (X ω, Y ω) / κ (X ω) {Y ω} ∂P ≤ ∫⁻ ω, ∑' y, g (X ω, y) ∂P := by
   rw [h.lintegral_comp_prodMk_eq_lintegral_lintegral (g := fun p ↦ g p / κ p.1 {p.2})
-    (hg.div κ.measurable_apply_singleton)]
+    (hg.div ((κ.comap Prod.fst measurable_fst).measurable_apply_singleton measurable_snd))]
   refine lintegral_mono fun ω ↦ ?_
   rw [lintegral_countable']
   exact tsum_le_tsum fun y ↦ ENNReal.mul_le_of_le_div le_rfl
@@ -264,7 +265,8 @@ the observed value of `Y` is positive. -/
 lemma HasCondDistrib.ae_apply_singleton_ne_zero [Countable 𝓨] [MeasurableSingletonClass 𝓨]
     (h : HasCondDistrib Y X κ P) : ∀ᵐ ω ∂P, κ (X ω) {Y ω} ≠ 0 :=
   (h.ae_comp_prodMk_iff (p := fun p ↦ κ p.1 {p.2} ≠ 0)
-    (κ.measurable_apply_singleton (measurableSet_singleton 0).compl)).2
+    ((κ.comap Prod.fst measurable_fst).measurable_apply_singleton measurable_snd
+      (measurableSet_singleton 0).compl)).2
     (ae_of_all _ fun _ ↦ ae_iff_of_countable.2 fun _ hy ↦ hy)
 
 /-- **Integrability under a conditional distribution.** If `κ` is the conditional distribution of
@@ -677,7 +679,8 @@ lemma hasCondDistrib_id_const_of_indep [IsFiniteMeasure P] (hm : m ≤ mΩ)
     (hind : Indep (MeasurableSpace.comap X m𝓧) m P) {ν : Measure 𝓧} (hlaw : HasLaw X ν P) :
     HasCondDistrib (m𝓧 := m) X id (@Kernel.const Ω 𝓧 m _ ν) P := by
   have : IsFiniteMeasure ν := hlaw.map_eq ▸ inferInstance
-  refine IndepFun.hasCondDistrib_const (mβ := m) ?_ ⟨id, measurable_id'' hm, .rfl⟩ hlaw
+  refine (indepFun_iff_hasCondDistrib_const_of_hasLaw (m𝓧 := m) ⟨id, measurable_id'' hm, .rfl⟩
+    hlaw).1 ?_
   rw [IndepFun_iff_Indep (mβ := m), MeasurableSpace.comap_id]
   exact hind.symm
 

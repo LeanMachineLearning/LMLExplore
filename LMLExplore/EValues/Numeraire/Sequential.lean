@@ -16,7 +16,6 @@ import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Real
 import LMLExplore.Probability.ProductMeasure
-import Mathlib.Topology.Order.IntermediateValue
 import TauCeti.MeasureTheory.Measure.AbsolutelyContinuous
 import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 
@@ -461,7 +460,7 @@ private lemma mixture_le_and_sum_eq_zero {A B C D w' : ℝ} {p₁ p₂ q : α �
   have hn1 : 0 ≤ w' * A * (D * G₁ - 1) := mul_nonneg (by positivity) (by linarith)
   have hn2 : 0 ≤ (1 - w') * B * (D * G₂ - 1) :=
     mul_nonneg (mul_nonneg (by linarith) hB.le) (by linarith)
-  have h12 := (add_eq_zero_iff_of_nonneg hn1 hn2).1 h0
+  have h12 := (add_eq_zero_iff_of_nonneg_left hn1 hn2).1 h0
   have hG₁' : D * G₁ = 1 := by
     have hpos : w' * A ≠ 0 := (mul_pos hw0 hA).ne'
     linarith [(mul_eq_zero.1 h12.1).resolve_left hpos]

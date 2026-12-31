@@ -14,6 +14,8 @@ public import Mathlib.Analysis.Normed.Module.RCLike.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import Mathlib.Topology.MetricSpace.Sequences
 
+import TauCeti.Analysis.Variational.FirstVariation
+
 /-!
 # Legendre functions
 

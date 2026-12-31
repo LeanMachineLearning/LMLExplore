@@ -232,7 +232,7 @@ theorem sleepingRegret_run_sleepingKrichevskyTrofimov_single_le [DecidableEq ι]
   have h := sleepingRegret_run_sleepingKrichevskyTrofimov_le hR hε hε_sum ha hy
     (u := Finsupp.single i 1) (Finsupp.single_nonneg.2 zero_le_one)
   rw [Finsupp.support_single i one_ne_zero, sum_singleton, Finsupp.single_eq_same,
-    one_mul, mul_one, Finsupp.single_eq_pi_single] at h
+    one_mul, mul_one, Finsupp.coe_single] at h
   exact h
 
 end LMLExplore.OnlineLearning.OnlineLearner

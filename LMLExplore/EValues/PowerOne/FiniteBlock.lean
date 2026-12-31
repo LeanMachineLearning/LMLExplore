@@ -17,6 +17,7 @@ import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Power-one sequential tests and finite-block events
@@ -280,7 +281,7 @@ theorem exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores
         (∃ m, 0 < ∫ x, h m x ∂Measure.pi (fun _ : Fin (N m) ↦ Q)) →
           (∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), Tendsto (fun n ↦ E n ω) atTop (𝓝 ∞)) ∧
           ∃ A B : ℝ, ∀ α : ℝ≥0∞,
-            ∫⁻ ω, ENat.toENNReal (hittingAfter E (Ici α⁻¹) 0 ω)
+            ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Ici α⁻¹) 0)
                 ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
               ENNReal.ofReal A + (ENNReal.log α⁻¹).toENNReal * ENNReal.ofReal B := by
   obtain ⟨len, g, hlen, hgm, hgb, hge, hgpos⟩ := exists_bets_of_scores hS₁ hh hb hnull
@@ -797,7 +798,8 @@ theorem exists_isLevelStoppingTime_lintegral_le_of_ae_lt_top
     ((exists_isLevelStoppingTime_ae_lt_top_tfae hS₁ 𝒬).out 1 7).1 h
   obtain ⟨E, hE, hEQ⟩ :=
     exists_isEProcess_tendsto_top_and_lintegral_hittingAfter_le_of_scores hS₁ hh hb hnull
-  exact ⟨fun α ↦ hittingAfter E (Ici α⁻¹) 0, hE.isLevelStoppingTime_hittingAfter,
+  exact ⟨fun α ↦ (fun ω ↦ Function.hittingAfter (E · ω) (Ici α⁻¹) 0),
+    hE.isLevelStoppingTime_hittingAfter,
     fun Q _ hQm ↦ (hEQ Q (hQ Q hQm)).2⟩
 
 /-! ### A simple null -/

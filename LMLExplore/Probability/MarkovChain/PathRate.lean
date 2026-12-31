@@ -584,6 +584,6 @@ theorem exists_mem_sigmaConvexHull_ae_expGrowthSup_wordProb_div_le [IsFiniteMeas
     refine top_le_iff.1 ((η.le_markovPathRate_iff μ κ).2 fun i h0 h1 ↦ ?_)
     obtain ⟨n, hn⟩ := hx i
     exact absurd hn (forall_wordProb_markovChainLaw_ne_zero_iff.2 ⟨h0, h1⟩ n))
-  exact (pow_le_pow_left' (Finset.inf_le hi) _).trans (hc i hi x hix n)
+  exact (pow_le_pow_left (Finset.inf_le hi) _).trans (hc i hi x hix n)
 
 end ProbabilityTheory

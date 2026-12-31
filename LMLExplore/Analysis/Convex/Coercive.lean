@@ -8,8 +8,8 @@ module
 public import LMLExplore.Analysis.Normed.Operator.Basic
 public import Mathlib.Analysis.Convex.Continuous
 public import Mathlib.Analysis.Normed.Module.HahnBanach
-public import TauCeti.Analysis.Convex.Conjugate
-public import TauCeti.Analysis.Convex.EffectiveDomain
+public import TauCeti.Analysis.Convex.Conjugate.Basic
+public import TauCeti.Analysis.Convex.EffectiveDomain.Basic
 
 /-!
 # The interior of the domain of the conjugate and linear growth of tilts

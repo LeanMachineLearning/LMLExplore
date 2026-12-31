@@ -17,6 +17,7 @@ import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
 import LMLExplore.MeasureTheory.Measure.MeasureSpaceDef
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.Probability.LargeDeviations.Cramer
+import TauCeti.MeasureTheory.Constructions.Pi.Cond
 import TauCeti.MeasureTheory.Integral.Pi
 
 /-!
@@ -266,7 +267,7 @@ theorem tendsto_log_pi_sum_nonpos_div [IsFiniteMeasure μ] :
   have := cond_isProbabilityMeasure hc0
   have hpi (t : ℕ) : (Measure.pi fun _ : Fin t ↦ μ) {y | ∑ i, y i ≤ 0} =
       μ Set.univ ^ t * (Measure.pi fun _ : Fin t ↦ μ[|Set.univ]) {y | ∑ i, y i ≤ 0} := by
-    have h := Measure.pi_restrict_eq_pow_smul_pi_cond (ι := Fin t) hc0 hc
+    have h := Measure.pi_restrict_eq_pow_smul_pi_cond (ι := Fin t) μ Set.univ hc
     simpa using congr($h {y | ∑ i, y i ≤ 0})
   have hρ : ⨅ s : ℝ≥0, ∫⁻ x, ENNReal.ofReal (Real.exp (-(s * x))) ∂μ = μ Set.univ *
       ⨅ s : ℝ≥0, ∫⁻ x, ENNReal.ofReal (Real.exp (-(s * x))) ∂μ[|Set.univ] := by

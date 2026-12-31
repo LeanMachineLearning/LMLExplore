@@ -16,7 +16,6 @@ import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import Mathlib.Algebra.Order.Chebyshev
 import Mathlib.MeasureTheory.Measure.FiniteMeasurePi
-import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # Assembly of certificates for power-one testing
@@ -169,7 +168,7 @@ theorem exists_isLevelStoppingTime_ae_lt_top_of_continuous [SecondCountableTopol
     -- `μ ↦ ∫ h ∂μ ^ n` is continuous, since `μ ↦ μ ^ n` is
     have hcont : Continuous fun μ : ProbabilityMeasure 𝓧 ↦
         ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ (μ : Measure 𝓧)) :=
-      (ProbabilityMeasure.continuous_integral_boundedContinuousFunction f).comp
+      (ProbabilityMeasure.continuous_integral f).comp
         (ProbabilityMeasure.continuous_pi.comp (continuous_pi fun _ ↦ continuous_id))
     exact isOpen_lt continuous_const hcont
   -- the topology of convergence in distribution is second countable: countably many of these
@@ -261,7 +260,7 @@ theorem exists_continuous_symmetric_score_of_isCompact [BorelSpace 𝓧]
   let V : BoundedContinuousFunction 𝓧 ℝ → Set (ProbabilityMeasure 𝓧) :=
     fun f ↦ {μ | ∫ x, f x ∂(μ : Measure 𝓧) ≠ ∫ x, f x ∂Q}
   have hVo (f : BoundedContinuousFunction 𝓧 ℝ) : IsOpen (V f) :=
-    isOpen_ne_fun (ProbabilityMeasure.continuous_integral_boundedContinuousFunction f)
+    isOpen_ne_fun (ProbabilityMeasure.continuous_integral f)
       continuous_const
   have hKV : K ⊆ ⋃ f, V f := by
     intro μ hμ
@@ -274,7 +273,7 @@ theorem exists_continuous_symmetric_score_of_isCompact [BorelSpace 𝓧]
   let S : ProbabilityMeasure 𝓧 → ℝ :=
     fun μ ↦ ∑ f ∈ t, (∫ x, f x ∂(μ : Measure 𝓧) - ∫ x, f x ∂Q) ^ 2
   have hS : Continuous S := continuous_finsetSum _ fun f _ ↦
-    ((ProbabilityMeasure.continuous_integral_boundedContinuousFunction f).sub
+    ((ProbabilityMeasure.continuous_integral f).sub
       continuous_const).pow 2
   have hSpos (μ : ProbabilityMeasure 𝓧) (hμ : μ ∈ K) : 0 < S μ := by
     obtain ⟨f, hf, hμf⟩ := mem_iUnion₂.1 (ht hμ)

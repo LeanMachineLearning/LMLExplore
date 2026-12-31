@@ -124,7 +124,8 @@ private lemma IsDeltaCorrectOnStop.exists_klBer_le_eintegral_log
         ∫⁻ h in A.stopSet, Y h ∂stoppedHistMeasure A.alg (Environment.bandit ν) A.stopSet ≤ 1) ∧
       (klBer δ (1 - δ) : EReal) ≤ ∫ᵉ ω, ENNReal.log (Y (stoppedValue
         (sigmaHistory IT.obs IT.action IT.feedback)
-        (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) A.stopSet 0) ω))
+        (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) A.stopSet 0)
+          ω))
           ∂trajMeasure A.alg (Environment.bandit (task.ν θ)) := by
   have hseq := IT.isAlgEnvSeq_trajMeasure A.alg (Environment.bandit (task.ν θ))
   -- the probability `φ h` that `A` stops and answers `i` given the stopped history `h` is a test

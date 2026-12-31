@@ -6,7 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
-import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import TauCeti.Probability.Moments.Azuma
 
@@ -14,7 +13,7 @@ import TauCeti.Probability.Moments.Azuma
 # Hoeffding's lemma for two-point laws, in hyperbolic form
 
 Hoeffding's lemma for the centred laws on the two endpoints of an interval of length `2 a`, in the
-form of Tau Ceti's `TauCeti.Probability.chord_le_exp`, bounds a chord of the exponential. At the
+form of Tau Ceti's `Real.chord_exp_mul_le_exp`, bounds a chord of the exponential. At the
 law for which the bound is the tightest, it reads `r cosh a ≤ 1 + log r + a ^ 2 / 2` with
 `r = a / sinh a`. By convexity of the exponential,
 `x + r exp (-x) ≤ 1 + log r + a ^ 2 / 2` for `|x| ≤ |a|`. The second inequality bounds the relative
@@ -53,18 +52,8 @@ theorem div_sinh_mul_cosh_le (a : ℝ) :
   have hrs : a / sinh a * sinh a = a := div_mul_cancel₀ a hs.ne'
   generalize a / sinh a = r at hr hrs ⊢
   obtain ⟨t, ht⟩ : ∃ t, t = r * cosh a - 1 := ⟨_, rfl⟩
-  -- The interval `[-a + t, a + t]` contains `0`: this is the inequality `h` at `a` and at `-a`.
-  have h (x : ℝ) : x * (cosh x - sinh x) ≤ sinh x := by
-    have h' := mul_le_mul_of_nonneg_right (add_one_le_exp (2 * x)) (exp_pos (-x)).le
-    rw [← exp_add, show 2 * x + -x = x by ring] at h'
-    rw [cosh_sub_sinh, sinh_eq]
-    linarith
-  have ht₁ := mul_le_mul_of_nonneg_left (h a) hr.le
-  have ht₂ := mul_le_mul_of_nonneg_left (h (-a)) hr.le
-  rw [cosh_neg, sinh_neg] at ht₂
-  have hchord := TauCeti.Probability.chord_le_exp (a := -a + t) (b := a + t) (by nlinarith)
-    (by nlinarith) (by linarith) 1
-  -- The chord of the exponential over this interval has the value `exp t / r` at `0`.
+  have hchord := chord_exp_mul_le_exp (-a + t) (a + t) 1
+  -- The chord of the exponential over `[-a + t, a + t]` has the value `exp t / r` at `0`.
   have hl : ((a + t) * exp (1 * (-a + t)) - (-a + t) * exp (1 * (a + t))) /
       (a + t - (-a + t)) = exp (t - log r) := by
     rw [exp_sub, exp_log hr, div_eq_div_iff (by linarith) hr.ne']

@@ -9,6 +9,7 @@ public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Covering.Besicovitch
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.MeasureTheory.Constructions.Pi
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # Density points of a set of tuples, for products of laws on small balls
@@ -68,7 +69,7 @@ theorem ae_tendsto_measure_pi_compl_of_le_smul_cond {ι X β : Type*} [Fintype �
   _ ≤ Measure.pi (fun i ↦ C • μ[|closedBall (y i) (ρ b)]) Aᶜ :=
     Measure.pi_mono (fun i ↦ hR (y i) b) _
   _ = C ^ Fintype.card ι * (Measure.pi fun _ : ι ↦ μ)[|closedBall y (ρ b)] Aᶜ := by
-    rw [Measure.pi_smul fun _ ↦ hC, Measure.pi_cond fun _ ↦ measure_closedBall_lt_top.ne,
+    rw [Measure.pi_smul_of_ne_top fun _ ↦ hC, Measure.pi_cond fun _ ↦ measure_closedBall_lt_top.ne,
       ← closedBall_pi y (mem_Ioi.1 hb).le]
     simp
   _ = _ := by

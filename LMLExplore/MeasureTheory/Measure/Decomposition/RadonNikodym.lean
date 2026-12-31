@@ -79,7 +79,7 @@ utility of e-variables (`LMLExplore/EValues/Utility/Power.lean`).
   σ-finite sum `μ + ν` have densities `h` and `1 - h` with respect to it.
 * `MeasureTheory.Measure.rnDeriv_add_rnDeriv_ae_eq_one`: the densities of two σ-finite measures with
   respect to their sum add up to `1`.
-* `MeasureTheory.Measure.rnDeriv_le_rnDeriv_of_le`: the density with respect to a σ-finite
+* `MeasureTheory.Measure.rnDeriv_mono_left`: the density with respect to a σ-finite
   measure `ξ` is monotone in the measure, below a measure that has a Lebesgue decomposition with
   respect to `ξ`.
 * `MeasureTheory.Measure.rnDeriv_anti_right`: the density of `μ` is antitone in the reference
@@ -331,7 +331,7 @@ theorem exists_measure_sdiff_le_restrict_eq_withDensity [μ.HaveLebesgueDecompos
 /-- The density with respect to a σ-finite measure `ξ` is monotone in the measure: a measure below
 a measure `ν` that has a Lebesgue decomposition with respect to `ξ` (always, for an s-finite `ν`)
 has, `ξ`-almost everywhere, a density below that of `ν`. -/
-theorem rnDeriv_le_rnDeriv_of_le [SigmaFinite ξ] [ν.HaveLebesgueDecomposition ξ] (h : μ ≤ ν) :
+theorem rnDeriv_mono_left [SigmaFinite ξ] [ν.HaveLebesgueDecomposition ξ] (h : μ ≤ ν) :
     μ.rnDeriv ξ ≤ᵐ[ξ] ν.rnDeriv ξ :=
   le_rnDeriv_of_withDensity_le (μ.measurable_rnDeriv ξ).aemeasurable
     ((withDensity_rnDeriv_le μ ξ).trans h)
@@ -363,7 +363,7 @@ theorem tendsto_rnDeriv_of_monotone [SigmaFinite ν] [SigmaFinite ξ] {νs : ℕ
     exact lintegral_mono fun x ↦ le_iSup (fun n ↦ (νs n).rnDeriv ν x) n
   have h_one : ∀ᵐ x ∂ν, Tendsto (fun n ↦ (νs n).rnDeriv ν x) atTop (𝓝 1) := by
     filter_upwards [h_sup, ae_all_iff.2 fun n ↦ rnDeriv_le_one_of_le (hle n),
-      ae_all_iff.2 fun n ↦ rnDeriv_le_rnDeriv_of_le (ξ := ν) (hνs (Nat.le_succ n))]
+      ae_all_iff.2 fun n ↦ rnDeriv_mono_left (ξ := ν) (hνs (Nat.le_succ n))]
       with x h1 h2 h3
     have h_eq : ⨆ n, (νs n).rnDeriv ν x = 1 := (iSup_le h2).antisymm h1
     rw [← h_eq]

@@ -11,6 +11,8 @@ public import LMLExplore.Probability.Process.Stopping
 public import LMLExplore.Probability.Process.StoppedValue
 public import Mathlib.Probability.Martingale.Convergence
 
+import TauCeti.Probability.Process.Stopping
+
 /-!
 # Convergence and optional stopping of `ℝ≥0∞`-valued supermartingales
 

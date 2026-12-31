@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import TauCeti.Analysis.Convex.Conjugate
+public import TauCeti.Analysis.Convex.Conjugate.Basic
 import Statlib.ForMathlib.EReal
 import LMLExplore.Data.EReal.Operations
 
@@ -17,7 +17,8 @@ For real vector spaces `E` and `F` paired by a bilinear form `B`, Tau Ceti's
 extended-real function `f : E → EReal`. This file computes the conjugates of the functions
 obtained from `f` by the elementary operations of [Ora, Lemma 6.22]:
 
-* tilting `f` by the linear function `B · y₀` shifts the argument of the conjugate by `-y₀`;
+* tilting `f` by the linear function `B · y₀` shifts the argument of the conjugate by `-y₀`: this is
+  Tau Ceti's `TauCeti.fenchelConjugate_add_linear`;
 * translating the argument of `f` by `x₀` adds the linear function `B x₀ ·` to the conjugate;
 * multiplying `f` by `a > 0` gives the conjugate `y ↦ a f⋆ (a⁻¹ • y)`.
 
@@ -29,7 +30,6 @@ rate.
 
 ## Main statements
 
-* `LMLExplore.fenchelConjugate_add_linear`: `(f + B · y₀)⋆ y = f⋆ (y - y₀)`.
 * `LMLExplore.fenchelConjugate_comp_sub`: `(f (· - x₀))⋆ y = f⋆ y + B x₀ y`.
 * `LMLExplore.fenchelConjugate_const_mul`: `(a f)⋆ y = a f⋆ (a⁻¹ • y)` for `a > 0`.
 
@@ -46,16 +46,6 @@ namespace LMLExplore
 
 variable {E F : Type*} [AddCommGroup E] [Module ℝ E] [AddCommGroup F] [Module ℝ F]
   (B : E →ₗ[ℝ] F →ₗ[ℝ] ℝ)
-
-/-- **Tilting by a linear function** [Ora, Lemma 6.22]: adding `B · y₀` to `f` shifts the
-argument of the conjugate, `(f + B · y₀)⋆ y = f⋆ (y - y₀)`. -/
-@[simp]
-theorem fenchelConjugate_add_linear (f : E → EReal) (y₀ y : F) :
-    fenchelConjugate B (fun x ↦ f x + (B x y₀ : EReal)) y = fenchelConjugate B f (y - y₀) := by
-  simp only [fenchelConjugate_apply, map_sub, EReal.coe_sub, EReal.coe_sub_add_coe]
-  refine iSup_congr fun x ↦ ?_
-  simp only [sub_eq_add_neg]
-  ac_rfl
 
 /-- **Translating the argument** [Ora, Lemma 6.22]: the conjugate of `f (· - x₀)` is
 `y ↦ f⋆ y + B x₀ y`. -/

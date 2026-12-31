@@ -67,11 +67,12 @@ point. For `v = 0` it is the zero function. -/
 theorem logConcave_uncurry_gaussianPDF (v : ℝ≥0) :
     TauCeti.LogConcave fun p : ℝ × ℝ ↦ gaussianPDF p.1 v p.2 := by
   have h := (TauCeti.logConcave_ofReal_exp_neg_mul_sq_norm (G := ℝ) (c := (2 * (v : ℝ))⁻¹)
-    (by positivity)).comp_linearMap (LinearMap.snd ℝ ℝ ℝ - LinearMap.fst ℝ ℝ ℝ)
+    (by positivity)).comp_affineMap (LinearMap.snd ℝ ℝ ℝ - LinearMap.fst ℝ ℝ ℝ).toAffineMap
   convert (TauCeti.logConcave_const (ENNReal.ofReal (√(2 * Real.pi * v))⁻¹)).mul h using 1
   ext p
   simp only [gaussianPDF_def, gaussianPDFReal_def, Pi.mul_apply, Function.comp_apply,
-    LinearMap.sub_apply, LinearMap.snd_apply, LinearMap.fst_apply, Real.norm_eq_abs, sq_abs]
+    LinearMap.coe_toAffineMap, LinearMap.sub_apply, LinearMap.snd_apply, LinearMap.fst_apply,
+    Real.norm_eq_abs, sq_abs]
   rw [ENNReal.ofReal_mul (by positivity)]
   congr 3
   ring

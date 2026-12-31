@@ -10,8 +10,9 @@ public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 
 import LMLExplore.Basic.ENNReal.BigOperators
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
+import TauCeti.MeasureTheory.Constructions.Pi
+import TauCeti.MeasureTheory.Measure.TotalVariation.Integral
 
 /-!
 # Total variation distance between product measures

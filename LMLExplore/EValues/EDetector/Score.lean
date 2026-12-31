@@ -81,11 +81,13 @@ private lemma exists_isEDetector_lordenDelay_le_log_of_scales
     (hhC : ∀ x, |h x| ≤ C) (hnull : ∀ P ∈ S₁, ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ 0)
     (hη : 0 < η) {c : ℕ → ℝ} (hc0 : ∀ i, 0 < c i) (hc : ∀ i, 2 * C ≤ c i) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q] (Δ : ℝ) (i : ℕ), 0 < Δ →
         Δ ≤ ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q) → 2 * C ^ 2 ≤ c i * Δ → c i * Δ ≤ 4 * C ^ 2 →
-          ∀ γ : ℝ, 1 ≤ γ → lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
+          ∀ γ : ℝ, 1 ≤ γ → lordenDelay
+            (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
             ENNReal.ofReal
               (16 / 3 * n * (C / Δ) ^ 2 * Real.log (2 ^ (i + 2) * (1 + η⁻¹) * γ)) := by
   obtain ⟨D, hD, hD0, hcal, hdelay⟩ := exists_isEDetector_lordenDelay_le_of_bets
@@ -117,11 +119,12 @@ theorem exists_isEDetector_lordenDelay_le_log_of_integral_pos
     (hhC : ∀ x, |h x| ≤ C) (hnull : ∀ P ∈ S₁, ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ 0)
     (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         0 < ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q) → ∀ γ : ℝ, 1 ≤ γ →
-          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
+          lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
             ENNReal.ofReal (16 / 3 * n * (C / ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q)) ^ 2 *
               Real.log (8 * (1 + η⁻¹) * (C / ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q)) * γ)) := by
   -- the dyadic scales `C 2 ^ (i + 1)`; for `C ≤ 0`, no law has a positive mean
@@ -162,11 +165,12 @@ theorem exists_isEDetector_lordenDelay_le_log_of_le_integral
     (hhC : ∀ x, |h x| ≤ C) (hnull : ∀ P ∈ S₁, ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ 0)
     {Δ : ℝ} (hΔ : 0 < Δ) (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
         Δ ≤ ∫ x, h x ∂Measure.pi (fun _ : Fin n ↦ Q) → ∀ γ : ℝ, 1 ≤ γ →
-          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
+          lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
             ENNReal.ofReal
               (16 / 3 * n * (C / Δ) ^ 2 * Real.log (4 * (1 + η⁻¹) * γ)) := by
   -- the single scale `4 C ^ 2 / Δ`; for `C < Δ`, no law has a mean at least `Δ`

@@ -130,9 +130,9 @@ lemma outputWithin_history (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (O : ℕ → Ω �
     A.outputWithin n (history O X Y n ω) =
       if A.stoppingTime O X Y ω ≤ n then A.output (A.stoppedHist O X Y ω) else 0 := by
   rw [outputWithin_apply]
-  simp only [Hist.stopped_history_mem_iff, ← stoppingTime_def]
+  simp only [Hist.stopped_history_mem_iff, ← stoppingTime_apply]
   split_ifs with h
-  · rw [Hist.stopped_history, ← stoppingTime_def, stoppedProcess_eq_of_ge (i := n) h,
+  · rw [Hist.stopped_history, ← stoppingTime_def, stoppedProcess_eq_of_ge (i := n) (by exact h),
       stoppedHist_def, stoppedValue]
   · simp
 

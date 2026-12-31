@@ -9,6 +9,8 @@ public import LMLExplore.Analysis.Convex.Proximal
 public import LMLExplore.OnlineLearning.FTRL.Stability
 public import LMLExplore.OnlineLearning.SubgradientDescent
 
+import TauCeti.Analysis.Convex.Strong
+
 /-!
 # FTRL with composite losses
 

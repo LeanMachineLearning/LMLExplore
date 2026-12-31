@@ -191,7 +191,8 @@ private lemma altCost_halfSpaceTask_gaussianReal_eq_div_invNormSq (hv : ∀ a, v
   -- Since `y ≠ 0`, the closure of the alternatives is the closed half-space `{θ' | ⟪y, θ'⟫ ≤ 0}`:
   -- it is the closure of the strict superlevel set `{θ' | 0 < ⟪-y, θ'⟫}` of a nonzero linear form.
   have hy : innerSL ℝ (-y) ≠ 0 := fun h0 ↦ hμ (by simpa [hyθ] using congrArg (· θ) h0)
-  have h_closure := (innerSL ℝ (-y)).continuous.closure_setOf_lt_eq_of_fderiv_ne_zero (t := 0)
+  have h_closure := (isClosed_le continuous_const
+      (innerSL ℝ (-y)).continuous).closure_setOfPred_lt_eq_of_fderiv_ne_zero (t := 0)
     fun _ _ ↦ by rwa [ContinuousLinearMap.fderiv]
   simp only [innerSL_apply_apply, inner_neg_left, neg_pos, neg_nonneg] at h_closure
   -- The cost of a single half-space, indexed by `Unit`.
@@ -211,7 +212,7 @@ theorem altCost_halfSpaceTask_gaussianReal (hv : ∀ a, v a ≠ 0)
     (halfSpaceTask ν id u).altCost μ w i =
       ENNReal.ofReal ((u ⬝ᵥ μ) ^ 2 / (2 * ∑ a, u a ^ 2 * v a / w a)) := by
   have hva (a : α) : (v a : ℝ) ≠ 0 := (coe_variance_pos hv a).ne'
-  have hw' : 0 ≤ fun a ↦ w a / v a := fun a ↦ div_nonneg (hw a) (v a).property
+  have hw' : 0 ≤ fun a ↦ w a / v a := fun a ↦ div_nonneg (hw a) (v a).val_nonneg
   -- `‖∑ a, u a • e a‖²_{V_w⁻¹} = ∑ a, u a² v a / w a`, which is positive since `u ≠ 0`.
   have h_eq : ∑ a, u a ^ 2 / (w a / v a) = ∑ a, u a ^ 2 * v a / w a :=
     Finset.sum_congr rfl fun a _ ↦ by rw [div_div_eq_mul_div]
@@ -220,7 +221,7 @@ theorem altCost_halfSpaceTask_gaussianReal (hv : ∀ a, v a ≠ 0)
       by_contra! h
       exact hμ (by simp [dotProduct, h])
     have hwa : 0 < w a := (hw a).lt_of_ne' fun h ↦ ha (hwu a h)
-    exact Finset.sum_pos' (fun b _ ↦ div_nonneg (mul_nonneg (sq_nonneg _) (v b).property) (hw b))
+    exact Finset.sum_pos' (fun b _ ↦ div_nonneg (mul_nonneg (sq_nonneg _) (v b).val_nonneg) (hw b))
       ⟨a, Finset.mem_univ a, div_pos (mul_pos (by positivity) (coe_variance_pos hv a)) hwa⟩
   rw [altCost_halfSpaceTask_gaussianReal_eq_div_invNormSq hv hν hμ hi hw,
     invNormSq_sum_smul_rankOne_sum_smul_of_orthonormal (EuclideanSpace.basisFun α ℝ).orthonormal

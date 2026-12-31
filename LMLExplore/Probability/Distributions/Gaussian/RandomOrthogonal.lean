@@ -21,7 +21,7 @@ import LMLExplore.Probability.Distributions.Gaussian.Projection
 import LMLExplore.Probability.Moments.IntegrableExpMul
 import TauCeti.MeasureTheory.Integral.Dilation
 import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
-import TauCeti.Probability.Density
+import TauCeti.MeasureTheory.Integral.Bochner.WithDensity
 
 /-!
 # Gaussian vectors in the orthogonal complement of random vectors
@@ -187,7 +187,7 @@ private lemma integral_cexp_withDensity_exp_neg_norm_sum_smul_sq (hk : card ι <
       ∂((volume : Measure (ι → ℝ)).prod (Measure.pi fun _ : ι ↦ stdGaussian E)).withDensity
         (fun p ↦ ENNReal.ofReal (exp (-(‖∑ i, p.1 i • p.2 i‖ ^ 2 / 2)))) =
       ∫ s : ι → ℝ, ∫ b, ((exp (-(∑ i, ‖v i + s i • b‖ ^ 2) / 2) : ℝ) : ℂ) ∂stdGaussian E := by
-  rw [TauCeti.Probability.integral_withDensity_ofReal (by fun_prop)
+  rw [TauCeti.MeasureTheory.integral_withDensity_ofReal (by fun_prop)
     (ae_of_all _ fun p ↦ (exp_pos _).le), integral_prod]
   · simp only [← integral_cexp_mul_exp_neg_norm_sum_smul_sq, Complex.real_smul, mul_comm]
   · refine (integrable_prod_exp_neg_norm_sum_smul_sq hk).smul_bdd 1
@@ -209,7 +209,7 @@ private lemma integral_cexp_withDensity_starProjection (hk : card ι < finrank �
   · have h (p : E × (ι → ℝ)) := integral_cexp_sum_inner_pi_stdGaussian (E := fun _ : ι ↦ E)
       fun i ↦ (ℝ ∙ p.1)ᗮ.starProjection (v i)
     simp only [Submodule.inner_starProjection_left_eq_right, h]
-    rw [TauCeti.Probability.integral_withDensity_ofReal (by fun_prop)
+    rw [TauCeti.MeasureTheory.integral_withDensity_ofReal (by fun_prop)
       (ae_of_all _ fun p ↦ (exp_pos _).le)]
     simp only [Complex.real_smul, Complex.ofReal_mul]
   · refine Integrable.of_bound (C := 1) (Measurable.aestronglyMeasurable (by fun_prop))

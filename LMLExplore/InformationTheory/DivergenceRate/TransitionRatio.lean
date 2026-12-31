@@ -9,8 +9,8 @@ public import LMLExplore.InformationTheory.DivergenceRate.Basic
 public import LMLExplore.Probability.Process.WordProb
 import LMLExplore.InformationTheory.DivergenceRate.Countable
 import LMLExplore.MeasureTheory.Integral.EReal
-import LMLExplore.Probability.Kernel.Basic
 import LMLExplore.Probability.MarkovChain.LikelihoodRatio
+import TauCeti.Probability.Kernel.Sub
 
 /-!
 # The likelihood ratio of a law of sequences to a transition kernel
@@ -168,7 +168,8 @@ theorem eintegral_log_transitionRatio [IsFiniteMeasure Q] [IsFiniteKernel κ] (n
     | succ n ih => rw [transitionRatio_succ (hω _), ENNReal.log_mul_add, ih, Finset.sum_range_succ]
   · intro k _
     have hκ : Measurable fun ω : ℕ → A ↦ κ (ω k) {ω (k + 1)} :=
-      κ.measurable_apply_singleton.comp (f := fun ω : ℕ → A ↦ (ω k, ω (k + 1))) (by fun_prop)
+      (κ.comap (fun ω : ℕ → A ↦ ω k) (by fun_prop)).measurable_apply_singleton
+        (measurable_pi_apply (k + 1))
     exact ((measurable_wordProb Q _).div
       ((measurable_wordProb Q _).mul hκ)).ennreal_log.aemeasurable
   · intro k _

@@ -130,13 +130,14 @@ theorem exists_isEDetector_lordenDelay_le_of_lt_iSup {m : ℕ → ℕ} (hm : ∀
     (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (m i)))
     {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q] (c : ℝ), 0 < c →
         (c : EReal) <
           ⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (m i) ↦ Q)) / m i : ℝ) : EReal) →
         ∃ C : ℝ, ∀ γ : ℝ, 1 ≤ γ → ∀ T₁ : Set (Measure 𝓧),
-          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
+          lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
             ENNReal.ofReal (Real.log γ / c + C) := by
   choose K hK using hgb
   obtain ⟨D, hD, hD0, hcal, hdelay⟩ :=
@@ -164,10 +165,12 @@ theorem exists_isEDetector_limsup_lordenDelay_div_log_le {m : ℕ → ℕ} (hm :
     (hge : ∀ i, IsEVar (fun x ↦ ENNReal.ofReal (Real.exp (g i x))) (sampleNull S₁ (m i)))
     {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
-        limsup (fun γ : ℝ ↦ lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
+        limsup (fun γ : ℝ ↦ lordenDelay
+          (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
             ENNReal.ofReal (Real.log γ)) atTop ≤
           (⨆ i, (((∫ x, g i x ∂Measure.pi (fun _ : Fin (m i) ↦ Q)) / m i : ℝ) :
             EReal)).toENNReal⁻¹ := by
@@ -190,11 +193,12 @@ theorem exists_isEDetector_lordenDelay_le_of_isAttainableProfile
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {r : Measure 𝓧 → EReal}
     (hr : IsAttainableProfile r S₁ 𝒬) {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 → ∀ c : ℝ, 0 < c → (c : EReal) < r Q →
         ∃ C : ℝ, ∀ γ : ℝ, 1 ≤ γ → ∀ T₁ : Set (Measure 𝓧),
-          lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
+          lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
             ENNReal.ofReal (Real.log γ / c + C) := by
   obtain ⟨len, g, hlen, hgm, hgb, hge, hle⟩ :=
     (isAttainableProfile_iff_exists_le_iSup_integral_div hS₁).1 hr
@@ -253,10 +257,12 @@ theorem exists_limsup_lordenDelay_div_log_le_tfae (hS₁ : ∀ P ∈ S₁, IsPro
             (r Q).toENNReal⁻¹,
       ∀ η : ℝ, 0 < η → ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧
         (∀ ω, D 0 ω = 0) ∧
-        IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1)
+        IsCalibratedAlarmFamily
+          (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1)
           Filtration.piLT (iidNull S₁) η ∧
         ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
-          limsup (fun γ : ℝ ↦ lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
+          limsup (fun γ : ℝ ↦ lordenDelay
+            (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
             ENNReal.ofReal (Real.log γ)) atTop ≤ (r Q).toENNReal⁻¹] := by
   tfae_have 1 ↔ 2 := isAttainableProfile_iff_exists_le_iSup_integral_div hS₁
   tfae_have 2 → 4 := by
@@ -310,10 +316,12 @@ theorem exists_tendsto_lordenDelay_div_log_tfae (hS₁ : ∀ P ∈ S₁, IsProba
             (bipolarRate Q S₁).toENNReal⁻¹,
       ∀ η : ℝ, 0 < η → ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧
         (∀ ω, D 0 ω = 0) ∧
-        IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1)
+        IsCalibratedAlarmFamily
+          (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1)
           Filtration.piLT (iidNull S₁) η ∧
         ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
-          Tendsto (fun γ : ℝ ↦ lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
+          Tendsto (fun γ : ℝ ↦ lordenDelay
+            (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
             ENNReal.ofReal (Real.log γ)) atTop (𝓝 (bipolarRate Q S₁).toENNReal⁻¹)] := by
   have h := exists_limsup_lordenDelay_div_log_le_tfae (𝒬 := 𝒬) hS₁ fun Q ↦ bipolarRate Q S₁
   tfae_have 1 → 3 := by
@@ -344,10 +352,12 @@ form a calibrated family with slack `η` and have robust Lorden delays with
 theorem exists_isEDetector_tendsto_lordenDelay_div_log_of_isTVSeparable
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (h𝒬 : IsTVSeparable 𝒬) {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
-        Tendsto (fun γ : ℝ ↦ lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
+        Tendsto (fun γ : ℝ ↦ lordenDelay
+          (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
           ENNReal.ofReal (Real.log γ)) atTop (𝓝 (bipolarRate Q S₁).toENNReal⁻¹) := by
   have h := (exists_tendsto_lordenDelay_div_log_tfae (𝒬 := 𝒬) hS₁).out 1 3
   exact h.1 (exists_isEProcess_attainsBipolarRate_of_isTVSeparable hS₁ h𝒬) η hη
@@ -363,12 +373,13 @@ in the null or not. -/
 theorem exists_isEDetector_lordenDelay_le_of_isTVSeparable
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (h𝒬 : IsTVSeparable 𝒬) {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
         ∀ c : ℝ, 0 < c → (c : EReal) < bipolarRate Q S₁ →
           ∃ C : ℝ, ∀ γ : ℝ, 1 ≤ γ → ∀ T₁ : Set (Measure 𝓧),
-            lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
+            lordenDelay (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) T₁ Q ≤
               ENNReal.ofReal (Real.log γ / c + C) := by
   obtain ⟨E, hE, hatt⟩ := exists_isEProcess_attainsBipolarRate_of_isTVSeparable hS₁ h𝒬
   exact exists_isEDetector_lordenDelay_le_of_isAttainableProfile hS₁
@@ -383,9 +394,11 @@ alarms that are fixed-horizon ARL-valid at the scales `γ` have a smaller limit
 theorem exists_isEDetector_tendsto_lordenDelay_div_log (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (Q : Measure 𝓧) [IsProbabilityMeasure Q] {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
-      Tendsto (fun γ : ℝ ↦ lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
+      Tendsto (fun γ : ℝ ↦ lordenDelay
+        (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
         ENNReal.ofReal (Real.log γ)) atTop (𝓝 (bipolarRate Q S₁).toENNReal⁻¹) := by
   have hQ : IsTVSeparable {Q} := (countable_singleton Q).isTVSeparable fun R hR ↦ by
     rw [mem_singleton_iff.1 hR]
@@ -412,10 +425,12 @@ theorem exists_isEDetector_tendsto_lordenDelay_div_log_of_lowerSemicontinuousAt
       LowerSemicontinuousAt (fun R : ProbabilityMeasure 𝓧 ↦ klInf (R : Measure 𝓧) S₁) Q)
     {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
-        Tendsto (fun γ : ℝ ↦ lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
+        Tendsto (fun γ : ℝ ↦ lordenDelay
+          (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
           ENNReal.ofReal (Real.log γ)) atTop (𝓝 (klInf Q S₁).toENNReal⁻¹) := by
   have h := (exists_tendsto_lordenDelay_div_log_tfae (𝒬 := 𝒬) hS₁).out 1 3
   obtain ⟨D, hD, hD0, hcal, hlim⟩ := h.1
@@ -436,10 +451,12 @@ theorem exists_isEDetector_tendsto_lordenDelay_div_log_of_isCompact [BorelSpace 
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
     (hcpt : IsCompact {P : ProbabilityMeasure 𝓧 | (P : Measure 𝓧) ∈ S₁}) {η : ℝ} (hη : 0 < η) :
     ∃ D : ℕ → (ℕ → 𝓧) → ℝ≥0∞, IsEDetector D Filtration.piLT (iidNull S₁) ∧ (∀ ω, D 0 ω = 0) ∧
-      IsCalibratedAlarmFamily (fun γ ↦ hittingAfter D (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
+      IsCalibratedAlarmFamily
+        (fun γ ↦ fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) Filtration.piLT
         (iidNull S₁) η ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q],
-        Tendsto (fun γ : ℝ ↦ lordenDelay (hittingAfter D (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
+        Tendsto (fun γ : ℝ ↦ lordenDelay
+          (fun ω ↦ Function.hittingAfter (D · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q /
           ENNReal.ofReal (Real.log γ)) atTop (𝓝 (klInf Q S₁).toENNReal⁻¹) := by
   obtain ⟨D, hD, hD0, hcal, hlim⟩ :=
     exists_isEDetector_tendsto_lordenDelay_div_log_of_lowerSemicontinuousAt (𝒬 := univ) hS₁

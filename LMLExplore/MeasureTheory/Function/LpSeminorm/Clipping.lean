@@ -45,10 +45,11 @@ theorem memLp_max_const_of_lintegral_ofReal_rpow_ne_top [IsFiniteMeasure μ] {f 
   have hm (c : ℝ) : AEStronglyMeasurable (fun x ↦ max (f x) c) μ :=
     (hf.max aemeasurable_const).aestronglyMeasurable
   rcases le_or_gt p 0 with hp | hp
-  · rw [ENNReal.ofReal_of_nonpos hp, memLp_zero_iff_aestronglyMeasurable]
-    exact hm c
+  · rw [ENNReal.ofReal_of_nonpos hp, memLp_zero_iff]
+    exact ⟨hm c, measure_lt_top _ _⟩
   have h0 : MemLp (fun x ↦ max (f x) 0) (ENNReal.ofReal p) μ := by
-    rw [MemLp, eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top (ENNReal.ofReal_pos.2 hp).ne'
+    have hp' : ENNReal.ofReal p ≠ 0 := (ENNReal.ofReal_pos.2 hp).ne'
+    rw [memLp_iff_eLpNorm_of_ne_zero hp', eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top hp'
       ENNReal.ofReal_ne_top (hm 0)]
     simpa [Real.eNorm_of_nonneg, ENNReal.toReal_ofReal hp.le] using hfp.lt_top
   refine (h0.add (memLp_const |c|)).mono' (hm c) (ae_of_all _ fun x ↦ ?_)

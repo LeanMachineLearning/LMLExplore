@@ -166,9 +166,10 @@ theorem IsAlgEnvSeq.klDiv_map_stoppedProcess_sigmaHistory_eq_sum {Ω Ω' : Type*
     {Y : ℕ → Ω → 𝓨} {O' : ℕ → Ω' → 𝓞} {X' : ℕ → Ω' → 𝓐} {Y' : ℕ → Ω' → 𝓨}
     (h : IsAlgEnvSeq O X Y alg env P) (h' : IsAlgEnvSeq O' X' Y' alg' env' P')
     (hS : MeasurableSet S) (M : ℕ) :
-    klDiv (P.map (stoppedProcess (sigmaHistory O X Y) (hittingAfter (sigmaHistory O X Y) S 0) M))
+    klDiv (P.map (stoppedProcess (sigmaHistory O X Y)
+      (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) M))
         (P'.map (stoppedProcess (sigmaHistory O' X' Y')
-          (hittingAfter (sigmaHistory O' X' Y') S 0) M)) =
+          (fun ω ↦ Function.hittingAfter (sigmaHistory O' X' Y' · ω) S 0) M)) =
       ∑ t ∈ range M, klDiv
         ((P.map (history O X Y t)).restrict (notStoppedSet S t) ⊗ₘ stepKernel alg env t)
         ((P.map (history O X Y t)).restrict (notStoppedSet S t) ⊗ₘ stepKernel alg' env' t) := by
@@ -261,9 +262,9 @@ the history of the first `t` rounds under `(alg, env)` is restricted to the hist
 `S` has not stopped. -/
 theorem klDiv_stoppedHistMeasure_eq_tsum (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤)
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤)
     (hτ' : ∀ᵐ ω ∂(trajMeasure alg' env'),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg env S) (stoppedHistMeasure alg' env' S) =
       ∑' t, klDiv
         (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
@@ -291,14 +292,14 @@ private lemma tsum_klDiv_restrict_compProd_stepKernel_eq_lintegral
     [MeasurableSpace.CountablyGenerated 𝓞] [MeasurableSpace.CountablyGenerated 𝓐]
     [MeasurableSpace.CountablyGenerated 𝓨] (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     ∑' t, klDiv
         (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
           (notStoppedSet S t) ⊗ₘ stepKernel alg env t)
         (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
           (notStoppedSet S t) ⊗ₘ stepKernel alg' env' t) =
       ∫⁻ ω, ∑ t ∈ range (ENat.toNat
-          (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)),
+          (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0)),
         klDiv (stepKernel alg env t (history IT.obs IT.action IT.feedback t ω))
           (stepKernel alg' env' t (history IT.obs IT.action IT.feedback t ω))
         ∂(trajMeasure alg env) := by
@@ -325,10 +326,10 @@ theorem klDiv_stoppedHistMeasure_le_lintegral [MeasurableSpace.CountablyGenerate
     [MeasurableSpace.CountablyGenerated 𝓐] [MeasurableSpace.CountablyGenerated 𝓨]
     (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg env S) (stoppedHistMeasure alg' env' S) ≤
       ∫⁻ ω, ∑ t ∈ range (ENat.toNat
-          (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)),
+          (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0)),
         klDiv (stepKernel alg env t (history IT.obs IT.action IT.feedback t ω))
           (stepKernel alg' env' t (history IT.obs IT.action IT.feedback t ω))
         ∂(trajMeasure alg env) :=
@@ -345,12 +346,12 @@ theorem klDiv_stoppedHistMeasure_eq_lintegral [MeasurableSpace.CountablyGenerate
     [MeasurableSpace.CountablyGenerated 𝓐] [MeasurableSpace.CountablyGenerated 𝓨]
     (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤)
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤)
     (hτ' : ∀ᵐ ω ∂(trajMeasure alg' env'),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg env S) (stoppedHistMeasure alg' env' S) =
       ∫⁻ ω, ∑ t ∈ range (ENat.toNat
-          (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)),
+          (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0)),
         klDiv (stepKernel alg env t (history IT.obs IT.action IT.feedback t ω))
           (stepKernel alg' env' t (history IT.obs IT.action IT.feedback t ω))
         ∂(trajMeasure alg env) :=
@@ -479,14 +480,14 @@ sum over the rounds `t < τ` of the divergence between the observation kernels a
 between the feedback kernels. -/
 private lemma tsum_klDiv_restrict_compProd_stepKernel_eq_lintegral_add (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     ∑' t, klDiv
         (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
           (notStoppedSet S t) ⊗ₘ stepKernel alg env t)
         (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
           (notStoppedSet S t) ⊗ₘ stepKernel alg env' t) =
       ∫⁻ ω, ∑ t ∈ range (ENat.toNat
-          (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)),
+          (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0)),
         (klDiv (env.obs t (history IT.obs IT.action IT.feedback t ω))
             (env'.obs t (history IT.obs IT.action IT.feedback t ω)) +
           klDiv (env.feedback t ((history IT.obs IT.action IT.feedback t ω, IT.obs t ω),
@@ -598,17 +599,19 @@ private lemma tsum_klDiv_restrict_compProd_stepKernel_eq_tsum
     (hk : env.IsKeyDetermined key ηY ηO) (hk' : env'.IsKeyDetermined key ηY' ηO')
     (h0 : env.obsZero = env'.obsZero) (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     ∑' t, klDiv
         (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
           (notStoppedSet S t) ⊗ₘ stepKernel alg env t)
         (((trajMeasure alg env).map (history IT.obs IT.action IT.feedback t)).restrict
           (notStoppedSet S t) ⊗ₘ stepKernel alg env' t) =
       ∑' k, ((∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
-            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω) - 1) ω :
+            (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0)
+              - 1) ω :
               ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηO k) (ηO' k) +
         (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
-            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+            (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0))
+              ω :
               ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηY k) (ηY' k)) := by
   have hτm := measurable_hittingAfter_sigmaHistory (𝓞 := 𝓞) (𝓐 := 𝓐) (𝓨 := 𝓨)
     IT.measurable_obs IT.measurable_action IT.measurable_feedback hS
@@ -629,13 +632,15 @@ theorem klDiv_stoppedHistMeasure_le_tsum (hk : env.IsKeyDetermined key ηY ηO)
     (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero)
     (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg env S) (stoppedHistMeasure alg env' S) ≤
       ∑' k, ((∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
-            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω) - 1) ω :
+            (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0)
+              - 1) ω :
               ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηO k) (ηO' k) +
         (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
-            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+            (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0))
+              ω :
               ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηY k) (ηY' k)) :=
   (Learning.klDiv_stoppedHistMeasure_le_tsum hS).trans_eq
     (hk.tsum_klDiv_restrict_compProd_stepKernel_eq_tsum hk' h0 hS hτ)
@@ -650,15 +655,17 @@ theorem klDiv_stoppedHistMeasure_eq_tsum (hk : env.IsKeyDetermined key ηY ηO)
     (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero)
     (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤)
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤)
     (hτ' : ∀ᵐ ω ∂(trajMeasure alg env'),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg env S) (stoppedHistMeasure alg env' S) =
       ∑' k, ((∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
-            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω) - 1) ω :
+            (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0)
+              - 1) ω :
               ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηO k) (ηO' k) +
         (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
-            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+            (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0))
+              ω :
               ℝ≥0∞) ∂(trajMeasure alg env)) * klDiv (ηY k) (ηY' k)) :=
   (Learning.klDiv_stoppedHistMeasure_eq_tsum hS hτ hτ').trans
     (hk.tsum_klDiv_restrict_compProd_stepKernel_eq_tsum hk' h0 hS hτ)
@@ -674,10 +681,11 @@ theorem klDiv_stoppedHistMeasure_le_tsum_mul_add (hk : env.IsKeyDetermined key �
     (hk' : env'.IsKeyDetermined key ηY' ηO') (h0 : env.obsZero = env'.obsZero)
     (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg env S) (stoppedHistMeasure alg env' S) ≤
       ∑' k, (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
-          (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+          (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0))
+            ω :
             ℝ≥0∞) ∂(trajMeasure alg env)) * (klDiv (ηO k) (ηO' k) + klDiv (ηY k) (ηY' k)) := by
   refine (hk.klDiv_stoppedHistMeasure_le_tsum hk' h0 hS hτ).trans
     (tsum_le_tsum fun k ↦ ?_)
@@ -780,11 +788,12 @@ stopped by `S` under the reward kernels `κ` and `κ'` is at most
 `∑ a, E_κ[N_a(τ)] KL(κ a ‖ κ' a)`, where `N_a(τ)` is the number of pulls of `a` before `τ`. -/
 theorem klDiv_stoppedHistMeasure_le (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg (Environment.bandit κ)),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg (Environment.bandit κ) S)
         (stoppedHistMeasure alg (Environment.bandit κ') S) ≤
       ∑ a, (∫⁻ ω, (pullCount IT.action a
-          (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+          (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0))
+            ω :
             ℝ≥0∞) ∂(trajMeasure alg (Environment.bandit κ))) * klDiv (κ a) (κ' a) := by
   have h_key := (Environment.isKeyDetermined_bandit κ).klDiv_stoppedHistMeasure_le_tsum
     (Environment.isKeyDetermined_bandit κ') (by rw [obsZero_bandit, obsZero_bandit]) hS hτ
@@ -797,13 +806,14 @@ entropy between the laws of the history stopped by `S` under `κ` and `κ'` is
 `∑ a, E_κ[N_a(τ)] KL(κ a ‖ κ' a)`, where `N_a(τ)` is the number of pulls of `a` before `τ`. -/
 theorem klDiv_stoppedHistMeasure_eq (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg (Environment.bandit κ)),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤)
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤)
     (hτ' : ∀ᵐ ω ∂(trajMeasure alg (Environment.bandit κ')),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg (Environment.bandit κ) S)
         (stoppedHistMeasure alg (Environment.bandit κ') S) =
       ∑ a, (∫⁻ ω, (pullCount IT.action a
-          (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+          (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0))
+            ω :
             ℝ≥0∞) ∂(trajMeasure alg (Environment.bandit κ))) * klDiv (κ a) (κ' a) := by
   have h_key := (Environment.isKeyDetermined_bandit κ).klDiv_stoppedHistMeasure_eq_tsum
     (Environment.isKeyDetermined_bandit κ') (by rw [obsZero_bandit, obsZero_bandit]) hS hτ hτ'

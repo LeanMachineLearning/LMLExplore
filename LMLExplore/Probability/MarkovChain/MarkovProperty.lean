@@ -228,8 +228,9 @@ theorem IsMarkovChain.condExp_pair_succ {Ω α : Type*} {mΩ : MeasurableSpace �
     refine (integral_map hm.aemeasurable hF.aestronglyMeasurable).symm.trans ?_
     rw [hlaw, Measure.integral_compProd hi]
     exact integral_dirac' _ x hF.stronglyMeasurable.integral_kernel_prod_right
-  simpa [hint] using h.condExp_processShift n (f := fun w ↦ F (w 0) (w 1)) (hF.comp hm)
-    ⟨C, fun w ↦ hC _ _⟩
+  have := h.isFiniteMeasure
+  simpa [hint] using h.condExp_processShift n (f := fun w ↦ F (w 0) (w 1))
+    (.of_bound (hF.comp hm).aestronglyMeasurable C (ae_of_all _ fun w ↦ hC _ _))
 
 /-- **Expectations of functions of the first states of a Markov chain on a finite space**: the
 expectation of a function of the first `n + 1` states is its sum over the words `v` of length

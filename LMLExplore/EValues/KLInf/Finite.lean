@@ -16,7 +16,7 @@ import LMLExplore.Data.EReal.Operations
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Countable
 import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
-import LMLExplore.Topology.Instances.EReal.Lemmas
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # The smallest relative entropy to a set of laws on a finite alphabet

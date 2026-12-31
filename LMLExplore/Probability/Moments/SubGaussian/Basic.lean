@@ -122,6 +122,9 @@ theorem HasSubgaussianMGF.lintegral_exp_mul_sub_le_one (h : HasSubgaussianMGF X 
   (LMLExplore.hasMGFBound_iff_lintegral_exp_mul_sub_le_one h.aemeasurable).1
     (LMLExplore.hasMGFBound_iff_hasSubgaussianMGF.2 h) t (Set.mem_univ t)
 
+-- Tau Ceti's `HasSubgaussianMGF.integral_sq_le` states this lemma, but at the pinned versions its
+-- module and LML's sub-Gaussian file both declare `HasSubgaussianMGF.mono`: the two cannot be
+-- imported together, so the lemma is proved here.
 /-- A `c`-sub-Gaussian variable under a probability measure has second moment at most `c`. -/
 theorem HasSubgaussianMGF.integral_sq_le [IsProbabilityMeasure μ] (h : HasSubgaussianMGF X c μ) :
     ∫ ω, X ω ^ 2 ∂μ ≤ c :=

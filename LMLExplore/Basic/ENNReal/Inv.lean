@@ -117,7 +117,7 @@ lemma add_inv_eq_two_iff {x : ℝ≥0∞} : x + x⁻¹ = 2 ↔ x = 1 := by
 lemma mul_add_tsub_mul_div_tsub_eq_one {a m : ℝ≥0∞} (ha : a < 1) (hm : m ≤ 1) :
     a * m + (1 - a) * ((1 - a * m) / (1 - a)) = 1 := by
   rw [ENNReal.mul_div_cancel (tsub_pos_of_lt ha).ne' (ENNReal.sub_ne_top ENNReal.one_ne_top),
-    add_tsub_cancel_of_le (mul_le_one' ha.le hm)]
+    add_tsub_cancel_of_le (mul_le_one ha.le hm)]
 
 /-- For `b ∉ {0, ∞}`, `1 ≤ a / b` exactly when `b ≤ a`. -/
 protected lemma one_le_div {a b : ℝ≥0∞} (hb₀ : b ≠ 0) (hb : b ≠ ∞) : 1 ≤ a / b ↔ b ≤ a := by

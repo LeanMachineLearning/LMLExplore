@@ -18,6 +18,7 @@ import LMLExplore.MeasureTheory.Function.SimpleFunc.Dense
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Independence.Integration
 import LeanMachineLearning.ForMathlib.Probability.ConditionalProbability
+import TauCeti.MeasureTheory.Measure.WithDensity.Trim
 
 /-!
 # Conditional e-variables
@@ -323,8 +324,8 @@ theorem IsCondEVar.lintegral_mul_le (hm : m ≤ mΩ) (hX : IsCondEVar X m S) (hP
     (hY : Measurable[m] Y) :
     ∫⁻ ω, Y ω * X ω ∂P ≤ ∫⁻ ω, Y ω ∂P := by
   simpa using lintegral_mul_le_lintegral_mul_of_forall_setLIntegral_le (g := 1) hm
-    hX.measurable.aemeasurable aemeasurable_const
-    (fun s hs ↦ by simpa using hX.setLIntegral_le P hP s hs) hY
+    hX.measurable.aemeasurable aemeasurable_const hY
+    fun s hs ↦ by simpa using hX.setLIntegral_le P hP s hs
 
 /-- A factor `Y` that is measurable for a sub-σ-algebra `m` can be pulled out of the conditional
 expectation of an exact conditional e-variable given `m`: `∫⁻ Y * X ∂P = ∫⁻ Y ∂P`. -/

@@ -129,10 +129,11 @@ theorem IsAlgEnvSeq.eintegral_log_le_iInf_sum_mul_klDiv [Fintype α] [DecidableE
     {G : (Σ n, Hist Unit α 𝓧 n) → ℝ≥0∞} (hG : Measurable G)
     (hGΛ : ∀ (ν : Kernel α 𝓧) [IsMarkovKernel ν], ν ∈ Λ →
       ∫⁻ x in S, G x ∂stoppedHistMeasure alg (Environment.bandit ν) S ≤ 1)
-    (hτ : ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory O A R) S 0 ω) ∂P ≠ ⊤) :
+    (hτ : ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (sigmaHistory O A R · ω) S 0) ∂P ≠ ⊤) :
     ∫ᵉ ω, ENNReal.log (G (stoppedValue (sigmaHistory O A R)
-        (hittingAfter (sigmaHistory O A R) S 0) ω)) ∂P ≤
-      ((⨅ ν ∈ Λ, ∑ a, (∫⁻ ω, (pullCount A a (hittingAfter (sigmaHistory O A R) S 0 ω).untopA ω
+        (fun ω ↦ Function.hittingAfter (sigmaHistory O A R · ω) S 0) ω)) ∂P ≤
+      ((⨅ ν ∈ Λ, ∑ a, (∫⁻ ω,
+        (pullCount A a (Function.hittingAfter (sigmaHistory O A R · ω) S 0).untopA ω
         : ℝ≥0∞) ∂P) * klDiv (κ a) (ν a) : ℝ≥0∞) : EReal) :=
   (h.eintegral_log_le_designGrowth hΛ hS hG hGΛ hτ).trans
     ((designGrowth_toNNReal_le_iInf_sum_mul_klDiv

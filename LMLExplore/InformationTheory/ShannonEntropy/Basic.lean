@@ -12,8 +12,8 @@ public import Mathlib.Probability.Distributions.Bernoulli
 import LMLExplore.InformationTheory.KullbackLeibler.Countable
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
 import LMLExplore.MeasureTheory.Measure.Singletons
-import LMLExplore.Probability.Kernel.Basic
 import Statlib.ForMathlib.Probability.Distributions.Bernoulli
+import TauCeti.Probability.Kernel.Sub
 
 /-!
 # Shannon entropy and cross-entropy
@@ -122,7 +122,8 @@ lemma _root_.ProbabilityTheory.Kernel.measurable_shannonEntropy [MeasurableEq β
     (κ : Kernel α β) [IsSFiniteKernel κ] : Measurable fun a ↦ shannonEntropy (κ a) := by
   simp_rw [shannonEntropy_def]
   exact (ENNReal.continuous_toENNReal_log_inv.measurable.comp
-    κ.measurable_apply_singleton).lintegral_kernel_prod_right'
+    ((κ.comap Prod.fst measurable_fst).measurable_apply_singleton
+      measurable_snd)).lintegral_kernel_prod_right'
 
 /-- The cross-entropy of a measure with respect to itself is its entropy. -/
 @[simp]
@@ -141,8 +142,9 @@ parameter. -/
 lemma shannonEntropy_bernoulliMeasure [MeasurableSingletonClass α] {x y : α} (hxy : x ≠ y)
     (p : I) : shannonEntropy Ber(x, y, p) = ENNReal.ofReal (binEntropy p) := by
   have hp : (0 : ℝ) ≤ 1 - p := sub_nonneg.2 p.property.2
-  rw [shannonEntropy_def, lintegral_bernoulliMeasure, bernoulliMeasure_apply_singleton_left hxy,
-    bernoulliMeasure_apply_singleton_right hxy]
+  rw [shannonEntropy_def, lintegral_bernoulliMeasure, bernoulliMeasure_apply_singleton_left p hxy,
+    bernoulliMeasure_apply_singleton_right p hxy, unitInterval.coe_toNNReal_eq_ofReal,
+    unitInterval.coe_toNNReal_symm_eq_ofReal]
   simp_rw [ENNReal.mul_toENNReal_log_inv, ENNReal.toReal_ofReal p.property.1,
     ENNReal.toReal_ofReal hp]
   rw [binEntropy_eq_negMulLog_add_negMulLog_one_sub, ENNReal.ofReal_add]

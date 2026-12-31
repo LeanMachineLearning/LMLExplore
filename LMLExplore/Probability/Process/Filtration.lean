@@ -13,7 +13,6 @@ public import Mathlib.Probability.Process.Stopping
 public import Statlib.ForMathlib.Probability.Process.Filtration
 import LMLExplore.Logic.Function.DependsOn
 import LMLExplore.Probability.Independence.Basic
-import Mathlib.MeasureTheory.Function.FactorsThrough
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 
 /-!
@@ -309,7 +308,7 @@ theorem isStoppingTime_naturalLT_hittingAfter_sum {E : Type*} [AddCommMonoid E]
     [MeasurableSpace E] [MeasurableAdd₂ E] {X : ℕ → Ω → E} (hX : ∀ j, Measurable (X j)) {s : Set E}
     (hs : MeasurableSet s) (n : ℕ) :
     IsStoppingTime (naturalLT X hX)
-      (hittingAfter (fun k ω ↦ ∑ j ∈ Finset.range k, X j ω) s n) :=
+      (fun ω ↦ Function.hittingAfter (fun k ↦ ∑ j ∈ Finset.range k, X j ω) s n) :=
   Adapted.isStoppingTime_hittingAfter (fun k ↦ Finset.measurable_sum (m := naturalLT X hX k) _
     fun _ hj ↦ measurable_naturalLT hX (Finset.mem_range.1 hj)) hs
 

@@ -11,12 +11,11 @@ public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.Filtration
 public import Mathlib.Probability.UniformOn
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
-public import TauCeti.Probability.Ergodic.BernoulliShift
+public import TauCeti.Probability.Ergodic.Bernoulli.Shift
 import LMLExplore.Algebra.BigOperators.Group.Finset.Piecewise
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
-import Mathlib.MeasureTheory.Integral.Indicator
 import LMLExplore.Probability.Independence.Integration
 import LMLExplore.Probability.Process.Stopping
 import LeanMachineLearning.ForMathlib.Probability.Independence.Basic
@@ -28,7 +27,6 @@ import TauCeti.MeasureTheory.Measure.ProductKernel
 import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.Independence.Map
 import TauCeti.Probability.Independence.Pi
-import TauCeti.Probability.Process.PathLaw.Shift
 
 /-!
 # Infinite products of probability measures: coordinatewise properties, first and next terms
@@ -818,7 +816,7 @@ theorem infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure (X i))
     infinitePi (Function.update μ j ν) =
       ((infinitePi μ).prod ν).map fun p ↦ Function.update p.1 j p.2 := by
   refine (eq_infinitePi _ fun s t ht ↦ ?_).symm
-  rw [map_apply measurable_update' (.pi s.countable_toSet fun i _ ↦ ht i)]
+  rw [map_apply measurable_update' (.pi s.countable_toSet ht)]
   have h_pre : (fun p : (Π i, X i) × X j ↦ Function.update p.1 j p.2) ⁻¹' (s : Set ι).pi t =
       ((s.erase j : Finset ι) : Set ι).pi t ×ˢ (if j ∈ s then t j else Set.univ) := by
     ext ⟨ω, x⟩
@@ -831,7 +829,7 @@ theorem infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure (X i))
     · rcases eq_or_ne i j with rfl | hij
       · simpa [hi] using h.2
       · simpa [Function.update_of_ne hij] using h.1 i ⟨hij, hi⟩
-  rw [h_pre, prod_prod, infinitePi_pi _ fun i _ ↦ ht i]
+  rw [h_pre, prod_prod, infinitePi_pi _ fun i hi ↦ ht i (Finset.mem_of_mem_erase hi)]
   by_cases hj : j ∈ s
   · rw [ite_eq_left hj, mul_comm]
     exact (Finset.prod_apply_update_of_mem hj (fun i (m : Measure (X i)) ↦ m (t i)) μ ν).symm

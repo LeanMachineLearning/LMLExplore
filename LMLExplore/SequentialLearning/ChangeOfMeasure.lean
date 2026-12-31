@@ -78,11 +78,12 @@ theorem Environment.IsKeyDetermined.klBer_measureReal_stoppedHistMeasure_le
     (hk : env.IsKeyDetermined key ηY ηO) (hk' : env'.IsKeyDetermined key ηY' ηO')
     (h0 : env.obsZero = env'.obsZero) (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg env),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤)
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤)
     {E : Set (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n)} (hE : MeasurableSet E) :
     klBer ((stoppedHistMeasure alg env S).real E) ((stoppedHistMeasure alg env' S).real E) ≤
       ∑' k, (∫⁻ ω, (pullCount (keyProcess key IT.obs IT.action IT.feedback) k
-          (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+          (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0))
+            ω :
             ℝ≥0∞) ∂(trajMeasure alg env)) * (klDiv (ηO k) (ηO' k) + klDiv (ηY k) (ηY' k)) :=
   (klBer_measureReal_le_klDiv hE).trans
     (hk.klDiv_stoppedHistMeasure_le_tsum_mul_add hk' h0 hS hτ)

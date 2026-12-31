@@ -29,8 +29,6 @@ them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
   least `1`.
 * `ENat.toENNReal_withTop_add`: `ENat.toENNReal (s + t) = ENat.toENNReal s + ENat.toENNReal t` for
   `s t : WithTop ℕ`.
-* `ENat.toReal_toENNReal`: the real number of `ENat.toENNReal t` is `ENat.toNat t`, both being `0`
-  for `t = ⊤`.
 * `ENat.toNat_withTop_natCast`, `ENat.toENNReal_withTop_natCast`: the values of `ENat.toNat` and
   `ENat.toENNReal` at the cast `(n : WithTop ℕ)` of a natural number; `ENat.toENNReal_withTop_zero`
   and `ENat.toENNReal_withTop_one` are the cases of `0` and `1`.
@@ -47,12 +45,6 @@ them for `ℕ∞`, which is `WithTop ℕ` only up to unfolding its definition.
   `WithTop ℕ` is the cast of a function with values in `ℕ`.
 * `WithTop.setOf_natCast_lt_eq_coe_range`: for a finite `x : WithTop ℕ`, the set of the natural
   numbers `t < x` is `Finset.range (ENat.toNat x)`.
-
-## Implementation notes
-
-`ENat.toReal_toENNReal` is adapted from
-`Ramdas2026Complete/ForLMLExplore/EValues/InformationBound/AlarmTime.lean` in
-`RemyDegenne/Ramdas2026Complete` at commit `2f4e03df30bb`.
 -/
 
 public section
@@ -120,11 +112,6 @@ values in `WithTop ℕ`: `simp` does not apply `ENat.toENNReal_add` to such term
 theorem toENNReal_withTop_add (s t : WithTop ℕ) :
     ENat.toENNReal (s + t : WithTop ℕ) = ENat.toENNReal s + ENat.toENNReal t :=
   ENat.toENNReal_add s t
-
-/-- The real number of `ENat.toENNReal t` is `ENat.toNat t`, both being `0` for `t = ⊤`. -/
-@[simp]
-theorem toReal_toENNReal (t : WithTop ℕ) : (ENat.toENNReal t).toReal = ENat.toNat t := by
-  cases t using ENat.recTopCoe <;> simp
 
 end ENat
 

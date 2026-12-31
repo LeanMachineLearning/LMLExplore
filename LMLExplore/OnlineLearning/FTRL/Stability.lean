@@ -9,6 +9,8 @@ public import LMLExplore.Analysis.Convex.Strong
 public import LMLExplore.Analysis.InnerProductSpace.InvNormSq
 public import LMLExplore.OnlineLearning.FTRL.Equality
 
+import TauCeti.Analysis.Convex.Strong
+
 /-!
 # Stability of follow the regularized leader without derivatives
 

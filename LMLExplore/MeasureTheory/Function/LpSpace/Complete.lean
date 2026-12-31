@@ -70,7 +70,8 @@ theorem exists_stronglyMeasurable_tendsto_eLpNorm_sub_of_cauchy [CompleteSpace E
   obtain ⟨N, hN⟩ := eventually_atTop_prod_self.mp (h.eventually (gt_mem_nhds zero_lt_one))
   set F : ℕ → α → E := fun n ↦ f (n + N) - f N with hF_def
   have hF (n : ℕ) : MemLp (F n) p μ :=
-    memLp_iff.2 ((hN (n + N) N (by omega) le_rfl).trans ENNReal.one_lt_top)
+    (memLp_iff_eLpNorm_of_ne_zero (zero_lt_one.trans_le Fact.out).ne').2
+      ((hN (n + N) N (by omega) le_rfl).trans ENNReal.one_lt_top)
   -- Step 2: they are Cauchy in `Lᵖ`, which is complete.
   have h_sub (k l : ℕ) : F k - F l = f (k + N) - f (l + N) := by
     simp only [hF_def, sub_sub_sub_cancel_right]

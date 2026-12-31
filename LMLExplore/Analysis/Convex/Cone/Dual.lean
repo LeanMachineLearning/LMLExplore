@@ -11,7 +11,6 @@ import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
 import LMLExplore.Geometry.Convex.Cone.Pointed
 import LMLExplore.Topology.Algebra.Module.ContinuousLinearMap.PiProd
 import LMLExplore.Topology.Order.Compact
-import Mathlib.Algebra.BigOperators.Finsupp.Basic
 
 /-!
 # Convex sets close to a cone, and convex cones of functions
@@ -210,13 +209,13 @@ private lemma isCompact_setOf_neg_le
   exact hbox.image (continuous_const_smul R)
 
 /-- When the box of `K` is compact, the functions below a member of `K` form a closed set. -/
-private lemma isClosed_sup_neg_positive
+private lemma isClosed_sup_neg_nonneg
     (hbox : IsCompact {κ ∈ (K : Set (X → ℝ)) | ∀ x ∈ A₀, -1 ≤ κ x}) :
-    IsClosed ((K ⊔ -positive ℝ (X → ℝ) : PointedCone ℝ (X → ℝ)) : Set (X → ℝ)) := by
-  have heq : ((K ⊔ -positive ℝ (X → ℝ) : PointedCone ℝ (X → ℝ)) : Set (X → ℝ)) =
+    IsClosed ((K ⊔ -nonneg ℝ (X → ℝ) : PointedCone ℝ (X → ℝ)) : Set (X → ℝ)) := by
+  have heq : ((K ⊔ -nonneg ℝ (X → ℝ) : PointedCone ℝ (X → ℝ)) : Set (X → ℝ)) =
       {v : X → ℝ | ∃ κ : (K : Set (X → ℝ)), v ≤ κ} := by
     ext v
-    rw [SetLike.mem_coe, mem_sup_neg_positive_iff]
+    rw [SetLike.mem_coe, mem_sup_neg_nonneg_iff]
     exact ⟨fun ⟨κ, hκ, h⟩ ↦ ⟨⟨κ, hκ⟩, h⟩, fun ⟨κ, h⟩ ↦ ⟨κ, κ.property, h⟩⟩
   rw [heq]
   -- lower bounds on `A₀` put the dominating members of `K` in a multiple of the compact box
@@ -238,8 +237,8 @@ theorem exists_le_of_forall_sum_mul_nonpos (hGK : G ⊆ K)
       (∀ g ∈ G, ∑ x ∈ A, w x * g x ≤ 0) → ∑ x ∈ A, w x * φ x ≤ 0) :
     ∃ κ ∈ K, ∀ x, φ x ≤ κ x := by
   -- `φ` is in the closed convex cone of the functions below a member of `K`
-  set C : ProperCone ℝ (X → ℝ) := ⟨K ⊔ -positive ℝ (X → ℝ), isClosed_sup_neg_positive hbox⟩
-  obtain ⟨κ, hκ, hφκ⟩ := mem_sup_neg_positive_iff.1 <| C.mem_of_forall_sum_mul_nonpos
+  set C : ProperCone ℝ (X → ℝ) := ⟨K ⊔ -nonneg ℝ (X → ℝ), isClosed_sup_neg_nonneg hbox⟩
+  obtain ⟨κ, hκ, hφκ⟩ := mem_sup_neg_nonneg_iff.1 <| C.mem_of_forall_sum_mul_nonpos
     (fun g hg ↦ Submodule.mem_sup_left (hGK hg))
     (fun v hv ↦ Submodule.mem_sup_right (by simpa using hv)) hφ
   exact ⟨κ, hκ, fun x ↦ hφκ x⟩

@@ -12,7 +12,6 @@ public import LMLExplore.ReinforcementLearning.LearningRate
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.Probability.Moments.Variance
 import LMLExplore.Analysis.Convex.Integral
-import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.Probability.Martingale.Freedman
 import LMLExplore.Order.ConditionallyCompleteLattice.Basic
 import TauCeti.Probability.Independence.CondExp
@@ -214,9 +213,9 @@ theorem syncQLearning_mem_Icc [Nonempty 𝓐] {B C : ℝ} (hη : ∀ t, η (t + 
     have hV : (⨆ a, syncQLearning r γ η Q₀ t ω (ω t p, a)) ∈ Set.Icc 0 B :=
       ciSup_mem_Icc fun a ↦ ih _
     have hγV : 0 ≤ (γ : ℝ) * ⨆ a, syncQLearning r γ η Q₀ t ω (ω t p, a) :=
-      mul_nonneg γ.property hV.1
+      mul_nonneg γ.val_nonneg hV.1
     have hγB : (γ : ℝ) * ⨆ a, syncQLearning r γ η Q₀ t ω (ω t p, a) ≤ γ * B :=
-      mul_le_mul_of_nonneg_left hV.2 γ.property
+      mul_le_mul_of_nonneg_left hV.2 γ.val_nonneg
     rw [syncQLearning_succ]
     refine ⟨add_nonneg (mul_nonneg (sub_nonneg.2 h1) (ih p).1)
       (mul_nonneg h0 (add_nonneg (hr p).1 hγV)), ?_⟩

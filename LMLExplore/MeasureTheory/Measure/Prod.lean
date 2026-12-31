@@ -18,8 +18,6 @@ import TauCeti.MeasureTheory.Measure.Prod
   `x ∈ A y` are jointly measurable, then `∫⁻ y in {y | x ∈ A y}, f y x ∂ν` is measurable in `x`.
 * `MeasureTheory.ae_map_apply_eq_zero`: a null set has mass `0` for almost every image of an
   s-finite measure by a jointly measurable random map with absolutely continuous laws.
-* `MeasureTheory.Measure.prod_preimage_fst`: `μ.prod ν (Prod.fst ⁻¹' s) = ν univ * μ s`, for any
-  set `s`, measurable or not.
 * `MeasureTheory.Measure.ae_map_prodMk_right_snd_eq`: under the image of `μ` by `a ↦ (a, b)`,
   the second coordinate is almost surely `b`.
 * `MeasureTheory.Measure.le_prod_apply_of_ae_le`,
@@ -107,13 +105,6 @@ theorem MeasureTheory.ae_map_apply_eq_zero {Ω Z X : Type*} [MeasurableSpace Ω]
 namespace MeasureTheory.Measure
 
 variable {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
-
-/-- Under a product measure, the preimage of a set by the first projection has measure
-`ν univ * μ s`. The set `s` need not be measurable. -/
-@[simp]
-lemma prod_preimage_fst (μ : Measure α) (ν : Measure β) [SFinite ν] (s : Set α) :
-    μ.prod ν (Prod.fst ⁻¹' s) = ν univ * μ s := by
-  rw [← prod_univ, prod_prod, mul_comm]
 
 /-- Under the image of `μ` by `a ↦ (a, b)`, the second coordinate is almost surely `b`. -/
 lemma ae_map_prodMk_right_snd_eq [MeasurableSingletonClass β] (μ : Measure α) (b : β) :
