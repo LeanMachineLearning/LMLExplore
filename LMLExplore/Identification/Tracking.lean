@@ -5,9 +5,9 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.Analysis.Real.Sqrt
-public import LMLExplore.SequentialLearning.FiniteActions
 public import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
 import LMLExplore.Algebra.Order.BigOperators.Group.Finset
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
