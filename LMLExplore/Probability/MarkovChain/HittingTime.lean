@@ -12,7 +12,6 @@ public import TauCeti.Probability.Process.Occupation.Measure
 
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.MeasureTheory.Measure.Singletons
-import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
@@ -140,8 +139,10 @@ theorem lintegral_hittingAfter_one_markovChainLaw (ν : Measure α) (hA : Measur
     ∫⁻ ω, ENat.toENNReal (Function.hittingAfter ω A 1) ∂markovChainLaw ν κ =
       ∫⁻ y, (1 + ∫⁻ z, κ.meanHittingTime (.dirac z) A ∂κ y) ∂ν := by
   have hm := measurable_toENNReal_hittingAfter hA 0
-  rw [Measure.lintegral_markovChainLaw ν κ (measurable_toENNReal_hittingAfter hA 1).aemeasurable]
+  rw [Measure.markovChainLaw_eq_comp, Measure.lintegral_bind κ.markovChainKernel.aemeasurable
+    (measurable_toENNReal_hittingAfter hA 1).aemeasurable]
   refine lintegral_congr fun y ↦ ?_
+  rw [markovChainKernel_apply]
   have hs : (markovChainLaw (Measure.dirac y) κ).map (shift α) = markovChainLaw (κ y) κ := by
     simpa [Measure.dirac_bind κ.measurable] using
       Measure.markovChainLaw_map_shift_iterate (Measure.dirac y) κ 1
