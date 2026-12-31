@@ -241,11 +241,11 @@ the Gibbs measure of the cumulative losses `L` under the uniform prior, at the t
 lemma weightedMeasure_softmax [MeasurableSpace α] [MeasurableSingletonClass α] [Nonempty α]
     (η : ℝ) (L : α → ℝ) :
     weightedMeasure (softmax (-(η • L))) =
-      (weightedMeasure fun _ : α ↦ (Fintype.card α : ℝ)⁻¹).gibbs L η⁻¹ := by
+      ((weightedMeasure fun _ : α ↦ (Fintype.card α : ℝ)⁻¹).tilted fun a ↦ -L a / η⁻¹) := by
   have hK : (0 : ℝ) < Fintype.card α := by exact_mod_cast Fintype.card_pos
   have hZ : 0 < ∑ b, exp (-(η * L b)) := Finset.sum_pos (fun b _ ↦ exp_pos _) univ_nonempty
   refine Measure.ext_iff_singleton.2 fun a ↦ ?_
-  rw [weightedMeasure_singleton, Measure.gibbs_apply, lintegral_singleton,
+  rw [weightedMeasure_singleton, tilted_apply, lintegral_singleton,
     weightedMeasure_singleton, integral_weightedMeasure_eq_sum fun _ ↦ inv_nonneg.2 hK.le,
     ← ENNReal.ofReal_mul (by positivity)]
   congr 1
@@ -260,7 +260,7 @@ lemma mixLoss_softmax [Nonempty α] (η : ℝ) (L ℓ : α → ℝ) :
   let _ : MeasurableSpace α := ⊤
   have := isProbabilityMeasure_weightedMeasure (uniform_mem_simplex α)
   rw [mixLoss_eq_mixLoss_weightedMeasure (fun b ↦ (softmax_pos _ b).le), weightedMeasure_softmax,
-    Measure.mixLoss_gibbs Integrable.of_finite Integrable.of_finite,
+    Measure.mixLoss_tilted Integrable.of_finite Integrable.of_finite,
     hedgePotential_eq_mixLoss_weightedMeasure, hedgePotential_eq_mixLoss_weightedMeasure]
 
 /-- The potential is at most `L a + log K / η` for every expert `a`. -/
@@ -363,7 +363,7 @@ theorem sum_mixLoss_softmax_le_of_antitone [Nonempty α] {η : ℕ → ℝ} (hη
   let _ : MeasurableSpace α := ⊤
   have := isProbabilityMeasure_weightedMeasure (uniform_mem_simplex α)
   rw [hedgePotential_eq_mixLoss_weightedMeasure]
-  refine Measure.sum_le_mixLoss_of_le_mixLoss_gibbs (lam := fun t ↦ (η t)⁻¹)
+  refine Measure.sum_le_mixLoss_of_le_mixLoss_tilted (lam := fun t ↦ (η t)⁻¹)
     (fun t ↦ inv_pos.2 (hη t)) (fun s t hst ↦ inv_anti₀ (hη t) (hη_anti hst))
     (fun _ _ ↦ Integrable.of_finite) fun t _ ↦ ?_
   rw [mixLoss_eq_mixLoss_weightedMeasure (fun b ↦ (softmax_pos _ b).le), weightedMeasure_softmax]

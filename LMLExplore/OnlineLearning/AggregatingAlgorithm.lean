@@ -16,9 +16,9 @@ At each round `t`, experts `θ : Θ` make predictions `γ t θ : Γ`, the learne
 prediction `x t`, an outcome `ω t : Ω` is revealed, and the learner and the experts incur the losses
 `loss (x t) (ω t)` and `loss (γ t θ) (ω t)`. For a prior `μ` on the experts and temperatures
 `lam t > 0` (the inverses of learning rates), the **Aggregating Algorithm** of Vovk [Vov90]
-[Ora, Algorithm 11.2] plays `x t = s ((μ.gibbs (L t) (lam t)).map (γ t))`: the substitution
-function `s` of the loss, applied to the distribution of the predictions of the experts under the
-Gibbs measure of their cumulative losses `L t θ = ∑ s < t, loss (γ s θ) (ω s)`.
+[Ora, Algorithm 11.2] plays `x t = s ((μ.tilted fun θ ↦ -L t θ / lam t).map (γ t))`: the
+substitution function `s` of the loss, applied to the distribution of the predictions of the experts
+under the Gibbs measure of their cumulative losses `L t θ = ∑ s < t, loss (γ s θ) (ω s)`.
 
 If `s` is a substitution function at the rate `η` (`LMLExplore.OnlineLearning.IsSubstitutionOn`, so
 that the loss is `η`-mixable), and the temperatures are nondecreasing with `lam t ≥ η⁻¹`, then
@@ -77,23 +77,23 @@ variable {Θ Γ Ω : Type*} [MeasurableSpace Θ] [MeasurableSpace Γ] {μ : Meas
 /-- For predictions of the experts in `S` and a loss with a substitution function at the rate `η`
 on `S`, the weights `exp (-loss (γ t θ) (ω t) / lam t)` of every round `t < n` are integrable under
 the Gibbs measure of the cumulative losses of the rounds `s < t`. -/
-private lemma integrable_exp_neg_loss_div_gibbs [IsProbabilityMeasure μ]
+private lemma integrable_exp_neg_loss_div_tilted [IsProbabilityMeasure μ]
     (hs : IsSubstitutionOn S η loss s) (hη : 0 < η) (hlam : ∀ t, η⁻¹ ≤ lam t) (hmono : Monotone lam)
     (hS : MeasurableSet S) (hγ : ∀ t < n, AEMeasurable (γ t) μ)
     (hγS : ∀ t < n, ∀ᵐ θ ∂μ, γ t θ ∈ S)
     (hm : ∀ t < n, AEMeasurable (fun g ↦ loss g (ω t)) (μ.map (γ t))) {t : ℕ} (ht : t < n) :
     Integrable (fun θ ↦ exp (-loss (γ t θ) (ω t) / lam t))
-      (μ.gibbs (∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) (lam t)) := by
+      (μ.tilted fun θ ↦ -(∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) θ / lam t) := by
   induction t using Nat.strong_induction_on with
   | _ t ih =>
     have hlam0 (t : ℕ) : 0 < lam t := (inv_pos.2 hη).trans_le (hlam t)
-    set G := μ.gibbs (∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) (lam t)
-    have hac : G ≪ μ := Measure.gibbs_absolutelyContinuous _ _ _
-    have : IsProbabilityMeasure G := Measure.isProbabilityMeasure_gibbs
-      (Measure.integrable_exp_neg_sum_range_div_of_gibbs hlam0 hmono
+    set G := μ.tilted fun θ ↦ -(∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) θ / lam t
+    have hac : G ≪ μ := tilted_absolutelyContinuous _ _
+    have : IsProbabilityMeasure G := isProbabilityMeasure_tilted
+      (Measure.integrable_exp_neg_sum_range_div_of_tilted hlam0 hmono
         (fun r hr ↦ ih r hr (hr.trans ht)) (hmono (Nat.sub_le t 1)))
     -- the weights are integrable under the distribution of the predictions
-    exact (hs.integrable_exp_neg_div (Measure.ae_mem_map_gibbs hS (hγ t ht) (hγS t ht) _ _)
+    exact (hs.integrable_exp_neg_div (Measure.ae_mem_map_tilted hS (hγ t ht) (hγS t ht) _)
       (hlam0 t) (inv_le_of_inv_le₀ hη (hlam t)) ((hm t ht).mono_ac
       (hac.map_of_aemeasurable (hγ t ht)))).comp_aemeasurable ((hγ t ht).mono_ac hac)
 
@@ -107,9 +107,10 @@ private lemma integrable_exp_neg_sum_loss_div [IsProbabilityMeasure μ]
     (hm : ∀ t < n, AEMeasurable (fun g ↦ loss g (ω t)) (μ.map (γ t))) {k : ℕ} (hk : k ≤ n) {r : ℝ}
     (hr : lam (k - 1) ≤ r) :
     Integrable (fun θ ↦ exp (-(∑ t ∈ range k, fun θ ↦ loss (γ t θ) (ω t)) θ / r)) μ :=
-  Measure.integrable_exp_neg_sum_range_div_of_gibbs
+  Measure.integrable_exp_neg_sum_range_div_of_tilted
     (fun t ↦ (inv_pos.2 hη).trans_le (hlam t)) hmono
-    (fun _ ht ↦ integrable_exp_neg_loss_div_gibbs hs hη hlam hmono hS hγ hγS hm (ht.trans_le hk)) hr
+    (fun _ ht ↦ integrable_exp_neg_loss_div_tilted hs hη hlam hmono hS hγ hγS hm
+      (ht.trans_le hk)) hr
 
 /-- **The total loss of the Aggregating Algorithm** [Vov90] [Ora, Theorem 11.11, second bound]. Let
 `s` be a substitution function for the loss at a rate `η > 0` on a measurable set `S` of
@@ -126,21 +127,21 @@ theorem sum_loss_le_mixLoss_of_isSubstitutionOn [IsProbabilityMeasure μ]
     (hγS : ∀ t < n, ∀ᵐ θ ∂μ, γ t θ ∈ S)
     (hm : ∀ t < n, AEMeasurable (fun g ↦ loss g (ω t)) (μ.map (γ t)))
     (hx : ∀ t < n, x t =
-      s ((μ.gibbs (∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) (lam t)).map (γ t))) :
+      s ((μ.tilted fun θ ↦ -(∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) θ / lam t).map (γ t))) :
     ∑ t ∈ range n, loss (x t) (ω t) ≤
       μ.mixLoss (∑ t ∈ range n, fun θ ↦ loss (γ t θ) (ω t)) (lam (n - 1)) := by
   have hlam0 (t : ℕ) : 0 < lam t := (inv_pos.2 hη).trans_le (hlam t)
-  refine Measure.sum_le_mixLoss_of_le_mixLoss_gibbs hlam0 hmono
-    (fun t ht ↦ integrable_exp_neg_loss_div_gibbs hs hη hlam hmono hS hγ hγS hm ht) fun t ht ↦ ?_
+  refine Measure.sum_le_mixLoss_of_le_mixLoss_tilted hlam0 hmono
+    (fun t ht ↦ integrable_exp_neg_loss_div_tilted hs hη hlam hmono hS hγ hγS hm ht) fun t ht ↦ ?_
   -- each round: the substitution function under the distribution of the predictions
-  set G := μ.gibbs (∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) (lam t) with hG
-  have hac : G ≪ μ := Measure.gibbs_absolutelyContinuous _ _ _
+  set G := μ.tilted fun θ ↦ -(∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) θ / lam t with hG
+  have hac : G ≪ μ := tilted_absolutelyContinuous _ _
   have hmG : AEMeasurable (fun g ↦ loss g (ω t)) (G.map (γ t)) :=
     (hm t ht).mono_ac (hac.map_of_aemeasurable (hγ t ht))
-  have : IsProbabilityMeasure G := Measure.isProbabilityMeasure_gibbs
+  have : IsProbabilityMeasure G := isProbabilityMeasure_tilted
     (integrable_exp_neg_sum_loss_div hs hη hlam hmono hS hγ hγS hm ht.le (hmono (Nat.sub_le t 1)))
   rw [hx t ht, ← hG, ← Measure.mixLoss_map ((hγ t ht).mono_ac hac) hmG]
-  exact hs.le_mixLoss (Measure.ae_mem_map_gibbs hS (hγ t ht) (hγS t ht) _ _) (hlam0 t)
+  exact hs.le_mixLoss (Measure.ae_mem_map_tilted hS (hγ t ht) (hγS t ht) _) (hlam0 t)
     (inv_le_of_inv_le₀ hη (hlam t)) hmG
 
 /-- **The total loss of the Aggregating Algorithm against random experts**
@@ -155,7 +156,7 @@ theorem sum_loss_le_integral_add_mul_toReal_klDiv_of_isSubstitutionOn [IsProbabi
     (hγS : ∀ t < n, ∀ᵐ θ ∂μ, γ t θ ∈ S)
     (hm : ∀ t < n, AEMeasurable (fun g ↦ loss g (ω t)) (μ.map (γ t)))
     (hx : ∀ t < n, x t =
-      s ((μ.gibbs (∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) (lam t)).map (γ t)))
+      s ((μ.tilted fun θ ↦ -(∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) θ / lam t).map (γ t)))
     {Q : Measure Θ} [IsProbabilityMeasure Q] (hQ : klDiv Q μ ≠ ⊤)
     (hLQ : Integrable (∑ t ∈ range n, fun θ ↦ loss (γ t θ) (ω t)) Q) :
     ∑ t ∈ range n, loss (x t) (ω t) ≤
@@ -176,7 +177,7 @@ theorem sum_loss_le_sum_loss_sub_mul_log_of_isSubstitutionOn [MeasurableSingleto
     (hγS : ∀ t < n, ∀ᵐ θ ∂μ, γ t θ ∈ S)
     (hm : ∀ t < n, AEMeasurable (fun g ↦ loss g (ω t)) (μ.map (γ t)))
     (hx : ∀ t < n, x t =
-      s ((μ.gibbs (∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) (lam t)).map (γ t)))
+      s ((μ.tilted fun θ ↦ -(∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) θ / lam t).map (γ t)))
     {θ : Θ} (hθ : μ {θ} ≠ 0) :
     ∑ t ∈ range n, loss (x t) (ω t) ≤
       ∑ t ∈ range n, loss (γ t θ) (ω t) - lam (n - 1) * log (μ.real {θ}) := by
@@ -197,12 +198,12 @@ distribution of the predictions of the experts under the Gibbs measure of their 
 temperature `lam t`. -/
 noncomputable def aggregating (μ : Measure Θ) (loss : Γ → Ω → ℝ) (s : Measure Γ → Γ)
     (lam : ℕ → ℝ) : OnlineLearner (Θ → Γ) Ω Γ where
-  play t h γ := s ((μ.gibbs (∑ r, fun θ ↦ loss ((h r).1 θ) (h r).2) (lam t)).map γ)
+  play t h γ := s ((μ.tilted fun θ ↦ -(∑ r, fun θ ↦ loss ((h r).1 θ) (h r).2) θ / lam t).map γ)
 
 /-- The play of the Aggregating Algorithm from a history and the predictions of the experts. -/
 lemma play_aggregating (t : ℕ) (h : Fin t → (Θ → Γ) × Ω) (g : Θ → Γ) :
     (aggregating μ loss s lam).play t h g =
-      s ((μ.gibbs (∑ r, fun θ ↦ loss ((h r).1 θ) (h r).2) (lam t)).map g) := (rfl)
+      s ((μ.tilted fun θ ↦ -(∑ r, fun θ ↦ loss ((h r).1 θ) (h r).2) θ / lam t).map g) := (rfl)
 
 /-- The play of round `t` of the Aggregating Algorithm is the substitution of the distribution of
 the predictions `γ t` under the Gibbs measure of the cumulative losses of the experts in the rounds
@@ -210,7 +211,7 @@ the predictions `γ t` under the Gibbs measure of the cumulative losses of the e
 @[simp]
 lemma run_aggregating (γ : ℕ → Θ → Γ) (ω : ℕ → Ω) (t : ℕ) :
     (aggregating μ loss s lam).run γ ω t =
-      s ((μ.gibbs (∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) (lam t)).map (γ t)) := by
+      s ((μ.tilted fun θ ↦ -(∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) θ / lam t).map (γ t)) := by
   rw [run_def, play_aggregating, Fin.sum_univ_eq_sum_range (fun r θ ↦ loss (γ r θ) (ω r)) t]
 
 /-- **The plays of the Aggregating Algorithm are feasible**: under the hypotheses of
@@ -223,10 +224,10 @@ lemma run_aggregating_mem [IsProbabilityMeasure μ] (hs : IsSubstitutionOn S η 
     (hm : ∀ r < t, AEMeasurable (fun g ↦ loss g (ω r)) (μ.map (γ r))) :
     (aggregating μ loss s lam).run γ ω t ∈ S := by
   rw [run_aggregating]
-  have := Measure.isProbabilityMeasure_gibbs
+  have := isProbabilityMeasure_tilted
     (integrable_exp_neg_sum_loss_div hs hη hlam hmono hS (fun r hr ↦ hγ r hr.le)
       (fun r hr ↦ hγS r hr.le) hm le_rfl (hmono (Nat.sub_le t 1)))
-  exact hs.apply_mem (Measure.ae_mem_map_gibbs hS (hγ t le_rfl) (hγS t le_rfl) _ _)
+  exact hs.apply_mem (Measure.ae_mem_map_tilted hS (hγ t le_rfl) (hγS t le_rfl) _)
 
 /-- **The Weighted Average Algorithm is an Aggregating Algorithm**: its experts are the points of
 the space, whose predictions are themselves, the outcomes are the loss functions, and the

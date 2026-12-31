@@ -10,63 +10,62 @@ public import Mathlib.MeasureTheory.Measure.Tilted
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.Probability.Moments.IntegrableExpMul
 import Mathlib.Probability.Moments.Basic
+import TauCeti.InformationTheory.KullbackLeibler.Tilted
 
 /-!
 # Gibbs mixtures over arbitrary priors
 
 Let `μ` be a prior, a probability measure on a measurable space `Θ` of experts (or parameters),
 and let `L : Θ → ℝ` be the cumulative losses of the experts. At a temperature `λ > 0`, the
-*Gibbs measure* of `L` is the tilted measure `μ.gibbs L λ = μ.tilted (fun θ ↦ -L θ / λ)`, with
-density `e^{-L/λ} / ∫ e^{-L/λ} dμ` against `μ`, and the *mix loss* of `L` is
-`μ.mixLoss L λ = -λ log ∫ e^{-L/λ} dμ`. They are the posterior and the cumulative loss of the
-exponentially weighted average of the experts: the Weighted Average and Aggregating Algorithms
-and Cover's universal portfolio are analysed through them [Ora, §11.1].
+*Gibbs measure* of `L` is the exponential tilt `μ.tilted (fun θ ↦ -L θ / λ)` of the prior
+(Mathlib's `MeasureTheory.Measure.tilted`), with density `e^{-L/λ} / ∫ e^{-L/λ} dμ` against `μ`,
+and the *mix loss* of `L` is `μ.mixLoss L λ = -λ log ∫ e^{-L/λ} dμ`. They are the posterior and the
+cumulative loss of the exponentially weighted average of the experts: the Weighted Average and
+Aggregating Algorithms and Cover's universal portfolio are analysed through them [Ora, §11.1].
 
 The central fact is the *variational formula* of the mix loss [Ora, (11.5), Problem 11.1]: over
 probability measures `Q` with `KL(Q, μ) < ∞` under which `L` is integrable,
 `μ.mixLoss L λ = inf_Q (∫ L dQ + λ KL(Q, μ))`,
 attained exactly at the Gibbs measure. It is the Donsker–Varadhan formula for `-L/λ`, and here it
 comes from an exact identity: for every `Q` with `KL(Q, μ) < ∞` and `L` integrable under `Q`,
-`∫ L dQ + λ KL(Q, μ) = μ.mixLoss L λ + λ KL(Q, μ.gibbs L λ)`,
-the change of reference from the prior to the Gibbs measure (Mathlib's
-`MeasureTheory.integral_llr_tilted_right`). The mix loss also telescopes: the increment
+`∫ L dQ + λ KL(Q, μ) = μ.mixLoss L λ + λ KL(Q, μ.tilted (-L/λ))`,
+the change of reference from the prior to the Gibbs measure
+(`TauCeti.toReal_klDiv_tilted_right`). The mix loss also telescopes: the increment
 `μ.mixLoss (L + ℓ) λ - μ.mixLoss L λ` is the mix loss of the next loss `ℓ` under the Gibbs
 measure of `L`, which is how the cumulative mix loss of an online algorithm is computed, and the
-Gibbs measures compose in the same way, so that the posterior after `ℓ` is the Gibbs measure of
-`L + ℓ`. Finally,
-the mix loss is nondecreasing in the temperature, by Jensen's inequality for `x ↦ x ^ p`,
-`p ≤ 1`, which handles temperatures that change over time.
+Gibbs measures compose in the same way (Mathlib's `MeasureTheory.tilted_tilted`), so that the
+posterior after `ℓ` is the Gibbs measure of `L + ℓ`. Finally, the mix loss is nondecreasing in the
+temperature, by Jensen's inequality for `x ↦ x ^ p`, `p ≤ 1`, which handles temperatures that change
+over time.
 
 A finite set of experts with weights `w` is the case of the prior `∑ a, w a • δ_a`, at the
 temperature `η⁻¹` of a learning rate `η`: the mix loss `LMLExplore.OnlineLearning.mixLoss` of
 exponential weights, and its potential `hedgePotential`, are derived from the lemmas here in
 `LMLExplore.OnlineLearning.ExponentialWeights`.
 
-The definitions take the prior as their first explicit argument and live in the namespace
-`MeasureTheory.Measure`, so that `μ.mixLoss L λ` and `μ.gibbs L λ` elaborate.
+The mix loss takes the prior as its first explicit argument and lives in the namespace
+`MeasureTheory.Measure`, so that `μ.mixLoss L λ` elaborates.
 
 ## Main definitions
 
 * `MeasureTheory.Measure.mixLoss μ L lam`: the mix loss `-lam * log ∫ exp (-L θ / lam) ∂μ`.
-* `MeasureTheory.Measure.gibbs μ L lam`: the Gibbs measure `μ.tilted fun θ ↦ -L θ / lam`.
 
 ## Main statements
 
 * `integral_add_mul_toReal_klDiv_eq_mixLoss_add`: the identity
-  `∫ L dQ + λ KL(Q, μ) = μ.mixLoss L λ + λ KL(Q, μ.gibbs L λ)`.
+  `∫ L dQ + λ KL(Q, μ) = μ.mixLoss L λ + λ KL(Q, μ.tilted (-L/λ))`.
 * `mixLoss_le_integral_add_mul_toReal_klDiv`: the variational inequality
   `μ.mixLoss L λ ≤ ∫ L dQ + λ KL(Q, μ)` for `λ > 0`.
 * `integral_add_mul_toReal_klDiv_eq_mixLoss_iff`: equality holds exactly at the Gibbs measure,
-  and `integral_add_mul_toReal_klDiv_gibbs` its case of the Gibbs measure.
+  and `integral_add_mul_toReal_klDiv_tilted` its case of the Gibbs measure.
 * `isLeast_mixLoss`: the variational formula, the mix loss as the least value of
   `∫ L dQ + λ KL(Q, μ)` over probability measures `Q` with `KL(Q, μ) < ∞` under which `L` is
   integrable.
-* `mixLoss_gibbs`: the telescoping identity
-  `(μ.gibbs L λ).mixLoss ℓ λ = μ.mixLoss (L + ℓ) λ - μ.mixLoss L λ`.
-* `gibbs_gibbs`: the composition law `(μ.gibbs L λ).gibbs ℓ λ = μ.gibbs (L + ℓ) λ`.
+* `mixLoss_tilted`: the telescoping identity: the mix loss of `ℓ` under the Gibbs measure of `L` is
+  `μ.mixLoss (L + ℓ) λ - μ.mixLoss L λ`.
 * `mixLoss_map`: the mix loss under the image of a prior.
 * `mixLoss_le_mixLoss_of_le`: the mix loss is nondecreasing in the temperature.
-* `sum_le_mixLoss_of_le_mixLoss_gibbs`: the total loss of an algorithm whose loss at each round is
+* `sum_le_mixLoss_of_le_mixLoss_tilted`: the total loss of an algorithm whose loss at each round is
   at most the mix loss under the current Gibbs measure is at most the mix loss of the cumulative
   losses at the last temperature, for nondecreasing temperatures.
 * `le_mixLoss`, `mixLoss_le_integral`: the mix loss lies between a lower bound of the losses and
@@ -75,10 +74,10 @@ The definitions take the prior as their first explicit argument and live in the 
   the integral and the lower integral of `exp (-L / λ)`.
 * `mixLoss_le_sub_mul_log_measureReal`: the mix loss exceeds an upper bound `c` of the losses on a
   set `A` by at most `lam * log (1 / μ.real A)`.
-* `integrable_gibbs_of_le`, `integrable_gibbs_of_integrable`: losses bounded below are integrable
-  under their Gibbs measure, and the Gibbs measures of a prior with a finite first moment have a
-  finite first moment. With `LMLExplore.integrable_exp_neg_div_of_le`, losses bounded below meet the
-  integrability hypotheses of the statements above.
+* `integrable_tilted_neg_div_of_le`, `integrable_tilted_neg_div_of_integrable`: losses bounded below
+  are integrable under their Gibbs measure, and the Gibbs measures of a prior with a finite first
+  moment have a finite first moment. With `LMLExplore.integrable_exp_neg_div_of_le`, losses bounded
+  below meet the integrability hypotheses of the statements above.
 
 ## References
 
@@ -111,94 +110,28 @@ lemma mixLoss_def (μ : Measure Θ) (L : Θ → ℝ) (lam : ℝ) :
 lemma mixLoss_zero (μ : Measure Θ) [IsProbabilityMeasure μ] (lam : ℝ) : μ.mixLoss 0 lam = 0 := by
   simp [mixLoss_def]
 
-/-- The **Gibbs measure** of the cumulative losses `L` under the prior `μ` at the temperature
-`lam`: the tilted measure `μ.tilted fun θ ↦ -L θ / lam`, with density
-`exp (-L θ / lam) / ∫ exp (-L θ' / lam) ∂μ` against `μ`. -/
-noncomputable def gibbs (μ : Measure Θ) (L : Θ → ℝ) (lam : ℝ) : Measure Θ :=
-  μ.tilted fun θ ↦ -L θ / lam
-
-lemma gibbs_def (μ : Measure Θ) (L : Θ → ℝ) (lam : ℝ) :
-    μ.gibbs L lam = μ.tilted fun θ ↦ -L θ / lam := (rfl)
-
-/-- The mass of a set under the Gibbs measure: the integral over it of the density
-`exp (-L θ / lam) / ∫ exp (-L θ' / lam) ∂μ` against the prior. -/
-lemma gibbs_apply (μ : Measure Θ) [SFinite μ] (L : Θ → ℝ) (lam : ℝ) (s : Set Θ) :
-    μ.gibbs L lam s =
-      ∫⁻ θ in s, ENNReal.ofReal (exp (-L θ / lam) / ∫ θ', exp (-L θ' / lam) ∂μ) ∂μ :=
-  tilted_apply μ _ s
-
-/-- The density of the Gibbs measure against the prior is
-`exp (-L θ / lam) / ∫ exp (-L θ' / lam) ∂μ`. -/
-lemma rnDeriv_gibbs [SigmaFinite μ] (hL : AEMeasurable (fun θ ↦ -L θ / lam) μ) :
-    (μ.gibbs L lam).rnDeriv μ =ᵐ[μ]
-      fun θ ↦ ENNReal.ofReal (exp (-L θ / lam) / ∫ θ', exp (-L θ' / lam) ∂μ) :=
-  rnDeriv_tilted_left_self hL
-
-/-- The Gibbs measure is the zero measure or a probability measure, like every tilted measure. -/
-instance isZeroOrProbabilityMeasure_gibbs (μ : Measure Θ) (L : Θ → ℝ) (lam : ℝ) :
-    IsZeroOrProbabilityMeasure (μ.gibbs L lam) :=
-  isZeroOrProbabilityMeasure_tilted
-
-/-- The Gibbs measure of a nonzero prior, when `exp (-L / lam)` is `μ`-integrable, is a
-probability measure. -/
-lemma isProbabilityMeasure_gibbs [NeZero μ] (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) :
-    IsProbabilityMeasure (μ.gibbs L lam) :=
-  isProbabilityMeasure_tilted hexp
-
-lemma gibbs_absolutelyContinuous (μ : Measure Θ) (L : Θ → ℝ) (lam : ℝ) : μ.gibbs L lam ≪ μ :=
-  tilted_absolutelyContinuous μ _
-
-lemma absolutelyContinuous_gibbs (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) :
-    μ ≪ μ.gibbs L lam :=
-  absolutelyContinuous_tilted hexp
-
 /-- Points that lie in a measurable set `S` almost surely under the image of the prior by `g` lie
-in `S` almost surely under the image of each Gibbs measure by `g`. -/
-lemma ae_mem_map_gibbs {Γ : Type*} [MeasurableSpace Γ] {S : Set Γ} (hS : MeasurableSet S)
-    {g : Θ → Γ} (hg : AEMeasurable g μ) (hgS : ∀ᵐ θ ∂μ, g θ ∈ S) (L : Θ → ℝ) (r : ℝ) :
-    ∀ᵐ y ∂(μ.gibbs L r).map g, y ∈ S :=
-  have hac := gibbs_absolutelyContinuous μ L r
+in `S` almost surely under the image of each tilted measure `μ.tilted f` by `g`. -/
+lemma ae_mem_map_tilted {Γ : Type*} [MeasurableSpace Γ] {S : Set Γ} (hS : MeasurableSet S)
+    {g : Θ → Γ} (hg : AEMeasurable g μ) (hgS : ∀ᵐ θ ∂μ, g θ ∈ S) (f : Θ → ℝ) :
+    ∀ᵐ y ∂(μ.tilted f).map g, y ∈ S :=
+  have hac := tilted_absolutelyContinuous μ f
   (ae_map_iff (hg.mono_ac hac) hS).2 (hac.ae_le hgS)
 
-/-- Integrals against the Gibbs measure are integrals against the prior, with the density
-`exp (-L θ / lam) / ∫ exp (-L θ' / lam) ∂μ`. -/
-lemma integral_gibbs {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] (g : Θ → E) :
-    ∫ θ, g θ ∂(μ.gibbs L lam) =
-      ∫ θ, (exp (-L θ / lam) / ∫ θ', exp (-L θ' / lam) ∂μ) • g θ ∂μ :=
-  integral_tilted _ g
-
 /-! ### The variational formula -/
-
-/-- The relative entropy of the Gibbs measure against the prior is finite when the losses are
-integrable under the Gibbs measure. -/
-lemma klDiv_gibbs_ne_top [SigmaFinite μ]
-    (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) (hLG : Integrable L (μ.gibbs L lam)) :
-    klDiv (μ.gibbs L lam) μ ≠ ∞ := by
-  refine klDiv_ne_top (gibbs_absolutelyContinuous μ L lam) ?_
-  -- the log-likelihood ratio is `-L θ / lam - log Z`
-  have hllr : llr (μ.gibbs L lam) μ =ᵐ[μ.gibbs L lam]
-      fun θ ↦ -L θ / lam - log (∫ θ', exp (-L θ' / lam) ∂μ) := by
-    rw [llr_def]
-    exact (gibbs_absolutelyContinuous μ L lam).ae_le (log_rnDeriv_tilted_left_self hexp)
-  rw [integrable_congr hllr]
-  exact (hLG.neg.div_const lam).sub (integrable_const _)
 
 /-- **The change of reference to the Gibbs measure.** For probability measures `μ` and `Q`, a
 temperature `lam ≠ 0`, losses `L` integrable under `Q` with `exp (-L / lam)` integrable under `μ`,
 and `KL(Q, μ) < ∞`:
-`∫ L dQ + lam * KL(Q, μ) = μ.mixLoss L lam + lam * KL(Q, μ.gibbs L lam)`. -/
+`∫ L dQ + lam * KL(Q, μ) = μ.mixLoss L lam + lam * KL(Q, μ.tilted fun θ ↦ -L θ / lam)`. -/
 theorem integral_add_mul_toReal_klDiv_eq_mixLoss_add [IsProbabilityMeasure μ]
     [IsProbabilityMeasure Q] (hlam : lam ≠ 0) (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ)
     (hLQ : Integrable L Q) (hQ : klDiv Q μ ≠ ∞) :
     ∫ θ, L θ ∂Q + lam * (klDiv Q μ).toReal =
-      μ.mixLoss L lam + lam * (klDiv Q (μ.gibbs L lam)).toReal := by
-  obtain ⟨hac, hllr⟩ := klDiv_ne_top_iff.1 hQ
-  have := isProbabilityMeasure_gibbs hexp
-  have hacG : Q ≪ μ.gibbs L lam := hac.trans (absolutelyContinuous_gibbs hexp)
-  have hf : Integrable (fun θ ↦ -L θ / lam) Q := hLQ.neg.div_const lam
-  rw [toReal_klDiv_of_measure_eq hac (by simp), toReal_klDiv_of_measure_eq hacG (by simp),
-    gibbs_def, integral_llr_tilted_right hac hf hexp hllr, mixLoss_def,
-    integral_div, integral_neg]
+      μ.mixLoss L lam + lam * (klDiv Q (μ.tilted fun θ ↦ -L θ / lam)).toReal := by
+  have h := TauCeti.toReal_klDiv_tilted_right (hLQ.neg.div_const lam) hexp hQ
+  simp only [Pi.neg_apply, integral_div, integral_neg] at h
+  rw [h, mixLoss_def]
   field_simp
   ring
 
@@ -219,33 +152,37 @@ theorem mixLoss_le_integral_add_mul_toReal_klDiv [IsProbabilityMeasure μ] [IsPr
 theorem integral_add_mul_toReal_klDiv_eq_mixLoss_iff [IsProbabilityMeasure μ]
     [IsProbabilityMeasure Q] (hlam : lam ≠ 0) (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ)
     (hLQ : Integrable L Q) (hQ : klDiv Q μ ≠ ∞) :
-    ∫ θ, L θ ∂Q + lam * (klDiv Q μ).toReal = μ.mixLoss L lam ↔ Q = μ.gibbs L lam := by
-  obtain ⟨hac, hllr⟩ := klDiv_ne_top_iff.1 hQ
-  have := isProbabilityMeasure_gibbs hexp
-  have hQG : klDiv Q (μ.gibbs L lam) ≠ ∞ :=
-    klDiv_ne_top (hac.trans (absolutelyContinuous_gibbs hexp))
-      (integrable_llr_tilted_right hac (hLQ.neg.div_const lam) hllr hexp)
+    ∫ θ, L θ ∂Q + lam * (klDiv Q μ).toReal = μ.mixLoss L lam ↔
+      Q = μ.tilted fun θ ↦ -L θ / lam := by
+  have := isProbabilityMeasure_tilted hexp
+  have hQG : klDiv Q (μ.tilted fun θ ↦ -L θ / lam) ≠ ∞ :=
+    TauCeti.klDiv_tilted_right_ne_top (hLQ.neg.div_const lam) hexp hQ
   rw [integral_add_mul_toReal_klDiv_eq_mixLoss_add hlam hexp hLQ hQ, add_eq_left, mul_eq_zero,
     or_iff_right hlam, ENNReal.toReal_eq_zero_iff, or_iff_left hQG, klDiv_eq_zero_iff]
 
 /-- **The Gibbs measure gives equality in the change of reference**: for `lam ≠ 0` and losses
 integrable under the Gibbs measure,
-`∫ L d(μ.gibbs L lam) + lam * KL(μ.gibbs L lam, μ) = μ.mixLoss L lam`. -/
-theorem integral_add_mul_toReal_klDiv_gibbs [IsProbabilityMeasure μ] (hlam : lam ≠ 0)
-    (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) (hLG : Integrable L (μ.gibbs L lam)) :
-    ∫ θ, L θ ∂(μ.gibbs L lam) + lam * (klDiv (μ.gibbs L lam) μ).toReal = μ.mixLoss L lam :=
-  have := isProbabilityMeasure_gibbs hexp
-  (integral_add_mul_toReal_klDiv_eq_mixLoss_iff hlam hexp hLG (klDiv_gibbs_ne_top hexp hLG)).2 rfl
+`∫ L dG + lam * KL(G, μ) = μ.mixLoss L lam` with `G = μ.tilted fun θ ↦ -L θ / lam`. -/
+theorem integral_add_mul_toReal_klDiv_tilted [IsProbabilityMeasure μ] (hlam : lam ≠ 0)
+    (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ)
+    (hLG : Integrable L (μ.tilted fun θ ↦ -L θ / lam)) :
+    ∫ θ, L θ ∂(μ.tilted fun θ ↦ -L θ / lam) +
+        lam * (klDiv (μ.tilted fun θ ↦ -L θ / lam) μ).toReal = μ.mixLoss L lam :=
+  have := isProbabilityMeasure_tilted hexp
+  (integral_add_mul_toReal_klDiv_eq_mixLoss_iff hlam hexp hLG 
+    (TauCeti.klDiv_tilted_left_ne_top (hLG.neg.div_const lam))).2 rfl
 
 /-- **The variational formula of the mix loss** [Ora, (11.5), Problem 11.1]: at a temperature
 `lam > 0`, the mix loss is the least value of `∫ L dQ + lam * KL(Q, μ)` over the probability
 measures `Q` with `KL(Q, μ) < ∞` under which `L` is integrable, attained at the Gibbs measure. -/
 theorem isLeast_mixLoss [IsProbabilityMeasure μ] (hlam : 0 < lam)
-    (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) (hLG : Integrable L (μ.gibbs L lam)) :
+    (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ)
+    (hLG : Integrable L (μ.tilted fun θ ↦ -L θ / lam)) :
     IsLeast {r | ∃ Q : Measure Θ, IsProbabilityMeasure Q ∧ klDiv Q μ ≠ ∞ ∧ Integrable L Q ∧
       r = ∫ θ, L θ ∂Q + lam * (klDiv Q μ).toReal} (μ.mixLoss L lam) := by
-  refine ⟨⟨μ.gibbs L lam, isProbabilityMeasure_gibbs hexp, klDiv_gibbs_ne_top hexp hLG, hLG,
-    (integral_add_mul_toReal_klDiv_gibbs hlam.ne' hexp hLG).symm⟩, ?_⟩
+  refine ⟨⟨μ.tilted fun θ ↦ -L θ / lam, isProbabilityMeasure_tilted hexp,
+    TauCeti.klDiv_tilted_left_ne_top (hLG.neg.div_const lam), hLG,
+    (integral_add_mul_toReal_klDiv_tilted hlam.ne' hexp hLG).symm⟩, ?_⟩
   rintro _ ⟨Q, hQ, hKL, hLQ, rfl⟩
   exact mixLoss_le_integral_add_mul_toReal_klDiv hlam hexp hLQ hKL
 
@@ -336,33 +273,23 @@ lemma mixLoss_le_sub_mul_log_measureReal [IsFiniteMeasure μ] (hlam : 0 < lam)
 
 /-- **The mix losses telescope**: the mix loss of the next losses `ℓ` under the Gibbs measure of
 the cumulative losses `L` is the increment `μ.mixLoss (L + ℓ) lam - μ.mixLoss L lam`. -/
-theorem mixLoss_gibbs [NeZero μ] (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ)
+theorem mixLoss_tilted [NeZero μ] (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ)
     (hexp' : Integrable (fun θ ↦ exp (-(L + ℓ) θ / lam)) μ) :
-    (μ.gibbs L lam).mixLoss ℓ lam = μ.mixLoss (L + ℓ) lam - μ.mixLoss L lam := by
+    (μ.tilted fun θ ↦ -L θ / lam).mixLoss ℓ lam = μ.mixLoss (L + ℓ) lam - μ.mixLoss L lam := by
   have hsum : (fun θ ↦ -L θ / lam) + (fun θ ↦ -ℓ θ / lam) = fun θ ↦ -(L + ℓ) θ / lam := by
     ext θ
     simp only [Pi.add_apply]
     ring
-  rw [mixLoss_def, gibbs_def, integral_exp_tilted, hsum,
+  rw [mixLoss_def, integral_exp_tilted, hsum,
     log_div (integral_exp_pos hexp').ne' (integral_exp_pos hexp).ne', mixLoss_def, mixLoss_def]
-  ring
-
-/-- **The Gibbs measures compose along cumulative losses**: the Gibbs measure of the next losses
-`ℓ` under the Gibbs measure of the cumulative losses `L` is the Gibbs measure of `L + ℓ`. -/
-theorem gibbs_gibbs (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) :
-    (μ.gibbs L lam).gibbs ℓ lam = μ.gibbs (L + ℓ) lam := by
-  rw [gibbs_def, gibbs_def, gibbs_def, tilted_tilted hexp]
-  congr 1
-  ext θ
-  simp only [Pi.add_apply]
   ring
 
 /-- The weights of the cumulative losses `L + ℓ` are integrable under the prior exactly when the
 weights of the next losses `ℓ` are integrable under the Gibbs measure of `L`. -/
 lemma integrable_exp_neg_add_div_iff (hexp : Integrable (fun θ ↦ exp (-L θ / lam)) μ) :
     Integrable (fun θ ↦ exp (-(L + ℓ) θ / lam)) μ ↔
-      Integrable (fun θ ↦ exp (-ℓ θ / lam)) (μ.gibbs L lam) := by
-  rw [gibbs_def, integrable_tilted_iff hexp]
+      Integrable (fun θ ↦ exp (-ℓ θ / lam)) (μ.tilted fun θ ↦ -L θ / lam) := by
+  rw [integrable_tilted_iff hexp]
   simp only [smul_eq_mul, ← exp_add, Pi.add_apply, neg_add, add_div]
 
 /-- The mix loss under the image of a prior by a map `T` is the mix loss of the losses
@@ -399,10 +326,10 @@ variable {ℓ : ℕ → Θ → ℝ} {lam : ℕ → ℝ} {a : ℕ → ℝ} {n : �
 each round `t < n` are integrable under the Gibbs measure of the cumulative losses of the rounds
 `s < t` at the temperature `lam t`, then the weights of the cumulative losses of the `n` rounds are
 integrable under the prior at every temperature `r ≥ lam (n - 1)`. -/
-lemma integrable_exp_neg_sum_range_div_of_gibbs [IsFiniteMeasure μ] (hlam : ∀ t, 0 < lam t)
+lemma integrable_exp_neg_sum_range_div_of_tilted [IsFiniteMeasure μ] (hlam : ∀ t, 0 < lam t)
     (hmono : Monotone lam)
     (hint : ∀ t < n, Integrable (fun θ ↦ exp (-ℓ t θ / lam t))
-      (μ.gibbs (∑ s ∈ range t, ℓ s) (lam t))) {r : ℝ} (hr : lam (n - 1) ≤ r) :
+      (μ.tilted fun θ ↦ -(∑ s ∈ range t, ℓ s) θ / lam t)) {r : ℝ} (hr : lam (n - 1) ≤ r) :
     Integrable (fun θ ↦ exp (-(∑ s ∈ range n, ℓ s) θ / r)) μ := by
   induction n generalizing r with
   | zero => simp
@@ -420,22 +347,22 @@ mix loss of `ℓ t` under that Gibbs measure, for every `t < n`. Then `∑ t < n
 mix loss of the cumulative losses of the `n` rounds under the prior, at the last temperature:
 `∑ t < n, a t ≤ μ.mixLoss (∑ t < n, ℓ t) (lam (n - 1))`. Here `a t` is the loss of an online
 algorithm. -/
-theorem sum_le_mixLoss_of_le_mixLoss_gibbs [IsProbabilityMeasure μ] (hlam : ∀ t, 0 < lam t)
+theorem sum_le_mixLoss_of_le_mixLoss_tilted [IsProbabilityMeasure μ] (hlam : ∀ t, 0 < lam t)
     (hmono : Monotone lam)
     (hint : ∀ t < n, Integrable (fun θ ↦ exp (-ℓ t θ / lam t))
-      (μ.gibbs (∑ s ∈ range t, ℓ s) (lam t)))
-    (ha : ∀ t < n, a t ≤ (μ.gibbs (∑ s ∈ range t, ℓ s) (lam t)).mixLoss (ℓ t) (lam t)) :
+      (μ.tilted fun θ ↦ -(∑ s ∈ range t, ℓ s) θ / lam t))
+    (ha : ∀ t < n, a t ≤ (μ.tilted fun θ ↦ -(∑ s ∈ range t, ℓ s) θ / lam t).mixLoss (ℓ t) (lam t)) :
     ∑ t ∈ range n, a t ≤ μ.mixLoss (∑ t ∈ range n, ℓ t) (lam (n - 1)) := by
   induction n with
   | zero => simp
   | succ n ih =>
     have hint' (t : ℕ) (ht : t < n) := hint t (ht.trans n.lt_succ_self)
     have hexp {r : ℝ} (hr : lam (n - 1) ≤ r) :=
-      integrable_exp_neg_sum_range_div_of_gibbs hlam hmono hint' hr
+      integrable_exp_neg_sum_range_div_of_tilted hlam hmono hint' hr
     have hexpn := hexp (hmono (Nat.sub_le n 1))
     -- the loss of round `n` is at most the increment of the mix loss at the temperature `lam n`
     have hstep := ha n n.lt_succ_self
-    rw [mixLoss_gibbs hexpn ((integrable_exp_neg_add_div_iff hexpn).2 (hint n n.lt_succ_self))]
+    rw [mixLoss_tilted hexpn ((integrable_exp_neg_add_div_iff hexpn).2 (hint n n.lt_succ_self))]
       at hstep
     -- the mix loss of the past losses grows from the temperature `lam (n - 1)` to `lam n`
     have hmix := mixLoss_le_mixLoss_of_le (hlam (n - 1)) (hmono (Nat.sub_le n 1)) (hexp le_rfl)
@@ -448,10 +375,10 @@ end Telescoping
 
 /-- For losses bounded below and a temperature `lam > 0`, the losses are integrable under the
 Gibbs measure of a finite prior. -/
-lemma integrable_gibbs_of_le [IsFiniteMeasure μ] (hL : AEMeasurable L μ) (hlam : 0 < lam)
+lemma integrable_tilted_neg_div_of_le [IsFiniteMeasure μ] (hL : AEMeasurable L μ) (hlam : 0 < lam)
     (hc : ∀ᵐ θ ∂μ, c ≤ L θ) :
-    Integrable L (μ.gibbs L lam) := by
-  rw [gibbs_def, integrable_tilted_iff (LMLExplore.integrable_exp_neg_div_of_le hL hlam hc)]
+    Integrable L (μ.tilted fun θ ↦ -L θ / lam) := by
+  rw [integrable_tilted_iff (LMLExplore.integrable_exp_neg_div_of_le hL hlam hc)]
   -- `lam⁻¹` lies in the interior of the multipliers `t` with `exp (t * -L)` integrable,
   -- which contains `(0, ∞)`, so `-L * exp (-L / lam)` is integrable
   have hsub : Ioi 0 ⊆ ProbabilityTheory.integrableExpSet (fun θ ↦ -L θ) μ := fun t ht ↦
@@ -465,11 +392,11 @@ lemma integrable_gibbs_of_le [IsFiniteMeasure μ] (hL : AEMeasurable L μ) (hlam
 /-- For losses bounded below and a temperature `lam > 0`, every function integrable under a finite
 prior is integrable under its Gibbs measure, whose density against the prior is then bounded. In
 particular a prior with a finite first moment gives Gibbs measures with a finite first moment. -/
-lemma integrable_gibbs_of_integrable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
+lemma integrable_tilted_neg_div_of_integrable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
     [IsFiniteMeasure μ] {g : Θ → F} (hg : Integrable g μ) (hL : AEMeasurable L μ)
     (hlam : 0 < lam) (hc : ∀ᵐ θ ∂μ, c ≤ L θ) :
-    Integrable g (μ.gibbs L lam) := by
-  rw [gibbs_def, integrable_tilted_iff (LMLExplore.integrable_exp_neg_div_of_le hL hlam hc)]
+    Integrable g (μ.tilted fun θ ↦ -L θ / lam) := by
+  rw [integrable_tilted_iff (LMLExplore.integrable_exp_neg_div_of_le hL hlam hc)]
   -- the density `exp (-L / lam)` is at most `exp (-c / lam)`
   refine hg.bdd_smul (exp (-c / lam)) (hL.neg.div_const lam).exp.aestronglyMeasurable ?_
   filter_upwards [hc] with θ hθ

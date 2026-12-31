@@ -16,9 +16,9 @@ import LMLExplore.Probability.Moments.IntegrableExpMul
 Let `V` be a closed convex set of a real Banach space `E`, and `μ` a prior on `E`: a probability
 measure concentrated on `V` with a finite first moment. For losses `ℓ t : E → ℝ` and temperatures
 `lam t > 0`, the **Weighted Average Algorithm** of [KW99] [Ora, Algorithm 11.1] plays at round `t`
-the mean `x t = ∫ y d(μ.gibbs (∑ s < t, ℓ s) (lam t))` of the Gibbs measure of the cumulative
-losses of the rounds `s < t` at the temperature `lam t`. It averages the points of `V`, weighted by
-the exponential of minus their cumulative losses.
+the mean `x t = ∫ y d(μ.tilted fun y ↦ -(∑ s < t, ℓ s) y / lam t)` of the Gibbs measure of the
+cumulative losses of the rounds `s < t` at the temperature `lam t`. It averages the points of `V`,
+weighted by the exponential of minus their cumulative losses.
 
 The plays lie in `V`, since a mean of a measure concentrated on a closed convex set lies in that set
 (`Convex.integral_mem`). For losses that are `α`-exp-concave and continuous on `V` and bounded
@@ -30,7 +30,7 @@ The proof, which goes back to [KW99] for a constant temperature, is Jensen's ine
 concave function `exp (-ℓ t / lam t)` at the mean of the Gibbs measure
 (`ExpConcaveOn.apply_integral_le_mixLoss`), which bounds the loss of each round by
 the mix loss of `ℓ t` under the current Gibbs measure; these mix losses telescope over
-nondecreasing temperatures (`MeasureTheory.Measure.sum_le_mixLoss_of_le_mixLoss_gibbs`). [Ora]
+nondecreasing temperatures (`MeasureTheory.Measure.sum_le_mixLoss_of_le_mixLoss_tilted`). [Ora]
 derives the bound from an FTRL analysis over distributions [Ora, Lemma 11.1]; it is not needed.
 
 By the variational formula of the mix loss, the bound gives
@@ -135,22 +135,23 @@ theorem sum_apply_le_mixLoss_of_expConcaveOn [CompleteSpace E] [IsProbabilityMea
     (hlam : ∀ t, α⁻¹ ≤ lam t) (hmono : Monotone lam) {n : ℕ}
     (hℓ : ∀ t < n, ExpConcaveOn V α (ℓ t)) (hℓc : ∀ t < n, ContinuousOn (ℓ t) V)
     (hℓm : ∀ t < n, AEMeasurable (ℓ t) μ) (hℓb : ∀ t < n, ∃ c, ∀ᵐ y ∂μ, c ≤ ℓ t y)
-    (hx : ∀ t < n, x t = ∫ y, y ∂(μ.gibbs (∑ s ∈ range t, ℓ s) (lam t))) :
+    (hx : ∀ t < n, x t = ∫ y, y ∂(μ.tilted fun y ↦ -(∑ s ∈ range t, ℓ s) y / lam t)) :
     ∑ t ∈ range n, ℓ t (x t) ≤ μ.mixLoss (∑ t ∈ range n, ℓ t) (lam (n - 1)) := by
   have hlam0 (t : ℕ) : 0 < lam t := (inv_pos.2 hα).trans_le (hlam t)
-  have hac (t : ℕ) : μ.gibbs (∑ s ∈ range t, ℓ s) (lam t) ≪ μ :=
-    Measure.gibbs_absolutelyContinuous _ _ _
-  refine Measure.sum_le_mixLoss_of_le_mixLoss_gibbs hlam0 hmono (fun t ht ↦ ?_) fun t ht ↦ ?_
+  have hac (t : ℕ) : (μ.tilted fun y ↦ -(∑ s ∈ range t, ℓ s) y / lam t) ≪ μ :=
+    tilted_absolutelyContinuous _ _
+  refine Measure.sum_le_mixLoss_of_le_mixLoss_tilted hlam0 hmono (fun t ht ↦ ?_) fun t ht ↦ ?_
   · obtain ⟨c, hc⟩ := hℓb t ht
     exact integrable_exp_neg_div_of_le ((hℓm t ht).mono_ac (hac t)) (hlam0 t)
       ((hac t).ae_le hc)
   -- each round: Jensen's inequality under the Gibbs measure
-  · have := Measure.isProbabilityMeasure_gibbs
+  · have := isProbabilityMeasure_tilted
       (integrable_exp_neg_sum_range_div hℓm hℓb ht.le (hlam0 t))
     obtain ⟨c, hc⟩ := exists_le_sum_range hℓb ht.le
     rw [hx t ht]
     exact (hℓ t ht).apply_integral_le_mixLoss (hℓc t ht) hV ((hac t).ae_le hμV)
-      (Measure.integrable_gibbs_of_integrable hμ (aemeasurable_sum_range hℓm ht.le) (hlam0 t) hc)
+      (Measure.integrable_tilted_neg_div_of_integrable hμ (aemeasurable_sum_range hℓm ht.le)
+        (hlam0 t) hc)
       (hlam0 t) (inv_le_of_inv_le₀ hα (hlam t)) ((hℓm t ht).mono_ac (hac t))
 
 /-- **The regret of the Weighted Average Algorithm against random comparators**
@@ -164,7 +165,7 @@ theorem sum_apply_le_integral_add_mul_toReal_klDiv_of_expConcaveOn [CompleteSpac
     (hlam : ∀ t, α⁻¹ ≤ lam t) (hmono : Monotone lam) {n : ℕ}
     (hℓ : ∀ t < n, ExpConcaveOn V α (ℓ t)) (hℓc : ∀ t < n, ContinuousOn (ℓ t) V)
     (hℓm : ∀ t < n, AEMeasurable (ℓ t) μ) (hℓb : ∀ t < n, ∃ c, ∀ᵐ y ∂μ, c ≤ ℓ t y)
-    (hx : ∀ t < n, x t = ∫ y, y ∂(μ.gibbs (∑ s ∈ range t, ℓ s) (lam t)))
+    (hx : ∀ t < n, x t = ∫ y, y ∂(μ.tilted fun y ↦ -(∑ s ∈ range t, ℓ s) y / lam t))
     {Q : Measure E} [IsProbabilityMeasure Q] (hQ : klDiv Q μ ≠ ⊤)
     (hLQ : Integrable (∑ t ∈ range n, ℓ t) Q) :
     ∑ t ∈ range n, ℓ t (x t) ≤
@@ -185,7 +186,7 @@ theorem sum_apply_le_sum_apply_sub_mul_log_of_expConcaveOn [CompleteSpace E]
     (hμ : Integrable (fun y ↦ y) μ) (hα : 0 < α) (hlam : ∀ t, α⁻¹ ≤ lam t) (hmono : Monotone lam)
     {n : ℕ} (hℓ : ∀ t < n, ExpConcaveOn V α (ℓ t)) (hℓc : ∀ t < n, ContinuousOn (ℓ t) V)
     (hℓm : ∀ t < n, AEMeasurable (ℓ t) μ) (hℓb : ∀ t < n, ∃ c, ∀ᵐ y ∂μ, c ≤ ℓ t y)
-    (hx : ∀ t < n, x t = ∫ y, y ∂(μ.gibbs (∑ s ∈ range t, ℓ s) (lam t))) {u : E}
+    (hx : ∀ t < n, x t = ∫ y, y ∂(μ.tilted fun y ↦ -(∑ s ∈ range t, ℓ s) y / lam t)) {u : E}
     (hu : μ {u} ≠ 0) :
     ∑ t ∈ range n, ℓ t (x t) ≤ ∑ t ∈ range n, ℓ t u - lam (n - 1) * log (μ.real {u}) := by
   have hlam0 : 0 < lam (n - 1) := (inv_pos.2 hα).trans_le (hlam _)
@@ -201,21 +202,23 @@ variable {C : Type*}
 
 /-- The **Weighted Average Algorithm** with prior `μ` and temperatures `lam` [KW99]
 [Ora, Algorithm 11.1], as an online learner whose feedback is the loss function of each round: at
-round `t`, it plays the mean `∫ y d(μ.gibbs (∑ s < t, ℓ s) (lam t))` of the Gibbs measure of the
-past losses at the temperature `lam t`. It ignores the contexts. -/
+round `t`, it plays the mean `∫ y d(μ.tilted fun y ↦ -(∑ s < t, ℓ s) y / lam t)` of the Gibbs
+measure of the past losses at the temperature `lam t`. It ignores the contexts. -/
 noncomputable def weightedAverage (μ : Measure E) (lam : ℕ → ℝ) : OnlineLearner C (E → ℝ) E where
-  play t h _ := ∫ y, y ∂(μ.gibbs (∑ s, (h s).2) (lam t))
+  play t h _ := ∫ y, y ∂(μ.tilted fun y ↦ -(∑ s, (h s).2) y / lam t)
 
 /-- The play of the Weighted Average Algorithm from a history: the mean of the Gibbs measure of
 the past losses. -/
 lemma play_weightedAverage (t : ℕ) (h : Fin t → C × (E → ℝ)) (c : C) :
-    (weightedAverage μ lam).play t h c = ∫ y, y ∂(μ.gibbs (∑ s, (h s).2) (lam t)) := (rfl)
+    (weightedAverage μ lam).play t h c =
+      ∫ y, y ∂(μ.tilted fun y ↦ -(∑ s, (h s).2) y / lam t) := (rfl)
 
 /-- The play of round `t` of the Weighted Average Algorithm is the mean of the Gibbs measure of the
 cumulative losses of the rounds `s < t` at the temperature `lam t`. -/
 @[simp]
 lemma run_weightedAverage (c : ℕ → C) (ℓ : ℕ → E → ℝ) (t : ℕ) :
-    (weightedAverage μ lam).run c ℓ t = ∫ y, y ∂(μ.gibbs (∑ s ∈ range t, ℓ s) (lam t)) := by
+    (weightedAverage μ lam).run c ℓ t =
+      ∫ y, y ∂(μ.tilted fun y ↦ -(∑ s ∈ range t, ℓ s) y / lam t) := by
   rw [run_def, play_weightedAverage, Fin.sum_univ_eq_sum_range (fun s ↦ ℓ s) t]
 
 /-- **The plays of the Weighted Average Algorithm are feasible** [Ora, Remark 11.2]: for a prior
@@ -228,10 +231,10 @@ lemma run_weightedAverage_mem [CompleteSpace E] [IsProbabilityMeasure μ] (hVc :
     (hℓb : ∀ s < t, ∃ c, ∀ᵐ y ∂μ, c ≤ ℓ s y) :
     (weightedAverage μ lam).run c ℓ t ∈ V := by
   obtain ⟨b, hb⟩ := exists_le_sum_range hℓb le_rfl
-  have := Measure.isProbabilityMeasure_gibbs (integrable_exp_neg_sum_range_div hℓm hℓb le_rfl hlam)
+  have := isProbabilityMeasure_tilted (integrable_exp_neg_sum_range_div hℓm hℓb le_rfl hlam)
   rw [run_weightedAverage]
-  exact hVc.integral_mem hV ((Measure.gibbs_absolutelyContinuous _ _ _).ae_le hμV)
-    (Measure.integrable_gibbs_of_integrable hμ (aemeasurable_sum_range hℓm le_rfl) hlam hb)
+  exact hVc.integral_mem hV ((tilted_absolutelyContinuous _ _).ae_le hμV)
+    (Measure.integrable_tilted_neg_div_of_integrable hμ (aemeasurable_sum_range hℓm le_rfl) hlam hb)
 
 /-- **The total loss of the Weighted Average Algorithm** [Ora, Theorem 11.3]: for a prior
 concentrated on a closed set `V` with a finite first moment, nondecreasing temperatures with
