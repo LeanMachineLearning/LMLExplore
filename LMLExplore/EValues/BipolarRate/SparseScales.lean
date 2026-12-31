@@ -5,7 +5,8 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.BipolarRate.Stein
+public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.SequenceNull.TestSize
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Dynamics.BirkhoffSum.Basic
 import LMLExplore.Dynamics.BirkhoffSum.Integrable

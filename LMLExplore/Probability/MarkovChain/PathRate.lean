@@ -61,7 +61,9 @@ All these statements are for a finite space.
   proportion `c < 1` of the rate truncated at `K > 0`, if the rate is almost surely positive.
 * `ProbabilityTheory.exists_mem_sigmaConvexHull_ae_expGrowthSup_wordProb_div_le`: for finite `μ i`
   and a nonempty family, some countable mixture `P` of the laws of the family is such that the
-  likelihood ratio of `Q` to `P` almost surely has an upper exponential growth at most the rate.
+  likelihood ratio of `Q` to `P` almost surely has an upper exponential growth at most the rate, and
+  the probabilities of the first `n + 1` letters under `P` are at least `c ^ (n + 1)`, for some
+  `c > 0`, along the paths with a finite rate.
 
 ## Implementation notes
 
@@ -527,24 +529,61 @@ the law of a Markov chain on a finite space, with a finite initial measure `ν` 
 `η`, and take any nonempty family of Markov laws, with finite initial measures `μ i` and transition
 kernels `κ i`. There is a countable mixture `P` of the laws of the family such that, almost surely
 under `Q`, the ratio of the probabilities of the first `n` letters under `Q` and `P` has an upper
-exponential growth at most the rate along the path. -/
+exponential growth at most the rate along the path. Moreover, for some `c > 0`, the probability
+under `P` of the first `n + 1` letters is at least `c ^ (n + 1)`, for all `n` and along every path
+with a finite rate. -/
 theorem exists_mem_sigmaConvexHull_ae_expGrowthSup_wordProb_div_le [IsFiniteMeasure ν] [Nonempty ι]
     (μ : ι → Measure α) [∀ i, IsFiniteMeasure (μ i)] (κ : ι → Kernel α α)
     [∀ i, IsMarkovKernel (κ i)] :
     ∃ P ∈ sigmaConvexHull (Set.range fun i ↦ markovChainLaw (μ i) (κ i)),
-      ∀ᵐ x ∂markovChainLaw ν η,
+      (∀ᵐ x ∂markovChainLaw ν η,
         expGrowthSup (fun n ↦ wordProb (markovChainLaw ν η) n x / wordProb P n x) ≤
-          η.markovPathRate μ κ x := by
+          η.markovPathRate μ κ x) ∧
+      ∃ c : ℝ≥0∞, c ≠ 0 ∧ ∀ x, η.markovPathRate μ κ x ≠ ∞ → ∀ n,
+        c ^ (n + 1) ≤ wordProb P (n + 1) x := by
+  -- the mixture has a countable part of the family with the same rate, and a finite part that
+  -- charges all the sequences that the family charges
   obtain ⟨s, hs, hsr⟩ := η.exists_countable_markovPathRate_eq μ κ
+  obtain ⟨t, ht⟩ := exists_finset_forall_wordProb_markovChainLaw_ne_zero μ κ
   obtain ⟨i₀⟩ := ‹Nonempty ι›
-  obtain ⟨P, hP, hPs⟩ := ((hs.insert i₀).image fun i ↦ markovChainLaw (μ i) (κ i))
-    |>.exists_mem_sigmaConvexHull_smul_le ((Set.insert_nonempty _ _).image _)
+  obtain ⟨P, hP, hPw⟩ := (((hs.union t.countable_toSet).insert i₀).image fun i ↦
+    markovChainLaw (μ i) (κ i)).exists_mem_sigmaConvexHull_smul_le
+      ((Set.insert_nonempty _ _).image _)
+  have hle (i : ι) (hi : i ∈ s ∨ i ∈ t) : ∃ w : ℝ≥0∞, w ≠ 0 ∧ ∀ n x,
+      w * wordProb (markovChainLaw (μ i) (κ i)) n x ≤ wordProb P n x := by
+    obtain ⟨w, hw0, -, hw⟩ := hPw _ ⟨i, .inr hi, rfl⟩
+    exact ⟨w, hw0, fun n x ↦ by simpa [wordProb_def] using hw {y | ∀ k < n, y k = x k}⟩
   refine ⟨P, isSigmaConvex_sigmaConvexHull.sigmaConvexHull_subset
-    ((Set.image_subset_range _ _).trans subset_sigmaConvexHull) hP, ?_⟩
-  filter_upwards [ae_expGrowthSup_wordProb_div_le ν η (fun i : s ↦ μ i) (fun i : s ↦ κ i)] with x hx
-  rw [← hsr x]
-  refine hx _ fun i ↦ ?_
-  obtain ⟨w, hw0, -, hw⟩ := hPs _ ⟨i, .inr i.property, rfl⟩
-  exact ⟨w, hw0, fun n ↦ by simpa [wordProb_def] using hw {y | ∀ k < n, y k = x k}⟩
+    ((Set.image_subset_range _ _).trans subset_sigmaConvexHull) hP, ?_, ?_⟩
+  · filter_upwards [ae_expGrowthSup_wordProb_div_le ν η (fun i : s ↦ μ i) (fun i : s ↦ κ i)]
+      with x hx
+    rw [← hsr x]
+    refine hx _ fun i ↦ ?_
+    obtain ⟨w, hw0, hw⟩ := hle i (.inl i.property)
+    exact ⟨w, hw0, fun n ↦ hw n x⟩
+  -- each of the finitely many laws `i ∈ t` gives a bound `c i ^ (n + 1)`
+  have hc (i : ι) (hi : i ∈ t) : ∃ c : ℝ≥0∞, c ≠ 0 ∧ ∀ x,
+      (∀ n, wordProb (markovChainLaw (μ i) (κ i)) n x ≠ 0) → ∀ n,
+        c ^ (n + 1) ≤ wordProb P (n + 1) x := by
+    obtain ⟨w, hw0, hw⟩ := hle i (.inr hi)
+    obtain ⟨c, hc0, hc⟩ := exists_ne_zero_forall_pow_le_wordProb_markovChainLaw (μ i) (κ i)
+    refine ⟨min w 1 * c, mul_ne_zero (by simp [hw0]) hc0, fun x hx n ↦ ?_⟩
+    calc (min w 1 * c) ^ (n + 1)
+    _ = min w 1 ^ (n + 1) * c ^ (n + 1) := mul_pow _ _ _
+    _ ≤ w * wordProb (markovChainLaw (μ i) (κ i)) (n + 1) x := by
+      gcongr
+      · exact (pow_le_of_le_one zero_le (min_le_right _ _) n.succ_ne_zero).trans (min_le_left _ _)
+      · exact hc n x (hx _)
+    _ ≤ _ := hw _ x
+  choose! c hc0 hc using hc
+  refine ⟨t.inf c, ?_, fun x hx n ↦ ?_⟩
+  · exact ((Finset.lt_inf_iff (by simp)).2 fun i hi ↦ pos_iff_ne_zero.2 (hc0 i hi)).ne'
+  -- a path with a finite rate is charged by a law of the family, so by a law `i ∈ t`
+  obtain ⟨i, hi, hix⟩ := ht x (by
+    contrapose! hx
+    refine top_le_iff.1 ((η.le_markovPathRate_iff μ κ).2 fun i h0 h1 ↦ ?_)
+    obtain ⟨n, hn⟩ := hx i
+    exact absurd hn (forall_wordProb_markovChainLaw_ne_zero_iff.2 ⟨h0, h1⟩ n))
+  exact (pow_le_pow_left' (Finset.inf_le hi) _).trans (hc i hi x hix n)
 
 end ProbabilityTheory

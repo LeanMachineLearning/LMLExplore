@@ -51,6 +51,8 @@ probability, and on a finite space the mean of a function of its first states is
   chain almost surely makes only transitions of nonzero probability.
 * `MeasureTheory.Measure.ae_forall_eq_imp_shift_iterate`: a property that holds almost surely for
   the paths started from a state `z` holds almost surely for the path after each visit to `z`.
+* `TauCeti.Probability.markovChainLaw_univ`: the law of the chain has the mass of the initial
+  measure.
 * `TauCeti.Probability.IsMarkovChain.condExp_pair_succ`: given the past up to time `n`, the mean of
   `F (X n) (X (n + 1))` is `∫ y, F (X n) y ∂κ (X n)`, for a bounded measurable `F`.
 * `TauCeti.Probability.integral_prefix_markovChainLaw`: on a finite space, the expectation of a
@@ -199,6 +201,13 @@ end MeasureTheory.Measure
 namespace TauCeti.Probability
 
 open ProbabilityTheory
+
+/-- The law of a Markov chain, as a measure on the paths, has the mass of the initial measure. -/
+@[simp]
+lemma markovChainLaw_univ {α : Type*} [MeasurableSpace α] (ν : Measure α) (κ : Kernel α α)
+    [IsMarkovKernel κ] : markovChainLaw ν κ Set.univ = ν Set.univ := by
+  conv_rhs => rw [← markovChainLaw_map_eval_zero ν κ]
+  rw [Measure.map_apply (measurable_pi_apply 0) .univ, Set.preimage_univ]
 
 /-- **The conditional mean of a function of two successive states of a Markov chain**: for a bounded
 measurable `F`, `E[F (X n) (X (n + 1)) | ℱ n] = ∫ y, F (X n) y ∂κ (X n)` almost everywhere. -/

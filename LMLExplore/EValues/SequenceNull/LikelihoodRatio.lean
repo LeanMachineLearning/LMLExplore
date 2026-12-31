@@ -33,6 +33,8 @@ likelihood ratio of `Q` to `P`.
   measure `Q` of mass at most `1`, is an e-process for `N`.
 * `ProbabilityTheory.isEProcess_wordProb_div_maxWordProb`: the likelihood ratio
   `wordProb Q n ω / maxWordProb N n ω` is an e-process for every null `N`.
+* `ProbabilityTheory.measure_ofReal_exp_le_wordProb_div_maxWordProb_le`: the event that this ratio
+  is at least `exp c` has probability at most `exp (-c)` under every member of `N`.
 * `ProbabilityTheory.ae_expGrowthSup_le_expGrowthSup_wordProb_div`: for a finite measure `Q` and
   `P ∈ N`, a sequence of e-variables of the first `n` letters has, `Q`-almost surely, an upper
   exponential growth at most that of `wordProb Q n ω / wordProb P n ω`.
@@ -102,6 +104,18 @@ theorem isEProcess_wordProb_div_maxWordProb (hQ : Q univ ≤ 1) (N : Set (Measur
     fun P hP n ↦ ae_of_all _ fun ω ↦ ?_
   grw [wordProb_le_maxWordProb hP n ω]
   exact ENNReal.mul_le_of_le_div le_rfl
+
+/-- **The size of a likelihood ratio test.** For a measure `Q` of mass at most `1` and any member
+`P` of the null `N`, the probability under `P` that the ratio of the probability of the first `n`
+letters under `Q` to the largest one under the members of the null is at least `exp c` is at most
+`exp (-c)`. -/
+theorem measure_ofReal_exp_le_wordProb_div_maxWordProb_le (hQ : Q univ ≤ 1) (hP : P ∈ N) (n : ℕ)
+    (c : ℝ) :
+    P {ω | ENNReal.ofReal (Real.exp c) ≤ wordProb Q n ω / maxWordProb N n ω} ≤
+      ENNReal.ofReal (Real.exp (-c)) := by
+  simpa [Real.exp_neg, ENNReal.ofReal_inv_of_pos (Real.exp_pos c)] using
+    ((isEProcess_wordProb_div_maxWordProb hQ N).isEVar n).measure_inv_le_le hP
+      (ENNReal.ofReal (Real.exp (-c)))
 
 /-- **A member of the null bounds the growth of the evidence.** Let `Q` be a finite measure on the
 sequences of letters of a countable alphabet, `P` a member of the null `N`, and `M n`, for every

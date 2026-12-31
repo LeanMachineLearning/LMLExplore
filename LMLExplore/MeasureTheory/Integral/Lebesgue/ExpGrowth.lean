@@ -66,10 +66,8 @@ theorem ae_expGrowthSup_le_iff {a : EReal} :
     (∀ᵐ ω ∂μ, expGrowthSup (fun n ↦ f n ω) ≤ a) ↔ ∀ r : ℝ, a < r →
       ∀ᵐ ω ∂μ, ∀ᶠ n : ℕ in atTop, f n ω ≤ ENNReal.ofReal (Real.exp (n * r)) := by
   refine ⟨fun h r hr ↦ h.mono fun ω hω ↦ expGrowthSup_le_iff_forall_real.1 hω r hr,
-    fun h ↦ EReal.eventually_le_of_forall_lt_coe fun r hr ↦ (h r hr).mono fun ω hω ↦ ?_⟩
-  refine expGrowthSup_le_iff_forall_real.2 fun s hs ↦ hω.mono fun n hn ↦ hn.trans ?_
-  gcongr
-  exact_mod_cast hs.le
+    fun h ↦ EReal.eventually_le_of_forall_lt_coe fun r hr ↦ (h r hr).mono fun _ ↦
+      expGrowthSup_le_of_eventually_le_ofReal_exp⟩
 
 /-- **Functions grow at most as fast as their integrals.** For almost everywhere measurable
 functions `f n`, almost everywhere the upper exponential growth `limsup (1/n) log (f n ω)` of the
