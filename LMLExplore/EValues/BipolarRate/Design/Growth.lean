@@ -314,10 +314,8 @@ theorem designGrowth_le_designRate_of_sum_eq_one [∀ a, IsProbabilityMeasure (�
 of the designs. -/
 theorem designGrowth_toNNReal_le_designRate [∀ a, IsProbabilityMeasure (μ a)] {w : α → ℝ}
     (hw : w ∈ LMLExplore.simplex α) :
-    designGrowth μ Λ (fun a ↦ (w a).toNNReal) ≤ designRate μ Λ := by
-  obtain ⟨hw0, hw1⟩ := LMLExplore.mem_simplex_iff.1 hw
-  exact designGrowth_le_designRate_of_sum_eq_one <| by
-    rw [← Real.toNNReal_sum_of_nonneg fun a _ ↦ hw0 a, hw1, Real.toNNReal_one]
+    designGrowth μ Λ (fun a ↦ (w a).toNNReal) ≤ designRate μ Λ :=
+  designGrowth_le_designRate_of_sum_eq_one (LMLExplore.sum_toNNReal_eq_one_of_mem_simplex hw)
 
 /-- **The entropy bound.** The growth of the designs proportional to `x` is at most the infimum
 `Ψ_x(μ)` over the instances `ν` of `Λ` of `∑ a, x a * klDiv (μ a) (ν a)`
@@ -385,8 +383,8 @@ lemma designGrowth_empty (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure
     designGrowth μ ∅ x = ⊤ := by
   refine top_le_iff.1 (le_iInf₂ fun ε _ ↦ (liminf_const (⊤ : EReal)).ge.trans
     (liminf_le_liminf ((eventually_gt_atTop 0).mono fun m hm ↦ ?_)))
-  rw [designValue_def, Set.image_empty, maxEPower_empty, EReal.top_div_of_pos_ne_top
-    (by exact_mod_cast hm) (EReal.natCast_ne_top _)]
+  rw [designValue_empty, EReal.top_div_of_pos_ne_top (by exact_mod_cast hm)
+    (EReal.natCast_ne_top _)]
 
 /-- The growth of the designs proportional to `x` is antitone in the set of instances. -/
 @[gcongr]

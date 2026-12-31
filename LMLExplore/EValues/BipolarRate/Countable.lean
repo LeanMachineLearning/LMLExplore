@@ -99,9 +99,8 @@ theorem exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral (Q₁ : Measure �
     simpa [image_image] using apply_mem_pointwiseClosure_of_mem_instancePointwiseClosure hν ()
   refine ⟨ν (), hR, le_antisymm (bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁'
     (pointwiseClosure_subset_iidSaturation hS₁' hR)) ?_⟩
-  have hle := h.trans_le (designGrowth_le_designRate_of_sum_eq_one (by simp))
-  rw [designRate_unique _ fun ν hν a ↦ (hΛ ν hν a).measure_univ.le] at hle
-  simpa [image_image] using hle
+  simpa [image_image] using h.trans_le (designGrowth_le_mul_bipolarRate_of_forall_ne (a := ())
+    (forall_mem_image.2 hS₁') (hne.image _) (by simp) 1)
 
 /-- **The bipolar rate on a countable alphabet** [DS26, Theorem 4.14]. On a countable space
 with measurable singletons, the bipolar rate of a probability measure `Q₁` against the i.i.d. null

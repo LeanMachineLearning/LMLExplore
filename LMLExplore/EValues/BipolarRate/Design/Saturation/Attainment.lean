@@ -103,11 +103,8 @@ private lemma tendsto_measure_of_forall_tendsto_designLaw {l : Filter ι}
       Tendsto (fun i ↦ designLaw (θ i) n B) l (𝓝 (designLaw μ n B))) {a : α} (ha : a ∈ s)
     {B : Set 𝓧} (hB : MeasurableSet B) : Tendsto (fun i ↦ θ i a B) l (𝓝 (μ a B)) := by
   classical
-  have h (ρ : α → Measure 𝓧) :=
-    measurePreserving_designLaw_single ρ (a := a) ⟨a, 0, by simp⟩
-  have h1 := hθ (Pi.single a 1) (fun b hb ↦ by grind) _ ((h μ).measurable hB)
-  rw [(h μ).measure_preimage hB.nullMeasurableSet] at h1
-  exact h1.congr fun i ↦ (h (θ i)).measure_preimage hB.nullMeasurableSet
+  simpa only [designLaw_single_preimage_eval _ _ hB] using
+    hθ (Pi.single a 1) (fun b hb ↦ by grind) _ (measurable_pi_apply ⟨a, 0, by simp⟩ hB)
 
 omit [∀ i a, IsProbabilityMeasure (θ i a)] in
 /-- If the laws of the tables under the `θ i` converge along an ultrafilter, for the designs that
@@ -299,12 +296,8 @@ theorem le_ultrafilterContent_of_designLaw_le {ι : Type*} {𝓤 : Ultrafilter �
       designLaw S n B ≤ ultrafilterContent 𝓤 (fun i ↦ designLaw (ν i) n) B) (a : α) {B : Set 𝓧}
     (hB : MeasurableSet B) : S a B ≤ ultrafilterContent 𝓤 (fun i ↦ ν i a) B := by
   classical
-  have hp (ρ : α → Measure 𝓧) := measurePreserving_designLaw_single ρ (a := a) ⟨a, 0, by simp⟩
-  have h1 := h (Pi.single a 1) _ ((hp S).measurable hB)
-  rw [(hp S).measure_preimage hB.nullMeasurableSet] at h1
-  refine h1.trans_eq (ultrafilterContent_eq_iff.2 ?_)
-  exact (tendsto_ultrafilterContent 𝓤 _ B).congr fun i ↦
-    ((hp (ν i)).measure_preimage hB.nullMeasurableSet).symm
+  simpa only [ultrafilterContent_apply, designLaw_single_preimage_eval _ _ hB] using
+    h (Pi.single a 1) _ (measurable_pi_apply ⟨a, 0, by simp⟩ hB)
 
 /-- **The growth of the designs is attained in the design saturation** [EVR26, Note 58, Theorem 2].
 For an instance `μ` of probability measures, a nonempty set `Λ` of instances of probability measures

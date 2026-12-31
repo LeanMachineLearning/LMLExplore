@@ -6,10 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Design.Growth
-import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.BipolarRate.Design.Saturation.Attainment
 import LMLExplore.EValues.BipolarRate.Finite
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 
 /-!
@@ -52,9 +50,6 @@ tensorization of the relative entropy (`ProbabilityTheory.klDiv_designLaw`) its 
 * `ProbabilityTheory.bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite`: on a finite
   alphabet, the bipolar rate of the tables of a design `r` is
   `⨅ ν ∈ Λ, ∑ a, r a * klDiv (μ a) (ν a)`.
-* `ProbabilityTheory.weightedKLInf_le_sum_mul_klIntegral_of_forall_exists_smul_le`: if for every
-  `c < 1` some `ν ∈ Λ` satisfies `c • S a ≤ ν a` for every source `a`, with `S` of mass at most one,
-  then `Ψ_x(μ) ≤ ∑ a, x a * klIntegral (μ a) (S a)`.
 * `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_finite_measurableSet`,
   `ProbabilityTheory.designGrowth_eq_weightedKLInf_of_finite`: with finitely many measurable sets,
   in particular on a finite alphabet, the growth of the designs proportional to `x` is the entropy
@@ -83,7 +78,7 @@ The statements on a finite alphabet are adapted from
 public section
 
 open MeasureTheory InformationTheory Filter
-open scoped ENNReal NNReal Topology
+open scoped ENNReal NNReal
 
 namespace ProbabilityTheory
 
@@ -108,41 +103,6 @@ theorem bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ 
   refine iInf_congr fun ν ↦ iInf_congr fun hν ↦ ?_
   have := hΛ ν hν
   exact klDiv_designLaw μ ν r
-
-/-- For an instance `μ` of probability measures, a set `Λ` of instances of probability measures and
-an instance `S` of measures of mass at most one, if for every `c < 1` some `ν ∈ Λ` satisfies
-`c • S a ≤ ν a` for every source `a`, then the entropy bound of `Λ` is at most
-`∑ a, x a * klIntegral (μ a) (S a)`, with `0 * ⊤ = 0`. -/
-theorem weightedKLInf_le_sum_mul_klIntegral_of_forall_exists_smul_le {μ S : α → Measure 𝓧}
-    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
-    (hS1 : ∀ a, S a Set.univ ≤ 1) (hS : ∀ c < (1 : ℝ≥0∞), ∃ ν ∈ Λ, ∀ a, c • S a ≤ ν a)
-    (x : α → ℝ≥0) :
-    (weightedKLInf μ Λ x : EReal) ≤ ∑ a, ((x a : ℝ) : EReal) * klIntegral (μ a) (S a) := by
-  have (a : α) : IsFiniteMeasure (S a) := ⟨(hS1 a).trans_lt ENNReal.one_lt_top⟩
-  have hk (a : α) : 0 ≤ klIntegral (μ a) (S a) :=
-    klIntegral_nonneg ((hS1 a).trans_eq measure_univ.symm)
-  -- the factor `c = exp (-δ)` costs at most `δ` for every source
-  have h (δ : ℝ≥0) (hδ : 0 < δ) : weightedKLInf μ Λ x ≤
-      ∑ a, (x a : ℝ≥0∞) * ((klIntegral (μ a) (S a)).toENNReal + δ) := by
-    have hc0 : ENNReal.ofReal (Real.exp (-δ)) ≠ 0 := by simp [Real.exp_pos]
-    obtain ⟨ν, hν, hle⟩ := hS (ENNReal.ofReal (Real.exp (-δ))) (by simpa using hδ)
-    have := hΛ ν hν
-    refine (weightedKLInf_le_sum hν).trans (Finset.sum_le_sum fun a _ ↦ ?_)
-    gcongr
-    rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_add, EReal.coe_toENNReal (hk a),
-      ← klIntegral_eq_klDiv (by simp)]
-    refine (klIntegral_anti_right (hle a)).trans_eq ?_
-    rw [klIntegral_smul_right hc0 ENNReal.ofReal_ne_top, ENNReal.toReal_ofReal (Real.exp_nonneg _),
-      Real.log_exp, probReal_univ, mul_one, EReal.coe_neg, sub_eq_add_neg,
-      neg_neg, EReal.coe_nnreal_eq_coe_real]
-  have hlim : Tendsto (fun δ : ℝ≥0 ↦ ∑ a, (x a : ℝ≥0∞) * ((klIntegral (μ a) (S a)).toENNReal + δ))
-      (𝓝[>] 0) (𝓝 (∑ a, (x a : ℝ≥0∞) * (klIntegral (μ a) (S a)).toENNReal)) := by
-    refine tendsto_nhdsWithin_of_tendsto_nhds (tendsto_finsetSum _ fun a _ ↦ ?_)
-    refine ENNReal.Tendsto.const_mul ?_ (.inr ENNReal.coe_ne_top)
-    simpa using tendsto_const_nhds.add (ENNReal.tendsto_coe.2 (tendsto_id (x := 𝓝 (0 : ℝ≥0))))
-  refine (EReal.coe_ennreal_le_coe_ennreal_iff.2
-    (ge_of_tendsto hlim (eventually_mem_nhdsWithin.mono h))).trans_eq ?_
-  simp_rw [EReal.coe_ennreal_sum_mul_toENNReal _ fun a _ ↦ hk a, EReal.coe_nnreal_eq_coe_real]
 
 /-- **The growth of the designs on a finite σ-algebra is the entropy bound.** On a space with
 finitely many measurable sets, the growth of the designs proportional to `x : α → ℝ≥0` is

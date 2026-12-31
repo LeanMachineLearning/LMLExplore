@@ -10,6 +10,7 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.BipolarRate.Design.Table.Basic
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.Basic.ENNReal.Inv
+import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.KLInf.Map
@@ -66,6 +67,9 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 * `ProbabilityTheory.designRate_le_iSup_iInf_of_forall_designValue_le`: if the value of every
   design `n ≠ 0` is at most `⨅ s ∈ S, ∑ a, n a * k s a`, the rate of the designs is at most
   `⨆ w, ⨅ s ∈ S, ∑ a, w a * k s a` over the probability vectors `w`.
+* `ProbabilityTheory.weightedKLInf_le_sum_mul_klIntegral_of_forall_exists_smul_le`: if for every
+  `c < 1` some `ν ∈ Λ` satisfies `c • S a ≤ ν a` for every source `a`, with `S` of mass at most one,
+  then `Ψ_x(μ) ≤ ∑ a, x a * klIntegral (μ a) (S a)`.
 * `ProbabilityTheory.mul_weightedKLInf_le_of_forall_mul_le`: `t * Ψ_x(κ) ≤ Ψ_y(κ)` when
   `t * x ≤ y`; `ProbabilityTheory.mul_iInf_weightedKLInf_le_of_forall_mul_le`: the same for the
   cost `⨅ κ ∈ V, Ψ_x(κ)` of a set `V` of instances.
@@ -164,6 +168,13 @@ lemma designValue_nonneg (μ : α → Measure 𝓧) (hΛ : ∀ ν ∈ Λ, ∀ a,
 lemma designValue_anti (h : Λ ⊆ Λ') : designValue μ Λ' n ≤ designValue μ Λ n :=
   maxEPower_anti (Set.image_mono h)
 
+/-- Against no instance, the value of every design for an instance `μ` of probability measures is
+`⊤`. -/
+@[simp]
+lemma designValue_empty (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)] (n : α → ℕ) :
+    designValue μ ∅ n = ⊤ := by
+  rw [designValue_def, Set.image_empty, maxEPower_empty]
+
 /-- The value of a design is monotone in the design: an e-variable of the table of a design is an
 e-variable of the table of every larger design, which contains it. -/
 lemma designValue_mono [∀ a, IsProbabilityMeasure (μ a)]
@@ -213,8 +224,8 @@ measures `μ a` is `⊤`. -/
 theorem designRate_empty [Nonempty α] (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)] :
     designRate μ ∅ = ⊤ := by
   refine top_le_iff.1 (le_trans (le_of_eq ?_) (designValue_div_le_designRate μ ∅ fun _ ↦ 1))
-  rw [designValue_def, Set.image_empty, maxEPower_empty, EReal.top_div_of_pos_ne_top
-    (by simpa using Fintype.card_pos) (EReal.natCast_ne_top _)]
+  rw [designValue_empty, EReal.top_div_of_pos_ne_top (by simpa using Fintype.card_pos)
+    (EReal.natCast_ne_top _)]
 
 /-- A set of instances against which the rate of the designs of a nonempty family of sources with
 probability measures `μ a` is finite is nonempty. -/
@@ -340,6 +351,39 @@ lemma weightedKLInf_def (κ : α → Measure 𝓧) (Λ : Set (α → Measure �
 lemma weightedKLInf_le_sum (hν : ν ∈ Λ) :
     weightedKLInf κ Λ x ≤ ∑ a, (x a : ℝ≥0∞) * klDiv (κ a) (ν a) :=
   iInf₂_le ν hν
+
+open Filter Topology in
+/-- For an instance `μ` of probability measures, a set `Λ` of instances of probability measures and
+an instance `S` of measures of mass at most one, if for every `c < 1` some `ν ∈ Λ` satisfies
+`c • S a ≤ ν a` for every source `a`, then the entropy bound of `Λ` is at most
+`∑ a, x a * klIntegral (μ a) (S a)`, with `0 * ⊤ = 0`. -/
+theorem weightedKLInf_le_sum_mul_klIntegral_of_forall_exists_smul_le {μ S : α → Measure 𝓧}
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
+    (hS1 : ∀ a, S a Set.univ ≤ 1) (hS : ∀ c < (1 : ℝ≥0∞), ∃ ν ∈ Λ, ∀ a, c • S a ≤ ν a)
+    (x : α → ℝ≥0) :
+    (weightedKLInf μ Λ x : EReal) ≤ ∑ a, ((x a : ℝ) : EReal) * klIntegral (μ a) (S a) := by
+  have (a : α) : IsFiniteMeasure (S a) := ⟨(hS1 a).trans_lt ENNReal.one_lt_top⟩
+  have hk (a : α) : 0 ≤ klIntegral (μ a) (S a) :=
+    klIntegral_nonneg ((hS1 a).trans_eq measure_univ.symm)
+  -- the factor `c = exp (-δ)` costs at most `δ` for every source
+  have h (δ : ℝ≥0) (hδ : 0 < δ) : weightedKLInf μ Λ x ≤
+      ∑ a, (x a : ℝ≥0∞) * ((klIntegral (μ a) (S a)).toENNReal + δ) := by
+    obtain ⟨ν, hν, hle⟩ := hS (ENNReal.ofReal (Real.exp (-δ))) (by simpa using hδ)
+    have := hΛ ν hν
+    refine (weightedKLInf_le_sum hν).trans (Finset.sum_le_sum fun a _ ↦ ?_)
+    gcongr
+    rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_add, EReal.coe_toENNReal (hk a),
+      ← klIntegral_eq_klDiv (by simp)]
+    refine (klIntegral_le_add_log_inv_of_smul_le ENNReal.ofReal_ne_top (hle a)).trans_eq ?_
+    simp [ENNReal.log_inv, (Real.exp_pos _).not_ge, EReal.coe_nnreal_eq_coe_real]
+  have hlim : Tendsto (fun δ : ℝ≥0 ↦ ∑ a, (x a : ℝ≥0∞) * ((klIntegral (μ a) (S a)).toENNReal + δ))
+      (𝓝[>] 0) (𝓝 (∑ a, (x a : ℝ≥0∞) * (klIntegral (μ a) (S a)).toENNReal)) := by
+    refine tendsto_nhdsWithin_of_tendsto_nhds (tendsto_finsetSum _ fun a _ ↦ ?_)
+    refine ENNReal.Tendsto.const_mul ?_ (.inr ENNReal.coe_ne_top)
+    simpa using tendsto_const_nhds.add (ENNReal.tendsto_coe.2 (tendsto_id (x := 𝓝 (0 : ℝ≥0))))
+  refine (EReal.coe_ennreal_le_coe_ennreal_iff.2
+    (ge_of_tendsto hlim (eventually_mem_nhdsWithin.mono h))).trans_eq ?_
+  simp_rw [EReal.coe_ennreal_sum_mul_toENNReal _ fun a _ ↦ hk a, EReal.coe_nnreal_eq_coe_real]
 
 /-- `Ψ_x(κ)` is monotone in the weights. -/
 lemma weightedKLInf_mono (h : x ≤ y) : weightedKLInf κ Λ x ≤ weightedKLInf κ Λ y :=
