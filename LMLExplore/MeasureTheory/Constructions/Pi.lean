@@ -14,12 +14,13 @@ import LMLExplore.Algebra.BigOperators.Field
 import LMLExplore.Algebra.BigOperators.Group.Finset.Piecewise
 import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.MeasureTheory.MeasurableSpace.CountablyGenerated
-import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
 import LMLExplore.MeasureTheory.Measure.Prod
 import Mathlib.Analysis.Analytic.Constructions
 import Mathlib.Analysis.Analytic.Uniqueness
+import TauCeti.MeasureTheory.MeasurableSpace.Embedding
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 import all Mathlib.MeasureTheory.Constructions.Pi
 
@@ -378,7 +379,7 @@ of the restrictions. The measures need not be σ-finite. -/
 lemma pi_comap_piMap (μ : ∀ i, Measure (𝓨 i)) {f : ∀ i, Ω i → 𝓨 i}
     (hf : ∀ i, MeasurableEmbedding (f i)) :
     (Measure.pi μ).comap (Pi.map f) = Measure.pi fun i ↦ (μ i).comap (f i) := by
-  have hF := measurableEmbedding_piMap hf
+  have hF := MeasurableEmbedding.piMap hf (Set.to_countable _)
   refine le_antisymm (le_pi_iff.2 fun s hs ↦ ?_) ?_
   · rw [hF.comap_apply, Set.piMap_image_univ_pi]
     simp_rw [(hf _).comap_apply]
@@ -409,8 +410,8 @@ lemma pi_map_piMap (μ : ∀ i, Measure (Ω i)) {f : ∀ i, Ω i → 𝓨 i}
     rw [ae_iff, h_box, ← nonpos_iff_eq_zero]
     exact (pi_pi_le _ _).trans_eq
       (Finset.prod_eq_zero (Finset.mem_univ i) (by simp [(hf i).map_apply]))
-  rw [← restrict_eq_self_of_ae_mem h_range, ← (measurableEmbedding_piMap hf).map_comap,
-    pi_comap_piMap _ hf]
+  rw [← restrict_eq_self_of_ae_mem h_range,
+    ← (MeasurableEmbedding.piMap hf (Set.to_countable _)).map_comap, pi_comap_piMap _ hf]
   simp_rw [(hf _).comap_map]
 
 /-- **The image of a product by measurable equivalences** of the coordinates is the product of the

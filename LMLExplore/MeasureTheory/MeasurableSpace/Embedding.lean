@@ -9,10 +9,7 @@ public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import LeanMachineLearning.ForMathlib.MeasureTheory.MeasurableSpace.Embedding
 
 /-!
-# Measurable embeddings and equivalences of the coordinates of a product
-
-A countable product of measurable embeddings of the coordinates is a measurable embedding
-(`MeasureTheory.measurableEmbedding_piMap`).
+# Measurable equivalences of the coordinates of a product
 
 Mathlib's `MeasurableEquiv.piCongrRight e` is the measurable equivalence of the products
 `∀ i, X i` and `∀ i, Y i` given by a family `e` of measurable equivalences of the coordinates. This
@@ -23,34 +20,9 @@ LML's `MeasurableEquiv.finSuccProd` splits off the last entry of a tuple. It map
 terms of a sequence to its first `n` terms and its term `n` (`MeasurableEquiv.finSuccProd_initSeg`).
 Mathlib's `MeasurableEquiv.funUnique` identifies a tuple of length `1` with its entry. It maps the
 initial segment of length `1` of a sequence to its term `0` (`MeasurableEquiv.funUnique_initSeg`).
-
-## Implementation notes
-
-`MeasureTheory.measurableEmbedding_piMap` is Tau Ceti's `MeasurableEmbedding.piMap`, and its proof
-is adapted from there. It is stated again because the module
-`TauCeti.MeasureTheory.MeasurableSpace.Embedding` cannot be imported together with
-`LeanMachineLearning.ForMathlib.MeasureTheory.MeasurableSpace.Embedding`: both declare
-`MeasurableEquiv.coe_prodCongr`.
 -/
 
 public section
-
-namespace MeasureTheory
-
-/-- A countable product of measurable embeddings is a measurable embedding. -/
-lemma measurableEmbedding_piMap {κ : Type*} [Countable κ] {α β : κ → Type*}
-    [mα : ∀ i, MeasurableSpace (α i)] [mβ : ∀ i, MeasurableSpace (β i)] {f : ∀ i, α i → β i}
-    (hf : ∀ i, MeasurableEmbedding (f i)) : MeasurableEmbedding (Pi.map f) := by
-  refine MeasurableEmbedding.iff_comap_eq.2 ⟨.piMap fun i ↦ (hf i).injective, ?_, ?_⟩
-  · -- the coordinate `i` of `Pi.map f x` is `f i (x i)`
-    have h_eval (i : κ) : (fun y : ∀ i, β i ↦ y i) ∘ Pi.map f = f i ∘ fun x ↦ x i :=
-      funext fun x ↦ Pi.map_apply f x i
-    simp_rw [MeasurableSpace.pi, MeasurableSpace.comap_iSup, MeasurableSpace.comap_comp, h_eval,
-      ← MeasurableSpace.comap_comp, (hf _).comap_eq]
-  · rw [Set.range_piMap]
-    exact .univ_pi fun i ↦ (hf i).measurableSet_range
-
-end MeasureTheory
 
 namespace MeasurableEquiv
 
