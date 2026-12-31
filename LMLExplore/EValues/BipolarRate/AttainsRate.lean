@@ -17,22 +17,16 @@ import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Data.EReal.Inv
-import LMLExplore.EValues.BipolarRate.AlmostSure
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.FamilyBet
 import LMLExplore.EValues.BipolarRate.OffsetBlockBet
 import LMLExplore.EValues.BipolarRate.StoppingTime
-import LMLExplore.EValues.BipolarRate.TimeMixture
 import LMLExplore.EValues.EProcess.Closure
-import LMLExplore.EValues.EProcess.LevelStoppingTime
-import LMLExplore.EValues.EVariable
-import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.Probability.ProductMeasure
 import LMLExplore.Probability.Process.LevelCrossing
-import LMLExplore.Probability.ProductMeasure.Blocks
 
 /-!
 # The classes of alternatives on which one e-process attains the bipolar rate
@@ -420,7 +414,7 @@ private lemma limsup_lintegral_hittingAfter_timeMixture_familyBet_div_log_le (Q�
     (hint : Integrable (g i) (Measure.pi fun _ : Fin (len i) ↦ Q₁)) {c : ℝ} (hc : 0 < c)
     (hci : c * len i < ∫ x, g i x ∂Measure.pi (fun _ : Fin (len i) ↦ Q₁)) :
     limsup (fun α ↦ (∫⁻ ω, ENat.toENNReal
-        (hittingAfter (timeMixture (familyBet len g)) (Set.Ici α⁻¹) 0 ω)
+        (Function.hittingAfter (timeMixture (familyBet len g) · ω) (Set.Ici α⁻¹) 0)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)) / (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) ≤
       ENNReal.ofReal c⁻¹ := by
   set m := len i
@@ -471,7 +465,8 @@ probability measure `Q` of a class `𝒬`, each `g i` is integrable under `Q ^ l
 `bipolarRate Q S₁ ≤ ⨆ i, (∫ g i ∂Q ^ len i) / len i`. There is one e-process `E` for the i.i.d.
 null, in the filtration `Filtration.piLT` of the observations and nondecreasing in time, whose tests
 are at the rate of every alternative of `𝒬`: for every probability measure `Q ∈ 𝒬`, under the i.i.d.
-law of `Q`, the first time `τ α = hittingAfter E (Set.Ici α⁻¹) 0` at which `E` reaches `α⁻¹` has
+law of `Q`, the first time `τ α ω = Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0` at which
+`E` reaches `α⁻¹` has
 `τ α / log (1/α)` tending to `1 / bipolarRate Q S₁` as `α → 0`, almost surely and in expectation.
 The limits are in `ℝ≥0∞`, with `1 / 0 = ∞` and `1 / ∞ = 0`, so they hold also where the bipolar rate
 is `0` or `∞`.
@@ -493,11 +488,11 @@ theorem exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup
       IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁) ∧ Monotone E ∧
       ∀ (Q : Measure 𝓧) [IsProbabilityMeasure Q], Q ∈ 𝒬 →
         (∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q),
-          Tendsto (fun α : ℝ≥0∞ ↦ ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω) /
+          Tendsto (fun α : ℝ≥0∞ ↦ ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) /
               (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
             (𝓝 (bipolarRate Q S₁).toENNReal⁻¹)) ∧
         Tendsto (fun α : ℝ≥0∞ ↦
-            (∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω)
+            (∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0)
               ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) / (ENNReal.log α⁻¹).toENNReal)
           (𝓝[>] 0) (𝓝 (bipolarRate Q S₁).toENNReal⁻¹) := by
   -- `g i` is measurable, as the logarithm of the e-variable `exp (g i)`

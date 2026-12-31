@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.Probability.ProductMeasure
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # Letters that an i.i.d. sequence shows once

@@ -30,6 +30,8 @@ Markov kernel `A.output` on histories of variable length.
 
 ## Main statements
 
+* `Learning.IdentAlg.stoppingTime_apply`: the stopping time on a path is the hitting time of the
+  stopping rule by the histories of that path.
 * `Learning.IdentAlg.stoppingTime_eq_top_iff`, `Learning.IdentAlg.stoppingTime_eq_coe_iff`,
   `Learning.IdentAlg.stoppingTime_le_of_mem_stopSet`: the stopping time in terms of the stopping
   rule.
@@ -147,12 +149,18 @@ variable {A : IdentAlg 𝓞 𝓐 𝓨 𝓓} {O : ℕ → Ω → 𝓞} {X : ℕ �
 
 /-! ### The stopping time and the stopped history -/
 
+/-- The stopping time on the path of `ω` is the first round at which the history of this path
+belongs to the stopping rule. -/
+lemma stoppingTime_apply :
+    A.stoppingTime O X Y ω = Function.hittingAfter (sigmaHistory O X Y · ω) A.stopSet 0 :=
+  congrFun stoppingTime_def ω
+
 /-- The stopping time is infinite iff the stopping rule never holds. -/
 lemma stoppingTime_eq_top_iff :
     A.stoppingTime O X Y ω = ⊤ ↔
       ∀ n, (⟨n, history O X Y n ω⟩ : Σ n, Hist 𝓞 𝓐 𝓨 n) ∉ A.stopSet := by
   rw [stoppingTime_def]
-  exact hittingAfter_eq_top_iff.trans (by simp [sigmaHistory_apply])
+  exact Function.hittingAfter_eq_top_iff.trans (by simp [sigmaHistory_apply])
 
 /-- The stopping time is `n` iff the stopping rule holds after `n` rounds and not before. -/
 lemma stoppingTime_eq_coe_iff :
@@ -160,20 +168,20 @@ lemma stoppingTime_eq_coe_iff :
       (⟨n, history O X Y n ω⟩ : Σ n, Hist 𝓞 𝓐 𝓨 n) ∈ A.stopSet ∧
         ∀ j < n, (⟨j, history O X Y j ω⟩ : Σ n, Hist 𝓞 𝓐 𝓨 n) ∉ A.stopSet := by
   rw [stoppingTime_def]
-  exact hittingAfter_eq_coe_iff.trans (by simp [sigmaHistory_apply])
+  exact Function.hittingAfter_eq_coe_iff.trans (by simp [sigmaHistory_apply])
 
 /-- If the stopping rule holds after `n` rounds, the stopping time is at most `n`. -/
 lemma stoppingTime_le_of_mem_stopSet
     (h : (⟨n, history O X Y n ω⟩ : Σ n, Hist 𝓞 𝓐 𝓨 n) ∈ A.stopSet) :
     A.stoppingTime O X Y ω ≤ n :=
-  hittingAfter_le_of_mem (Nat.zero_le n) h
+  Function.hittingAfter_le_of_mem (Nat.zero_le n) h
 
 /-- If `A'` stops after every history after which `A` stops, the stopping time of `A'` is at most
 that of `A`. -/
 lemma stoppingTime_le_of_stopSet_subset {A' : IdentAlg 𝓞 𝓐 𝓨 𝓓} (hs : A.stopSet ⊆ A'.stopSet) :
     A'.stoppingTime O X Y ω ≤ A.stoppingTime O X Y ω := by
   simp only [stoppingTime_def]
-  exact hittingAfter_anti _ 0 hs ω
+  exact Function.hittingAfter_set_antitone _ 0 hs
 
 @[simp]
 lemma fst_stoppedHist : (A.stoppedHist O X Y ω).1 = (A.stoppingTime O X Y ω).untopA := rfl

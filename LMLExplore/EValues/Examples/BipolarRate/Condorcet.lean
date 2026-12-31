@@ -14,7 +14,6 @@ import LMLExplore.Analysis.Convex.ENNReal
 import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.TestSupermartingale.ConvexHull
-import Mathlib.Analysis.SpecialFunctions.Sqrt
 
 /-!
 # The Condorcet null: one observation carries no evidence, at a positive bipolar rate
@@ -274,7 +273,7 @@ theorem measure_hittingAfter_lt_top_le_condorcet {c : ℝ} (hc : c ∈ Icc (1 / 
     (hM : IsTestSupermartingale M Filtration.piLT (iidNull (prodBernoulli '' condorcetParams)))
     (α : ℝ≥0∞) :
     Measure.infinitePi (fun _ : ℕ ↦ prodBernoulli ![7 / 10, 3 / 5, c])
-      {ω | hittingAfter M (Ici α⁻¹) 0 ω < ⊤} ≤ α := by
+      {ω | Function.hittingAfter (M · ω) (Ici α⁻¹) 0 < ⊤} ≤ α := by
   have hS : ∀ P ∈ prodBernoulli '' condorcetParams, IsProbabilityMeasure P :=
     isProbabilityMeasure_of_mem_image_prodBernoulli
   exact (isLevelStoppingTime_hittingAfter_infinitePi_of_mem_effectiveSet hS

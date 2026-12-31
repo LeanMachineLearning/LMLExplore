@@ -245,7 +245,8 @@ theorem isLevelStoppingTime_hittingAfter_minPlugInLikelihoodRatio {C : κ → Se
       IsMinOn (fun θ ↦ klDiv (prodBernoulli φ) (prodBernoulli θ)) (C j) (lam j φ))
     (hψhat : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ ι → Bool)) ψhat)
     (hψhat01 : ∀ k ω, ψhat k ω ∈ univ.pi fun _ ↦ Ioo 0 1) (α : ℝ≥0∞) :
-    IsLevelStoppingTime (hittingAfter (minPlugInLikelihoodRatio ψhat lam) (Ici α⁻¹) 0)
+    IsLevelStoppingTime (fun ω ↦ Function.hittingAfter (minPlugInLikelihoodRatio ψhat lam · ω)
+      (Ici α⁻¹) 0)
       Filtration.piLT
       (⋃ j, sequentialNull (fun _ _ ↦ prodBernoulli '' C j) (fun k ω ↦ ω k) Filtration.piLT)
       α :=
@@ -629,7 +630,8 @@ theorem ae_tendsto_hittingAfter_minPlugInLikelihoodRatio_div_log [Finite κ]
       Tendsto (fun k ↦ ψhat k ω) atTop (𝓝 ψ)) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ prodBernoulli ψ),
       Tendsto (fun α : ℝ≥0∞ ↦
-          ENat.toENNReal (hittingAfter (minPlugInLikelihoodRatio ψhat lam) (Ici α⁻¹) 0 ω) /
+          ENat.toENNReal (Function.hittingAfter (minPlugInLikelihoodRatio ψhat lam · ω) (Ici α⁻¹) 0)
+            /
             (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
         (𝓝 (klInf (prodBernoulli ψ) (prodBernoulli '' ⋃ j, C j)).toENNReal⁻¹) := by
   filter_upwards [ae_tendsto_log_minPlugInLikelihoodRatio_div hC hC01 hlam01 hlam hmin hψhat

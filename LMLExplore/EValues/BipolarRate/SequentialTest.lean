@@ -11,11 +11,8 @@ public import LMLExplore.Probability.ProductMeasure.Blocks
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.TestSupermartingale.IID
-import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.Process.HittingTime
-import LMLExplore.Probability.ProductMeasure
 
 /-!
 # Sequential tests whose expected number of observations attains the bipolar rate
@@ -137,20 +134,20 @@ the first `k` blocks of `m` observations reaches `b`. -/
 private lemma hittingAfter_add_one_le {m : ℕ} (hm : m ≠ 0) {v : (Fin m → 𝓧) → ℝ} {c : ℝ≥0∞}
     {b : ℝ} (hb : 0 < b) (hcb : ENNReal.log c = b) {k : ℕ} {ω : ℕ → 𝓧}
     (hk : b ≤ ∑ j ∈ Finset.range k, v (seqBlock m j ω)) :
-    hittingAfter (fun n ω ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
-      ((n + 1) / m) ω) (Set.Ici c) 0 ω + 1 ≤ (k * m : ℕ) := by
+    Function.hittingAfter (fun n ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
+      ((n + 1) / m) ω) (Set.Ici c) 0 + 1 ≤ (k * m : ℕ) := by
   -- the walk starts at `0 < b`, so it reaches `b` after at least one block
   have hk0 : k ≠ 0 := Finset.ne_zero_of_sum_range_ne_zero (hb.trans_le hk).ne'
   have hmk : 1 ≤ k * m := Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk0 hm)
   -- at the time `k m - 1`, the product over the complete blocks is the product over `k` blocks
-  have hτ : hittingAfter (fun n ω ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
-      ((n + 1) / m) ω) (Set.Ici c) 0 ω ≤ (k * m - 1 : ℕ) := by
-    refine hittingAfter_le_of_mem (Nat.zero_le _) ?_
+  have hτ : Function.hittingAfter (fun n ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
+      ((n + 1) / m) ω) (Set.Ici c) 0 ≤ (k * m - 1 : ℕ) := by
+    refine Function.hittingAfter_le_of_mem (Nat.zero_le _) ?_
     rw [Set.mem_Ici, Nat.cast_id, Nat.sub_add_cancel hmk,
       Nat.mul_div_cancel k (Nat.pos_of_ne_zero hm)]
     exact (le_seqBlockProd_ofReal_exp_iff hcb).2 hk
-  calc hittingAfter (fun n ω ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
-      ((n + 1) / m) ω) (Set.Ici c) 0 ω + 1
+  calc Function.hittingAfter (fun n ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
+      ((n + 1) / m) ω) (Set.Ici c) 0 + 1
   _ ≤ (k * m - 1 : ℕ) + 1 := by gcongr
   _ = (k * m : ℕ) := by rw [← Nat.cast_add_one, Nat.sub_add_cancel hmk]
 
@@ -183,7 +180,7 @@ theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, 
     exact measurable_piLT_seqBlockProd hVm (Nat.div_mul_le_self _ _)
   -- the tests for `Filtration.piLE`, where `τ + 1` observations have been made at a time `τ`,
   -- shifted by one
-  refine ⟨fun α ω ↦ hittingAfter E (Set.Ici α⁻¹) 0 ω + 1, fun α ↦
+  refine ⟨fun α ω ↦ Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0 + 1, fun α ↦
     (isLevelStoppingTime_add_one_iff Filtration.piLT_add_one).2
       ⟨hE.isStoppingTime_hittingAfter measurableSet_Ici, ?_⟩, fun α hα0 hα1 Q₁ _ ha ↦ ?_⟩
   · -- the level, by Ville's inequality
@@ -191,7 +188,7 @@ theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, 
     have := hS₁ P hP
     refine (measure_mono fun ω hω ↦ ?_).trans
       ((measure_exists_le_seqBlockProd_le P hVm (hvP P hP) α⁻¹).trans_eq (inv_inv α))
-    obtain ⟨n, -, hn⟩ := hittingAfter_lt_top_iff.1 hω
+    obtain ⟨n, -, hn⟩ := Function.hittingAfter_lt_top_iff.1 hω
     exact ⟨_, hn⟩
   -- the expected number of observations is at most `m * (b + C) / a`, `b = log (1/α)`
   set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁
@@ -202,7 +199,7 @@ theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, 
   have hb0 : 0 < b := by
     rw [← EReal.coe_lt_coe_iff, hb, EReal.coe_zero, ENNReal.zero_lt_log_iff]
     exact ENNReal.one_lt_inv.2 hα1
-  calc ∫⁻ ω, ENat.toENNReal (hittingAfter E (Set.Ici α⁻¹) 0 ω + 1 : WithTop ℕ)
+  calc ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0 + 1 : WithTop ℕ)
       ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)
   _ ≤ ENNReal.ofReal (m * (b + C) / a) :=
     lintegral_toENNReal_le_of_le_sum_seqBlock (fun _ ↦ Q₁) hm hv hvC ha (fun _ ↦ le_rfl)

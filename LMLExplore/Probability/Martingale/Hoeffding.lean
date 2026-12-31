@@ -35,7 +35,7 @@ Tau Ceti's `TauCeti.Probability.hasCondSubgaussianMGF_of_mem_Icc_of_condExp_eq_z
 `TauCeti.Probability.measureReal_sum_range_ge_le_of_mem_Icc_martingale_differences` are the cases
 of conditionally centred variables with deterministic ranges. The proofs adapt theirs: the chord
 bound for the exponential (`Real.exp_mul_le_add_mul`) and the Bernoulli case of Hoeffding's lemma
-(`TauCeti.Probability.chord_le_exp`) bound the conditional exponential moment without regular
+(`Real.chord_exp_mul_le_exp`) bound the conditional exponential moment without regular
 conditional distributions, so that only the conditional sub-Gaussian predicate of Mathlib needs a
 standard Borel space.
 
@@ -101,9 +101,9 @@ private lemma integrable_exp_mul_sub_condExp (hm : m ≤ mΩ) (hX : AEMeasurable
     (hX.sub (stronglyMeasurable_condExp.mono hm).measurable.aemeasurable)
     (ae_sub_condExp_mem_Icc hm hX hbound)
 
-/-- Hoeffding's chord bound at a mean `M ∈ [a, b]`: for the chord `c₀ + c₁ y` of `y ↦ exp (t y)`
+/-- Hoeffding's chord bound at a real `M`: for the chord `c₀ + c₁ y` of `y ↦ exp (t y)`
 over `[a, b]`, `exp (-t M) (c₀ + c₁ M) ≤ exp ((b - a) ^ 2 t ^ 2 / 8)`. -/
-private lemma exp_neg_mul_mul_chord_le (hab : a < b) {M : ℝ} (hM : M ∈ Set.Icc a b) (t : ℝ) :
+private lemma exp_neg_mul_mul_chord_le (hab : a < b) (M t : ℝ) :
     exp (-t * M) * ((b * exp (t * a) - a * exp (t * b)) / (b - a) +
       (exp (t * b) - exp (t * a)) / (b - a) * M) ≤ exp ((b - a) ^ 2 * t ^ 2 / 8) := by
   have hbM : b - M - (a - M) = b - a := by ring
@@ -113,7 +113,7 @@ private lemma exp_neg_mul_mul_chord_le (hab : a < b) {M : ℝ} (hM : M ∈ Set.I
         field_simp
         ring
     _ ≤ exp ((‖b - M - (a - M)‖₊ / 2) ^ 2 * t ^ 2 / 2) :=
-        TauCeti.Probability.chord_le_exp (by linarith [hM.1]) (by linarith [hM.2]) (by linarith) t
+        chord_exp_mul_le_exp _ _ t
     _ = exp ((b - a) ^ 2 * t ^ 2 / 8) := by
         have h := coe_nnnorm_sub_div_two_sq (a := a) (b := b)
         push_cast at h
@@ -160,11 +160,11 @@ theorem condExp_exp_mul_sub_condExp_le (hm : m ≤ mΩ) (hX : AEMeasurable X μ)
   have hsmul := condExp_smul (m := m) (μ := μ) c₁ X
   rw [condExp_const hm] at hlin
   rw [hprod]
-  filter_upwards [hpull, hchord, hlin, hsmul, hM] with ω hp hc hl hs hMω
+  filter_upwards [hpull, hchord, hlin, hsmul] with ω hp hc hl hs
   have hs' : μ[fun ω ↦ c₁ * X ω | m] ω = c₁ * μ[X | m] ω := by
     simpa only [Pi.smul_def, Pi.smul_apply, smul_eq_mul] using hs
   rw [hp, Pi.mul_apply]
-  refine (mul_le_mul_of_nonneg_left ?_ (exp_pos _).le).trans (exp_neg_mul_mul_chord_le hab hMω t)
+  refine (mul_le_mul_of_nonneg_left ?_ (exp_pos _).le).trans (exp_neg_mul_mul_chord_le hab _ t)
   rw [← hs']
   exact hc.trans_eq hl
 
@@ -206,9 +206,10 @@ theorem hasSubgaussianMGF_add_sub_condExp {S : Ω → ℝ} {c : ℝ≥0} (hm : m
   rw [hmul]
   calc _ ≤ exp ((b - a) ^ 2 * t ^ 2 / 8) * ∫ ω, exp (t * S ω) ∂μ :=
         TauCeti.MeasureTheory.integral_mul_le_of_condExp_le hm (hZ t)
-          (Filter.Eventually.of_forall fun ω ↦ (exp_pos _).le) (hS.integrable_exp_mul t)
+          (hS.integrable_exp_mul t)
           (integrable_exp_mul_sub_condExp hm hX hbound t) (hZW t)
-          (condExp_exp_mul_sub_condExp_le hm hX hbound t)
+          ((condExp_exp_mul_sub_condExp_le hm hX hbound t).mono fun ω hω ↦
+            (mul_le_mul_of_nonneg_left hω (exp_pos _).le).trans_eq (mul_comm _ _))
     _ ≤ exp ((b - a) ^ 2 * t ^ 2 / 8) * exp (c * t ^ 2 / 2) :=
         mul_le_mul_of_nonneg_left (hS.mgf_le t) (exp_pos _).le
     _ = _ := by rw [← exp_add, NNReal.coe_add, coe_nnnorm_sub_div_two_sq]; ring_nf

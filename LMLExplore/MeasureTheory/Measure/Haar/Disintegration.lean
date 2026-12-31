@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.Haar.OfBasis
+import Mathlib.Algebra.Module.LinearMap.DivisionRing
 import Mathlib.MeasureTheory.Measure.Haar.Disintegration
 import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 

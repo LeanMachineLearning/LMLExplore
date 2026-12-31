@@ -12,6 +12,8 @@ public import LMLExplore.OnlineLearning.FTRL.Optimistic
 public import LMLExplore.OnlineLearning.FTRL.Quadratic
 public import LMLExplore.OnlineLearning.SubgradientDescent
 
+import TauCeti.Analysis.Convex.Strong
+
 /-!
 # Optimistic FTRL with the variance and the gradual variation of the losses
 
@@ -278,7 +280,7 @@ theorem regret_le_optimistic_ftrl_gradual (ψ : E → ℝ) (ℓ : ℕ → E → 
       have h_sum := StrongConvexOn.fun_sum (m := fun _ ↦ 0) (t := range (t + 1)) hψ.1
         fun s hs ↦ strongConvexOn_zero.mpr (hℓ s ((mem_range.mp hs).trans_le ht))
       rw [sum_const_zero, strongConvexOn_zero] at h_sum
-      simpa only [Pi.add_def, smul_eq_mul, mul_one] using
+      simpa only [Pi.add_def, Pi.smul_apply, smul_eq_mul, mul_one] using
         (hψ.smul (hlam t ht).le).add_convexOn h_sum)
     (fun t ht ↦ by
       rcases ht.lt_or_eq with ht | rfl

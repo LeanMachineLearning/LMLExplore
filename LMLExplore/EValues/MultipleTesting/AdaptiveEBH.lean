@@ -352,7 +352,7 @@ theorem isCompoundEVar_leaveOneOutEValue_div [DecidableEq ι] (hE : ∀ i, IsEVa
           gcongr
           refine (sum_lintegral_leaveOneOutEValue_trueNulls_le hE hind hh hh1 hq P).trans ?_
           gcongr _ * (1 - ?_)
-          exact pow_le_pow_right_of_le_one' tsub_le_self (card_le_univ _)
+          exact pow_le_pow_right_of_le_one tsub_le_self (card_le_univ _)
       _ = Fintype.card ι := by
           rw [mul_assoc, ENNReal.mul_inv_cancel hc0 (ENNReal.sub_ne_top ENNReal.one_ne_top),
             mul_one]

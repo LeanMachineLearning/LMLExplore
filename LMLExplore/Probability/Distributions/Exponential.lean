@@ -184,7 +184,7 @@ theorem map_add_prod_expMeasure_eq_bind (h₁ : 0 < l₁) (h₂ : 0 < l₂) (h :
   simp_rw [gammaMeasure_eq_withDensity_restrict_Ioi]
   have hf : Measurable (Function.uncurry fun m x ↦ gammaPDF 2 m⁻¹ x) :=
     measurable_uncurry_gammaPDF.comp (f := fun p : ℝ × ℝ ↦ (((2 : ℝ), p.1⁻¹), p.2)) (by fun_prop)
-  rw [map_add_prod_expMeasure_eq_withDensity h₁ h₂ h, Measure.bind_withDensity _ _ hf]
+  rw [map_add_prod_expMeasure_eq_withDensity h₁ h₂ h, Measure.bind_withDensity _ _ hf.aemeasurable]
   refine withDensity_congr_ae ((ae_restrict_iff' measurableSet_Ioi).mpr
     (ae_of_all _ fun x (hx : 0 < x) ↦ ?_))
   exact (lintegral_gammaPDF_uniformMeasure h₁ h₂ h hx).symm

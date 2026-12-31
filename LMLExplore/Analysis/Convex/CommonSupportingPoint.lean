@@ -7,7 +7,6 @@ module
 
 public import Mathlib.Analysis.InnerProductSpace.Dual
 public import Mathlib.Topology.Algebra.Module.Spaces.WeakDual
-import Mathlib.Analysis.InnerProductSpace.Convex
 import Mathlib.Topology.Sion
 import TauCeti.Analysis.Convex.Uniform.Basic
 import TauCeti.Analysis.Normed.Module.Dual.Reflexive.WeakCompact
@@ -61,7 +60,7 @@ theorem WeakDual.exists_mem_apply_nonpos {E : Type*}
     simp [eval]
   have hMon : Monotone ((↑) : ℝ → EReal) := EReal.orderEmbedding.monotone
   have hLsc (d : E) (_ : d ∈ D) : LowerSemicontinuousOn (fun d' => F d' d) C :=
-    (continuous_coe_real_ereal.comp (WeakDual.eval_continuous d)).lowerSemicontinuous
+    (continuous_coe_real_ereal.comp (WeakDual.continuous_eval continuous_id d)).lowerSemicontinuous
       |>.lowerSemicontinuousOn _
   have hQconv (d : E) (_ : d ∈ D) : QuasiconvexOn ℝ C (fun d' => F d' d) := by
     simpa only [heval, Function.comp_def, F] using
@@ -100,18 +99,18 @@ theorem InnerProductSpace.exists_mem_inner_nonpos {E : Type*}
     StrongDual.toWeakDual.toLinearMap ∘ₗ (toDual ℝ E).toLinearEquiv.toLinearMap ∘ₗ
       (toWeakSpace ℝ E).symm.toLinearMap
   have hriesz (y x : E) : riesz (toWeakSpace ℝ E y) x = inner ℝ y x := by
-    simp only [riesz, LinearMap.coe_comp, Function.comp_apply, LinearEquiv.coe_coe]
+    simp only [riesz, LinearMap.coe_comp, Function.comp_apply, LinearEquiv.coe_toLinearMap]
     rw [LinearEquiv.symm_apply_apply, StrongDual.toWeakDual_apply,
       LinearIsometryEquiv.coe_toLinearEquiv, toDual_apply_apply]
   -- Each coordinate `w ↦ riesz w x` is the functional `toDual ℝ E x` read through
   -- `toWeakSpace`, which is the identity of `E`, and is continuous for the weak topology by
-  -- `WeakBilin.eval_continuous`.
+  -- `LinearMap.IsWeak.continuous_eval`.
   have hcont : Continuous riesz := WeakDual.continuous_of_continuous_eval fun x ↦ by
     have hx (w : WeakSpace ℝ E) : riesz w x = toDual ℝ E x ((toWeakSpace ℝ E).symm w) := by
       rw [← (toWeakSpace ℝ E).apply_symm_apply w, hriesz, LinearEquiv.symm_apply_apply,
         real_inner_comm, toDual_apply_apply]
     simp_rw [hx]
-    exact WeakBilin.eval_continuous (topDualPairing ℝ E).flip (toDual ℝ E x)
+    exact LinearMap.IsWeak.continuous_eval (WeakSpace.pairing ℝ E) (toDual ℝ E x)
   -- A Hilbert space is reflexive (Milman–Pettis), so `C` is weakly compact.
   have hCcmp : IsCompact (riesz '' (toWeakSpace ℝ E '' C)) :=
     (TauCeti.isCompact_toWeakSpace_of_isClosed_of_convex_of_isBounded

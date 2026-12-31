@@ -7,13 +7,11 @@ module
 
 public import LMLExplore.EValues.BipolarRate.Design.Basic
 public import LMLExplore.Identification.SampleComplexity
-import LeanMachineLearning.SequentialLearning.Deterministic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.Design.Algorithm
 import LMLExplore.EValues.BipolarRate.SequentialTest
-import LMLExplore.Identification.Basic
 import LMLExplore.SequentialLearning.Algorithms.OfSeq
 import LMLExplore.SequentialLearning.FiniteActions
 import LMLExplore.SequentialLearning.StoppedHistory
@@ -149,7 +147,8 @@ theorem IsLevelTest.toENNReal_log_inv_div_designRate_le_expectedStoppingTime [Fi
   have hτ := (stopsAS_iff_ae_stoppingTime_ne_top hseq).1 (.of_expectedStoppingTime_ne_top hE)
   have hW := hseq.eintegral_log_le_designRate_mul_lintegral hΛ hΛne A.measurableSet_stopSet
     measurable_const hGΛ hτ
-  rw [eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one, ← IdentAlg.stoppingTime_def,
+  simp_rw [← IdentAlg.stoppingTime_apply] at hW
+  rw [eintegral_const, measure_univ, EReal.coe_ennreal_one, mul_one,
     ← expectedStoppingTime_def] at hW
   -- `log (1/δ) ≤ D* 𝔼_κ[τ]`
   refine ENNReal.div_le_of_le_mul ?_

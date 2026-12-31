@@ -14,9 +14,7 @@ import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.PowerOne.FiniteBlock
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
-import LMLExplore.Probability.Process.Filtration
-import LMLExplore.Probability.Process.Stopping
-import LMLExplore.Probability.ProductMeasure
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Uniform sequential testability

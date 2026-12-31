@@ -35,8 +35,6 @@ public import TauCeti.MeasureTheory.MeasurableSpace.Eval
 * `MeasureTheory.measurable_finInit`: the map `Fin.init` dropping the last entry of a tuple of
   length `n + 1` is measurable.
 * `Measurable.finAppend`: the concatenation `Fin.append` of two measurable tuples is measurable.
-* `measurable_piSplitAt_symm`: reassembling a dependent tuple from its entry at `i` and its other
-  entries, the inverse of `Equiv.piSplitAt i β`, is measurable.
 * `Measurable.update_prodMk`: for a measurable map `g`, replacing the entry `x i` of a dependent
   tuple `x` by `g (x i, z)` is measurable in `(x, z)`.
 * `MeasureTheory.dependsOn_initSeg`: the initial segment `initSeg n` only depends on the first `n`
@@ -125,18 +123,6 @@ lemma _root_.Measurable.finAppend {Ω 𝓧 : Type*} {mΩ : MeasurableSpace Ω} [
     Measurable fun ω ↦ Fin.append (f ω) (g ω) := by
   refine Measurable.of_eval fun i ↦ Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) i <;>
     simp only [Fin.append_left, Fin.append_right] <;> fun_prop
-
-/-- Reassembling a dependent tuple from its entry at `i` and its other entries, the inverse of
-`Equiv.piSplitAt i β`, is measurable. -/
-@[fun_prop]
-lemma _root_.measurable_piSplitAt_symm {ι : Type*} [DecidableEq ι] {β : ι → Type*}
-    [∀ j, MeasurableSpace (β j)] (i : ι) : Measurable (Equiv.piSplitAt i β).symm :=
-  measurable_pi_iff.2 fun j ↦ by
-    by_cases hj : j = i
-    · subst hj
-      simpa using measurable_fst
-    · simp only [Equiv.piSplitAt_symm_apply, hj, dite_false]
-      fun_prop
 
 /-- For a measurable map `g`, replacing the entry `x i` of a dependent tuple `x` by `g (x i, z)` is
 measurable in `(x, z)`. -/

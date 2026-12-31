@@ -445,7 +445,7 @@ theorem klIntegral_map_of_eq_withDensity_comp {h : Ω' → ℝ≥0∞} (hh : Mea
     rw [hμ]
     exact Measure.rnDeriv_withDensity ν (hh.comp hg)
   have hd_map : (μ.map g).rnDeriv (ν.map g) =ᵐ[ν.map g] h := by
-    rw [hμ, Measure.map_withDensity_comp hg hh]
+    rw [hμ, Measure.map_withDensity_comp hg.aemeasurable hh.aemeasurable]
     exact Measure.rnDeriv_withDensity (ν.map g) hh
   have h_llr : (fun x ↦ llr (μ.map g) (ν.map g) (g x)) =ᵐ[μ] llr μ ν := by
     filter_upwards [h_ac.ae_le hd, h_ac.ae_le (ae_of_ae_map hg.aemeasurable hd_map)] with x h1 h2
@@ -556,7 +556,7 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
   have hνP (i : ι) : ν i = c i • P i := by
     simp only [P, smul_smul, ENNReal.mul_inv_cancel (hc0 i) (hc i), one_smul]
   have hpi : Measure.pi ν = (∏ i, c i) • Measure.pi P := by
-    rw [← Measure.pi_smul hc]
+    rw [← Measure.pi_smul_of_ne_top hc]
     exact congrArg Measure.pi (funext hνP)
   -- `klIntegral (μ i) (c i • P i) = klDiv (μ i) (P i) - log (c i)`, also for the products
   have hlog : -Real.log (∏ i, c i).toReal = ∑ i, -Real.log (c i).toReal := by

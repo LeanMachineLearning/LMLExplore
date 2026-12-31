@@ -9,7 +9,7 @@ public import LMLExplore.Analysis.InnerProductSpace.Positive
 public import LMLExplore.Analysis.InnerProductSpace.RankOne
 public import LMLExplore.MeasureTheory.Constructions.BorelSpace.RingInverse
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.ContinuousLinearMap
-public import TauCeti.Analysis.InnerProductSpace.Frame
+public import TauCeti.Analysis.InnerProductSpace.Frame.Basic
 public import TauCeti.Analysis.InnerProductSpace.Spectrum
 import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
 import LMLExplore.Analysis.Normed.Group.Basic

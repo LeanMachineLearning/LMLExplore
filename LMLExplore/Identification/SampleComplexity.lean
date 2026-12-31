@@ -11,6 +11,7 @@ public import LMLExplore.SequentialLearning.Wald
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.SequentialLearning.StoppedHistory
+import TauCeti.Data.ENat.ENNReal
 
 /-!
 # Sample complexity of identification algorithms and Wald's identities
@@ -177,7 +178,9 @@ integrable along any algorithm-environment sequence of its sampling rule. -/
 lemma integrable_toNat_stoppingTime [IsProbabilityMeasure P] (h : IsAlgEnvSeq O X Y A.alg env P)
     (hA : expectedStoppingTime A env ≠ ∞) :
     Integrable (fun ω ↦ (ENat.toNat (A.stoppingTime O X Y ω) : ℝ)) P := by
-  simp_rw [← ENat.toReal_toENNReal]
+  have h_toReal (ω) : (ENat.toNat (A.stoppingTime O X Y ω) : ℝ) =
+      (ENat.toENNReal (A.stoppingTime O X Y ω)).toReal := (ENat.toReal_toENNReal _).symm
+  simp_rw [h_toReal]
   refine integrable_toReal_of_lintegral_ne_top (A.measurable_toENNReal_stoppingTime
     h.measurable_obs h.measurable_action h.measurable_feedback).aemeasurable ?_
   rwa [lintegral_stoppingTime_eq_expectedStoppingTime h]
@@ -190,7 +193,9 @@ lemma integral_toNat_stoppingTime_eq_toReal_expectedStoppingTime [IsProbabilityM
   have hτ := (A.measurable_toENNReal_stoppingTime h.measurable_obs h.measurable_action
     h.measurable_feedback).aemeasurable (μ := P)
   rw [← lintegral_stoppingTime_eq_expectedStoppingTime h] at hA ⊢
-  simp_rw [← ENat.toReal_toENNReal]
+  have h_toReal (ω) : (ENat.toNat (A.stoppingTime O X Y ω) : ℝ) =
+      (ENat.toENNReal (A.stoppingTime O X Y ω)).toReal := (ENat.toReal_toENNReal _).symm
+  simp_rw [h_toReal]
   exact integral_toReal hτ (ae_lt_top' hτ hA)
 
 end Learning.IdentAlg
@@ -425,8 +430,8 @@ lemma StopsAS.lintegral_pullCount_eq_lintegral_pullCount' (hA : StopsAS A env) (
         ∂(trajMeasure A.alg env) =
       ∫⁻ x, (pullCount' x.1 x.2 a : ℝ≥0∞) ∂stoppedHistMeasure A.alg env A.stopSet := by
   have hseq := IT.isAlgEnvSeq_trajMeasure A.alg env
-  rw [← hseq.lintegral_pullCount_hittingAfter A.measurableSet_stopSet a,
-    ← IdentAlg.stoppingTime_def]
+  rw [← hseq.lintegral_pullCount_hittingAfter A.measurableSet_stopSet a]
+  simp_rw [← IdentAlg.stoppingTime_apply]
   -- the two readings of the stopping time as a natural number agree where it is finite
   refine lintegral_congr_ae ((hA.ae_stoppingTime_ne_top hseq).mono fun ω hω ↦ ?_)
   obtain ⟨t, ht⟩ := WithTop.exists_eq_natCast_of_ne_top hω

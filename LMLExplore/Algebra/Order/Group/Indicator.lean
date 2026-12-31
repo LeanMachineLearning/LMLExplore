@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Algebra.Order.Group.Indicator
+public import Mathlib.Algebra.Order.Monoid.Defs
 public import Mathlib.Algebra.Order.ZeroLEOne
 public import Mathlib.Order.Interval.Set.Defs
 import Mathlib.Algebra.Order.Group.Abs

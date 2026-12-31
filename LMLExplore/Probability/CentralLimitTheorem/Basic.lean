@@ -63,7 +63,7 @@ theorem iIndepFun.tendsto_measure_mul_sqrt_lt_sum_sub {Ω : Type*} {mΩ : Measur
     (memLp_two_of_variance_ne_zero (hid 0).aemeasurable_fst.aestronglyMeasurable hv) hX hid
   have hlim := ProbabilityMeasure.tendsto_measure_of_null_frontier_of_tendsto' hclt.tendsto
     (E := Ioi u) (by simp)
-  simp only [ProbabilityMeasure.coe_mk, Measure.map_id] at hlim
+  simp only [Measure.coe_toProbabilityMeasure, Measure.map_id] at hlim
   refine hlim.congr' ?_
   filter_upwards [eventually_gt_atTop 0] with n hn
   have hn' : 0 < √(n : ℝ) := by positivity

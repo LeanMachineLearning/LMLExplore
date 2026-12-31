@@ -7,13 +7,10 @@ module
 
 public import TauCeti.Probability.MarkovChain.Classification
 
-import LMLExplore.Data.ENat.Basic
 import LMLExplore.Probability.Kernel.Matrix
-import LMLExplore.Probability.Kernel.Operator
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import Mathlib.MeasureTheory.MeasurableSpace.NCard
-import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
-import TauCeti.Probability.Kernel.ClosedClass.Invariance
+import TauCeti.Data.ENat.ENNReal
 
 /-!
 # The class in which the path of a Markov chain ends
@@ -22,7 +19,9 @@ Let `κ` be a Markov kernel on a countable space with measurable singletons. The
 several closed communicating classes, transient states, and any period.
 
 **Invariant laws.** A positive recurrent state `z` has a closed communicating class, which carries
-exactly one invariant probability measure. This measure is
+exactly one invariant probability measure (Tau Ceti's
+`IsClosedSet.existsUnique_invariant_probability_communicatingClass_of_isPositiveRecurrent`). This
+measure is
 `(κ.meanReturnTime z)⁻¹ • κ.cycleOccupation z`, and it gives the mass `(κ.meanReturnTime y)⁻¹` to
 every state `y` of the class.
 
@@ -42,8 +41,8 @@ solution `u` if and only if `f` and `h` have the same integrals for these measur
 In the namespace `ProbabilityTheory.Kernel`:
 
 * `Invariant.apply_singleton_eq_inv_meanReturnTime_of_mem`: Kac's formula on a communicating class.
-* `IsPositiveRecurrent.existsUnique_invariant_communicatingClass`: the class of a positive recurrent
-  state carries exactly one invariant probability measure.
+* `IsRecurrent.cycleOccupation_compl_communicatingClass_eq_zero`: the cycle occupation measure at a
+  recurrent state is carried by the communicating class of this state.
 * `ae_forall_isRecurrent_setOf_infinite_eq`: almost surely, the states visited infinitely often are
   those of the class of any recurrent state of the path.
 * `ae_exists_isClosedSet_setOf_infinite_eq`: on a finite space, almost surely, the states visited
@@ -126,23 +125,6 @@ theorem Invariant.apply_singleton_eq_inv_meanReturnTime_of_mem [Countable α]
   rwa [(MeasurableEmbedding.subtypeVal hm).comap_apply, Set.image_singleton,
     meanReturnTime_subtype] at h
 
-/-- **The invariant law of a positive recurrent class.** The communicating class of a positive
-recurrent state `z` carries exactly one invariant probability measure. It is
-`(κ.meanReturnTime z)⁻¹ • κ.cycleOccupation z`. -/
-theorem IsPositiveRecurrent.existsUnique_invariant_communicatingClass [Countable α]
-    (hz : κ.IsPositiveRecurrent z) :
-    ∃! π : Measure α, IsProbabilityMeasure π ∧ κ.Invariant π ∧ π (κ.communicatingClass z)ᶜ = 0 := by
-  have hprob := hz.isProbabilityMeasure_inv_meanReturnTime_smul_cycleOccupation
-  have hinv := hz.invariant_inv_meanReturnTime_smul_cycleOccupation
-  have hcarr : ((κ.meanReturnTime z)⁻¹ • κ.cycleOccupation z) (κ.communicatingClass z)ᶜ = 0 := by
-    simp [hz.isRecurrent.cycleOccupation_compl_communicatingClass_eq_zero]
-  refine ⟨_, ⟨hprob, hinv, hcarr⟩, fun π ⟨_, hπ, hπz⟩ ↦ Measure.ext_of_singleton fun y ↦ ?_⟩
-  by_cases hy : y ∈ κ.communicatingClass z
-  · rw [hπ.apply_singleton_eq_inv_meanReturnTime_of_mem hπz hy,
-      hinv.apply_singleton_eq_inv_meanReturnTime_of_mem hcarr hy]
-  · have hyc : {y} ⊆ (κ.communicatingClass z)ᶜ := Set.singleton_subset_iff.2 hy
-    rw [measure_mono_null hyc hπz, measure_mono_null hyc hcarr]
-
 /-! ### The states visited infinitely often -/
 
 /-- Started at a recurrent state `z`, a Markov chain on a countable space almost surely visits
@@ -199,7 +181,8 @@ theorem ae_exists_isClosedSet_setOf_infinite_eq [Finite α] :
   filter_upwards [κ.ae_exists_forall_mem_isClosedSet_communicatingClass ν,
     κ.ae_forall_isRecurrent_setOf_infinite_eq ν] with x ⟨n, hcl, _⟩ hx
   exact ⟨x n, hcl, hx n
-    (isPositiveRecurrent_of_finite_communicatingClass (Set.toFinite _) hcl).isRecurrent⟩
+    (hcl.isPositiveRecurrent_of_finite_communicatingClass (Set.toFinite _)
+      (mem_communicatingClass_self _)).isRecurrent⟩
 
 /-- On a finite space, a Markov chain with a finite initial measure visits the states that are not
 recurrent a finite expected number of times: the probabilities that `x n` is not recurrent have a
@@ -258,8 +241,8 @@ theorem le_of_forall_invariant_integral_le (hg : ∀ x, ∫ y, g y ∂κ x = g x
     eq_of_reaches_of_isMaxOn hd (s := Set.univ) (by simp [isClosedSet_def]) (Set.mem_univ z)
       (fun w _ ↦ hz w) hzy
   -- the integral of `g - h` for the invariant law of this class is this maximum
-  obtain ⟨π, ⟨_, hπ, hπy⟩, -⟩ := (isPositiveRecurrent_of_finite_communicatingClass
-    (Set.toFinite _) hy).existsUnique_invariant_communicatingClass
+  obtain ⟨π, ⟨_, hπ, hπy⟩, -⟩ := hy.existsUnique_invariant_probability_of_finite_communicatingClass
+    (Set.toFinite _)
   have hae : (fun x ↦ g x - h x) =ᵐ[π] fun _ ↦ g y - h y := by
     filter_upwards [measure_eq_zero_iff_ae_notMem.1 hπy] with w hw
     exact eq_of_integral_eq_of_mem_communicatingClass hd hy (Set.notMem_compl_iff.1 hw)

@@ -152,7 +152,7 @@ theorem rnDeriv_trim_bind_ae_eq (hm : m ≤ m0) [SFinite π] [SigmaFinite (ν.tr
   rw [trim_bind hm hQ]
   -- `rnDeriv_bind_withDensity` takes the σ-algebra of `α` as an instance: supply `m` locally
   let _ : MeasurableSpace α := m
-  exact ae_eq_of_ae_eq_trim (rnDeriv_bind_withDensity hf hdens)
+  exact ae_eq_of_ae_eq_trim (rnDeriv_bind_withDensity hf.aemeasurable hdens)
 
 end Mixture
 

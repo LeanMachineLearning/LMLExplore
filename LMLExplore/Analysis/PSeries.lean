@@ -17,6 +17,7 @@ import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SumIntegralComparisons
 import LMLExplore.Data.Fintype.BigOperators
+import TauCeti.Analysis.SpecialFunctions.Log.Basic
 
 /-!
 # Explicit bounds on the sums of `1 / n ^ p` and `log n / n ^ p`

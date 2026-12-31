@@ -9,6 +9,7 @@ public import LeanMachineLearning.ForMathlib.Analysis.Convex.Bregman.Basic
 public import LeanMachineLearning.ForMathlib.Analysis.Convex.Subgradient.Basic
 public import Mathlib.Analysis.InnerProductSpace.Calculus
 public import TauCeti.Analysis.Convex.Strong
+import Mathlib.Analysis.Convex.Strong.InnerProductSpace
 
 /-!
 # The Euclidean potential

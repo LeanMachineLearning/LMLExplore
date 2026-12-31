@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.MultipleTesting.Simes
 public import Mathlib.Probability.Independence.Basic
 import LeanMachineLearning.ForMathlib.Probability.Independence.InfinitePi
-import TauCeti.Probability.Distributions.Uniform.Finite
+import TauCeti.Probability.Distributions.Uniform.Finite.Basic
 
 /-!
 # The Benjamini–Hochberg procedure at a random time independent of the true nulls

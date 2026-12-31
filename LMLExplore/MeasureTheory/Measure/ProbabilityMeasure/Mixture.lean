@@ -110,8 +110,8 @@ theorem continuous_mixture [TopologicalSpace X] [HasOuterApproxClosed X] [BorelS
     [TopologicalSpace Y] [OpensMeasurableSpace Y] (hp : Continuous p) :
     Continuous (mixture p hp.measurable_probabilityMeasure_toMeasure) := by
   refine continuous_iff_forall_continuous_lintegral.2 fun f ↦ ?_
-  have hle (y : Y) : ∫⁻ x, f x ∂(p y : Measure X) ≤ nndist f 0 := by
-    refine (lintegral_mono (g := fun _ ↦ (nndist f 0 : ℝ≥0∞)) fun x ↦ ?_).trans (by simp)
+  have hle (y : Y) : ∫⁻ x, f x ∂(p y : Measure X) ≤ nnDist f 0 := by
+    refine (lintegral_mono (g := fun _ ↦ (nnDist f 0 : ℝ≥0∞)) fun x ↦ ?_).trans (by simp)
     exact ENNReal.coe_le_coe.2 (BoundedContinuousFunction.NNReal.upper_bound f x)
   simp_rw [lintegral_mixture _ _ (f := fun x ↦ (f x : ℝ≥0∞)) (by fun_prop)]
   simpa only [Function.comp_def, toMeasure_comp_toFiniteMeasure_eq_toMeasure] using

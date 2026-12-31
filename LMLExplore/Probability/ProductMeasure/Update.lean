@@ -89,8 +89,9 @@ theorem Measure.infinitePi_update_withDensity (j : ι) {f : X j → ℝ≥0∞} 
         fun p ↦ Function.update p.1 j p.2 := by
     rw [hmk, infinitePi_update, prod_withDensity_right hf.measurable_mk]
   _ = (infinitePi μ).withDensity (hf.mk f ∘ Function.eval j) := by
-    rw [h, map_withDensity_comp measurable_update'
-      (hf.measurable_mk.comp (measurable_pi_apply j)), ← infinitePi_update, Function.update_eq_self]
+    rw [h, map_withDensity_comp measurable_update'.aemeasurable
+      (hf.measurable_mk.comp (measurable_pi_apply j)).aemeasurable, ← infinitePi_update,
+      Function.update_eq_self]
   _ = (infinitePi μ).withDensity fun x ↦ f (x j) :=
     withDensity_congr_ae ((measurePreserving_eval_infinitePi μ
       j).quasiMeasurePreserving.ae_eq_comp hf.ae_eq_mk).symm

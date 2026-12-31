@@ -5,7 +5,8 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.BipolarRate.Stein
+public import LMLExplore.EValues.BipolarRate.Basic
+public import LMLExplore.EValues.SequenceNull.TestSize
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Dynamics.BirkhoffSum.Basic
 import LMLExplore.Dynamics.BirkhoffSum.Integrable
@@ -14,8 +15,8 @@ import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Map
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
-import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
 import Mathlib.Dynamics.BirkhoffSum.Integrable
+import TauCeti.MeasureTheory.MeasurableSpace.Embedding
 
 /-!
 # The strong converse of the Stein lemma, uniform along sparse scales
@@ -359,7 +360,7 @@ private lemma sub_mul_pow_le_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasur
   obtain ⟨T, hT, rfl⟩ := exists_isProbabilityMeasure_image_comap_some_eq hS
   have hsome := Option.measurableEmbedding_some (X := 𝓧)
   have hpi (k : ℕ) : MeasurableEmbedding (Pi.map fun _ : Fin (m k) ↦ (some : 𝓧 → Option 𝓧)) :=
-    measurableEmbedding_piMap fun _ ↦ hsome
+    .piMap (fun _ ↦ hsome) (Set.to_countable _)
   rw [← hsome.bipolarRate_map_left]
   refine sub_mul_pow_le_bipolarRate_of_isProbabilityMeasure (Q.map some) hT hm
     (φ := fun k ↦ Function.extend (Pi.map fun _ ↦ some) (φ k) 0) (fun k hk ↦ ?_) hu hp0 hp1 ht

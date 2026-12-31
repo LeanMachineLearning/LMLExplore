@@ -16,7 +16,6 @@ import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Process.EmpiricalMeasure
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension
-import Mathlib.MeasureTheory.Covering.BesicovitchVectorSpace
 import Mathlib.MeasureTheory.Measure.Portmanteau
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 

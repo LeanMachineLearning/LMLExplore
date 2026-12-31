@@ -13,9 +13,9 @@ public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ExpGrowth
 import LMLExplore.Probability.HasCondDistrib
-import LMLExplore.Probability.Kernel.Basic
 import LMLExplore.Probability.Kernel.CondDistrib
 import LMLExplore.Probability.ProductMeasure
+import TauCeti.Probability.Kernel.Sub
 
 /-!
 # The conditional probability of a letter given the future
@@ -108,7 +108,8 @@ lemma futureCondProb_le_one (ω : ℕ → A) : futureCondProb Q ω ≤ 1 := prob
 sequence. -/
 @[fun_prop]
 lemma measurable_futureCondProb : Measurable (futureCondProb Q) :=
-  (Kernel.measurable_apply_singleton _).comp (measurable_shift.prodMk (measurable_pi_apply 0))
+  ((condDistrib (fun η : ℕ → A ↦ η 0) (shift A) Q).comap (shift A)
+    measurable_shift).measurable_apply_singleton (measurable_pi_apply 0)
 
 /-- The product of the conditional probabilities given the future along the first `n` points of the
 orbit of the shift is a measurable function of the sequence. -/

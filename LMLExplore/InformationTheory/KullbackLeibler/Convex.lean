@@ -93,7 +93,7 @@ theorem klDiv_bind_le_lintegral {μ : Measure β} [IsFiniteMeasure μ] {π : Mea
     (hefi ρ).sub (integrable_const 1)
   -- the component integrals of `exp ∘ f - 1` are integrable under `π`
   have hcomp : Integrable (fun a ↦ ∫ x, Real.exp (f x) - 1 ∂κ a) π := by
-    have h := Measure.integrable_integral_bind hκ.measurable_mk
+    have h := Measure.integrable_integral_bind hκ.measurable_mk.aemeasurable
       (f := fun x ↦ Real.exp (f x) - 1)
       (by rw [← Measure.bind_congr_right hκ.ae_eq_mk]; exact hgi _)
     exact h.congr (hκ.ae_eq_mk.mono fun a ha ↦ by simp only [ha])

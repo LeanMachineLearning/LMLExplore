@@ -10,6 +10,7 @@ public import Mathlib.Probability.Independence.Basic
 public import Statlib.EValues.EVariable
 public import LMLExplore.EValues.Merging
 public import Mathlib.RingTheory.MvPolynomial.Symmetric.Defs
+import Mathlib.Algebra.BigOperators.Group.Finset.Powerset
 import LMLExplore.Algebra.BigOperators.Group.Finset.Powerset
 import LMLExplore.Basic.ENNReal.Inv
 import LMLExplore.MeasureTheory.Constructions.Pi
@@ -400,8 +401,8 @@ theorem isIEMerging_of_lintegral_pi_le_one (hF : Measurable F)
   have hle (i : ι) : a • μ i ≤ ν i := Measure.le_add_right le_rfl
   have (i : ι) : IsProbabilityMeasure (ν i) := ⟨by simp [ν, add_tsub_cancel_of_le ha.le]⟩
   calc a ^ Fintype.card ι * ∫⁻ e, F e ∂Measure.pi μ = ∫⁻ e, F e ∂Measure.pi fun i ↦ a • μ i := by
-        rw [Measure.pi_smul (fun _ ↦ ha.ne_top) μ, lintegral_smul_measure, Finset.prod_const,
-          Finset.card_univ, smul_eq_mul]
+        rw [Measure.pi_smul_of_ne_top (fun _ ↦ ha.ne_top) μ, lintegral_smul_measure,
+          Finset.prod_const, Finset.card_univ, smul_eq_mul]
     _ ≤ ∫⁻ e, F e ∂Measure.pi ν := lintegral_mono' (Measure.pi_mono hle) le_rfl
     _ ≤ 1 := h ν fun i ↦ by
         simp only [ν, lintegral_add_measure, lintegral_smul_measure, lintegral_dirac]

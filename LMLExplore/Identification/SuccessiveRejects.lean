@@ -15,6 +15,8 @@ public import LMLExplore.Identification.PhasedElimination
 public import LMLExplore.Identification.Task.RealLaws
 public import LMLExplore.Probability.Moments.SubGaussian.Bounded
 
+import TauCeti.Data.Finset.Max
+
 /-!
 # Successive rejects
 
@@ -689,7 +691,7 @@ theorem SuccessiveRejects.measureReal_output_ne_le (hKT : Fintype.card α ≤ T)
   have hK : 0 < K := Fintype.card_pos
   -- For each phase `k + 1`, a set `B k` of `k + 1` arms other than `a'` with the largest gaps.
   choose B hB_sub hB_card hB_top using fun k ↦ Finset.exists_subset_card_eq_forall_le
-    (Bandits.gap ν) (s := univ.erase a') (j := min (k + 1) (K - 1))
+    (univ.erase a') (fun a ↦ OrderDual.toDual (Bandits.gap ν a)) (n := min (k + 1) (K - 1))
     (by rw [card_erase_of_mem (mem_univ _), card_univ]; exact min_le_right _ _)
   have hB_card' (k : ℕ) (hk : k ∈ range (K - 1)) : #(B k) = k + 1 := by
     rw [hB_card, min_eq_left (by have := mem_range.1 hk; omega)]
@@ -701,7 +703,10 @@ theorem SuccessiveRejects.measureReal_output_ne_le (hKT : Fintype.card α ≤ T)
         Real.exp (-(pullSchedule K T (k + 1) : ℝ) * Bandits.gap ν b ^ 2 / (4 * σ2))
   _ ≤ ∑ k ∈ range (K - 1), ∑ _b ∈ B k, y :=
     sum_le_sum fun k hk ↦ sum_le_sum fun b hb ↦ exp_neg_pullSchedule_mul_gap_sq_div_le T σ2 ha'
-      (hB_sub k) (hB_top k) (by have := mem_range.1 hk; omega) (hB_card' k hk) hb
+      (hB_sub k)
+      (fun b hb c hc ↦ OrderDual.toDual_le_toDual.1
+        (hB_top k b hb c (mem_sdiff.1 hc).1 (mem_sdiff.1 hc).2))
+      (by have := mem_range.1 hk; omega) (hB_card' k hk) hb
   _ = (∑ k ∈ range (K - 1), ((k : ℝ) + 1)) * y := by
     simp_rw [sum_const, sum_mul]
     exact sum_congr rfl fun k hk ↦ by rw [hB_card' k hk, nsmul_eq_mul]; push_cast; ring

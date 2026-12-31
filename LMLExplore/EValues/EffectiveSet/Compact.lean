@@ -13,7 +13,6 @@ public import LMLExplore.MeasureTheory.Measure.TotalVariation.Compact
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import LMLExplore.Analysis.Convex.ENNReal
 import LMLExplore.EValues.EffectiveSet.ConvexHull
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import LMLExplore.MeasureTheory.Measure.HasOuterApproxClosed
@@ -443,7 +442,7 @@ theorem mem_effectiveSet_image_iff_exists_le_bind (hS : IsTVCompact S) (hS_ne : 
   have hj : Measurable (rangeFactorization κ) := hκm.subtype_mk
   refine ⟨π.map (rangeFactorization κ), hπ.trans_eq ?_⟩
   rw [ProbabilityMeasure.toMeasure_map, Measure.bind_map hj.aemeasurable hGm.aemeasurable]
-  simp only [rangeFactorization_coe]
+  simp only [subtypeVal_rangeFactorization]
 
 /-- **The effective null of a null compact in total variation.** For a nonempty set `S` of measures
 that is compact in total variation, a measure is in the effective null of `S` exactly when it is

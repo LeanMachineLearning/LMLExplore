@@ -10,6 +10,7 @@ public import LMLExplore.Probability.Kernel.Condexp
 public import LMLExplore.Probability.Moments.MGF.Dominated
 public import Mathlib.Probability.Distributions.Gaussian.Real
 import LMLExplore.Analysis.SpecialFunctions.Exp
+import TauCeti.Analysis.SpecialFunctions.Hyperbolic
 
 /-!
 # Moment generating functions bounded by `exp ψ`, conditionally

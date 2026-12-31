@@ -15,7 +15,6 @@ import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.TestSupermartingale.Betting
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
-import Mathlib.Probability.Independence.InfinitePi
 
 /-!
 # Test supermartingales see the effective null, and their tests are slow
@@ -149,7 +148,7 @@ theorem isLevelStoppingTime_hittingAfter_infinitePi_of_mem_effectiveSet
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hpos : ∀ P ∈ S₁, ∀ x, P {x} ≠ 0)
     (hM : IsTestSupermartingale M Filtration.piLT (iidNull S₁)) {Q₁ : Measure 𝓧}
     [IsProbabilityMeasure Q₁] (hQ₁ : Q₁ ∈ effectiveSet S₁) (α : ℝ≥0∞) :
-    IsLevelStoppingTime (hittingAfter M (Ici α⁻¹) 0) Filtration.piLT
+    IsLevelStoppingTime (fun ω ↦ Function.hittingAfter (M · ω) (Ici α⁻¹) 0) Filtration.piLT
       {Measure.infinitePi fun _ : ℕ ↦ Q₁} α :=
   have hQ₁' : Q₁ ∈ effectiveSet S₁ ∩ {P | IsProbabilityMeasure P} := ⟨hQ₁, inferInstance⟩
   ((isTestSupermartingale_sequentialNull_effectiveSet_of_iidNull hS₁ hpos hM).anti_set
@@ -205,7 +204,7 @@ theorem measure_hittingAfter_lt_top_le_of_tendsto [Countable 𝓧]
     {ι : Type*} {l : Filter ι} [l.NeBot] {R : ι → Measure 𝓧}
     (hR : ∀ᶠ i in l, R i ∈ convexHull ℝ≥0∞ S₁) (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hQ₁ : ∀ x, Tendsto (fun i ↦ R i {x}) l (𝓝 (Q₁ {x}))) (α : ℝ≥0∞) :
-    Measure.infinitePi (fun _ : ℕ ↦ Q₁) {ω | hittingAfter M (Ici α⁻¹) 0 ω < ⊤} ≤ α :=
+    Measure.infinitePi (fun _ : ℕ ↦ Q₁) {ω | Function.hittingAfter (M · ω) (Ici α⁻¹) 0 < ⊤} ≤ α :=
   (isTestSupermartingale_infinitePi_of_tendsto hS₁ hpos hM hR Q₁ hQ₁).isEProcess
     |>.isLevelStoppingTime_hittingAfter α |>.measure_lt_top_le _ rfl
 
@@ -223,7 +222,7 @@ theorem toENNReal_log_inv_div_maxEPower_le_lintegral_hittingAfter
     (hM : IsTestSupermartingale M Filtration.piLT (iidNull S₁))
     (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (α : ℝ≥0∞) :
     (ENNReal.log α⁻¹).toENNReal / (maxEPower Q₁ S₁).toENNReal ≤
-      ∫⁻ ω, ENat.toENNReal (hittingAfter M (Ici α⁻¹) 0 ω)
+      ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (M · ω) (Ici α⁻¹) 0)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) := by
   -- `M` is a test supermartingale for the independent null, hence an e-process
   have hM' : IsTestSupermartingale M Filtration.piLT (indepNull S₁) :=

@@ -11,12 +11,11 @@ public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Process.Filtration
 public import Mathlib.Probability.UniformOn
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
-public import TauCeti.Probability.Ergodic.BernoulliShift
+public import TauCeti.Probability.Ergodic.Bernoulli.Shift
 import LMLExplore.Algebra.BigOperators.Group.Finset.Piecewise
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
-import Mathlib.MeasureTheory.Integral.Indicator
 import LMLExplore.Probability.Independence.Integration
 import LMLExplore.Probability.Process.Stopping
 import LeanMachineLearning.ForMathlib.Probability.Independence.Basic
@@ -28,7 +27,6 @@ import TauCeti.MeasureTheory.Measure.ProductKernel
 import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.Independence.Map
 import TauCeti.Probability.Independence.Pi
-import TauCeti.Probability.Process.PathLaw.Shift
 
 /-!
 # Infinite products of probability measures: coordinatewise properties, first and next terms
@@ -61,6 +59,10 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.exists_measurableSet_pi_eq_infinitePi_of_piLT`: an event of time `n` of
   `Filtration.piLT` has the probability of one measurable event of `n` terms, for all sequences of
   independent observations.
+* `MeasureTheory.infinitePi_le_sum_add_prod_inv_mul_infinitePi_of_piLT`: if the sets of small
+  `ν i`-measure have a small `μ i`-measure, at one scale for each `i < n`, the events of time `n` of
+  a small probability for independent terms of laws `ν i` have a small probability for independent
+  terms of laws `μ i`, with explicit constants.
 * `MeasureTheory.exists_measurable_lintegral_pi_eq_prod_infinitePi`: given the sequence, an event
   of an independent point, of a given law, and of time `n` of `Filtration.piLT` has for probability
   one function of the first `n` terms, whose integral is the probability of the event, for all
@@ -184,6 +186,10 @@ derivative is the empty product `1`, and the laws of the terms may differ.
 `EValuesResearch/ForLMLExplore/EValues/EDetector/SeededTest.lean` in `RemyDegenne/evalues_research`
 at commit `6db2ef6`, where it is a step of a proof and a statement for stopping times.
 
+`MeasureTheory.infinitePi_le_sum_add_prod_inv_mul_infinitePi_of_piLT` replaces a lemma of
+`EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/ExponentialTail.lean` in the same
+repository, at the same commit, which is for i.i.d. terms and has constants that are not explicit.
+
 `MeasureTheory.shift_iterate_appendSeq` is adapted from the lemma of the same name in
 `Ramdas2026Complete/Ram2026/Theorem4_6.lean` in `RemyDegenne/Ramdas2026Complete` at commit
 `8021b21f454e6fbeca5799b3fe91e6641be177b9`. `MeasureTheory.measurePreserving_appendSeq` is adapted
@@ -231,6 +237,24 @@ lemma exists_measurableSet_pi_eq_infinitePi_of_piLT {n : ℕ} {A : Set (ℕ → 
   obtain ⟨B, hB, rfl⟩ := MeasurableSpace.measurableSet_comap.1 hA
   exact ⟨B, hB, fun μ _ ↦
     ((measurePreserving_initSeg μ n).measure_preimage hB.nullMeasurableSet).symm⟩
+
+/-- **Uniform absolute continuity of the laws of the first `n` terms, at one scale.** Let the terms
+be independent, of laws `μ i` or of laws `ν i`. If, for every `i < n`, the measurable sets of
+`ν i`-measure at most `θ i` have `μ i`-measure at most `η i`, then an event `A` of time `n` of
+`Filtration.piLT` has a probability under the first law of at most
+`∑ i < n, η i + (∏ i < n, (θ i)⁻¹) p`, where `p` is its probability under the second law. This is
+`MeasureTheory.Measure.pi_le_sum_add_prod_inv_mul_pi` for sequences. -/
+lemma infinitePi_le_sum_add_prod_inv_mul_infinitePi_of_piLT {μ ν : ℕ → Measure 𝓧}
+    [∀ i, IsProbabilityMeasure (μ i)] [∀ i, IsProbabilityMeasure (ν i)] {n : ℕ} {θ η : ℕ → ℝ≥0∞}
+    (h : ∀ i < n, ∀ s, MeasurableSet s → ν i s ≤ θ i → μ i s ≤ η i) {A : Set (ℕ → 𝓧)}
+    (hA : MeasurableSet[Filtration.piLT n] A) :
+    Measure.infinitePi μ A ≤
+      ∑ i ∈ Finset.range n, η i + (∏ i ∈ Finset.range n, (θ i)⁻¹) * Measure.infinitePi ν A := by
+  obtain ⟨B, -, hB⟩ := exists_measurableSet_pi_eq_infinitePi_of_piLT hA
+  rw [← hB μ, ← hB ν, ← Fin.sum_univ_eq_sum_range, ← Fin.prod_univ_eq_prod_range]
+  exact Measure.pi_le_sum_add_prod_inv_mul_pi (P := fun i : Fin n ↦ μ i) (ρ := fun i ↦ ν i)
+    (θ := fun i ↦ θ i) (η := fun i ↦ η i) (A := fun _ ↦ Set.univ) (fun _ ↦ .univ)
+    (fun _ ↦ prob_le_one) (fun i s _ hs ↦ h i i.isLt s hs) (by simp)
 
 /-- **An event of an independent point and of the first `n` terms.** Let `A` be an event of a point
 of a measurable space `Θ`, of law `ρ`, and of time `n` of `Filtration.piLT`, for a sequence of
@@ -792,7 +816,7 @@ theorem infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure (X i))
     infinitePi (Function.update μ j ν) =
       ((infinitePi μ).prod ν).map fun p ↦ Function.update p.1 j p.2 := by
   refine (eq_infinitePi _ fun s t ht ↦ ?_).symm
-  rw [map_apply measurable_update' (.pi s.countable_toSet fun i _ ↦ ht i)]
+  rw [map_apply measurable_update' (.pi s.countable_toSet ht)]
   have h_pre : (fun p : (Π i, X i) × X j ↦ Function.update p.1 j p.2) ⁻¹' (s : Set ι).pi t =
       ((s.erase j : Finset ι) : Set ι).pi t ×ˢ (if j ∈ s then t j else Set.univ) := by
     ext ⟨ω, x⟩
@@ -805,7 +829,7 @@ theorem infinitePi_update [DecidableEq ι] (μ : (i : ι) → Measure (X i))
     · rcases eq_or_ne i j with rfl | hij
       · simpa [hi] using h.2
       · simpa [Function.update_of_ne hij] using h.1 i ⟨hij, hi⟩
-  rw [h_pre, prod_prod, infinitePi_pi _ fun i _ ↦ ht i]
+  rw [h_pre, prod_prod, infinitePi_pi _ fun i hi ↦ ht i (Finset.mem_of_mem_erase hi)]
   by_cases hj : j ∈ s
   · rw [ite_eq_left hj, mul_comm]
     exact (Finset.prod_apply_update_of_mem hj (fun i (m : Measure (X i)) ↦ m (t i)) μ ν).symm

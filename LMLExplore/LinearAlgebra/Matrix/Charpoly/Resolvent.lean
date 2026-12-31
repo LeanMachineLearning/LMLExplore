@@ -13,7 +13,7 @@ public import Mathlib.Topology.Algebra.Polynomial
 public import Mathlib.Topology.Order.IntermediateValue
 public import LMLExplore.LinearAlgebra.Matrix.Stochastic
 import TauCeti.LinearAlgebra.Matrix.Charpoly.Reverse
-import TauCeti.LinearAlgebra.Matrix.Polynomial
+import TauCeti.LinearAlgebra.Matrix.Polynomial.Basic
 
 /-!
 # The resolvent `(1 - a • M)⁻¹` as a rational function of `a`

@@ -11,8 +11,6 @@ public import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
-import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
-import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.ProductMeasure
 
 /-!
@@ -512,7 +510,8 @@ theorem exists_attainsBipolarRate_iff_exists_limsup_lintegral_div_log_le
     obtain ⟨E, hE, -, hτ⟩ := exists_isEProcess_tendsto_hittingAfter_div_log_of_le_iSup hS₁ hge
       (fun Q _ _ i ↦ LMLExplore.integrable_of_abs_le (hgm i) (hgb i).choose_spec _)
       fun Q _ hQ ↦ (hsup Q hQ).ge
-    exact ⟨fun α ↦ hittingAfter E (Ici α⁻¹) 0, hE.isLevelStoppingTime_hittingAfter,
+    exact ⟨fun α ↦ (fun ω ↦ Function.hittingAfter (E · ω) (Ici α⁻¹) 0),
+      hE.isLevelStoppingTime_hittingAfter,
       fun Q _ hQ ↦ (hτ Q hQ).2.limsup_eq.le⟩
   · -- the bets of the restarted tests
     rintro ⟨τ, hτ, hlim⟩

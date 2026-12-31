@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Probability.UniformOn
-import TauCeti.Probability.Distributions.Uniform.Finite
+import TauCeti.Probability.Distributions.Uniform.Finite.Basic
 
 /-!
 # Uniform laws on products of sets and on finite subgroups
@@ -122,8 +122,8 @@ theorem MonoidHom.map_uniformOn_coe_subgroup (φ : G →* H) (A : Subgroup G) [F
   have hA : Set.BijOn (Subtype.val : A → G) Set.univ A :=
     ⟨fun a _ ↦ a.property, Subtype.val_injective.injOn, fun a ha ↦ ⟨⟨a, ha⟩, Set.mem_univ _, rfl⟩⟩
   have hφ : AEMeasurable φ ((uniformOn (Set.univ : Set A)).map Subtype.val) := by
-    rw [hA.map_uniformOn, ← (Set.toFinite (A : Set G)).coe_toFinset]
-    exact Finset.aemeasurable_uniformOn_finset _ φ
+    rw [hA.map_uniformOn]
+    exact Set.aemeasurable_uniformOn _ φ
   rw [← hA.map_uniformOn, AEMeasurable.map_map_of_aemeasurable hφ (by fun_prop)]
   have h := (φ.comp A.subtype).map_uniformOn_univ
   rw [MonoidHom.coe_comp, Subgroup.coe_subtype, Set.range_comp, Subtype.range_coe] at h

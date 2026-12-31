@@ -64,11 +64,12 @@ on `m i ≠ 0` observations, over the first `q ≠ 0` blocks of the post-change 
 `k + q * m i`. -/
 lemma hittingAfter_calibrateDetector_appendSeq_le (hm : m i ≠ 0) {k q : ℕ} (hq : q ≠ 0)
     (x : Fin k → 𝓧) {y : ℕ → 𝓧} (h : c ≤ (1 - ρ) * (w i * seqBlockProd (m i) (G i) q y)) :
-    hittingAfter (calibrateDetector ρ (blockRestartDetector m G w)) (Ici c) 1 (appendSeq x y) ≤
+    Function.hittingAfter (calibrateDetector ρ (blockRestartDetector m G w) · (appendSeq x y))
+      (Ici c) 1 ≤
       (k + q * m i : ℕ) := by
   have h1 : 1 ≤ k + q * m i :=
     (Nat.one_le_iff_ne_zero.2 (mul_ne_zero hq hm)).trans (Nat.le_add_left _ k)
-  refine hittingAfter_le_of_mem h1 ?_
+  refine Function.hittingAfter_le_of_mem h1 ?_
   have hD := le_blockRestartDetector (w := w) (G := G) hm k hq (appendSeq x y)
   rw [shift_iterate_appendSeq] at hD
   rw [mem_Ici, calibrateDetector_apply]
@@ -83,16 +84,18 @@ theorem lordenDelay_hittingAfter_calibrateDetector_le_mul_lintegral {β : Type*}
     {U : ℕ → (ℕ → 𝓧) → β} {s : Set β}
     (hU : ∀ q y, U q y ∈ s → q ≠ 0 ∧ c ≤ (1 - ρ) * (w i * seqBlockProd (m i) (G i) q y))
     (S₁ : Set (Measure 𝓧)) (Q : Measure 𝓧) :
-    lordenDelay (hittingAfter (calibrateDetector ρ (blockRestartDetector m G w)) (Ici c) 1) S₁ Q ≤
-      m i * ∫⁻ y, ENat.toENNReal (hittingAfter U s 0 y) ∂Measure.infinitePi fun _ : ℕ ↦ Q := by
+    lordenDelay (fun ω ↦ Function.hittingAfter
+      (calibrateDetector ρ (blockRestartDetector m G w) · ω) (Ici c) 1) S₁ Q ≤
+      m i * ∫⁻ y, ENat.toENNReal (Function.hittingAfter (U · y) s 0)
+        ∂Measure.infinitePi fun _ : ℕ ↦ Q := by
   rw [← lintegral_const_mul' _ _ (ENNReal.natCast_ne_top _)]
   refine lordenDelay_le_lintegral fun k x y ↦ ?_
-  set T : ℕ∞ := hittingAfter (calibrateDetector ρ (blockRestartDetector m G w)) (Ici c) 1
-    (appendSeq x y)
+  set T : ℕ∞ := Function.hittingAfter
+      (calibrateDetector ρ (blockRestartDetector m G w) · (appendSeq x y)) (Ici c) 1
   calc ENat.toENNReal T - k
   _ = ENat.toENNReal (T - k) := by rw [ENat.toENNReal_sub, ENat.toENNReal_coe]
-  _ ≤ m i * ENat.toENNReal (hittingAfter U s 0 y) := by
-    refine toENNReal_le_mul_toENNReal_hittingAfter hm fun q _ hq ↦ ?_
+  _ ≤ m i * ENat.toENNReal (Function.hittingAfter (U · y) s 0) := by
+    refine Function.toENNReal_le_mul_toENNReal_hittingAfter hm fun q _ hq ↦ ?_
     obtain ⟨hq0, hcq⟩ := hU q y hq
     have hT : T - (k : ℕ∞) ≤ (q * m i : ℕ) := tsub_le_iff_left.2 (by
       exact_mod_cast hittingAfter_calibrateDetector_appendSeq_le hm hq0 x hcq)
@@ -109,8 +112,8 @@ theorem lordenDelay_hittingAfter_calibrateDetector_le_log (hm : m i ≠ 0)
     (hκ : 0 < κ) (hκγ : κ < γ) (hκw : ENNReal.ofReal κ ≤ (1 - ρ) * w i) (S₁ : Set (Measure 𝓧))
     (Q : Measure 𝓧) [IsProbabilityMeasure Q] {a : ℝ} (ha : 0 < a)
     (haQ : a ≤ ∫ x, g x ∂Measure.pi fun _ : Fin (m i) ↦ Q) :
-    lordenDelay (hittingAfter (calibrateDetector ρ (blockRestartDetector m G w))
-        (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
+    lordenDelay (fun ω ↦ Function.hittingAfter
+      (calibrateDetector ρ (blockRestartDetector m G w) · ω) (Ici (ENNReal.ofReal γ)) 1) S₁ Q ≤
       ENNReal.ofReal (m i * (Real.log (γ / κ) + C) / a) := by
   -- `U q` is the sum of the values of `g` over the first `q` post-change blocks
   refine (lordenDelay_hittingAfter_calibrateDetector_le_mul_lintegral hm
@@ -130,9 +133,9 @@ theorem lordenDelay_hittingAfter_calibrateDetector_le_log (hm : m i ≠ 0)
       rw [← ENNReal.ofReal_mul hκ.le, mul_div_cancel₀ _ hκ.ne']
     _ ≤ (1 - ρ) * w i * seqBlockProd (m i) (G i) q y := by gcongr
     _ = (1 - ρ) * (w i * seqBlockProd (m i) (G i) q y) := mul_assoc _ _ _
-  · calc m i * ∫⁻ y, ENat.toENNReal (hittingAfter
-          (fun q y ↦ ∑ j ∈ Finset.range q, g (seqBlock (m i) j y)) (Ici (Real.log (γ / κ))) 0 y)
-          ∂Measure.infinitePi fun _ : ℕ ↦ Q
+  · calc m i * ∫⁻ y, ENat.toENNReal
+          (Function.hittingAfter (fun q ↦ ∑ j ∈ Finset.range q, g (seqBlock (m i) j y))
+            (Ici (Real.log (γ / κ))) 0) ∂Measure.infinitePi fun _ : ℕ ↦ Q
     _ ≤ m i * ENNReal.ofReal ((Real.log (γ / κ) + C) / a) := by
       gcongr
       exact lintegral_hittingAfter_sum_seqBlock_le (fun _ ↦ Q) hg hgC ha (fun _ ↦ haQ) _

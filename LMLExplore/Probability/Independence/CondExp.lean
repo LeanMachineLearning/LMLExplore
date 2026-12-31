@@ -111,7 +111,7 @@ theorem tsum_eLpNorm_condExp_sub_integral_sq_le_of_pairwise [IsProbabilityMeasur
       eLpNorm (fun ω ↦ f ω - μ[f]) 2 μ ^ 2 := by
   by_cases hg : MemLp (fun ω ↦ f ω - μ[f]) 2 μ
   swap
-  · rw [memLp_iff, not_lt, top_le_iff] at hg
+  · rw [memLp_iff_eLpNorm_of_ne_zero two_ne_zero, not_lt, top_le_iff] at hg
     simp [hg]
   have hf : Integrable f μ := by
     simpa [Pi.add_def] using (hg.integrable one_le_two).add (integrable_const μ[f])

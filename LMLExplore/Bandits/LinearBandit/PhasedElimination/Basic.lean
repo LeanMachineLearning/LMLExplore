@@ -640,7 +640,7 @@ theorem phase_congr {t : ℕ} (hyy' : ∀ s < t, y s = y' s) (hℓ : phaseStart 
     rw [phase_succ, phase_succ, ← h, phaseEstimate_def, phaseEstimate_def,
       leastSquaresEstimate_congr (fun _ _ ↦ rfl) fun j hj ↦ hyy' _ ?_]
     rw [phaseStart_succ] at hℓ
-    rw [phase_eq] at h ⊢
+    rw [phase_eq] at hj ⊢
     simp only at hj ⊢
     lia
 

@@ -12,6 +12,7 @@ public import Mathlib.Probability.Kernel.MeasurableIntegral
 
 import LMLExplore.Probability.Moments.Variance
 import TauCeti.MeasureTheory.Integral.Bind
+import TauCeti.Probability.Kernel.Invariance
 
 /-!
 # Kernels as operators on bounded measurable functions
@@ -43,10 +44,8 @@ Kernels act on functions contravariantly: `η ∘ₖ κ` acts as the action of `
 * `ProbabilityTheory.Kernel.integralCLM_pow_zero`, `ProbabilityTheory.Kernel.integralCLM_pow_succ`:
   the powers of a kernel act by the iterates of its action.
 * `ProbabilityTheory.Kernel.integralCLM_one`: a Markov kernel preserves constants.
-* `ProbabilityTheory.Kernel.Invariant.integral_integral`: integrating `x ↦ ∫ y, f y ∂κ x` against an
-  invariant measure `π` of `κ` gives the integral of `f`, for `f` integrable for `π`.
-  `ProbabilityTheory.Kernel.Invariant.integral_integralCLM` is the case of the action `κ u` on a
-  bounded measurable function `u`.
+* `ProbabilityTheory.Kernel.Invariant.integral_integralCLM`: integrating the action `κ u` on a
+  bounded measurable function `u` against an invariant measure `π` of `κ` gives the integral of `u`.
 * `ProbabilityTheory.Kernel.Invariant.integral_eq_of_eq_add_sub`: if `f - g = u - κ u`, then `f` and
   `g` have the same integral for an invariant measure for which `g` and `u` are integrable.
 * `ProbabilityTheory.Kernel.Invariant.integral_sq_integral_le`: a Markov kernel does not increase
@@ -166,20 +165,13 @@ section Invariant
 
 variable {κ : Kernel α α} {π : Measure α}
 
-/-- Integrating `x ↦ ∫ y, f y ∂κ x` against an invariant measure `π` of `κ` gives the integral of
-`f`, for a function `f` that is integrable for `π`. -/
-theorem Invariant.integral_integral {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (hπ : κ.Invariant π) {f : α → E} (hf : Integrable f π) :
-    ∫ x, ∫ y, f y ∂κ x ∂π = ∫ x, f x ∂π := by
-  rw [← Measure.integral_bind κ.aemeasurable (by rwa [hπ.def]), hπ.def]
-
 /-- If `f - g = u - κ u`, where `κ u = x ↦ ∫ y, u y ∂κ x`, and `g` and `u` are integrable for an
 invariant measure `π` of `κ`, then `f` and `g` have the same integral for `π`. -/
 theorem Invariant.integral_eq_of_eq_add_sub {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     (hπ : κ.Invariant π) {f g u : α → E} (hg : Integrable g π) (hu : Integrable u π)
     (hf : ∀ x, f x = g x + (u x - ∫ y, u y ∂κ x)) : ∫ x, f x ∂π = ∫ x, g x ∂π := by
   have hκu : Integrable (fun x ↦ ∫ y, u y ∂κ x) π :=
-    Measure.integrable_integral_bind κ.measurable (by rwa [hπ.def])
+    Measure.integrable_integral_bind κ.aemeasurable (by rwa [hπ.def])
   have hsub : Integrable (fun x ↦ u x - ∫ y, u y ∂κ x) π := hu.sub hκu
   simp_rw [hf]
   rw [integral_add hg hsub, integral_sub hu hκu, hπ.integral_integral hu]
@@ -204,8 +196,8 @@ private lemma Invariant.ae_sq_integral_le (hπ : κ.Invariant π) (hf : Measurab
     Integrable (fun x ↦ ∫ y, f y ^ 2 ∂κ x) π ∧
       ∀ᵐ x ∂π, (∫ y, f y ∂κ x) ^ 2 ≤ ∫ y, f y ^ 2 ∂κ x := by
   have hb : Integrable (fun x ↦ f x ^ 2) (π.bind κ) := by rwa [hπ.def]
-  refine ⟨Measure.integrable_integral_bind κ.measurable hb, ?_⟩
-  filter_upwards [((Measure.integrable_bind_iff κ.measurable
+  refine ⟨Measure.integrable_integral_bind κ.aemeasurable hb, ?_⟩
+  filter_upwards [((Measure.integrable_bind_iff κ.aemeasurable
     (hf.pow_const 2).aestronglyMeasurable).1 hb).1] with x hx
   exact sq_integral_le_integral_sq ((memLp_two_iff_integrable_sq hf.aestronglyMeasurable).2 hx)
 

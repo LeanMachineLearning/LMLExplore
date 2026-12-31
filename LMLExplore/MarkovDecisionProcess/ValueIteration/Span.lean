@@ -16,7 +16,7 @@ and write `T` for the Bellman optimality operator `M.bellman γ`. The *span* of 
 is its oscillation `sp v = sup v - inf v`, the seminorm `LMLExplore.orderUnitOsc 1`. Let
 `δ_M = δ(M.P) = ⨆ (s, a) (s', a'), tvDist (P (s, a)) (P (s', a')) / 2` be the Dobrushin coefficient
 of the transition kernel, taken over all pairs of state-action pairs
-(`ProbabilityTheory.Kernel.dobrushinCoeff`). Then `T` contracts the span at rate `γ * δ_M`:
+(`ProbabilityTheory.Kernel.tvContraction`). Then `T` contracts the span at rate `γ * δ_M`:
 `sp (T u - T v) ≤ γ * δ_M * sp (u - v)` [P, Theorem 6.6.6]. Applied to `u = T v`, this gives
 `sp (T² v - T v) ≤ γ * δ_M * sp (T v - v)` [P, Corollary 6.6.7], and by induction the increments of
 value iteration have spans `sp (T^[n + 1] v - T^[n] v) ≤ (γ * δ_M) ^ n * sp (T v - v)`.
@@ -24,7 +24,7 @@ value iteration have spans `sp (T^[n + 1] v - T^[n] v) ≤ (γ * δ_M) ^ n * sp 
 Since `δ_M ≤ 1`, the rate `γ * δ_M` is never worse than the rate `γ` of the sup-norm contraction,
 and it can be much better: it is `0` when all the transition laws are equal, and Doeblin's
 condition `φ ≤ P (s, a)` for all `(s, a)` gives `δ_M ≤ 1 - φ univ`
-(`ProbabilityTheory.Kernel.dobrushinCoeff_le_one_sub_of_forall_le`). The span of the increment
+(`ProbabilityTheory.Kernel.tvContraction_le_one_sub_of_forall_le`). The span of the increment
 `T v - v` is the quantity tested by the span stopping rule of value iteration
 (`Learning.MDP.abs_value_sub_optValue_lt_of_orderUnitOsc_lt`), and the bound on the increments says
 that along value iteration it decays at the rate `γ * δ_M`.
@@ -73,7 +73,7 @@ theorem bellman_sub_bellman_apply_sub_apply_le [Nonempty 𝓐] (hR : ∀ p, ∀�
     (hu : Measurable u) (huB : ∀ s, |u s| ≤ B) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B')
     (hc : ∀ x y, (u - v) x - (u - v) y ≤ c) (s s' : 𝓢) :
     (M.bellman γ u - M.bellman γ v) s - (M.bellman γ u - M.bellman γ v) s' ≤
-      γ * Kernel.dobrushinCoeff M.P * c := by
+      γ * Kernel.tvContraction M.P * c := by
   -- the lookaheads of `u` and `v` differ by `γ` times the integral of `u - v`
   have hdiff (p : 𝓢 × 𝓐) :
       M.lookahead γ u p - M.lookahead γ v p = γ * ∫ z, (u - v) z ∂(M.P p) := by
@@ -91,7 +91,7 @@ theorem bellman_sub_bellman_apply_sub_apply_le [Nonempty 𝓐] (hR : ∀ p, ∀�
   have hvs := lookahead_le_bellman (hv_bdd s) a
   have hus' := lookahead_le_bellman (hu_bdd s') a'
   -- the integrals of `u - v` against `P (s, a)` and `P (s', a')` differ by at most `δ(M.P) * c`
-  have hδ := (le_abs_self _).trans <| Kernel.abs_integral_sub_integral_le_dobrushinCoeff_mul
+  have hδ := (le_abs_self _).trans <| Kernel.abs_integral_sub_integral_le_tvContraction_mul
     (κ := M.P) (hu.sub hv) hc (s, a) (s', a')
   have hγδ := mul_le_mul_of_nonneg_left hδ γ.coe_nonneg
   have h₁ := hdiff (s, a)
@@ -100,8 +100,8 @@ theorem bellman_sub_bellman_apply_sub_apply_le [Nonempty 𝓐] (hR : ∀ p, ∀�
   linarith
 
 /-- The rate `γ * δ(M.P)` of the span contraction is nonnegative. -/
-private lemma mul_dobrushinCoeff_nonneg : 0 ≤ (γ : ℝ) * Kernel.dobrushinCoeff M.P :=
-  mul_nonneg γ.coe_nonneg (Kernel.dobrushinCoeff_nonneg M.P)
+private lemma mul_tvContraction_nonneg : 0 ≤ (γ : ℝ) * Kernel.tvContraction M.P :=
+  mul_nonneg γ.coe_nonneg (Kernel.tvContraction_nonneg M.P)
 
 variable [Countable 𝓐] [Nonempty 𝓐] (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
 include hR
@@ -112,9 +112,9 @@ countably many actions, the optimality operator on the bounded measurable functi
 `LMLExplore.orderUnitOsc 1` and `δ(M.P)` is the Dobrushin coefficient of the transition kernel. -/
 theorem orderUnitOsc_bellmanOp_sub_bellmanOp_le (u v : boundedMeasurable 𝓢) :
     orderUnitOsc 1 (M.bellmanOp γ hR u - M.bellmanOp γ hR v) ≤
-      γ * Kernel.dobrushinCoeff M.P * orderUnitOsc 1 (u - v) := by
+      γ * Kernel.tvContraction M.P * orderUnitOsc 1 (u - v) := by
   refine boundedMeasurable.orderUnitOsc_one_le_of_forall_sub_le
-    (mul_nonneg mul_dobrushinCoeff_nonneg (orderUnitOsc_nonneg 1 (u - v))) fun s s' ↦ ?_
+    (mul_nonneg mul_tvContraction_nonneg (orderUnitOsc_nonneg 1 (u - v))) fun s s' ↦ ?_
   simp only [boundedMeasurable.coeFn_sub, coeFn_bellmanOp]
   refine bellman_sub_bellman_apply_sub_apply_le hR (boundedMeasurable.measurable u)
     (boundedMeasurable.abs_apply_le_norm u) (boundedMeasurable.measurable v)
@@ -130,14 +130,14 @@ coefficient of the transition kernel. The case `n = 1` is
 `sp (T² v - T v) ≤ γ * δ(M.P) * sp (T v - v)` [P, Corollary 6.6.7]. -/
 theorem orderUnitOsc_bellmanOp_iterate_succ_sub_le (v : boundedMeasurable 𝓢) (n : ℕ) :
     orderUnitOsc 1 ((M.bellmanOp γ hR)^[n + 1] v - (M.bellmanOp γ hR)^[n] v) ≤
-      (γ * Kernel.dobrushinCoeff M.P) ^ n * orderUnitOsc 1 (M.bellmanOp γ hR v - v) := by
+      (γ * Kernel.tvContraction M.P) ^ n * orderUnitOsc 1 (M.bellmanOp γ hR v - v) := by
   induction n with
   | zero => simp
   | succ n ih =>
     rw [iterate_succ_apply' _ n] at ih
     rw [iterate_succ_apply' _ (n + 1), iterate_succ_apply' _ n, pow_succ', mul_assoc]
     exact (orderUnitOsc_bellmanOp_sub_bellmanOp_le hR _ _).trans
-      (mul_le_mul_of_nonneg_left ih mul_dobrushinCoeff_nonneg)
+      (mul_le_mul_of_nonneg_left ih mul_tvContraction_nonneg)
 
 /-- **Span contraction of the increments of value iteration**, pointwise form
 [P, Corollary 6.6.7, (8.5.6)]: with bounded rewards and countably many actions, if `v` is bounded
@@ -148,7 +148,7 @@ theorem bellman_iterate_succ_sub_apply_sub_apply_le (hv : Measurable v) (hvB : �
     (hc : ∀ x y, (M.bellman γ v - v) x - (M.bellman γ v - v) y ≤ c) (n : ℕ) (s s' : 𝓢) :
     ((M.bellman γ)^[n + 1] v - (M.bellman γ)^[n] v) s -
         ((M.bellman γ)^[n + 1] v - (M.bellman γ)^[n] v) s' ≤
-      (γ * Kernel.dobrushinCoeff M.P) ^ n * c := by
+      (γ * Kernel.tvContraction M.P) ^ n * c := by
   set w := boundedMeasurable.mk v hv (bddAbove_def.2 ⟨B, forall_mem_range.2 hvB⟩)
   have hw : ⇑(w : ℓ^∞(𝓢, ℝ)) = v := boundedMeasurable.coeFn_mk ..
   have hc₀ : 0 ≤ c := by simpa using hc s s
@@ -159,6 +159,6 @@ theorem bellman_iterate_succ_sub_apply_sub_apply_le (hv : Measurable v) (hvB : �
     ((M.bellmanOp γ hR)^[n + 1] w - (M.bellmanOp γ hR)^[n] w) s s'
   simp only [boundedMeasurable.coeFn_sub, coeFn_bellmanOp_iterate, hw] at h
   exact h.trans <| (orderUnitOsc_bellmanOp_iterate_succ_sub_le hR w n).trans
-    (mul_le_mul_of_nonneg_left hosc (pow_nonneg mul_dobrushinCoeff_nonneg n))
+    (mul_le_mul_of_nonneg_left hosc (pow_nonneg mul_tvContraction_nonneg n))
 
 end Learning.MDP

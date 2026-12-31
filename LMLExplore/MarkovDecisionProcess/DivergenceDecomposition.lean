@@ -107,10 +107,11 @@ stopped by `S` is at most `∑' p, E_M[N_p(τ)] (KL(M.P p ‖ M'.P p) + KL(M.R p
 `N_p(τ)` is the number of visits of the state-action pair `p` before `τ`. -/
 theorem klDiv_stoppedHistMeasure_env_le_tsum (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg (M.env μ)),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg (M.env μ) S) (stoppedHistMeasure alg (M'.env μ) S) ≤
       ∑' p, (∫⁻ ω, (pullCount (fun t ω ↦ (IT.obs t ω, IT.action t ω)) p
-          (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+          (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0))
+            ω :
             ℝ≥0∞) ∂(trajMeasure alg (M.env μ))) *
         (klDiv (M.P p) (M'.P p) + klDiv (M.R p) (M'.R p)) := by
   simpa only [keyProcess_fst_snd_snd] using
@@ -125,15 +126,17 @@ the laws of the history stopped by `S` is
 number of visits of the state-action pair `p` before round `n`. -/
 theorem klDiv_stoppedHistMeasure_env_eq_tsum (hS : MeasurableSet S)
     (hτ : ∀ᵐ ω ∂(trajMeasure alg (M.env μ)),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤)
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤)
     (hτ' : ∀ᵐ ω ∂(trajMeasure alg (M'.env μ)),
-      hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω ≠ ⊤) :
+      Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0 ≠ ⊤) :
     klDiv (stoppedHistMeasure alg (M.env μ) S) (stoppedHistMeasure alg (M'.env μ) S) =
       ∑' p, ((∫⁻ ω, (pullCount (fun t ω ↦ (IT.obs t ω, IT.action t ω)) p
-            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω) - 1) ω :
+            (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0)
+              - 1) ω :
               ℝ≥0∞) ∂(trajMeasure alg (M.env μ))) * klDiv (M.P p) (M'.P p) +
         (∫⁻ ω, (pullCount (fun t ω ↦ (IT.obs t ω, IT.action t ω)) p
-            (ENat.toNat (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)) ω :
+            (ENat.toNat (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0))
+              ω :
               ℝ≥0∞) ∂(trajMeasure alg (M.env μ))) * klDiv (M.R p) (M'.R p)) := by
   simpa only [keyProcess_fst_snd_snd] using
     (isKeyDetermined_env M μ).klDiv_stoppedHistMeasure_eq_tsum (isKeyDetermined_env M' μ)

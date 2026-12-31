@@ -11,12 +11,12 @@ public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.ProductMeasure
 public import TauCeti.Probability.Exchangeability.Family
 import LMLExplore.Data.Finset.Card
-import LMLExplore.Probability.Independence.Basic
 import Mathlib.MeasureTheory.Constructions.UnitInterval
 import Mathlib.Probability.Process.FiniteDimensionalLaws
 import TauCeti.Data.Fin.Tuple.Sort
 import TauCeti.MeasureTheory.MeasurableSpace.StrictMono
 import TauCeti.Probability.Exchangeability.IID
+import TauCeti.Probability.Independence.Basic
 import TauCeti.Probability.Independence.InfinitePi
 
 /-!
@@ -225,7 +225,7 @@ theorem iIndepFun.hasUniformRanks {X : ι → Ω → α} {i₀ : ι} (hindep : i
   have := hindep.isProbabilityMeasure
   refine (MixedIIDWith.of_iIndepFun_identDistrib_at i₀ hindep hident).exchangeableFamily
     |>.hasUniformRanks (fun i ↦ (hident i).aemeasurable_fst) fun i j hij ↦ ?_
-  have : NullSingletonClass (P.map (X i)) := by rwa [(hident i).map_eq]
+  have : NullSingletonClass (P.map (X j)) := by rwa [(hident j).map_eq]
   exact (hindep.indepFun hij).ae_ne (hident i).aemeasurable_fst (hident j).aemeasurable_fst
 
 /-- Under a product of copies of a probability measure `μ` without atoms, the ranks of the

@@ -15,7 +15,6 @@ import LMLExplore.EValues.BipolarRate.StoppingTime
 import LMLExplore.EValues.EProcess.ProductNumeraire
 import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Process.LevelCrossing
-import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.Probability.Independence.InfinitePi
 
 /-!
@@ -107,8 +106,8 @@ measure, and `D = maxEPower Q₁ S₁ > 0` the expected logarithm of the numerai
 `D` may be `⊤`, where the limit is `0`. -/
 theorem tendsto_lintegral_hittingAfter_prod_numeraire_div_log (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (hpos : 0 < maxEPower Q₁ S₁) :
-    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal (hittingAfter
-        (fun n ω ↦ ∏ k ∈ Finset.range n, numeraire Q₁ S₁ (ω k)) (Set.Ici α⁻¹) 0 ω)
+    Tendsto (fun α ↦ (∫⁻ ω, ENat.toENNReal
+      (Function.hittingAfter (fun n ↦ ∏ k ∈ Finset.range n, numeraire Q₁ S₁ (ω k)) (Set.Ici α⁻¹) 0)
         ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁)) / (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0)
       (𝓝 (maxEPower Q₁ S₁).toENNReal⁻¹) := by
   have hXm := measurable_numeraire Q₁ S₁

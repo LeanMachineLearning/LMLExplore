@@ -26,7 +26,6 @@ is `a ↦ κ (a, f a)`.
 
 ## Main statements
 
-* `ProbabilityTheory.Kernel.compProd_prodMkRight_eq_prod`: `κ ⊗ₖ η.prodMkRight β = κ ×ₖ η`.
 * `ProbabilityTheory.Kernel.integral_comp_id_prod_apply`:
   `∫ v d((κ ∘ₖ (Kernel.id ×ₖ η)) a) = ∫ (∫ v dκ (a, b)) dη a (b)`.
 * `ProbabilityTheory.Kernel.comp_id_prod_deterministic_apply`:
@@ -41,15 +40,6 @@ namespace ProbabilityTheory.Kernel
 
 variable {α β γ : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
   {mγ : MeasurableSpace γ}
-
-/-- The composition-product of `κ` with a kernel `η.prodMkRight β` that ignores the draw of `κ` is
-the product `κ ×ₖ η`. -/
-@[simp]
-lemma compProd_prodMkRight_eq_prod (κ : Kernel α β) [IsSFiniteKernel κ] (η : Kernel α γ)
-    [IsSFiniteKernel η] :
-    κ ⊗ₖ η.prodMkRight β = κ ×ₖ η := by
-  ext a s hs
-  simp [compProd_apply hs, prod_apply, Measure.prod_apply hs, Set.preimage]
 
 /-- Integrating against `κ ∘ₖ (Kernel.id ×ₖ η)` from `a` averages over the draws `b` of `η a` the
 integral against `κ (a, b)`. -/

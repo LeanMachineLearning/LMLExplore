@@ -7,14 +7,12 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.MeasureTheory.Measure.AddContent.Ultrafilter
 import LMLExplore.MeasureTheory.Measure.Singletons
-import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
-import Mathlib.MeasureTheory.Integral.IntegrableOn
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # Setwise convergence of measures

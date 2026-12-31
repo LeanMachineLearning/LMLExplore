@@ -214,7 +214,7 @@ theorem exists_isEProcess_attainsBipolarRate_of_lowerSemicontinuousAt [Topologic
       ∀ i, |∫ x, f c Q i x ∂(R : Measure 𝓧) - ∫ x, f c Q i x ∂(Q : Measure 𝓧)| < ε c Q / 2} := by
     simp only [ofPred_forall]
     exact isOpen_iInter_of_finite fun i ↦ isOpen_lt
-      ((ProbabilityMeasure.continuous_integral_boundedContinuousFunction _).sub
+      ((ProbabilityMeasure.continuous_integral _).sub
         continuous_const).abs continuous_const
   choose T hTI hTc hcover using fun c ↦ TopologicalSpace.countable_cover_nhdsWithin (s := I c)
     fun Q hQ ↦ mem_nhdsWithin_of_mem_nhds ((hopen c Q).mem_nhds fun i ↦ by

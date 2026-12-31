@@ -6,9 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.MultipleTesting.PRDS
-import LMLExplore.Data.Finset.Card
-import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 import LMLExplore.EValues.MultipleTesting.Simes
+import TauCeti.Data.Finset.Max
 
 /-!
 # Closed BH
@@ -639,9 +638,8 @@ end ECollection
 theorem exists_card_eq_bhLikeCount {ι : Type*} [Fintype ι] (r : ℕ → ℕ → ℕ) (α : ℝ≥0∞)
     (x : ι → ℝ≥0∞) : ∃ R : Finset ι, #R = bhLikeCount r α x ∧ ∀ i ∈ R, ∀ j ∉ R, x i ≤ x j := by
   classical
-  obtain ⟨R, -, hR, hRx⟩ := exists_subset_card_eq_forall_le (fun i ↦ OrderDual.toDual (x i))
-    (s := univ) (bhLikeCount_le r α x)
-  exact ⟨R, hR, fun i hi j hj ↦ hRx i hi j (mem_sdiff.2 ⟨mem_univ j, hj⟩)⟩
+  obtain ⟨R, -, hR, hRx⟩ := exists_subset_card_eq_forall_le univ x (bhLikeCount_le r α x)
+  exact ⟨R, hR, fun i hi j hj ↦ hRx i hi j (mem_univ j) hj⟩
 
 /-! ### Comparison with BH -/
 

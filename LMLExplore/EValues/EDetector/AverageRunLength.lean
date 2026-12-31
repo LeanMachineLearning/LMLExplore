@@ -12,6 +12,7 @@ public import LMLExplore.Probability.ProductMeasure.Blocks
 public import Mathlib.MeasureTheory.Function.EssSup
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.HittingTime
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Average run lengths, ARL validity and the Lorden delay
@@ -161,8 +162,9 @@ structure IsAlarm (T : Ω → WithTop ℕ) (ℱ : Filtration ℕ mΩ) : Prop whe
 /-- The first time from time `1` on at which an adapted process enters a measurable set is an
 alarm. -/
 theorem isAlarm_hittingAfter {β : Type*} [MeasurableSpace β] {u : ℕ → Ω → β} (hu : Adapted ℱ u)
-    {s : Set β} (hs : MeasurableSet s) : IsAlarm (hittingAfter u s 1) ℱ :=
-  ⟨hu.isStoppingTime_hittingAfter hs, fun ω ↦ by exact_mod_cast le_hittingAfter (u := u) ω⟩
+    {s : Set β} (hs : MeasurableSet s) : IsAlarm (fun ω ↦ Function.hittingAfter (u · ω) s 1) ℱ :=
+  ⟨hu.isStoppingTime_hittingAfter hs, fun ω ↦ by
+    exact_mod_cast Function.start_le_hittingAfter (u · ω) s 1⟩
 
 /-- The maximum of a stopping time and of `1` is an alarm. -/
 theorem _root_.MeasureTheory.IsStoppingTime.isAlarm_max_one (hT : IsStoppingTime ℱ T) :
@@ -448,7 +450,7 @@ end IsCalibratedAlarmFamily
 Proposition 4.5]: the first time from time `1` on at which an e-detector reaches `γ` is
 optional-horizon ARL-valid at scale `γ`. -/
 theorem IsEDetector.isOptionallyARLValid_hittingAfter (hM : IsEDetector M ℱ S) (γ : ℝ≥0∞) :
-    IsOptionallyARLValid (hittingAfter M (Ici γ) 1) ℱ S γ :=
+    IsOptionallyARLValid (fun ω ↦ Function.hittingAfter (M · ω) (Ici γ) 1) ℱ S γ :=
   ⟨isAlarm_hittingAfter hM.adapted measurableSet_Ici, fun _ hσ _ hP ↦
     hM.mul_measure_hittingAfter_le_lintegral hP γ 1 hσ⟩
 
@@ -459,14 +461,15 @@ thresholds `γ` form a calibrated family of alarms with slack `η`. -/
 theorem IsEDetector.isCalibratedAlarmFamily_hittingAfter (hS : ∀ P ∈ S, P univ ≤ 1)
     (hM : IsEDetector M ℱ S) {η : ℝ} (hη : 0 ≤ η) :
     IsCalibratedAlarmFamily
-      (fun γ ↦ hittingAfter (ProbabilityTheory.calibrateDetector (ENNReal.ofReal (1 + η))⁻¹ M)
-        (Ici (ENNReal.ofReal γ)) 1) ℱ S η where
+      (fun γ ↦ fun ω ↦ Function.hittingAfter
+        (ProbabilityTheory.calibrateDetector (ENNReal.ofReal (1 + η))⁻¹ M · ω)
+          (Ici (ENNReal.ofReal γ)) 1) ℱ S η where
   isOptionallyARLValid γ _ := (hM.calibrateDetector (ENNReal.inv_le_one.2
     (ENNReal.one_le_ofReal.2 (by linarith)))).isOptionallyARLValid_hittingAfter _
   lintegral_le γ hγ P hP := by
     -- the clock bounds the alarm at `γ` by `(1 + η) γ + 1`
-    calc ∫⁻ ω, ENat.toENNReal (hittingAfter (ProbabilityTheory.calibrateDetector
-          (ENNReal.ofReal (1 + η))⁻¹ M) (Ici (ENNReal.ofReal γ)) 1 ω) ∂P
+    calc ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (ProbabilityTheory.calibrateDetector
+          (ENNReal.ofReal (1 + η))⁻¹ M · ω) (Ici (ENNReal.ofReal γ)) 1) ∂P
     _ ≤ ∫⁻ _, (ENNReal.ofReal γ / (ENNReal.ofReal (1 + η))⁻¹ + (1 : ℕ)) ∂P :=
       lintegral_mono fun ω ↦ toENNReal_hittingAfter_calibrateDetector_le one_ne_zero _ _ ω
     _ ≤ ENNReal.ofReal γ / (ENNReal.ofReal (1 + η))⁻¹ + (1 : ℕ) := by
@@ -503,7 +506,8 @@ on at which some e-detector vanishing at time `0` reaches `γ`; the canonical e-
 (`ProbabilityTheory.IsOptionallyARLValid.isEDetector_mul_indicator`). -/
 theorem isOptionallyARLValid_iff_exists_isEDetector (hγ : γ ≠ 0) :
     IsOptionallyARLValid T ℱ S γ ↔
-      ∃ M, IsEDetector M ℱ S ∧ (∀ ω, M 0 ω = 0) ∧ T = hittingAfter M (Ici γ) 1 := by
+      ∃ M, IsEDetector M ℱ S ∧ (∀ ω, M 0 ω = 0) ∧ T =
+        (fun ω ↦ Function.hittingAfter (M · ω) (Ici γ) 1) := by
   refine ⟨fun hT ↦ ⟨_, hT.isEDetector_mul_indicator, fun ω ↦ ?_, funext fun ω ↦ ?_⟩,
     fun ⟨M, hM, _, hTM⟩ ↦ hTM ▸ hM.isOptionallyARLValid_hittingAfter γ⟩
   · -- an alarm is not raised at time `0`

@@ -324,7 +324,7 @@ theorem isPEToECombiner_prodCombiner (hh : IsPToECalibrator h) :
     have := isProbabilityMeasure_of_mem_superUniformNull hν
     rw [lintegral_prodCombiner_prod hh (measure_singleton_zero_of_mem_superUniformNull hν)
       (ne_top_of_le_ne_top ENNReal.one_ne_top hρ1)]
-    exact mul_le_one' ((isPToECalibrator_iff_isEVar_superUniformNull.1 hh).2.2.lintegral_le_one
+    exact mul_le_one ((isPToECalibrator_iff_isEVar_superUniformNull.1 hh).2.2.lintegral_le_one
       hν) hρ1
 
 /-! ### The quotient combiner -/
@@ -615,7 +615,8 @@ private lemma false_of_le_quotCombiner (hG : IsPEToPCombiner indepPENull G)
     (measurableSet_Iic.prod (measurableSet_singleton _)), Measure.prod_prod, Measure.prod_prod,
     map_ofReal_volume_restrict_Icc_Iic, map_ofReal_volume_restrict_Icc_Iic,
     min_eq_left (ENNReal.ofReal_le_one.2 hp1), min_eq_left (ENNReal.ofReal_le_one.2 hab),
-    bernoulliMeasure_apply_singleton_left hne, bernoulliMeasure_apply_singleton_right hne] at h_le
+    bernoulliMeasure_apply_singleton_left _ hne, bernoulliMeasure_apply_singleton_right _ hne,
+    unitInterval.coe_toNNReal_eq_ofReal, unitInterval.coe_toNNReal_symm_eq_ofReal] at h_le
   -- in real numbers, `p θ + a b (1 - θ) ≤ a`
   have hp0 : 0 < p := (mul_pos ha0 he).trans hae
   have h_real := ENNReal.toReal_le_of_le_ofReal ha0.le h_le

@@ -36,6 +36,9 @@ measure of mass at most `1`, this is at most `a + (1 - c) * b` if `s` has measur
   `∫⁻ f ∂μ ≠ 0`.
 * `MeasureTheory.ae_eq_one_of_lintegral_le_one_of_lintegral_inv_le_one`: for a probability measure
   `μ`, if `∫⁻ f ∂μ ≤ 1` and `∫⁻ f⁻¹ ∂μ ≤ 1`, then `f = 1` almost everywhere.
+* `MeasureTheory.ae_eq_lintegral_of_lintegral_inv_le_inv_lintegral`: for a probability measure `μ`,
+  if `∫⁻ f⁻¹ ∂μ ≤ (∫⁻ f ∂μ)⁻¹`, then `f` is almost everywhere equal to `∫⁻ f ∂μ`. This is the
+  equality case of Jensen's inequality for the inverse.
 * `MeasureTheory.lintegral_comp_indicator_const`: for a measurable set `s`,
   `∫⁻ g (s.indicator (fun _ ↦ c)) ∂μ = g c * μ s + g 0 * μ sᶜ`.
 * `MeasureTheory.lintegral_le_add_one_sub_mul`: for `μ` of mass at most `1` and a measurable set `s`
@@ -85,6 +88,34 @@ theorem ae_eq_one_of_lintegral_le_one_of_lintegral_inv_le_one [IsProbabilityMeas
     rw [lintegral_add_left' hf, lintegral_const, measure_univ, mul_one, ← one_add_one_eq_two]
     exact add_le_add h h_inv
   filter_upwards [h_two] with a ha using ENNReal.add_inv_eq_two_iff.mp ha.symm
+
+/-- **The equality case of Jensen's inequality for the inverse**: if the integral of `f⁻¹` against a
+probability measure is at most the inverse of the integral of `f`, for an almost everywhere
+measurable `f` with values in `ℝ≥0∞`, then `f` is almost everywhere equal to its integral, which can
+be `0` or `∞`. -/
+theorem ae_eq_lintegral_of_lintegral_inv_le_inv_lintegral [IsProbabilityMeasure μ]
+    (hf : AEMeasurable f μ) (h : ∫⁻ a, (f a)⁻¹ ∂μ ≤ (∫⁻ a, f a ∂μ)⁻¹) :
+    f =ᵐ[μ] fun _ ↦ ∫⁻ a, f a ∂μ := by
+  set m := ∫⁻ a, f a ∂μ with hm
+  rcases eq_or_ne m 0 with h0 | h0
+  · rw [h0]
+    exact (lintegral_eq_zero_iff' hf).1 h0
+  rcases eq_or_ne m ∞ with htop | htop
+  · rw [htop, ENNReal.inv_top, nonpos_iff_eq_zero, lintegral_eq_zero_iff' (by fun_prop)] at h
+    filter_upwards [h] with a ha
+    rw [htop]
+    exact ENNReal.inv_eq_zero.1 ha
+  -- the function `f / m` and its inverse have integrals at most `1`
+  have h1 : (fun a ↦ m⁻¹ * f a) =ᵐ[μ] 1 := by
+    refine ae_eq_one_of_lintegral_le_one_of_lintegral_inv_le_one (hf.const_mul _) ?_ ?_
+    · rw [lintegral_const_mul'' _ hf, ← hm, ENNReal.inv_mul_cancel h0 htop]
+    · simp_rw [ENNReal.mul_inv (.inl (ENNReal.inv_ne_zero.2 htop))
+        (.inl (ENNReal.inv_ne_top.2 h0)), inv_inv]
+      rw [lintegral_const_mul'' _ (by fun_prop)]
+      exact (mul_le_mul_right h m).trans_eq (ENNReal.mul_inv_cancel h0 htop)
+  filter_upwards [h1] with a ha
+  rw [Pi.one_apply, mul_comm, ← div_eq_mul_inv] at ha
+  exact (ENNReal.div_eq_one_iff h0 htop).1 ha
 
 /-- The integral of a function `g` of the indicator of a measurable set `s` with value `c` is
 `g c * μ s + g 0 * μ sᶜ`. -/

@@ -321,7 +321,7 @@ private lemma upperSemicontinuousWithinAt_altCostSimplex {w : simplex α}
       (s ×ˢ simplex α) (θ, w)) :
     UpperSemicontinuousWithinAt ↿(altCostSimplex task i) (s ×ˢ univ) (θ, w) := by
   rw [uncurry_altCostSimplex]
-  exact UpperSemicontinuousWithinAt.comp (s := s ×ˢ simplex α) (c := (θ, w)) h (by fun_prop)
+  exact UpperSemicontinuousWithinAt.comp (s := s ×ˢ simplex α) (x := (θ, w)) h (by fun_prop)
     fun p hp ↦ ⟨hp.1, p.2.property⟩
 
 /-- **Upper semicontinuity of the value of an answer.** If `(θ, w) ↦ D(θ, w, ¬i)` is upper

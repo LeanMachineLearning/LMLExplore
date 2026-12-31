@@ -10,8 +10,8 @@ public import LMLExplore.Analysis.Convex.Bregman.StrictConvex
 public import LMLExplore.Analysis.Normed.Operator.Basic
 public import Mathlib.Analysis.Calculus.Deriv.Comp
 public import Mathlib.Analysis.Normed.Operator.Bilinear
-public import TauCeti.Analysis.Convex.EffectiveDomain
-public import TauCeti.Analysis.Convex.Subdifferential
+public import TauCeti.Analysis.Convex.EffectiveDomain.Basic
+public import TauCeti.Analysis.Convex.Subdifferential.Basic
 
 /-!
 # The conjugate of a function on a set, and its gradient at subgradients

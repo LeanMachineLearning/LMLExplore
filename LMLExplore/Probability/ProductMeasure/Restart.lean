@@ -72,6 +72,9 @@ function `f ≥ 0` of this round is at most `𝔼 (σ f)`, for every `n`.
   `ProbabilityTheory.dependsOnBefore_restartPayoff`: the restart times are determined by the
   observations before them (with `ProbabilityTheory.measurable_restartTime`, they are stopping
   times), and the payoffs of the first `j` rounds are known at the end of these rounds.
+* `Measurable.restartTime`, `Measurable.restartPayoff`, `Measurable.restartCount`: the restart
+  times, the products of payoffs and the numbers of completed rounds are jointly measurable in the
+  round and in the observations, for rounds that depend measurably on a parameter.
 * `ProbabilityTheory.restartTime_le_iff_le_restartCount`: when every round uses at least one
   observation, the first `j` rounds end within the first `n` observations exactly when
   `j ≤ restartCount σ n`.
@@ -196,12 +199,14 @@ theorem measurable_toNat_min_and_dependsOnBefore {T : (ℕ → 𝓧) → WithTop
 
 /-! ### The strong Markov property at a stopping time -/
 
-/-- A measurable function of the observations after a measurable random time `T`, which may depend
-on the value of `T`, is measurable. -/
-lemma measurable_comp_shift_iterate {β : Type*} [MeasurableSpace β] {f : ℕ → (ℕ → 𝓧) → β}
-    {T : (ℕ → 𝓧) → ℕ} (hf : ∀ t, Measurable (f t)) (hT : Measurable T) :
-    Measurable fun ω ↦ f (T ω) ((shift 𝓧)^[T ω] ω) :=
-  measurable_apply_of_countable (fun t ↦ (hf t).comp (measurable_shift_iterate t)) hT
+/-- A measurable function of the terms of a random sequence `x` after a measurable random time `T`,
+which may depend on the value of `T`, is measurable. -/
+lemma measurable_comp_shift_iterate {Ω β : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace β]
+    {f : ℕ → (ℕ → 𝓧) → β} {T : Ω → ℕ} {x : Ω → ℕ → 𝓧} (hf : ∀ t, Measurable (f t))
+    (hT : Measurable T) (hx : Measurable x) :
+    Measurable fun a ↦ f (T a) ((shift 𝓧)^[T a] (x a)) :=
+  measurable_apply_of_countable (u := fun t a ↦ f t ((shift 𝓧)^[t] (x a)))
+    (fun t ↦ (hf t).comp ((measurable_shift_iterate t).comp hx)) hT
 
 namespace DependsOnBefore
 
@@ -406,20 +411,43 @@ lemma strictMono_restartTime (hσ1 : ∀ ω, 1 ≤ σ ω) (ω : ℕ → 𝓧) :
     StrictMono fun j ↦ restartTime σ j ω :=
   strictMono_nat_of_lt_succ fun _ ↦ Nat.lt_add_of_pos_right (hσ1 _)
 
-/-- The restart times are measurable. -/
-lemma measurable_restartTime (hσm : Measurable σ) (j : ℕ) : Measurable (restartTime σ j) := by
+/-- The restart times are jointly measurable in the duration of the rounds and in the observations:
+for a duration `σ a` that is jointly measurable in a parameter `a` and in the observations, and for
+observations `x a` that are a measurable function of `a`. -/
+lemma _root_.Measurable.restartTime {Ω : Type*} {mΩ : MeasurableSpace Ω} {σ : Ω → (ℕ → 𝓧) → ℕ}
+    {x : Ω → ℕ → 𝓧} (hσ : Measurable (Function.uncurry σ)) (hx : Measurable x) (j : ℕ) :
+    Measurable fun a ↦ ProbabilityTheory.restartTime (σ a) j (x a) := by
   induction j with
   | zero => exact measurable_const
   | succ j ih =>
-    exact ih.add (measurable_comp_shift_iterate (fun _ ↦ hσm) ih)
+    exact ih.add (hσ.comp (measurable_id.prodMk
+      (measurable_comp_shift_iterate (f := fun _ y ↦ y) (fun _ ↦ measurable_id) ih hx)))
+
+/-- The products of the payoffs of the restarted rounds are jointly measurable in the duration and
+in the payoff of the rounds and in the observations: for a duration `σ a` and a payoff `V a` that
+are jointly measurable in a parameter `a` and in the observations, and for observations `x a` that
+are a measurable function of `a`. -/
+lemma _root_.Measurable.restartPayoff {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {σ : Ω → (ℕ → 𝓧) → ℕ} {V : Ω → (ℕ → 𝓧) → ℝ≥0∞} {x : Ω → ℕ → 𝓧}
+    (hσ : Measurable (Function.uncurry σ)) (hV : Measurable (Function.uncurry V))
+    (hx : Measurable x) (j : ℕ) :
+    Measurable fun a ↦ ProbabilityTheory.restartPayoff (σ a) (V a) j (x a) := by
+  induction j with
+  | zero => exact measurable_const
+  | succ j ih =>
+    exact ih.mul (hV.comp (measurable_id.prodMk
+      (measurable_comp_shift_iterate (f := fun _ y ↦ y) (fun _ ↦ measurable_id)
+        (hσ.restartTime hx j) hx)))
+
+/-- The restart times are measurable. -/
+lemma measurable_restartTime (hσm : Measurable σ) (j : ℕ) : Measurable (restartTime σ j) :=
+  Measurable.restartTime (σ := fun _ : ℕ → 𝓧 ↦ σ) (hσm.comp measurable_snd) measurable_id j
 
 /-- The products of the payoffs of the restarted rounds are measurable. -/
 lemma measurable_restartPayoff (hσm : Measurable σ) (hVm : Measurable V) (j : ℕ) :
-    Measurable (restartPayoff σ V j) := by
-  induction j with
-  | zero => exact measurable_const
-  | succ j ih =>
-    exact ih.mul (measurable_comp_shift_iterate (fun _ ↦ hVm) (measurable_restartTime hσm j))
+    Measurable (restartPayoff σ V j) :=
+  Measurable.restartPayoff (σ := fun _ : ℕ → 𝓧 ↦ σ) (V := fun _ : ℕ → 𝓧 ↦ V)
+    (hσm.comp measurable_snd) (hVm.comp measurable_snd) measurable_id j
 
 /-- **The restart times are determined by the observations before them.** If the duration `σ` of
 a round is determined by the observations before it, so is the number of observations used by the
@@ -534,15 +562,20 @@ lemma lt_restartTime_restartCount_add_one (hσ1 : ∀ ω, 1 ≤ σ ω) (n : ℕ)
     n < restartTime σ (restartCount σ n ω + 1) ω :=
   not_le.1 fun h ↦ (Nat.lt_succ_self _).not_ge ((restartTime_le_iff_le_restartCount hσ1).1 h)
 
-/-- The number of completed rounds is measurable. -/
-lemma measurable_restartCount (hσm : Measurable σ) (n : ℕ) : Measurable (restartCount σ n) := by
-  have h : restartCount σ n =
-      fun ω ↦ ∑ k ∈ Finset.range n, if restartTime σ (k + 1) ω ≤ n then 1 else 0 :=
-    funext fun ω ↦ (Nat.count_eq_card_filter_range _ n).trans (Finset.card_filter _ _)
-  rw [h]
-  exact Finset.measurable_sum _ fun k _ ↦
+/-- The number of completed rounds is jointly measurable in the duration of the rounds and in the
+observations: for a duration `σ a` that is jointly measurable in a parameter `a` and in the
+observations, and for observations `x a` that are a measurable function of `a`. -/
+lemma _root_.Measurable.restartCount {Ω : Type*} {mΩ : MeasurableSpace Ω} {σ : Ω → (ℕ → 𝓧) → ℕ}
+    {x : Ω → ℕ → 𝓧} (hσ : Measurable (Function.uncurry σ)) (hx : Measurable x) (n : ℕ) :
+    Measurable fun a ↦ ProbabilityTheory.restartCount (σ a) n (x a) := by
+  simp only [restartCount_def, Nat.count_eq_card_filter_range, Finset.card_filter]
+  exact Finset.measurable_fun_sum _ fun k _ ↦
     (measurable_from_nat (f := fun t : ℕ ↦ if t ≤ n then 1 else 0)).comp
-      (measurable_restartTime hσm (k + 1))
+      (hσ.restartTime hx (k + 1))
+
+/-- The number of completed rounds is measurable. -/
+lemma measurable_restartCount (hσm : Measurable σ) (n : ℕ) : Measurable (restartCount σ n) :=
+  Measurable.restartCount (σ := fun _ : ℕ → 𝓧 ↦ σ) (hσm.comp measurable_snd) measurable_id n
 
 /-- The number of rounds completed within the first `n` observations is a function of these
 observations. -/
@@ -601,7 +634,7 @@ theorem lintegral_sum_range_restartCount_add_one (hσ : DependsOnBefore σ σ) (
         (fun ω ↦ f ((shift 𝓧)^[restartTime σ j ω] ω)) ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
     refine (lintegral_congr fun ω ↦ sum_range_restartCount_add_one hσ1 n ω
       fun j ω ↦ f ((shift 𝓧)^[restartTime σ j ω] ω)).trans (lintegral_finsetSum _ fun j _ ↦ ?_)
-    exact (measurable_comp_shift_iterate (fun _ ↦ hf) (hTm j)).indicator
+    exact (measurable_comp_shift_iterate (fun _ ↦ hf) (hTm j) measurable_id).indicator
       (hTm j measurableSet_Iic)
   _ = (∫⁻ ω, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q)) * ∑ j ∈ Finset.range (n + 1),
         Measure.infinitePi (fun _ : ℕ ↦ Q) {ω | restartTime σ j ω ≤ n} := by
@@ -675,7 +708,7 @@ theorem lintegral_comp_shift_iterate_restartTime_restartCount_le (hσ : DependsO
   _ ≤ ∑ j ∈ Finset.range (n + 1), ∫⁻ ω, {ω | restartTime σ j ω ≤ n}.indicator
         (fun ω ↦ g (n - restartTime σ j ω) ((shift 𝓧)^[restartTime σ j ω] ω)) ω ∂μ := by
     refine (lintegral_mono hpt).trans_eq (lintegral_finsetSum _ fun j _ ↦ ?_)
-    exact (measurable_comp_shift_iterate (fun t ↦ hg (n - t)) (hTm j)).indicator
+    exact (measurable_comp_shift_iterate (fun t ↦ hg (n - t)) (hTm j) measurable_id).indicator
       (hTm j measurableSet_Iic)
   _ = ∑ t ∈ Finset.range (n + 1), (∑ j ∈ Finset.range (n + 1), μ {ω | restartTime σ j ω = t}) *
         ∫⁻ ω, g (n - t) ω ∂μ := by

@@ -9,15 +9,12 @@ public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 
-import Mathlib.MeasureTheory.Function.ConvergenceInMeasure
-import Mathlib.MeasureTheory.Integral.IntegrableOn
 import Mathlib.MeasureTheory.Measure.Decomposition.RadonNikodym
-import Mathlib.MeasureTheory.Measure.TotalVariation.Basic
-import Mathlib.MeasureTheory.VectorMeasure.Integral
 import LMLExplore.Basic.ENNReal.Real
 import LMLExplore.Order.ConditionallyCompleteLattice.Group
 import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 import TauCeti.MeasureTheory.Measure.TotalVariation.Countable
+import TauCeti.MeasureTheory.Measure.TotalVariation.Integral
 
 /-!
 # Integrals against measures close in total variation
@@ -45,9 +42,6 @@ contraction of the oscillation of functions by a Markov kernel (Dobrushin's coef
 
 * `MeasureTheory.tvDist_eq_measureReal_variation_sub_toSignedMeasure`: `tvDist μ ν` is the total
   mass of the variation of the signed measure `μ - ν`.
-* `MeasureTheory.norm_integral_sub_integral_le_mul_tvDist`:
-  `‖∫ f dμ - ∫ f dν‖ ≤ C * tvDist μ ν` for `‖f‖ ≤ C` almost everywhere, `f` with values in a
-  normed space.
 * `MeasureTheory.abs_integral_sub_integral_le_mul_tvDist_of_mem_Icc`: for measures of the same
   mass and `f` with values in `[a, b]` almost everywhere,
   `|∫ f dμ - ∫ f dν| ≤ (b - a) / 2 * tvDist μ ν`, and
@@ -68,8 +62,6 @@ contraction of the oscillation of functions by a Markov kernel (Dobrushin's coef
   probability measures is a probability measure.
 * `MeasureTheory.exists_le_le_add_etvDist`: two finite measures have a common minorant `ρ` with
   `μ univ + ν univ = 2 * ρ univ + etvDist μ ν`.
-* `MeasureTheory.tvDist_le_two_mul_iff`: for measures of the same mass and any real `c`,
-  `tvDist μ ν ≤ 2 * c` if and only if `μ s ≤ ν s + c` for every measurable `s`.
 * `MeasureTheory.abs_measureReal_sub_measureReal_le_tvDist_div_two`,
   `MeasureTheory.tvDist_le_two_mul_of_forall_measureReal_le_add`: for measures of the same mass,
   the total variation distance bounds the difference of the masses of every event, and eventwise
@@ -80,9 +72,7 @@ contraction of the oscillation of functions by a Markov kernel (Dobrushin's coef
   `MeasureTheory.etvDist_le_sum_enorm_add_measure_compl`,
   `MeasureTheory.tvDist_le_sum_abs_add_measureReal_compl`: on a countable type, the bound of
   `etvDist μ ν` and `tvDist μ ν` by the masses of the points of a finite set `s` and of its
-  complement;
-  `MeasureTheory.tendsto_tvDist_of_tendsto_measureReal_singleton`: on a finite type, convergence
-  of the masses of all points implies convergence in total variation.
+  complement.
 * `MeasureTheory.tvDist_add_smul_add_smul`: `tvDist (ξ + t • μ) (ξ + t • ν) = t * tvDist μ ν`.
 * `MeasureTheory.tvDist_one_sub_smul_add_smul`, `MeasureTheory.tvDist_one_sub_smul_add_smul_le`:
   the mixture `(1 - α) • μ + α • ν` is at distance `α * tvDist ν μ` from `μ`, at most `2 * α`
@@ -99,19 +89,16 @@ contraction of the oscillation of functions by a Markov kernel (Dobrushin's coef
 
 ## Implementation notes
 
-The first bound is the bound `MeasureTheory.VectorMeasure.norm_integral_le_of_norm_le_const` on
-integrals against the signed measure `μ - ν`, whose variation has mass `tvDist μ ν`. The eventwise
-characterization `MeasureTheory.tvDist_le_two_mul_iff` is Tau Ceti's
-`MeasureTheory.etvDist_le_two_mul_iff`, transferred to the real distance `tvDist`, and both
-eventwise bounds are its two directions. The overlap form on a finite type is read off Tau
-Ceti's `ℓ¹` formula `MeasureTheory.tvDist_eq_tsum_abs_singleton`,
-`tvDist μ ν = ∑' x, |μ {x} - ν {x}|` on a countable type. The behaviour under sums and scalings is
-read off the supremum over finite measurable partitions,
-`MeasureTheory.tvDist_eq_iSup_finPartition_abs`, so it needs no assumption on the masses.
-The `L¹` bound on the densities splits the space where the density of `μ` dominates that of `ν`,
-removes from it a `ξ`-null set carrying the part of `ν` singular with respect to `ξ`, and
-compares the result with Tau Ceti's `MeasureTheory.etvDist_eq_iSup_sub_add_iSup_sub`. Neither
-measure need be absolutely continuous with respect to `ξ`.
+The bound `‖∫ f dμ - ∫ f dν‖ ≤ C * tvDist μ ν` is Tau Ceti's
+`MeasureTheory.norm_integral_sub_integral_le_mul_tvDist`. Both eventwise bounds are the two
+directions of Tau Ceti's `MeasureTheory.tvDist_le_two_mul_iff`. The overlap form on a finite type is
+read off Tau Ceti's `ℓ¹` formula `MeasureTheory.tvDist_eq_tsum_abs_singleton`, `tvDist μ ν = ∑' x,
+|μ {x} - ν {x}|` on a countable type. The behaviour under sums and scalings is read off the supremum
+over finite measurable partitions, `MeasureTheory.tvDist_eq_iSup_finPartition_abs`, so it needs no
+assumption on the masses. The `L¹` bound on the densities splits the space where the density of `μ`
+dominates that of `ν`, removes from it a `ξ`-null set carrying the part of `ν` singular with respect
+to `ξ`, and compares the result with Tau Ceti's `MeasureTheory.etvDist_eq_iSup_sub_add_iSup_sub`.
+Neither measure need be absolutely continuous with respect to `ξ`.
 
 `MeasureTheory.continuous_measure_of_etvDist_le_mul_edist`, stated there for a map that preserves
 the distances, is adapted from
@@ -139,38 +126,6 @@ theorem tvDist_eq_measureReal_variation_sub_toSignedMeasure [IsFiniteMeasure μ]
 /-- The total variation distance between two probability measures is at most two. -/
 lemma tvDist_le_two [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] : tvDist μ ν ≤ 2 := by
   simpa [one_add_one_eq_two] using tvDist_le_add (μ := μ) (ν := ν)
-
-/-- **Integrals against measures close in total variation**: for finite measures `μ` and `ν` and
-a function `f` with values in a normed space, bounded in norm by `C` almost everywhere for both,
-`‖∫ f dμ - ∫ f dν‖ ≤ C * tvDist μ ν`. -/
-theorem norm_integral_sub_integral_le_mul_tvDist [IsFiniteMeasure μ] [IsFiniteMeasure ν]
-    {f : 𝓧 → E} (hfμ : AEStronglyMeasurable f μ) (hfν : AEStronglyMeasurable f ν)
-    (hfCμ : ∀ᵐ x ∂μ, ‖f x‖ ≤ C) (hfCν : ∀ᵐ x ∂ν, ‖f x‖ ≤ C) :
-    ‖∫ x, f x ∂μ - ∫ x, f x ∂ν‖ ≤ C * tvDist μ ν := by
-  have hint (ρ : Measure 𝓧) [IsFiniteMeasure ρ] (hf : AEStronglyMeasurable f ρ)
-      (hC : ∀ᵐ x ∂ρ, ‖f x‖ ≤ C) : ρ.toSignedMeasure.Integrable f := by
-    simp only [VectorMeasure.Integrable, Measure.variation_toSignedMeasure]
-    exact Integrable.of_bound hf C hC
-  -- write `∫ f dμ - ∫ f dν` as the integral of `f` against the signed measure `μ - ν`
-  rw [← VectorMeasure.integral_toSignedMeasure, ← VectorMeasure.integral_toSignedMeasure (μ := ν),
-    ← VectorMeasure.integral_sub_vectorMeasure (hint μ hfμ hfCμ) (hint ν hfν hfCν),
-    tvDist_eq_measureReal_variation_sub_toSignedMeasure]
-  -- the variation of `μ - ν` is dominated by `μ + ν`, so `‖f‖ ≤ C` almost everywhere for it
-  have hle : (μ.toSignedMeasure - ν.toSignedMeasure).variation ≤ μ + ν := by
-    simpa using VectorMeasure.variation_sub_le (μ := μ.toSignedMeasure) (ν := ν.toSignedMeasure)
-  have := isFiniteMeasure_of_le _ hle
-  have hae : ∀ᵐ x ∂(μ.toSignedMeasure - ν.toSignedMeasure).variation, ‖f x‖ ≤ C :=
-    ae_mono hle (ae_add_measure_iff.2 ⟨hfCμ, hfCν⟩)
-  have h := VectorMeasure.norm_integral_le_of_norm_le_const
-    (B := (ContinuousLinearMap.lsmul ℝ ℝ).flip) hae
-  -- `C` is nonnegative unless the variation of `μ - ν` vanishes
-  rcases eq_or_ne (μ.toSignedMeasure - ν.toSignedMeasure).variation 0 with h0 | h0
-  · simpa [h0] using h
-  have := ae_neBot.2 h0
-  obtain ⟨x, hx⟩ := hae.exists
-  refine h.trans (mul_le_mul_of_nonneg_right ?_ measureReal_nonneg)
-  rw [ContinuousLinearMap.opNorm_flip]
-  exact mul_le_of_le_one_right ((norm_nonneg _).trans hx) ContinuousLinearMap.opNorm_lsmul_le
 
 /-- **Integrals against measures of the same mass close in total variation**: for finite measures
 `μ` and `ν` of the same mass and a function `f` with values in `[a, b]` almost everywhere for
@@ -364,26 +319,6 @@ theorem lintegral_le_lintegral_add_mul_etvDist_div_two {μ ν : Measure 𝓧} [I
         _ ≤ c * (etvDist μ ν / 2) := by gcongr
     _ = _ := add_comm _ _
 
-/-- **Eventwise characterization of total variation**: for finite measures `μ` and `ν` of the
-same mass and any real `c`, `tvDist μ ν ≤ 2 * c` if and only if every measurable event `s`
-satisfies `μ s ≤ ν s + c`. This is Tau Ceti's `etvDist_le_two_mul_iff` for the real distance
-`tvDist`. -/
-theorem tvDist_le_two_mul_iff [IsFiniteMeasure μ] [IsFiniteMeasure ν]
-    (hμν : μ univ = ν univ) {c : ℝ} :
-    tvDist μ ν ≤ 2 * c ↔ ∀ s, MeasurableSet s → μ.real s ≤ ν.real s + c := by
-  by_cases hc : 0 ≤ c
-  swap
-  -- for `c < 0` both sides fail: `tvDist` is nonnegative and the empty event forces `0 ≤ c`
-  · refine iff_of_false (fun h ↦ hc ?_) fun h ↦ hc ?_
-    · linarith [tvDist_nonneg (μ := μ) (ν := ν)]
-    · simpa using h ∅ MeasurableSet.empty
-  rw [← ENNReal.ofReal_le_ofReal_iff (by positivity), ofReal_tvDist,
-    ENNReal.ofReal_mul zero_le_two, ENNReal.ofReal_ofNat, etvDist_le_two_mul_iff hμν]
-  refine forall₂_congr fun s _ ↦ ?_
-  rw [← ofReal_measureReal (μ := μ), ← ofReal_measureReal (μ := ν),
-    ← ENNReal.ofReal_add measureReal_nonneg hc,
-    ENNReal.ofReal_le_ofReal_iff (add_nonneg measureReal_nonneg hc)]
-
 /-- **Events of measures of the same mass close in total variation**: for finite measures `μ`
 and `ν` of the same mass, every measurable event `s` satisfies
 `|μ s - ν s| ≤ tvDist μ ν / 2`. -/
@@ -400,9 +335,9 @@ theorem abs_measureReal_sub_measureReal_le_tvDist_div_two [IsFiniteMeasure μ]
   rw [tvDist_comm ν μ] at h₂
   exact abs_sub_le_iff.2 ⟨by linarith, by linarith⟩
 
-/-- **Total variation from eventwise bounds**: for finite measures `μ` and `ν` of the same mass,
-if every measurable event `s` satisfies `μ s ≤ ν s + c`, then `tvDist μ ν ≤ 2 * c`. -/
-theorem tvDist_le_two_mul_of_forall_measureReal_le_add [IsFiniteMeasure μ] [IsFiniteMeasure ν]
+/-- **Total variation from eventwise bounds**: for a finite measure `μ` and a measure `ν` of the
+same mass, if every measurable event `s` satisfies `μ s ≤ ν s + c`, then `tvDist μ ν ≤ 2 * c`. -/
+theorem tvDist_le_two_mul_of_forall_measureReal_le_add [IsFiniteMeasure μ]
     (hμν : μ univ = ν univ) {c : ℝ} (h : ∀ s, MeasurableSet s → μ.real s ≤ ν.real s + c) :
     tvDist μ ν ≤ 2 * c :=
   (tvDist_le_two_mul_iff hμν).2 h
@@ -467,18 +402,6 @@ theorem tvDist_le_sum_abs_add_measureReal_compl [Countable 𝓧] [MeasurableSing
   rw [tvDist]
   simpa [ENNReal.toReal_add, ENNReal.toReal_sum, hS, measureReal_def] using
     ENNReal.toReal_mono (by simp [hS]) (etvDist_le_sum_enorm_add_measure_compl (μ := μ) (ν := ν) s)
-
-/-- **Convergence in total variation on a finite type**: on a finite type with measurable
-singletons, finite measures `ρ i` converge to the finite measure `ν` in total variation along a
-filter as soon as the mass `ρ i {x}` of every point converges to `ν {x}`. -/
-theorem tendsto_tvDist_of_tendsto_measureReal_singleton [Finite 𝓧] [MeasurableSingletonClass 𝓧]
-    [IsFiniteMeasure ν] {ι : Type*} {l : Filter ι} {ρ : ι → Measure 𝓧}
-    [∀ i, IsFiniteMeasure (ρ i)]
-    (h : ∀ x, Filter.Tendsto (fun i ↦ (ρ i).real {x}) l (nhds (ν.real {x}))) :
-    Filter.Tendsto (fun i ↦ tvDist (ρ i) ν) l (nhds 0) := by
-  have := Fintype.ofFinite 𝓧
-  simp_rw [tvDist_eq_tsum_abs_singleton, tsum_fintype]
-  simpa using tendsto_finsetSum Finset.univ fun x _ ↦ ((h x).sub_const (ν.real {x})).abs
 
 /-! ### Sums and mixtures -/
 

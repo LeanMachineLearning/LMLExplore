@@ -9,6 +9,7 @@ public import Mathlib.Probability.Process.Stopping
 public import LMLExplore.Data.ENat.Basic
 public import TauCeti.Probability.Process.Filtration.Comp
 import Mathlib.MeasureTheory.Function.FactorsThrough
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # Stopping times valued in `WithTop ℕ` and stopped adapted processes
@@ -38,8 +39,7 @@ which the process dominates its lift.
   time, and the map is measurable between the σ-algebras of the two stopping times;
   `MeasureTheory.IsStoppingTime.measurableSpace_comp_eq_comap`: if a filtration indexed by `ℕ` is
   the inverse image of the other one by the map, so is the σ-algebra of the composed stopping time.
-* `MeasureTheory.IsStoppingTime.measurableSet_le_natCast`,
-  `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
+* `MeasureTheory.IsStoppingTime.measurableSet_natCast_lt`, `MeasureTheory.isStoppingTime_natCast`,
   `MeasureTheory.IsStoppingTime.min_natCast`: Mathlib's stopping-time API for `WithTop ℕ`-valued
   times, stated at the cast `(n : WithTop ℕ)` rather than the coercion `WithTop.some n`.
 * `MeasureTheory.IsStoppingTime.measurable_toNat`: the natural number `ENat.toNat (τ ω)` is
@@ -65,6 +65,9 @@ which the process dominates its lift.
   everywhere or at least `1` everywhere.
 * `MeasureTheory.IsStoppingTime.one_le_of_measure_le_zero_lt`: if `𝒢 0 = ⊥`, a stopping time of `𝒢`
   is at least `1` everywhere if, under some measure, it is not almost surely `0`.
+* `MeasureTheory.IsStoppingTime.one_le_of_mul_measure_le_one`: if `𝒢 0 = ⊥`, a stopping time of `𝒢`
+  is at least `1` everywhere if, for some `c > 1`, some `n` and some probability measure, the
+  probability that it is at most `n`, multiplied by `c`, is at most `1`.
 * `MeasureTheory.IsStoppingTime.eq_zero_or_exists_eq_add_one`: if moreover `𝒢 (n + 1) = ℱ n`, a
   stopping time of `𝒢` is `0` everywhere or `σ + 1` for a stopping time `σ` of `ℱ`.
 * `MeasureTheory.Adapted.shift`, `MeasureTheory.adapted_shift_iff`: for filtrations with
@@ -99,6 +102,7 @@ sequence and of an integer `Z`. `MeasureTheory.exists_isStoppingTime_forall_mem_
 public section
 
 open TopologicalSpace
+open scoped ENNReal
 
 namespace MeasureTheory
 
@@ -184,13 +188,6 @@ by `Nat.cast_withTop`. -/
 section NatCast
 
 variable {ℱ : Filtration ℕ mΩ} {τ : Ω → WithTop ℕ}
-
-/-- For a stopping time with values in `WithTop ℕ`, `{ω | τ ω ≤ n}` is `ℱ n`-measurable, at the
-cast `(n : WithTop ℕ)`. -/
-theorem IsStoppingTime.measurableSet_le_natCast (hτ : IsStoppingTime ℱ τ) (n : ℕ) :
-    MeasurableSet[ℱ n] {ω | τ ω ≤ n} := by
-  rw [Nat.cast_withTop]
-  exact hτ n
 
 /-- For a stopping time with values in `WithTop ℕ`, `{ω | n < τ ω}` is `ℱ n`-measurable, at the
 cast `(n : WithTop ℕ)`. -/
@@ -372,6 +369,19 @@ theorem IsStoppingTime.one_le_of_measure_le_zero_lt {𝒢 : Filtration ℕ mΩ} 
     1 ≤ τ ω :=
   (hτ.eq_zero_or_one_le h₀).resolve_left (fun h ↦ hμ.ne (by simp [h])) ω
 
+/-- For a filtration with `𝒢 0 = ⊥`, such as `Filtration.piLT`, a stopping time `τ` of `𝒢` is at
+least `1` everywhere if `c μ(τ ≤ n) ≤ 1` for a number `c > 1`, a natural number `n` and a
+probability measure `μ`. -/
+theorem IsStoppingTime.one_le_of_mul_measure_le_one {𝒢 : Filtration ℕ mΩ} (h₀ : 𝒢 0 = ⊥)
+    (hτ : IsStoppingTime 𝒢 τ) {μ : Measure Ω} [IsProbabilityMeasure μ] {c : ℝ≥0∞} (hc : 1 < c)
+    {n : ℕ} (h : c * μ {ω | τ ω ≤ n} ≤ 1) (ω : Ω) : 1 ≤ τ ω := by
+  have h0 : {ω | τ ω ≤ (0 : ℕ)} ⊆ {ω | τ ω ≤ n} := fun ω hω ↦
+    (Set.mem_ofPred_eq.mp hω).trans (Nat.cast_le.2 n.zero_le)
+  refine hτ.one_le_of_measure_le_zero_lt h₀ (μ := μ) ?_ ω
+  rw [measure_univ]
+  refine (measure_mono h0).trans_lt (lt_of_not_ge fun h1 ↦ ?_)
+  exact ((le_mul_of_one_le_right' h1).trans h).not_gt hc
+
 /-- For filtrations with `𝒢 0 = ⊥` and `𝒢 (n + 1) = ℱ n`, such as `Filtration.piLT` and
 `Filtration.piLE`, a stopping time `τ` of `𝒢` is `0` everywhere or the time `σ + 1` for a stopping
 time `σ` of `ℱ`: the event `{τ = 0}` is known at time `0`, so it is empty or everything. -/
@@ -512,8 +522,6 @@ theorem exists_isStoppingTime_forall_mem_eq {ι κ : Type*} [Preorder ι] [IsDir
 /-! ### Lifting a process from the block ends -/
 
 section Extend
-
-open scoped ENNReal
 
 variable {ℱ : Filtration ℕ mΩ} {t : ℕ → ℕ}
 

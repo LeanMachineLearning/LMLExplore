@@ -11,7 +11,7 @@ public import TauCeti.Analysis.Normed.Module.DualitySet
 import LMLExplore.Analysis.Normed.Module.DualitySet
 import Mathlib.Analysis.InnerProductSpace.NormPow
 import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
-import TauCeti.Analysis.Normed.Lp.PiLp
+import TauCeti.Analysis.Normed.Lp.PiLp.Basic
 
 /-!
 # The duality map of the finite `ℓᵖ` spaces

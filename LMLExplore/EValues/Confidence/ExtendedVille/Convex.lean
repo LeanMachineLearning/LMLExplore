@@ -78,8 +78,8 @@ theorem logConcave_extendedVilleCalibration_mixtureLikelihoodRatio [SFinite π]
   · exact hf.min ((hL.inv.comp measurable_fst).mul (hf.lintegral_prod_left'.comp measurable_snd))
   · have hLc := logConcave_inv_mixtureLikelihoodRatio π (fun θ i ↦ hf_top θ (y i))
       fun i ↦ hfc.comp_prodMk_right (y i)
-    exact TauCeti.LogConcave.min hfc ((hLc.comp_linearMap (LinearMap.fst ℝ Θ 𝓨)).mul
-      (hπ.comp_linearMap (LinearMap.snd ℝ Θ 𝓨)))
+    exact TauCeti.LogConcave.min hfc ((hLc.comp_affineMap (LinearMap.fst ℝ Θ 𝓨).toAffineMap).mul
+      (hπ.comp_affineMap (LinearMap.snd ℝ Θ 𝓨).toAffineMap))
 
 /-- **A log-concave marginal density gives convex extended Ville sets** [CKC25]. Let `ρ` have the
 Prékopa–Leindler property at every weight, let the densities `f θ` be finite, and jointly measurable

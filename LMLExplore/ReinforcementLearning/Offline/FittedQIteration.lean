@@ -9,7 +9,7 @@ public import LMLExplore.MarkovDecisionProcess.ValueIteration.Approximate
 public import Mathlib.Probability.HasLaw
 import LMLExplore.Probability.HasCondDistrib
 import LMLExplore.Probability.Moments.LeastSquares
-import TauCeti.Analysis.SpecialFunctions.Sqrt
+import TauCeti.Analysis.Real.Sqrt
 
 /-!
 # Fitted Q-iteration

@@ -18,7 +18,7 @@ import LMLExplore.EValues.KLInf.Map
 import LMLExplore.EValues.TestBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
-import LMLExplore.MeasureTheory.MeasurableSpace.Embedding
+import TauCeti.MeasureTheory.MeasurableSpace.Embedding
 
 /-!
 # The optimal growth rate of e-variables against an i.i.d. null
@@ -451,7 +451,8 @@ theorem _root_.MeasurableEmbedding.maxLogGrowth_map_left {𝓨 : Type*} {m𝓨 :
     {φ : 𝓧 → 𝓨} (hφ : MeasurableEmbedding φ) (Q₁ : Measure 𝓧) (S : Set (Measure 𝓨)) (n : ℕ) :
     maxLogGrowth (Q₁.map φ) S n = maxLogGrowth Q₁ (Measure.comap φ '' S) n := by
   rw [maxLogGrowth_def, maxLogGrowth_def, ← Measure.pi_map_piMap _ fun _ ↦ hφ,
-    hφ.sampleNull_image_comap, (measurableEmbedding_piMap fun _ ↦ hφ).maxEPower_map_left]
+    hφ.sampleNull_image_comap,
+    (MeasurableEmbedding.piMap (fun _ ↦ hφ) (Set.to_countable _)).maxEPower_map_left]
 
 /-- **The bipolar rate of a measure carried by the range of a measurable embedding** `φ` against a
 null `S` is the rate against the restrictions `P.comap φ` of the members `P` of `S` to this

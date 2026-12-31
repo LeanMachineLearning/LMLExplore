@@ -14,12 +14,11 @@ public import TauCeti.Probability.MarkovChain.Filtered.Basic
 
 import LMLExplore.Algebra.BigOperators.Intervals
 import LMLExplore.Analysis.SpecialFunctions.Exp
-import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.Order.ConditionallyCompleteLattice.Group
 import LMLExplore.Probability.Kernel.Matrix
 import LMLExplore.Probability.MarkovChain.RecurrentClass
 import LMLExplore.Probability.Martingale.Basic
-import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
+import TauCeti.MeasureTheory.Integral.Bochner.Finset
 import TauCeti.Probability.MarkovChain.Filtered.Path
 
 /-!
@@ -147,7 +146,8 @@ theorem isCondSubgaussian_sub_integral (h : IsMarkovChain ℱ X κ μ) {G : α �
   -- the exponentials of `Y` are bounded
   have hYd (x y : α) : |Y x y| ≤ d := by
     simp only [Y]
-    rw [← integral_const_sub _ (.of_mem_Icc _ _ hG.of_uncurry_left.aemeasurable (hGx x))]
+    rw [← one_smul ℝ (G _ _), ← probReal_univ (μ := κ x),
+      ← integral_const_sub (.of_mem_Icc _ _ hG.of_uncurry_left.aemeasurable (hGx x))]
     exact abs_integral_le_of_abs_le fun z ↦ abs_le'.2 ⟨hd x y z, by linarith [hd x z y]⟩
   refine (isCondSubgaussian_iff_condExp_le (ℱ.le n)).2 ⟨hY.comp hX2, fun t ↦ ?_⟩
   have hexp (x y : α) : ‖Real.exp (t * Y x y)‖ ≤ Real.exp (|t| * d) := by
@@ -549,7 +549,7 @@ theorem ae_tendsto_average (h : IsMarkovChain ℱ X κ μ) (hκ : κ.IsUniformly
     ∀ᵐ ω ∂μ, Tendsto (fun n : ℕ ↦ (n : ℝ)⁻¹ * ∑ k ∈ range n, f (X k ω)) atTop
       (𝓝 (∫ x, f x ∂π)) := by
   obtain ⟨C, hC⟩ := hfb
-  obtain ⟨m, hm⟩ := hκ.exists_dobrushinCoeff_pow_le
+  obtain ⟨m, hm⟩ := hκ.exists_tvContraction_pow_le
   set F := boundedMeasurable.mk f hf ⟨C, Set.forall_mem_range.2 hC⟩
   have hF : ((F : ℓ^∞(α, ℝ)) : α → ℝ) = f := boundedMeasurable.coeFn_mk ..
   have hX (n : ℕ) : Measurable (X n) := h.adapted.measurable

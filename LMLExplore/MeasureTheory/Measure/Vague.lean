@@ -12,11 +12,11 @@ import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Regular
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import LMLExplore.MeasureTheory.Measure.Tight.ContinuousWeight
-import Mathlib.MeasureTheory.Integral.CompactlySupported
 import Mathlib.MeasureTheory.Integral.Regular
 import Mathlib.MeasureTheory.Integral.RieszMarkovKakutani.Real
 import Mathlib.Topology.Metrizable.Urysohn
 import TauCeti.MeasureTheory.Measure.Prokhorov
+import TauCeti.MeasureTheory.Measure.Vague
 
 /-!
 # Vague convergence of measures
@@ -180,7 +180,9 @@ theorem exists_subseq_tendstoVaguely (h : ∀ K, IsCompact K → ⨆ n, μs n K 
   have : MetrizableSpace X := metrizableSpace_of_t3_secondCountable X
   obtain ⟨w, hw, hw0, hw1, hwt⟩ :=
     exists_continuous_pos_withDensity_univ_le_one_and_isTightMeasureSet h
-  exact TauCeti.exists_subseq_tendsto_integral_of_withDensity μs w hw hw0 1 (by simpa using hw1) hwt
+  obtain ⟨μ, φ, hμ, hφ, -, hlim⟩ := TauCeti.exists_subseq_tendsto_integral_of_withDensity μs w hw
+    hw0 1 (by simpa using hw1) hwt (.of_forall fun n ↦ mem_range_self n)
+  exact ⟨μ, φ, hμ, hφ, hlim⟩
 
 /-- **Vague compactness for bounded masses** [Kal17]. On a locally compact second-countable
 Hausdorff space, a sequence of measures of mass at most `C < ∞` has a subsequence that converges

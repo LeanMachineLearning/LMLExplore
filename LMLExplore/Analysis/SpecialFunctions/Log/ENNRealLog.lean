@@ -64,6 +64,7 @@ import Statlib.ForMathlib.EReal
   `ENNReal.coe_toENNReal_log_inv`: it is `-log x` for `x ≤ 1`;
   `ENNReal.toENNReal_log_inv_mul`: `log (1/(x y)) = log (1/x) + log (1/y)` for `x, y ≤ 1`, and
   `ENNReal.toENNReal_log_inv_prod`: the same for a finite product of factors at most `1`.
+* `ENNReal.log_inv_le_natCast_mul_of_pow_le`: if `c ^ n ≤ x`, then `log (1/x) ≤ n (log (1/c))⁺`.
 * `ENNReal.mul_toENNReal_log_inv`: `x (log (1/x))⁺` is the positive part of `negMulLog x`, and
   `ENNReal.continuous_mul_toENNReal_log_inv`: it is a continuous function of `x : ℝ≥0∞`.
 * `ENNReal.toENNReal_log_inv_mul_add_mul_le`: `(log (1/x))⁺` is a convex function of `x : ℝ≥0∞`.
@@ -404,6 +405,19 @@ lemma toENNReal_log_inv_prod {ι : Type*} {s : Finset ι} {x : ι → ℝ≥0∞
 /-- For `x ≤ 1`, `log (1/x)` in `ℝ≥0∞` is `-log x` in `EReal`. -/
 lemma coe_toENNReal_log_inv {x : ℝ≥0∞} (hx : x ≤ 1) : ((log x⁻¹).toENNReal : EReal) = -log x := by
   rw [EReal.coe_toENNReal (by simpa using hx), log_inv]
+
+/-- If `x` is at least `c ^ n`, then `log (1/x)` is at most `n (log (1/c))⁺`, in `EReal`. -/
+lemma log_inv_le_natCast_mul_of_pow_le {c x : ℝ≥0∞} {n : ℕ} (h : c ^ n ≤ x) :
+    log x⁻¹ ≤ n * ((log c⁻¹).toENNReal : EReal) := by
+  calc log x⁻¹
+  _ ≤ log (c⁻¹ ^ n) := by
+    rw [← ENNReal.inv_pow]
+    gcongr
+  _ = n * log c⁻¹ := log_pow
+  _ ≤ _ := by
+    gcongr
+    rw [EReal.coe_toENNReal_eq_max]
+    exact le_max_right _ _
 
 /-- `x (log (1/x))⁺` is the positive part of `negMulLog x`, for every `x : ℝ≥0∞`: both vanish at
 `0` and at `∞`. -/

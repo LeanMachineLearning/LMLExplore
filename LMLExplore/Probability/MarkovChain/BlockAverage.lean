@@ -107,7 +107,8 @@ theorem ae_tendsto_average_sub_integral (h : IsMarkovChain ℱ X κ μ) (r m : �
     have hint2 : Integrable (fun ω ↦ H (X (r + m * k) ω)) μ :=
       .of_bound ((hHm k).mono (𝒢.le _)).aestronglyMeasurable C (ae_of_all _ fun ω ↦ hHC _)
     filter_upwards [condExp_sub hint1 hint2 (𝒢 k),
-      h.condExp_processShift (r + m * k) hG ⟨C, fun w ↦ hC _⟩] with ω h1 h2
+      h.condExp_processShift (r + m * k)
+        (.of_bound hG.aestronglyMeasurable C (ae_of_all _ fun w ↦ hC _))] with ω h1 h2
     refine h1.trans ?_
     rw [Pi.sub_apply, condExp_of_stronglyMeasurable (𝒢.le k) (hHm k) hint2, h𝒢, h2, sub_self]
   · refine (condLExp_mono (ae_of_all _ fun ω ↦ ?_)).trans

@@ -5,14 +5,13 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import Mathlib.Analysis.Convex.Strong
+public import Mathlib.Analysis.Convex.Strong.Basic
 public import Mathlib.Analysis.Normed.Lp.PiLp
 import LMLExplore.Analysis.Convex.Strong
 import LMLExplore.Analysis.MeanInequalities
 import LMLExplore.Analysis.Normed.Lp.PiLp
 import LMLExplore.Analysis.SpecialFunctions.Pow.TwoPoint
-import Mathlib.Analysis.MeanInequalitiesPow
-import TauCeti.Analysis.Normed.Lp.PiLp
+import TauCeti.Analysis.Normed.Lp.PiLp.Basic
 
 /-!
 # Strong convexity of half the squared `p`-norm

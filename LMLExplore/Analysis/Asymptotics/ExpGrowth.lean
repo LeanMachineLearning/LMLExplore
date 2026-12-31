@@ -27,6 +27,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
 * `ExpGrowth.le_expGrowthInf_iff_forall_real`, `ExpGrowth.expGrowthSup_le_iff_forall_real`: the
   bounds `a ≤ expGrowthInf u` and `expGrowthSup u ≤ a` are the eventual bounds
   `exp (n r) ≤ u n` for every real `r < a`, and `u n ≤ exp (n r)` for every real `r > a`.
+* `ExpGrowth.expGrowthSup_le_of_eventually_le_ofReal_exp`: if `u n ≤ exp (n r)` eventually, for a
+  real `r`, then `expGrowthSup u ≤ r`.
 * `ExpGrowth.expGrowthSup_nonpos_of_eventually_le`: a sequence eventually at most a finite constant
   has a nonpositive upper exponential growth.
 * `ExpGrowth.expGrowthSup_div_le_of_eventually_mul_le`: if `u n` is eventually at least a positive
@@ -35,6 +37,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
   `∑' i, w i * u i n` with nonzero weights is at least those of its terms.
 * `ExpGrowth.tendsto_log_div_iff`: `log (u n) / n` tends to `a` if and only if both families of
   exponential bounds hold.
+* `ExpGrowth.eventually_lt_of_expGrowthSup_lt_expGrowthInf`: if `expGrowthSup u < expGrowthInf v`,
+  then `u n < v n` eventually.
 * `ExpGrowth.tendsto_log_pow_div`: the powers `x ^ n` have rate `log x`, and
   `ExpGrowth.tendsto_log_ofReal_exp_div`: the exponentials `exp (n r)` have rate `r`.
 * `ExpGrowth.tendsto_log_natCast_pow_div`: the powers `n ^ k`, for a fixed `k`, have rate `0`.
@@ -100,6 +104,12 @@ lemma expGrowthSup_le_iff_forall_real :
   filter_upwards [h r har] with n hn
   exact hn.trans (by gcongr)
 
+/-- If `u n ≤ exp (n r)` eventually, for a real `r`, then the upper exponential growth of `u` is at
+most `r`. -/
+lemma expGrowthSup_le_of_eventually_le_ofReal_exp {r : ℝ}
+    (h : ∀ᶠ n : ℕ in atTop, u n ≤ ENNReal.ofReal (Real.exp (n * r))) : expGrowthSup u ≤ r :=
+  Eventually.expGrowthSup_le (by simpa only [exp_coe_mul_natCast] using h)
+
 /-- A sequence eventually at most a constant `C < ∞` has a nonpositive upper exponential growth. -/
 lemma expGrowthSup_nonpos_of_eventually_le {C : ℝ≥0∞} (hC : C ≠ ∞) (h : ∀ᶠ n in atTop, u n ≤ C) :
     expGrowthSup u ≤ 0 :=
@@ -140,6 +150,17 @@ theorem tendsto_log_div_iff :
         ∀ r : ℝ, a < r → ∀ᶠ n : ℕ in atTop, u n ≤ ENNReal.ofReal (Real.exp (n * r)) := by
   rw [tendsto_log_div_iff_expGrowth, le_expGrowthInf_iff_forall_real,
     expGrowthSup_le_iff_forall_real]
+
+/-- If the upper exponential growth of `u` is smaller than the lower exponential growth of `v`, then
+`u n < v n` for all large `n`. -/
+lemma eventually_lt_of_expGrowthSup_lt_expGrowthInf (h : expGrowthSup u < expGrowthInf v) :
+    ∀ᶠ n in atTop, u n < v n := by
+  obtain ⟨b, hub, hbv⟩ := exists_between h
+  rw [expGrowthSup_def] at hub
+  rw [expGrowthInf_def] at hbv
+  filter_upwards [eventually_lt_of_limsup_lt hub, eventually_lt_of_lt_liminf hbv] with n hu hv
+  refine lt_of_not_ge fun hle ↦ (hu.trans hv).not_ge ?_
+  exact EReal.div_le_div_right_of_nonneg n.cast_nonneg' (log_monotone hle)
 
 /-! ### Powers -/
 

@@ -51,6 +51,8 @@ probability, and on a finite space the mean of a function of its first states is
   chain almost surely makes only transitions of nonzero probability.
 * `MeasureTheory.Measure.ae_forall_eq_imp_shift_iterate`: a property that holds almost surely for
   the paths started from a state `z` holds almost surely for the path after each visit to `z`.
+* `TauCeti.Probability.markovChainLaw_univ`: the law of the chain has the mass of the initial
+  measure.
 * `TauCeti.Probability.IsMarkovChain.condExp_pair_succ`: given the past up to time `n`, the mean of
   `F (X n) (X (n + 1))` is `∫ y, F (X n) y ∂κ (X n)`, for a bounded measurable `F`.
 * `TauCeti.Probability.integral_prefix_markovChainLaw`: on a finite space, the expectation of a
@@ -200,6 +202,13 @@ namespace TauCeti.Probability
 
 open ProbabilityTheory
 
+/-- The law of a Markov chain, as a measure on the paths, has the mass of the initial measure. -/
+@[simp]
+lemma markovChainLaw_univ {α : Type*} [MeasurableSpace α] (ν : Measure α) (κ : Kernel α α)
+    [IsMarkovKernel κ] : markovChainLaw ν κ Set.univ = ν Set.univ := by
+  conv_rhs => rw [← markovChainLaw_map_eval_zero ν κ]
+  rw [Measure.map_apply (measurable_pi_apply 0) .univ, Set.preimage_univ]
+
 /-- **The conditional mean of a function of two successive states of a Markov chain**: for a bounded
 measurable `F`, `E[F (X n) (X (n + 1)) | ℱ n] = ∫ y, F (X n) y ∂κ (X n)` almost everywhere. -/
 theorem IsMarkovChain.condExp_pair_succ {Ω α : Type*} {mΩ : MeasurableSpace Ω} [MeasurableSpace α]
@@ -219,8 +228,9 @@ theorem IsMarkovChain.condExp_pair_succ {Ω α : Type*} {mΩ : MeasurableSpace �
     refine (integral_map hm.aemeasurable hF.aestronglyMeasurable).symm.trans ?_
     rw [hlaw, Measure.integral_compProd hi]
     exact integral_dirac' _ x hF.stronglyMeasurable.integral_kernel_prod_right
-  simpa [hint] using h.condExp_processShift n (f := fun w ↦ F (w 0) (w 1)) (hF.comp hm)
-    ⟨C, fun w ↦ hC _ _⟩
+  have := h.isFiniteMeasure
+  simpa [hint] using h.condExp_processShift n (f := fun w ↦ F (w 0) (w 1))
+    (.of_bound (hF.comp hm).aestronglyMeasurable C (ae_of_all _ fun w ↦ hC _ _))
 
 /-- **Expectations of functions of the first states of a Markov chain on a finite space**: the
 expectation of a function of the first `n + 1` states is its sum over the words `v` of length

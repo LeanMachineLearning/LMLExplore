@@ -13,7 +13,7 @@ import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Function.LpSpace.Complete
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.Decomposition.RadonNikodym
-import LMLExplore.Topology.Instances.EReal.Lemmas
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # Entropy minimizing sequences and the reverse information projection

@@ -20,7 +20,6 @@ import LMLExplore.Analysis.Calculus.MeanValue
 import LMLExplore.Analysis.MeanInequalities
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
-import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Statlib.Divergence.KullbackLeibler.Basic
 
 /-!
@@ -874,7 +873,7 @@ theorem klBer_mul_add_mul_le {p' q' : ℝ} (hp : p ∈ Set.Icc 0 1) (hq : q ∈ 
   have hb : (b : ℝ) = 1 - a := by linarith
   have hmem {u v : ℝ} (hu : u ∈ Set.Icc (0 : ℝ) 1) (hv : v ∈ Set.Icc (0 : ℝ) 1) :
       (a : ℝ) * u + b * v ∈ Set.Icc (0 : ℝ) 1 := by
-    simpa using convex_Icc (0 : ℝ) 1 hu hv a.property b.property hab'
+    simpa using convex_Icc (0 : ℝ) 1 hu hv a.val_nonneg b.val_nonneg hab'
   rw [klBer_of_mem_Icc hp hq, klBer_of_mem_Icc hp' hq',
     klBer_of_mem_Icc (hmem hp hp') (hmem hq hq'),
     bernoulliMeasure_eq_smul_add_smul (c := ⟨_, hmem hp hp'⟩) (a := ⟨p, hp⟩) (b := ⟨p', hp'⟩)
@@ -890,7 +889,7 @@ theorem convexOn_klBer :
   refine ⟨fun z hz w hw a b _ _ hab ↦ ?_, fun z hz w hw a b _ _ hab ↦ ?_⟩
   · have hab' : (a : ℝ) + b = 1 := by exact_mod_cast hab
     simpa [NNReal.smul_def] using
-      (convex_Icc (0 : ℝ) 1).prod (convex_Icc (0 : ℝ) 1) hz hw a.property b.property hab'
+      (convex_Icc (0 : ℝ) 1).prod (convex_Icc (0 : ℝ) 1) hz hw a.val_nonneg b.val_nonneg hab'
   · simpa [Function.uncurry, NNReal.smul_def, ENNReal.smul_def] using
       klBer_mul_add_mul_le hz.1 hz.2 hw.1 hw.2 hab
 
@@ -1322,7 +1321,7 @@ theorem klUpper_one_left (c : ℝ≥0∞) : klUpper 1 c = 1 :=
 @[simp]
 theorem klUpper_zero_left (c : ℝ≥0) : klUpper 0 c = 1 - exp (-(c : ℝ)) := by
   have hu : 1 - exp (-(c : ℝ)) ∈ Set.Icc 0 1 :=
-    ⟨sub_nonneg.2 (exp_le_one_iff.2 (neg_nonpos.2 c.property)), sub_le_self _ (exp_pos _).le⟩
+    ⟨sub_nonneg.2 (exp_le_one_iff.2 (neg_nonpos.2 c.val_nonneg)), sub_le_self _ (exp_pos _).le⟩
   have hklu : klBer 0 (1 - exp (-(c : ℝ))) = c := by
     rw [klBer_zero_left (sub_lt_self _ (exp_pos _)), sub_sub_cancel, log_exp, neg_neg,
       ENNReal.ofReal_coe_nnreal]

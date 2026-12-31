@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.MarkovDecisionProcess.PerformanceDifference
 
-import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
+import TauCeti.MeasureTheory.Measure.TotalVariation.Integral
 
 /-!
 # Conservative policy iteration

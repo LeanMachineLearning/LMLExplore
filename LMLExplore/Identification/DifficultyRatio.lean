@@ -8,7 +8,6 @@ module
 public import LMLExplore.Identification.ErrorLowerBound
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 import Statlib.ForMathlib.EReal
-import TauCeti.Order.Filter.ENNReal
 
 /-!
 # Difficulty ratios and complexity of fixed-budget identification, and their lower bounds
@@ -830,7 +829,7 @@ theorem limsup_neg_log_errorProb_div_le_limsup_cost (task : IdentTask α Θ ℐ 
     have h := hT μ hμμ'.symm one_ne_zero le_rfl
     rwa [difficultyRatio_def, div_one, errorComplexity_eq_inv hT0, inv_inv, one_mul] at h
   refine (limsup_le_limsup hev).trans ?_
-  refine (ENNReal.limsup_add_le' (fun T ↦ task.cost (expectedPullProportion (𝒜 T)
+  refine (ENNReal.limsup_add_le (fun T ↦ task.cost (expectedPullProportion (𝒜 T)
     (Environment.bandit (task.ν μ'))) μ' μ)
     (fun T : ℕ ↦ ENNReal.ofReal (Real.log 2 / √T))).trans_eq ?_
   rw [hlog.limsup_eq, add_zero]

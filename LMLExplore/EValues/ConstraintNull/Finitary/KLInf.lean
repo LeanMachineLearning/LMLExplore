@@ -297,7 +297,7 @@ private lemma exists_finsupp_integral_add_sum_nonpos [T2Space T] [IsFiniteMeasur
     rw [Finsupp.sum_smul_index (by simp), Finsupp.mul_sum]
     simp only [mul_assoc]
   refine ⟨(q none)⁻¹ • q.some, fun x ↦ ?_, ?_, fun g hg ↦ ?_⟩
-  · rw [Finsupp.smul_apply, Finsupp.some_apply, smul_eq_mul]
+  · rw [smul_apply, Finsupp.some_apply, smul_eq_mul]
     exact mul_nonneg (inv_nonneg.2 ha.le) (hq0 _)
   · have h1 := hbsum fun _ ↦ 1
     simp only [mul_one] at h1

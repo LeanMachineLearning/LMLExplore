@@ -9,7 +9,6 @@ public import LMLExplore.EValues.EDetector.AverageRunLength
 public import LMLExplore.EValues.EDetector.SureCertificate
 public import Mathlib.MeasureTheory.Constructions.UnitInterval
 public import Mathlib.Probability.UniformOn
-import LMLExplore.EValues.BipolarRate.Saturation
 import LMLExplore.EValues.EDetector.Detectability
 import LMLExplore.EValues.Examples.BipolarRate.PairwiseIndependent
 import LMLExplore.MeasureTheory.Constructions.Pi
@@ -99,8 +98,7 @@ variable {𝓧 : Type*} {J : 𝓧 → ℕ} {F : ℕ → Set 𝓧} {c : ℕ → �
 where `j` is the value of `J` at the first observation, and at most `c j` when `c j ≠ 0`. -/
 private noncomputable def selectedAlarm (J : 𝓧 → ℕ) (F : ℕ → Set 𝓧) (c : ℕ → ℕ) (ω : ℕ → 𝓧) :
     WithTop ℕ :=
-  hittingAfter (fun n (ω : ℕ → 𝓧) ↦ (J (ω 0), n, ω n))
-    {p | p.2.2 ∈ F p.1 → c p.1 ≤ p.2.1 + 1} 0 ω + 1
+  Function.hittingAfter (fun n ↦ (J (ω 0), n, ω n)) {p | p.2.2 ∈ F p.1 → c p.1 ≤ p.2.1 + 1} 0 + 1
 
 /-- The alarm comes after time `n` exactly when the first `n` observations are in the selected event
 and the time `n` is before the cap. -/
@@ -110,7 +108,7 @@ private lemma natCast_lt_selectedAlarm_iff {ω : ℕ → 𝓧} {n : ℕ} :
   rcases n with - | n
   · simp [selectedAlarm]
   · rw [← not_le, selectedAlarm, Nat.cast_add_one, WithTop.add_le_add_iff_right WithTop.one_ne_top,
-      Nat.cast_withTop, hittingAfter_le_iff]
+      Nat.cast_withTop, Function.hittingAfter_le_iff]
     simp
 
 variable [MeasurableSpace 𝓧]

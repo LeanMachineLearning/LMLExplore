@@ -86,25 +86,6 @@ theorem strictMono_comp_iff_forall_card_filter_le_eq [LinearOrder β] (f : ι �
       ← card_filter_le_lt_card_filter_le_iff f _ (hks j), h, h]
     simpa using hij
 
-/-- For every `j ≤ #s`, the finite set `s` has a subset `t` of size `j` on which `f` is at least
-its values on `s \ t`. -/
-theorem exists_subset_card_eq_forall_le [LinearOrder β] (f : ι → β) {s : Finset ι} {j : ℕ}
-    (hj : j ≤ #s) :
-    ∃ t ⊆ s, #t = j ∧ ∀ b ∈ t, ∀ c ∈ s \ t, f c ≤ f b := by
-  induction j with
-  | zero => exact ⟨∅, empty_subset _, card_empty, by simp⟩
-  | succ j ih =>
-    obtain ⟨t, hts, htj, ht⟩ := ih (by omega)
-    obtain ⟨x, hx, hx_max⟩ := exists_max_image (s \ t) f
-      (card_pos.1 (by rw [card_sdiff_of_subset hts]; omega))
-    have hxt : x ∉ t := (mem_sdiff.1 hx).2
-    refine ⟨insert x t, insert_subset (mem_sdiff.1 hx).1 hts,
-      by rw [card_insert_of_notMem hxt, htj], fun b hb c hc ↦ ?_⟩
-    rw [mem_sdiff, mem_insert, not_or] at hc
-    rcases mem_insert.1 hb with rfl | hb
-    · exact hx_max c (mem_sdiff.2 ⟨hc.1, hc.2.2⟩)
-    · exact ht b hb c (mem_sdiff.2 ⟨hc.1, hc.2.2⟩)
-
 /-- **Induction by exchanges**: a property `p` holds for every set `A` of the size of `T` if it
 holds for `T` and if it holds for `A` whenever it holds for the set `insert j (A.erase i)`
 obtained by exchanging a member `i ∈ A \ T` for a member `j ∈ T \ A`, which is one step closer

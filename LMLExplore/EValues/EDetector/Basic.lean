@@ -202,20 +202,22 @@ first time from time `n` on at which an e-detector reaches a level `c`. At every
 `σ`, `c * P {T ≤ σ, T < ⊤} ≤ 𝔼 σ`, under every member `P` of the null. -/
 theorem mul_measure_hittingAfter_le_lintegral (hM : IsEDetector M ℱ S) (hP : P ∈ S) (c : ℝ≥0∞)
     (n : ℕ) {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime ℱ σ) :
-    c * P {ω | hittingAfter M (Ici c) n ω ≤ σ ω ∧ hittingAfter M (Ici c) n ω < ⊤} ≤
+    c * P {ω | Function.hittingAfter (M · ω) (Ici c) n ≤ σ ω ∧
+      Function.hittingAfter (M · ω) (Ici c) n < ⊤} ≤
       ∫⁻ ω, ENat.toENNReal (σ ω) ∂P :=
   mul_measure_hittingAfter_le_of_forall_isStoppingTime hM.adapted hσ (fun τ hτ ⟨_, hτN⟩ hτσ ↦
     (hM.lintegral_le τ hτ (fun ω ↦ WithTop.ne_top_of_le_natCast (hτN ω)) P hP).trans
       (lintegral_mono fun ω ↦ ENat.toENNReal_le.2 (hτσ ω))) c n
 
-/-- **Average run length** [SRR24, Theorem 2.4]. The first time `hittingAfter M (Ici α⁻¹) 0` at
-which an e-detector reaches `α⁻¹` has expectation at least `α⁻¹ * P univ` under every member `P`
-of the null, at every level `α`. [SRR24] searches from time `1`; since an e-detector vanishes at
-time `0` almost surely (`ProbabilityTheory.IsEDetector.apply_zero_ae_eq_zero`), this gives the
-same time almost surely for `α ≠ ∞`. -/
+/-- **Average run length** [SRR24, Theorem 2.4]. The first time
+`Function.hittingAfter (M · ω) (Ici α⁻¹) 0` at which an e-detector reaches `α⁻¹` has expectation at
+least `α⁻¹ * P univ` under every member `P` of the null, at every level `α`. [SRR24] searches from
+time `1`; since an e-detector vanishes at time `0` almost surely
+(`ProbabilityTheory.IsEDetector.apply_zero_ae_eq_zero`), this gives the same time almost surely for
+`α ≠ ∞`. -/
 theorem inv_mul_le_lintegral_hittingAfter (hM : IsEDetector M ℱ S) (hP : P ∈ S) (α : ℝ≥0∞) :
-    α⁻¹ * P univ ≤ ∫⁻ ω, ENat.toENNReal (hittingAfter M (Ici α⁻¹) 0 ω) ∂P := by
-  have hτ : IsStoppingTime ℱ (hittingAfter M (Ici α⁻¹) 0) :=
+    α⁻¹ * P univ ≤ ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (M · ω) (Ici α⁻¹) 0) ∂P := by
+  have hτ : IsStoppingTime ℱ (fun ω ↦ Function.hittingAfter (M · ω) (Ici α⁻¹) 0) :=
     hM.adapted.isStoppingTime_hittingAfter measurableSet_Ici
   -- the threshold rule at the horizon `σ = τ`
   exact mul_measure_univ_le_lintegral_toENNReal_of_le_self hτ.measurable'.aemeasurable
@@ -225,7 +227,7 @@ theorem inv_mul_le_lintegral_hittingAfter (hM : IsEDetector M ℱ S) (hP : P ∈
 `α⁻¹` has expectation at least `α⁻¹` under every pre-change probability measure. -/
 theorem inv_le_lintegral_hittingAfter (hM : IsEDetector M ℱ S) (hP : P ∈ S)
     [IsProbabilityMeasure P] (α : ℝ≥0∞) :
-    α⁻¹ ≤ ∫⁻ ω, ENat.toENNReal (hittingAfter M (Ici α⁻¹) 0 ω) ∂P := by
+    α⁻¹ ≤ ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (M · ω) (Ici α⁻¹) 0) ∂P := by
   simpa using hM.inv_mul_le_lintegral_hittingAfter hP α
 
 end IsEDetector
@@ -525,15 +527,15 @@ theorem IsEDetector.calibrateDetector (hM : IsEDetector M ℱ S) {ρ : ℝ≥0�
 the calibrated process reaches `c` is at most every time `t ≥ n` with `c ≤ ρ t`. -/
 theorem hittingAfter_calibrateDetector_le_of_le_mul {ρ c : ℝ≥0∞} {n t : ℕ} (hnt : n ≤ t)
     (hct : c ≤ ρ * t) (ω : Ω) :
-    hittingAfter (calibrateDetector ρ M) (Ici c) n ω ≤ t :=
-  hittingAfter_le_of_mem hnt (by
+    Function.hittingAfter (calibrateDetector ρ M · ω) (Ici c) n ≤ t :=
+  Function.hittingAfter_le_of_mem hnt (by
     rw [Set.mem_Ici, calibrateDetector_apply]
     exact hct.trans le_add_self)
 
 /-- **The clock bounds the alarm time by `c / ρ + n`** [Ram26, Remark 4.13]: the first time from
 `n ≠ 0` on at which the calibrated process reaches `c` is at most `c / ρ + n`. -/
 theorem toENNReal_hittingAfter_calibrateDetector_le {n : ℕ} (hn : n ≠ 0) (ρ c : ℝ≥0∞) (ω : Ω) :
-    ENat.toENNReal (hittingAfter (calibrateDetector ρ M) (Ici c) n ω) ≤ c / ρ + n := by
+    ENat.toENNReal (Function.hittingAfter (calibrateDetector ρ M · ω) (Ici c) n) ≤ c / ρ + n := by
   rcases eq_or_ne (c / ρ) ⊤ with htop | htop
   · simp [htop]
   -- the clock `ρ t` has reached `c` at the time `t = max n ⌈c / ρ⌉`

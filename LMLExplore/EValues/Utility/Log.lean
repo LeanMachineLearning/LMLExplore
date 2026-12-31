@@ -10,8 +10,8 @@ import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Basic.ENNReal.Real
 import LMLExplore.MeasureTheory.Integral.EReal
-import LMLExplore.Topology.Instances.EReal.Lemmas
 import Statlib.EValues.NumeraireExistence
+import TauCeti.Topology.Instances.EReal
 
 /-!
 # Expected logarithms of nonnegative functions with bounded means
@@ -44,6 +44,8 @@ to the almost everywhere limits of convex combinations of the tails of a sequenc
   logarithm**: `∫⁻ f ∂Q ≤ 1` implies `∫ log f ∂Q ≤ 0`.
 * `ProbabilityTheory.eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le`:
   `∫⁻ f * exp (-g) ∂Q ≤ exp c` implies `∫ log f ∂Q ≤ ∫ g ∂Q + c`.
+* `ProbabilityTheory.eintegral_log_le_eintegral_log_of_lintegral_mul_inv_le_one`:
+  `∫⁻ f * g⁻¹ ∂Q ≤ 1` implies `∫ log f ∂Q ≤ ∫ log g ∂Q`.
 * `ProbabilityTheory.ae_ne_top_of_eintegral_log_one_sub_add_mul_nonpos`: under a finite measure,
   a function with `∫ log (1 - t + t f) ∂Q ≤ 0` for one `t ∈ (0, 1)` is almost surely finite.
 * `ProbabilityTheory.lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos`:
@@ -141,6 +143,38 @@ lemma eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le [IsProbabilityM
     eintegral_add (by fun_prop) (by fun_prop) hZ_int
       (.inr (ne_top_of_le_ne_top (EReal.coe_ne_top c) hZ_le)) (.inl hg_top)
   _ ≤ ∫ᵉ ω, (g ω : EReal) ∂Q + c := by gcongr
+
+/-- **Comparison of expected logarithms.** For a probability measure `Q`, if the mean of `f * g⁻¹`
+is at most `1`, then the expected logarithm of `f` is at most that of `g`. -/
+lemma eintegral_log_le_eintegral_log_of_lintegral_mul_inv_le_one [IsProbabilityMeasure Q]
+    (hf : AEMeasurable f Q) {g : Ω → ℝ≥0∞} (hg : AEMeasurable g Q)
+    (h : ∫⁻ ω, f ω * (g ω)⁻¹ ∂Q ≤ 1) :
+    ∫ᵉ ω, ENNReal.log (f ω) ∂Q ≤ ∫ᵉ ω, ENNReal.log (g ω) ∂Q := by
+  rcases eq_or_ne (∫ᵉ ω, ENNReal.log (g ω) ∂Q) ⊥ with hg_bot | hg_bot
+  · -- `(log g)⁻ ≤ (log f)⁻ + (log (f / g))⁺`, so that the expected logarithm of `f` is also `⊥`
+    rw [hg_bot, le_bot_iff]
+    by_contra hf_bot
+    have hfg := ne_top_of_le_ne_top (ne_top_of_le_ne_top ENNReal.one_ne_top h)
+      (lintegral_toENNReal_log_le _ Q)
+    refine eintegral_ne_bot_iff_lintegral_ne_top.2 (ne_top_of_le_ne_top (ENNReal.add_ne_top.2
+      ⟨hfg, eintegral_ne_bot_iff_lintegral_ne_top.1 hf_bot⟩) ?_) hg_bot
+    rw [← lintegral_add_left' (by fun_prop)]
+    refine lintegral_mono fun ω ↦ ?_
+    simpa [div_eq_mul_inv, ENNReal.log_inv] using
+      ENNReal.toENNReal_log_div_le_add 1 (f ω) (g ω)
+  rcases eq_or_ne (∫ᵉ ω, ENNReal.log (g ω) ∂Q) ⊤ with hg_top | hg_top
+  · simp [hg_top]
+  -- `g` is almost everywhere the exponential of a real function
+  have hg0 := ae_ne_zero_ne_top_of_eintegral_log_ne_bot_of_ne_top hg hg_bot hg_top
+  have hlog : ∀ᵐ ω ∂Q, ((ENNReal.log (g ω)).toReal : EReal) = ENNReal.log (g ω) :=
+    hg0.mono fun ω hω ↦ EReal.coe_toReal (by simpa using hω.2) (by simpa using hω.1)
+  have key := eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le hf
+    (g := fun ω ↦ (ENNReal.log (g ω)).toReal) (by fun_prop) (c := 0) ?_
+  · rwa [eintegral_congr_ae hlog, EReal.coe_zero, add_zero] at key
+  · refine (lintegral_congr_ae ?_).trans_le (h.trans_eq (by simp))
+    filter_upwards [hlog] with ω hω
+    rw [← ENNReal.log_eq_iff, ENNReal.log_mul_add, ENNReal.log_mul_add, ENNReal.log_ofReal_exp,
+      ENNReal.log_inv, EReal.coe_neg, hω]
 
 /-- Under a finite measure, a function `f` with `∫ log (1 - t + t f) ∂Q ≤ 0` for some
 `t ∈ (0, 1)` is almost everywhere finite. -/

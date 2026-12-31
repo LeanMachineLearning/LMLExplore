@@ -181,23 +181,23 @@ theorem isEProcess_glrProcess (hQ : Q univ ≤ 1)
 null are at least `α⁻¹`, `⊤` if there is none. -/
 noncomputable def glrTime (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (α : ℝ≥0∞) :
     (ℕ → 𝓧) → WithTop ℕ :=
-  hittingAfter (glrProcess Q S) (Ici α⁻¹) 0
+  fun ω ↦ Function.hittingAfter (glrProcess Q S · ω) (Ici α⁻¹) 0
 
 /-- The definition of the generalized likelihood ratio test, as a hitting time. -/
 lemma glrTime_def (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (α : ℝ≥0∞) :
-    glrTime Q S α = hittingAfter (glrProcess Q S) (Ici α⁻¹) 0 :=
+    glrTime Q S α = (fun ω ↦ Function.hittingAfter (glrProcess Q S · ω) (Ici α⁻¹) 0) :=
   (rfl)
 
 /-- The generalized likelihood ratio test of level `α` has stopped by the time `n` exactly when the
 statistic was at least `α⁻¹` at some time `m ≤ n`. -/
 lemma glrTime_le_iff : glrTime Q S α ω ≤ n ↔ ∃ m ≤ n, α⁻¹ ≤ glrProcess Q S m ω := by
-  rw [glrTime_def, Nat.cast_withTop, hittingAfter_le_iff]
+  rw [glrTime_def, Nat.cast_withTop, Function.hittingAfter_le_iff]
   simp
 
 /-- The generalized likelihood ratio test of level `α` stops exactly when the statistic is at least
 `α⁻¹` at some time. -/
 lemma glrTime_lt_top_iff : glrTime Q S α ω < ⊤ ↔ ∃ n, α⁻¹ ≤ glrProcess Q S n ω := by
-  simp [glrTime_def, hittingAfter_lt_top_iff]
+  simp [glrTime_def, Function.hittingAfter_lt_top_iff]
 
 /-- The generalized likelihood ratio test of level `α` stops at the latest at a time at which the
 statistic is at least `α⁻¹`. -/
@@ -208,17 +208,17 @@ lemma glrTime_le (h : α⁻¹ ≤ glrProcess Q S n ω) : glrTime Q S α ω ≤ n
 `α⁻¹`. -/
 lemma inv_le_glrProcess_of_glrTime_eq (h : glrTime Q S α ω = n) : α⁻¹ ≤ glrProcess Q S n ω := by
   rw [glrTime_def] at h
-  exact mem_Ici.1 (hittingAfter_eq_coe_iff.1 h).2.1
+  exact mem_Ici.1 (Function.hittingAfter_eq_coe_iff.1 h).2.1
 
 /-- The generalized likelihood ratio test of a larger level stops earlier. -/
 @[gcongr]
 lemma glrTime_anti (h : α ≤ β) : glrTime Q S β ω ≤ glrTime Q S α ω :=
-  hittingAfter_apply_anti _ _ _ (Ici_subset_Ici.2 (ENNReal.inv_le_inv.2 h))
+  Function.hittingAfter_set_antitone _ _ (Ici_subset_Ici.2 (ENNReal.inv_le_inv.2 h))
 
 /-- The generalized likelihood ratio test of a larger null stops later. -/
 @[gcongr]
 lemma glrTime_mono_set (hST : S ⊆ T) : glrTime Q S α ω ≤ glrTime Q T α ω :=
-  hittingAfter_apply_le_of_forall_mem fun _ _ h ↦
+  Function.hittingAfter_le_of_forall_mem fun _ _ h ↦
     mem_Ici.2 ((mem_Ici.1 h).trans (glrProcess_anti hST))
 
 /-- The generalized likelihood ratio test of a nonempty null at a level `α < 1` makes at least one

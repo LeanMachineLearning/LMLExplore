@@ -10,7 +10,6 @@ public import LMLExplore.EValues.BipolarRate.Design.Algorithm
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.Data.EReal.Operations
-import LMLExplore.EValues.BipolarRate.Design.Growth
 import LMLExplore.EValues.TestBet
 import LMLExplore.Probability.HasLaw
 import LMLExplore.SequentialLearning.FiniteActions
@@ -161,7 +160,8 @@ theorem klBer_le_integral_pullCount_mul_bipolarRate (hΛ : ∀ ν ∈ Λ, IsMark
       ∫⁻ x in S, G x ∂stoppedHistMeasure alg (Environment.bandit ν) S ≤ 1 := fun ν _ hν ↦
     (setLIntegral_le_lintegral _ _).trans (lintegral_testBet_le_one hφm hφ1
       ⟨hδ, hδq.trans_lt hq⟩ hδq hq.le prob_le_one ((hφ _).trans_le (hEΛ ν hν)))
-  have hτ : ∫⁻ ω, ENat.toENNReal (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω)
+  have hτ : ∫⁻ ω, ENat.toENNReal
+      (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0)
       ∂trajMeasure alg (Environment.bandit κ) ≠ ⊤ := by
     simp only [S, hittingAfter_sigmaHistory_setOf_fst_eq, lintegral_const, measure_univ,
       mul_one]
@@ -174,12 +174,13 @@ theorem klBer_le_integral_pullCount_mul_bipolarRate (hΛ : ∀ ν ∈ Λ, IsMark
       ≤ ∫ᵉ x, ENNReal.log (G x) ∂stoppedHistMeasure alg (Environment.bandit κ) S :=
         klBer_le_eintegral_log_testBet hφm hφ1 hδ hδq hq ((hφ _).symm ▸ hEκ)
     _ = ∫ᵉ ω, ENNReal.log (G (stoppedValue (sigmaHistory IT.obs IT.action IT.feedback)
-          (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0) ω))
+          (fun ω ↦ Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0) ω))
             ∂trajMeasure alg (Environment.bandit κ) :=
         ((hseq.hasLaw_stoppedValue_sigmaHistory hS).eintegral_comp hlog).symm
     _ ≤ designGrowth (fun b ↦ κ b) ((fun (ν : Kernel α 𝓧) b ↦ ν b) '' Λ) fun b ↦
           (∫⁻ ω, (pullCount IT.action b
-            (hittingAfter (sigmaHistory IT.obs IT.action IT.feedback) S 0 ω).untopA ω : ℝ≥0∞)
+            (Function.hittingAfter (sigmaHistory IT.obs IT.action IT.feedback · ω) S 0).untopA ω :
+              ℝ≥0∞)
               ∂trajMeasure alg (Environment.bandit κ)).toNNReal :=
         hseq.eintegral_log_le_designGrowth hΛ hS hGm hGΛ hτ
     _ ≤ _ := (designGrowth_le_mul_bipolarRate_of_forall_ne

@@ -9,6 +9,8 @@ public import LMLExplore.Analysis.Convex.Bregman.Euclidean
 public import LMLExplore.NumberTheory.Harmonic.Bounds
 public import LMLExplore.OnlineLearning.FTRL.Stability
 
+import TauCeti.Analysis.Convex.Strong
+
 /-!
 # FTRL-Proximal and follow-the-leader on quadratized losses
 

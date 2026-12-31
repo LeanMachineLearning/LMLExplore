@@ -10,7 +10,6 @@ public import TauCeti.Probability.Kernel.ClosedClass.Basic
 public import TauCeti.Probability.Process.MarkovChain
 
 import LMLExplore.Probability.Process.Filtration
-import Mathlib.Probability.Martingale.Convergence
 import TauCeti.Probability.MarkovChain.Stationary
 
 /-!
@@ -82,7 +81,9 @@ theorem Invariant.ae_eq_integral_markovChainLaw_dirac_of_comp_shift_ae_eq (hπ :
   have hfn (n : ℕ) : f ∘ (shift S)^[n] =ᵐ[P] f := by
     induction n with
     | zero => simp
-    | succ n ih => exact (hT.quasiMeasurePreserving.ae_eq_comp ih).trans hfs
+    | succ n ih =>
+      rw [Function.iterate_succ, ← Function.comp_assoc]
+      exact (hT.quasiMeasurePreserving.ae_eq_comp ih).trans hfs
   -- Step 1: the conditional mean of `f` given the states up to time `n` is `h` at the shifted path
   have hcond (n : ℕ) : P[f | Filtration.piLE n] =ᵐ[P] h ∘ (shift S)^[n] := by
     have hint : Integrable f (markovChainLaw ((κ ^ n : Kernel S S) ∘ₘ π) κ) := by
@@ -154,8 +155,9 @@ theorem Invariant.ergodic_shift_markovChainLaw_iff_forall_isClosedSet (hπ : κ.
     set E := (fun ω : ℕ → S ↦ ω 0) ⁻¹' s
     have hE : E ≤ᵐ[P] shift S ⁻¹' E := by
       -- `E \ shift S ⁻¹' E` is by definition the event `ω 0 ∈ s`, `ω 1 ∈ sᶜ`
-      refine ae_subset.2 ((Measure.markovChainLaw_inter_preimage_eval_succ π κ 0
+      refine ae_subset.2 ((Measure.markovChainLaw_inter_preimage_eval_add π κ 0 1
         (Filtration.measurable_piLE_apply le_rfl hs) hs.compl).trans ?_)
+      rw [pow_one]
       exact setLIntegral_eq_zero (hP0.measurable hs) fun ω hω ↦ (isClosedSet_def κ s).1 hcl _ hω
     have h := herg.ae_empty_or_univ_of_ae_le_preimage (hP0.measurable hs).nullMeasurableSet hE
     rw [← hP0.measure_preimage hs.nullMeasurableSet,

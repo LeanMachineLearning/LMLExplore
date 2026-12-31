@@ -14,7 +14,7 @@ public import Mathlib.Probability.Moments.IntegrableExpMul
 public import Mathlib.Probability.Moments.SubGaussian
 public import LMLExplore.Probability.Moments.IntegrableExpMul
 public import LMLExplore.Probability.Moments.MGF.Dominated
-public import TauCeti.Analysis.Convex.Conjugate
+public import TauCeti.Analysis.Convex.Conjugate.Basic
 import TauCeti.InformationTheory.KullbackLeibler.Variational
 
 /-!

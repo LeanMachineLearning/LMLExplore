@@ -12,7 +12,7 @@ public import LeanMachineLearning.ForMathlib.Analysis.Convex.Bregman.Basic
 public import Mathlib.Analysis.Calculus.FDeriv.Add
 public import Mathlib.Analysis.Calculus.FDeriv.Comp
 public import Mathlib.Analysis.Calculus.FDeriv.WithLp
-public import Mathlib.Analysis.Convex.Strong
+public import Mathlib.Analysis.Convex.Strong.Basic
 public import Mathlib.Analysis.Normed.Lp.PiLp
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
 

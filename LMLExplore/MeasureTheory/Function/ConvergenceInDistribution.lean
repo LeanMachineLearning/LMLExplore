@@ -15,7 +15,6 @@ import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.MeasureTheory.OptimalTransport.Wasserstein.KantorovichRubinstein
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
-import TauCeti.MeasureTheory.Measure.Portmanteau
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Map
 import TauCeti.MeasureTheory.OptimalTransport.Wasserstein.Moment
 
@@ -219,9 +218,10 @@ variable [TopologicalSpace E] [OpensMeasurableSpace E] [HasOuterApproxClosed E]
 `P(Z ∈ G) ≤ liminf P(X i ∈ G)` for `G` open. -/
 theorem measure_preimage_le_liminf_of_isOpen (h : TendstoInDistribution X l Z μ μ') {G : Set E}
     (hG : IsOpen G) : μ' (Z ⁻¹' G) ≤ liminf (fun i ↦ μ i (X i ⁻¹' G)) l := by
-  simpa only [ProbabilityMeasure.coe_mk, Measure.map_apply_of_aemeasurable h.aemeasurable_limit
-    hG.measurableSet, Measure.map_apply_of_aemeasurable (h.forall_aemeasurable _)
-    hG.measurableSet] using ProbabilityMeasure.le_liminf_measure_open_of_tendsto h.tendsto hG
+  simpa only [Measure.coe_toProbabilityMeasure,
+    Measure.map_apply_of_aemeasurable h.aemeasurable_limit hG.measurableSet,
+    Measure.map_apply_of_aemeasurable (h.forall_aemeasurable _) hG.measurableSet]
+    using ProbabilityMeasure.le_liminf_measure_open_of_tendsto h.tendsto hG
 
 /-- **Fatou's lemma for the convergence in distribution**: if the variables `X i` converge in
 distribution to `Z` and `f` is lower semicontinuous with values in `ℝ≥0∞`, then
@@ -272,9 +272,9 @@ theorem exists_setLIntegral_eNorm_le_of_unifIntegrable {Ω : Type*} {mΩ : Measu
   obtain ⟨δ, hδ, hδε⟩ := unifIntegrable_iff.1 hX ε hε
   obtain ⟨R, hR⟩ := ProbabilityMeasure.exists_measure_nndist_ge_le_of_tendsto h.tendsto 0 hδ
   refine ⟨R, hR.mono fun i hi ↦ lintegral_eNorm_le_eLpNorm_one.trans (hδε i _ ?_)⟩
-  have hs : MeasurableSet {y : E | R ≤ nndist 0 y} :=
+  have hs : MeasurableSet {y : E | R ≤ nnDist 0 y} :=
     (isClosed_le continuous_const (by fun_prop)).measurableSet
-  rw [ProbabilityMeasure.coe_mk,
+  rw [Measure.coe_toProbabilityMeasure,
     Measure.map_apply_of_aemeasurable (h.forall_aemeasurable i) hs] at hi
   simpa using hi
 
@@ -319,16 +319,16 @@ theorem tendsto_integral_of_forall_exists_setLIntegral_eNorm_le [NormedSpace ℝ
     fun ε hε ↦ by
       obtain ⟨R, hR⟩ := htail ε hε
       refine ⟨R, hR.mono fun i hi ↦ le_trans ?_ hi⟩
-      have hs : MeasurableSet {y : E | R < nndist 0 y} :=
+      have hs : MeasurableSet {y : E | R < nnDist 0 y} :=
         (isOpen_lt continuous_const (by fun_prop)).measurableSet
-      rw [ProbabilityMeasure.coe_mk, Measure.restrict_map_of_aemeasurable (hX i) hs,
+      rw [Measure.coe_toProbabilityMeasure, Measure.restrict_map_of_aemeasurable (hX i) hs,
         lintegral_map' hd.aemeasurable (hX i).restrict]
       simp only [ENNReal.toReal_one, ENNReal.rpow_one, edist_zero_left]
-      exact lintegral_mono_set fun ω (hω : R < nndist 0 (X i ω)) ↦ by simpa using hω.le
+      exact lintegral_mono_set fun ω (hω : R < nnDist 0 (X i ω)) ↦ by simpa using hω.le
   -- hence the laws converge for the `1`-Wasserstein distance
   have hW := TauCeti.tendsto_wassersteinEDist_of_tendsto_probabilityMeasure_of_tendsto_lintegral
     one_ne_zero ENNReal.one_ne_top h.tendsto 0 (by
-      rw [ProbabilityMeasure.coe_mk, lintegral_map' hd.aemeasurable hZ]
+      rw [Measure.coe_toProbabilityMeasure, lintegral_map' hd.aemeasurable hZ]
       simpa only [ENNReal.toReal_one, ENNReal.rpow_one, edist_zero_left, eNorm_eq_nnNorm] using
         hZi.hasFiniteIntegral.ne) hlim
   refine tendsto_iff_edist_tendsto_0.2 <| tendsto_of_tendsto_of_tendsto_of_le_of_le'
@@ -337,7 +337,7 @@ theorem tendsto_integral_of_forall_exists_setLIntegral_eNorm_le [NormedSpace ℝ
     ((integrable_map_measure aestronglyMeasurable_id (hX i)).2 hi)
     ((integrable_map_measure aestronglyMeasurable_id hZ).2 hZi)
   rw [integral_map (hX i) aestronglyMeasurable_id, integral_map hZ aestronglyMeasurable_id] at key
-  simpa only [eDist_eq_eNorm_sub, id_eq, ProbabilityMeasure.coe_mk, ENNReal.coe_one, one_mul]
+  simpa only [eDist_eq_eNorm_sub, id_eq, Measure.coe_toProbabilityMeasure, ENNReal.coe_one, one_mul]
     using key
 
 section UnifIntegrable

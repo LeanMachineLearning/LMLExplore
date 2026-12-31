@@ -684,7 +684,8 @@ lemma hittingAfter_expBlockMixture_le {j : ℕ} (hB : 0 ≤ B j) (hm : m j ≠ 0
     (hα0 : 0 < α) (hα1 : α < 1) {k : ℕ} {ω : ℕ → 𝓧}
     (hk : Real.log (2 * m j / (α * blockMixtureWeight B j)) ≤
       ∑ i ∈ Finset.range k, v j (seqBlock (m j) i ω)) :
-    hittingAfter (expBlockMixture m v B) (Set.Ici (ENNReal.ofReal α)⁻¹) 1 ω ≤ (k * m j : ℕ) := by
+    Function.hittingAfter (expBlockMixture m v B · ω) (Set.Ici (ENNReal.ofReal α)⁻¹) 1 ≤
+      (k * m j : ℕ) := by
   set w := blockMixtureWeight B j
   set h := Real.log (2 * m j / (α * w))
   have hw0 : 0 < w := blockMixtureWeight_pos B j
@@ -699,7 +700,7 @@ lemma hittingAfter_expBlockMixture_le {j : ℕ} (hB : 0 ≤ B j) (hm : m j ≠ 0
     nlinarith
   -- the walk starts at `0 < h`, so it reaches `h` after at least one block
   have hk1 : k ≠ 0 := Finset.ne_zero_of_sum_range_ne_zero (hh.trans_le hk).ne'
-  refine hittingAfter_le_of_mem (Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk1 hm)) ?_
+  refine Function.hittingAfter_le_of_mem (Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk1 hm)) ?_
   rw [Set.mem_Ici]
   refine le_trans ?_ (ofReal_le_expBlockMixture B j (k * m j) ω)
   rw [Nat.mul_mod_left, Nat.mul_div_cancel k (Nat.pos_of_ne_zero hm), Function.iterate_zero,
@@ -720,8 +721,8 @@ lemma lintegral_hittingAfter_expBlockMixture_le (Q : Measure 𝓧) [IsProbabilit
     (hB : 0 ≤ B j) (hm : m j ≠ 0) (hvm : Measurable (v j)) (hbdd : BddAbove (Set.range (v j)))
     (hpos : 0 < ∫ x, v j x ∂Measure.pi fun _ : Fin (m j) ↦ Q) {α : ℝ} (hα0 : 0 < α)
     (hα1 : α < 1) :
-    ∫⁻ ω, ENat.toENNReal (hittingAfter (expBlockMixture m v B) (Set.Ici (ENNReal.ofReal α)⁻¹) 1
-        ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+    ∫⁻ ω, ENat.toENNReal (Function.hittingAfter (expBlockMixture m v B · ω)
+      (Set.Ici (ENNReal.ofReal α)⁻¹) 1) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
       ENNReal.ofReal (m j / (∫ x, v j x ∂Measure.pi fun _ : Fin (m j) ↦ Q) *
         (Real.log (2 * m j / (α * blockMixtureWeight B j)) + max 0 (⨆ x, v j x))) := by
   have hvC (x : Fin (m j) → 𝓧) : v j x ≤ max 0 (⨆ x, v j x) :=
