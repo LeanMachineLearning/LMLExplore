@@ -27,6 +27,7 @@ import TauCeti.MeasureTheory.Measure.ProductKernel
 import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.Independence.Map
 import TauCeti.Probability.Independence.Pi
+import TauCeti.Probability.ProductMeasure
 
 /-!
 # Infinite products of probability measures: coordinatewise properties, first and next terms
@@ -76,10 +77,8 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   probability of `C n` under the product law tends to that of `A`; the special cases
   `MeasureTheory.tendsto_measure_pi_one_of_ae_eventually_mem` and
   `MeasureTheory.tendsto_measure_pi_zero_of_ae_eventually_notMem` have limits `1` and `0`.
-* `ProbabilityTheory.indepSet_eval_preimage_infinitePi`: under a product of probability measures,
-  events of two different coordinates are independent;
-  `ProbabilityTheory.iIndepFun_comp_eval_infinitePi`: almost everywhere measurable functions of the
-  coordinates are independent.
+* `ProbabilityTheory.iIndepFun_comp_eval_infinitePi`: under a product of probability measures,
+  almost everywhere measurable functions of the coordinates are independent.
 * `ProbabilityTheory.indepFun_fst_apply_of_dependsOn`,
   `ProbabilityTheory.indepFun_snd_apply_of_dependsOn`: under the product of a product of
   probability measures and of a probability measure, in this order or in the other one, a
@@ -93,8 +92,6 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.Measure.ae_forall_apply_infinitePi`: if, for each `i` of a countable index type,
   `p i` holds almost everywhere under `μ i`, then almost surely under `Measure.infinitePi μ` every
   coordinate `x i` satisfies `p i`.
-* `MeasureTheory.Measure.ae_forall_notMem_infinitePi`: if each `N i` is `μ i`-null, then almost
-  surely under `Measure.infinitePi μ` no coordinate `x i` is in `N i`.
 * `MeasureTheory.Measure.ae_of_ae_infinitePi_map`: a property of almost every point of the
   product of the images `(μ i).map (f i)` holds for the coordinatewise image of almost every point
   of the product of the `μ i`.
@@ -153,11 +150,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
   finite product `Measure.pi`.
 * `MeasureTheory.Measure.lintegral_infinitePi_congr_of_dependsOn`: the integral of a function of
   the coordinates in a set only depends on the factors of these coordinates.
-* `MeasureTheory.Measure.infinitePi_map_domRestrict_prod`: under a product of probability measures,
-  the joint law of the restrictions to two disjoint sets of coordinates is the product of the
-  products of the factors of these coordinates.
-* `MeasureTheory.Measure.infinitePi_map_domRestrict_prodMk_eval`: the same for a set of coordinates
-  and one coordinate that is not in it.
+* `MeasureTheory.Measure.infinitePi_map_domRestrict_prodMk_eval`: under a product of probability
+  measures `μ i`, the joint law of the coordinates in a set `t` and of a coordinate `i ∉ t` is the
+  product of `Measure.infinitePi fun j : t ↦ μ j` and `μ i`.
 * `MeasureTheory.Measure.lintegral_infinitePi_eq_of_add_sum_eq_sum`: polarization for i.i.d. laws,
   from the convex combinations of finitely many probability measures to every probability measure
   in their linear span.
@@ -579,14 +574,6 @@ theorem ae_forall_apply_infinitePi {ι : Type*} [Countable ι] {X : ι → Type*
     ∀ᵐ x ∂Measure.infinitePi μ, ∀ i, p i (x i) :=
   ae_all_iff.2 fun i ↦ (measurePreserving_eval_infinitePi μ i).quasiMeasurePreserving.ae (h i)
 
-/-- Under a countable product of probability measures, if each `N i` is null for `μ i`, then
-almost surely no coordinate `x i` is in `N i`. -/
-theorem ae_forall_notMem_infinitePi {ι : Type*} [Countable ι] {X : ι → Type*}
-    [∀ i, MeasurableSpace (X i)] (μ : ∀ i, Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
-    {N : ∀ i, Set (X i)} (h : ∀ i, μ i (N i) = 0) :
-    ∀ᵐ x ∂Measure.infinitePi μ, ∀ i, x i ∉ N i :=
-  ae_forall_apply_infinitePi μ fun i ↦ measure_eq_zero_iff_ae_notMem.1 (h i)
-
 /-- If almost every point of the product of the images `(μ i).map (f i)` satisfies a property,
 then so does the image `fun i ↦ f i (x i)` of almost every point of the product of the `μ i`:
 the product of the images is the image of the product. -/
@@ -894,51 +881,24 @@ theorem lintegral_infinitePi_congr_of_dependsOn {μ μ' : (i : ι) → Measure (
 
 end Update
 
-open ProbabilityTheory in
-/-- **Disjoint sets of coordinates are independent under a product of probability measures `μ i`.**
-For disjoint sets `s` and `t` of coordinates, of any cardinality, the joint law of the restrictions
-to `s` and to `t` is the product of two measures: the product of the `μ i` for `i ∈ s`, and that of
-the `μ i` for `i ∈ t`. -/
-theorem infinitePi_map_domRestrict_prod {ι : Type*} {X : ι → Type*} [∀ i, MeasurableSpace (X i)]
-    (μ : (i : ι) → Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)] {s t : Set ι}
-    (hst : Disjoint s t) :
-    (infinitePi μ).map (fun x ↦ (s.domRestrict x, t.domRestrict x)) =
-      (infinitePi fun i : s ↦ μ i).prod (infinitePi fun i : t ↦ μ i) := by
-  -- `s.domRestrict` is `fun x (i : s) ↦ x i` (`Set.domRestrict_def`)
-  have h : IndepFun s.domRestrict t.domRestrict (infinitePi μ) :=
-    (iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).indepFun_set s t hst
-      measurable_pi_apply
-  rw [h.map_prod_eq_prod_map_map (by fun_prop) (by fun_prop), infinitePi_map_restrict',
-    infinitePi_map_restrict']
-
 /-- Under a product of probability measures, the joint law of the coordinates in a set `t` and of a
 coordinate `i ∉ t` is the product of the product of the factors of the coordinates in `t` and of the
-factor `i`. -/
+factor `i`. Tau Ceti's `TauCeti.MeasureTheory.Measure.infinitePi_map_eval_prod_comp_of_injective` is
+for the pair in the other order, and for the coordinates read along any injective map. -/
 theorem infinitePi_map_domRestrict_prodMk_eval {ι : Type*} {X : ι → Type*}
     [∀ i, MeasurableSpace (X i)] (μ : (i : ι) → Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
     {t : Set ι} {i : ι} (hi : i ∉ t) :
     (infinitePi μ).map (fun x ↦ (t.domRestrict x, x i)) =
       (infinitePi fun j : t ↦ μ j).prod (μ i) := by
-  have h := congrArg (Measure.map (Prod.map id fun y ↦ y ⟨i, rfl⟩))
-    (infinitePi_map_domRestrict_prod μ (t := {i}) (by simpa using hi))
-  rwa [map_map (by fun_prop) (by fun_prop), ← map_prod_map _ _ measurable_id (by fun_prop),
-    map_id, infinitePi_map_eval] at h
+  rw [← prod_swap, ← TauCeti.MeasureTheory.Measure.infinitePi_map_eval_prod_comp_of_injective μ
+    Subtype.val_injective (by simpa using hi), map_map measurable_swap (by fun_prop)]
+  simp [Function.comp_def, Set.domRestrict_def]
 
 end MeasureTheory.Measure
 
 namespace ProbabilityTheory
 
 open MeasureTheory
-
-/-- Under a product of probability measures, events of two different coordinates are independent. -/
-theorem indepSet_eval_preimage_infinitePi {ι : Type*} {X : ι → Type*}
-    [∀ i, MeasurableSpace (X i)] (μ : ∀ i, Measure (X i)) [∀ i, IsProbabilityMeasure (μ i)]
-    {i j : ι} (hij : i ≠ j) {s : Set (X i)} {t : Set (X j)} (hs : MeasurableSet s)
-    (ht : MeasurableSet t) :
-    IndepSet (Function.eval i ⁻¹' s) (Function.eval j ⁻¹' t) (Measure.infinitePi μ) :=
-  (indepSet_iff_measure_inter_eq_mul (measurable_pi_apply i hs) (measurable_pi_apply j ht) _).2
-    (((iIndepFun_infinitePi (P := μ) (X := fun _ x ↦ x) fun _ ↦ measurable_id).indepFun
-      hij).measure_inter_preimage_eq_mul s t hs ht)
 
 /-- Under a product of probability measures, almost everywhere measurable functions of the
 coordinates are independent. Mathlib's `iIndepFun_infinitePi` is for measurable functions. -/
@@ -1030,9 +990,9 @@ lemma infinitePi_uniformOn_cond_setOf_eq_true [DecidableEq ι] (j k : ι) :
   split_ifs with hjk
   · rw [hjk, Set.inter_self, infinitePi_uniformOn_setOf_eq_true]
     exact ENNReal.inv_mul_cancel (by simp) (by simp)
-  · have h := (indepSet_eval_preimage_infinitePi (fun _ : ι ↦ uniformOn (Set.univ : Set Bool))
-      (Ne.symm hjk) (measurableSet_singleton true)
-      (measurableSet_singleton true)).measure_inter_eq_mul
+  · have h := ((TauCeti.Probability.iIndepFun_eval_infinitePi fun _ : ι ↦
+      uniformOn (Set.univ : Set Bool)).indepFun (Ne.symm hjk)).measure_inter_preimage_eq_mul
+        {true} {true} (measurableSet_singleton true) (measurableSet_singleton true)
     -- the two events are the preimages of `{true}` by the coordinates `k` and `j`
     change Measure.infinitePi _ ({z : ι → Bool | z k = true} ∩ {z : ι → Bool | z j = true}) =
       Measure.infinitePi _ {z : ι → Bool | z k = true} *

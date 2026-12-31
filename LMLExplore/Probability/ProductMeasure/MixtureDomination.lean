@@ -20,6 +20,7 @@ import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import Mathlib.Probability.Kernel.RadonNikodym
 import Statlib.Divergence.KullbackLeibler.Basic
+import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.Probability.StrongLaw
 
 /-!
@@ -256,7 +257,7 @@ lemma exists_lintegral_mul_le_lintegral_bind [MeasurableSpace.CountablyGenerated
   -- Jensen's inequality at these coordinates
   have hjensen : ∀ᵐ y ∂Measure.pi (fun _ : Fin n ↦ Q),
       ENNReal.ofReal (c * Real.exp (∑ i, g (y i))) ≤ ∫⁻ R, ρ R y ∂π := by
-    filter_upwards [Measure.ae_pi_of_forall_ae fun _ : Fin n ↦ hgood] with y hy
+    filter_upwards [Measure.ae_pi_of_ae fun _ : Fin n ↦ hgood] with y hy
     set H : Measure 𝓨 → ℝ := fun R ↦ ∑ i, ℓ (R, y i)
     have hHi : Integrable H π := integrable_finsetSum _ fun i _ ↦ (hy i).2
     have hρH : ∀ᵐ R ∂π, ENNReal.ofReal (Real.exp (H R)) ≤ ρ R y := by

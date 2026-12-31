@@ -10,7 +10,7 @@ public import LMLExplore.EValues.Numeraire
 import LMLExplore.EValues.BipolarRate.Saturation
 import LMLExplore.EValues.BipolarRate.SingleLetter
 import LMLExplore.EValues.EffectiveSet.ConvexSample
-import LMLExplore.MeasureTheory.Constructions.Pi
+import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
@@ -129,7 +129,7 @@ theorem IsNumeraire.prod_sampleNull_of_convex {Q₁ : Measure 𝓧} [IsFiniteMea
     _ = c ^ n := by simp [c, Measure.pi_pi, ENNReal.inv_pow]
   -- the numeraire is positive at every observation
   have hE0 : ∀ᵐ x ∂(Measure.pi fun _ : Fin n ↦ Q₁), ∀ i, E (x i) ≠ 0 :=
-    Measure.ae_pi_of_forall_ae fun _ ↦ hE.ae_ne_zero hS₁
+    Measure.ae_pi_of_ae fun _ ↦ hE.ae_ne_zero hS₁
   rw [TauCeti.pi_withDensity _ fun _ ↦ hE_inv.const_smul c]
   calc _ ≤ c ^ n • (Measure.pi fun _ : Fin n ↦ Q₁).withDensity fun x ↦ (∏ i, E (x i))⁻¹ := by
         gcongr

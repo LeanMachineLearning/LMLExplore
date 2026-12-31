@@ -16,6 +16,7 @@ import LMLExplore.Probability.ProductMeasure
 import LeanMachineLearning.ForMathlib.InformationTheory.KullbackLeibler.MapSequence
 import Statlib.Divergence.FDiv.TrimApprox
 import TauCeti.MeasureTheory.Measure.Dirac
+import TauCeti.Probability.Independence.InfinitePi
 
 /-!
 # The relative entropies of the marginals of a law with respect to a product law
@@ -166,7 +167,8 @@ private lemma klDiv_map_domRestrict_union_eq_klDiv_map_prodMk [IsFiniteMeasure �
     klDiv (μ.map (s ∪ t).domRestrict) (Measure.infinitePi fun i : ↥(s ∪ t) ↦ ν i) =
       klDiv (μ.map fun x ↦ (s.domRestrict x, t.domRestrict x))
         ((Measure.infinitePi fun i : s ↦ ν i).prod (Measure.infinitePi fun i : t ↦ ν i)) := by
-  rw [← Measure.infinitePi_map_domRestrict_prod ν hst, ← Measure.infinitePi_map_restrict']
+  rw [← TauCeti.Probability.infinitePi_map_pair_domRestrict ν hst,
+    ← Measure.infinitePi_map_restrict']
   refine klDiv_map_eq_klDiv_map_of_comap_eq _ _ (measurable_restrict _) (by fun_prop) ?_
   refine Eq.trans ?_ (MeasurableSpace.comap_prodMk _ _).symm
   simp_rw [comap_domRestrict_eq_cylinderEvents, cylinderEvents_union]
