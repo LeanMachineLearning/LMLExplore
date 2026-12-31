@@ -20,8 +20,8 @@ two densities, and two bounds on the integral of the square root of the density.
 
 ## Main statements
 
-* `LMLExplore.lintegral_min_rnDeriv_one_le`: `∫⁻ x, min (μ.rnDeriv ν x) 1 ∂ν ≤ μ A + ν Aᶜ` for a
-  measurable set `A`.
+* `LMLExplore.lintegral_min_rnDeriv_one_le`: `∫⁻ x, min (μ.rnDeriv ν x) 1 ∂ν ≤ μ A + ν Aᶜ` for
+  every set `A`.
 * `LMLExplore.ofReal_exp_neg_klDiv_div_two_le_lintegral_min_rnDeriv`: the stronger form
   `exp (-KL(μ ‖ ν)) / 2 ≤ ∫⁻ x, min (μ.rnDeriv ν x) 1 ∂ν` of the Bretagnolle–Huber inequality.
 * `LMLExplore.lintegral_rnDeriv_rpow_half_le`: the Cauchy–Schwarz bound
@@ -59,13 +59,14 @@ open scoped ENNReal
 
 namespace LMLExplore
 
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ ν : Measure Ω} {A : Set Ω}
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ ν : Measure Ω}
 
-/-- Lower bound on `μ A + ν Aᶜ` by the integral of the minimum of the density `μ.rnDeriv ν`
-and `1`. -/
-lemma lintegral_min_rnDeriv_one_le (hA : MeasurableSet A) :
+/-- Lower bound on `μ A + ν Aᶜ`, for any set `A`, by the integral of the minimum of the density
+`μ.rnDeriv ν` and `1`. -/
+lemma lintegral_min_rnDeriv_one_le (A : Set Ω) :
     ∫⁻ x, min (μ.rnDeriv ν x) 1 ∂ν ≤ μ A + ν Aᶜ := by
-  rw [← lintegral_add_compl _ hA]
+  rw [← setLIntegral_univ, ← union_compl_self A]
+  refine (lintegral_union_le _ _ _).trans ?_
   gcongr
   · exact (lintegral_mono fun x ↦ min_le_left _ _).trans (Measure.setLIntegral_rnDeriv_le A)
   · exact (lintegral_mono fun x ↦ min_le_right _ _).trans (setLIntegral_one _).le
@@ -116,26 +117,6 @@ lemma lintegral_rnDeriv_rpow_half_le :
               exact Measure.lintegral_rnDeriv_le
     _ = ((μ univ + ν univ) * ∫⁻ x, min (μ.rnDeriv ν x) 1 ∂ν) ^ (1 / 2 : ℝ) := by
         rw [ENNReal.mul_rpow_of_nonneg _ _ (by norm_num), mul_comm]
-
-/-- The integral of the square root of the density `μ.rnDeriv ν` with respect to `ν` is the
-integral of `exp (-llr μ ν / 2)` with respect to `μ`. -/
-lemma lintegral_rnDeriv_rpow_half_eq [SigmaFinite μ] [SigmaFinite ν] (hμν : μ ≪ ν) :
-    ∫⁻ x, μ.rnDeriv ν x ^ (1 / 2 : ℝ) ∂ν
-      = ∫⁻ x, ENNReal.ofReal (exp (-llr μ ν x / 2)) ∂μ := by
-  rw [← lintegral_rnDeriv_mul hμν (by fun_prop)]
-  refine lintegral_congr_ae ?_
-  filter_upwards [Measure.rnDeriv_lt_top μ ν] with x hx
-  by_cases h0 : μ.rnDeriv ν x = 0
-  · simp [h0, ENNReal.zero_rpow_of_pos]
-  · have hpos : 0 < (μ.rnDeriv ν x).toReal := ENNReal.toReal_pos h0 hx.ne
-    have h_exp : exp (-llr μ ν x / 2) = (μ.rnDeriv ν x).toReal ^ (-1 / 2 : ℝ) := by
-      rw [llr, Real.rpow_def_of_pos hpos]
-      congr 1
-      ring
-    rw [h_exp, ← ENNReal.ofReal_rpow_of_pos hpos, ENNReal.ofReal_toReal hx.ne]
-    calc μ.rnDeriv ν x ^ (1 / 2 : ℝ) = μ.rnDeriv ν x ^ (1 + (-1 / 2) : ℝ) := by norm_num
-      _ = μ.rnDeriv ν x ^ (1 : ℝ) * μ.rnDeriv ν x ^ (-1 / 2 : ℝ) := ENNReal.rpow_add _ _ h0 hx.ne
-      _ = μ.rnDeriv ν x * μ.rnDeriv ν x ^ (-1 / 2 : ℝ) := by rw [ENNReal.rpow_one]
 
 /-- Jensen bound: for probability measures at finite relative entropy,
 `exp (-KL(μ ‖ ν) / 2) ≤ ∫⁻ x, (μ.rnDeriv ν x) ^ (1 / 2) ∂ν`. Together with

@@ -121,17 +121,18 @@ theorem abs_integral_sub_integral_le_mul_tvDist_of_forall_sub_le [IsFiniteMeasur
   exact (abs_integral_sub_integral_le_mul_tvDist_div_two hμν hfμ hfν (ae_of_all _ hmem)
     (ae_of_all _ hmem)).trans_eq (by ring)
 
-/-- **Two losses against measures close in total variation**: for finite measures `μ` and `ν` of
-the same mass and nonnegative functions `f` and `g` with `c ≤ f x + g x` everywhere,
+/-- **Two losses against measures close in total variation**: for a finite measure `μ` and a
+measure `ν` of the same mass and nonnegative functions `f` and `g` with `c ≤ f x + g x` everywhere,
 `c * (μ univ - tvDist μ ν / 2) ≤ ∫ f dμ + ∫ g dν`. For probability measures and the indicators
 `f = 1_s` and `g = 1_{sᶜ}` this is `μ s + ν sᶜ ≥ 1 - tvDist μ ν / 2`; for general losses it bounds
 from below the sum of the expected losses of any decision made from a sample of `μ` or of `ν`,
 when the losses of the two hypotheses add up to at least `c` at every decision. -/
-theorem mul_sub_tvDist_div_two_le_integral_add_integral [IsFiniteMeasure μ] [IsFiniteMeasure ν]
+theorem mul_sub_tvDist_div_two_le_integral_add_integral [IsFiniteMeasure μ]
     (hμν : μ univ = ν univ) {f g : 𝓧 → ℝ} (hfm : Measurable f) (hgm : Measurable g)
     (hf : Integrable f μ) (hg : Integrable g ν) (hf0 : 0 ≤ f) (hg0 : 0 ≤ g) {c : ℝ}
     (hc : ∀ x, c ≤ f x + g x) :
     c * (μ.real univ - tvDist μ ν / 2) ≤ ∫ x, f x ∂μ + ∫ x, g x ∂ν := by
+  have : IsFiniteMeasure ν := ⟨hμν.symm.trans_lt (measure_lt_top μ univ)⟩
   have hreal : ν.real univ = μ.real univ := by simp [measureReal_def, hμν]
   have hint0 : 0 ≤ ∫ x, f x ∂μ + ∫ x, g x ∂ν :=
     add_nonneg (integral_nonneg hf0) (integral_nonneg hg0)
