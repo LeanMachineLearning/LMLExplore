@@ -68,8 +68,8 @@ In the namespace `LMLExplore.Identification`:
   `IdentTask.exists_identAlg_attainsCharTime_expFamily_of_unbounded`,
   `exists_identAlg_attainsCharTime_baiTask_restrict`: one family of algorithms attains the
   characteristic time on exponential families, in the three cases above.
-* `IdentTask.exists_identAlg_attainsCharTime_vecExpFamily`: one family of algorithms attains the
-  characteristic time on exponential families with vector statistics.
+* `IdentTask.exists_identAlg_attainsCharTime_exponentialFamilyMeasure`: one family of algorithms
+  attains the characteristic time on exponential families with vector statistics.
 * `exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_gaussianMeanVarBandit_restrict`: one family of
   algorithms, `δ`-PAC for every `δ > 0`, attains the characteristic time at every model of best arm
   identification among Gaussian arms with unknown positive variances.
@@ -214,7 +214,7 @@ natural parameters in the interior, let the alternatives to every answer be in `
 sampling rule `alg` and identification algorithms `A δ` with that sampling rule, `δ`-correct when
 they stop for every `δ ≥ 0`, which attain the characteristic time at every admissible model of `S`
 with a single correct answer. -/
-theorem exists_identAlg_attainsCharTime_vecExpFamily (hT : ∀ a, Measurable (T a))
+theorem exists_identAlg_attainsCharTime_exponentialFamilyMeasure (hT : ∀ a, Measurable (T a))
     (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a))
     (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     (h_alt : ∀ j, task.alt j ⊆ S) :
@@ -222,10 +222,10 @@ theorem exists_identAlg_attainsCharTime_vecExpFamily (hT : ∀ a, Measurable (T 
       (∀ δ, 0 ≤ δ → task.IsDeltaCorrectOnStop (A δ) δ) ∧
       ∀ θ ∈ task.M, θ ∈ S → ∀ i, task.correct θ = {i} → task.AttainsCharTime A θ := by
   obtain ⟨j, N, g, hj, hdet⟩ :=
-    task.exists_isExpert_determinesDesignRate_vecExpFamily hT hν hη h_alt
+    task.exists_isExpert_determinesDesignRate_exponentialFamilyMeasure hT hν hη h_alt
   obtain ⟨alg, A, hA, hcorrect, h⟩ := task.exists_identAlg_attainsDesignRate hj
   exact ⟨alg, A, hA, hcorrect, fun θ hθ hθS i hi ↦ (attainsDesignRate_iff_attainsCharTime
-    (designRate_eq_inv_charTime_vecExpFamily hi hT hν hη (h_alt i) hθS)).1
+    (designRate_eq_inv_charTime_exponentialFamilyMeasure hi hT hν hη (h_alt i) hθS)).1
     (h θ hθ i hi (hdet θ hθS i))⟩
 
 end VecExpFamily
@@ -333,13 +333,14 @@ theorem exists_identAlg_isDeltaPAC_attainsCharTime_baiTask_gaussianMeanVarBandit
       ∀ θ ∈ ((baiTask Bandits.gaussianMeanVarBandit fun θ a ↦ (θ a).1).restrict S).M,
         ((baiTask Bandits.gaussianMeanVarBandit fun θ a ↦ (θ a).1).restrict
           S).AttainsCharTime A θ := by
-  obtain ⟨alg, A, hA, hcorrect, h⟩ := IdentTask.exists_identAlg_attainsCharTime_vecExpFamily
+  obtain ⟨alg, A, hA, hcorrect, h⟩ :=
+    IdentTask.exists_identAlg_attainsCharTime_exponentialFamilyMeasure
     ((baiTask (Bandits.gaussianMeanVarBandit (α := α)) fun θ a ↦ (θ a).1).restrict S) (S := S)
     (ρ := fun _ ↦ gaussianReal 0 1) (T := fun _ ↦ gaussianMeanVarStat)
     (η := fun θ a ↦ gaussianMeanVarNatParam (θ a).1 (θ a).2)
     (fun _ ↦ measurable_gaussianMeanVarStat)
-    (fun θ hθ a ↦ by simp [vecExpFamily_gaussianMeanVarNatParam _ (hS θ hθ a)])
-    (fun θ hθ a ↦ gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet _ (hS θ hθ a))
+    (fun θ hθ a ↦ by simp [exponentialFamilyMeasure_gaussianMeanVarNatParam _ (hS θ hθ a)])
+    (fun θ hθ a ↦ gaussianMeanVarNatParam_mem_interior_naturalParameterSpace _ (hS θ hθ a))
     fun j ↦ by rw [IdentTask.alt_restrict]; exact Set.inter_subset_right
   -- every model has a unique best arm, hence a finite characteristic time
   have h_best (θ) (hθ : θ ∈ ((baiTask Bandits.gaussianMeanVarBandit

@@ -130,8 +130,8 @@ theorem inner_vecNatParam_sub_le_of_variance_le (hρ : IsMinimalExponentialFamil
     linarith
   · have ht' := interior_subset ht
     simpa [inner_sub_left] using inner_inverse_fderiv_vecMeanMap_le hν
-      (vecNatParam_mem_interior_vecIntegrableExpSet (hsub (h_mem t ht')))
-      (vecNatParam_mem_interior_vecIntegrableExpSet (h_mem t ht')) (h _ (h_mem t ht')) (m - m')
+      (vecNatParam_mem_interior_naturalParameterSpace (hsub (h_mem t ht')))
+      (vecNatParam_mem_interior_naturalParameterSpace (h_mem t ht')) (h _ (h_mem t ht')) (m - m')
 
 /-! ### From the natural parameters to the relative entropies -/
 
@@ -152,8 +152,8 @@ theorem klDiv_vecNatParam_le_of_inner_vecNatParam_sub_le (hρ : IsMinimalExponen
       klDiv (exponentialFamilyMeasure ν T (ν.vecNatParam T m))
         (exponentialFamilyMeasure ν T (ν.vecNatParam T m')) := by
   have h_mem (t : ℝ) (ht : t ∈ Icc (0 : ℝ) 1) := hconv.lineMap_mem hm' hm ht
-  have hνm' := interior_subset (vecNatParam_mem_interior_vecIntegrableExpSet hm')
-  have hρm' := interior_subset (vecNatParam_mem_interior_vecIntegrableExpSet (hsub hm'))
+  have hνm' := interior_subset (vecNatParam_mem_interior_naturalParameterSpace hm')
+  have hρm' := interior_subset (vecNatParam_mem_interior_naturalParameterSpace (hsub hm'))
   have h_deriv (t : ℝ) (ht : t ∈ Icc (0 : ℝ) 1) :=
     ((hasGradientAt_toReal_klDiv_vecNatParam hν (h_mem t ht) hνm').hasFDerivAt.sub
       (hasGradientAt_toReal_klDiv_vecNatParam hρ
@@ -165,8 +165,9 @@ theorem klDiv_vecNatParam_le_of_inner_vecNatParam_sub_le (hρ : IsMinimalExponen
     simp only [Function.comp_apply, Pi.sub_apply, AffineMap.lineMap_apply_zero, klDiv_self,
       ENNReal.toReal_zero, sub_self, AffineMap.lineMap_apply_one, sub_nonneg] at h01
     refine (ENNReal.toReal_le_toReal ?_ ?_).1 h01
-    · simp [klDiv_vecExpFamily (vecNatParam_mem_interior_vecIntegrableExpSet (hsub hm)) hρm']
-    · simp [klDiv_vecExpFamily (vecNatParam_mem_interior_vecIntegrableExpSet hm) hνm']
+    · simp [klDiv_exponentialFamilyMeasure
+        (vecNatParam_mem_interior_naturalParameterSpace (hsub hm)) hρm']
+    · simp [klDiv_exponentialFamilyMeasure (vecNatParam_mem_interior_naturalParameterSpace hm) hνm']
   · have ht' := interior_subset ht
     rw [interior_Icc] at ht
     have h' := h _ (h_mem t ht')
@@ -180,7 +181,7 @@ theorem klDiv_vecNatParam_le_of_inner_vecNatParam_sub_le (hρ : IsMinimalExponen
 /-- The comparison of the relative entropies to the members of mean `m` implies that of the
 cumulant generating functions of `T` under these members, at a point `η` of both domains, interior
 to that of `ν`. -/
-private lemma vecLogPartition_sub_le_of_klDiv_le [NeZero ρ] (hν : IsMinimalExponentialFamily ν T)
+private lemma logPartition_sub_le_of_klDiv_le [NeZero ρ] (hν : IsMinimalExponentialFamily ν T)
     (hsub : ν.vecExpFamilyMeans T ⊆ ρ.vecExpFamilyMeans T) (hm : m ∈ ν.vecExpFamilyMeans T)
     (h : ∀ m' ∈ ν.vecExpFamilyMeans T,
       klDiv (exponentialFamilyMeasure ρ T (ρ.vecNatParam T m'))
@@ -194,15 +195,16 @@ private lemma vecLogPartition_sub_le_of_klDiv_le [NeZero ρ] (hν : IsMinimalExp
   have hm' := vecMeanMap_mem_vecExpFamilyMeans hην
   set m' := ν.vecMeanMap T (ν.vecNatParam T m + η)
   have hνm' : ν.vecNatParam T m' = ν.vecNatParam T m + η := vecNatParam_vecMeanMap hν hην
-  have hρm' := vecNatParam_mem_interior_vecIntegrableExpSet (hsub hm')
-  have hνm := interior_subset (vecNatParam_mem_interior_vecIntegrableExpSet hm)
+  have hρm' := vecNatParam_mem_interior_naturalParameterSpace (hsub hm')
+  have hνm := interior_subset (vecNatParam_mem_interior_naturalParameterSpace hm)
   have := isProbabilityMeasure_exponentialFamilyMeasure (interior_subset hρm')
-  have h1 := (ofReal_inner_sub_vecLogPartition_le_klDiv
+  have h1 := (ofReal_inner_sub_logPartition_le_klDiv
     ((memLp_exponentialFamilyMeasure hρm' 1).integrable le_rfl)
-    (interior_subset (vecNatParam_mem_interior_vecIntegrableExpSet (hsub hm))) hηρ).trans (h m' hm')
+    (interior_subset (vecNatParam_mem_interior_naturalParameterSpace (hsub hm))) hηρ).trans
+      (h m' hm')
   rw [hνm', ← vecMeanMap_def, vecMeanMap_vecNatParam (hsub hm')] at h1
-  have h2 := ENNReal.toReal_mono (by simp [klDiv_vecExpFamily hην hνm]) h1
-  rw [ENNReal.toReal_ofReal', toReal_klDiv_vecExpFamily hην hνm, ← vecMeanMap_def] at h2
+  have h2 := ENNReal.toReal_mono (by simp [klDiv_exponentialFamilyMeasure hην hνm]) h1
+  rw [ENNReal.toReal_ofReal', toReal_klDiv_exponentialFamilyMeasure hην hνm, ← vecMeanMap_def] at h2
   have h3 := (le_max_left _ _).trans h2
   simp only [add_sub_cancel_left, sub_add_cancel_left, inner_neg_right, real_inner_comm η] at h3
   linarith
@@ -224,7 +226,7 @@ private lemma lintegral_ofReal_exp_inner_smul_le_of_klDiv_le [NeZero ρ] [NeZero
     ∫⁻ x, ENNReal.ofReal (exp ⟪s • η, T x⟫) ∂(exponentialFamilyMeasure ν T (ν.vecNatParam T m)) ≤
       ENNReal.ofReal (exp (s * (logPartition ρ T (ρ.vecNatParam T m + η) -
         logPartition ρ T (ρ.vecNatParam T m)))) := by
-  have hρm := interior_subset (vecNatParam_mem_interior_vecIntegrableExpSet (hsub hm))
+  have hρm := interior_subset (vecNatParam_mem_interior_naturalParameterSpace (hsub hm))
   have h_eq : (1 - s) • ρ.vecNatParam T m + s • (ρ.vecNatParam T m + η) =
       ρ.vecNatParam T m + s • η := by module
   have h_mem := convex_naturalParameterSpace ρ T hρm hηρ (sub_nonneg.2 hs01.2) hs01.1
@@ -232,10 +234,10 @@ private lemma lintegral_ofReal_exp_inner_smul_le_of_klDiv_le [NeZero ρ] [NeZero
   have h_conv := (convexOn_logPartition ρ T).2 hρm hηρ (sub_nonneg.2 hs01.2) hs01.1
     (sub_add_cancel 1 s)
   rw [h_eq] at h_mem h_conv
-  rw [lintegral_ofReal_exp_inner_vecExpFamily
-    (interior_subset (vecNatParam_mem_interior_vecIntegrableExpSet hm)) (interior_subset hs)]
+  rw [lintegral_ofReal_exp_inner_exponentialFamilyMeasure
+    (interior_subset (vecNatParam_mem_interior_naturalParameterSpace hm)) (interior_subset hs)]
   gcongr
-  refine (vecLogPartition_sub_le_of_klDiv_le hν hsub hm h h_mem hs).trans ?_
+  refine (logPartition_sub_le_of_klDiv_le hν hsub hm h h_mem hs).trans ?_
   simp only [smul_eq_mul] at h_conv
   linarith
 
@@ -261,18 +263,18 @@ theorem lintegral_ofReal_exp_inner_le_of_klDiv_le [NeZero ρ]
       ∫⁻ x, ENNReal.ofReal (exp ⟪η, T x⟫) ∂(exponentialFamilyMeasure ρ T (ρ.vecNatParam T m)) := by
   rcases eq_zero_or_neZero ν with rfl | hν0
   · simp
-  have hνm := vecNatParam_mem_interior_vecIntegrableExpSet hm
-  have hρm := interior_subset (vecNatParam_mem_interior_vecIntegrableExpSet (hsub hm))
+  have hνm := vecNatParam_mem_interior_naturalParameterSpace hm
+  have hρm := interior_subset (vecNatParam_mem_interior_naturalParameterSpace (hsub hm))
   have hθ := interior_subset hνm
   have hTρ := aestronglyMeasurable_of_mem_interior_naturalParameterSpace
-    (vecNatParam_mem_interior_vecIntegrableExpSet (hsub hm))
+    (vecNatParam_mem_interior_naturalParameterSpace (hsub hm))
   have hTν := aestronglyMeasurable_of_mem_interior_naturalParameterSpace hνm
   rcases eq_or_ne
     (∫⁻ x, ENNReal.ofReal (exp ⟪η, T x⟫) ∂(exponentialFamilyMeasure ρ T (ρ.vecNatParam T m))) ∞
     with h_top | h_top
   · rw [h_top]
     exact le_top
-  have hηρ := (lintegral_ofReal_exp_inner_vecExpFamily_ne_top_iff hTρ hρm).1 h_top
+  have hηρ := (lintegral_ofReal_exp_inner_exponentialFamilyMeasure_ne_top_iff hTρ hρm).1 h_top
   set θ := ν.vecNatParam T m
   set θ' := ρ.vecNatParam T m
   set L := logPartition ρ T (θ' + η) - logPartition ρ T θ'
@@ -285,7 +287,8 @@ theorem lintegral_ofReal_exp_inner_le_of_klDiv_le [NeZero ρ]
   -- Step 2: `S` is closed, by Fatou's lemma.
   have hS : IsClosed S :=
     (lowerSemicontinuous_lintegral_ofReal_exp_inner
-      (hTν.mono_ac (vecExpFamily_absolutelyContinuous ν T θ))).isClosed_epigraph.preimage
+      (hTν.mono_ac
+        (exponentialFamilyMeasure_absolutelyContinuous ν T θ))).isClosed_epigraph.preimage
       ((by fun_prop : Continuous fun s : ℝ ↦ s • η).prodMk
         (ENNReal.continuous_ofReal.comp (by fun_prop : Continuous fun s : ℝ ↦ exp (s * L))))
   -- Step 3: `S` contains `1`, by continuous induction on `[0, 1]`.
@@ -294,7 +297,7 @@ theorem lintegral_ofReal_exp_inner_le_of_klDiv_le [NeZero ρ]
       (h_int (left_mem_Icc.2 zero_le_one) (by simpa using hνm)) (fun s ⟨hs, hs01⟩ y hy ↦ ?_)
       (right_mem_Icc.2 zero_le_one)
     have hsν : θ + s • η ∈ naturalParameterSpace ν T :=
-      (lintegral_ofReal_exp_inner_vecExpFamily_ne_top_iff hTν hθ).1
+      (lintegral_ofReal_exp_inner_exponentialFamilyMeasure_ne_top_iff hTν hθ).1
         (hs.trans_lt ENNReal.ofReal_lt_top).ne
     suffices h_ev : ∀ᶠ t in 𝓝[>] s, θ + t • η ∈ interior (naturalParameterSpace ν T) by
       obtain ⟨t, ht, hty, ht1⟩ := (h_ev.and (inter_mem (Ioc_mem_nhdsGT hy)
@@ -310,7 +313,7 @@ theorem lintegral_ofReal_exp_inner_le_of_klDiv_le [NeZero ρ]
       convert this using 1
       module
   rw [mem_ofPred_eq, one_smul, one_mul,
-    ← lintegral_ofReal_exp_inner_vecExpFamily hρm hηρ] at h1
+    ← lintegral_ofReal_exp_inner_exponentialFamilyMeasure hρm hηρ] at h1
   exact h1
 
 end MeasureTheory.Measure

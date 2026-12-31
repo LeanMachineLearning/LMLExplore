@@ -119,7 +119,7 @@ lemma expFamilyEstimate_mem_interior
     expFamilyEstimate ρ T η₀ n h a ∈ interior (naturalParameterSpace (ρ a) (T a)) := by
   by_cases ha : statMean' T n h a ∈ (ρ a).vecExpFamilyMeans (T a)
   · rw [expFamilyEstimate_of_mem ha]
-    exact Measure.vecNatParam_mem_interior_vecIntegrableExpSet ha
+    exact Measure.vecNatParam_mem_interior_naturalParameterSpace ha
   · rwa [expFamilyEstimate_of_notMem ha]
 
 /-- If the empirical mean of the statistic of an arm is the mean of a member of the family, it is

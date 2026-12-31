@@ -166,9 +166,9 @@ theorem hasUniformExponents_expFamily {ρ : Measure 𝓧} [NeZero ρ] {T : 𝓧 
     exact Measure.isProbabilityMeasure_expFamily hη
   -- the uniform semicontinuity for vector statistics, applied to a real statistic
   rw [← naturalParameterSpace_eq_integrableExpSet] at hη₀
-  obtain ⟨r, hr, h⟩ := Measure.exists_forall_mul_klDiv_vecExpFamily_le hη₀ hε
-  simp only [naturalParameterSpace_eq_integrableExpSet, Measure.vecExpFamily_eq_expFamily,
-    Real.norm_eq_abs] at h
+  obtain ⟨r, hr, h⟩ := Measure.exists_forall_mul_klDiv_exponentialFamilyMeasure_le hη₀ hε
+  simp only [naturalParameterSpace_eq_integrableExpSet,
+    Measure.exponentialFamilyMeasure_eq_expFamily, Real.norm_eq_abs] at h
   refine ⟨r, hr, ?_⟩
   rintro _ ⟨η, hη, rfl⟩ R hR hRT
   by_cases hRη : R ≪ ρ.expFamily T η

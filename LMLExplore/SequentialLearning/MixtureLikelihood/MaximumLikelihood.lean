@@ -104,7 +104,7 @@ lemma expFamilyLogLikelihood_sub_eq_sum_mul_toReal_klDiv
           (exponentialFamilyMeasure (ρ a) (T a) (φ a))).toReal := by
   rw [expFamilyLogLikelihood_eq_sum_arm, expFamilyLogLikelihood_eq_sum_arm, ← sum_sub_distrib]
   refine sum_congr rfl fun a _ ↦ ?_
-  rw [hx a, Measure.toReal_klDiv_vecExpFamily (hη a) (hφ a), ← Measure.vecMeanMap_def,
+  rw [hx a, Measure.toReal_klDiv_exponentialFamilyMeasure (hη a) (hφ a), ← Measure.vecMeanMap_def,
     inner_sub_right]
   simp only [inner_smul_right, real_inner_comm]
   ring
@@ -158,7 +158,7 @@ lemma exists_forall_expFamilyLogLikelihood_sub_le {K : Set ((a : α) → E a)} (
       ∀ φ ∈ K, expFamilyLogLikelihood ρ T η x - expFamilyLogLikelihood ρ T φ x ≤
         L * x.1 * ‖φ - η‖ ^ 2 := by
   classical
-  choose L hL using fun a ↦ Measure.exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq
+  choose L hL using fun a ↦ Measure.exists_forall_toReal_klDiv_exponentialFamilyMeasure_le_mul_sq
     (hK.image (continuous_apply a)) (by rintro _ ⟨η, hη, rfl⟩; exact hKρ η hη a)
   refine ⟨univ.sup L, fun x η hη h_max φ hφ ↦ ?_⟩
   rw [expFamilyLogLikelihood_sub_eq_sum_mul_toReal_klDiv (hKρ η hη)

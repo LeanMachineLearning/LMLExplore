@@ -101,7 +101,7 @@ lemma cost_eq_ofReal_expFamilyLogLikelihood_sub
     ENNReal.ofReal_sum_of_nonneg fun a _ ↦ by positivity]
   refine Finset.sum_congr rfl fun a _ ↦ ?_
   rw [hν θ hθ a, hν θ' hθ' a, ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_toReal]
-  rw [Measure.klDiv_vecExpFamily (hηθ a) (hθ'_mem a)]
+  rw [Measure.klDiv_exponentialFamilyMeasure (hηθ a) (hθ'_mem a)]
   exact ENNReal.ofReal_ne_top
 
 /-- Let `θ` be a model whose vector of natural parameters `η θ` is a maximum likelihood estimate of

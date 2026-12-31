@@ -38,8 +38,8 @@ statistics satisfy it with `b = 0`.
 
 * `Learning.IsAlgEnvSeq.hasBernsteinIncrements_statNoise_bandit`: the increments of the noise of
   sub-exponential statistics have Bernstein tails given the past.
-* `Learning.exists_forall_hasBernsteinIncrements_statNoise_vecExpFamily`: for arms in exponential
-  families, with natural parameters in compact sets.
+* `Learning.exists_forall_hasBernsteinIncrements_statNoise_exponentialFamilyMeasure`: for arms in
+  exponential families, with natural parameters in compact sets.
 
 ## Implementation notes
 
@@ -122,7 +122,7 @@ stochastic bandit whose arms have the laws of natural parameters `η a ∈ K a`,
 noise of the statistics, centered at their means, have Bernstein tails given the past and the action
 of the current round, with the constants `2 D` and `c`, where `D` is the maximum of `1` and the sum
 of the dimensions of the spaces `E a`. -/
-theorem exists_forall_hasBernsteinIncrements_statNoise_vecExpFamily {ρ : α → Measure 𝓨}
+theorem exists_forall_hasBernsteinIncrements_statNoise_exponentialFamilyMeasure {ρ : α → Measure 𝓨}
     (hT : ∀ a, Measurable (T a)) {K : (a : α) → Set (E a)} (hK : ∀ a, IsCompact (K a))
     (hKρ : ∀ a, K a ⊆ interior (naturalParameterSpace (ρ a) (T a))) :
     ∃ c > 0, ∀ {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω) [IsFiniteMeasure P]

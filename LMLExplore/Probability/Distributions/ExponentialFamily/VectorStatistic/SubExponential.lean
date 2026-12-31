@@ -76,11 +76,11 @@ theorem exists_forall_hasSubexponentialMGF_inner_sub_vecMeanMap {𝓧 E : Type*}
     have hint {t : ℝ} (ht : δ⁻¹ * |t| ≤ 1) :
         Integrable (fun x ↦ exp (t * ⟪u, T x⟫)) (exponentialFamilyMeasure ρ T η) := by
       refine integrable_of_mem_integrableExpSet ?_
-      rw [integrableExpSet_inner_vecExpFamily hηρ, mem_preimage]
+      rw [integrableExpSet_inner_exponentialFamilyMeasure hηρ, mem_preimage]
       exact interior_subset (hδρ (hmem ht))
     refine ⟨fun t ht ↦ hint ht, fun t ht ↦ ?_⟩
     rw [← exp_cgf (hint ht), exp_le_exp,
-      cgf_inner_vecExpFamily hηρ (interior_subset (hδρ (hmem ht)))]
+      cgf_inner_exponentialFamilyMeasure hηρ (interior_subset (hδρ (hmem ht)))]
     have h := (le_abs_self _).trans
       (hC η (Metric.self_subset_cthickening K hη) (η + t • u) (hmem ht))
     rw [(hasFDerivAt_logPartition (hKρ hη)).fderiv, ← vecMeanMap_def] at h

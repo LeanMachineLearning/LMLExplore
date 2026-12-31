@@ -45,22 +45,23 @@ first one.
 
 In the namespace `MeasureTheory.Measure`:
 
-* `ofReal_inner_sub_vecLogPartition_le_klDiv`: the variational lower bound on `KL(R, ρ_η)`, for a
+* `ofReal_inner_sub_logPartition_le_klDiv`: the variational lower bound on `KL(R, ρ_η)`, for a
   statistic with values in any real Hilbert space.
-* `klDiv_vecExpFamily_le_klDiv_of_integral_eq`: `ρ_η₀` minimizes the relative entropy to a member
-  among the laws with its mean of the statistic.
-* `klDiv_vecExpFamily_eq_zero_iff`: `KL(ρ_η, ρ_η') = 0` if and only if `⟪η' - η, T⟫` is almost
-  everywhere constant.
-* `toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily`: the symmetrized relative entropy
-  between two members, through the mean map.
+* `klDiv_exponentialFamilyMeasure_le_klDiv_of_integral_eq`: `ρ_η₀` minimizes the relative entropy to
+  a member among the laws with its mean of the statistic.
+* `klDiv_exponentialFamilyMeasure_eq_zero_iff`: `KL(ρ_η, ρ_η') = 0` if and only if `⟪η' - η, T⟫` is
+  almost everywhere constant.
+* `toReal_klDiv_exponentialFamilyMeasure_add_toReal_klDiv_exponentialFamilyMeasure`: the symmetrized
+  relative entropy between two members, through the mean map.
 * `hasGradientAt_toReal_klDiv_vecNatParam`: in a minimal family, the gradient in the first mean of
   the relative entropy to a fixed member.
-* `exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq`: the quadratic bound on the relative entropy
-  between two members, on a compact set of natural parameters.
-* `continuousOn_klDiv_vecExpFamily_left`: for `η'` in `TauCeti.naturalParameterSpace ρ T`, the map
-  `η ↦ KL(ρ_η, ρ_η')` is continuous on the interior of this set.
+* `exists_forall_toReal_klDiv_exponentialFamilyMeasure_le_mul_sq`: the quadratic bound on the
+  relative entropy between two members, on a compact set of natural parameters.
+* `continuousOn_klDiv_exponentialFamilyMeasure_left`: for `η'` in
+  `TauCeti.naturalParameterSpace ρ T`, the map `η ↦ KL(ρ_η, ρ_η')` is continuous on the interior of
+  this set.
 * `exists_forall_norm_sub_le_mul_one_add_klDiv`: the linear growth of `KL(ρ_η₀, ρ_η)`.
-* `exists_forall_mul_klDiv_vecExpFamily_le`: the semicontinuity, uniform in the member.
+* `exists_forall_mul_klDiv_exponentialFamilyMeasure_le`: the semicontinuity, uniform in the member.
 
 ## Implementation notes
 
@@ -94,7 +95,8 @@ variable {𝓧 E : Type*} {m𝓧 : MeasurableSpace 𝓧} [NormedAddCommGroup E] 
 
 /-- If `⟪u, T⟫` is `ρ`-almost everywhere constant, the members of natural parameters `η + u` and `η`
 are equal. -/
-lemma vecExpFamily_add_of_ae_eq_const (hu : (fun x ↦ ⟪u, T x⟫) =ᵐ[ρ] fun _ ↦ c) (η : E) :
+lemma exponentialFamilyMeasure_add_of_ae_eq_const (hu : (fun x ↦ ⟪u, T x⟫) =ᵐ[ρ] fun _ ↦ c)
+    (η : E) :
     exponentialFamilyMeasure ρ T (η + u) = exponentialFamilyMeasure ρ T η := by
   have h : (fun x ↦ ⟪η + u, T x⟫) =ᵐ[ρ] fun x ↦ ⟪η, T x⟫ + c := by
     filter_upwards [hu] with x hx
@@ -104,7 +106,7 @@ lemma vecExpFamily_add_of_ae_eq_const (hu : (fun x ↦ ⟪u, T x⟫) =ᵐ[ρ] fu
 
 /-- If `⟪u, T⟫` is `ρ`-almost everywhere constant, `exp ⟪η + u, T⟫` is integrable if and only if
 `exp ⟪η, T⟫` is. -/
-lemma add_mem_vecIntegrableExpSet_iff_of_ae_eq_const
+lemma add_mem_naturalParameterSpace_iff_of_ae_eq_const
     (hu : (fun x ↦ ⟪u, T x⟫) =ᵐ[ρ] fun _ ↦ c) :
     η + u ∈ naturalParameterSpace ρ T ↔ η ∈ naturalParameterSpace ρ T := by
   have h : (fun x ↦ exp ⟪η + u, T x⟫) =ᵐ[ρ] fun x ↦ exp ⟪η, T x⟫ * exp c := by
@@ -115,20 +117,20 @@ lemma add_mem_vecIntegrableExpSet_iff_of_ae_eq_const
 
 /-- The relative entropy between two members `ρ_η` and `ρ_η'` of an exponential family is zero if
 and only if `⟪η' - η, T⟫` is `ρ`-almost everywhere constant. -/
-theorem klDiv_vecExpFamily_eq_zero_iff (hη : η ∈ naturalParameterSpace ρ T)
+theorem klDiv_exponentialFamilyMeasure_eq_zero_iff (hη : η ∈ naturalParameterSpace ρ T)
     (hη' : η' ∈ naturalParameterSpace ρ T) :
     klDiv (exponentialFamilyMeasure ρ T η) (exponentialFamilyMeasure ρ T η') = 0 ↔
       ∃ c, (fun x ↦ ⟪η' - η, T x⟫) =ᵐ[ρ] fun _ ↦ c := by
   rw [klDiv_eq_zero_iff]
   refine ⟨fun h ↦ ⟨logPartition ρ T η' - logPartition ρ T η, ?_⟩, fun ⟨c, hc⟩ ↦ ?_⟩
-  · have h_llr := llr_vecExpFamily (η := η) hη'
+  · have h_llr := llr_exponentialFamilyMeasure (η := η) hη'
     rw [← h] at h_llr
     have h_self := llr_self (exponentialFamilyMeasure ρ T η)
-    filter_upwards [(absolutelyContinuous_vecExpFamily hη).ae_le h_llr,
-      (absolutelyContinuous_vecExpFamily hη).ae_le h_self] with x h₁ h₂
+    filter_upwards [(absolutelyContinuous_exponentialFamilyMeasure hη).ae_le h_llr,
+      (absolutelyContinuous_exponentialFamilyMeasure hη).ae_le h_self] with x h₁ h₂
     rw [h₂, Pi.zero_apply, ← neg_sub η' η, inner_neg_left] at h₁
     linarith
-  · have h := vecExpFamily_add_of_ae_eq_const hc η
+  · have h := exponentialFamilyMeasure_add_of_ae_eq_const hc η
     rw [add_sub_cancel] at h
     exact h.symm
 
@@ -137,7 +139,7 @@ theorem klDiv_vecExpFamily_eq_zero_iff (hη : η ∈ naturalParameterSpace ρ T)
 /-- **The variational lower bound on the relative entropy to a member.** For a statistic with values
 in a real Hilbert space, a probability measure `R` that integrates it, and `η` and `η'` with
 integrable exponential moments, `⟪η' - η, ∫ T dR⟫ - (ψ(η') - ψ(η)) ≤ KL(R, ρ_η)`. -/
-theorem ofReal_inner_sub_vecLogPartition_le_klDiv [CompleteSpace E] [IsProbabilityMeasure R]
+theorem ofReal_inner_sub_logPartition_le_klDiv [CompleteSpace E] [IsProbabilityMeasure R]
     (hT : Integrable T R) (hη : η ∈ naturalParameterSpace ρ T)
     (hη' : η' ∈ naturalParameterSpace ρ T) :
     ENNReal.ofReal (⟪η' - η, ∫ x, T x ∂R⟫ -
@@ -148,8 +150,8 @@ theorem ofReal_inner_sub_vecLogPartition_le_klDiv [CompleteSpace E] [IsProbabili
   have hmem : η + (η' - η) ∈ naturalParameterSpace ρ T := by rwa [add_sub_cancel]
   have h := ofReal_integral_sub_log_integral_exp_le_klDiv
     (ν := exponentialFamilyMeasure ρ T η) (hT.const_inner (η' - η)) (mem_naturalParameterSpace.1
-      (by rwa [vecIntegrableExpSet_vecExpFamily hη, mem_preimage]))
-  rwa [integral_inner hT, ← logPartition_def, vecLogPartition_vecExpFamily hη hmem,
+      (by rwa [naturalParameterSpace_exponentialFamilyMeasure hη, mem_preimage]))
+  rwa [integral_inner hT, ← logPartition_def, logPartition_exponentialFamilyMeasure hη hmem,
     add_sub_cancel] at h
 
 section FiniteDimensional
@@ -161,21 +163,22 @@ variable [FiniteDimensional ℝ E]
 /-- The sum of the relative entropies, in the two orders, between the two members of the family with
 natural parameters `η` and `η'` in the interior of `naturalParameterSpace ρ T`, is
 `⟪m(η') - m(η), η' - η⟫`, with `m` the mean map. -/
-lemma toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily
+lemma toReal_klDiv_exponentialFamilyMeasure_add_toReal_klDiv_exponentialFamilyMeasure
     (hη : η ∈ interior (naturalParameterSpace ρ T))
     (hη' : η' ∈ interior (naturalParameterSpace ρ T)) :
     (klDiv (exponentialFamilyMeasure ρ T η) (exponentialFamilyMeasure ρ T η')).toReal +
         (klDiv (exponentialFamilyMeasure ρ T η') (exponentialFamilyMeasure ρ T η)).toReal =
       ⟪ρ.vecMeanMap T η' - ρ.vecMeanMap T η, η' - η⟫ := by
-  rw [toReal_klDiv_vecExpFamily hη (interior_subset hη'),
-    toReal_klDiv_vecExpFamily hη' (interior_subset hη), ← vecMeanMap_def, ← vecMeanMap_def]
+  rw [toReal_klDiv_exponentialFamilyMeasure hη (interior_subset hη'),
+    toReal_klDiv_exponentialFamilyMeasure hη' (interior_subset hη), ← vecMeanMap_def,
+    ← vecMeanMap_def]
   rw [← neg_sub η' η, inner_neg_right, inner_sub_left]
   ring
 
 /-- **A quadratic bound on the relative entropy.** On a compact subset of the interior of
 `naturalParameterSpace ρ T`, the relative entropy between two members of the family is at most a
 constant times the square of the distance between their natural parameters. -/
-lemma exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq {K : Set E} (hK : IsCompact K)
+lemma exists_forall_toReal_klDiv_exponentialFamilyMeasure_le_mul_sq {K : Set E} (hK : IsCompact K)
     (hKρ : K ⊆ interior (naturalParameterSpace ρ T)) :
     ∃ L : ℝ≥0, ∀ η ∈ K, ∀ η' ∈ K,
       (klDiv (exponentialFamilyMeasure ρ T η) (exponentialFamilyMeasure ρ T η')).toReal ≤
@@ -186,7 +189,8 @@ lemma exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq {K : Set E} (hK : IsComp
   refine ⟨L, fun η hη η' hη' ↦ ?_⟩
   calc (klDiv (exponentialFamilyMeasure ρ T η) (exponentialFamilyMeasure ρ T η')).toReal
   _ ≤ ⟪ρ.vecMeanMap T η' - ρ.vecMeanMap T η, η' - η⟫ := by
-    rw [← toReal_klDiv_vecExpFamily_add_toReal_klDiv_vecExpFamily (hKρ hη) (hKρ hη')]
+    rw [← toReal_klDiv_exponentialFamilyMeasure_add_toReal_klDiv_exponentialFamilyMeasure
+      (hKρ hη) (hKρ hη')]
     exact le_add_of_nonneg_right ENNReal.toReal_nonneg
   _ ≤ ‖ρ.vecMeanMap T η' - ρ.vecMeanMap T η‖ * ‖η' - η‖ := real_inner_le_norm _ _
   _ ≤ L * ‖η' - η‖ * ‖η' - η‖ := by
@@ -199,11 +203,11 @@ lemma exists_forall_toReal_klDiv_vecExpFamily_le_mul_sq {K : Set E} (hK : IsComp
 /-- **The relative entropy is continuous in its first argument along the family**: in finite
 dimension, for `η'` in `naturalParameterSpace ρ T`, the relative entropy `KL(ρ_η, ρ_η')` between two
 members of the family is a continuous function of `η` in the interior of this set. -/
-theorem continuousOn_klDiv_vecExpFamily_left (hη' : η' ∈ naturalParameterSpace ρ T) :
+theorem continuousOn_klDiv_exponentialFamilyMeasure_left (hη' : η' ∈ naturalParameterSpace ρ T) :
     ContinuousOn (fun η ↦ klDiv (exponentialFamilyMeasure ρ T η) (exponentialFamilyMeasure ρ T η'))
       (interior (naturalParameterSpace ρ T)) := by
   refine ContinuousOn.congr (fun η hη ↦ ContinuousAt.continuousWithinAt ?_)
-    fun η hη ↦ klDiv_vecExpFamily hη hη'
+    fun η hη ↦ klDiv_exponentialFamilyMeasure hη hη'
   have hψ := analyticOnNhd_logPartition η hη
   simp only [bregDiv]
   exact ENNReal.continuous_ofReal.continuousAt.comp
@@ -223,14 +227,15 @@ theorem hasGradientAt_toReal_klDiv_vecNatParam (hT : IsMinimalExponentialFamily 
       (ρ.vecNatParam T m - η') m := by
   have h_nat := hasFDerivAt_vecNatParam hT hm
   have h_psi := (hasFDerivAt_logPartition
-    (vecNatParam_mem_interior_vecIntegrableExpSet hm)).comp m h_nat
+    (vecNatParam_mem_interior_naturalParameterSpace hm)).comp m h_nat
   rw [← vecMeanMap_def, vecMeanMap_vecNatParam hm] at h_psi
   have h := (h_psi.const_sub (logPartition ρ T η')).sub
     (HasFDerivAt.inner ℝ (hasFDerivAt_id m) (h_nat.const_sub η'))
   rw [hasGradientAt_iff_hasFDerivAt]
   refine (h.congr_of_eventuallyEq ?_).congr_fderiv ?_
   · filter_upwards [(isOpen_vecExpFamilyMeans hT).mem_nhds hm] with x hx
-    rw [toReal_klDiv_vecExpFamily (vecNatParam_mem_interior_vecIntegrableExpSet hx) hη',
+    rw [toReal_klDiv_exponentialFamilyMeasure
+        (vecNatParam_mem_interior_naturalParameterSpace hx) hη',
       ← vecMeanMap_def, vecMeanMap_vecNatParam hx]
     simp
   · ext v
@@ -239,26 +244,28 @@ theorem hasGradientAt_toReal_klDiv_vecNatParam (hT : IsMinimalExponentialFamily 
 /-! ### The minimality at a fixed mean -/
 
 /-- The relative entropy between two members through the mean of the statistic, a finite value. -/
-private lemma klDiv_vecExpFamily_eq_ofReal_inner (hη : η ∈ interior (naturalParameterSpace ρ T))
+private lemma klDiv_exponentialFamilyMeasure_eq_ofReal_inner
+    (hη : η ∈ interior (naturalParameterSpace ρ T))
     (hη' : η' ∈ naturalParameterSpace ρ T) :
     klDiv (exponentialFamilyMeasure ρ T η) (exponentialFamilyMeasure ρ T η') =
       ENNReal.ofReal (logPartition ρ T η' - logPartition ρ T η -
         ⟪∫ x, T x ∂(exponentialFamilyMeasure ρ T η), η' - η⟫) := by
-  rw [← toReal_klDiv_vecExpFamily hη hη', ENNReal.ofReal_toReal]
-  simp [klDiv_vecExpFamily hη hη']
+  rw [← toReal_klDiv_exponentialFamilyMeasure hη hη', ENNReal.ofReal_toReal]
+  simp [klDiv_exponentialFamilyMeasure hη hη']
 
 /-- **The member of a given mean minimizes the relative entropy to a member.** For `η'` in the
 interior of the natural parameters and a probability measure `R` under which the statistic is
 integrable with the mean that it has under `ρ_η'`, the relative entropy from `R` to a member `ρ_η`
 is at least that from `ρ_η'` to `ρ_η` [EVR26, Note 71]. -/
-theorem klDiv_vecExpFamily_le_klDiv_of_integral_eq [IsProbabilityMeasure R] (hT : Integrable T R)
+theorem klDiv_exponentialFamilyMeasure_le_klDiv_of_integral_eq [IsProbabilityMeasure R]
+    (hT : Integrable T R)
     (hη' : η' ∈ interior (naturalParameterSpace ρ T)) (hη : η ∈ naturalParameterSpace ρ T)
     (h : ∫ x, T x ∂R = ∫ x, T x ∂(exponentialFamilyMeasure ρ T η')) :
     klDiv (exponentialFamilyMeasure ρ T η') (exponentialFamilyMeasure ρ T η) ≤
       klDiv R (exponentialFamilyMeasure ρ T η) := by
-  rw [klDiv_vecExpFamily_eq_ofReal_inner hη' hη]
+  rw [klDiv_exponentialFamilyMeasure_eq_ofReal_inner hη' hη]
   refine le_trans (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
-    (ofReal_inner_sub_vecLogPartition_le_klDiv hT hη (interior_subset hη'))
+    (ofReal_inner_sub_logPartition_le_klDiv hT hη (interior_subset hη'))
   rw [h, real_inner_comm, ← neg_sub η' η, inner_neg_left]
   ring
 
@@ -266,7 +273,7 @@ theorem klDiv_vecExpFamily_le_klDiv_of_integral_eq [IsProbabilityMeasure R] (hT 
 
 /-- On the segment from `η₀` to `η`, the relative entropy from `ρ_η₀` is below its chord:
 `KL(ρ_η₀, ρ_(η₀ + t (η - η₀))) ≤ t KL(ρ_η₀, ρ_η)` for `t ∈ [0, 1]`. -/
-private lemma toReal_klDiv_vecExpFamily_add_smul_le {t : ℝ} (ht : t ∈ Icc 0 1)
+private lemma toReal_klDiv_exponentialFamilyMeasure_add_smul_le {t : ℝ} (ht : t ∈ Icc 0 1)
     (hη₀ : η₀ ∈ interior (naturalParameterSpace ρ T)) (hη : η ∈ naturalParameterSpace ρ T) :
     (klDiv (exponentialFamilyMeasure ρ T η₀)
         (exponentialFamilyMeasure ρ T (η₀ + t • (η - η₀)))).toReal ≤
@@ -277,8 +284,8 @@ private lemma toReal_klDiv_vecExpFamily_add_smul_le {t : ℝ} (ht : t ∈ Icc 0 
   have h := (convexOn_logPartition ρ T).2 (interior_subset hη₀) hη (sub_nonneg.2 ht.2) ht.1
     (sub_add_cancel 1 t)
   rw [h_eq] at h_mem h
-  rw [toReal_klDiv_vecExpFamily hη₀ hη, toReal_klDiv_vecExpFamily hη₀ h_mem, add_sub_cancel_left,
-    inner_smul_right]
+  rw [toReal_klDiv_exponentialFamilyMeasure hη₀ hη, toReal_klDiv_exponentialFamilyMeasure hη₀ h_mem,
+    add_sub_cancel_left, inner_smul_right]
   simp only [smul_eq_mul] at h
   linarith
 
@@ -301,18 +308,19 @@ lemma exists_forall_norm_sub_le_mul_one_add_klDiv {V : Submodule ℝ E}
     refine ((isCompact_sphere η₀ s).inter_right
       (V.isClosed_of_finiteDimensional.preimage (by fun_prop))).exists_forall_le' ?_ ?_
     · refine ContinuousOn.congr ?_ fun η hη ↦
-        toReal_klDiv_vecExpFamily hη₀ (interior_subset (hs hη.1))
+        toReal_klDiv_exponentialFamilyMeasure hη₀ (interior_subset (hs hη.1))
       exact ((analyticOnNhd_logPartition.continuousOn.mono (inter_subset_left.trans hs)).sub
         continuousOn_const).sub (by fun_prop)
     · intro η ⟨hη, hηV⟩
       have hη' := interior_subset (hs hη)
-      refine ENNReal.toReal_pos (fun h0 ↦ ?_) (by simp [klDiv_vecExpFamily hη₀ hη'])
-      obtain ⟨c, hc⟩ := (klDiv_vecExpFamily_eq_zero_iff (interior_subset hη₀) hη').1 h0
+      refine ENNReal.toReal_pos (fun h0 ↦ ?_) (by simp [klDiv_exponentialFamilyMeasure hη₀ hη'])
+      obtain ⟨c, hc⟩ := (klDiv_exponentialFamilyMeasure_eq_zero_iff (interior_subset hη₀) hη').1 h0
       exact hV _ hηV (sub_ne_zero.2 (Metric.ne_of_mem_sphere hη hs0.ne')) c hc
   refine ⟨s + s / c, by positivity, fun η hη hηV ↦ ?_⟩
   have hK : 0 ≤ (klDiv (exponentialFamilyMeasure ρ T η₀) (exponentialFamilyMeasure ρ T η)).toReal :=
     ENNReal.toReal_nonneg
-  have hchord (t : ℝ) (ht : t ∈ Icc 0 1) := toReal_klDiv_vecExpFamily_add_smul_le ht hη₀ hη
+  have hchord (t : ℝ) (ht : t ∈ Icc 0 1) :=
+    toReal_klDiv_exponentialFamilyMeasure_add_smul_le ht hη₀ hη
   set K := (klDiv (exponentialFamilyMeasure ρ T η₀) (exponentialFamilyMeasure ρ T η)).toReal
   suffices h : ‖η - η₀‖ ≤ s + s / c * K by
     calc ‖η - η₀‖
@@ -336,7 +344,7 @@ lemma exists_forall_norm_sub_le_mul_one_add_klDiv {V : Submodule ℝ E}
 
 /-- A mean of the statistic within `ε / C` of its mean under `ρ_η₀` changes the relative entropy to
 the member `ρ_η` by at most `ε (1 + KL(ρ_η₀, ρ_η))`, if `‖η - η₀‖ ≤ C (1 + KL(ρ_η₀, ρ_η))`. -/
-private lemma mul_klDiv_vecExpFamily_le_of_norm_sub_le [IsProbabilityMeasure R]
+private lemma mul_klDiv_exponentialFamilyMeasure_le_of_norm_sub_le [IsProbabilityMeasure R]
     (hT : Integrable T R) (hη₀ : η₀ ∈ interior (naturalParameterSpace ρ T))
     (hη : η ∈ naturalParameterSpace ρ T) {C ε : ℝ} (hC : 0 < C)
     (hCη : ‖η - η₀‖ ≤ C *
@@ -345,10 +353,10 @@ private lemma mul_klDiv_vecExpFamily_le_of_norm_sub_le [IsProbabilityMeasure R]
     ENNReal.ofReal (1 - ε) *
         klDiv (exponentialFamilyMeasure ρ T η₀) (exponentialFamilyMeasure ρ T η) ≤
       klDiv R (exponentialFamilyMeasure ρ T η) + ENNReal.ofReal ε := by
-  have hK := toReal_klDiv_vecExpFamily hη₀ hη
-  have hK' := klDiv_vecExpFamily_eq_ofReal_inner hη₀ hη
+  have hK := toReal_klDiv_exponentialFamilyMeasure hη₀ hη
+  have hK' := klDiv_exponentialFamilyMeasure_eq_ofReal_inner hη₀ hη
   rw [← hK] at hK'
-  have hle := ofReal_inner_sub_vecLogPartition_le_klDiv hT hη (interior_subset hη₀)
+  have hle := ofReal_inner_sub_logPartition_le_klDiv hT hη (interior_subset hη₀)
   set K := (klDiv (exponentialFamilyMeasure ρ T η₀) (exponentialFamilyMeasure ρ T η)).toReal
   set m := ∫ x, T x ∂(exponentialFamilyMeasure ρ T η₀)
   -- the variational lower bound is `KL(ρ_η₀, ρ_η) - ⟪η - η₀, ∫ T dR - m⟫`
@@ -374,7 +382,8 @@ the member.** For `η₀` in the interior of the natural parameters and `ε > 0`
 that `(1 - ε) KL(ρ_η₀, ρ_η) ≤ KL(R, ρ_η) + ε` for every natural parameter `η` and every probability
 measure `R` that integrates the statistic, with a mean within `r` of its mean under `ρ_η₀`. The
 family need not be minimal, and `R` need not be in the family. -/
-theorem exists_forall_mul_klDiv_vecExpFamily_le (hη₀ : η₀ ∈ interior (naturalParameterSpace ρ T))
+theorem exists_forall_mul_klDiv_exponentialFamilyMeasure_le
+    (hη₀ : η₀ ∈ interior (naturalParameterSpace ρ T))
     {ε : ℝ} (hε : 0 < ε) :
     ∃ r > 0, ∀ η ∈ naturalParameterSpace ρ T, ∀ R : Measure 𝓧, IsProbabilityMeasure R →
       Integrable T R → ‖∫ x, T x ∂R - ∫ x, T x ∂(exponentialFamilyMeasure ρ T η₀)‖ ≤ r →
@@ -397,9 +406,9 @@ theorem exists_forall_mul_klDiv_vecExpFamily_le (hη₀ : η₀ ∈ interior (na
   -- the component of `η - η₀` along `W` does not change the member
   obtain ⟨w, ⟨c, hc⟩, p, hp, hwp⟩ := W.exists_add_mem_mem_orthogonal (η - η₀)
   obtain rfl : η = η₀ + p + w := by rw [add_assoc, add_comm p, ← hwp, add_sub_cancel]
-  rw [vecExpFamily_add_of_ae_eq_const hc]
-  have hη' := (add_mem_vecIntegrableExpSet_iff_of_ae_eq_const hc).1 hη
-  exact mul_klDiv_vecExpFamily_le_of_norm_sub_le hT hη₀ hη' hC
+  rw [exponentialFamilyMeasure_add_of_ae_eq_const hc]
+  have hη' := (add_mem_naturalParameterSpace_iff_of_ae_eq_const hc).1 hη
+  exact mul_klDiv_exponentialFamilyMeasure_le_of_norm_sub_le hT hη₀ hη' hC
     (hCη _ hη' (by rwa [add_sub_cancel_left])) hR
 
 end FiniteDimensional

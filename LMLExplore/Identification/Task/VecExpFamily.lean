@@ -33,8 +33,8 @@ vectors in these interiors.
 
 ## Main statements
 
-* `LMLExplore.Identification.IdentTask.upperSemicontinuousOn_altCost_vecExpFamily`: the upper
-  semicontinuity of the cost of the alternatives to an answer `i` on `S ×ˢ univ`, if these
+* `LMLExplore.Identification.IdentTask.upperSemicontinuousOn_altCost_exponentialFamilyMeasure`: the
+  upper semicontinuity of the cost of the alternatives to an answer `i` on `S ×ˢ univ`, if these
   alternatives are in `S` and the natural parameters, in the interiors, are continuous on `S`.
 
 ## Implementation notes
@@ -61,7 +61,7 @@ finite-dimensional real inner product spaces, with natural parameters `η θ a` 
 `naturalParameterSpace (ρ a) (T a)` that are continuous functions of `θ` on `S`, and let the
 alternatives to `i` be in `S`. Then `(θ, w) ↦ D(θ, w, ¬i)` is upper semicontinuous on
 `S ×ˢ univ`. -/
-theorem upperSemicontinuousOn_altCost_vecExpFamily
+theorem upperSemicontinuousOn_altCost_exponentialFamilyMeasure
     (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a))
     (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     (hη_cont : ContinuousOn η S) (h_alt : task.alt i ⊆ S) :
@@ -70,10 +70,10 @@ theorem upperSemicontinuousOn_altCost_vecExpFamily
   refine task.upperSemicontinuousOn_biInf_cost (fun θ' hθ' a ↦ ?_) fun θ' hθ' θ hθ a ↦ ?_
   · have hθ'a := interior_subset (hη θ' (h_alt hθ') a)
     refine ContinuousOn.congr ?_ fun θ hθ ↦ by rw [hν θ hθ a, hν θ' (h_alt hθ') a]
-    exact (Measure.continuousOn_klDiv_vecExpFamily_left hθ'a).comp
+    exact (Measure.continuousOn_klDiv_exponentialFamilyMeasure_left hθ'a).comp
       ((continuous_apply a).comp_continuousOn hη_cont) fun θ hθ ↦ hη θ hθ a
   · have hθ'a := interior_subset (hη θ' (h_alt hθ') a)
-    rw [hν θ hθ a, hν θ' (h_alt hθ') a, Measure.klDiv_vecExpFamily (hη θ hθ a) hθ'a]
+    rw [hν θ hθ a, hν θ' (h_alt hθ') a, Measure.klDiv_exponentialFamilyMeasure (hη θ hθ a) hθ'a]
     exact ENNReal.ofReal_ne_top
 
 end LMLExplore.Identification.IdentTask

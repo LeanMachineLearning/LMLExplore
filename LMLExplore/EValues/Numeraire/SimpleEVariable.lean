@@ -40,24 +40,25 @@ entropies satisfy `KL(P_m, P_m') ≤ KL(Q_m, Q_m')` for all `m` and `m'`.
 
 ## Main statements
 
-* `ProbabilityTheory.isEVar_rnDeriv_vecExpFamily_iff`: for an s-finite measure `Q ≪ ρ`, an almost
-  everywhere strongly measurable `T` and `η` in `TauCeti.naturalParameterSpace ρ T`, `dQ/dρ_η` is an
-  e-variable for the family of `ρ` if and only if the exponential moments of `T` under `Q` are at
-  most those under `ρ_η`.
-* `ProbabilityTheory.isNumeraire_rnDeriv_vecExpFamily`: for a probability measure `Q ≪ ρ` and `η` in
-  `TauCeti.naturalParameterSpace ρ T`, if `dQ/dρ_η` is an e-variable for the family of `ρ`, it is
-  the numeraire of the family under `Q`.
+* `ProbabilityTheory.isEVar_rnDeriv_exponentialFamilyMeasure_iff`: for an s-finite measure `Q ≪ ρ`,
+  an almost everywhere strongly measurable `T` and `η` in `TauCeti.naturalParameterSpace ρ T`,
+  `dQ/dρ_η` is an e-variable for the family of `ρ` if and only if the exponential moments of `T`
+  under `Q` are at most those under `ρ_η`.
+* `ProbabilityTheory.isNumeraire_rnDeriv_exponentialFamilyMeasure`: for a probability measure
+  `Q ≪ ρ` and `η` in `TauCeti.naturalParameterSpace ρ T`, if `dQ/dρ_η` is an e-variable for the
+  family of `ρ`, it is the numeraire of the family under `Q`.
 * `ProbabilityTheory.variance_inner_le_of_eventually_lintegral_rnDeriv_le_one`: for `E`
   finite-dimensional, a probability measure `Q ≪ ρ` with finite exponential moments of `T` near `0`
   and `η` interior to `TauCeti.naturalParameterSpace ρ T`, if `dQ/dρ_η` has integral at most one
   under the members `ρ_η'` with `η'` near `η`, then the covariance of `T` under `Q` is at most that
   under `ρ_η`.
-* `ProbabilityTheory.tfae_isEVar_rnDeriv_vecExpFamily`: the equivalences of [GLHBdJ24, Theorem 1],
-  under the assumptions above.
+* `ProbabilityTheory.tfae_isEVar_rnDeriv_exponentialFamilyMeasure`: the equivalences of [GLHBdJ24,
+  Theorem 1], under the assumptions above.
 
 ## Implementation notes
 
-`ProbabilityTheory.tfae_isEVar_rnDeriv_vecExpFamily` differs from [GLHBdJ24, Theorem 1] as follows.
+`ProbabilityTheory.tfae_isEVar_rnDeriv_exponentialFamilyMeasure` differs from [GLHBdJ24, Theorem 1]
+as follows.
 
 * [GLHBdJ24] assumes that the exponential moments that are finite under `P_m` are finite under
   `Q_m`. This hypothesis is not needed when the set of the natural parameters of the alternative
@@ -93,7 +94,7 @@ variable {𝓧 E : Type*} {m𝓧 : MeasurableSpace 𝓧} [NormedAddCommGroup E] 
 /-- The likelihood ratio of an s-finite measure `Q ≪ ρ` to the member `ρ_η` has integral at most `1`
 under the member `ρ_η'` if and only if the exponential moment of `⟪η' - η, T⟫` under `Q` is at most
 that under `ρ_η`. -/
-theorem lintegral_rnDeriv_vecExpFamily_le_one_iff [SFinite Q] (hQ : Q ≪ ρ)
+theorem lintegral_rnDeriv_exponentialFamilyMeasure_le_one_iff [SFinite Q] (hQ : Q ≪ ρ)
     (hT : AEStronglyMeasurable T ρ) (hη : η ∈ naturalParameterSpace ρ T) (η' : E) :
     ∫⁻ x, Q.rnDeriv (exponentialFamilyMeasure ρ T η) x ∂(exponentialFamilyMeasure ρ T η') ≤ 1 ↔
       ∫⁻ x, ENNReal.ofReal (exp ⟪η' - η, T x⟫) ∂Q ≤
@@ -102,14 +103,15 @@ theorem lintegral_rnDeriv_vecExpFamily_le_one_iff [SFinite Q] (hQ : Q ≪ ρ)
       (exponentialFamilyMeasure ρ T η).tilted fun x ↦ ⟪η' - η, T x⟫ :=
     exponentialFamilyMeasure_eq_tilted hη η'
   rw [h_eq]
-  exact lintegral_rnDeriv_tilted_le_one_iff (hQ.trans (absolutelyContinuous_vecExpFamily hη))
-    (hT.mono_ac (vecExpFamily_absolutelyContinuous ρ T η)).const_inner.aemeasurable
+  exact lintegral_rnDeriv_tilted_le_one_iff
+    (hQ.trans (absolutelyContinuous_exponentialFamilyMeasure hη))
+    (hT.mono_ac (exponentialFamilyMeasure_absolutelyContinuous ρ T η)).const_inner.aemeasurable
 
 /-- **The simple e-variables of an exponential family.** For an s-finite measure `Q ≪ ρ`, the
 likelihood ratio of `Q` to the member `ρ_η` is an e-variable for the exponential family of `ρ` and
 `T` if and only if, for every `β`, the exponential moment of `⟪β, T⟫` under `Q` is at most that
 under `ρ_η`. -/
-theorem isEVar_rnDeriv_vecExpFamily_iff [SFinite Q] (hQ : Q ≪ ρ)
+theorem isEVar_rnDeriv_exponentialFamilyMeasure_iff [SFinite Q] (hQ : Q ≪ ρ)
     (hT : AEStronglyMeasurable T ρ) (hη : η ∈ naturalParameterSpace ρ T) :
     IsEVar (Q.rnDeriv (exponentialFamilyMeasure ρ T η))
         (exponentialFamilyMeasure ρ T '' naturalParameterSpace ρ T) ↔
@@ -120,23 +122,24 @@ theorem isEVar_rnDeriv_vecExpFamily_iff [SFinite Q] (hQ : Q ≪ ρ)
       with h_top | h_top
     · rw [h_top]
       exact le_top
-    · have h_mem := (lintegral_ofReal_exp_inner_vecExpFamily_ne_top_iff hT hη).1 h_top
-      simpa using (lintegral_rnDeriv_vecExpFamily_le_one_iff hQ hT hη _).1
+    · have h_mem := (lintegral_ofReal_exp_inner_exponentialFamilyMeasure_ne_top_iff hT hη).1 h_top
+      simpa using (lintegral_rnDeriv_exponentialFamilyMeasure_le_one_iff hQ hT hη _).1
         (h.lintegral_le_one (mem_image_of_mem _ h_mem))
   · rintro _ ⟨η', -, rfl⟩
-    exact (lintegral_rnDeriv_vecExpFamily_le_one_iff hQ hT hη η').2 (h _)
+    exact (lintegral_rnDeriv_exponentialFamilyMeasure_le_one_iff hQ hT hη η').2 (h _)
 
 /-- **A simple e-variable is the numeraire.** If the likelihood ratio of a probability measure
 `Q ≪ ρ` to a member `ρ_η` is an e-variable for the exponential family of `ρ` and `T`, it is the
 numeraire of this family under `Q`. It is a special case of [GLHBdJ24, Proposition 1]. -/
-theorem isNumeraire_rnDeriv_vecExpFamily [IsProbabilityMeasure Q] (hQ : Q ≪ ρ)
+theorem isNumeraire_rnDeriv_exponentialFamilyMeasure [IsProbabilityMeasure Q] (hQ : Q ≪ ρ)
     (hη : η ∈ naturalParameterSpace ρ T)
     (h : IsEVar (Q.rnDeriv (exponentialFamilyMeasure ρ T η))
       (exponentialFamilyMeasure ρ T '' naturalParameterSpace ρ T)) :
     IsNumeraire (Q.rnDeriv (exponentialFamilyMeasure ρ T η))
       (exponentialFamilyMeasure ρ T '' naturalParameterSpace ρ T) Q :=
   isNumeraire_of_ae_eq_rnDeriv (by rintro _ ⟨η, -, rfl⟩; exact prob_le_one) h
-    (subset_effectiveSet (mem_image_of_mem _ hη)) (hQ.trans (absolutelyContinuous_vecExpFamily hη))
+    (subset_effectiveSet (mem_image_of_mem _ hη))
+    (hQ.trans (absolutelyContinuous_exponentialFamilyMeasure hη))
     .rfl
 
 /-- **A local e-variable compares the covariances.** Let `Q ≪ ρ` be a probability measure such that
@@ -156,13 +159,13 @@ theorem variance_inner_le_of_eventually_lintegral_rnDeriv_le_one [FiniteDimensio
   have := isProbabilityMeasure_exponentialFamilyMeasure hη₀
   have hTη := aestronglyMeasurable_of_mem_interior_naturalParameterSpace hη
   have h_line : Continuous fun t : ℝ ↦ η + t • u := by fun_prop
-  have hQ0 := zero_mem_interior_integrableExpSet_inner_vecExpFamily hQT u
-  rw [vecExpFamily_zero] at hQ0
-  have hP0 := zero_mem_interior_integrableExpSet_inner_vecExpFamily hη u
+  have hQ0 := zero_mem_interior_integrableExpSet_inner_exponentialFamilyMeasure hQT u
+  rw [exponentialFamilyMeasure_zero] at hQ0
+  have hP0 := zero_mem_interior_integrableExpSet_inner_exponentialFamilyMeasure hη u
   refine variance_le_variance_of_mgf_le hQ0 hP0 ?_
   filter_upwards [(h_line.tendsto' 0 η (by simp)).eventually h, isOpen_interior.mem_nhds hQ0,
     isOpen_interior.mem_nhds hP0] with t ht htQ htP
-  have h_le := (lintegral_rnDeriv_vecExpFamily_le_one_iff hQ hTη hη₀ _).1 ht
+  have h_le := (lintegral_rnDeriv_exponentialFamilyMeasure_le_one_iff hQ hTη hη₀ _).1 ht
   simp_rw [add_sub_cancel_left, real_inner_smul_left] at h_le
   rw [← ENNReal.ofReal_le_ofReal_iff mgf_nonneg, ofReal_mgf (interior_subset htQ),
     ofReal_mgf (interior_subset htP)]
@@ -187,7 +190,7 @@ the members of mean `m` of the families of `ρ` and `ν`. The following are equi
   that of `P m`, for every `m`.
 
 Here `m` and `m'` range over the means of the family of `ν`. -/
-theorem tfae_isEVar_rnDeriv_vecExpFamily [FiniteDimensional ℝ E]
+theorem tfae_isEVar_rnDeriv_exponentialFamilyMeasure [FiniteDimensional ℝ E]
     (hac : ν ≪ ρ) (hν : IsMinimalExponentialFamily ν T)
     (hconv : Convex ℝ (ν.vecExpFamilyMeans T))
     (hsub : ν.vecExpFamilyMeans T ⊆ ρ.vecExpFamilyMeans T)
@@ -212,12 +215,12 @@ theorem tfae_isEVar_rnDeriv_vecExpFamily [FiniteDimensional ℝ E]
         ∫⁻ x, (Q m).rnDeriv (P m) x ∂(exponentialFamilyMeasure ρ T η) ≤ 1] := by
   intro P Q S
   have hρ := hν.of_absolutelyContinuous hac
-  have hQρ (m : E) : Q m ≪ ρ := (vecExpFamily_absolutelyContinuous ν T _).trans hac
+  have hQρ (m : E) : Q m ≪ ρ := (exponentialFamilyMeasure_absolutelyContinuous ν T _).trans hac
   have hηρ {m : E} (hm : m ∈ ν.vecExpFamilyMeans T) :=
-    vecNatParam_mem_interior_vecIntegrableExpSet (hsub hm)
+    vecNatParam_mem_interior_naturalParameterSpace (hsub hm)
   have hηρ₀ {m : E} (hm : m ∈ ν.vecExpFamilyMeans T) := interior_subset (hηρ hm)
   have hην {m : E} (hm : m ∈ ν.vecExpFamilyMeans T) :=
-    vecNatParam_mem_interior_vecIntegrableExpSet hm
+    vecNatParam_mem_interior_naturalParameterSpace hm
   tfae_have 1 → 2 := fun h m hm m' hm' ↦
     inner_vecNatParam_sub_le_of_variance_le hρ hν hconv hsub h hm hm'
   tfae_have 2 → 3 := fun h m hm m' hm' ↦
@@ -229,13 +232,13 @@ theorem tfae_isEVar_rnDeriv_vecExpFamily [FiniteDimensional ℝ E]
     exact lintegral_ofReal_exp_inner_le_of_klDiv_le hν hsub hm (hΘ.imp_right (· m hm β))
       (h · · m hm)
   tfae_have 4 ↔ 5 := forall₂_congr fun m hm ↦
-    (isEVar_rnDeriv_vecExpFamily_iff (hQρ m)
+    (isEVar_rnDeriv_exponentialFamilyMeasure_iff (hQρ m)
       (aestronglyMeasurable_of_mem_interior_naturalParameterSpace (hηρ hm)) (hηρ₀ hm)).symm
   tfae_have 5 → 6 := fun h m hm ↦ by
     rcases eq_zero_or_neZero ν with rfl | hν0
     · exact isNumeraire_iff.2 ⟨h m hm, fun _ _ ↦ by simp [Q]⟩
     have := isProbabilityMeasure_exponentialFamilyMeasure (interior_subset (hην hm))
-    exact isNumeraire_rnDeriv_vecExpFamily (hQρ m) (hηρ₀ hm) (h m hm)
+    exact isNumeraire_rnDeriv_exponentialFamilyMeasure (hQρ m) (hηρ₀ hm) (h m hm)
   tfae_have 6 → 7 := fun h m hm ↦ by
     filter_upwards [isOpen_interior.mem_nhds (hηρ hm)] with η hη
     exact (h m hm).isEVar.lintegral_le_one (mem_image_of_mem _ (interior_subset hη))
@@ -244,8 +247,8 @@ theorem tfae_isEVar_rnDeriv_vecExpFamily [FiniteDimensional ℝ E]
     · simp [Q]
     have := isProbabilityMeasure_exponentialFamilyMeasure (interior_subset (hην hm))
     refine variance_inner_le_of_eventually_lintegral_rnDeriv_le_one (hQρ m) (hηρ hm) ?_ (h m hm) u
-    rw [interior_vecIntegrableExpSet_vecExpFamily (interior_subset (hην hm)), mem_preimage,
-      add_zero]
+    rw [interior_naturalParameterSpace_exponentialFamilyMeasure (interior_subset (hην hm)),
+      mem_preimage, add_zero]
     exact hην hm
   tfae_finish
 

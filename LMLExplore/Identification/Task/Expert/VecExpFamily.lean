@@ -25,8 +25,8 @@ envelopes are the costs of the alternatives.
 
 ## Main statements
 
-* `LMLExplore.Identification.IdentTask.exists_isExpert_determinesDesignRate_vecExpFamily`: one
-  sequence of experts determines `D*` at every model of `S`, for every answer.
+* `IdentTask.exists_isExpert_determinesDesignRate_exponentialFamilyMeasure`: one sequence of
+  experts determines `D*` at every model of `S`, for every answer.
 
 ## References
 
@@ -53,7 +53,8 @@ and a nonempty countable set of answers, whose arms are at the models of `S` in 
 with measurable vector statistics, with natural parameters in the interior, let the alternatives to
 every answer be in `S`. Some sequence of experts determines `D*` at every model of `S`, for every
 answer. -/
-theorem exists_isExpert_determinesDesignRate_vecExpFamily [Nonempty α] [Countable ℐ] [Nonempty ℐ]
+theorem exists_isExpert_determinesDesignRate_exponentialFamilyMeasure [Nonempty α] [Countable ℐ]
+    [Nonempty ℐ]
     (hT : ∀ a, Measurable (T a))
     (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a))
     (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
@@ -65,8 +66,10 @@ theorem exists_isExpert_determinesDesignRate_vecExpFamily [Nonempty α] [Countab
   obtain ⟨j, N, g, hg, h⟩ := task.exists_isExpert_determinesDesignRate_of_testEnvelope_eq
     (G := fun a ↦ range fun j y ↦ ⟪b a j, T a y⟫) (fun a ↦ countable_range _)
     (by rintro a _ ⟨j, rfl⟩; exact (hT a).const_inner)
-    (by rintro i θ hθ a _ ⟨j, rfl⟩; exact integrable_inner_vecExpFamily b hν hη (h_alt i hθ) a j)
+    (by
+      rintro i θ hθ a _ ⟨j, rfl⟩
+      exact integrable_inner_exponentialFamilyMeasure b hν hη (h_alt i hθ) a j)
   exact ⟨j, N, g, hg, fun θ hθ i ↦ h θ i fun w _ _ ↦
-    testEnvelope_eq_weightedKLInf_vecExpFamily b hν hη (h_alt i) hθ _⟩
+    testEnvelope_eq_weightedKLInf_exponentialFamilyMeasure b hν hη (h_alt i) hθ _⟩
 
 end LMLExplore.Identification.IdentTask

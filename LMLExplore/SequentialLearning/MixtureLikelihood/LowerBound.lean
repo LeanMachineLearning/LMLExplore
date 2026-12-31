@@ -179,7 +179,7 @@ theorem exists_measure_forall_isCompact_ofReal_mul_pow_le [∀ a, BorelSpace (E 
   have hU : MeasurableSet U := by
     simp only [U, Set.ofPred_forall]
     exact MeasurableSet.iInter fun a ↦
-      measurable_pi_apply a (Measure.measurableSet_vecIntegrableExpSet (hT a))
+      measurable_pi_apply a (Measure.measurableSet_naturalParameterSpace (hT a))
   refine ⟨π.restrict U, (Measure.restrict_apply_le _ _).trans prob_le_one, ae_restrict_mem hU,
     fun K hK hKρ ↦ ?_⟩
   have hKU : K ⊆ interior U := by
