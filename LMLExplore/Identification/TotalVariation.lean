@@ -9,8 +9,8 @@ public import LMLExplore.Identification.Basic
 public import LMLExplore.SequentialLearning.Environments.SeededBandit
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 import LMLExplore.Identification.OutputWithin
-import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.SequentialLearning.TotalVariation
+import TauCeti.MeasureTheory.Measure.TotalVariation.Integral
 
 /-!
 # Identification in two environments that are close in total variation
@@ -71,9 +71,8 @@ theorem IsRun.abs_measureReal_stoppingTime_le_and_mem_sub_le [IsProbabilityMeasu
   have hmem (x : Hist 𝓞 𝓐 𝓨 n) : (A.outputWithin n x).real C ∈ Icc (0 : ℝ) 1 :=
     ⟨measureReal_nonneg, ENNReal.toReal_le_of_le_ofReal zero_le_one
       (by simpa using A.outputWithin_apply_le_one x C)⟩
-  refine (abs_integral_sub_integral_le_mul_tvDist_of_mem_Icc (by simp) hm.aestronglyMeasurable
-    hm.aestronglyMeasurable (ae_of_all _ hmem) (ae_of_all _ hmem)).trans_eq ?_
-  ring
+  simpa using abs_integral_sub_integral_le_mul_tvDist_div_two (by simp) hm.aestronglyMeasurable
+    hm.aestronglyMeasurable (ae_of_all _ hmem) (ae_of_all _ hmem)
 
 /-- **The answers of an identification algorithm in two bandits that are close in total variation**
 [EVR26, Note 59, proof of Example 22]. If the laws of every arm in two stochastic bandits with seeds

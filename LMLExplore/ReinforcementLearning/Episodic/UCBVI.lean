@@ -12,12 +12,13 @@ public import LMLExplore.ReinforcementLearning.Episodic.Regret
 
 import LMLExplore.Analysis.Convex.Integral
 import LMLExplore.Analysis.SpecialFunctions.Exp
-import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.Probability.Moments.Variance
 import LMLExplore.ReinforcementLearning.Episodic.Visit.Count
 import LMLExplore.ReinforcementLearning.Episodic.Visit.Stream
 import LMLExplore.SequentialLearning.Algorithm
 import LMLExplore.SequentialLearning.FiniteActions
+import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
+import TauCeti.MeasureTheory.Measure.TotalVariation.Integral
 
 /-!
 # The UCBVI algorithm
@@ -403,7 +404,7 @@ private lemma IsConfident.tvDist_le (hL : 1 ≤ L) {k : ℕ} {ω : Ω}
   rcases eq_or_ne N 0 with hN | hN
   · have h1 : 1 ≤ √(Fintype.card 𝓢 * L) := Real.one_le_sqrt.2 (one_le_mul_of_one_le_of_one_le hS hL)
     simp only [hN, Nat.cast_zero, zero_le_one, sup_of_le_left, Real.sqrt_one, inv_one, mul_one]
-    linarith [tvDist_le_two (μ := M.trans h p) (ν := stepEmpTrans X Y h k ω p)]
+    linarith [tvDist_div_two_le_one (μ := M.trans h p) (ν := stepEmpTrans X Y h k ω p)]
   · have hN' : (1 : ℝ) ≤ N := by exact_mod_cast Nat.one_le_iff_ne_zero.2 hN
     refine (hω h p hN).2.trans ?_
     rw [← hN_def, max_eq_right hN', ← div_eq_mul_inv, Real.sqrt_div' _ (by positivity)]
@@ -437,7 +438,7 @@ private lemma IsConfident.integral_optValue_sub_integral_value_le {μ : Measure 
   refine integral_mono .of_finite .of_finite fun p ↦ ?_
   -- the values of the algorithm lie in `[0, H]`
   have hV := optimisticValue_empiricalMDP_mem_Icc (L := L) (X := X) (Y := Y) hM k ω (h + 1)
-  have h_tv := abs_integral_sub_integral_le_mul_tvDist_of_mem_Icc
+  have h_tv := abs_integral_sub_integral_le_mul_tvDist_div_two
     (μ := M.trans h p) (ν := stepEmpTrans X Y h k ω p) (by simp)
     (measurable_of_countable _).aestronglyMeasurable
     (measurable_of_countable _).aestronglyMeasurable (.of_forall hV) (.of_forall hV)
@@ -452,8 +453,7 @@ private lemma IsConfident.integral_optValue_sub_integral_value_le {μ : Measure 
   simp only [empiricalMDP_trans, h_bonus]
   rw [sub_zero] at h_tv
   calc _ ≤ 2 * H * (√L * w) + H / 2 * (2 * √(Fintype.card 𝓢 * L) * w) := by
-        have := (abs_le.1 (h_tv.trans (mul_le_mul_of_nonneg_left h_tv' (by positivity)))).1
-        linarith
+        linarith [(abs_le.1 h_tv).1, mul_le_mul_of_nonneg_left h_tv' (Nat.cast_nonneg (α := ℝ) H)]
     _ ≤ 2 * H * (√(Fintype.card 𝓢 * L) * w) + H / 2 * (2 * √(Fintype.card 𝓢 * L) * w) := by
         gcongr
     _ = 3 * H * √(Fintype.card 𝓢 * L) * w := by ring
