@@ -11,8 +11,10 @@ public import Mathlib.Probability.Moments.SubGaussian
 public import TauCeti.Probability.Distributions.Gaussian.ChiSquared
 import LMLExplore.Probability.Moments.Tilted
 import TauCeti.Probability.Distributions.Gaussian.Basic
-import TauCeti.Probability.Distributions.Gaussian.Moments
+import TauCeti.Probability.Distributions.Gaussian.PolynomialMemLp
+import TauCeti.Probability.Distributions.Gaussian.Transforms
 import TauCeti.Probability.Distributions.Tilted
+import TauCeti.Probability.Moments.Variance
 
 /-!
 # Real Gaussian distributions: density, moments, tilts and sub-Gaussianity
@@ -21,25 +23,18 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
 
 * `LMLExplore.gaussianPDFReal_comm`: the density of `𝒩(μ, v)` at `x` is the density of `𝒩(x, v)`
   at `μ`.
-* `LMLExplore.log_gaussianPDFReal`: the logarithm of the Gaussian density is a quadratic
-  polynomial.
 * `LMLExplore.strictAntiOn_gaussianPDFReal`: the density of `𝒩(μ, v)`, for `v ≠ 0`, is strictly
   decreasing on `[μ, ∞)`.
-* `LMLExplore.tendsto_gaussianPDFReal_atTop`: the Gaussian density tends to `0` at `+∞`.
 * `LMLExplore.integrable_sub_mul_gaussianPDFReal`: `x ↦ (x - μ) φ x` is integrable.
 * `LMLExplore.prod_gaussianPDFReal_mul_gaussianPDFReal_expect`: the likelihood ratio of two means,
   for a finite sample of a Gaussian law of variance `v`, is the ratio of the densities of the laws
   of the sample mean.
 * `MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal`: a function integrable for
   `𝒩(μ, v)`, with `v ≠ 0`, is locally integrable for the Lebesgue measure.
-* `LMLExplore.isNegInvariant_gaussianReal`: a centered Gaussian law is invariant under `x ↦ -x`.
-* `LMLExplore.integral_sub_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`, `𝔼[X - c] = μ - c`, with
-  the integrability statement `LMLExplore.integrable_sub_gaussianReal`.
+* `LMLExplore.integral_sub_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`, `𝔼[X - c] = μ - c`.
 * `LMLExplore.integral_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)` and every `c`,
   `𝔼[(X - c) ^ 2] = v + (μ - c) ^ 2`, with the integrability statement
   `LMLExplore.integrable_sub_sq_gaussianReal`.
-* `LMLExplore.integral_abs_sub_pow_three_gaussianReal_le`: for `X ∼ 𝒩(μ, v)`,
-  `𝔼[|X - μ| ^ 3] ≤ 2 v √v`.
 * `LMLExplore.integrable_exp_mul_sub_sq_gaussianReal_iff`,
   `LMLExplore.integrableExpSet_sub_sq_gaussianReal`, `LMLExplore.mgf_sub_sq_gaussianReal`,
   `LMLExplore.cgf_sub_sq_gaussianReal`: for `X ∼ 𝒩(μ, v)`, `exp (t (X - μ) ^ 2)` is integrable
@@ -74,15 +69,11 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
 * `ProbabilityTheory.iIndepFun.hasLaw_sum_gaussianReal`: a finite sum of independent random
   variables of laws `𝒩(μ i, v i)` has law `𝒩(∑ μ i, ∑ v i)`.
 
-The limit and integrability facts about the density, with Tau Ceti's bound
-`TauCeti.Probability.gaussianPDFReal_le` and derivative
-`TauCeti.Probability.hasDerivAt_gaussianPDFReal`, are the ingredients of the Gaussian tail bounds in
+The integrability of `x ↦ (x - μ) φ x` is an ingredient of the Gaussian tail bounds in
 `LMLExplore.Probability.Distributions.Gaussian.Tail`.
 There, `integral_exp_neg_sq_div_two_gaussianReal` enters the bound on the expected inverse of the
 Gaussian tail at a Gaussian point.
-`log_gaussianPDFReal`, `integral_sub_sq_gaussianReal`,
-`gaussianReal_absolutelyContinuous_gaussianReal` and `rnDeriv_gaussianReal_gaussianReal` are the
-ingredients of the closed form of the relative entropy between Gaussian laws.
+`rnDeriv_gaussianReal_gaussianReal` gives the log-likelihood ratio of two Gaussian laws.
 The exponential moments and tilts of `(X - μ) ^ 2` make the Gaussian laws of a fixed mean an
 exponential family with sufficient statistic `x ↦ (x - μ) ^ 2`, parametrized by the variance
 (`LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian`).
@@ -91,17 +82,11 @@ sub-Gaussian noise assumption of Mathlib's concentration inequalities.
 `iIndepFun.hasLaw_sum_gaussianReal` extends Mathlib's `gaussianReal_add_gaussianReal_of_indepFun`
 from two to finitely many summands; it gives the law of the sum of the first `s` rewards of an arm
 with Gaussian rewards.
-
-## Implementation notes
-
-`tendsto_gaussianPDFReal_atTop` is adapted from the LMLPapers project (Rémy Degenne),
-`LMLPapers/LeanMachineLearning/ForMathlib/Probability/Distributions/Gaussian/Real.lean` in
-<https://github.com/LeanMachineLearning/LMLPapers>.
 -/
 
 public section
 
-open MeasureTheory ProbabilityTheory Real Filter Topology
+open MeasureTheory ProbabilityTheory Real
 
 open scoped BigOperators NNReal
 
@@ -114,14 +99,6 @@ lemma gaussianPDFReal_comm (μ : ℝ) (v : ℝ≥0) (x : ℝ) :
     gaussianPDFReal μ v x = gaussianPDFReal x v μ := by
   simp only [gaussianPDFReal_def, sub_sq_comm]
 
-/-- The logarithm of the density of `𝒩(μ, v)` is `-log (2πv) / 2 - (x - μ) ^ 2 / (2v)`. -/
-lemma log_gaussianPDFReal (hv : v ≠ 0) (x : ℝ) :
-    log (gaussianPDFReal μ v x) = -log (2 * π * v) / 2 - (x - μ) ^ 2 / (2 * v) := by
-  have hv' : (0 : ℝ) < v := by positivity
-  rw [gaussianPDFReal_def, log_mul (by positivity) (exp_pos _).ne', log_inv,
-    log_sqrt (by positivity), log_exp]
-  ring
-
 /-- The density of `𝒩(μ, v)`, for `v ≠ 0`, is strictly decreasing to the right of its mean. -/
 lemma strictAntiOn_gaussianPDFReal (μ : ℝ) (hv : v ≠ 0) :
     StrictAntiOn (gaussianPDFReal μ v) (Set.Ici μ) := fun x hx y _ hxy ↦ by
@@ -129,34 +106,10 @@ lemma strictAntiOn_gaussianPDFReal (μ : ℝ) (hv : v ≠ 0) :
   simp only [gaussianPDFReal_def]
   gcongr
 
-/-- The Gaussian density tends to `0` at `+∞`. -/
-lemma tendsto_gaussianPDFReal_atTop (μ : ℝ) (v : ℝ≥0) :
-    Tendsto (gaussianPDFReal μ v) atTop (𝓝 0) := by
-  rcases eq_or_ne v 0 with rfl | hv
-  · rw [gaussianPDFReal_zero_var, Pi.zero_def]
-    exact tendsto_const_nhds
-  have hv' : (0 : ℝ) < v := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hv)
-  have h : Tendsto (fun x : ℝ ↦ (x - μ) ^ 2 / (2 * v)) atTop atTop :=
-    ((tendsto_pow_atTop two_ne_zero).comp (tendsto_atTop_add_const_right _ (-μ)
-      tendsto_id)).atTop_div_const (by positivity)
-  have := (tendsto_exp_neg_atTop_nhds_zero.comp h).const_mul (√(2 * π * v))⁻¹
-  rw [mul_zero] at this
-  refine this.congr fun x ↦ ?_
-  simp [gaussianPDFReal_def, neg_div, sub_eq_add_neg]
-
 /-- `x ↦ (x - μ) φ x` is integrable for the Gaussian density `φ = gaussianPDFReal μ v`. -/
 lemma integrable_sub_mul_gaussianPDFReal (μ : ℝ) (v : ℝ≥0) :
     Integrable (fun x ↦ (x - μ) * gaussianPDFReal μ v x) := by
-  rcases eq_or_ne v 0 with rfl | hv
-  · simp [gaussianPDFReal_zero_var]
-  have hv' : (0 : ℝ) < v := by positivity
-  have : (fun x ↦ (x - μ) * gaussianPDFReal μ v x) =
-      fun x ↦ (√(2 * π * v))⁻¹ * ((x - μ) * exp (-(1 / (2 * v)) * (x - μ) ^ 2)) := by
-    funext x
-    rw [gaussianPDFReal, show -(x - μ) ^ 2 / (2 * v) = -(1 / (2 * v)) * (x - μ) ^ 2 by ring]
-    ring
-  rw [this]
-  exact ((integrable_mul_exp_neg_mul_sq (by positivity)).comp_sub_right μ).const_mul _
+  simpa using TauCeti.integrable_eval_mul_gaussianPDFReal μ v (.X - .C μ)
 
 /-- **Sufficiency of the sample mean.** For a sample `x` of size `n` and two means `μ` and `ν`, the
 ratio of the likelihoods `∏ i, gaussianPDFReal μ v (x i)` and `∏ i, gaussianPDFReal ν v (x i)` is
@@ -200,15 +153,6 @@ lemma _root_.MeasureTheory.Integrable.locallyIntegrable_of_gaussianReal {F : Typ
     hv).1 hf).locallyIntegrable.continuous_smul hc).congr (ae_of_all _ fun x ↦ ?_)
   simp [inv_smul_smul₀ (gaussianPDFReal_pos μ v x hv).ne']
 
-/-- A centered Gaussian law is invariant under `x ↦ -x`. -/
-instance isNegInvariant_gaussianReal (v : ℝ≥0) : (gaussianReal 0 v).IsNegInvariant :=
-  ⟨by simpa only [Measure.neg_def, neg_zero] using gaussianReal_map_neg (μ := 0) (v := v)⟩
-
-/-- The difference to any point is integrable under `𝒩(μ, v)`. -/
-lemma integrable_sub_gaussianReal (c : ℝ) :
-    Integrable (fun x ↦ x - c) (gaussianReal μ v) :=
-  ((memLp_id_gaussianReal 1).integrable le_rfl).sub (integrable_const c)
-
 /-- The mean of the difference to any point `c` under `𝒩(μ, v)` is `μ - c`. -/
 @[simp]
 lemma integral_sub_gaussianReal (c : ℝ) :
@@ -225,23 +169,7 @@ lemma integrable_sub_sq_gaussianReal (c : ℝ) :
 @[simp]
 lemma integral_sub_sq_gaussianReal (c : ℝ) :
     ∫ x, (x - c) ^ 2 ∂gaussianReal μ v = v + (μ - c) ^ 2 := by
-  -- Translate by `c`, then use `Var[X] = 𝔼[X ^ 2] - 𝔼[X] ^ 2` for `X ∼ 𝒩(μ - c, v)`.
-  have hvar := variance_eq_sub (memLp_id_gaussianReal (μ := μ - c) (v := v) 2)
-  simp only [variance_id_gaussianReal, id_eq, Pi.pow_apply, integral_id_gaussianReal] at hvar
-  rw [← gaussianReal_map_sub_const c] at hvar
-  rw [integral_map (by fun_prop) (by fun_prop)] at hvar
-  linarith
-
-/-- For `X ∼ 𝒩(μ, v)`, `𝔼[|X - μ| ^ 3] ≤ 2 v √v`. -/
-lemma integral_abs_sub_pow_three_gaussianReal_le (μ : ℝ) (v : ℝ≥0) :
-    ∫ x, |x - μ| ^ 3 ∂gaussianReal μ v ≤ 2 * v * √v := by
-  have h : (2 * (v : ℝ)) ^ (((3 : ℕ) : ℝ) / 2) = 2 * v * √(2 * v) := by
-    rw [rpow_div_two_eq_sqrt _ (by positivity), rpow_natCast, pow_succ, sq_sqrt (by positivity)]
-  have h2 : Gamma ((((3 : ℕ) : ℝ) + 1) / 2) = 1 := by norm_num
-  rw [TauCeti.Probability.integral_abs_sub_pow_gaussianReal, h, h2, mul_one,
-    div_le_iff₀ (by positivity), mul_assoc _ (√_), ← sqrt_mul v.coe_nonneg, mul_comm 2 (v : ℝ)]
-  gcongr
-  linarith [two_le_pi]
+  simpa using integral_sub_sq_eq_variance_add (memLp_id_gaussianReal (μ := μ) (v := v) 2) c
 
 /-! ### Exponential moments of the squared deviation -/
 
@@ -350,9 +278,8 @@ lemma cgf_sub_sq_gaussianReal (μ : ℝ) (v : ℝ≥0) {t : ℝ} (ht : 2 * v * t
 lemma lintegral_ofReal_exp_mul_gaussianReal (μ : ℝ) (v : ℝ≥0) (t : ℝ) :
     ∫⁻ x, ENNReal.ofReal (exp (t * x)) ∂gaussianReal μ v =
       ENNReal.ofReal (exp (μ * t + v * t ^ 2 / 2)) := by
-  rw [← ofReal_integral_eq_lintegral_ofReal (integrable_exp_mul_gaussianReal t)
-    (ae_of_all _ fun _ ↦ (exp_pos _).le)]
-  exact congrArg ENNReal.ofReal (congrFun mgf_fun_id_gaussianReal t)
+  refine (IsGaussian.lintegral_ofReal_exp_mul_dual (.id ℝ ℝ) t).trans ?_
+  simp [mul_comm, mul_div_assoc]
 
 /-- Tilting a Gaussian law by `x ↦ t (x - μ) ^ 2` rescales its variance and keeps its mean: for
 `2 v t < 1`, `𝒩(μ, v)` tilted by `x ↦ t (x - μ) ^ 2` is `𝒩(μ, v / (1 - 2 v t))`. For `v = 0`,

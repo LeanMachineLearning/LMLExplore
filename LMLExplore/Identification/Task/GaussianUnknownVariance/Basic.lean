@@ -7,6 +7,8 @@ module
 
 public import LMLExplore.Bandits.Instances
 public import LMLExplore.Identification.Task.TransportationCost
+import LMLExplore.InformationTheory.KullbackLeibler.Gaussian
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # Transportation costs of Gaussian arms with unknown variances
@@ -15,9 +17,10 @@ In the model of Gaussian arms with unknown variances, a model `θ : α → ℝ �
 a mean `μ_a = (θ a).1` and a variance `σ²_a = (θ a).2`, and the arm `a` has law `𝒩(μ_a, σ²_a)`
 (`LMLExplore.Bandits.gaussianMeanVarBandit θ`). The relative entropy between the arms `a` of two
 models with positive variances is
-`KL(𝒩(μ_a, σ²_a), 𝒩(μ'_a, σ'²_a)) = (log (σ'²_a / σ²_a) + (σ²_a + (μ_a - μ'_a)²) / σ'²_a - 1) / 2`,
-so that the transportation cost `cost_θ(w, θ')` of an identification task on this model is the
-weighted sum of these divergences.
+`KL(𝒩(μ_a, σ²_a), 𝒩(μ'_a, σ'²_a)) =
+(σ²_a / σ'²_a - 1 - log (σ²_a / σ'²_a)) / 2 + (μ_a - μ'_a)² / (2 σ'²_a)`
+(`Real.klDiv_gaussianReal_gaussianReal`), so that the transportation cost `cost_θ(w, θ')` of an
+identification task on this model is the weighted sum of these divergences.
 
 The questions asked about this model (which arm has the largest mean, for best arm identification)
 concern the means only, so the alternatives to an answer constrain the means of some arms and leave
@@ -63,15 +66,17 @@ variable {α ℐ : Type*} {mα : MeasurableSpace α} [MeasurableSingletonClass �
 
 /-- For Gaussian arms with unknown variances, the transportation cost between two models with
 positive variances is
-`cost_θ(w, θ') = ∑ c, w c (log (σ'²_c / σ²_c) + (σ²_c + (μ_c - μ'_c)²) / σ'²_c - 1) / 2`. -/
+`cost_θ(w, θ') = ∑ c, w c ((s_c - 1 - log s_c) / 2 + (μ_c - μ'_c)² / (2 σ'²_c))`, with
+`s_c = σ²_c / σ'²_c`. -/
 lemma cost_gaussianMeanVarBandit (hνt : task.ν = Bandits.gaussianMeanVarBandit)
     (hw : 0 ≤ w) (hθ : ∀ c, (θ c).2 ≠ 0) (hθ' : ∀ c, (θ' c).2 ≠ 0) :
-    task.cost w θ θ' = ∑ c, ENNReal.ofReal (w c * ((log ((θ' c).2 / (θ c).2) +
-      ((θ c).2 + ((θ c).1 - (θ' c).1) ^ 2) / (θ' c).2 - 1) / 2)) := by
+    task.cost w θ θ' = ∑ c, ENNReal.ofReal (w c *
+      (((θ c).2 / (θ' c).2 - 1 - log ((θ c).2 / (θ' c).2)) / 2 +
+        ((θ c).1 - (θ' c).1) ^ 2 / (2 * (θ' c).2))) := by
   rw [cost_def, hνt]
   refine Finset.sum_congr rfl fun c _ ↦ ?_
   rw [Bandits.gaussianMeanVarBandit_apply, Bandits.gaussianMeanVarBandit_apply,
-    klDiv_gaussianReal_gaussianReal (hθ c) (hθ' c), ENNReal.ofReal_mul (hw c)]
+    Real.klDiv_gaussianReal_gaussianReal _ _ (hθ c) (hθ' c), ENNReal.ofReal_mul (hw c)]
 
 /-- **Lower bound on the cost of moving the means of some arms.** For Gaussian arms with unknown
 variances, if the arms `c ∈ s` of `θ` have positive variances and the arms `c ∈ s` of `θ'` have the

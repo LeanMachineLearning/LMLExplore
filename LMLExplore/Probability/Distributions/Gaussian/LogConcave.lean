@@ -12,9 +12,9 @@ import LMLExplore.Analysis.Convex.LogConcave
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Basic
 import LMLExplore.MeasureTheory.Integral.PrekopaLeindler.Basic
 import LMLExplore.Probability.Distributions.Gaussian.Multivariate
-import LMLExplore.Probability.Distributions.Gaussian.Polar
 import Mathlib.Analysis.Convex.Measure
 import TauCeti.Analysis.Convex.Prod
+import TauCeti.Probability.Distributions.Gaussian.NullSets
 
 /-!
 # Log-concavity of Gaussian laws
@@ -113,7 +113,7 @@ theorem Convex.nullMeasurableSet_of_isGaussian {s : Set F} (hs : Convex ℝ s) (
   obtain ⟨f, hf⟩ := IsGaussian.exists_eq_map_stdGaussian P
   rw [hf]
   exact nullMeasurableSet_map_of_null_frontier_preimage f.continuous <|
-    LMLExplore.stdGaussian_absolutelyContinuous_volume _ <|
+    TauCeti.Probability.stdGaussian_absolutelyContinuous_volume <|
       (hs.affine_preimage f.toAffineMap).addHaar_frontier volume
 
 /-- **The Gaussian measure of the sections of a convex set is log-concave**: for a convex set

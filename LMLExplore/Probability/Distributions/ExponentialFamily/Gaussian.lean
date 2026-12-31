@@ -52,7 +52,7 @@ map, the mean of `(X - m) ^ 2` under the member of natural parameter `η`, is it
 variances `(0, ∞)`, the natural parameter of the variance `μ` is `(v⁻¹ - μ⁻¹) / 2`, the member of
 mean `μ` is `𝒩(m, μ)`, and the divergence of the family in the mean parametrization is
 `d(μ, μ') = (μ / μ' - 1 - log (μ / μ')) / 2`, the relative entropy between `𝒩(m, μ)` and
-`𝒩(m, μ')` (`LMLExplore.klDiv_gaussianReal_gaussianReal`). For `v = 1` the natural parameter of
+`𝒩(m, μ')` (`Real.klDiv_gaussianReal_gaussianReal`). For `v = 1` the natural parameter of
 the variance `μ` is `(1 - μ⁻¹) / 2`. The law of the statistic `(X - m) ^ 2` under `𝒩(m, 1)` is the
 gamma law of shape and rate `1 / 2`, so by the invariance of the mean parametrization under a change
 of base member and under passing to the law of the statistic, `d` is the divergence of the gamma
