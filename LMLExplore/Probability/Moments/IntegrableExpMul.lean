@@ -52,6 +52,8 @@ natural exponential family of the law of `T`.
   `E[exp (t (X - x))]` tends to `P(X = x)` as `t → ∞`.
 * `ProbabilityTheory.convexOn_cgf`: the cumulant generating function is convex on the convex set
   `integrableExpSet X P`.
+* `ProbabilityTheory.exists_Iic_subset_interior_integrableExpSet`: if `integrableExpSet X P` is
+  unbounded below, then its interior contains some half-line `(-∞, b]`.
 * `LMLExplore.integrableExpSet_id_map`, `LMLExplore.cgf_id_map`: the identity under the law of `X`
   has the exponential moments and the cumulant generating function of `X`.
 * `LMLExplore.hasDerivAt_integral_pow_mul_exp_of_ae_abs_le`: if `|X| ≤ b` almost surely under a
@@ -185,6 +187,17 @@ end LMLExplore
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {X : Ω → ℝ} {P : Measure Ω}
+
+/-- If `integrableExpSet X P` contains arbitrarily small numbers, then its interior contains some
+half-line `(-∞, b]`. -/
+lemma exists_Iic_subset_interior_integrableExpSet (h : ∃ᶠ t in atBot, t ∈ integrableExpSet X P) :
+    ∃ b, Iic b ⊆ interior (integrableExpSet X P) := by
+  obtain ⟨y, hy⟩ := h.exists
+  refine ⟨y - 1, fun t ht ↦ ?_⟩
+  obtain ⟨x, hx, hxt⟩ := (h.and_eventually (eventually_lt_atBot t)).exists
+  exact mem_interior.2 ⟨Ioo x y, Ioo_subset_Icc_self.trans
+    (convex_integrableExpSet.ordConnected.out hx hy), isOpen_Ioo, hxt, by
+      linarith [mem_Iic.1 ht]⟩
 
 /-- **Convexity of the cumulant generating function**: `cgf X P` is convex on the convex set
 `integrableExpSet X P` of the parameters with an integrable exponential moment. -/

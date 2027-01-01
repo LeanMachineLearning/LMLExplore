@@ -35,7 +35,13 @@ measure proves the lower bound of Cramér's theorem.
 * `ProbabilityTheory.iteratedDeriv_two_cgf_pos`: if `X` is not almost surely constant, the second
   derivative of `cgf X μ` is positive on the interior of `integrableExpSet X μ`.
 * `ProbabilityTheory.hasStrictDerivAt_deriv_cgf`: on the interior of `integrableExpSet X μ`,
-  the derivative of `deriv (cgf X μ)` is `iteratedDeriv 2 (cgf X μ)`.
+  the derivative of `deriv (cgf X μ)` is `iteratedDeriv 2 (cgf X μ)`, and
+  `ProbabilityTheory.continuousOn_iteratedDeriv_two_cgf`: this second derivative is continuous
+  there.
+* `ProbabilityTheory.hasDerivAt_cgf_sub_cgf_sub`: for `Λ = cgf X μ`, the derivative of the gap
+  `t ↦ Λ(s) - Λ(t) - Λ'(t) (s - t)` at `s` between `Λ` and its tangent at `t`, and
+  `ProbabilityTheory.mul_sq_div_two_le_cgf_sub`: this gap is at least `v (s - t)² / 2` if
+  `t ≤ s` and `Λ'' ≥ v` on `[t, s]`.
 * `ProbabilityTheory.variance_le_variance_of_mgf_le`: if `mgf X μ ≤ mgf Y μ'` near `0`, for two
   probability measures and finite exponential moments around `0`, then
   `Var[X; μ] ≤ Var[Y; μ']`.
@@ -84,6 +90,54 @@ lemma hasStrictDerivAt_deriv_cgf (ht : t ∈ interior (integrableExpSet X μ)) :
     HasStrictDerivAt (deriv (cgf X μ)) (iteratedDeriv 2 (cgf X μ) t) t := by
   rw [iteratedDeriv_succ, iteratedDeriv_one]
   exact (analyticOnNhd_cgf.deriv t ht).hasStrictDerivAt
+
+/-- The second derivative of the cumulant generating function is continuous on the interior of
+`integrableExpSet X μ`. -/
+lemma continuousOn_iteratedDeriv_two_cgf :
+    ContinuousOn (iteratedDeriv 2 (cgf X μ)) (interior (integrableExpSet X μ)) := fun t ht ↦ by
+  rw [iteratedDeriv_eq_iterate]
+  exact ((analyticAt_cgf ht).iterated_deriv 2).continuousAt.continuousWithinAt
+
+/-- For `t` in the interior of `integrableExpSet X μ` and `Λ = cgf X μ`, the gap
+`Λ(s) - Λ(t) - Λ'(t) (s - t)` at `s` between `Λ` and its tangent at `t` has the derivative
+`-(s - t) Λ''(t)` with respect to `t`. -/
+lemma hasDerivAt_cgf_sub_cgf_sub (s : ℝ) (ht : t ∈ interior (integrableExpSet X μ)) :
+    HasDerivAt (fun t ↦ cgf X μ s - cgf X μ t - deriv (cgf X μ) t * (s - t))
+      (-((s - t) * iteratedDeriv 2 (cgf X μ) t)) t := by
+  have h1 := (analyticOnNhd_cgf _ ht).differentiableAt.hasDerivAt
+  have h2 := (hasStrictDerivAt_deriv_cgf ht).hasDerivAt
+  convert ((hasDerivAt_const t (cgf X μ s)).sub h1).sub
+    (h2.mul ((hasDerivAt_const t s).sub (hasDerivAt_id' t))) using 1
+  simp only [Pi.sub_apply]
+  ring
+
+/-- **A lower bound on the second derivative of the cumulant generating function bounds its distance
+to its tangents.** If `[t, s]` is contained in the interior of `integrableExpSet X μ` and the second
+derivative of `Λ = cgf X μ` is at least `v` on `[t, s]`, then
+`v (s - t)² / 2 ≤ Λ(s) - Λ(t) - Λ'(t) (s - t)`. -/
+lemma mul_sq_div_two_le_cgf_sub {v : ℝ} (hts : t ≤ s)
+    (hsub : Icc t s ⊆ interior (integrableExpSet X μ))
+    (hv : ∀ r ∈ Icc t s, v ≤ iteratedDeriv 2 (cgf X μ) r) :
+    v * (s - t) ^ 2 / 2 ≤ cgf X μ s - cgf X μ t - deriv (cgf X μ) t * (s - t) := by
+  -- the difference of the two sides is antitone in `t`, and vanishes at `t = s`
+  have hderiv (r : ℝ) (hr : r ∈ Icc t s) : HasDerivAt
+      (fun r ↦ cgf X μ s - cgf X μ r - deriv (cgf X μ) r * (s - r) - v * (s - r) ^ 2 / 2)
+      (-((s - r) * (iteratedDeriv 2 (cgf X μ) r - v))) r := by
+    convert (hasDerivAt_cgf_sub_cgf_sub s (hsub hr)).sub
+      (((((hasDerivAt_id' r).const_sub s).pow 2).const_mul v).div_const 2) using 1
+    push_cast
+    ring
+  have hanti := antitoneOn_of_deriv_nonpos (convex_Icc t s)
+    (fun r hr ↦ (hderiv r hr).continuousAt.continuousWithinAt)
+    (fun r hr ↦ (hderiv r (interior_subset hr)).differentiableAt.differentiableWithinAt)
+    fun r hr ↦ by
+      have hr := interior_subset hr
+      rw [(hderiv r hr).deriv, neg_nonpos]
+      exact mul_nonneg (sub_nonneg.2 hr.2) (sub_nonneg.2 (hv r hr))
+  have := hanti (left_mem_Icc.2 hts) (right_mem_Icc.2 hts) hts
+  simp only [sub_self, mul_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
+    zero_div] at this
+  linarith
 
 /-- **A domination of moment generating functions near `0` orders the variances.** If two real
 random variables, on two probability spaces, have finite exponential moments around `0`, and the

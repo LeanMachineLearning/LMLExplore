@@ -369,9 +369,8 @@ private lemma exists_Icc_natParam (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c)
   have hθ₀ := natParam_mem_interior_integrableExpSet hμ₀
   have hpos := iteratedDeriv_two_cgf_pos hT hθ₀
   -- `ψ''` is continuous and positive at `θ₀`, and `Θ` is open
-  have hcont : ContinuousAt (iteratedDeriv 2 (cgf T ρ)) θ₀ := by
-    rw [iteratedDeriv_eq_iterate]
-    exact ((analyticAt_cgf hθ₀).iterated_deriv 2).continuousAt
+  have hcont : ContinuousAt (iteratedDeriv 2 (cgf T ρ)) θ₀ :=
+    continuousOn_iteratedDeriv_two_cgf.continuousAt (isOpen_interior.mem_nhds hθ₀)
   have h_ev : ∀ᶠ θ in 𝓝 θ₀, θ ∈ interior (integrableExpSet T ρ) ∧
       iteratedDeriv 2 (cgf T ρ) θ₀ / 2 < iteratedDeriv 2 (cgf T ρ) θ :=
     (isOpen_interior.eventually_mem hθ₀).and <|
