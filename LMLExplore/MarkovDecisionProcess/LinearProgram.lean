@@ -9,14 +9,16 @@ public import LMLExplore.MarkovDecisionProcess.FlowPolytope
 public import LMLExplore.MarkovDecisionProcess.Optimality
 
 import LMLExplore.MarkovDecisionProcess.PerformanceDifference
+import TauCeti.MeasureTheory.Measure.Decomposition.Atomic
 import TauCeti.Probability.Kernel.Disintegration.Countable
 
 /-!
 # The linear programs of a discounted Markov decision process
 
 Let `M : MDP 𝓢 𝓐 ℝ` be an MDP with bounded rewards, mean reward `r` and transition kernel `P`, let
-`0 ≤ γ < 1`, and let `μ` be a probability measure on the states. The optimal value `v*` and the
-optimal policies of `M` are the solutions of two linear programs in duality.
+`0 ≤ γ < 1`, and let `μ` be a finite measure on the states, a probability measure for the results on
+occupancy measures. The optimal value `v*` and the optimal policies of `M` are the solutions of two
+linear programs in duality.
 
 * The primal program minimizes `∫ v dμ` over the bounded measurable functions `v` with
   `r (s, a) + γ * ∫ v dP (s, a) ≤ v s` for all `s` and `a` (`M.primalFeasible γ`). For countably
@@ -31,7 +33,7 @@ constraints against `x`. This gives weak duality and complementary slackness. Fo
 actions, both programs have the value `∫ v* dμ`. The primal minimum is attained at `v*`, and only
 there if `μ` charges every state. The dual supremum is attained for finitely many actions. The
 occupancy measure of a stationary policy is dual optimal if and only if the policy is optimal from
-`μ`-almost every state. If the state space is countable and `μ` charges every state, the dual
+`μ`-almost every state. If `μ` charges every state, which makes the state space countable, the dual
 optimal solutions are the occupancy measures of the optimal stationary policies, and these policies
 do not depend on `μ`.
 
@@ -42,10 +44,14 @@ do not depend on `μ`.
 
 ## Main statements
 
-Throughout, the rewards are bounded, `γ < 1` and `μ` is a probability measure.
+Throughout, the rewards are bounded and `γ < 1`. The measure `μ` is finite in the statements on the
+primal, weak duality and complementary slackness, and a probability measure from
+`Learning.MDP.isLUB_dualObjective` on.
 
 * `Learning.MDP.mem_primalFeasible_iff_bellman_le`: a bounded measurable `v` is feasible for the
   primal if and only if `T v ≤ v`.
+* `Learning.MDP.dualObjective_add`, `Learning.MDP.dualObjective_smul`: the dual objective is linear
+  on the finite measures.
 * `Learning.MDP.dualObjective_le_integral`: weak duality.
 * `Learning.MDP.dualObjective_eq_integral_iff`: complementary slackness.
 * `Learning.MDP.isLeast_integral_primalFeasible`: for countably many actions, the minimum of the
@@ -64,18 +70,18 @@ Throughout, the rewards are bounded, `γ < 1` and `μ` is a probability measure.
 * `Learning.MDP.isMaxOn_dualObjective_occupancy_iff_value_eq_optValue`: for countably many
   actions, if `μ` charges every state, this holds if and only if the policy is optimal. Hence
   the dual optimal policies do not depend on `μ` [P, Proposition 6.9.5].
-* `Learning.MDP.setOf_isMaxOn_dualObjective`: for a countable state space with measurable
-  singletons, all charged by `μ`, and countably many actions, the dual optimal solutions are the
-  occupancy measures of the optimal stationary policies [P, Theorem 6.9.4].
+* `Learning.MDP.setOf_isMaxOn_dualObjective`: for a state space with measurable singletons, all
+  charged by `μ`, and countably many actions, the dual optimal solutions are the occupancy measures
+  of the optimal stationary policies [P, Theorem 6.9.4].
 * `Learning.MDP.exists_mem_extremePoints_isMaxOn`: for finitely many actions with measurable
   singletons, some extreme point of the flow polytope is dual optimal.
 
 ## Implementation notes
 
-The sources state the programs for finite spaces. They write the dual with the measures
-`(1 - γ)⁻¹ • x`, of total mass `(1 - γ)⁻¹`, and with the objective `∫ r dx`. The normalization by
-`1 - γ` is that of `Learning.MDP.occupancy`, for which the feasible solutions are probability
-measures.
+The sources state the programs for finite spaces. The dual has the normalization of [AJKS, §1.5],
+with the objective `(1 - γ)⁻¹ * ∫ r dx`. It is that of `Learning.MDP.occupancy`: for a probability
+measure `μ`, the feasible solutions are probability measures. In [P, §6.9], the dual is written with
+the measures `(1 - γ)⁻¹ • x`, of total mass `(1 - γ)⁻¹`, and its objective is the integral of `r`.
 
 ## References
 
@@ -151,6 +157,21 @@ lemma dualObjective_def (x : Measure (𝓢 × 𝓐)) :
     M.dualObjective γ x = (1 - γ : ℝ)⁻¹ * ∫ p, meanReward M.R p ∂x :=
   (rfl)
 
+/-- With bounded rewards, the dual objective is additive on the finite measures. -/
+lemma dualObjective_add (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (x y : Measure (𝓢 × 𝓐))
+    [IsFiniteMeasure x] [IsFiniteMeasure y] :
+    M.dualObjective γ (x + y) = M.dualObjective γ x + M.dualObjective γ y := by
+  have h_int (z : Measure (𝓢 × 𝓐)) [IsFiniteMeasure z] : Integrable (meanReward M.R) z :=
+    integrable_of_abs_le (measurable_meanReward M.R) (abs_meanReward_le hR) z
+  simp only [dualObjective_def, integral_add_measure (h_int x) (h_int y), mul_add]
+
+/-- The dual objective is homogeneous for the scalars in `ℝ≥0`. -/
+@[simp]
+lemma dualObjective_smul (c : ℝ≥0) (x : Measure (𝓢 × 𝓐)) :
+    M.dualObjective γ (c • x) = c * M.dualObjective γ x := by
+  simp only [dualObjective_def, integral_smul_nnreal_measure, NNReal.smul_def, smul_eq_mul,
+    mul_left_comm]
+
 /-- With bounded rewards and `γ < 1`, the dual objective at the occupancy measure of an algorithm
 from `μ` is the discounted value of the algorithm from `μ`. -/
 theorem dualObjective_occupancy [Nonempty 𝓢] (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
@@ -160,10 +181,12 @@ theorem dualObjective_occupancy [Nonempty 𝓢] (hγ : γ < 1) (hR : ∀ p, ∀�
 
 /-! ### Duality -/
 
-variable [IsProbabilityMeasure μ]
+section FiniteMeasure
+
+variable [IsFiniteMeasure μ]
 
 /-- **Weak duality**: with bounded rewards and `γ < 1`, the dual objective at a flow measure of the
-probability measure `μ` is at most the primal objective `∫ v dμ` at a feasible `v`. -/
+finite measure `μ` is at most the primal objective `∫ v dμ` at a feasible `v`. -/
 theorem dualObjective_le_integral (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hx : x ∈ M.flowPolytope γ μ) (hv : v ∈ M.primalFeasible γ) :
     M.dualObjective γ x ≤ ∫ s, v s ∂μ := by
@@ -173,7 +196,7 @@ theorem dualObjective_le_integral (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p
     (integral_nonpos fun p ↦ sub_nonpos.2 (hle p))
 
 /-- **Complementary slackness**: with bounded rewards and `γ < 1`, the dual objective at a flow
-measure `x` of the probability measure `μ` is equal to the primal objective `∫ v dμ` at a feasible
+measure `x` of the finite measure `μ` is equal to the primal objective `∫ v dμ` at a feasible
 `v` if and only if `r (s, a) + γ * ∫ v dP (s, a) = v s` for `x`-almost every `(s, a)`. -/
 theorem dualObjective_eq_integral_iff (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hx : x ∈ M.flowPolytope γ μ) (hv : v ∈ M.primalFeasible γ) :
@@ -189,15 +212,11 @@ theorem dualObjective_eq_integral_iff (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M
     mul_eq_zero_iff_left (inv_pos.2 (one_sub_coe_pos hγ)).ne', sub_eq_zero]
   exact integral_eq_iff_of_ae_le h_look h_fst (.of_forall hle)
 
-variable [Nonempty 𝓢] [Nonempty 𝓐]
-
-section Countable
-
-variable [Countable 𝓐]
+variable [Nonempty 𝓢] [Countable 𝓐] [Nonempty 𝓐]
 
 /-- **The value of the primal linear program** [AJKS, §1.5]: with countably many actions, bounded
 rewards and `γ < 1`, the smallest value of `∫ v dμ` over the feasible solutions `v` is `∫ v* dμ`,
-for the probability measure `μ`. -/
+for the finite measure `μ`. -/
 theorem isLeast_integral_primalFeasible (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
     IsLeast ((fun v ↦ ∫ s, v s ∂μ) '' M.primalFeasible γ) (∫ s, M.optValue γ s ∂μ) := by
   refine ⟨mem_image_of_mem _ (optValue_mem_primalFeasible hγ hR), ?_⟩
@@ -208,7 +227,7 @@ theorem isLeast_integral_primalFeasible (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂
 
 /-- **The optimal solutions of the primal linear program**: with countably many actions, bounded
 rewards and `γ < 1`, a feasible solution `v` minimizes `∫ v dμ` if and only if it is equal to the
-optimal value almost everywhere for the probability measure `μ`. -/
+optimal value almost everywhere for the finite measure `μ`. -/
 theorem isMinOn_primalFeasible_iff (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C)
     (hv : v ∈ M.primalFeasible γ) :
     IsMinOn (fun v ↦ ∫ s, v s ∂μ) (M.primalFeasible γ) v ↔ v =ᵐ[μ] M.optValue γ := by
@@ -223,12 +242,20 @@ theorem isMinOn_primalFeasible_iff (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R 
   exact h_least.2 (mem_image_of_mem _ hw)
 
 /-- **Uniqueness in the primal linear program**: with countably many actions, bounded rewards and
-`γ < 1`, if the probability measure `μ` charges every state, then a feasible solution `v` minimizes
+`γ < 1`, if the finite measure `μ` charges every state, then a feasible solution `v` minimizes
 `∫ v dμ` if and only if it is the optimal value. -/
 theorem isMinOn_primalFeasible_iff_eq_optValue (hμ : ∀ s, μ {s} ≠ 0) (hγ : γ < 1)
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : v ∈ M.primalFeasible γ) :
     IsMinOn (fun v ↦ ∫ s, v s ∂μ) (M.primalFeasible γ) v ↔ v = M.optValue γ := by
   rw [isMinOn_primalFeasible_iff hγ hR hv, ae_eq_top.2 hμ, Filter.eventuallyEq_top]
+
+end FiniteMeasure
+
+variable [IsProbabilityMeasure μ] [Nonempty 𝓢] [Nonempty 𝓐]
+
+section Countable
+
+variable [Countable 𝓐]
 
 /-- **Strong duality**: with countably many actions, bounded rewards and `γ < 1`, the supremum of
 the dual objective over the flow polytope of the probability measure `μ` is `∫ v* dμ`, the minimum
@@ -239,19 +266,12 @@ theorem isLUB_dualObjective (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x|
   refine ⟨forall_mem_image.2 fun x hx ↦
     dualObjective_le_integral hγ hR hx (optValue_mem_primalFeasible hγ hR), fun b hb ↦ ?_⟩
   refine le_of_forall_pos_le_add fun δ hδ ↦ ?_
-  have hε : 0 < δ * (1 - γ) := mul_pos hδ (one_sub_coe_pos hγ)
-  -- the occupancy measure of a policy that is `δ * (1 - γ)`-greedy for `v*` is `δ`-optimal
-  have hd := measurable_approxGreedy (M := M) (γ := γ) (ε := δ * (1 - γ))
-    (measurable_optValue hγ hR)
-  set π := Kernel.deterministic _ hd
-  have h_le (s : 𝓢) : M.optValue γ s - δ ≤ M.value γ π s := by
-    have h := sub_div_le_value_of_isApproxGreedy hγ hR (measurable_optValue hγ hR)
-      (abs_optValue_le hγ hR) (bellman_optValue hγ hR).ge hd (isApproxGreedy_approxGreedy hε _) s
-    rwa [mul_div_cancel_right₀ _ (one_sub_coe_pos hγ).ne'] at h
-  have h_mono := integral_mono (h_int.sub (integrable_const δ))
-    (integrable_of_abs_le (measurable_value hγ hR) (abs_value_le hγ hR) μ) h_le
-  have h_value := hb (mem_image_of_mem _
-    (occupancy_mem_flowPolytope (M := M) (γ := γ) (μ := μ) (Algorithm.markov fun _ ↦ π)))
+  -- the occupancy measure of a policy of value at least `v* - δ` is `δ`-optimal
+  obtain ⟨d, hd, h_le⟩ := exists_sub_le_value_of_le_bellman hγ hR (measurable_optValue hγ hR)
+    (abs_optValue_le hγ hR) (bellman_optValue hγ hR).ge hδ
+  have h_mono := integral_mono (h_int.sub (integrable_const δ)) (integrable_value hγ hR μ) h_le
+  have h_value := hb (mem_image_of_mem _ (occupancy_mem_flowPolytope (M := M) (γ := γ) (μ := μ)
+    (Algorithm.markov fun _ ↦ Kernel.deterministic d hd)))
   rw [dualObjective_occupancy hγ hR, runValue_markov_const hγ hR] at h_value
   simp only [Pi.sub_apply, integral_sub h_int (integrable_const δ), integral_const, probReal_univ,
     one_smul] at h_mono
@@ -293,9 +313,8 @@ theorem isMaxOn_dualObjective_occupancy_iff {π : Kernel 𝓢 𝓐} [IsMarkovKer
       M.value γ π =ᵐ[μ] M.optValue γ := by
   rw [isMaxOn_dualObjective_iff hγ hR (occupancy_mem_flowPolytope _),
     dualObjective_occupancy hγ hR, runValue_markov_const hγ hR]
-  exact integral_eq_iff_of_ae_le
-    (integrable_of_abs_le (measurable_value hγ hR) (abs_value_le hγ hR) μ)
-    (integrable_optValue hγ hR μ) (.of_forall (value_le_optValue hγ hR))
+  exact integral_eq_iff_of_ae_le (integrable_value hγ hR μ) (integrable_optValue hγ hR μ)
+    (.of_forall (value_le_optValue hγ hR))
 
 /-- **The dual optimal policies do not depend on the initial law**: with countably many actions,
 bounded rewards and `γ < 1`, if the probability measure `μ` charges every state, then the
@@ -310,15 +329,18 @@ theorem isMaxOn_dualObjective_occupancy_iff_value_eq_optValue (hμ : ∀ s, μ {
       M.value γ π = M.optValue γ := by
   rw [isMaxOn_dualObjective_occupancy_iff hγ hR, ae_eq_top.2 hμ, Filter.eventuallyEq_top]
 
-/-- **The optimal solutions of the dual linear program** [P, Theorem 6.9.4]: with a countable state
-space with measurable singletons, countably many actions, bounded rewards and `γ < 1`, if the
-probability measure `μ` charges every state, then the optimal solutions of the dual are the
-occupancy measures from `μ` of the optimal stationary policies. -/
-theorem setOf_isMaxOn_dualObjective [Countable 𝓢] [MeasurableSingletonClass 𝓢]
+/-- **The optimal solutions of the dual linear program** [P, Theorem 6.9.4]: with a state space with
+measurable singletons, countably many actions, bounded rewards and `γ < 1`, if the probability
+measure `μ` charges every state, then the optimal solutions of the dual are the occupancy measures
+from `μ` of the optimal stationary policies. -/
+theorem setOf_isMaxOn_dualObjective [MeasurableSingletonClass 𝓢]
     (hμ : ∀ s, μ {s} ≠ 0) (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
     {x ∈ M.flowPolytope γ μ | IsMaxOn (M.dualObjective γ) (M.flowPolytope γ μ) x} =
       {x | ∃ (π : Kernel 𝓢 𝓐) (_ : IsMarkovKernel π), M.value γ π = M.optValue γ ∧
         M.occupancy γ (Algorithm.markov fun _ ↦ π) μ = x} := by
+  -- a finite measure charges at most countably many points
+  have : Countable 𝓢 := countable_univ_iff.1 <|
+    μ.countable_positiveSingletons.mono fun s _ ↦ (μ.mem_positiveSingletons_iff s).2 (hμ s)
   ext x
   constructor
   · rintro ⟨hx, h_max⟩

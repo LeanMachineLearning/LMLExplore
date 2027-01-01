@@ -20,13 +20,14 @@ measures, and the dependence of a measure on its conditional kernel at one point
 * A product measure `μ.prod ν` with `ν` a probability measure is disintegrated by the constant
   kernel `Kernel.const α ν`: the second coordinate is independent of the first, with law `ν`.
   Statements about measures `ρ` with a conditional kernel therefore apply to products.
-* A measure is disintegrated by a deterministic kernel if and only if the second coordinate is
-  almost surely that function of the first one.
-* Let `ρ₁` and `ρ₂` be finite measures whose conditional kernels `κ₁` and `κ₂` agree with `κ`
-  except at a point `a` charged by both first marginals. If `κ a` is a mixture of `κ₁ a` and `κ₂ a`
-  with positive weights, then some mixture of `ρ₁` and `ρ₂` with positive weights is disintegrated
-  by `κ`. Its weights differ from those of `κ a`, because `ρ₁` and `ρ₂` may give different masses
-  to the points above `a`.
+* An s-finite measure on `α × Ω`, where `Ω` has a measurable diagonal, is disintegrated by a
+  deterministic kernel if and only if the second coordinate is almost surely that function of the
+  first one.
+* Let `ρ₁` and `ρ₂` be finite measures on `α × Ω`, where `α` has measurable singletons, whose
+  conditional kernels `κ₁` and `κ₂` agree with `κ` except at a point `a` charged by both first
+  marginals. If `κ a` is a mixture of `κ₁ a` and `κ₂ a` with positive weights, then some mixture of
+  `ρ₁` and `ρ₂` with positive weights is disintegrated by `κ`. Its weights differ from those of
+  `κ a`, because `ρ₁` and `ρ₂` may give different masses to the points above `a`.
 
 ## Main statements
 
@@ -36,16 +37,17 @@ measures, and the dependence of a measure on its conditional kernel at one point
   `((μ.prod ν).map Prod.swap).IsCondKernel (Kernel.const Ω μ)` for a probability measure `μ`.
 * `MeasureTheory.Measure.IsCondKernel.congr`: a kernel almost everywhere equal to a conditional
   kernel is a conditional kernel.
-* `MeasureTheory.Measure.isCondKernel_deterministic_iff`: `ρ.IsCondKernel (.deterministic f hf)` if
-  and only if `p.2 = f p.1` for `ρ`-almost every `p`.
-* `MeasureTheory.Measure.exists_isCondKernel_smul_add_smul`: the mixture of two measures whose
-  conditional kernels differ at one point.
+* `MeasureTheory.Measure.isCondKernel_deterministic_iff`: for an s-finite measure `ρ` and a space
+  `Ω` with measurable diagonal, `ρ.IsCondKernel (.deterministic f hf)` if and only if `p.2 = f p.1`
+  for `ρ`-almost every `p`.
+* `MeasureTheory.Measure.exists_isCondKernel_smul_add_smul`: on a space `α` with measurable
+  singletons, the mixture of two finite measures whose conditional kernels differ at one point.
 -/
 
 public section
 
 open ProbabilityTheory
-open scoped NNReal ENNReal
+open scoped NNReal
 
 namespace MeasureTheory.Measure
 
@@ -72,8 +74,9 @@ lemma IsCondKernel.congr {ρ : Measure (α × Ω)} {κ η : Kernel α Ω} [IsSFi
     [IsSFiniteKernel η] [ρ.IsCondKernel κ] (h : κ =ᵐ[ρ.fst] η) : ρ.IsCondKernel η where
   disintegrate := by rw [← compProd_congr h, ρ.disintegrate κ]
 
-/-- The deterministic kernel of a measurable function `f` disintegrates `ρ` if and only if the
-second coordinate is the image by `f` of the first one, `ρ`-almost everywhere. -/
+/-- For an s-finite measure `ρ` on `α × Ω` and a space `Ω` with measurable diagonal, the
+deterministic kernel of a measurable function `f` disintegrates `ρ` if and only if the second
+coordinate is the image by `f` of the first one, `ρ`-almost everywhere. -/
 lemma isCondKernel_deterministic_iff [MeasurableEq Ω] {ρ : Measure (α × Ω)} [SFinite ρ]
     {f : α → Ω} (hf : Measurable f) :
     ρ.IsCondKernel (Kernel.deterministic f hf) ↔ ∀ᵐ p ∂ρ, p.2 = f p.1 := by
@@ -89,8 +92,9 @@ lemma isCondKernel_deterministic_iff [MeasurableEq Ω] {ρ : Measure (α × Ω)}
     conv_rhs => rw [← map_id (μ := ρ)]
     exact map_congr (h.mono fun p hp ↦ by simp [← hp])
 
-/-- If a conditional kernel `κ` of `ρ` agrees with a kernel `η` except at the point `a`, then `ρ` is
-the sum of `ρ.fst {a} • (κ a).map (Prod.mk a)`, its part above `a`, and of
+/-- On a space `α` with measurable singletons, if an s-finite conditional kernel `κ` of an s-finite
+measure `ρ` on `α × Ω` agrees with an s-finite kernel `η` except at the point `a`, then `ρ` is the
+sum of `ρ.fst {a} • (κ a).map (Prod.mk a)`, its part above `a`, and of
 `ρ.fst.restrict {a}ᶜ ⊗ₘ η`. -/
 lemma eq_smul_map_add_restrict_of_isCondKernel [MeasurableSingletonClass α]
     (ρ : Measure (α × Ω)) [SFinite ρ] (κ : Kernel α Ω) {η : Kernel α Ω} [IsSFiniteKernel κ]
@@ -100,9 +104,10 @@ lemma eq_smul_map_add_restrict_of_isCondKernel [MeasurableSingletonClass α]
     (ae_restrict_mem (measurableSet_singleton a).compl).mono h
   rw [← compProd_congr h_ae, ← compProd_eq_smul_map_add_restrict, ρ.disintegrate κ]
 
-/-- **Mixing measures whose conditional kernels differ at one point**: let the finite measures `ρ₁`
-and `ρ₂` have conditional kernels `κ₁` and `κ₂` that agree with `κ` except at a point `a` charged by
-both first marginals. If `κ a = p₁ • κ₁ a + p₂ • κ₂ a` with positive weights of sum `1`, then `κ`
+/-- **Mixing measures whose conditional kernels differ at one point**: on a space `α` with
+measurable singletons, let the finite measures `ρ₁` and `ρ₂` on `α × Ω` have s-finite conditional
+kernels `κ₁` and `κ₂` that agree with the s-finite kernel `κ` except at a point `a` charged by both
+first marginals. If `κ a = p₁ • κ₁ a + p₂ • κ₂ a` with positive weights of sum `1`, then `κ`
 disintegrates a mixture `c₁ • ρ₁ + c₂ • ρ₂` with positive weights of sum `1`. -/
 theorem exists_isCondKernel_smul_add_smul [MeasurableSingletonClass α] {ρ₁ ρ₂ : Measure (α × Ω)}
     [IsFiniteMeasure ρ₁] [IsFiniteMeasure ρ₂] {κ κ₁ κ₂ : Kernel α Ω} [IsSFiniteKernel κ]
@@ -136,10 +141,9 @@ theorem exists_isCondKernel_smul_add_smul [MeasurableSingletonClass α] {ρ₁ �
   have h_atom : (w * p₁) • (κ a).map (Prod.mk a) + (w * p₂) • (κ a).map (Prod.mk a) =
       (w * p₁) • (κ₁ a).map (Prod.mk a) + (w * p₂) • (κ₂ a).map (Prod.mk a) := by
     rw [← add_smul, ← mul_add, hp, mul_one, hκ', smul_add, smul_smul, smul_smul]
-  have h_smul (c : ℝ≥0) (ν : Measure α) [IsFiniteMeasure ν] : (c • ν) ⊗ₘ κ = c • (ν ⊗ₘ κ) :=
-    compProd_smul_left (c : ℝ≥0∞)
   conv_rhs => rw [e₁, e₂]
-  simp only [fst_add, fst_smul, compProd_add_left, h_smul, d₁, d₂, smul_add, ← mul_smul, hc₁, hc₂]
+  simp only [fst_add, fst_smul, compProd_add_left, compProd_nnreal_smul_left, d₁, d₂, smul_add,
+    ← mul_smul, hc₁, hc₂]
   rw [add_add_add_comm, h_atom, add_add_add_comm]
 
 end MeasureTheory.Measure

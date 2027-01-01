@@ -46,8 +46,8 @@ reinforcement learning.
 ## Main statements
 
 * `Learning.MDP.inv_mul_integral_meanReward_sub_integral_eq`: the scaled mean reward
-  `(1 - γ)⁻¹ * ∫ r dx` of a measure `x` of the flow polytope minus `∫ v dμ` is `(1 - γ)⁻¹` times the
-  integral of the Bellman residual of `v` against `x`.
+  `(1 - γ)⁻¹ * ∫ r dx` of a measure `x` of the flow polytope of a finite measure `μ` minus `∫ v dμ`
+  is `(1 - γ)⁻¹` times the integral of the Bellman residual of `v` against `x`.
 * `Learning.MDP.runValue_sub_integral_eq_integral_occupancy`: the value of every algorithm minus
   `∫ v dμ` is `(1 - γ)⁻¹` times the integral of the Bellman residual of `v` against the occupancy
   measure of the algorithm.
@@ -84,16 +84,15 @@ open scoped NNReal
 
 namespace Learning.MDP
 
-variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableSpace 𝓐} [Nonempty 𝓢]
-  {M : MDP 𝓢 𝓐 ℝ} {γ : ℝ≥0} {C B : ℝ} {v : 𝓢 → ℝ} {μ : Measure 𝓢} [IsProbabilityMeasure μ]
+variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableSpace 𝓐}
+  {M : MDP 𝓢 𝓐 ℝ} {γ : ℝ≥0} {C B : ℝ} {v : 𝓢 → ℝ} {μ : Measure 𝓢}
 
-omit [Nonempty 𝓢] in
 /-- **Value difference along a flow measure**: with bounded rewards and `γ < 1`, for every finite
-measure `x` satisfying the flow equation of the probability measure `μ` and every bounded measurable
+measure `x` satisfying the flow equation of the finite measure `μ` and every bounded measurable
 `v`, the scaled mean reward `(1 - γ)⁻¹ * ∫ r dx` exceeds `∫ v dμ` by `(1 - γ)⁻¹` times the integral
 of the Bellman residual `r (s, a) + γ * ∫ v dP (s, a) - v s` against `x`. -/
-theorem inv_mul_integral_meanReward_sub_integral_eq {x : Measure (𝓢 × 𝓐)} (hγ : γ < 1)
-    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B)
+theorem inv_mul_integral_meanReward_sub_integral_eq [IsFiniteMeasure μ] {x : Measure (𝓢 × 𝓐)}
+    (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B)
     (hx : x ∈ M.flowPolytope γ μ) :
     (1 - γ : ℝ)⁻¹ * ∫ p, meanReward M.R p ∂x - ∫ s, v s ∂μ =
       (1 - γ : ℝ)⁻¹ * ∫ p, (M.lookahead γ v p - v p.1) ∂x := by
@@ -118,6 +117,8 @@ theorem inv_mul_integral_meanReward_sub_integral_eq {x : Measure (𝓢 × 𝓐)}
     (integrable_of_abs_le (by fun_prop) (fun p ↦ hvB p.1) x), h_look, h_flow]
   field_simp
   ring
+
+variable [Nonempty 𝓢] [IsProbabilityMeasure μ]
 
 /-- **Value difference along the occupancy measure**: with bounded rewards and `γ < 1`, for every
 algorithm `alg` and every bounded measurable `v`, the discounted value of `alg` from the

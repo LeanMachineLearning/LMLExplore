@@ -67,12 +67,13 @@ Here `T` is the Bellman optimality operator `M.bellman γ` and `v*` the optimal 
   so `T_π^[n] v = v + ∑ k < n, (γ P_π) ^ k (T_π v - v)`.
 * `Learning.MDP.value_eq_add_tsum`: for every bounded measurable `v`,
   `v^π = v + ∑ n, γ ^ n P_π ^ n (T_π v - v)`, where `T_π` is the evaluation operator of `π`.
-* `Learning.MDP.le_value_of_le_bellmanEval`, `Learning.MDP.le_optValue_of_le_bellman`: a
-  subsolution is a lower bound of `v^π`, respectively of `v*` [P, Theorem 6.2.2 (b)];
+* `Learning.MDP.le_value_of_le_bellmanEval`, `Learning.MDP.le_optValue_of_le_bellman`: a subsolution
+  is a lower bound of `v^π`, respectively of `v*` [P, Theorem 6.2.2 (b)];
   `Learning.MDP.sub_div_le_value_of_sub_le_bellmanEval`: `v - ε ≤ T_π v → v - ε / (1 - γ) ≤ v^π`;
-  `Learning.MDP.sub_div_le_value_of_isApproxGreedy`: if `v ≤ T v`, a policy `ε`-greedy for `v`
-  has value at least `v - ε / (1 - γ)`;
-  `Learning.MDP.bellmanEval_le_value`: policy improvement, `v ≤ T_π v → T_π v ≤ v^π`.
+  `Learning.MDP.sub_div_le_value_of_isApproxGreedy`: if `v ≤ T v`, a policy `ε`-greedy for `v` has
+  value at least `v - ε / (1 - γ)`; `Learning.MDP.exists_sub_le_value_of_le_bellman`: hence, for
+  countably many actions and every `δ > 0`, some measurable deterministic policy has value at least
+  `v - δ`; `Learning.MDP.bellmanEval_le_value`: policy improvement, `v ≤ T_π v → T_π v ≤ v^π`.
 * `Learning.MDP.eq_optValue_of_bellman_eq`: for countably many actions, a bounded measurable
   solution of the optimality equation is the optimal value [P, Theorem 6.2.2 (c)].
 * `Learning.MDP.eq_value_of_isApproxGreedy`, `Learning.MDP.eq_optValue_of_isApproxGreedy`,
@@ -436,22 +437,31 @@ theorem sub_div_le_value_of_isApproxGreedy (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x 
     (sub_le_sub_right (hle s) ε).trans
       ((isApproxGreedy_iff_bellman_sub_le_bellmanEval hv hd).1 hg s)) s
 
+/-- **Nearly optimal policies for a subsolution**: with countably many actions, bounded rewards and
+`γ < 1`, let a bounded measurable `v` satisfy `v ≤ T v`, where `T` is the Bellman optimality
+operator. For every `δ > 0`, some measurable deterministic policy has value at least `v - δ` in
+every state. -/
+theorem exists_sub_le_value_of_le_bellman [Countable 𝓐] [Nonempty 𝓐] (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B)
+    (hle : v ≤ M.bellman γ v) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ (d : 𝓢 → 𝓐) (hd : Measurable d), ∀ s, v s - δ ≤ M.value γ (Kernel.deterministic d hd) s := by
+  have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
+  -- the policy is `δ * (1 - γ)`-greedy for `v`
+  refine ⟨M.approxGreedy γ (δ * (1 - γ)) v, measurable_approxGreedy hv, fun s ↦ ?_⟩
+  have h := sub_div_le_value_of_isApproxGreedy hγ hR hv hvB hle (measurable_approxGreedy hv)
+    (isApproxGreedy_approxGreedy (mul_pos hδ h1γ) v) s
+  rwa [mul_div_cancel_right₀ _ h1γ.ne'] at h
+
 /-- **Comparison with a subsolution** [P, Theorem 6.2.2 (b)]: with countably many actions, bounded
 rewards and `γ < 1`, a bounded measurable `v` with `v ≤ T v` is at most the optimal value, where
-`T` is the Bellman optimality operator. For every `ε > 0`, the value of the measurable `ε`-greedy
-policy `M.approxGreedy γ ε v` is at least `v - ε / (1 - γ)`. -/
+`T` is the Bellman optimality operator. -/
 theorem le_optValue_of_le_bellman [Countable 𝓐] [Nonempty 𝓐] (hγ : γ < 1)
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B)
     (hle : v ≤ M.bellman γ v) :
     v ≤ M.optValue γ := fun s ↦ by
-  have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
   refine le_of_forall_pos_le_add fun δ hδ ↦ ?_
-  have hε : 0 < δ * (1 - γ) := mul_pos hδ h1γ
-  have hd := measurable_approxGreedy (M := M) (γ := γ) (ε := δ * (1 - γ)) hv
-  have h := sub_div_le_value_of_isApproxGreedy hγ hR hv hvB hle hd
-    (isApproxGreedy_approxGreedy hε v) s
-  rw [mul_div_cancel_right₀ _ h1γ.ne'] at h
-  linarith [value_le_optValue (π := Kernel.deterministic _ hd) hγ hR s]
+  obtain ⟨d, hd, h⟩ := exists_sub_le_value_of_le_bellman hγ hR hv hvB hle hδ
+  linarith [h s, value_le_optValue (π := Kernel.deterministic d hd) hγ hR s]
 
 /-- **Uniqueness in the optimality equation** [P, Theorem 6.2.2 (c)]: with countably many actions,
 bounded rewards and `γ < 1`, a bounded measurable solution `v` of `T v = v` is the optimal value,

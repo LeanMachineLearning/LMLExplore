@@ -9,6 +9,7 @@ public import Mathlib.MeasureTheory.Function.L1Space.Integrable
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.MeasureTheory.Measure.Singletons
 import Mathlib.MeasureTheory.Integral.Prod
+import TauCeti.Probability.Kernel.Composition.MeasureCompProd
 
 /-!
 # Composition-products: pointwise congruence, piecewise kernels, constant kernels and masses
@@ -20,7 +21,8 @@ The composition-product of the restriction of a measure to a set `s` with a kern
 The composition-product `μ ⊗ₘ Kernel.const α ν` of a measure with a constant kernel is the product
 `μ.prod ν`, so a function integrable for `ν` is integrable in the second coordinate for it.
 At a measurable singleton `{a}`, the composition-product `μ ⊗ₘ κ` splits into its part above `a` and
-its part above the other points.
+its part above the other points. The composition-product commutes with the multiplication of the
+measure by a scalar in `ℝ≥0`.
 
 ## Main statements
 
@@ -32,9 +34,10 @@ its part above the other points.
 * `MeasureTheory.Integrable.comp_snd_compProd_const`: if `f` is integrable for `ν`, then
   `fun p ↦ f p.2` is integrable for `μ ⊗ₘ Kernel.const α ν`, for a finite measure `μ`.
 * `MeasureTheory.Measure.compProd_apply_singleton`: `(μ ⊗ₘ κ) {p} = μ {p.1} * κ p.1 {p.2}`.
-* `MeasureTheory.Measure.compProd_eq_smul_map_add_restrict`: `μ ⊗ₘ κ` is the sum of its part
-  `μ {a} • (κ a).map (Prod.mk a)` above a point `a` and of its part `μ.restrict {a}ᶜ ⊗ₘ κ` above
-  the other points.
+* `MeasureTheory.Measure.compProd_nnreal_smul_left`: `(c • μ) ⊗ₘ κ = c • (μ ⊗ₘ κ)` for `c : ℝ≥0`.
+* `MeasureTheory.Measure.compProd_eq_smul_map_add_restrict`: on a space with measurable singletons,
+  `μ ⊗ₘ κ` is the sum of its part `μ {a} • (κ a).map (Prod.mk a)` above a point `a` and of its part
+  `μ.restrict {a}ᶜ ⊗ₘ κ` above the other points.
 * `MeasureTheory.Measure.absolutelyContinuous_compProd_of_forall_singleton`: on countable spaces,
   `μ ⊗ₘ κ ≪ μ ⊗ₘ η` if `η a {b} ≠ 0` for every pair `(a, b)` with a positive mass under `μ ⊗ₘ κ`.
 -/
@@ -42,6 +45,7 @@ its part above the other points.
 public section
 
 open ProbabilityTheory
+open scoped NNReal
 
 namespace ProbabilityTheory.Kernel
 
@@ -109,15 +113,20 @@ lemma compProd_apply_singleton [MeasurableSingletonClass α] [MeasurableSingleto
   rw [hp, compProd_apply_prod (measurableSet_singleton _) (measurableSet_singleton _),
     lintegral_singleton, mul_comm]
 
-/-- The composition-product `μ ⊗ₘ κ` is the sum of its part `μ {a} • (κ a).map (Prod.mk a)` above
-the point `a` and of its part `μ.restrict {a}ᶜ ⊗ₘ κ` above the other points. -/
+/-- The composition-product of a multiple `c • μ` of an s-finite measure, for `c : ℝ≥0`, with an
+s-finite kernel. This is Mathlib's `compProd_smul_left` for a scalar in `ℝ≥0`. -/
+lemma compProd_nnreal_smul_left [SFinite μ] [IsSFiniteKernel κ] (c : ℝ≥0) :
+    (c • μ) ⊗ₘ κ = c • (μ ⊗ₘ κ) := by
+  rw [← coe_nnreal_smul, compProd_smul_left, coe_nnreal_smul]
+
+/-- On a space with measurable singletons, the composition-product `μ ⊗ₘ κ` of an s-finite measure
+and an s-finite kernel is the sum of its part `μ {a} • (κ a).map (Prod.mk a)` above the point `a`
+and of its part `μ.restrict {a}ᶜ ⊗ₘ κ` above the other points. -/
 lemma compProd_eq_smul_map_add_restrict [MeasurableSingletonClass α] (μ : Measure α) [SFinite μ]
     (κ : Kernel α β) [IsSFiniteKernel κ] (a : α) :
     μ ⊗ₘ κ = μ {a} • (κ a).map (Prod.mk a) + μ.restrict {a}ᶜ ⊗ₘ κ := by
-  ext s hs
-  rw [add_apply, smul_apply, smul_eq_mul, map_apply measurable_prodMk_left hs,
-    compProd_apply hs, compProd_apply hs, ← lintegral_add_compl _ (measurableSet_singleton a),
-    lintegral_singleton, mul_comm]
+  rw [← restrict_singleton_compProd, ← compProd_add_left,
+    restrict_add_restrict_compl (measurableSet_singleton a)]
 
 /-- On countable spaces, `μ ⊗ₘ κ ≪ μ ⊗ₘ η` if `η a {b} ≠ 0` for every pair `(a, b)` with a positive
 mass under `μ ⊗ₘ κ`. -/

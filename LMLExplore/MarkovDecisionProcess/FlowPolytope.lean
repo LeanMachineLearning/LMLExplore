@@ -46,6 +46,9 @@ elsewhere, and these two differ.
 
 ## Main statements
 
+* `Learning.MDP.mem_flowPolytope_iff_prod_univ`, `Learning.MDP.mem_flowPolytope_iff_of_countable`:
+  the flow equation at every measurable set of states and, for a countable state space with
+  measurable singletons, at every state.
 * `Learning.MDP.eq_occupancy_of_isCondKernel`: for `γ < 1`, a flow measure that disintegrates along
   a stationary policy is its occupancy measure [P, Theorem 6.9.1].
 * `Learning.MDP.range_occupancy`: for `γ < 1` and a nonempty standard Borel action space, the flow
@@ -54,8 +57,9 @@ elsewhere, and these two differ.
   `γ < 1`, every algorithm has the occupancy measure, and for bounded rewards the value, of the
   stationary policy that disintegrates its occupancy measure [P, Corollary 6.9.2].
 * `Learning.MDP.convex_flowPolytope`: the flow polytope is convex.
-* `Learning.MDP.occupancy_mem_openSegment`: splitting the action law of a stationary policy at a
-  state that it visits splits its occupancy measure.
+* `Learning.MDP.occupancy_mem_openSegment`: for `γ < 1` and a state space with measurable
+  singletons, splitting the action law of a stationary policy at a state that it visits splits its
+  occupancy measure.
 * `Learning.MDP.extremePoints_flowPolytope`: for `γ < 1`, a countable state space with measurable
   singletons and a nonempty standard Borel action space, the extreme points of the flow polytope are
   the occupancy measures of the measurable deterministic stationary policies
@@ -99,6 +103,12 @@ lemma mem_flowPolytope_iff :
     x ∈ M.flowPolytope γ μ ↔ IsFiniteMeasure x ∧ x.fst = (1 - γ) • μ + γ • (M.P ∘ₘ x) :=
   (Iff.rfl)
 
+/-- The right-hand side of the flow equation at a measurable set of states. -/
+private lemma flow_apply {B : Set 𝓢} (hB : MeasurableSet B) :
+    ((1 - γ) • μ + γ • (M.P ∘ₘ x)) B = (1 - γ : ℝ≥0∞) * μ B + γ * ∫⁻ p, M.P p B ∂x := by
+  simp only [add_apply, smul_apply, ENNReal.smul_def, smul_eq_mul,
+    Measure.bind_apply hB M.P.aemeasurable, ENNReal.coe_sub, ENNReal.coe_one]
+
 /-- The flow equation, setwise: a finite measure `x` is in the flow polytope if and only if
 `x (B ×ˢ univ) = (1 - γ) * μ B + γ * ∫⁻ p, M.P p B ∂x` for every measurable set `B` of states. -/
 lemma mem_flowPolytope_iff_prod_univ :
@@ -106,9 +116,18 @@ lemma mem_flowPolytope_iff_prod_univ :
       x (B ×ˢ univ) = (1 - γ : ℝ≥0∞) * μ B + γ * ∫⁻ p, M.P p B ∂x := by
   rw [mem_flowPolytope_iff, Measure.ext_iff]
   refine and_congr_right fun _ ↦ forall₂_congr fun B hB ↦ ?_
-  rw [Measure.fst_apply hB, ← prod_univ]
-  simp only [add_apply, smul_apply, ENNReal.smul_def, smul_eq_mul,
-    Measure.bind_apply hB M.P.aemeasurable, ENNReal.coe_sub, ENNReal.coe_one]
+  rw [Measure.fst_apply hB, ← prod_univ, flow_apply hB]
+
+/-- The flow equation, pointwise: on a countable state space with measurable singletons, a finite
+measure `x` is in the flow polytope if and only if
+`x ({s} ×ˢ univ) = (1 - γ) * μ {s} + γ * ∫⁻ p, M.P p {s} ∂x` for every state `s`. -/
+lemma mem_flowPolytope_iff_of_countable [Countable 𝓢] [MeasurableSingletonClass 𝓢] :
+    x ∈ M.flowPolytope γ μ ↔ IsFiniteMeasure x ∧ ∀ s,
+      x ({s} ×ˢ univ) = (1 - γ : ℝ≥0∞) * μ {s} + γ * ∫⁻ p, M.P p {s} ∂x := by
+  rw [mem_flowPolytope_iff, Measure.ext_iff_singleton]
+  refine and_congr_right fun _ ↦ forall_congr' fun s ↦ ?_
+  have hs := measurableSet_singleton s
+  rw [Measure.fst_apply hs, ← prod_univ, flow_apply hs]
 
 /-- For `γ < 1` and a probability measure `μ`, the elements of the flow polytope are probability
 measures. -/
@@ -217,10 +236,10 @@ theorem occupancy_fst_singleton_ne_zero_of_forall_ne (hγ : γ < 1) (hρ : ∀ s
   have : y.IsCondKernel π := .congr h_ae
   rwa [← eq_occupancy_of_isCondKernel (x := y) hγ (occupancy_mem_flowPolytope _)]
 
-/-- **Splitting a randomized action**: for `γ < 1`, let the stationary policies `ρ₁` and `ρ₂` agree
-with `π` except at a state `s₀` charged by the occupancy measure of `π` from `μ`. If
-`π s₀ = p₁ • ρ₁ s₀ + p₂ • ρ₂ s₀` with positive weights, then the occupancy measure of `π` is a
-mixture with positive weights of those of `ρ₁` and `ρ₂`. -/
+/-- **Splitting a randomized action**: for `γ < 1` and a state space with measurable singletons, let
+the stationary policies `ρ₁` and `ρ₂` agree with `π` except at a state `s₀` charged by the occupancy
+measure of `π` from `μ`. If `π s₀ = p₁ • ρ₁ s₀ + p₂ • ρ₂ s₀` with positive weights, then the
+occupancy measure of `π` is a mixture with positive weights of those of `ρ₁` and `ρ₂`. -/
 theorem occupancy_mem_openSegment [MeasurableSingletonClass 𝓢] (hγ : γ < 1)
     (hs₀ : (M.occupancy γ (Algorithm.markov fun _ ↦ π) μ).fst {s₀} ≠ 0)
     (hρ₁ : ∀ s ≠ s₀, ρ₁ s = π s) (hρ₂ : ∀ s ≠ s₀, ρ₂ s = π s) {p₁ p₂ : ℝ≥0} (hp₁ : 0 < p₁)
@@ -262,9 +281,9 @@ theorem occupancy_policyAlg_mem_extremePoints [MeasurableEq 𝓐] (hγ : γ < 1)
     (Measure.isCondKernel_deterministic_iff hd).2 h_ae
   exact eq_occupancy_of_isCondKernel hγ hy
 
-/-- For `γ < 1`, if the occupancy measure of a stationary policy `π` from `μ` is an extreme point of
-the flow polytope, then `π` does not randomize at a state `s₀` charged by its occupancy measure:
-`π s₀` takes only the values `0` and `1`. -/
+/-- For `γ < 1` and a state space with measurable singletons, if the occupancy measure of a
+stationary policy `π` from `μ` is an extreme point of the flow polytope, then `π` does not randomize
+at a state `s₀` charged by its occupancy measure: `π s₀` takes only the values `0` and `1`. -/
 theorem isZeroOneMeasure_of_occupancy_mem_extremePoints [MeasurableSingletonClass 𝓢]
     {π : Kernel 𝓢 𝓐} [IsMarkovKernel π] {s₀ : 𝓢} (hγ : γ < 1)
     (hx : M.occupancy γ (Algorithm.markov fun _ ↦ π) μ ∈ (M.flowPolytope γ μ).extremePoints ℝ≥0)
