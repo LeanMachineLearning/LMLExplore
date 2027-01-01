@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Algebra.Order.Antidiag.FinsuppEquiv
-public import Mathlib.Data.Nat.Choose.Bounds
+import LMLExplore.Data.Nat.Choose.Bounds
 
 /-!
 # The number of vectors of natural numbers with a given sum
@@ -37,10 +37,6 @@ theorem card_piAntidiag_nat_eq_choose (s : Finset ι) (n : ℕ) :
 theorem card_piAntidiag_nat_le_pow (s : Finset ι) (n : ℕ) :
     #(piAntidiag s n) ≤ (n + 1) ^ (#s - 1) := by
   rw [card_piAntidiag_nat_eq_choose]
-  rcases Nat.eq_zero_or_pos #s with hs | hs
-  · rw [hs]
-    rcases n with _ | n <;> simp
-  · rw [show #s + n - 1 = n + (#s - 1) by omega, Nat.choose_symm_add]
-    exact Nat.choose_add_le_add_one_pow n (#s - 1)
+  exact Nat.choose_add_sub_one_le_add_one_pow #s n
 
 end Finset

@@ -193,6 +193,8 @@ with positive probability exactly when it is not a point mass; this is adapted f
   cylinder `{y | y i ∈ s}` is `μ i s`, for every set `s`;
   `MeasureTheory.Measure.pi_eval_preimage_le`: for measures that are zero or probability measures,
   it is at most `μ i s`.
+* `MeasureTheory.Measure.ae_forall_apply_pi`: for σ-finite measures, if almost every point of each
+  factor satisfies a property, then so do all the coordinates of almost every point of the product.
 * `MeasureTheory.Measure.pi_setOf_forall_le`: for σ-finite measures, `{x | ∀ i, x i ≤ c i}` has
   product measure `∏ i, μ i (Iic (c i))`.
 * `MeasureTheory.Measure.pi_setOf_lt_and_forall_ne_le`: for σ-finite measures,
@@ -754,6 +756,12 @@ lemma pi_eval_preimage_le {μ : ∀ i, Measure (Ω i)} [∀ i, IsZeroOrProbabili
   rw [← Set.univ_pi_update_univ, Measure.pi_pi,
     Finset.prod_eq_mul_prod_sdiff_singleton_of_mem (Finset.mem_univ i), Function.update_self]
   exact mul_le_of_le_one_right' (Finset.prod_le_one fun j _ ↦ prob_le_one)
+
+/-- Under a finite product of σ-finite measures, if almost every point of each factor satisfies a
+property, then all the coordinates of almost every point do. -/
+lemma ae_forall_apply_pi (μ : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (μ i)] {p : ∀ i, Ω i → Prop}
+    (h : ∀ i, ∀ᵐ x ∂μ i, p i x) : ∀ᵐ x ∂Measure.pi μ, ∀ i, p i (x i) :=
+  Filter.eventually_all.2 fun i ↦ tendsto_eval_ae_ae.eventually (h i)
 
 /-- The product of σ-finite measures gives to the set of the points whose coordinates are all at
 most those of `c` the product of the measures of the intervals `Iic (c i)`. -/

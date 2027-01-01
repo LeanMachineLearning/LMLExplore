@@ -8,8 +8,10 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.EProcess.GeneralizedLikelihoodRatio
+import LMLExplore.Data.Nat.Choose.Bounds
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.Numeraire.Basic
+import LMLExplore.EValues.Numeraire.LikelihoodRatio
 import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.EReal
@@ -37,6 +39,12 @@ numeraires form an e-process. For a finite null of `k` laws, the price is at mos
 horizon: this bounds the loss of universal inference [WRB20], the smallest of the `k` likelihood
 ratios (`ProbabilityTheory.glrProcess`). For `k ≥ 1`, the expected logarithm of this smallest
 likelihood ratio at the time `n` is then between `a n - log k` and `a n`.
+
+If `𝓧` has measurable singletons and `Q` is carried by a finite set of `k` points, for instance the
+letters charged by `Q` in a finite alphabet, the same comparison holds for every null, finite or
+not: the expected logarithm of the smallest likelihood ratio at the time `n` is at most `a n`, and
+at least `a n - log ((k + n - 1).choose n)`, hence at least `a n - (k - 1) * log (n + 1)`. The
+binomial coefficient is the number of types of sequences of `n` letters.
 
 ## Main definitions
 
@@ -68,6 +76,13 @@ likelihood ratio at the time `n` is then between `a n - log k` and `a n`.
   of the smallest likelihood ratio of `n` observations is at most `maxLogGrowth Q S n` if this
   statistic is adapted, for instance for a countable null, and for a finite nonempty null of `k`
   laws, it is at least `maxLogGrowth Q S n - log k`.
+* `ProbabilityTheory.eintegral_log_glrProcess_le_maxLogGrowth_of_countable_of_ae_mem`,
+  `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add_log_choose`,
+  `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add_mul_log`: on a space with
+  measurable singletons, for every null of measures of mass at most one, this expected logarithm is
+  at most `maxLogGrowth Q S n` if `Q` is carried by a countable set. If `Q` is carried by a finite
+  set of `k` points, `maxLogGrowth Q S n` is at most this expected logarithm plus
+  `log ((k + n - 1).choose n)`, and plus `(k - 1) * log (n + 1)`.
 
 ## Implementation notes
 
@@ -79,7 +94,11 @@ The statements and proofs are adapted from `EValuesResearch/Results/Atlas/Basic.
 and `FiniteNull.lean` in the paper project `RemyDegenne/evalues_research`, with the hypothesis
 `klInf Q S ≠ ⊤` replaced by the weaker `maxLogGrowth Q S t ≠ ⊤` at the time `t`. The comparison of
 `maxLogGrowth Q S n` with the smallest likelihood ratio is adapted from
-`EValuesResearch/Results/SecondOrderRate/Lemmas.lean` in the same project at commit `6db2ef6`.
+`EValuesResearch/Results/SecondOrderRate/Lemmas.lean` in the same project at commit `6db2ef6`. For
+an alternative with finite support, it is adapted from
+`EValuesResearch/Results/SecondOrderRate/Alphabet.lean` at commit `d64e10e`, stated there for a
+finite alphabet, a null of probability measures with `klInf Q S ≠ ⊤`, and the bound
+`(k - 1) * log (n + 1)`.
 
 ## References
 
@@ -93,7 +112,7 @@ and `FiniteNull.lean` in the paper project `RemyDegenne/evalues_research`, with 
 public section
 
 open MeasureTheory Set
-open scoped ENNReal
+open scoped ENNReal Finset
 
 namespace ProbabilityTheory
 
@@ -363,21 +382,13 @@ theorem maxLogGrowth_le_eintegral_log_glrProcess_add [IsProbabilityMeasure Q] (h
     (hne : S.Nonempty) (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
     maxLogGrowth Q S n ≤ ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω)
       ∂Measure.infinitePi (fun _ : ℕ ↦ Q) + ENNReal.log S.encard := by
-  have hk : ENNReal.log S.encard ≠ ⊥ := by simpa using hne.ne_empty
-  by_cases htop : ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) = ⊤
-  · simp [htop, EReal.top_add_of_ne_bot hk]
-  -- the negative part of `log G` is at most `1 / G`, whose mean is at most the number of laws
-  have hbot : ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≠ ⊥ := by
-    refine eintegral_ne_bot_iff_lintegral_ne_top.2 ?_
-    simp_rw [← ENNReal.log_inv]
-    refine ne_top_of_le_ne_top (b := (S.encard : ℝ≥0∞)) (by simpa using hfin) ?_
-    exact (lintegral_toENNReal_log_le _ _).trans (lintegral_inv_glrProcess_le hS n)
-  have h := numeraireLoss_glrProcess_le (Q := Q) hS n
-  simp_rw [numeraireLoss_def, ENNReal.log_div] at h
-  rw [eintegral_sub' (measurable_seqNumeraire Q S n).ennreal_log.aemeasurable
-    (measurable_glrProcess Q hfin.countable n).ennreal_log.aemeasurable htop hbot,
-    eintegral_log_seqNumeraire (fun P hP ↦ (hS P hP).measure_univ.le) n] at h
-  rwa [EReal.sub_le_iff_le_add (.inl hbot) (.inl htop), add_comm] at h
+  have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
+  rw [← eintegral_log_seqNumeraire hS1 n]
+  exact eintegral_log_le_eintegral_log_add_log_of_lintegral_div_le
+    (measurable_seqNumeraire Q S n).aemeasurable
+    (measurable_glrProcess Q hfin.countable n).aemeasurable (by simpa using hne.ne_empty)
+    (by simpa using hfin)
+    ((isEVar_seqNumeraire Q hS1 n).lintegral_div_glrProcess_le hS (adapted_seqNumeraire Q S n))
 
 /-- The expected logarithm of the generalized likelihood ratio of `n` observations is at most
 `maxLogGrowth Q S n`, for a null of probability measures against which the generalized likelihood
@@ -397,5 +408,85 @@ theorem anytimePrice_le_log_encard [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, I
   · exact (isEProcess_glrProcess prob_le_one (adapted_glrProcess Q hfin.countable)).anytimePrice_le
       fun t _ ↦ numeraireLoss_glrProcess_le hS t
   · simp [hinf.encard_eq]
+
+/-! ### Alternatives with countable or finite support -/
+
+/-- On a space with measurable singletons, for a probability measure `Q` carried by a countable set
+and any null of measures of mass at most one, the expected logarithm of the generalized likelihood
+ratio of `n` observations is at most `maxLogGrowth Q S n`. The generalized likelihood ratio need not
+be measurable. -/
+theorem eintegral_log_glrProcess_le_maxLogGrowth_of_countable_of_ae_mem
+    [MeasurableSingletonClass 𝓧] [IsProbabilityMeasure Q] {A : Set 𝓧} (hA : A.Countable)
+    (hQA : ∀ᵐ x ∂Q, x ∈ A) (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :
+    ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      maxLogGrowth Q S n := by
+  -- the statistic as a function of `n` observations, set to `0` outside of the countable `A ^ n`
+  set B : Set (Fin n → 𝓧) := univ.pi fun _ ↦ A
+  set Y : (Fin n → 𝓧) → ℝ≥0∞ := B.indicator fun x ↦ ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i)
+    with hY
+  have hYm : Measurable Y := (measurable_const (a := 0)).measurable_of_countable_ne
+    ((countable_univ_pi fun _ ↦ hA).mono fun _ hx ↦ mem_of_indicator_ne_zero hx.symm)
+  have hYE : IsEVar Y (sampleNull S n) := by
+    refine ⟨hYm, forall_mem_sampleNull.2 fun P hP ↦ ?_⟩
+    have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
+    have hE := (isEVar_likelihoodRatio (P := P) (Q := Q) prob_le_one).prod_sampleNull
+      (by simpa using inferInstanceAs (SigmaFinite P)) n
+    exact (lintegral_mono fun x ↦ (indicator_le_self _ _ x).trans (iInf₂_le P hP)).trans
+      (hE.lintegral_le_one (by simp))
+  calc ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+  _ = ∫ᵉ ω, ENNReal.log (Y (initSeg n ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
+    refine eintegral_congr_ae ?_
+    filter_upwards [Measure.ae_forall_apply_infinitePi _ fun _ : ℕ ↦ hQA] with ω hω
+    have hB : initSeg n ω ∈ B := by simp [B, hω]
+    simp [hY, hB, glrProcess_apply, Finset.prod_range]
+  _ = ∫ᵉ x, ENNReal.log (Y x) ∂Measure.pi fun _ : Fin n ↦ Q :=
+    (measurePreserving_initSeg (fun _ ↦ Q) n).hasLaw.eintegral_comp hYm.ennreal_log.aemeasurable
+  _ ≤ maxLogGrowth Q S n :=
+    (hYE.eintegral_log_le_maxEPower _).trans_eq (maxLogGrowth_def ..).symm
+
+/-- **The growth of the e-variables and the generalized likelihood ratio, for an alternative with
+finite support** [EVR26, Note 60, proof of Theorem 8]. Let `𝓧` have measurable singletons, let the
+probability measure `Q` be carried by a finite set `A` of `k` points, for instance the set of the
+letters charged by `Q` in a finite alphabet, and let `S` be any null of measures of mass at most
+one. The largest expected logarithm of an e-variable of `n` observations is at most the expected
+logarithm of the generalized likelihood ratio plus `log ((k + n - 1).choose n)`, the logarithm of
+the number of types of sequences of length `n` with letters in `A`. -/
+theorem maxLogGrowth_le_eintegral_log_glrProcess_add_log_choose [MeasurableSingletonClass 𝓧]
+    [IsProbabilityMeasure Q] {A : Finset 𝓧} (hA : ∀ᵐ x ∂Q, x ∈ A) (hS : ∀ P ∈ S, P univ ≤ 1)
+    (n : ℕ) :
+    maxLogGrowth Q S n ≤ ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ Q) + ENNReal.log ((#A + n - 1).choose n) := by
+  rw [← eintegral_log_seqNumeraire hS n]
+  refine eintegral_log_le_eintegral_log_add_log_of_lintegral_div_le
+    (measurable_seqNumeraire Q S n).aemeasurable
+    (aemeasurable_glrProcess_of_countable_of_ae_mem A.countable_toSet hA S n) ?_
+    (ENNReal.natCast_ne_top _) ?_
+  · have hA0 : 0 < #A := Finset.card_pos.2 hA.exists
+    exact_mod_cast (Nat.choose_pos (by lia)).ne'
+  · have h := lintegral_comp_initSeg_div_glrProcess_le hA
+      (fun P hP ↦ have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
+        inferInstance)
+      (forall_mem_sampleNull.1 (isEVar_numeraire_sampleNull Q hS n).lintegral_le_one)
+    simpa [seqNumeraire_apply] using h
+
+/-- **The logarithmic bound for an alternative with finite support** [EVR26, Note 60, Theorem 8].
+Let `𝓧` have measurable singletons, let the probability measure `Q` be carried by a finite set `A`
+of `k` points, and let `S` be any null of measures of mass at most one. The largest expected
+logarithm of an e-variable of `n` observations is at most the expected logarithm of the generalized
+likelihood ratio plus `(k - 1) * log (n + 1)`. -/
+theorem maxLogGrowth_le_eintegral_log_glrProcess_add_mul_log [MeasurableSingletonClass 𝓧]
+    [IsProbabilityMeasure Q] {A : Finset 𝓧} (hA : ∀ᵐ x ∂Q, x ∈ A) (hS : ∀ P ∈ S, P univ ≤ 1)
+    (n : ℕ) :
+    maxLogGrowth Q S n ≤ ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ Q) + ((#A - 1 : ℕ) * Real.log (n + 1) : ℝ) := by
+  refine (maxLogGrowth_le_eintegral_log_glrProcess_add_log_choose hA hS n).trans ?_
+  gcongr
+  calc ENNReal.log ((#A + n - 1).choose n)
+  _ ≤ ENNReal.log (ENNReal.ofReal ((n + 1) ^ (#A - 1))) := by
+    refine ENNReal.log_le_log ?_
+    rw [← ENNReal.ofReal_natCast]
+    exact ENNReal.ofReal_le_ofReal (mod_cast Nat.choose_add_sub_one_le_add_one_pow _ _)
+  _ = ((#A - 1 : ℕ) * Real.log (n + 1) : ℝ) := by
+    rw [ENNReal.log_ofReal_of_pos (by positivity), Real.log_pow]
 
 end ProbabilityTheory
