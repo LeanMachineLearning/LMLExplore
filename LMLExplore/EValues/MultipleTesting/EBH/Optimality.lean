@@ -89,8 +89,8 @@ and product bounds, and a least upper bound at threshold one.
   and `p i ≤ 1` for every hypothesis `i`, global-null PRDS FDR
   control under the restricted uniform law at level `α`, together
   with the forward-cutoff bound, the threshold-product bound, and
-  an `IsLUB` at threshold one, implies the pointwise inclusion of
-  e-BH applied to `ψ ∘ p` at level `1` in e-BH applied to the
+   `IsLUB {x : ℝ≥0∞ | x ≤ 1 ∧ 1 ≤ ψ x} (c 1)`, implies the pointwise inclusion of
+   e-BH applied to `ψ ∘ p` at level `1` in e-BH applied to the
   reciprocal p-values at level `α`.
 ## References
 
