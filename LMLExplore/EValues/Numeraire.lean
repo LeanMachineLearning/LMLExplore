@@ -58,6 +58,10 @@ almost surely positive.
   `ProbabilityTheory.IsNumeraire.eq_withDensity_inv_of_le`: that measure is then the reverse
   information projection, it is equivalent to `Q`, and it is maximal among the members of the
   effective null absolutely continuous with respect to `Q` [LRR25, Theorem 4.1].
+* `ProbabilityTheory.numeraire_ae_eq_of_effectiveSet_eq`,
+  `ProbabilityTheory.ripr_eq_of_effectiveSet_eq`: for a null of measures of mass at most one and a
+  finite measure `Q`, the numeraire and the reverse information projection depend only on `Q` and on
+  the effective null.
 * `ProbabilityTheory.IsNumeraire.withDensity_ripr`: conversely, for a finite measure `Q` and a null
   of measures of mass at most one, a `Q`-almost surely finite numeraire is the density of `Q` with
   respect to the reverse information projection.
@@ -352,6 +356,26 @@ theorem IsNumeraire.ripr_eq [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
   refine withDensity_congr_ae ?_
   filter_upwards [(isNumeraire_numeraire Q hS).ae_unique hX] with ω hω
   rw [hω]
+
+/-- Two nulls with the same effective null have the same numeraire under a finite measure `Q`,
+`Q`-almost surely, when the members of one of them have mass at most one. -/
+theorem numeraire_ae_eq_of_effectiveSet_eq [IsFiniteMeasure Q] {T : Set (Measure Ω)}
+    (hS : ∀ P ∈ S, P univ ≤ 1) (h : effectiveSet S = effectiveSet T) :
+    numeraire Q S =ᵐ[Q] numeraire Q T := by
+  have hT : ∀ P ∈ T, P univ ≤ 1 := fun P hP ↦
+    measure_univ_le_one_of_mem_effectiveSet hS (h ▸ subset_effectiveSet hP)
+  have hE (X : Ω → ℝ≥0∞) : IsEVar X S ↔ IsEVar X T := by
+    rw [← isEVar_effectiveSet_iff, h, isEVar_effectiveSet_iff]
+  refine (isNumeraire_iff.2 ?_ : IsNumeraire (numeraire Q S) T Q).ae_unique
+    (isNumeraire_numeraire Q hT)
+  simpa only [hE] using isNumeraire_iff.1 (isNumeraire_numeraire Q hS)
+
+/-- Two nulls with the same effective null have the same reverse information projection of a finite
+measure, when the members of one of them have mass at most one. -/
+theorem ripr_eq_of_effectiveSet_eq [IsFiniteMeasure Q] {T : Set (Measure Ω)}
+    (hS : ∀ P ∈ S, P univ ≤ 1) (h : effectiveSet S = effectiveSet T) : ripr Q S = ripr Q T := by
+  rw [ripr, ripr]
+  exact withDensity_congr_ae ((numeraire_ae_eq_of_effectiveSet_eq hS h).fun_comp (·⁻¹))
 
 /-- The reverse information projection of `Q` is absolutely continuous with respect to `Q`. -/
 theorem ripr_absolutelyContinuous (Q : Measure Ω) (S : Set (Measure Ω)) : ripr Q S ≪ Q := by
