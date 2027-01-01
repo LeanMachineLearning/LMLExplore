@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Probability.Kernel.WithDensity
 public import Statlib.Divergence.KullbackLeibler.CondKL
+import LMLExplore.InformationTheory.KullbackLeibler.Continuity
 import LMLExplore.InformationTheory.KullbackLeibler.Finite
 import LMLExplore.InformationTheory.KullbackLeibler.WithDensity
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
@@ -39,6 +40,8 @@ space `β`, the conditional relative entropy `condKL κ η μ` is finite if `η 
 * `ProbabilityTheory.toReal_condKL_eq_sum`: the formula on finite spaces. The relative entropy of
   the two laws at each point does not appear in it, which makes it linear in the law `μ ⊗ₘ κ` of the
   pairs.
+* `ProbabilityTheory.tendsto_condKL_of_tendsto_measure_singleton`: on finite spaces, the continuity
+  in the second kernel for the convergence of the masses `η a {b}`, infinite values included.
 
 ## Implementation notes
 
@@ -49,8 +52,8 @@ The statements on kernels with a density are adapted from
 
 public section
 
-open MeasureTheory InformationTheory
-open scoped ENNReal
+open Filter MeasureTheory InformationTheory
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -147,5 +150,19 @@ theorem toReal_condKL_eq_sum [Fintype α] [Fintype β] [IsFiniteMeasure μ] [IsM
   congr 2
   simp only [measureReal_def, Measure.compProd_apply_singleton, ENNReal.toReal_mul] at hμ hκ hη ⊢
   field_simp
+
+/-- **Continuity of the conditional relative entropy in the second kernel, on finite spaces.** Let
+`μ` be a finite measure and `κ` and `η` finite kernels between finite spaces with measurable
+singletons. If, along a filter, the masses `ηs i a {b}` of s-finite kernels `ηs i` tend to `η a {b}`
+for every pair `(a, b)`, then `condKL κ (ηs i) μ` tends to `condKL κ η μ`, which may be infinite. -/
+theorem tendsto_condKL_of_tendsto_measure_singleton [Finite α] [Finite β] [IsFiniteMeasure μ]
+    [IsFiniteKernel κ] [IsFiniteKernel η] {ι : Type*} {l : Filter ι} {ηs : ι → Kernel α β}
+    [∀ i, IsSFiniteKernel (ηs i)]
+    (h : ∀ a b, Tendsto (fun i ↦ ηs i a {b}) l (𝓝 (η a {b}))) :
+    Tendsto (fun i ↦ condKL κ (ηs i) μ) l (𝓝 (condKL κ η μ)) := by
+  refine tendsto_klDiv_of_tendsto_measure_singleton (fun _ ↦ tendsto_const_nhds) (fun p ↦ ?_)
+    fun p hp _ ↦ .of_forall fun _ ↦ hp
+  simp only [Measure.compProd_apply_singleton]
+  exact ENNReal.Tendsto.const_mul (h p.1 p.2) (.inr (measure_ne_top _ _))
 
 end ProbabilityTheory

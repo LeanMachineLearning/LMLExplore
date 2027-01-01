@@ -6,8 +6,12 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Basic
+public import Mathlib.MeasureTheory.Function.L1Space.Integrable
 public import Mathlib.Probability.Process.Adapted
+public import TauCeti.Combinatorics.Enumerative.SuccessorArray
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Mathlib.Algebra.Order.ToIntervalMod
+import TauCeti.Probability.Process.SuccessorArray
 
 /-!
 # Expected numbers of visits of an adapted process
@@ -45,6 +49,8 @@ is at most `N ∑ k, μ {∃ t, k < Q t}`: when `S t` is between `y + L k` and `
 * `MeasureTheory.Adapted.tsum_measure_le_and_lt_add_mul_le`: the bound
   `∑' t, μ {y ≤ S t < y + L * Q t} ≤ N * ∑' k, μ {∃ t, k < Q t}` of the time spent just above a
   level.
+* `MeasureTheory.integrable_visitCount`: the number of visits of a process to a point among its
+  first `n` values (`TauCeti.visitCount`) is integrable, under a finite measure.
 
 ## Implementation notes
 
@@ -173,5 +179,17 @@ theorem Adapted.tsum_measure_le_and_lt_add_mul_le {S Q : ℕ → Ω → ℝ} {L 
     ext ω
     simp
   _ = N * ∑' k : ℕ, μ {ω | ∃ t, k < Q t ω} := ENNReal.tsum_mul_left
+
+/-- **The number of visits to a point is integrable**: for a finite measure, a point `a` with a
+measurable singleton and a process `X` with measurable values `X k`, `k < n`, the number of the
+`k < n` with `X k = a`. -/
+theorem integrable_visitCount {α : Type*} [MeasurableSpace α] [IsFiniteMeasure μ]
+    {X : ℕ → Ω → α} {a : α} {n : ℕ} (ha : MeasurableSet {a}) (hX : ∀ k < n, Measurable (X k)) :
+    Integrable (fun ω ↦ (TauCeti.visitCount (fun k ↦ X k ω) a n : ℝ)) μ := by
+  have hm : Measurable fun ω ↦ (TauCeti.visitCount (fun k ↦ X k ω) a n : ℝ) :=
+    measurable_from_top.comp (TauCeti.Probability.measurable_visitCount_comp a n ha hX)
+  refine LMLExplore.integrable_of_abs_le hm (B := n) (fun ω ↦ ?_) μ
+  rw [Nat.abs_cast]
+  exact Nat.cast_le.2 (TauCeti.visitCount_le _ _ _)
 
 end MeasureTheory

@@ -14,6 +14,7 @@ public import TauCeti.Probability.MarkovChain.Filtered.Basic
 
 import LMLExplore.Algebra.BigOperators.Intervals
 import LMLExplore.Analysis.SpecialFunctions.Exp
+import LMLExplore.MeasureTheory.Integral.Layercake
 import LMLExplore.Order.ConditionallyCompleteLattice.Group
 import LMLExplore.Probability.Kernel.Matrix
 import LMLExplore.Probability.MarkovChain.RecurrentClass
@@ -77,6 +78,8 @@ not go through regular conditional distributions.
   for their averages, and the finite sum over `n` of the probabilities of a deviation by `ε > 0`.
 * `ProbabilityTheory.Kernel.exists_harmonic_measureReal_exists_le_abs_sum_sub_le`: the Hoeffding
   bound on a finite space, with a harmonic function.
+* `ProbabilityTheory.Kernel.exists_harmonic_integral_abs_sum_sub_le`: the mean deviations on a
+  finite space are at most `C * √n`, with a constant `C` that depends only on `κ` and `F`.
 * `TauCeti.Probability.IsMarkovChain.tsum_measure_le_abs_average_sub_harmonic_ne_top`: the
   summable deviations on a finite space, for this harmonic function.
 * `ProbabilityTheory.Kernel.sum_sub_eq_add_sum_sub_integralCLM`: the path-level decomposition for a
@@ -313,6 +316,52 @@ theorem exists_harmonic_measureReal_exists_le_abs_sum_sub_le (κ : Kernel α α)
   have hexp : -s ^ 2 / (d ^ 2 / 2 * N) = -2 * s ^ 2 / (N * d ^ 2) := by ring
   rwa [hexp]
 
+/-- **Mean deviations of the additive functionals of a finite Markov chain**, with any communicating
+classes and any period. For every function `F` of two states there are a harmonic function `h`,
+`κ h = h`, and a constant `C ≥ 0` such that, for every Markov chain `X` with transition kernel `κ`
+on a probability space, for any filtration and any initial law, and every `n`, the mean of
+`|∑ t < n, (F (X t) (X (t + 1)) - h (X t))|` is at most `C * √n`. For every finite invariant measure
+`π`, `h` has the same integral under `π` as `F` under `π ⊗ κ`. -/
+theorem exists_harmonic_integral_abs_sum_sub_le (κ : Kernel α α) [IsMarkovKernel κ]
+    (F : α → α → ℝ) :
+    ∃ (h : α → ℝ) (C : ℝ), (∀ x, ∫ y, h y ∂κ x = h x) ∧
+      (∀ (π : Measure α) [IsFiniteMeasure π], κ.Invariant π →
+        ∫ x, ∫ y, F x y ∂κ x ∂π = ∫ x, h x ∂π) ∧ 0 ≤ C ∧
+      ∀ {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ : Measure Ω} [IsProbabilityMeasure μ]
+        {ℱ : Filtration ℕ mΩ} {X : ℕ → Ω → α}, IsMarkovChain ℱ X κ μ → ∀ n : ℕ,
+          ∫ ω, |∑ t ∈ range n, (F (X t ω) (X (t + 1) ω) - h (X t ω))| ∂μ ≤ C * √n := by
+  obtain ⟨h, b, c, hh, hFh, hb, hc, hH⟩ :=
+    exists_harmonic_measureReal_exists_le_abs_sum_sub_le κ F
+  refine ⟨h, b + 2 * √(2 * c), hh, hFh, by positivity, fun {Ω mΩ μ _ ℱ X} hX n ↦ ?_⟩
+  rcases n.eq_zero_or_pos with rfl | hn
+  · simp
+  have hn1 : 1 ≤ √(n : ℝ) := Real.one_le_sqrt.2 (by exact_mod_cast hn)
+  set S : Ω → ℝ := fun ω ↦ |∑ t ∈ range n, (F (X t ω) (X (t + 1) ω) - h (X t ω))|
+  have hXm (t : ℕ) : Measurable (X t) := hX.adapted.measurable
+  have hS : Measurable S := by
+    refine continuous_abs.measurable.comp (Finset.measurable_fun_sum _ fun t _ ↦ ?_)
+    exact ((Measurable.of_discrete (f := Function.uncurry F)).comp
+      ((hXm t).prodMk (hXm (t + 1)))).sub (Measurable.of_discrete.comp (hXm t))
+  -- the tail of `S - b` is at most quadratic, since `exp (-u) ≤ 1 / u`
+  have htail (s : ℝ) (hs : s > 0) :
+      μ {ω | s < S ω - b} ≤ ENNReal.ofReal (2 * (c * n) / s ^ 2) := by
+    rw [← ofReal_measureReal]
+    have hsub : {ω | s < S ω - b} ⊆ {ω | ∃ m ≤ n, s + b ≤
+        |∑ t ∈ range m, (F (X t ω) (X (t + 1) ω) - h (X t ω))|} := fun ω hω ↦ by
+      rw [Set.mem_ofPred_eq] at hω
+      exact ⟨n, le_rfl, (lt_sub_iff_add_lt.1 hω).le⟩
+    refine ENNReal.ofReal_le_ofReal ((measureReal_mono hsub).trans ((hH hX n hs.le).trans ?_))
+    rw [mul_div_assoc]
+    gcongr
+    rw [neg_div, Real.exp_neg, ← inv_div (s ^ 2)]
+    gcongr
+    exact (le_add_of_nonneg_right zero_le_one).trans (Real.add_one_le_exp _)
+  calc ∫ ω, S ω ∂μ
+  _ ≤ b + 2 * √(2 * (c * n)) := integral_le_add_two_mul_sqrt_of_measure_lt_sub_le hb (by positivity)
+    hS.aestronglyMeasurable (ae_of_all _ fun ω ↦ abs_nonneg _) htail
+  _ = b + 2 * √(2 * c) * √n := by
+    rw [← mul_assoc, Real.sqrt_mul (by positivity), mul_assoc 2]
+  _ ≤ (b + 2 * √(2 * c)) * √n := by nlinarith
 /-- **Summable deviations for the additive functionals of a finite Markov chain**, with any
 communicating classes and any period. Let `F` be a function of two states and `h` a harmonic
 function, `κ h = h`, with the same integral as `F` for every invariant law: `∫ h dπ` is the integral

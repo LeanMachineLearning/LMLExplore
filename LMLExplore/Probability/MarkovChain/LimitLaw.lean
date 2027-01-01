@@ -14,6 +14,7 @@ import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 import LMLExplore.Probability.Kernel.Matrix
+import LMLExplore.Probability.Kernel.Reachability
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.MarkovChain.Poisson
 import LMLExplore.Probability.MarkovChain.RecurrentClass
@@ -46,6 +47,12 @@ the chain has several closed classes. For a chain on a finite space, this file p
 In the namespace `ProbabilityTheory.Kernel`:
 
 * `Invariant.limitLaw_eq`: the invariant probability measure of the class in which a path ends.
+* `Invariant.ae_limitLaw_eq`: for an irreducible kernel with an invariant probability measure `π`,
+  `κ.limitLaw x = π` for almost every path.
+* `Invariant.exists_integral_abs_visitCount_transition_sub_le`: for an irreducible kernel on a
+  finite space, the numbers of the transitions among the first `n` are in mean at a distance at most
+  `C * √n` from `n` times their masses under `π ⊗ₘ κ`, for a `C` that does not depend on the initial
+  law.
 * `ae_isProbabilityMeasure_limitLaw`, `ae_invariant_limitLaw`: on a finite space, `κ.limitLaw x` is
   almost surely an invariant probability measure.
 * `ae_tendsto_visitCount_div_limitLaw`: the frequencies of the states of a finite chain.
@@ -141,6 +148,54 @@ theorem Invariant.limitLaw_eq [Countable α] [IsProbabilityMeasure π] (hπ : κ
   · rw [Set.indicator_of_mem hy,
       hπ.apply_singleton_eq_inv_meanReturnTime_of_mem (hx ▸ hπx) (hx ▸ hy)]
   · rw [Set.indicator_of_notMem hy, measure_mono_null (Set.singleton_subset_iff.2 hy) hπx]
+
+/-! ### Irreducible chains -/
+
+section Irreducible
+
+variable [IsIrreducible Measure.count κ] [IsProbabilityMeasure π]
+
+/-- **The limit law of an irreducible chain.** If every state reaches every other state and `π` is
+an invariant probability measure, then `κ.limitLaw x = π` for almost every path `x` of a chain with
+transition kernel `κ`, from any initial measure. The space is then countable. -/
+theorem Invariant.ae_limitLaw_eq (hπ : κ.Invariant π) (ν : Measure α) :
+    ∀ᵐ x ∂markovChainLaw ν κ, κ.limitLaw x = π := by
+  have := countable_of_isIrreducible_count (κ := κ)
+  obtain ⟨z⟩ := nonempty_of_isProbabilityMeasure π
+  filter_upwards [(hπ.isPositiveRecurrent z).isRecurrent.ae_forall_infinite_setOf_eq ν] with x hx
+  exact hπ.limitLaw_eq (z := z) (by simp [hx]) (by simp [hx])
+
+/-- **Mean deviations of the numbers of the transitions of an irreducible finite chain.** On a
+finite space, if every state reaches every other state and `π` is an invariant probability measure,
+there is a constant `C ≥ 0` such that, from any initial probability measure and for every transition
+`p` and every `n`, the number of the transitions `p` among the first `n` is in mean at a distance at
+most `C * √n` from `n * (π ⊗ₘ κ).real {p}`. -/
+theorem Invariant.exists_integral_abs_visitCount_transition_sub_le [Finite α]
+    (hπ : κ.Invariant π) : ∃ C : ℝ, 0 ≤ C ∧ ∀ (ν : Measure α) [IsProbabilityMeasure ν] (p : α × α)
+      (n : ℕ), ∫ x, |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) - n * (π ⊗ₘ κ).real {p}|
+        ∂markovChainLaw ν κ ≤ C * √n := by
+  classical
+  have h (p : α × α) : ∃ C : ℝ, ∀ (ν : Measure α) [IsProbabilityMeasure ν] (n : ℕ),
+      ∫ x, |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) - n * (π ⊗ₘ κ).real {p}|
+        ∂markovChainLaw ν κ ≤ C * √n := by
+    obtain ⟨h, C, hh, hFh, -, hle⟩ := exists_harmonic_integral_abs_sum_sub_le κ
+      fun y z ↦ ({p} : Set (α × α)).indicator 1 (y, z)
+    refine ⟨C, fun ν _ n ↦ (integral_congr_ae (ae_of_all _ fun x ↦ ?_)).trans_le
+      (hle (isMarkovChain_markovChainLaw ν κ) n)⟩
+    -- the harmonic function is constant, equal to its mean under `π`
+    have hconst (y : α) : h y = (π ⊗ₘ κ).real {p} := by
+      have hy (z : α) : h z = h y := κ.eq_of_integral_eq_of_mem_communicatingClass hh
+        (by simp [isClosedSet_iff_forall_reaches_mem]) (by simp)
+      rw [← Measure.integral_integral_indicator_one (measurableSet_singleton p), hFh π hπ]
+      simp [hy]
+    simp [hconst, visitCount_eq_count, Nat.count_eq_card_filter_range, Set.indicator_apply]
+  choose C hC using h
+  obtain ⟨B, hB⟩ := Finite.exists_le C
+  refine ⟨max B 0, le_max_right _ _, fun ν _ p n ↦ (hC p ν n).trans ?_⟩
+  gcongr
+  exact (hB p).trans (le_max_left _ _)
+
+end Irreducible
 
 /-! ### Finite spaces -/
 

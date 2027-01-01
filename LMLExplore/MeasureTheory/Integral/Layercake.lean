@@ -55,6 +55,8 @@ of the sets `{n < ‖f‖}`.
   `∫⁻ x in Ioi 0, P {ω | x < f ω} ≤ ofReal (b - c b ^ (p + 1) / (p + 1))`.
 * `MeasureTheory.lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le`: if
   `P(x < f) ≤ a / x ^ 2` for every `x > 0`, then `∫⁻ ω, ofReal (f ω) ∂P ≤ ofReal (2 √a)`.
+* `MeasureTheory.integral_le_add_two_mul_sqrt_of_measure_lt_sub_le`: if `f ≥ 0`, `b ≥ 0` and
+  `P(x < f - b) ≤ a / x ^ 2` for every `x > 0`, then `∫ ω, f ω ∂P ≤ b + 2 √a`.
 * `MeasureTheory.sum_measure_lt_eq_lintegral`: for an almost everywhere measurable `g`,
   `∑ j < k, μ {j < k g} = ∫⁻ #{j < k | j < k g} ∂μ`.
 * `MeasureTheory.mul_lintegral_le_sum_measure_lt`,
@@ -197,6 +199,24 @@ theorem lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le (hf : AEMeasurable f P
     field_simp
     rw [sq_sqrt ha.le]
     ring
+
+/-- **Expectation from a quadratic tail above a level.** Let `f` be almost everywhere nonnegative
+and almost everywhere strongly measurable, and `a, b ≥ 0`. If `P(x < f - b) ≤ a / x ^ 2` for every
+`x > 0`, then `E[f] ≤ b + 2 √a`. -/
+theorem integral_le_add_two_mul_sqrt_of_measure_lt_sub_le {b : ℝ} (hb : 0 ≤ b) (ha : 0 ≤ a)
+    (hf : AEStronglyMeasurable f P) (hf0 : 0 ≤ᵐ[P] f)
+    (h : ∀ x > 0, P {ω | x < f ω - b} ≤ ENNReal.ofReal (a / x ^ 2)) :
+    ∫ ω, f ω ∂P ≤ b + 2 * √a := by
+  have hle := lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le (hf.aemeasurable.sub_const b) ha h
+  rw [integral_eq_lintegral_of_nonneg_ae hf0 hf]
+  refine ENNReal.toReal_le_of_le_ofReal (by positivity) ?_
+  calc ∫⁻ ω, ENNReal.ofReal (f ω) ∂P
+  _ ≤ ∫⁻ ω, (ENNReal.ofReal b + ENNReal.ofReal (f ω - b)) ∂P := lintegral_mono fun ω ↦ by
+    simpa using ENNReal.ofReal_add_le (p := b) (q := f ω - b)
+  _ ≤ ENNReal.ofReal b + ENNReal.ofReal (2 * √a) := by
+    rw [lintegral_add_left measurable_const]
+    simpa using add_le_add_right hle (ENNReal.ofReal b)
+  _ = ENNReal.ofReal (b + 2 * √a) := (ENNReal.ofReal_add hb (by positivity)).symm
 
 /-! ### A discrete layer cake formula -/
 
