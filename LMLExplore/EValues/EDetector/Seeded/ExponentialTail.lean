@@ -18,7 +18,8 @@ alarm, observations of law `Q` raise an alarm soon, with a large probability. If
 of small `P`-measure have a small `Q`-measure, uniformly over `P ∈ S₁`, observations of law `P` also
 raise an alarm soon, with a probability bounded from below. So without a change, the alarm time has
 an exponential tail `ℙ(T > k + m) ≤ q ℙ(T > k)`, `q < 1`, uniformly over `P ∈ S₁` and over `k`
-[EVR26, Note 61, Step 1 of the proof of Theorem 5].
+[EVR26, Note 61, Step 1 of the proof of Theorem 5]. Hence the mean of `T - k` given `T > k` is
+bounded, uniformly over `P ∈ S₁` and over `k`.
 
 ## Main statements
 
@@ -28,6 +29,8 @@ an exponential tail `ℙ(T > k + m) ≤ q ℙ(T > k)`, `q < 1`, uniformly over `
   explicit constants, if the sets of `P`-measure at most `θ` have `Q`-measure at most `η`.
 * `ProbabilityTheory.exists_measure_natCast_add_lt_le_mul`: the exponential tail, uniformly over
   `P ∈ S₁`.
+* `ProbabilityTheory.exists_lintegral_toENNReal_sub_le_mul`: without a change, the mean time that is
+  left before the alarm is bounded, uniformly over `P ∈ S₁` and over the time.
 
 ## Implementation notes
 
@@ -38,10 +41,14 @@ probability, as for a probability measure `π`.
 The statements and the proofs are adapted from
 `EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/ExponentialTail.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the constants are not explicit.
+`ProbabilityTheory.exists_lintegral_toENNReal_sub_le_mul` is adapted from steps of proofs of
+`RareFalseAlarms.lean` in the same folder at commit `d64e10e`.
 
 The hypothesis of the uniform statement compares, for each `P ∈ S₁`, the `P`-measure and the
 `Q`-measure of a set. It is not `MeasureTheory.UniformlyAC`, which only bounds the `Q`-measure of
-the sets that are small under every law of `S₁`.
+the sets that are small under every law of `S₁`. By
+`MeasureTheory.tendsto_iSup_measure_lt_likelihoodRatio_iff`, it says that `⨆ P ∈ S₁, Q {q / p > c}`
+tends to `0` as `c → ∞`, where `q / p` is the likelihood ratio of `Q` against `P`.
 
 ## References
 
@@ -169,5 +176,27 @@ theorem exists_measure_natCast_add_lt_le_mul [IsFiniteMeasure π] [IsProbability
   have := hS₁ P hP
   exact measure_natCast_add_lt_le_mul hT (seededPollakDelay_mono_set (singleton_subset_iff.2 hP))
     (h P hP) k m
+
+/-- **The mean time that is left before an alarm with a finite delay is bounded.** Let `T` be a
+stopping time of `𝓖.prod Filtration.piLT`, for auxiliary variables of finite law `π` and a
+filtration `𝓖` of these variables. Let `S₁` be a set of probability measures, and let `Q` be a
+probability measure such that the sets of small `P`-measure have a small `Q`-measure, uniformly over
+`P ∈ S₁`. If the delay of Pollak of `T` is finite, there is a finite `B` such that, without a
+change, the integral of `(T - k)⁺` is at most `B` times the probability of `T > k`, for every
+`P ∈ S₁` and every `k`. -/
+theorem exists_lintegral_toENNReal_sub_le_mul [IsFiniteMeasure π] [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (hQ : ∀ ε > 0, ∃ δ > 0, ∀ P ∈ S₁, ∀ s, MeasurableSet s → P s ≤ δ → Q s ≤ ε)
+    (hT : IsStoppingTime (𝓖.prod Filtration.piLT) T) (hD : seededPollakDelay T π S₁ Q ≠ ∞) :
+    ∃ B : ℝ≥0∞, B ≠ ∞ ∧ ∀ P ∈ S₁, ∀ k : ℕ,
+      ∫⁻ ω, (ENat.toENNReal (T ω) - k) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ P) ≤
+        B * π.prod (Measure.infinitePi fun _ : ℕ ↦ P) {ω | (k : WithTop ℕ) < T ω} := by
+  obtain ⟨m, hm, q, hq, h⟩ := exists_measure_natCast_add_lt_le_mul hS₁ hQ hT hD
+  refine ⟨m / (1 - q), ENNReal.div_ne_top (ENNReal.natCast_ne_top m) (tsub_pos_of_lt hq).ne',
+    fun P hP k ↦ ?_⟩
+  refine (lintegral_toENNReal_sub_le_mul_div hT.measurable'.aemeasurable hm fun i ↦ ?_).trans_eq
+    (ENNReal.mul_div_right_comm ..)
+  rw [add_one_mul, ← add_assoc]
+  exact h P hP _
 
 end ProbabilityTheory

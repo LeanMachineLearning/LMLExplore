@@ -54,6 +54,9 @@ The measures are σ-finite in all the statements.
   `MeasureTheory.mul_lintegral_le_of_le_likelihoodRatio`: a bound `c` on the likelihood ratio where
   `f ≠ 0`, finite and `Q`-almost everywhere for the upper bound, `P`-almost everywhere for the lower
   bound, bounds `∫⁻ f ∂Q` by `c * ∫⁻ f ∂P`.
+* `MeasureTheory.tendsto_iSup_measure_lt_likelihoodRatio_iff`: for a finite measure `Q`, the sets of
+  small `P`-measure have a small `Q`-measure, uniformly over `P ∈ S`, if and only if
+  `⨆ P ∈ S, Q {q / p > c}` tends to `0` as `c → ∞`.
 * `MeasureTheory.likelihoodRatio_eq_div_of_measure_singleton_ne_zero`: at an atom of `Q + P`, it is
   the quotient of the masses.
 
@@ -61,7 +64,7 @@ The measures are σ-finite in all the statements.
 
 Adapted from `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/LikelihoodRatio.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the measures are finite in most
-statements.
+statements. `MeasureTheory.tendsto_iSup_measure_lt_likelihoodRatio_iff` is not in that file.
 
 ## Tags
 
@@ -70,7 +73,8 @@ likelihood ratio, Radon–Nikodym derivative, change of measure
 
 public section
 
-open scoped ENNReal
+open Filter
+open scoped ENNReal NNReal Topology
 
 namespace MeasureTheory
 
@@ -260,6 +264,51 @@ theorem absolutelyContinuous_iff_ae_likelihoodRatio_ne_top [SigmaFinite Q] [Sigm
   have hQ : Q.restrict {ω | likelihoodRatio Q P ω ≠ ∞} = Q := Measure.restrict_eq_self_of_ae_mem h
   rw [← hQ, ← withDensity_likelihoodRatio]
   exact withDensity_absolutelyContinuous _ _
+
+/-- **Absolute continuity, uniform over the dominating measure.** For a finite measure `Q` and a set
+`S` of σ-finite measures, the sets of small `P`-measure have a small `Q`-measure, uniformly over
+`P ∈ S`, exactly when `⨆ P ∈ S, Q {q / p > c}` tends to `0` as `c → ∞`. -/
+theorem tendsto_iSup_measure_lt_likelihoodRatio_iff [IsFiniteMeasure Q] {S : Set (Measure Ω)}
+    (hS : ∀ P ∈ S, SigmaFinite P) :
+    Tendsto (fun c : ℝ≥0 ↦ ⨆ P ∈ S, Q {ω | c < likelihoodRatio Q P ω}) atTop (𝓝 0) ↔
+      ∀ ε > 0, ∃ δ > 0, ∀ P ∈ S, ∀ s, MeasurableSet s → P s ≤ δ → Q s ≤ ε := by
+  rw [ENNReal.tendsto_nhds_zero]
+  refine ⟨fun h ε hε ↦ ?_, fun h ε hε ↦ ?_⟩
+  · obtain ⟨c, hc, hc₀⟩ :=
+      ((h (ε / 2) (ENNReal.half_pos hε.ne')).and (eventually_gt_atTop 0)).exists
+    refine ⟨ε / 2 / c, ENNReal.div_pos (ENNReal.half_pos hε.ne').ne' ENNReal.coe_ne_top,
+      fun P hP s hs hPs ↦ ?_⟩
+    have := hS P hP
+    have hsc : MeasurableSet (s \ {ω | c < likelihoodRatio Q P ω}) :=
+      hs.diff (measurable_likelihoodRatio Q P measurableSet_Ioi)
+    have h1 : Q (s \ {ω | c < likelihoodRatio Q P ω}) ≤
+        c * P (s \ {ω | c < likelihoodRatio Q P ω}) := by
+      simp only [← lintegral_indicator_one hsc]
+      exact lintegral_le_mul_of_likelihoodRatio_le ENNReal.coe_ne_top
+        (ae_of_all _ fun ω hω ↦ not_lt.1 (Set.mem_of_indicator_ne_zero hω).2)
+    calc Q s
+    _ ≤ Q (s \ {ω | c < likelihoodRatio Q P ω}) + Q {ω | c < likelihoodRatio Q P ω} :=
+      (measure_mono (Set.subset_sdiff_union _ _)).trans (measure_union_le _ _)
+    _ ≤ c * (ε / 2 / c) + ε / 2 := by
+      grw [h1, measure_mono Set.sdiff_subset, hPs]
+      gcongr
+      exact (iSup₂_le_iff.1 hc) P hP
+    _ ≤ ε := by grw [ENNReal.mul_div_le, ENNReal.add_halves]
+  · obtain ⟨δ, hδ, h⟩ := h ε hε
+    have hlim : Tendsto (fun c : ℝ≥0 ↦ Q Set.univ / c) atTop (𝓝 0) := by
+      simpa using ENNReal.Tendsto.const_div (ENNReal.tendsto_coe_nhds_top.2 tendsto_id)
+        (.inr (measure_ne_top Q Set.univ))
+    filter_upwards [ENNReal.tendsto_nhds_zero.1 hlim δ hδ, eventually_gt_atTop 0] with c hc hc₀
+    refine iSup₂_le fun P hP ↦ ?_
+    have := hS P hP
+    have hm : MeasurableSet {ω | c < likelihoodRatio Q P ω} :=
+      measurable_likelihoodRatio Q P measurableSet_Ioi
+    refine h P hP _ hm (le_trans ?_ hc)
+    rw [ENNReal.le_div_iff_mul_le (.inl (by simpa using hc₀.ne')) (.inl ENNReal.coe_ne_top),
+      mul_comm, ← lintegral_indicator_one hm]
+    exact (mul_lintegral_le_of_le_likelihoodRatio (ae_of_all _ fun ω hω ↦
+      (Set.mem_ofPred_eq.mp (Set.mem_of_indicator_ne_zero hω)).le)).trans
+        ((lintegral_indicator_one hm).trans_le (measure_mono (Set.subset_univ _)))
 
 /-- When `Q ≪ P`, the likelihood ratio is almost everywhere under `Q` the exponential of the
 log-likelihood ratio. -/

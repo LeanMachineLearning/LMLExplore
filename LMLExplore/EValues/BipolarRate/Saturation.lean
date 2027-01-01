@@ -106,6 +106,9 @@ converge setwise to `Q` (`ProbabilityTheory.tendsto_cond_apply_of_pairwise`).
 * `ProbabilityTheory.isEVar_sampleNull_iidSaturation_iff`: the `n`-sample nulls of a null of
   probability measures and of the probability measures of its saturation have the same
   e-variables.
+* `ProbabilityTheory.lintegral_infinitePi_le_of_mem_iidSaturation`: a bound on the integral of a
+  function of finitely many observations, under the i.i.d. laws of a null of probability measures,
+  holds under the i.i.d. laws of the probability measures of the saturation.
 * `ProbabilityTheory.bipolarRate_le_klIntegral_of_mem_iidSaturation`,
   `ProbabilityTheory.bipolarRate_le_klInf_iidSaturation`: the bipolar rate is at most the
   divergence to every member of the saturation.
@@ -135,6 +138,11 @@ API of LMLExplore. `ProbabilityTheory.mem_iidSaturation_range_cond` is adapted f
 only. `ProbabilityTheory.iidSaturation_eq_effectiveSet_of_convex` is adapted from
 `EValuesResearch/ForLMLExplore/EValues/BipolarRate/Convex.lean` in `RemyDegenne/evalues_research`
 at commit `6db2ef6`.
+
+`ProbabilityTheory.lintegral_infinitePi_le_of_mem_iidSaturation` is adapted from
+`lintegral_pi_le_of_bipolarRate_eq_zero` in
+`EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/ZeroRate.lean` in
+`RemyDegenne/evalues_research` at commit `d64e10e`, stated there for functions on `Fin n → 𝓧`.
 
 `ProbabilityTheory.mem_iidSaturation_of_measure_le_liminf` is adapted from
 `EValuesResearch/ForLMLExplore/EValues/BipolarRate/SaturationLimit.lean` in
@@ -268,6 +276,29 @@ theorem measure_pi_le_iSup_of_mem_iidSaturation (hS₁ : S₁.Nonempty) (hR : R 
   · refine (measure_le_iSup_of_mem_effectiveSet ((mem_iidSaturation_iff.1 hR).2 n hn)
       hB).trans_eq ?_
     rw [sampleNull_def, iSup_image]
+
+/-- **Bounds on the null hold on the i.i.d. saturation, for functions of finitely many
+observations.** Let `S₁` be a null of probability measures, and let `R` be a probability measure in
+its i.i.d. saturation. If a function of the first `n` observations, with values in `[0, ∞]`, has
+integral at most `c` under the i.i.d. law of every `P ∈ S₁`, then it has integral at most `c` under
+the i.i.d. law of `R`. -/
+theorem lintegral_infinitePi_le_of_mem_iidSaturation (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    [IsProbabilityMeasure R] (hR : R ∈ iidSaturation S₁) {n : ℕ} {f : (ℕ → 𝓧) → ℝ≥0∞}
+    (hf : Measurable[Filtration.piLT n] f) {c : ℝ≥0∞}
+    (h : ∀ P ∈ S₁, ∫⁻ ω, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) ≤ c) :
+    ∫⁻ ω, f ω ∂Measure.infinitePi (fun _ : ℕ ↦ R) ≤ c := by
+  -- `f` is a function `g` of the first `n + 1` observations
+  obtain ⟨g, hg, rfl⟩ :=
+    (hf.mono (Filtration.piLT.mono n.le_succ) le_rfl).exists_eq_comp_initSeg_of_piLT
+  have key (P : Measure 𝓧) [IsProbabilityMeasure P] :
+      ∫⁻ ω, (g ∘ initSeg (n + 1)) ω ∂Measure.infinitePi (fun _ : ℕ ↦ P) =
+        ∫⁻ x, g x ∂Measure.pi (fun _ : Fin (n + 1) ↦ P) :=
+    (measurePreserving_initSeg (fun _ ↦ P) (n + 1)).lintegral_comp hg
+  rw [key]
+  refine lintegral_le_of_mem_effectiveSet ((mem_iidSaturation_iff.1 hR).2 _ n.succ_ne_zero) hg
+    (forall_mem_sampleNull.2 fun P hP ↦ ?_)
+  have := hS₁ P hP
+  exact (key P).symm.trans_le (h P hP)
 
 /-- **The i.i.d. saturation of a convex null is its effective null** [EVR26, Note 72, Theorem 2]:
 on any measurable space, for a convex null `S₁` of measures of mass at most one, the measures whose
