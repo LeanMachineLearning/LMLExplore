@@ -33,6 +33,8 @@ random walk whose increments have the mean `d` and a finite variance.
   that is regularly varying of index `ρ ∈ (0, 1)` at infinity form a normalizing sequence, if they
   are nondecreasing and positive. `Asymptotics.isNormalizingSequence_rpow` and
   `Asymptotics.isNormalizingSequence_sqrt` are the cases of `n ^ β` and `√n`.
+* `Asymptotics.IsNormalizingSequence.tendsto_natCast_div`: for a normalizing sequence `r`, the ratio
+  `n / r n` tends to infinity.
 * `Asymptotics.IsNormalizingSequence.tendsto_passageScale` and
   `Asymptotics.IsNormalizingSequence.tendsto_passageScale_div`: the scale tends to infinity, and is
   negligible in front of `b / d`.
@@ -103,6 +105,15 @@ lemma IsNormalizingSequence.tendsto_comp_div {ι : Type*} {l : Filter ι}
     exact hr.tendsto_ratio _ _ (tendsto_fst.comp hx1) (tendsto_snd.comp hx1)
       (tendsto_comap_iff.1 hx2)
   exact h.comp (tendsto_inf.2 ⟨hu.prodMk hv, tendsto_comap_iff.2 huv⟩)
+
+/-- The ratio `n / r n` tends to infinity, for a normalizing sequence `r`. -/
+lemma IsNormalizingSequence.tendsto_natCast_div (hr : IsNormalizingSequence r) :
+    Tendsto (fun n : ℕ ↦ (n : ℝ) / r n) atTop atTop := by
+  have h : Tendsto (fun n : ℕ ↦ r n / n) atTop (𝓝[>] 0) :=
+    tendsto_nhdsWithin_iff.2 ⟨hr.tendsto_div, (eventually_ne_atTop 0).mono fun n hn ↦
+      div_pos (hr.pos n hn) (Nat.cast_pos.2 (Nat.pos_of_ne_zero hn))⟩
+  refine h.inv_tendsto_nhdsGT_zero.congr fun n ↦ ?_
+  rw [Pi.inv_apply, inv_div]
 
 /-- The values at the integers of a function that is regularly varying of index `ρ ∈ (0, 1)` at
 infinity form a normalizing sequence, if they are nondecreasing and positive at the positive

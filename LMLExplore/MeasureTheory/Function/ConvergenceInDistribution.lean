@@ -13,13 +13,16 @@ import LMLExplore.Data.EReal.Basic
 import LMLExplore.MeasureTheory.Function.UniformIntegrable
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Layercake
+import LMLExplore.MeasureTheory.Measure.Interval
 import LMLExplore.MeasureTheory.OptimalTransport.Wasserstein.KantorovichRubinstein
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
+import TauCeti.MeasureTheory.Measure.Interval
+import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Cdf
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Map
 import TauCeti.MeasureTheory.OptimalTransport.Wasserstein.Moment
 
 /-!
-# Means and scales along convergence in distribution
+# Means, tails and scales along convergence in distribution
 
 Let the variables `X i` converge in distribution to `Z`. They may be defined on different
 probability spaces. This file compares the means of `X i` with the mean of `Z`:
@@ -41,10 +44,16 @@ For variables on different spaces it is the condition on the tails: for every `�
 level `R` such that eventually `E[‖X i‖; R ≤ ‖X i‖] ≤ ε`, and for the negative parts, eventually
 `E[-X i; X i ≤ -R] ≤ ε`.
 
-The file also replaces a deterministic scale by an equivalent one, again for variables on different
-probability spaces: if `T i / s i` converges in distribution and the scales `s` and `s'` are
-equivalent, then `T i / s' i` has the same limit. Hence a limit that is proved for one scale can be
-stated with a simpler equivalent of it. The same holds for one-sided bounds of the tails.
+The file also describes the convergence in distribution to a real variable `V` by the two families
+of bounds `limsup P(X i ≤ y) ≤ P(V ≤ y)` and `limsup P(y ≤ X i) ≤ P(y ≤ V)`, for every real `y`.
+Each family has a meaning of its own, and the two are often proved by different arguments. The level
+`y` may be replaced by levels that converge to `y`, and the variables `X i` may be of the form
+`(T i - c i) / s i` with `T i` valued in `[-∞, ∞]`.
+
+Finally the file replaces a deterministic scale by an equivalent one, again for variables on
+different probability spaces: if `T i / s i` converges in distribution and the scales `s` and `s'`
+are equivalent, then `T i / s' i` has the same limit. Hence a limit that is proved for one scale can
+be stated with a simpler equivalent of it. The same holds for one-sided bounds of the tails.
 
 ## Main statements
 
@@ -67,6 +76,23 @@ stated with a simpler equivalent of it. The same holds for one-sided bounds of t
 * `MeasureTheory.TendstoInDistribution.eventually_lt_integral_of_unifIntegrable_negPart` and
   `MeasureTheory.TendstoInDistribution.eventually_integral_lt_of_unifIntegrable_posPart`: the
   one-sided bounds for real variables that converge in distribution.
+* `MeasureTheory.TendstoInDistribution.limsup_measure_preimage_le_of_isClosed`: if the variables
+  converge in distribution, then `limsup P(X i ∈ F) ≤ P(Z ∈ F)` for `F` closed;
+  `MeasureTheory.TendstoInDistribution.limsup_measure_sub_mul_le_le` and
+  `MeasureTheory.TendstoInDistribution.limsup_measure_le_sub_mul_le` are the bounds of the tails for
+  variables bounded by `a i - U i` with probability tending to `1`, where `U i / r i` converges in
+  distribution.
+* `MeasureTheory.tendstoInDistribution_of_limsup_measure_le`: real variables converge in
+  distribution to `V` if `limsup P(X i ≤ y) ≤ P(V ≤ y)` and `limsup P(y ≤ X i) ≤ P(y ≤ V)` for every
+  `y`, along a countably generated filter;
+  `MeasureTheory.tendstoInDistribution_toReal_sub_div_of_limsup_measure_le` is the version for
+  variables with values in `[-∞, ∞]`, centered and scaled.
+* `MeasureTheory.TendstoInDistribution.tendsto_measure_coe_toReal_ne`: if `(a i - T i) / r i`
+  converges in distribution, for variables `T i` with values in `[-∞, ∞]` replaced by their real
+  values, and if `a i / r i → ∞`, then `T i` is real with probability tending to `1`.
+* `MeasureTheory.limsup_measure_le_of_monotone_of_tendsto` and
+  `MeasureTheory.limsup_measure_le_of_antitone_of_tendsto`: in these bounds, a fixed level can be
+  replaced by levels that converge to it.
 * `MeasureTheory.TendstoInDistribution.inv_smul_of_isEquivalent` and
   `MeasureTheory.TendstoInDistribution.div_of_isEquivalent`: if `T i / s i` converges in
   distribution and the scales `s` and `s'` are equivalent, then `T i / s' i` has the same limit, for
@@ -92,7 +118,9 @@ This file is adapted from
 `RemyDegenne/evalues_research` at commit `6db2ef6`, which have the statements for real variables on
 one probability space and countably generated filters.
 The changes of scale generalize two lemmas of
-`EValuesResearch/Results/SecondOrderRate/SqrtScale.lean` in the same repository.
+`EValuesResearch/Results/SecondOrderRate/SqrtScale.lean` in the same repository. The convergence in
+distribution from the two families of bounds generalizes lemmas of `ConvergenceInDistributionTail`
+at commit `d64e10e`.
 
 ## References
 
@@ -222,6 +250,15 @@ theorem measure_preimage_le_liminf_of_isOpen (h : TendstoInDistribution X l Z μ
     Measure.map_apply_of_aemeasurable h.aemeasurable_limit hG.measurableSet,
     Measure.map_apply_of_aemeasurable (h.forall_aemeasurable _) hG.measurableSet]
     using ProbabilityMeasure.le_liminf_measure_open_of_tendsto h.tendsto hG
+
+/-- **Portmanteau theorem** for closed sets and variables that converge in distribution:
+`limsup P(X i ∈ F) ≤ P(Z ∈ F)` for `F` closed. -/
+theorem limsup_measure_preimage_le_of_isClosed (h : TendstoInDistribution X l Z μ μ') {F : Set E}
+    (hF : IsClosed F) : limsup (fun i ↦ μ i (X i ⁻¹' F)) l ≤ μ' (Z ⁻¹' F) := by
+  simpa only [Measure.coe_toProbabilityMeasure,
+    Measure.map_apply_of_aemeasurable h.aemeasurable_limit hF.measurableSet,
+    Measure.map_apply_of_aemeasurable (h.forall_aemeasurable _) hF.measurableSet]
+    using ProbabilityMeasure.limsup_measure_closed_le_of_tendsto h.tendsto hF
 
 /-- **Fatou's lemma for the convergence in distribution**: if the variables `X i` converge in
 distribution to `Z` and `f` is lower semicontinuous with values in `ℝ≥0∞`, then
@@ -405,6 +442,192 @@ end Real
 
 end TendstoInDistribution
 
+/-! ### Tails of real variables -/
+
+section Tails
+
+omit [∀ i, IsProbabilityMeasure (μ i)] [IsProbabilityMeasure μ']
+
+variable {V : Ω' → ℝ} {y : ℝ}
+
+/-- Let `A i x` be events that are eventually nondecreasing in the real level `x`, and let `V` be a
+real variable, almost everywhere measurable for a finite measure. If `limsup P(A i x) ≤ P(V ≤ x)`
+for levels `x > y` arbitrarily close to `y`, then `limsup P(A (u k) (z k)) ≤ P(V ≤ y)` for all
+indices `u k` that tend to the filter of `i` and all levels `z k → y`. -/
+theorem limsup_measure_le_of_monotone_of_tendsto [IsFiniteMeasure μ'] {A : ∀ i, ℝ → Set (Ω i)}
+    (hA : ∀ᶠ i in l, Monotone (A i)) (hV : AEMeasurable V μ')
+    (h : ∃ᶠ x in 𝓝[>] y, limsup (fun i ↦ μ i (A i x)) l ≤ μ' {ω | V ω ≤ x})
+    {κ : Type*} {l' : Filter κ} {u : κ → ι} {z : κ → ℝ} (hu : Tendsto u l' l)
+    (hz : Tendsto z l' (𝓝 y)) :
+    limsup (fun k ↦ μ (u k) (A (u k) (z k))) l' ≤ μ' {ω | V ω ≤ y} := by
+  have hlim : Tendsto (fun x ↦ μ' {ω | V ω ≤ x}) (𝓝[>] y) (𝓝 (μ' {ω | V ω ≤ y})) := by
+    have h1 := tendsto_measure_Iic_nhdsGT (μ := μ'.map V) (a := y)
+      ⟨y + 1, lt_add_one y, measure_ne_top _ _⟩
+    simpa only [Measure.map_apply_of_aemeasurable hV measurableSet_Iic, preimage, mem_Iic] using h1
+  refine ge_of_tendsto_of_frequently hlim <| (h.and_eventually self_mem_nhdsWithin).mono
+    fun x hx ↦ (limsup_le_limsup ?_).trans ((hu.limsup_comp_le_limsup).trans hx.1)
+  filter_upwards [hu.eventually hA, hz.eventually_le_const hx.2] with k hk hzk using
+    measure_mono (hk hzk)
+
+/-- Let `A i x` be events that are eventually nonincreasing in the real level `x`, and let `V` be a
+real variable, almost everywhere measurable for a finite measure. If `limsup P(A i x) ≤ P(x ≤ V)`
+for levels `x < y` arbitrarily close to `y`, then `limsup P(A (u k) (z k)) ≤ P(y ≤ V)` for all
+indices `u k` that tend to the filter of `i` and all levels `z k → y`. -/
+theorem limsup_measure_le_of_antitone_of_tendsto [IsFiniteMeasure μ'] {A : ∀ i, ℝ → Set (Ω i)}
+    (hA : ∀ᶠ i in l, Antitone (A i)) (hV : AEMeasurable V μ')
+    (h : ∃ᶠ x in 𝓝[<] y, limsup (fun i ↦ μ i (A i x)) l ≤ μ' {ω | x ≤ V ω})
+    {κ : Type*} {l' : Filter κ} {u : κ → ι} {z : κ → ℝ} (hu : Tendsto u l' l)
+    (hz : Tendsto z l' (𝓝 y)) :
+    limsup (fun k ↦ μ (u k) (A (u k) (z k))) l' ≤ μ' {ω | y ≤ V ω} := by
+  have h1 := limsup_measure_le_of_monotone_of_tendsto (A := fun i x ↦ A i (-x))
+    (hA.mono fun i hi x x' hx ↦ hi (neg_le_neg hx)) hV.neg
+    (tendsto_neg_nhdsLT.frequently (by simpa using h)) hu hz.neg
+  simpa using h1
+
+/-- The upper tail `P(x ≤ V)` of a real variable tends to `0` as `x → ∞`. -/
+private lemma tendsto_measure_setOf_le_atTop [IsFiniteMeasure μ'] (hV : AEMeasurable V μ') :
+    Tendsto (fun x : ℝ ↦ μ' {ω | x ≤ V ω}) atTop (𝓝 0) := by
+  have h := (tendsto_measure_Ioi_atTop (μ'.map V)).comp (tendsto_atTop_add_const_right _ (-1)
+    tendsto_id)
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h (fun _ ↦ zero_le)
+    fun x ↦ ?_
+  simp only [Function.comp_apply, Measure.map_apply_of_aemeasurable hV measurableSet_Ioi, id_eq]
+  exact measure_mono fun ω hω ↦ (by linarith : x + -1 < x).trans_le hω
+
+/-- Real variables `X i` converge in distribution to `V`, along a countably generated filter, if
+`limsup P(X i ≤ y) ≤ P(V ≤ y)` and `limsup P(y ≤ X i) ≤ P(y ≤ V)` for every real `y`. The variables
+may be defined on different probability spaces. -/
+theorem tendstoInDistribution_of_limsup_measure_le [∀ i, IsProbabilityMeasure (μ i)]
+    [IsProbabilityMeasure μ'] [l.IsCountablyGenerated] {X : ∀ i, Ω i → ℝ}
+    (hX : ∀ i, AEMeasurable (X i) (μ i)) (hV : AEMeasurable V μ')
+    (h1 : ∀ y, limsup (fun i ↦ μ i {ω | X i ω ≤ y}) l ≤ μ' {ω | V ω ≤ y})
+    (h2 : ∀ y, limsup (fun i ↦ μ i {ω | y ≤ X i ω}) l ≤ μ' {ω | y ≤ V ω}) :
+    TendstoInDistribution X l V μ μ' := by
+  refine (tendstoInDistribution_iff_forall_continuousAt_tendsto_cdf hX hV).2 fun x hx ↦ ?_
+  rw [Measure.continuousAt_cdf_iff] at hx
+  have h3 : Tendsto (fun i ↦ (μ i).map (X i) (Iic x)) l (𝓝 (μ'.map V (Iic x))) := by
+    refine tendsto_measure_of_le_liminf_measure_of_limsup_measure_le Iio_subset_Iic_self
+      subset_rfl (by rwa [Iic_sdiff_Iio, Icc_self]) ?_ ?_
+    · refine le_measure_liminf_of_limsup_measure_compl_le measurableSet_Iio ?_
+      simpa only [compl_Iio, Measure.map_apply_of_aemeasurable (hX _) measurableSet_Ici,
+        Measure.map_apply_of_aemeasurable hV measurableSet_Ici, preimage, mem_Ici] using h2 x
+    · simpa only [Measure.map_apply_of_aemeasurable (hX _) measurableSet_Iic,
+        Measure.map_apply_of_aemeasurable hV measurableSet_Iic, preimage, mem_Iic] using h1 x
+  simpa only [ProbabilityTheory.cdf_eq_real, measureReal_def, Function.comp_def] using
+    (ENNReal.tendsto_toReal (measure_ne_top _ _)).comp h3
+
+/-- Let `U i / r i` converge in distribution to `V`, with scales `r i` that are eventually positive.
+If `Φ i ≤ a i - U i` with probability tending to `1`, then
+`limsup P(a i - y * r i ≤ Φ i) ≤ P(V ≤ y)` for every real `y`. -/
+theorem TendstoInDistribution.limsup_measure_sub_mul_le_le [∀ i, IsProbabilityMeasure (μ i)]
+    [IsProbabilityMeasure μ'] {U : ∀ i, Ω i → ℝ} {Φ : ∀ i, Ω i → EReal} {a r : ι → ℝ}
+    (h : TendstoInDistribution (fun i ω ↦ U i ω / r i) l V μ μ') (hr : ∀ᶠ i in l, 0 < r i)
+    (hΦ : Tendsto (fun i ↦ μ i {ω | ((a i - U i ω : ℝ) : EReal) < Φ i ω}) l (𝓝 0)) (y : ℝ) :
+    limsup (fun i ↦ μ i {ω | ((a i - y * r i : ℝ) : EReal) ≤ Φ i ω}) l ≤ μ' {ω | V ω ≤ y} := by
+  rcases l.eq_or_neBot with rfl | _
+  · simp
+  calc limsup (fun i ↦ μ i {ω | ((a i - y * r i : ℝ) : EReal) ≤ Φ i ω}) l
+  _ ≤ limsup (fun i ↦ μ i ((fun ω ↦ U i ω / r i) ⁻¹' Iic y) +
+      μ i {ω | ((a i - U i ω : ℝ) : EReal) < Φ i ω}) l := by
+    refine limsup_le_limsup (hr.mono fun i hi ↦ (measure_mono fun ω hω ↦ ?_).trans
+      (measure_union_le _ _))
+    refine (le_or_gt (Φ i ω) ((a i - U i ω : ℝ) : EReal)).imp (fun h1 ↦ ?_) id
+    exact (div_le_iff₀ hi).2 (by linarith [EReal.coe_le_coe_iff.1 (le_trans hω h1)])
+  _ ≤ μ' {ω | V ω ≤ y} + 0 := (ENNReal.limsup_add_le _ _).trans
+    (add_le_add (h.limsup_measure_preimage_le_of_isClosed isClosed_Iic) hΦ.limsup_eq.le)
+  _ = μ' {ω | V ω ≤ y} := add_zero _
+
+/-- Let `U i / r i` converge in distribution to `V`, with scales `r i` that are eventually positive.
+If `a i - U i ≤ Φ i` with probability tending to `1`, then
+`limsup P(Φ i ≤ a i - y * r i) ≤ P(y ≤ V)` for every real `y`. -/
+theorem TendstoInDistribution.limsup_measure_le_sub_mul_le [∀ i, IsProbabilityMeasure (μ i)]
+    [IsProbabilityMeasure μ'] {U : ∀ i, Ω i → ℝ} {Φ : ∀ i, Ω i → EReal} {a r : ι → ℝ}
+    (h : TendstoInDistribution (fun i ω ↦ U i ω / r i) l V μ μ') (hr : ∀ᶠ i in l, 0 < r i)
+    (hΦ : Tendsto (fun i ↦ μ i {ω | Φ i ω < ((a i - U i ω : ℝ) : EReal)}) l (𝓝 0)) (y : ℝ) :
+    limsup (fun i ↦ μ i {ω | Φ i ω ≤ ((a i - y * r i : ℝ) : EReal)}) l ≤ μ' {ω | y ≤ V ω} := by
+  have h1 : TendstoInDistribution (fun i ω ↦ -U i ω / r i) l (fun ω ↦ -V ω) μ μ' := by
+    simpa only [Function.comp_def, neg_div] using h.continuous_comp continuous_neg
+  have hc (i : ι) (x : ℝ) : ((-a i - -x : ℝ) : EReal) = -((a i - x : ℝ) : EReal) := by
+    rw [← EReal.coe_neg, neg_sub_neg, neg_sub]
+  have h2 := h1.limsup_measure_sub_mul_le_le (Φ := fun i ω ↦ -Φ i ω) (a := fun i ↦ -a i) hr
+    (by simpa only [hc, EReal.neg_lt_neg_iff] using hΦ) (-y)
+  simpa only [neg_mul, hc, EReal.neg_le_neg_iff, neg_le_neg_iff] using h2
+
+/-- Let `T i` be variables with values in `[-∞, ∞]`, and let `(a i - T i) / r i`, computed with the
+real value of `T i`, converge in distribution. If `a i / r i → ∞`, then `T i` is real with
+probability tending to `1`: the real value of an infinite `T i` is `0`. -/
+theorem TendstoInDistribution.tendsto_measure_coe_toReal_ne [∀ i, IsProbabilityMeasure (μ i)]
+    [IsProbabilityMeasure μ'] {T : ∀ i, Ω i → EReal} {a r : ι → ℝ}
+    (h : TendstoInDistribution (fun i ω ↦ (a i - (T i ω).toReal) / r i) l V μ μ')
+    (ha : Tendsto (fun i ↦ a i / r i) l atTop) :
+    Tendsto (fun i ↦ μ i {ω | ((T i ω).toReal : EReal) ≠ T i ω}) l (𝓝 0) := by
+  refine tendsto_of_le_liminf_of_limsup_le bot_le (ge_of_tendsto'
+    (tendsto_measure_setOf_le_atTop h.aemeasurable_limit) fun x ↦ (limsup_le_limsup ?_).trans
+      (h.limsup_measure_preimage_le_of_isClosed isClosed_Ici))
+  filter_upwards [ha.eventually_ge_atTop x] with i hi
+  refine measure_mono fun ω hω ↦ ?_
+  have h0 : (T i ω).toReal = 0 := by
+    by_contra h0
+    exact hω (EReal.coe_toReal (fun h ↦ h0 (by simp [h])) fun h ↦ h0 (by simp [h]))
+  simpa only [mem_preimage, mem_Ici, h0, sub_zero] using hi
+
+/-- The bound of the lower tails in `tendstoInDistribution_toReal_sub_div_of_limsup_measure_le`. The
+bounds of the upper tails are needed because the real value of `⊤` is `0`. -/
+private lemma limsup_measure_toReal_sub_div_le_le [IsFiniteMeasure μ'] {T : ∀ i, Ω i → EReal}
+    {c s : ι → ℝ} (hs : ∀ᶠ i in l, 0 < s i) (hV : AEMeasurable V μ')
+    (h1 : limsup (fun i ↦ μ i {ω | T i ω ≤ ((c i + y * s i : ℝ) : EReal)}) l ≤ μ' {ω | V ω ≤ y})
+    (h2 : ∀ x : ℝ, limsup (fun i ↦ μ i {ω | ((c i + x * s i : ℝ) : EReal) ≤ T i ω}) l ≤
+      μ' {ω | x ≤ V ω}) :
+    limsup (fun i ↦ μ i {ω | ((T i ω).toReal - c i) / s i ≤ y}) l ≤ μ' {ω | V ω ≤ y} := by
+  -- Step 1: the probability that `T i = ⊤` tends to `0`, since `V` is finite.
+  have htop : limsup (fun i ↦ μ i {ω | T i ω = ⊤}) l ≤ 0 := by
+    refine ge_of_tendsto' (tendsto_measure_setOf_le_atTop hV) fun x ↦
+      (limsup_le_limsup (.of_forall fun i ↦ ?_)).trans (h2 x)
+    exact measure_mono fun ω hω ↦ le_top.trans_eq (mem_ofPred_eq.mp hω).symm
+  -- Step 2: if `T i ≠ ⊤`, then `T i` is at most its real value.
+  calc limsup (fun i ↦ μ i {ω | ((T i ω).toReal - c i) / s i ≤ y}) l
+  _ ≤ limsup (fun i ↦ μ i {ω | T i ω ≤ ((c i + y * s i : ℝ) : EReal)} + μ i {ω | T i ω = ⊤}) l := by
+    refine limsup_le_limsup (hs.mono fun i hi ↦ (measure_mono fun ω hω ↦ ?_).trans
+      (measure_union_le _ _))
+    rw [mem_ofPred_eq, div_le_iff₀ hi] at hω
+    by_cases hT : T i ω = ⊤
+    · exact .inr hT
+    · exact .inl ((EReal.le_coe_toReal hT).trans (EReal.coe_le_coe_iff.2 (by linarith)))
+  _ ≤ μ' {ω | V ω ≤ y} + 0 := (ENNReal.limsup_add_le _ _).trans (add_le_add h1 htop)
+  _ = μ' {ω | V ω ≤ y} := add_zero _
+
+/-- Let `T i` be variables with values in `[-∞, ∞]`, indexed along a countably generated filter,
+with centers `c i` and scales `s i` that are eventually positive. If
+`limsup P(T i ≤ c i + y * s i) ≤ P(V ≤ y)` and `limsup P(c i + y * s i ≤ T i) ≤ P(y ≤ V)` for every
+real `y`, then `(T i - c i) / s i`, computed with the real value of `T i`, converges in distribution
+to `V`. -/
+theorem tendstoInDistribution_toReal_sub_div_of_limsup_measure_le
+    [∀ i, IsProbabilityMeasure (μ i)] [IsProbabilityMeasure μ'] [l.IsCountablyGenerated]
+    {T : ∀ i, Ω i → EReal} {c s : ι → ℝ} (hT : ∀ i, AEMeasurable (T i) (μ i))
+    (hs : ∀ᶠ i in l, 0 < s i) (hV : AEMeasurable V μ')
+    (h1 : ∀ y : ℝ, limsup (fun i ↦ μ i {ω | T i ω ≤ ((c i + y * s i : ℝ) : EReal)}) l ≤
+      μ' {ω | V ω ≤ y})
+    (h2 : ∀ y : ℝ, limsup (fun i ↦ μ i {ω | ((c i + y * s i : ℝ) : EReal) ≤ T i ω}) l ≤
+      μ' {ω | y ≤ V ω}) :
+    TendstoInDistribution (fun i ω ↦ ((T i ω).toReal - c i) / s i) l V μ μ' := by
+  refine tendstoInDistribution_of_limsup_measure_le
+    (fun i ↦ ((hT i).ereal_toReal.sub_const _).div_const _) hV
+    (fun y ↦ limsup_measure_toReal_sub_div_le_le hs hV (h1 y) h2) fun y ↦ ?_
+  have hc (i : ι) (x : ℝ) : ((-c i + x * s i : ℝ) : EReal) = -((c i + -x * s i : ℝ) : EReal) := by
+    rw [← EReal.coe_neg]
+    congr 1
+    ring
+  have h3 := limsup_measure_toReal_sub_div_le_le (T := fun i ω ↦ -T i ω) (c := fun i ↦ -c i)
+    (y := -y) hs hV.neg (by simpa only [hc, EReal.neg_le_neg_iff, neg_neg, neg_le_neg_iff,
+      Pi.neg_apply] using h2 y) fun x ↦ by
+      simpa only [hc, EReal.neg_le_neg_iff, Pi.neg_apply, le_neg] using h1 (-x)
+  have h4 (i : ι) (ω : Ω i) : ((-T i ω).toReal - -c i) / s i = -(((T i ω).toReal - c i) / s i) := by
+    rw [EReal.toReal_neg_eq]
+    ring
+  simpa only [h4, Pi.neg_apply, neg_le_neg_iff] using h3
+
+end Tails
+
 /-! ### Equivalent scales -/
 
 section Scale
@@ -452,22 +675,19 @@ theorem limsup_measure_le_add_mul_le_of_isEquivalent {ι Ω' : Type*} {Ω : ι �
     (h : ∀ y : ℝ, limsup (fun i ↦ μ i {ω | T i ω ≤ ((c i + y * s i : ℝ) : EReal)}) l ≤
       μ' {ω | V ω ≤ y}) (y : ℝ) :
     limsup (fun i ↦ μ i {ω | T i ω ≤ ((c i + y * s' i : ℝ) : EReal)}) l ≤ μ' {ω | V ω ≤ y} := by
-  have h1 : {ω | V ω ≤ y} = ⋂ z > y, {ω | V ω ≤ z} := by
-    ext ω
-    simp only [Set.mem_ofPred_eq, Set.mem_iInter]
-    exact ⟨fun h z hz ↦ h.trans hz.le, fun h ↦ le_of_forall_gt_imp_ge_of_dense h⟩
-  have h2 : Tendsto (fun z ↦ μ' {ω | V ω ≤ z}) (𝓝[>] y) (𝓝 (μ' {ω | V ω ≤ y})) := by
-    rw [h1]
-    exact tendsto_measure_biInter_gt (fun z _ ↦ nullMeasurableSet_le hV aemeasurable_const)
-      (fun i j _ hij ω (hω : _ ≤ _) ↦ hω.trans hij) ⟨y + 1, by simp, measure_ne_top _ _⟩
-  refine ge_of_tendsto h2 (eventually_mem_nhdsWithin.mono fun z hz ↦ ?_)
-  refine (limsup_le_limsup ?_).trans (h z)
-  have h3 : Tendsto (fun i ↦ z * (s i / s' i)) l (𝓝 z) := by
-    simpa using ((isEquivalent_iff_tendsto_one (hs'.mono fun i hi ↦ hi.ne')).1 hs).const_mul z
-  filter_upwards [h3.eventually_const_le hz, hs'] with i hi hsi
-  refine measure_mono fun ω (hω : _ ≤ _) ↦ hω.trans (EReal.coe_le_coe_iff.2 ?_)
-  rw [mul_div_assoc', le_div_iff₀ hsi] at hi
-  linarith
+  have h1 := (isEquivalent_iff_tendsto_one (hs'.mono fun i hi ↦ hi.ne')).1 hs
+  have hs0 : ∀ᶠ i in l, 0 < s i := by
+    filter_upwards [h1.eventually_const_lt one_pos, hs'] with i hi hsi
+    exact (div_pos_iff_of_pos_right hsi).1 hi
+  have hz : Tendsto (fun i ↦ y * (s' i / s i)) l (𝓝 y) := by
+    simpa using (h1.inv₀ one_ne_zero).const_mul y
+  refine (limsup_congr ?_).trans_le (limsup_measure_le_of_monotone_of_tendsto
+    (A := fun i x ↦ {ω | T i ω ≤ ((c i + x * s i : ℝ) : EReal)}) ?_ hV
+    (Eventually.of_forall h).frequently tendsto_id hz)
+  · filter_upwards [hs0] with i hi
+    rw [id_eq, mul_div_assoc', div_mul_cancel₀ _ hi.ne']
+  · filter_upwards [hs0] with i hi x x' hx ω hω
+    exact le_trans hω (EReal.coe_le_coe_iff.2 (by gcongr))
 
 end Scale
 
