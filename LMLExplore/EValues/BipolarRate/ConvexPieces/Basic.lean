@@ -570,7 +570,7 @@ theorem tendsto_lintegral_glrTime_prodBernoulli_div_log [Finite κ]
     zero_lt_one fun α _ ↦
       (isLevelStoppingTime_glrTime_prodBernoulli hC hC01 ψ hη01 hη
         hmin α).anti_set iidNull_prodBernoulli_iUnion_subset
-  rw [bipolarRate_eq_klInf_of_finite _ _ hS] at hlow
+  rw [bipolarRate_eq_klInf_of_finite _ _ fun P hP ↦ (hS P hP).measure_univ.le] at hlow
   exact tendsto_of_le_liminf_of_limsup_le hlow hup
 
 end Coins

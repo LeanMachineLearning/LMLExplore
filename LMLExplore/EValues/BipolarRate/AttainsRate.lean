@@ -868,7 +868,7 @@ theorem exists_isEProcess_ae_tendsto_log_div_klInf_tfae (hS₁ : ∀ P ∈ S₁,
     -- the e-process grows at most at the bipolar rate, so `klInf Q S₁ ≤ bipolarRate Q S₁`
     have hrate (Q : Measure 𝓧) [IsProbabilityMeasure Q] (hQ : Q ∈ 𝒬) :
         bipolarRate Q S₁ = klInf Q S₁ :=
-      le_antisymm (bipolarRate_le_klInf Q hS₁)
+      le_antisymm (bipolarRate_le_klInf Q fun P hP ↦ have := hS₁ P hP; inferInstance)
         ((isGreatest_tendsto_log_div_bipolarRate Q hS₁).2 ⟨E, hE, h Q hQ⟩)
     refine ⟨hrate, E, hE, ⟨fun Q _ hQ ↦ ?_⟩⟩
     rw [hrate Q hQ]

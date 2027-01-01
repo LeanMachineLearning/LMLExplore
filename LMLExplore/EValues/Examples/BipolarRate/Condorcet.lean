@@ -318,7 +318,8 @@ carries no evidence (`maxEPower_prodBernoulli_condorcet_eq_zero`). -/
 theorem bipolarRate_prodBernoulli_condorcet {c : ℝ} (hc : c ∈ Icc (1 / 20) (19 / 20)) :
     bipolarRate (prodBernoulli ![7 / 10, 3 / 5, c]) (prodBernoulli '' condorcetParams) =
       (klBer (3 / 5) (1 / 2) : EReal) := by
-  rw [bipolarRate_eq_klInf_of_finite _ _ isProbabilityMeasure_of_mem_image_prodBernoulli,
+  rw [bipolarRate_eq_klInf_of_finite _ _ fun P hP ↦
+    (isProbabilityMeasure_of_mem_image_prodBernoulli P hP).measure_univ.le,
     klInf_prodBernoulli_condorcet hc]
 
 end ProbabilityTheory

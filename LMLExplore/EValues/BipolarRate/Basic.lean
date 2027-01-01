@@ -16,6 +16,7 @@ import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.KLInf.Map
 import LMLExplore.EValues.TestBet
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import TauCeti.MeasureTheory.MeasurableSpace.Embedding
@@ -35,7 +36,7 @@ smallest relative entropy `klInf Q₁ S₁` from `Q₁` to the null, and can be 
 (Ram and Ramdas, Proposition 5.4).
 
 The statements assume that `Q₁` is a probability measure and that the members of the null have
-mass at most `1` (probability measures for the comparison with the relative entropy), and nothing
+mass at most `1` (finite measures for the comparison with the relative entropy), and nothing
 else: no domination, convexity or compactness.
 
 ## Main definitions
@@ -101,16 +102,20 @@ else: no domination, convexity or compactness.
 * `ProbabilityTheory.IsEVar.eintegral_log_le_maxLogGrowth_map`: an `n`-sample e-variable that is a
   function of the images of the observations by `φ` has expected logarithm at most the growth of
   the images.
-* `ProbabilityTheory.maxLogGrowth_le_mul_klDiv`, `ProbabilityTheory.bipolarRate_le_klInf`:
-  the bipolar rate is at most the smallest relative entropy from `Q₁` to the null
-  [RR26, proof of Theorem 4.1].
+* `ProbabilityTheory.maxLogGrowth_le_mul_klIntegral`,
+  `ProbabilityTheory.bipolarRate_le_klIntegral`, `ProbabilityTheory.bipolarRate_le_klInf`: for a
+  null of finite measures, the growth of `n` observations is at most `n` times the relative entropy
+  from `Q₁` to any member, and the bipolar rate is at most the smallest relative entropy from `Q₁`
+  to the null [RR26, proof of Theorem 4.1].
 * `ProbabilityTheory.maxLogGrowth_pi_sampleNull`, `ProbabilityTheory.bipolarRate_pi_sampleNull`:
   `n` observations of blocks of `k` observations are `n * k` observations, so the bipolar rate of
   the blocks is `k` times the bipolar rate.
 * `ProbabilityTheory.maxLogGrowth_singleton`: the growth of `n` observations against the simple
   null `{P}` of a measure of mass at most one is `n * klIntegral Q₁ P`.
-* `ProbabilityTheory.bipolarRate_singleton`: for a simple null `{P}`, the bipolar rate is
-  `klDiv Q₁ P`.
+* `ProbabilityTheory.bipolarRate_singleton`,
+  `ProbabilityTheory.bipolarRate_singleton_eq_klDiv`: for a simple null `{P}`, the bipolar rate is
+  `klIntegral Q₁ P` for a measure `P` of mass at most one, and `klDiv Q₁ P` for a probability
+  measure `P`.
 * `ProbabilityTheory.bipolarRate_dirac`: at the point mass at `x`, on a space with measurable
   singletons and against a null of σ-finite measures, the bipolar rate is
   `log (1 / ⨆ P ∈ S₁, P {x})`.
@@ -164,8 +169,8 @@ a simple null in the additivity on independent pairs, `ProbabilityTheory.bipolar
   detectability in i.i.d. models*, arXiv:2609.05752v2.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
-  by AI agents: Note 15, *When does the bipolar rate equal KL_inf? A variational formula*, and
-  Notes 60, 61 and 71.
+  by AI agents: Note 15, *When does the bipolar rate equal KL_inf? A variational formula*, and Notes
+  60, 61 and 71.
 -/
 
 public section
@@ -620,66 +625,62 @@ theorem bipolarRate_pi_sampleNull (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q�
     (EReal.natCast_ne_bot k) (EReal.natCast_ne_top k) (by exact_mod_cast hk)]
 
 /-- The maximal expected logarithm of an `n`-sample e-variable is at most `n` times the relative
-entropy from `Q₁` to any member `P` of the null: this is its value for the null `{P}`, by
-`maxEPower_singleton_eq_klDiv` and the tensorization of the relative entropy
+entropy `klIntegral Q₁ P` from `Q₁` to any finite measure `P` of the null
 [RR26, proof of Theorem 4.1]. -/
-lemma maxLogGrowth_le_mul_klDiv (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (hP : P ∈ S₁)
-    [IsProbabilityMeasure P] (n : ℕ) :
-    maxLogGrowth Q₁ S₁ n ≤ n * (klDiv Q₁ P : EReal) := by
+lemma maxLogGrowth_le_mul_klIntegral (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (hP : P ∈ S₁)
+    [IsFiniteMeasure P] (n : ℕ) :
+    maxLogGrowth Q₁ S₁ n ≤ n * klIntegral Q₁ P := by
   calc maxLogGrowth Q₁ S₁ n
   _ ≤ maxEPower (Measure.pi fun _ : Fin n ↦ Q₁) {Measure.pi fun _ : Fin n ↦ P} :=
     maxEPower_anti (Set.singleton_subset_iff.2 (pi_mem_sampleNull hP))
-  _ = n * (klDiv Q₁ P : EReal) := by
-    rw [maxEPower_singleton_eq_klDiv, klDiv_pi_const]
-    simp
+  _ ≤ klIntegral (Measure.pi fun _ : Fin n ↦ Q₁) (Measure.pi fun _ : Fin n ↦ P) :=
+    (maxEPower_le_klInf (by rintro _ rfl; infer_instance)).trans_eq klInf_singleton
+  _ = n * klIntegral Q₁ P := by rw [klIntegral_pi_const, Fintype.card_fin]
 
 /-- For a probability measure `Q₁` and a measure `P` of mass at most one, the largest expected
-logarithm of an `n`-sample e-variable for the simple null `{P}` is `n * klIntegral Q₁ P`: the
-largest e-power is additive on products (`maxLogGrowth_add_eq_maxEPower_prod` and
-`maxEPower_prod_eq_add`) and is `klIntegral Q₁ P` for one observation (`maxEPower_singleton`). -/
+logarithm of an `n`-sample e-variable for the simple null `{P}` is `n * klIntegral Q₁ P`. -/
 theorem maxLogGrowth_singleton (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (hP : P Set.univ ≤ 1)
     (n : ℕ) : maxLogGrowth Q₁ {P} n = n * klIntegral Q₁ P := by
   have : IsFiniteMeasure P := ⟨hP.trans_lt ENNReal.one_lt_top⟩
-  have hPn (k : ℕ) : ∀ μ ∈ ({Measure.pi fun _ : Fin k ↦ P} : Set (Measure (Fin k → 𝓧))),
-      μ Set.univ ≤ 1 := by
-    simpa only [sampleNull_singleton] using
-      measure_univ_le_one_of_mem_sampleNull (S₁ := {P}) (by simpa using hP) k
-  induction n with
-  | zero => rw [maxLogGrowth_zero Q₁ (Set.singleton_nonempty P), Nat.cast_zero, zero_mul]
-  | succ n ih =>
-    have h_add : maxLogGrowth Q₁ {P} (n + 1) = maxLogGrowth Q₁ {P} n + maxLogGrowth Q₁ {P} 1 := by
-      rw [maxLogGrowth_add_eq_maxEPower_prod Q₁
-        (by simp only [Set.mem_singleton_iff, forall_eq]; infer_instance) n 1,
-        Set.image_singleton, ← Set.image2_singleton, maxEPower_prod_eq_add (hPn n) (hPn 1),
-        maxLogGrowth_def, maxLogGrowth_def, sampleNull_singleton, sampleNull_singleton]
-    rw [h_add, ih, maxLogGrowth_one, maxEPower_singleton hP, Nat.cast_succ,
-      EReal.right_distrib_of_nonneg (by exact_mod_cast n.zero_le) zero_le_one, one_mul]
+  have hPn : (Measure.pi fun _ : Fin n ↦ P) Set.univ ≤ 1 :=
+    measure_univ_le_one_of_mem_sampleNull (S₁ := {P}) (by simpa using hP) n _
+      (pi_mem_sampleNull (Set.mem_singleton P))
+  rw [maxLogGrowth_def, sampleNull_singleton, maxEPower_singleton hPn, klIntegral_pi_const,
+    Fintype.card_fin]
 
-/-- The bipolar rate is at most the relative entropy from `Q₁` to any member of the null. -/
-lemma bipolarRate_le_klDiv (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (hP : P ∈ S₁)
-    [IsProbabilityMeasure P] :
-    bipolarRate Q₁ S₁ ≤ klDiv Q₁ P :=
-  bipolarRate_le_iff.2 fun n _ ↦ maxLogGrowth_le_mul_klDiv Q₁ hP n
+/-- The bipolar rate is at most the relative entropy `klIntegral Q₁ P` from `Q₁` to any finite
+measure `P` of the null. -/
+lemma bipolarRate_le_klIntegral (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (hP : P ∈ S₁)
+    [IsFiniteMeasure P] :
+    bipolarRate Q₁ S₁ ≤ klIntegral Q₁ P :=
+  bipolarRate_le_iff.2 fun n _ ↦ maxLogGrowth_le_mul_klIntegral Q₁ hP n
 
-/-- The bipolar rate is at most the smallest relative entropy from `Q₁` to the null,
-$\mathrm{KL}_{\inf}(Q_1,\mathcal P_1)$ [RR26, proof of Theorem 4.1]. The inequality can be
-strict. -/
+/-- For a null of finite measures, the bipolar rate is at most the smallest relative entropy from
+`Q₁` to the null, $\mathrm{KL}_{\inf}(Q_1,\mathcal P_1)$ [RR26, proof of Theorem 4.1]. The
+inequality can be strict. -/
 theorem bipolarRate_le_klInf (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
-    bipolarRate Q₁ S₁ ≤ klInf Q₁ S₁ := by
-  rw [klInf_eq_iInf_klDiv fun P hP ↦ by simp [(hS₁ P hP).measure_univ]]
-  exact le_iInf₂ fun P hP ↦
+    (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) :
+    bipolarRate Q₁ S₁ ≤ klInf Q₁ S₁ :=
+  le_klInf_iff.2 fun P hP ↦
     have := hS₁ P hP
-    bipolarRate_le_klDiv Q₁ hP
+    bipolarRate_le_klIntegral Q₁ hP
 
-/-- The bipolar rate against a simple null `{P}` is the relative entropy `klDiv Q₁ P`. -/
+/-- The bipolar rate against a simple null `{P}`, for a measure `P` of mass at most one, is the
+relative entropy `klIntegral Q₁ P`. -/
+theorem bipolarRate_singleton (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (hP : P Set.univ ≤ 1) :
+    bipolarRate Q₁ {P} = klIntegral Q₁ P := by
+  have : IsFiniteMeasure P := ⟨hP.trans_lt ENNReal.one_lt_top⟩
+  refine le_antisymm (bipolarRate_le_klIntegral Q₁ (Set.mem_singleton P)) ?_
+  rw [← maxEPower_singleton hP, ← maxLogGrowth_one]
+  exact maxLogGrowth_one_le_bipolarRate Q₁ {P}
+
+/-- The bipolar rate against a simple null `{P}`, for a probability measure `P`, is the relative
+entropy `klDiv Q₁ P`. -/
 @[simp]
-theorem bipolarRate_singleton (Q₁ P : Measure 𝓧) [IsProbabilityMeasure Q₁]
+theorem bipolarRate_singleton_eq_klDiv (Q₁ P : Measure 𝓧) [IsProbabilityMeasure Q₁]
     [IsProbabilityMeasure P] :
     bipolarRate Q₁ {P} = klDiv Q₁ P := by
-  refine le_antisymm (bipolarRate_le_klDiv Q₁ (Set.mem_singleton P)) ?_
-  rw [← maxEPower_singleton_eq_klDiv, ← maxLogGrowth_one]
-  exact maxLogGrowth_one_le_bipolarRate Q₁ {P}
+  rw [bipolarRate_singleton Q₁ prob_le_one, klIntegral_eq_klDiv (by simp)]
 
 /-- **The bipolar rate does not change when an independent variable of a known law `π` is added to
 each observation** [EVR26, Notes 60, 61 and 71]: for probability measures `π` and `Q₁` and a null
@@ -689,7 +690,7 @@ theorem bipolarRate_prod_left {𝓢 : Type*} {m𝓢 : MeasurableSpace 𝓢} (π 
     [IsProbabilityMeasure π] (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) :
     bipolarRate (π.prod Q₁) (Set.image2 Measure.prod {π} S₁) = bipolarRate Q₁ S₁ := by
-  rw [bipolarRate_prod_eq_add π Q₁ (by simp) hS₁, bipolarRate_singleton, klDiv_self,
+  rw [bipolarRate_prod_eq_add π Q₁ (by simp) hS₁, bipolarRate_singleton_eq_klDiv, klDiv_self,
     EReal.coe_ennreal_zero, zero_add]
 
 /-- **The bipolar rate at a point mass** at `x`, on a space with measurable singletons and against a

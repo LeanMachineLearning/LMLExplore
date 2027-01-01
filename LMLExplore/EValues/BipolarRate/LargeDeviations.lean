@@ -365,7 +365,7 @@ theorem limsup_log_inv_nbhdUpperProb_div_le_mul_bipolarRate (Q₁ : Measure 𝓧
       (Measure.pi fun _ : Fin n ↦ Q₁) g δ m)⁻¹ / m) atTop ≤ n * bipolarRate Q₁ S₁ :=
   ((limsup_log_inv_nbhdUpperProb_div_le_tauNbhdInf (isProbabilityMeasure_of_mem_sampleNull hS₁ n)
     hg hgb (half_lt_self hδ)).trans (tauNbhdInf_le_tauEnvelope hg hgb (half_pos hδ))).trans
-    (tauEnvelope_le_mul_bipolarRate Q₁ S₁ hS₁ hn)
+    (tauEnvelope_le_mul_bipolarRate Q₁ S₁ (fun P hP ↦ (hS₁ P hP).measure_univ.le) hn)
 
 /-- **The rate is the lower exponent of the statistics of blocks** [EVR26, Note 15]. For a null
 `S₁` of probability measures, the supremum over the block lengths `n + 1` and the basic
@@ -379,7 +379,7 @@ theorem iSup_liminf_log_inv_nbhdUpperProb_sampleNull_div_eq_bipolarRate (Q₁ : 
       liminf (fun m : ℕ ↦ ENNReal.log (nbhdUpperProb (sampleNull S₁ (n + 1))
         (Measure.pi fun _ : Fin (n + 1) ↦ Q₁) g δ m)⁻¹ / m) atTop) / ((n + 1 : ℕ) : EReal) =
       bipolarRate Q₁ S₁ := by
-  rw [bipolarRate_eq_iSup_tauEnvelope_div Q₁ S₁ hS₁]
+  rw [bipolarRate_eq_iSup_tauEnvelope_div Q₁ S₁ fun P hP ↦ (hS₁ P hP).measure_univ.le]
   refine iSup_congr fun n ↦ ?_
   rw [iSup_liminf_log_inv_nbhdUpperProb_div_eq_tauEnvelope _
     (isProbabilityMeasure_of_mem_sampleNull hS₁ _)]
@@ -396,7 +396,7 @@ theorem iSup_limsup_log_inv_nbhdUpperProb_sampleNull_div_eq_bipolarRate (Q₁ : 
       limsup (fun m : ℕ ↦ ENNReal.log (nbhdUpperProb (sampleNull S₁ (n + 1))
         (Measure.pi fun _ : Fin (n + 1) ↦ Q₁) g δ m)⁻¹ / m) atTop) / ((n + 1 : ℕ) : EReal) =
       bipolarRate Q₁ S₁ := by
-  rw [bipolarRate_eq_iSup_tauEnvelope_div Q₁ S₁ hS₁]
+  rw [bipolarRate_eq_iSup_tauEnvelope_div Q₁ S₁ fun P hP ↦ (hS₁ P hP).measure_univ.le]
   refine iSup_congr fun n ↦ ?_
   rw [iSup_limsup_log_inv_nbhdUpperProb_div_eq_tauEnvelope _
     (isProbabilityMeasure_of_mem_sampleNull hS₁ _)]

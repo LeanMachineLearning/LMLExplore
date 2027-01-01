@@ -34,9 +34,11 @@ singletons, while the bipolar rate of a countable null can be smaller [EVR26, No
 * `ProbabilityTheory.iInf_bipolarRate_le_sigmaBipolarRate`: every countable family of sets
   covering `S` has a smallest bipolar rate at most `d_σ(Q, S)`.
 * `ProbabilityTheory.bipolarRate_le_sigmaBipolarRate`: `d(Q, S) ≤ d_σ(Q, S)`.
-* `ProbabilityTheory.sigmaBipolarRate_le_klInf`: `d_σ(Q, S) ≤ klInf Q S`.
+* `ProbabilityTheory.sigmaBipolarRate_le_klInf`: `d_σ(Q, S) ≤ klInf Q S`, for a null of finite
+  measures.
 * `ProbabilityTheory.sigmaBipolarRate_eq_klInf_of_countable`: `d_σ(Q, S) = klInf Q S` for a
-  countable null `S`, the countable case of [EVR26, Note 47, Theorem 4].
+  countable null `S` of measures of mass at most one, the countable case of [EVR26, Note 47, Theorem
+  4].
 
 ## References
 
@@ -105,34 +107,33 @@ lemma sigmaBipolarRate_empty (Q : Measure 𝓧) [IsProbabilityMeasure Q] :
 lemma sigmaBipolarRate_anti (h : S ⊆ T) : sigmaBipolarRate Q T ≤ sigmaBipolarRate Q S :=
   sigmaBipolarRate_le_iff.2 fun _ hc ↦ iInf_bipolarRate_le_sigmaBipolarRate (h.trans hc)
 
-/-- The rate along countable covers is at most the smallest relative entropy:
-`d_σ(Q, S) ≤ klInf Q S`, since the piece of a cover that contains `P` has a bipolar rate at most
-`klDiv Q P`. -/
+/-- The rate along countable covers of a null of finite measures is at most the smallest relative
+entropy: `d_σ(Q, S) ≤ klInf Q S`. -/
 theorem sigmaBipolarRate_le_klInf (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) :
+    (hS : ∀ P ∈ S, IsFiniteMeasure P) :
     sigmaBipolarRate Q S ≤ klInf Q S := by
-  rw [klInf_eq_iInf_klDiv fun P hP ↦ by simp [(hS P hP).measure_univ]]
-  refine sigmaBipolarRate_le_iff.2 fun c hc ↦ le_iInf₂ fun P hP ↦ ?_
+  refine sigmaBipolarRate_le_iff.2 fun c hc ↦ le_klInf_iff.2 fun P hP ↦ ?_
   obtain ⟨m, hm⟩ := Set.mem_iUnion.1 (hc hP)
   have := hS P hP
-  exact (iInf_le _ m).trans (bipolarRate_le_klDiv Q hm)
+  exact (iInf_le _ m).trans (bipolarRate_le_klIntegral Q hm)
 
 /-- **The rate along countable covers of a countable null**, the case of a countable null of
-[EVR26, Note 47, Theorem 4]: for a countable null `S` of probability measures,
+[EVR26, Note 47, Theorem 4]: for a countable null `S` of measures of mass at most one,
 `d_σ(Q, S) = klInf Q S`, from the cover of `S` by its singletons, on any measurable space. The
 general statement of that theorem, on countably generated spaces, is
 `ProbabilityTheory.sigmaBipolarRate_eq_klInf`. The bipolar rate `d(Q, S)` of a countable null can be
 smaller [EVR26, Note 44]. -/
 theorem sigmaBipolarRate_eq_klInf_of_countable (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hSc : S.Countable) :
+    (hS : ∀ P ∈ S, P Set.univ ≤ 1) (hSc : S.Countable) :
     sigmaBipolarRate Q S = klInf Q S := by
-  refine le_antisymm (sigmaBipolarRate_le_klInf Q hS) ?_
+  refine le_antisymm (sigmaBipolarRate_le_klInf Q
+    fun P hP ↦ ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩) ?_
   rcases S.eq_empty_or_nonempty with rfl | hne
   · simp
   obtain ⟨f, rfl⟩ := hSc.exists_eq_range hne
-  have hf (m : ℕ) : IsProbabilityMeasure (f m) := hS _ (Set.mem_range_self m)
-  rw [klInf_eq_iInf_klDiv fun P hP ↦ by simp [(hS P hP).measure_univ], iInf_range]
-  refine le_of_eq_of_le (iInf_congr fun m ↦ (bipolarRate_singleton Q (f m)).symm)
+  rw [klInf_def, iInf_range]
+  refine le_of_eq_of_le (iInf_congr fun m ↦ (bipolarRate_singleton Q
+    (hS _ (Set.mem_range_self m))).symm)
     (iInf_bipolarRate_le_sigmaBipolarRate ?_)
   rw [Set.iUnion_singleton_eq_range]
 
@@ -142,7 +143,7 @@ theorem sigmaBipolarRate_eq_klInf_of_countable (Q : Measure 𝓧) [IsProbability
 theorem sigmaBipolarRate_singleton (Q P : Measure 𝓧) [IsProbabilityMeasure Q]
     [IsProbabilityMeasure P] :
     sigmaBipolarRate Q {P} = klDiv Q P := by
-  rw [sigmaBipolarRate_eq_klInf_of_countable Q (by simpa) (Set.countable_singleton P),
-    klInf_eq_iInf_klDiv (by simp [measure_univ]), iInf_singleton]
+  rw [sigmaBipolarRate_eq_klInf_of_countable Q (by simp) (Set.countable_singleton P),
+    klInf_singleton, klIntegral_eq_klDiv (by simp)]
 
 end ProbabilityTheory

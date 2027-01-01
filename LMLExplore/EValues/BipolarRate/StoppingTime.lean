@@ -424,7 +424,8 @@ theorem ae_inv_toENNReal_klInf_le_liminf_div (Q₁ : Measure 𝓧) [IsProbabilit
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁),
       (klInf Q₁ S₁).toENNReal⁻¹ ≤ liminf (fun k : ℕ ↦ ENat.toENNReal (τ k ω) / k) atTop := by
   filter_upwards [ae_inv_toENNReal_bipolarRate_le_liminf_div Q₁ hS₁ hτ] with ω hω
-  exact (ENNReal.inv_le_inv.2 (EReal.toENNReal_le_toENNReal (bipolarRate_le_klInf Q₁ hS₁))).trans hω
+  exact (ENNReal.inv_le_inv.2 (EReal.toENNReal_le_toENNReal (bipolarRate_le_klInf Q₁
+    fun P hP ↦ have := hS₁ P hP; inferInstance))).trans hω
 
 /-- A level `α < exp (-N)` lies below a grid point `exp (-m)` with `N ≤ m` and
 `log (1/α) < m + 1`. -/

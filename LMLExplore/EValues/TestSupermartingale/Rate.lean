@@ -172,7 +172,8 @@ theorem eintegral_log_le_mul_klInf_of_ae_lintegral_update_le [IsProbabilityMeasu
   obtain ⟨E, hE, heq⟩ := exists_isEProcess_ae_eq hM (h0 ⟨ν, hν⟩) (h ν hν)
   have h1 := hE.eintegral_log_div_le_bipolarRate Q (by simpa) hn
   rw [eintegral_congr_ae (heq.mono fun ω hω ↦ congrArg ENNReal.log (hω n))] at h1
-  exact h1.trans ((bipolarRate_le_klInf Q (by simpa)).trans_eq klInf_singleton)
+  exact h1.trans ((bipolarRate_le_klInf Q (by rintro _ rfl; infer_instance)).trans_eq
+    klInf_singleton)
 
 /-- **The one-step condition bounds the almost sure growth rate.** Let `T` be a set of probability
 measures, and `M` an adapted process with `M 0 ≤ 1`. If for every `ν ∈ T` and every `n` the one-step
@@ -193,7 +194,8 @@ theorem ae_limsup_log_div_le_klInf_of_ae_lintegral_update_le [IsProbabilityMeasu
   obtain ⟨E, hE, heq⟩ := exists_isEProcess_ae_eq hM (h0 ⟨ν, hν⟩) (h ν hν)
   filter_upwards [heq, hE.ae_limsup_log_div_le_bipolarRate Q (by simpa)] with ω hω h1
   simp only [hω] at h1
-  exact h1.trans (((bipolarRate_le_klInf Q (by simpa)).trans_eq klInf_singleton).trans hνr.le)
+  exact h1.trans (((bipolarRate_le_klInf Q (by rintro _ rfl; infer_instance)).trans_eq
+    klInf_singleton).trans hνr.le)
 
 /-! ### The upper bounds, on every space -/
 
@@ -363,15 +365,14 @@ theorem exists_isTestSupermartingale_tendsto_log_div_klInf_convexHull
       ∃ C : ℝ, ∀ n : ℕ,
         ((n - C : ℝ) : EReal) * klInf Q (convexHull ℝ≥0∞ (dominatingLaws Q S)) ≤
           ∫ᵉ ω, ENNReal.log (M n ω) ∂(Measure.infinitePi fun _ : ℕ ↦ Q) := by
-  have hT (P : Measure 𝓧) (hP : P ∈ dominatingLaws Q S) : IsProbabilityMeasure P :=
-    hS P (dominatingLaws_subset hP)
-  have hT1 (P : Measure 𝓧) (hP : P ∈ dominatingLaws Q S) : P univ ≤ 1 := (hT P hP).measure_univ.le
+  have hT1 (P : Measure 𝓧) (hP : P ∈ dominatingLaws Q S) : P univ ≤ 1 :=
+    (hS P (dominatingLaws_subset hP)).measure_univ.le
   -- the rate is the expected logarithm of the numeraire of the dominating laws
   have hrate : ∫ᵉ x, ENNReal.log (numeraire Q (dominatingLaws Q S) x) ∂Q =
       klInf Q (convexHull ℝ≥0∞ (dominatingLaws Q S)) :=
     (maxEPower_eq_eintegral_numeraire hT1).symm.trans (hfin.elim
       (fun h ↦ maxEPower_eq_klInf_convexHull_of_finite (h.subset dominatingLaws_subset) hT1)
-      (maxEPower_eq_klInf_convexHull_of_finite_measurableSet hT))
+      (maxEPower_eq_klInf_convexHull_of_finite_measurableSet hT1))
   rw [← hrate]
   exact (isEVar_numeraire Q hT1).exists_isTestSupermartingale_tendsto_log_div hS
     (hfin.imp_left Set.Finite.sdiff)

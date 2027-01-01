@@ -100,7 +100,8 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
   `c • μ ≤ ν`, `klIntegral μ ν ≤ log (1 / c)`.
 * `ProbabilityTheory.klIntegral_pi`: the tensorization
   `klIntegral (Measure.pi μ) (Measure.pi ν) = ∑ i, klIntegral (μ i) (ν i)`, for probability
-  measures `μ i` and finite measures `ν i` indexed by a finite type.
+  measures `μ i` and finite measures `ν i` indexed by a finite type, and
+  `ProbabilityTheory.klIntegral_pi_const`: its case of identical factors.
 
 ## Implementation notes
 
@@ -590,5 +591,14 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
   _ = ∑ i, klIntegral (μ i) (ν i) := Finset.sum_congr rfl fun i _ ↦ by
     rw [hνP i, klIntegral_smul_right (hc0 i) (hc i), klIntegral_eq_klDiv (by simp), sub_eq_add_neg]
     simp
+
+/-- **Tensorization of `klIntegral` for identical factors.** For a probability measure `μ` and a
+finite measure `ν`, the divergence between their products indexed by a finite type `ι` is
+`Fintype.card ι` times `klIntegral μ ν`. -/
+theorem klIntegral_pi_const {ι : Type*} [Fintype ι] (μ ν : Measure Ω) [IsProbabilityMeasure μ]
+    [IsFiniteMeasure ν] :
+    klIntegral (Measure.pi fun _ : ι ↦ μ) (Measure.pi fun _ : ι ↦ ν) =
+      Fintype.card ι * klIntegral μ ν := by
+  simp [klIntegral_pi, EReal.nsmul_eq_mul]
 
 end ProbabilityTheory

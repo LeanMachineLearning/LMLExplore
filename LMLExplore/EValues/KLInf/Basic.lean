@@ -22,7 +22,6 @@ import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.EReal
-import Statlib.Divergence.KullbackLeibler.CondKL
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Kernel
 import Statlib.ForMathlib.MeasureTheory.Measure.Trim
@@ -113,7 +112,8 @@ of the null have mass at most one.
 * `ProbabilityTheory.klInf_dirac`: the smallest relative entropy from the point mass at `x` to a
   null of σ-finite measures is `-log (⨆ P ∈ S, P {x})`.
 * `ProbabilityTheory.klInf_pi_sampleNull`: the smallest relative entropy from `n ≠ 0`
-  observations to the `n`-sample null is `n` times the smallest relative entropy to the null.
+  observations to the `n`-sample null is `n` times the smallest relative entropy to the null, for a
+  null of finite measures.
 * `ProbabilityTheory.klInf_mixture_of_mutuallySingular`: for `ε ≤ 1`, the smallest relative
   entropy from a probability measure `Q` to a nonempty set of mixtures `(1 - ε) ν + ε Q`, each with
   a probability measure `ν` singular to `Q`, is `log (1 / ε)`.
@@ -313,25 +313,25 @@ theorem klInf_ne_bot [IsFiniteMeasure Q] {C : ℝ≥0∞} (hC : C ≠ ∞) (hS :
   refine le_trans ?_ measureReal_univ_sub_le_klIntegral
   exact EReal.coe_le_coe_iff.2 (sub_le_sub_left (ENNReal.toReal_mono hC (hS P hP)) _)
 
-/-- The smallest relative entropy from `n ≠ 0` observations of law `Q` to the `n`-sample null of a
-null of probability measures is `n` times the smallest relative entropy from `Q` to the null, by
-the tensorization of the relative entropy. -/
+/-- The smallest relative entropy from `n ≠ 0` observations of law `Q`, a probability measure, to
+the `n`-sample null of a null of finite measures is `n` times the smallest relative entropy from
+`Q` to the null. -/
 theorem klInf_pi_sampleNull (Q : Measure Ω) [IsProbabilityMeasure Q]
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) {n : ℕ} (hn : n ≠ 0) :
+    (hS : ∀ P ∈ S, IsFiniteMeasure P) {n : ℕ} (hn : n ≠ 0) :
     klInf (Measure.pi fun _ : Fin n ↦ Q) (sampleNull S n) = n * klInf Q S := by
-  have hn' : (n : ℝ≥0∞) ≠ 0 := by exact_mod_cast hn
-  rw [klInf_eq_coe_iInf_klDiv fun μ hμ ↦ by
-      have := isProbabilityMeasure_of_mem_sampleNull hS n μ hμ
-      simp [measure_univ],
-    klInf_eq_coe_iInf_klDiv fun P hP ↦ by have := hS P hP; simp [measure_univ],
-    ← ENNReal.toEReal_natCast, ← EReal.coe_ennreal_mul, sampleNull_def, iInf_image,
-    ENNReal.mul_iInf_of_ne hn' (ENNReal.natCast_ne_top _)]
-  congr 1
-  refine iInf_congr fun P ↦ ?_
-  rw [ENNReal.mul_iInf_of_ne hn' (ENNReal.natCast_ne_top _)]
-  refine iInf_congr fun hP ↦ ?_
-  have := hS P hP
-  rw [klDiv_pi_const, Fintype.card_fin]
+  have hpi (P : Measure Ω) (hP : P ∈ S) :
+      klIntegral (Measure.pi fun _ : Fin n ↦ Q) (Measure.pi fun _ : Fin n ↦ P) =
+        n * klIntegral Q P := by
+    have := hS P hP
+    rw [klIntegral_pi_const, Fintype.card_fin]
+  refine le_antisymm ?_ (le_klInf_iff.2 (forall_mem_sampleNull.2 fun P hP ↦ ?_))
+  · -- divide by `n`, to compare with each `klIntegral Q P`
+    have hn0 : (0 : EReal) < n := by exact_mod_cast Nat.pos_of_ne_zero hn
+    refine (EReal.div_le_iff_le_mul hn0 (EReal.natCast_ne_top n)).1
+      (le_klInf_iff.2 fun P hP ↦ (EReal.div_le_iff_le_mul hn0 (EReal.natCast_ne_top n)).2 ?_)
+    exact (klInf_le_klIntegral (pi_mem_sampleNull hP)).trans_eq (hpi P hP)
+  · rw [hpi P hP]
+    exact mul_le_mul_of_nonneg_left (klInf_le_klIntegral hP) (by positivity)
 
 /-- The smallest relative entropy from a probability measure `Q` to a nonempty set of mixtures
 `(1 - ε) ν + ε Q`, each with a probability measure `ν` singular to `Q`, is `log (1 / ε)`, for

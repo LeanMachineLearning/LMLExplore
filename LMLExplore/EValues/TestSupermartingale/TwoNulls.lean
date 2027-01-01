@@ -171,7 +171,7 @@ theorem klBer_div_maxEPower_le_lintegral_min_hittingAfter [Countable 𝓧]
     have h := eintegral_log_le_lintegral_mul_bipolarRate Q (S₁ := {R})
       (by rintro _ rfl; infer_instance) (singleton_nonempty R) hT hY
       (by rintro _ rfl; exact hYR.lintegral_le_one (mem_singleton _)) hTQ
-    rwa [bipolarRate_singleton, ← EReal.coe_ennreal_mul] at h
+    rwa [bipolarRate_singleton_eq_klDiv, ← EReal.coe_ennreal_mul] at h
   -- the main bound, for each countable mixture `R` of `H₁`
   have hmain : ∀ R ∈ sigmaConvexHull H₁, klBer (1 - a) b ≤ m * klDiv Q R := by
     intro R hR

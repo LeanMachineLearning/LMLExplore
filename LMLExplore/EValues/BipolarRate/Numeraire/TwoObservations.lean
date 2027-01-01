@@ -338,7 +338,8 @@ theorem _root_.MeasureTheory.IsTVCompact.numeraireEqRnDeriv_maxLogGrowth_tfae
       maxLogGrowth Q S 2 = 2 * maxLogGrowth Q S 1].TFAE := by
   have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
   have hN := isEVar_numeraire Q hS1
-  have hb : bipolarRate Q S ≠ ⊤ := ne_top_of_le_ne_top hd (bipolarRate_le_klInf Q hS)
+  have hb : bipolarRate Q S ≠ ⊤ := ne_top_of_le_ne_top hd (bipolarRate_le_klInf Q
+    fun P hP ↦ have := hS P hP; inferInstance)
   tfae_have 1 → 2 := fun h ↦ h.maxLogGrowth_one_eq_klInf hS1
   tfae_have 2 → 1 := fun h ↦ by
     have hne : S.Nonempty := ne_empty_iff_nonempty.1 fun h ↦ hd (by rw [h, klInf_empty])

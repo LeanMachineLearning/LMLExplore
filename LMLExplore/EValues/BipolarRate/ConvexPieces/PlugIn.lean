@@ -533,7 +533,7 @@ theorem ae_tendsto_log_minPlugInLikelihoodRatio_div [Finite κ] {C : κ → Set 
   have hup := IsEProcess.ae_limsup_log_div_le_bipolarRate (prodBernoulli ψ) hS
     ((isEProcess_minPlugInLikelihoodRatio hC hC01 hlam01 hlam hmin hψhat hψhat01).anti_set
       iidNull_prodBernoulli_iUnion_subset)
-  rw [bipolarRate_eq_klInf_of_finite _ _ hS] at hup
+  rw [bipolarRate_eq_klInf_of_finite _ _ fun P hP ↦ (hS P hP).measure_univ.le] at hup
   -- the lower bound
   have hlow : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ prodBernoulli ψ),
       K ≤ liminf (fun n : ℕ ↦ ENNReal.log (minPlugInLikelihoodRatio ψhat lam n ω) / (n : EReal))

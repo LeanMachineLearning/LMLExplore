@@ -175,7 +175,8 @@ map `f` to a finite set of cells. Both sides may be infinite. -/
 theorem cellRate_le_bipolarRate [Finite ι] [IsProbabilityMeasure Q]
     (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hf : Measurable f) :
     cellRate Q S₁ f ≤ bipolarRate Q S₁ := by
-  rw [cellRate_def, ← bipolarRate_eq_klInf_of_finite _ _ (isProbabilityMeasure_of_mem_mapNull hS₁)]
+  rw [cellRate_def, ← bipolarRate_eq_klInf_of_finite _ _ fun _ hP ↦
+    (isProbabilityMeasure_of_mem_mapNull hS₁ _ hP).measure_univ.le]
   exact bipolarRate_map_le Q (fun P hP ↦ have := hS₁ P hP; inferInstance) hf
 
 /-! ### The rate of one partition of blocks -/

@@ -97,7 +97,7 @@ theorem bipolarRate_designLaw_eq_iInf_sum_mul_klDiv_of_finite [Finite 𝓧] (μ 
     rintro _ ⟨ν, hν, rfl⟩
     have := hΛ ν hν
     infer_instance
-  rw [bipolarRate_eq_klInf_of_finite _ _ hS,
+  rw [bipolarRate_eq_klInf_of_finite _ _ (fun P hP ↦ (hS P hP).measure_univ.le),
     klInf_eq_coe_iInf_klDiv fun P hP ↦ by have := hS P hP; simp, iInf_image]
   congr 1
   refine iInf_congr fun ν ↦ iInf_congr fun hν ↦ ?_

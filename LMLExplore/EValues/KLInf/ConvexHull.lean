@@ -49,7 +49,7 @@ signed hull, the probability measures of its linear span.
 * `ProbabilityTheory.maxEPower_eq_klInf_convexHull_of_finite`: for a finite null,
   `maxEPower Q S = klInf Q (convexHull ℝ≥0∞ S)`.
 * `ProbabilityTheory.maxEPower_eq_klInf_convexHull_of_finite_measurableSet`: the same formula for
-  every null of probability measures on a space with finitely many measurable sets.
+  every null of measures of mass at most one on a space with finitely many measurable sets.
 * `ProbabilityTheory.maxEPower_eq_klInf_pointwiseClosure_convexHull`: on a countable space with
   measurable singletons, `maxEPower Q S = klInf Q (pointwiseClosure (convexHull ℝ≥0∞ S))`.
 * `ProbabilityTheory.klInf_signedHull_le_klInf_convexHull`: for a set `T` of probability measures,
@@ -163,15 +163,15 @@ theorem maxEPower_eq_klInf_convexHull_of_finite [IsProbabilityMeasure Q] (hS_fin
     subset_convexHull ℝ≥0∞ S P.property, hRw⟩
 
 /-- **The largest e-power on a finite alphabet.** On a space with finitely many measurable sets, the
-largest e-power of a set `S` of probability measures under a probability measure `Q` is the smallest
-relative entropy from `Q` to the convex hull of `S`. -/
+largest e-power of a set `S` of measures of mass at most one under a probability measure `Q` is the
+smallest relative entropy from `Q` to the convex hull of `S`. -/
 theorem maxEPower_eq_klInf_convexHull_of_finite_measurableSet [IsProbabilityMeasure Q]
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hΩ : {s : Set Ω | MeasurableSet s}.Finite) :
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hΩ : {s : Set Ω | MeasurableSet s}.Finite) :
     maxEPower Q S = klInf Q (convexHull ℝ≥0∞ S) := by
-  have hS' : ∀ P ∈ convexHull ℝ≥0∞ S, IsProbabilityMeasure P :=
-    fun _ ↦ isProbabilityMeasure_of_mem_convexHull hS
-  rw [← bipolarRate_eq_klInf_of_finite_measurableSet Q _ hS' hΩ, bipolarRate_eq_maxEPower_of_convex
-    Q (fun P hP ↦ (hS' P hP).measure_univ.le) (convex_convexHull _ _), maxEPower_convexHull]
+  have hS' : ∀ P ∈ convexHull ℝ≥0∞ S, P univ ≤ 1 := fun _ hP ↦
+    measure_univ_le_one_of_mem_effectiveSet hS (convexHull_subset_effectiveSet hP)
+  rw [← bipolarRate_eq_klInf_of_finite_measurableSet Q _ hS' hΩ,
+    bipolarRate_eq_maxEPower_of_convex Q hS' (convex_convexHull _ _), maxEPower_convexHull]
 
 /-- **The largest e-power on a countable alphabet.** On a countable space with measurable
 singletons, for a null `S` of measures of mass at most one, the largest e-power of `S` under a
