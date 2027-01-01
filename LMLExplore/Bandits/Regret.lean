@@ -72,6 +72,9 @@ for `trajMeasure`, such as lower bounds, apply to every run.
 * `integral_regret_le_two_mul_sqrt_add_of_forall_integral_pullCount_le`: the bound
   `2 √(C k n) + B ∑ a, Δ_a`, for the optimal threshold `δ = √(C k / n)`, from bounds on the
   expected numbers of pulls of the arms with `C k < n Δ_a²` only.
+* `eventually_sum_mul_le_mul_of_forall_eventually_le_mul`: eventual bounds `u_a(n) ≤ c f(n)` for
+  every `c > C_a` give the eventual bound `∑_a Δ_a u_a(n) ≤ c f(n)` for every `c > ∑_a Δ_a C_a`, for
+  nonnegative weights `Δ`, any sequences `u_a` and an eventually nonnegative `f`.
 * `integral_regret_eventually_le_of_forall_integral_pullCount_eventually_le`: eventual bounds
   `E[T_a(n)] ≤ c f(n)` for every `c > C_a` give the eventual bound `E[R_n] ≤ c f(n)` for every
   `c > ∑_{a : Δ_a > 0} Δ_a C_a`.
@@ -334,6 +337,30 @@ variable {α Ω : Type*} [DecidableEq α] [Fintype α] [MeasurableSpace α] [Sta
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
   {ν : Kernel α ℝ} {A : ℕ → Ω → α}
 
+omit [DecidableEq α] [Fintype α] [MeasurableSpace α] [StandardBorelSpace α] in
+/-- **Asymptotic upper bound on a weighted sum.** Let `f` be eventually nonnegative and `Δ`
+nonnegative on `S`. If for every `a ∈ S` and every `c > C a`, eventually `u a n ≤ c f(n)`, then for
+every `c > ∑ a ∈ S, Δ a C a`, eventually `∑ a ∈ S, Δ a u a n ≤ c f(n)`. -/
+theorem eventually_sum_mul_le_mul_of_forall_eventually_le_mul {S : Finset α} {Δ : α → ℝ}
+    (hΔ : ∀ a ∈ S, 0 ≤ Δ a) {f : ℕ → ℝ} (hf : ∀ᶠ n in atTop, 0 ≤ f n) {u : α → ℕ → ℝ} (C : α → ℝ)
+    (h_le : ∀ a ∈ S, ∀ c > C a, ∀ᶠ n in atTop, u a n ≤ c * f n) {c : ℝ}
+    (hc : ∑ a ∈ S, Δ a * C a < c) : ∀ᶠ n in atTop, ∑ a ∈ S, Δ a * u a n ≤ c * f n := by
+  -- every constant gets the slack `δ`, where `(∑ a ∈ S, Δ a) δ ≤ c - ∑ a ∈ S, Δ a C a`
+  have hΔ0 : 0 ≤ ∑ a ∈ S, Δ a := sum_nonneg hΔ
+  set δ := (c - ∑ a ∈ S, Δ a * C a) / (∑ a ∈ S, Δ a + 1)
+  have hδ : 0 < δ := div_pos (sub_pos.2 hc) (by positivity)
+  have hδS : (∑ a ∈ S, Δ a + 1) * δ = c - ∑ a ∈ S, Δ a * C a := mul_div_cancel₀ _ (by positivity)
+  filter_upwards [(eventually_all_finset S).2 fun a ha ↦ h_le a ha _ (lt_add_of_pos_right (C a) hδ),
+    hf] with n hn hfn
+  calc ∑ a ∈ S, Δ a * u a n ≤ ∑ a ∈ S, Δ a * ((C a + δ) * f n) :=
+        sum_le_sum fun a ha ↦ mul_le_mul_of_nonneg_left (hn a ha) (hΔ a ha)
+    _ = (∑ a ∈ S, Δ a * C a + (∑ a ∈ S, Δ a) * δ) * f n := by
+        simp only [sum_mul, ← sum_add_distrib]
+        exact sum_congr rfl fun a _ ↦ by ring
+    _ ≤ c * f n := by
+        gcongr
+        linarith
+
 /-- **Asymptotic regret from asymptotic numbers of pulls.** Let `f` be eventually nonnegative. If
 for every arm `a` with positive gap and every `c > C_a`, eventually `E[T_a(n)] ≤ c f(n)`, then for
 every `c > ∑_{a : Δ_a > 0} Δ_a C_a`, eventually `E[R_n] ≤ c f(n)`: in `limsup` form,
@@ -345,27 +372,10 @@ theorem integral_regret_eventually_le_of_forall_integral_pullCount_eventually_le
       ∀ᶠ n in atTop, P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ c * f n)
     {c : ℝ} (hc : ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a), gap ν a * C a < c) :
     ∀ᶠ n in atTop, P[regret ν A n] ≤ c * f n := by
-  set S := univ.filter (fun a ↦ 0 < gap ν a)
-  -- Each arm of `S` gets the slack `δ / Δ_a` on its constant, where `#S δ ≤ c - ∑ a ∈ S, Δ_a C_a`.
-  set δ := (c - ∑ a ∈ S, gap ν a * C a) / (#S + 1) with hδ_def
-  have hδ : 0 < δ := div_pos (sub_pos.mpr hc) (by positivity)
-  have hδS : #S * δ ≤ c - ∑ a ∈ S, gap ν a * C a := by
-    rw [hδ_def, mul_div_assoc']
-    exact div_le_of_le_mul₀ (by positivity) (sub_pos.mpr hc).le (by nlinarith)
-  have h_arms : ∀ᶠ n in atTop, ∀ a ∈ S,
-      P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ (C a + δ / gap ν a) * f n :=
-    (eventually_all_finset S).mpr fun a ha ↦ h_le a (mem_filter.mp ha).2 _
-      (lt_add_of_pos_right _ (div_pos hδ (mem_filter.mp ha).2))
-  filter_upwards [h_arms, hf] with n h_arms hfn
-  rw [integral_regret_eq_sum_gap_mul_integral_pullCount hA,
+  filter_upwards [eventually_sum_mul_le_mul_of_forall_eventually_le_mul
+    (fun a _ ↦ gap_nonneg (ν := ν)) hf C (fun a ha ↦ h_le a (mem_filter.1 ha).2) hc] with n hn
+  rwa [integral_regret_eq_sum_gap_mul_integral_pullCount hA,
     ← sum_filter_of_ne fun a _ ha ↦ gap_nonneg.lt_of_ne' (left_ne_zero_of_mul ha)]
-  calc ∑ a ∈ S, gap ν a * P[fun ω ↦ (pullCount A a n ω : ℝ)]
-  _ ≤ ∑ a ∈ S, gap ν a * ((C a + δ / gap ν a) * f n) :=
-    sum_le_sum fun a ha ↦ mul_le_mul_of_nonneg_left (h_arms a ha) gap_nonneg
-  _ = ∑ a ∈ S, (gap ν a * C a + δ) * f n :=
-    sum_congr rfl fun a ha ↦ by field_simp [(mem_filter.mp ha).2.ne']
-  _ = (∑ a ∈ S, gap ν a * C a + #S * δ) * f n := by simp [← sum_mul, sum_add_distrib]
-  _ ≤ c * f n := mul_le_mul_of_nonneg_right (by linarith) hfn
 
 omit [DecidableEq α] [Fintype α] [MeasurableSpace α] [StandardBorelSpace α] in
 /-- **Asymptotic lower bound on a weighted sum.** Let `f` be eventually nonnegative, `Δ` and `u` be

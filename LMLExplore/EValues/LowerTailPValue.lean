@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Measure.Regular
 public import Mathlib.MeasureTheory.Measure.Tilted
 public import Mathlib.Probability.Distributions.Gamma
 public import Mathlib.Probability.Moments.Basic
+import LMLExplore.Analysis.Asymptotics.Lemmas
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
 import LMLExplore.Probability.Distributions.Gamma
 import TauCeti.Probability.Distributions.Gamma.Basic
@@ -34,7 +35,8 @@ observations less likely, by the factor `exp (t x₀ - Λ(t))` at least below a 
 cumulant generating function `Λ` of `Q`; above `x₀` the odds are at most
 `Q (Ioi x₀) / Q (Iic x₀)`. For the gamma law `Q` of shape `k` and rate `l`, whose tilts are the
 gamma laws of shape `k` and smaller rates, this factor and this bound on the odds both decay
-exponentially in `k` for a suitable level `x₀`.
+exponentially in `k` for a suitable level `x₀`. Letting `x₀` tend to `0` instead gives the exact
+constant of the logarithmic growth of the expectation of the truncated odds.
 
 ## Main statements
 
@@ -63,12 +65,15 @@ exponentially in `k` for a suitable level `x₀`.
 * `ProbabilityTheory.ofReal_mul_neg_log_le_lintegral_indicator_inv_gammaMeasure_Iic`: for rates
   `0 < l' ≤ l` and `Q = gammaMeasure k l`, the expectation of `Q (Iic x)⁻¹` under
   `gammaMeasure k l'`, on the event `Q (Iic x) ≥ δ`, is at least `(l' / l) ^ k log (1 / δ)`.
+* `ProbabilityTheory.tendsto_lintegral_min_inv_gammaMeasure_Iic_sub_one_div_log`: for a shape
+  `k > 0` and rates `0 < l' ≤ l`, the expectation of `min (gammaMeasure k l (Iic x)⁻¹ - 1) n` under
+  `gammaMeasure k l'`, divided by `log n`, tends to `(l' / l) ^ k`.
 -/
 
 public section
 
-open MeasureTheory Set Real
-open scoped ENNReal
+open Asymptotics Filter MeasureTheory Set Real
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -171,6 +176,12 @@ theorem lintegral_tilted_comp_inv_measure_Iic_sub_one_le (Q : Measure ℝ) [IsPr
     rw [setLIntegral_const]
     exact mul_le_of_le_one_right' prob_le_one
 
+/-- The inverse of the lower tail of a probability measure `Q` on `ℝ`, truncated at `n ≥ 1`, has
+expectation at most `1 + log n` under `Q`. -/
+private lemma lintegral_min_inv_measure_Iic_le (Q : Measure ℝ) [IsProbabilityMeasure Q] {n : ℕ}
+    (hn : 1 ≤ n) : ∫⁻ x, min (Q (Iic x))⁻¹ n ∂Q ≤ ENNReal.ofReal (1 + log n) := by
+  simpa using (isPVar_measure_Iic Q).lintegral_min_inv_le rfl measure_univ.le (Nat.one_le_cast.2 hn)
+
 /-- **The odds of the lower tail of a gamma law under a gamma law of smaller rate.** For rates
 `0 < l' < l` and a lower bound `κ > 0` on the shapes, there are constants `δ > 0` and `C ≥ 0` such
 that for every shape `k ≥ κ` and every monotone `φ`, with `Q = gammaMeasure k l`, the expectation of
@@ -256,15 +267,12 @@ theorem exists_lintegral_min_inv_gammaMeasure_Iic_sub_one_le {κ l l' : ℝ} (h�
   · simp
   have hL : 0 ≤ log n := log_natCast_nonneg n
   have := isProbabilityMeasure_gammaMeasure (hκ.trans_le hk) (hl'.trans hll')
-  have hQ : ∫⁻ x, min (gammaMeasure k l (Iic x))⁻¹ n ∂(gammaMeasure k l) ≤
-      ENNReal.ofReal (1 + log n) := by
-    simpa using (isPVar_measure_Iic (gammaMeasure k l)).lintegral_min_inv_le rfl measure_univ.le
-      (Nat.one_le_cast.2 hn)
   calc _ ≤ ENNReal.ofReal (exp (-(δ * k))) * ENNReal.ofReal (1 + log n) +
           ENNReal.ofReal (C * exp (-(δ * k))) := by
         refine (h k hk (fun y ↦ min y n) fun _ _ hy ↦ min_le_min_right _ hy).trans ?_
         gcongr
-        exact min_le_left _ _
+        · exact lintegral_min_inv_measure_Iic_le _ hn
+        · exact min_le_left _ _
     _ ≤ _ := by
         rw [← ENNReal.ofReal_mul (exp_pos _).le, ← ENNReal.ofReal_add (by positivity)
           (by positivity)]
@@ -321,5 +329,108 @@ theorem ofReal_mul_neg_log_le_lintegral_indicator_inv_gammaMeasure_Iic {k l l' �
   rw [ENNReal.ofReal_mul (by positivity)]
   calc _ ≤ ENNReal.ofReal ((l' / l) ^ k) * (ENNReal.ofReal ((l / l') ^ k) * _) := by gcongr
     _ = _ := by simp [← mul_assoc, ← ENNReal.ofReal_mul (show 0 ≤ (l' / l) ^ k by positivity), hone]
+
+/-- The truncated odds of the lower tail of a gamma law under a gamma law of smaller rate, from
+below: for a shape `k > 0`, rates `0 < l' ≤ l` and `n ≥ 1`, the expectation of
+`min (gammaMeasure k l (Iic x)⁻¹ - 1) n` under `gammaMeasure k l'` is at least
+`(l' / l) ^ k log n - 1`. -/
+private lemma ofReal_mul_log_le_lintegral_min_inv_gammaMeasure_Iic_sub_one_add_one {k l l' : ℝ}
+    (hk : 0 < k) (hl' : 0 < l') (hll' : l' ≤ l) {n : ℕ} (hn : 1 ≤ n) :
+    ENNReal.ofReal ((l' / l) ^ k * log n) ≤
+      ∫⁻ x, min ((gammaMeasure k l (Iic x))⁻¹ - 1) n ∂(gammaMeasure k l') + 1 := by
+  have hn0 : (0 : ℝ) < n := Nat.cast_pos.2 hn
+  have := isProbabilityMeasure_gammaMeasure hk hl'
+  have h := ofReal_mul_neg_log_le_lintegral_indicator_inv_gammaMeasure_Iic hk hl' hll'
+    (inv_pos.2 hn0) (inv_le_one_of_one_le₀ (Nat.one_le_cast.2 hn))
+  rw [log_inv, neg_neg] at h
+  refine h.trans ?_
+  calc _ ≤ ∫⁻ x, (min ((gammaMeasure k l (Iic x))⁻¹ - 1) n + 1) ∂(gammaMeasure k l') := by
+        refine lintegral_mono fun x ↦ ?_
+        -- the odds are at most `n` where `Q (Iic x) ≥ 1 / n`
+        by_cases hx : gammaMeasure k l (Iic x) ∈ Ici (ENNReal.ofReal (n : ℝ)⁻¹)
+        · have hxn : (gammaMeasure k l (Iic x))⁻¹ ≤ n := by
+            simpa [ENNReal.ofReal_inv_of_pos hn0] using ENNReal.inv_le_inv.2 (mem_Ici.1 hx)
+          rw [indicator_of_mem hx, min_eq_left (tsub_le_self.trans hxn)]
+          exact le_tsub_add
+        · simp [indicator_of_notMem hx]
+    _ = _ := by
+        rw [lintegral_add_right _ measurable_const]
+        simp
+
+/-- The truncated odds of the lower tail of a gamma law under a gamma law of smaller rate, at a
+level `x₀ > 0`: for a shape `k > 0` and rates `0 < l' ≤ l`, there is a constant `B ≥ 0` such that
+for every `n ≥ 1`, the expectation of `min (gammaMeasure k l (Iic x)⁻¹ - 1) n` under
+`gammaMeasure k l'` is at most `exp ((l - l') x₀) (l' / l) ^ k (1 + log n) + B`. -/
+private lemma exists_lintegral_min_inv_gammaMeasure_Iic_sub_one_le_add {k l l' x₀ : ℝ} (hk : 0 < k)
+    (hl' : 0 < l') (hll' : l' ≤ l) (hx₀ : 0 < x₀) :
+    ∃ B ≥ 0, ∀ n : ℕ, 1 ≤ n →
+      ∫⁻ x, min ((gammaMeasure k l (Iic x))⁻¹ - 1) n ∂(gammaMeasure k l') ≤
+        ENNReal.ofReal (exp ((l - l') * x₀) * (l' / l) ^ k * (1 + log n) + B) := by
+  have hl : 0 < l := hl'.trans_le hll'
+  have := isProbabilityMeasure_gammaMeasure hk hl
+  have hQ0 : gammaMeasure k l (Iic x₀) ≠ 0 := by
+    have hpos : 0 < (gammaMeasure k l).real (Ioc 0 x₀) := by
+      refine lt_of_lt_of_le ?_
+        (rpow_mul_exp_neg_div_Gamma_le_measureReal_Ioc_gammaMeasure hk hl hx₀.le)
+      have := Gamma_pos_of_pos (add_pos hk one_pos)
+      positivity
+    refine fun h0 ↦ hpos.ne' ?_
+    rw [measureReal_def, measure_mono_null Ioc_subset_Iic_self h0, ENNReal.toReal_zero]
+  have hB : gammaMeasure k l (Ioi x₀) / gammaMeasure k l (Iic x₀) ≠ ∞ :=
+    ENNReal.div_ne_top (measure_ne_top _ _) hQ0
+  refine ⟨(gammaMeasure k l (Ioi x₀) / gammaMeasure k l (Iic x₀)).toReal, ENNReal.toReal_nonneg,
+    fun n hn ↦ ?_⟩
+  have hL : 0 ≤ log n := log_natCast_nonneg n
+  have h := lintegral_tilted_comp_inv_measure_Iic_sub_one_le (gammaMeasure k l)
+    (φ := fun y ↦ min y n) (fun _ _ hy ↦ min_le_min_right _ hy) (sub_nonneg.2 hll') x₀
+  have hexp : exp ((l - l') * x₀ - cgf id (gammaMeasure k l) (l - l')) =
+      exp ((l - l') * x₀) * (l' / l) ^ k := by
+    rw [TauCeti.Probability.cgf_id_gammaMeasure hk hl (sub_lt_self l hl'),
+      show 1 - (l - l') / l = l' / l by field_simp; ring, neg_mul, sub_neg_eq_add, exp_add,
+      mul_comm k, ← rpow_def_of_pos (by positivity)]
+  rw [TauCeti.Probability.gammaMeasure_tilted_mul hk hl (sub_lt_self l hl'), sub_sub_cancel,
+    hexp] at h
+  refine h.trans ?_
+  have ha : 0 ≤ exp ((l - l') * x₀) * (l' / l) ^ k := by positivity
+  rw [ENNReal.ofReal_add (by positivity) ENNReal.toReal_nonneg, ENNReal.ofReal_toReal hB,
+    ENNReal.ofReal_mul ha]
+  gcongr
+  · exact lintegral_min_inv_measure_Iic_le _ hn
+  · exact min_le_left _ _
+
+/-- **The logarithmic rate of the truncated odds of the lower tail of a gamma law under a gamma law
+of smaller rate.** For a shape `k > 0` and rates `0 < l' ≤ l`, the expectation of
+`min (gammaMeasure k l (Iic x)⁻¹ - 1) n` under `gammaMeasure k l'`, divided by `log n`, tends to
+`(l' / l) ^ k`. -/
+theorem tendsto_lintegral_min_inv_gammaMeasure_Iic_sub_one_div_log {k l l' : ℝ} (hk : 0 < k)
+    (hl' : 0 < l') (hll' : l' ≤ l) :
+    Tendsto (fun n : ℕ ↦ (∫⁻ x, min ((gammaMeasure k l (Iic x))⁻¹ - 1) n
+      ∂(gammaMeasure k l')).toReal / log n) atTop (𝓝 ((l' / l) ^ k)) := by
+  have := isProbabilityMeasure_gammaMeasure hk hl'
+  have hlog : Tendsto (fun n : ℕ ↦ log n) atTop atTop :=
+    tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
+  refine tendsto_div_of_eventually_mul_le (hlog.eventually_gt_atTop 0) (fun c hc ↦ ?_)
+    fun c hc ↦ ?_
+  · filter_upwards [(hlog.const_mul_atTop (sub_pos.2 hc)).eventually_ge_atTop 1,
+      eventually_ge_atTop 1] with n hn hn1
+    have hE : ∫⁻ x, min ((gammaMeasure k l (Iic x))⁻¹ - 1) n ∂(gammaMeasure k l') ≠ ∞ :=
+      ((lintegral_mono fun x ↦ min_le_right _ _).trans_lt (by simp)).ne
+    have h := (ENNReal.ofReal_le_iff_le_toReal (ENNReal.add_ne_top.2 ⟨hE, ENNReal.one_ne_top⟩)).1
+      (ofReal_mul_log_le_lintegral_min_inv_gammaMeasure_Iic_sub_one_add_one hk hl' hll' hn1)
+    rw [ENNReal.toReal_add hE ENNReal.one_ne_top, ENNReal.toReal_one] at h
+    linarith
+  · -- a level `x₀ > 0` at which the constant of the upper bound is still less than `c`
+    obtain ⟨x₀, hx₀c, hx₀⟩ : ∃ x₀, exp ((l - l') * x₀) * (l' / l) ^ k < c ∧ 0 < x₀ := by
+      have h : ContinuousAt (fun x ↦ exp ((l - l') * x) * (l' / l) ^ k) 0 := by fun_prop
+      exact (((h.eventually_lt_const (by simpa using hc)).filter_mono nhdsWithin_le_nhds).and
+        (self_mem_nhdsWithin (s := Ioi 0))).exists
+    obtain ⟨B, hB, hle⟩ :=
+      exists_lintegral_min_inv_gammaMeasure_Iic_sub_one_le_add hk hl' hll' hx₀
+    filter_upwards [(hlog.const_mul_atTop (sub_pos.2 hx₀c)).eventually_ge_atTop
+      (exp ((l - l') * x₀) * (l' / l) ^ k + B), eventually_ge_atTop 1] with n hn hn1
+    have hL : 0 ≤ log n := log_natCast_nonneg n
+    have hl : 0 < l := hl'.trans_le hll'
+    have h := ENNReal.toReal_le_of_le_ofReal (by positivity) (hle n hn1)
+    linarith
 
 end ProbabilityTheory

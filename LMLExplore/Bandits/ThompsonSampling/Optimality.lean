@@ -64,7 +64,8 @@ the explicit Gaussian posteriors.
 
 For gamma arms of known shapes, the regret is nevertheless at most a multiple of `1 + log n`: see
 `Bandits/ThompsonSampling/Gamma/LogarithmicRegret.lean`, which truncates the odds `1 / G_{j s} - 1`
-at the horizon `n`.
+at the horizon `n`. With a unique best arm, its exact rate is in
+`Bandits/ThompsonSampling/Gamma/UniqueBestArm.lean`.
 
 ## Main statements
 
@@ -87,9 +88,11 @@ at the horizon `n`.
 * `LMLExplore.Bandits.ExpFamilyTS.exists_lintegral_pullCount_le_log_div_add`: for Thompson
   sampling with the Jeffreys priors, if `j` is rarely underestimated at the level `c`, then
   `E[T_i(n)] ≤ log n / β + C` for every `β < d_i(μ_i, c)`.
-* `LMLExplore.Bandits.integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv`: bounds
-  `E[T_a(n)] ≤ log n / β + C` for every `β < d(μ, m)` and every level `m < μ'` close to `μ'` imply
-  `E[T_a(n)] ≤ c log n` eventually, for every `c > 1 / d(μ, μ')`.
+* `LMLExplore.Bandits.eventually_le_mul_log_of_forall_lt_expFamilyDiv`: for means `μ < μ'`, bounds
+  `f n ≤ log n / β + C` for every `0 < β < d(μ, m)` and every level `m < μ'` close to `μ'` imply
+  `f n ≤ c log n` eventually, for every `c > 1 / d(μ, μ')`, and
+  `LMLExplore.Bandits.integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv`: its case
+  `f n = E[T_a(n)]`.
 * `LMLExplore.Bandits.ExpFamilyTS.integral_pullCount_eventually_le`: if `b` is rarely
   underestimated at every level close enough to `μ_b`, then for every `c > 1 / d_a(μ_a, μ_b)`,
   eventually `E[T_a(n)] ≤ c log n`.
@@ -629,20 +632,16 @@ theorem isRarelyUnderestimated_of_lintegral_exp_neg_expFamilyDiv_le
 
 end IsRarelyUnderestimated
 
-/-- **From bounds at levels below `μ'` to the asymptotic number of pulls.** Let `μ < μ'` be means of
-the exponential family of `ρ`, with divergence `d`. Suppose that for every level `m < μ'` close
-enough to `μ'` and every `0 < β < d(μ, m)`, the expected number of pulls of `a` before round `n` is
-at most `log n / β + C`, for some `C` and every `n`. Then for every `c > 1 / d(μ, μ')`, it is
-eventually at most `c log n`; that is, `limsup_n E[T_a(n)] / log n ≤ 1 / d(μ, μ')`. -/
-theorem integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv {ρ : Measure ℝ} {α : Type*}
-    [DecidableEq α] [MeasurableSpace α] [MeasurableSingletonClass α] {Ω : Type*}
-    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {A : ℕ → Ω → α}
-    (hA : ∀ t, Measurable (A t)) {a : α} {μ μ' : ℝ} (hμ : μ ∈ ρ.expFamilyMeans id)
-    (hμ' : μ' ∈ ρ.expFamilyMeans id) (hμμ' : μ < μ')
+/-- **From bounds at levels below `μ'` to an asymptotic bound.** Let `μ < μ'` be means of the
+exponential family of `ρ`, with divergence `d`, and let `f : ℕ → ℝ≥0∞`. Suppose that for every
+level `m < μ'` close enough to `μ'` and every `0 < β < d(μ, m)`, `f n` is at most `log n / β + C`,
+for some `C` and every `n`. Then for every `c > 1 / d(μ, μ')`, `f n` is eventually at most
+`c log n`; that is, `limsup_n f n / log n ≤ 1 / d(μ, μ')`. -/
+theorem eventually_le_mul_log_of_forall_lt_expFamilyDiv {ρ : Measure ℝ} {f : ℕ → ℝ≥0∞} {μ μ' : ℝ}
+    (hμ : μ ∈ ρ.expFamilyMeans id) (hμ' : μ' ∈ ρ.expFamilyMeans id) (hμμ' : μ < μ')
     (h : ∀ᶠ m in 𝓝[<] μ', ∀ β, 0 < β → β < ρ.expFamilyDiv id μ m → ∃ C : ℝ, ∀ n : ℕ,
-      ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P ≤ ENNReal.ofReal (log n / β + C))
-    {c : ℝ} (hc : (ρ.expFamilyDiv id μ μ')⁻¹ < c) :
-    ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ c * log n := by
+      f n ≤ ENNReal.ofReal (log n / β + C)) {c : ℝ} (hc : (ρ.expFamilyDiv id μ μ')⁻¹ < c) :
+    ∀ᶠ n : ℕ in atTop, f n ≤ ENNReal.ofReal (c * log n) := by
   have hρ := Measure.not_ae_eq_const_of_mem_expFamilyMeans hμ hμ' hμμ'.ne
   have hd0 : 0 < ρ.expFamilyDiv id μ μ' := Measure.expFamilyDiv_pos hμ hμ' hμμ'.ne
   have hc0 : 0 < c := (inv_pos.2 hd0).trans hc
@@ -671,11 +670,26 @@ theorem integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv {ρ : Measure
     exact (div_self (log_pos (by exact_mod_cast hn)).ne').symm
   filter_upwards [eventually_lt_mul_log_of_tendsto_div_log (tendsto_div_add_div_log hL β C) hβc]
     with n hn
-  have h_le := hC n
-  rw [lintegral_pullCount_eq_ofReal_integral hA] at h_le
-  rcases (ENNReal.ofReal_le_ofReal_iff'.1 h_le) with h_le | h_le
-  · exact h_le.trans hn.le
-  · exact h_le.trans (mul_nonneg hc0.le (log_natCast_nonneg n))
+  exact (hC n).trans (ENNReal.ofReal_le_ofReal hn.le)
+
+/-- **From bounds at levels below `μ'` to the asymptotic number of pulls.** Let `μ < μ'` be means of
+the exponential family of `ρ`, with divergence `d`. Suppose that for every level `m < μ'` close
+enough to `μ'` and every `0 < β < d(μ, m)`, the expected number of pulls of `a` before round `n` is
+at most `log n / β + C`, for some `C` and every `n`. Then for every `c > 1 / d(μ, μ')`, it is
+eventually at most `c log n`; that is, `limsup_n E[T_a(n)] / log n ≤ 1 / d(μ, μ')`. -/
+theorem integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv {ρ : Measure ℝ} {α : Type*}
+    [DecidableEq α] [MeasurableSpace α] [MeasurableSingletonClass α] {Ω : Type*}
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {A : ℕ → Ω → α}
+    (hA : ∀ t, Measurable (A t)) {a : α} {μ μ' : ℝ} (hμ : μ ∈ ρ.expFamilyMeans id)
+    (hμ' : μ' ∈ ρ.expFamilyMeans id) (hμμ' : μ < μ')
+    (h : ∀ᶠ m in 𝓝[<] μ', ∀ β, 0 < β → β < ρ.expFamilyDiv id μ m → ∃ C : ℝ, ∀ n : ℕ,
+      ∫⁻ ω, (pullCount A a n ω : ℝ≥0∞) ∂P ≤ ENNReal.ofReal (log n / β + C))
+    {c : ℝ} (hc : (ρ.expFamilyDiv id μ μ')⁻¹ < c) :
+    ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ c * log n := by
+  have hc0 : 0 < c := (inv_pos.2 (Measure.expFamilyDiv_pos hμ hμ' hμμ'.ne)).trans hc
+  filter_upwards [eventually_le_mul_log_of_forall_lt_expFamilyDiv hμ hμ' hμμ' h hc] with n hn
+  rwa [lintegral_pullCount_eq_ofReal_integral hA,
+    ENNReal.ofReal_le_ofReal_iff (mul_nonneg hc0.le (log_natCast_nonneg n))] at hn
 
 namespace ExpFamilyTS
 

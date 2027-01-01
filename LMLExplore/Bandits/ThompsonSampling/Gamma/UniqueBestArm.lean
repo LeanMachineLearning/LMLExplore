@@ -8,11 +8,14 @@ module
 public import LMLExplore.Bandits.LaiRobbins
 public import LMLExplore.Bandits.ThompsonSampling.Basic
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Gamma
+import LMLExplore.Analysis.Asymptotics.Lemmas
 import LMLExplore.Bandits.Starvation
 import LMLExplore.Bandits.ThompsonSampling.Gamma.Basic
 import LMLExplore.Bandits.ThompsonSampling.Gamma.LogarithmicRegret
+import LMLExplore.Bandits.ThompsonSampling.Gamma.PullCount
 import LMLExplore.EValues.LowerTailPValue
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.Probability.Distributions.Gamma
 
 /-!
@@ -21,9 +24,9 @@ import LMLExplore.Probability.Distributions.Gamma
 [KKM13, Theorem 1] states that Thompson sampling with the Jeffreys prior satisfies
 `E[R_n] / log n → L`, for the Lai–Robbins constant `L = ∑_{i : Δ_i > 0} Δ_i / d_i(μ_i, μ*)`, on the
 bandits whose arms belong to a one-dimensional canonical exponential family. For gamma arms of known
-shapes `κ_i` with a unique best arm `b`, this file proves the lower bound
-`liminf_n E[R_n] / log n ≥ L + Δ_a q / (1 - q)`, with `q = (μ_a / μ_b) ^ κ_b`, for a second best arm
-`a`. The added term is positive, so that the statement of [KKM13] does not hold for these bandits.
+shapes `κ_i` with a unique best arm `b`, this file proves that the limit is instead
+`L + Δ_a q / (1 - q)`, with `q = (μ_a / μ_b) ^ κ_b`, for a second best arm `a`. The added term is
+positive, so that the statement of [KKM13] does not hold for these bandits.
 
 The added term is the cost of the starvation of `b`. After `k` rewards of `b` of sum `S`, let `G` be
 the probability that the mean sampled for `b` exceeds a level `c < μ_a`. Since the sampled means of
@@ -33,6 +36,12 @@ round, and waits about `1 / G` rounds for its next pull. The law of `G` has a de
 `k` pulls is of order `(c / μ_b) ^ (κ_b k) log n`. Letting `c` tend to `μ_a` and summing over
 `k ≥ 1` gives the geometric series `∑_k q ^ k = q / (1 - q)`, and each of these rounds, up to `k` of
 them, costs at least the gap `Δ_a`.
+
+Conversely, for a level `z` slightly above `μ_a`, the rounds at which every sampled mean is at most
+`z` number at most about `log n` times the same series at `z`. The arms worse than `a` are played a
+bounded number of times only with a sampled mean below a level smaller than `μ_a`, so that these
+rounds cost `Δ_a` each, up to a bounded number of them. The other rounds cost at most `L log n`, up
+to lower order terms (`Bandits/ThompsonSampling/Gamma/PullCount.lean`).
 
 ## Main statements
 
@@ -46,6 +55,10 @@ them, costs at least the gap `Δ_a`.
   is at least `y log n` for every large `n`.
 * `eventually_mul_log_le_expFamilyTS_jeffreysPrior_regret_gammaMeasure`: the lower bound
   `liminf_n E[R_n] / log n ≥ L + Δ_a q / (1 - q)`.
+* `eventually_expFamilyTS_jeffreysPrior_regret_le_mul_log_gammaMeasure`: the upper bound
+  `limsup_n E[R_n] / log n ≤ L + Δ_a q / (1 - q)`.
+* `tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure_of_forall_le`: the limit
+  `E[R_n] / log n → L + Δ_a q / (1 - q)`.
 
 ## Implementation notes
 
@@ -63,7 +76,7 @@ their best arm (`Bandits/Starvation.lean`).
 
 public section
 
-open MeasureTheory ProbabilityTheory Filter Finset Learning Bandits
+open MeasureTheory ProbabilityTheory Filter Finset Learning Bandits Asymptotics
 open scoped ENNReal Topology
 
 namespace LMLExplore.Bandits
@@ -89,18 +102,11 @@ theorem lintegral_streamMeasure_expFamilyTSStackLaw_gammaMeasure_Iic_le {a : α}
   have hκz : 0 < κ / z := div_pos hκ hz
   have hlz : l ≤ κ / z := (le_div_comm₀ hz hl).1 hzl
   have := isProbabilityMeasure_gammaMeasure hκs hκz
-  have hanti : Antitone fun y ↦ gammaMeasure (κ * s) (κ / z) (Set.Ioi y) :=
-    fun _ _ h ↦ measure_mono (Set.Ioi_subset_Ioi h)
-  calc _ = ∫⁻ x, gammaMeasure (κ * s) (κ / z) (Set.Ioi (∑ i ∈ range s, x i a))
-        ∂(streamMeasure ν) := by
-        refine lintegral_congr_ae ?_
-        filter_upwards [ae_pos_sum_streamMeasure_gammaMeasure hκ hl hν hs] with x hx
-        rw [← Set.compl_Ioi, prob_compl_eq_one_sub measurableSet_Ioi,
-          expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi hκ hr hs hx hz,
-          ← prob_compl_eq_one_sub measurableSet_Iic, Set.compl_Iic]
-    _ = ∫⁻ y, gammaMeasure (κ * s) (κ / z) (Set.Ioi y) ∂gammaMeasure (κ * s) l :=
-        (hasLaw_sum_streamMeasure_gammaMeasure hκ hl hν hs).lintegral_comp
-          hanti.measurable.aemeasurable
+  calc _ = ∫⁻ y, gammaMeasure (κ * s) (κ / z) (Set.Ioi y) ∂gammaMeasure (κ * s) l := by
+        simp_rw [← Set.compl_Ioi, ← Set.compl_Iic (α := ℝ), prob_compl_eq_one_sub measurableSet_Ioi,
+          prob_compl_eq_one_sub measurableSet_Iic]
+        exact lintegral_streamMeasure_comp_expFamilyTSStackLaw_gammaMeasure_Ioi hκ hr hl hν hz hs
+          (φ := fun y ↦ 1 - y) (by fun_prop)
     _ ≤ ENNReal.ofReal ((4 * (κ / z) * l / (κ / z + l) ^ 2) ^ (κ * s)) :=
         lintegral_gammaMeasure_Ioi_gammaMeasure_le hκs hl hlz
     _ ≤ _ := by
@@ -455,9 +461,158 @@ theorem eventually_mul_log_le_expFamilyTS_jeffreysPrior_regret_gammaMeasure
   -- Step 3: the regret of a consistent algorithm that starves its best arm
   filter_upwards [eventually_mul_log_le_integral_regret_expFamily_of_mul_log_le_sum_measureReal
     (isConsistent_expFamilyTS_jeffreysPrior_gammaMeasure hκ hr) hmem (fun i _ ↦ by
-      rw [expFamilyMeans_gammaMeasure (hκ i) (hr i)]
-      exact hμ _) hΔ0 hΔ hstarve (c := c) (by linarith)] with n hn
+      rw [hν]
+      exact integral_id_gammaMeasure_mem_expFamilyMeans (hκ i) (hr i) (hκ _) (hl _))
+    hΔ0 hΔ hstarve (c := c) (by linarith)] with n hn
   rwa [h.integral_regret_eq_integral_trajMeasure]
+
+/-- For `κ > 0` and `0 < m < M`, if the value at `z = m` of the sum `q / (1 - q)` of the geometric
+series of ratio `q = (z / M) ^ κ` is less than `x`, then its value at some `z` between `m` and `M`
+is nonnegative and less than `x`. -/
+private lemma exists_mem_Ioo_rpow_div_one_sub_rpow_lt {κ m M x : ℝ} (hκ : 0 < κ) (hm : 0 < m)
+    (hmM : m < M) (hx : (m / M) ^ κ / (1 - (m / M) ^ κ) < x) :
+    ∃ z ∈ Set.Ioo m M, 0 ≤ (z / M) ^ κ / (1 - (z / M) ^ κ) ∧
+      (z / M) ^ κ / (1 - (z / M) ^ κ) < x := by
+  have hM : 0 < M := hm.trans hmM
+  have hq1 {z : ℝ} (hz : 0 < z) (hzM : z < M) : (z / M) ^ κ < 1 :=
+    Real.rpow_lt_one (div_pos hz hM).le ((div_lt_one hM).2 hzM) hκ
+  have hq : ContinuousAt (fun z ↦ (z / M) ^ κ) m :=
+    (continuousAt_id.div_const _).rpow_const (Or.inr hκ.le)
+  have hQ := hq.div (continuousAt_const.sub hq) (sub_pos.2 (hq1 hm hmM)).ne'
+  obtain ⟨z, hzx, hz⟩ := ((hQ.eventually_lt_const hx).filter_mono nhdsWithin_le_nhds |>.and
+    (Ioo_mem_nhdsGT hmM)).exists
+  have hz0 : 0 < z := hm.trans hz.1
+  exact ⟨z, hz, div_nonneg (by positivity) (sub_pos.2 (hq1 hz0 hz.2)).le, hzx⟩
+
+/-- **Upper bound on the regret of Thompson sampling with the Jeffreys prior for gamma arms with a
+unique best arm.** In the setting of
+`eventually_mul_log_le_expFamilyTS_jeffreysPrior_regret_gammaMeasure`, with a unique best arm `b`
+and a second best arm `a`, `limsup_n E[R_n] / log n ≤ ∑_{i : Δ_i > 0} Δ_i / d_i(μ_i, μ*) +
+Δ_a q / (1 - q)`, where `q = (μ_a / μ_b) ^ κ_b`: for every `c` above that constant, eventually
+`E[R_n] ≤ c log n`. -/
+theorem eventually_expFamilyTS_jeffreysPrior_regret_le_mul_log_gammaMeasure
+    (hκ : ∀ i, 0 < κ i) (hr : ∀ i, 0 < r i) (hl : ∀ i, 0 < l i)
+    (hν : ∀ i, ν i = gammaMeasure (κ i) (l i)) {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {R : ℕ → Ω → ℝ}
+    (h : IsAlgEnvSeq O A R (expFamilyTS (fun i ↦ gammaMeasure (κ i) (r i))
+      fun i ↦ (gammaMeasure (κ i) (r i)).jeffreysPrior id) (Environment.bandit ν) P)
+    {a b : α} (hab : (ν a)[id] < (ν b)[id]) (ha : ∀ i ≠ b, (ν i)[id] ≤ (ν a)[id]) {c : ℝ}
+    (hc : ∑ i ∈ univ.filter (fun i ↦ 0 < gap ν i),
+        gap ν i / (gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] (ν (bestArm ν))[id] +
+      gap ν a * (((ν a)[id] / (ν b)[id]) ^ κ b / (1 - ((ν a)[id] / (ν b)[id]) ^ κ b)) < c) :
+    ∀ᶠ n : ℕ in atTop, P[regret ν A n] ≤ c * Real.log n := by
+  have hb (i : α) (hi : i ≠ b) : (ν i)[id] < (ν b)[id] := (ha i hi).trans_lt hab
+  have hgap (i : α) : gap ν i = (ν b)[id] - (ν i)[id] := gap_eq_sub_of_forall_lt hb i
+  have hΔ0 : 0 < gap ν a := by
+    rw [hgap]
+    exact sub_pos.2 hab
+  have hmean (i : α) : (ν i)[id] = κ i / l i := by
+    simp only [hν i, id_eq, TauCeti.Probability.integral_id_gammaMeasure (hκ i) (hl i)]
+  have hμ (i : α) : 0 < (ν i)[id] := by
+    rw [hmean]
+    exact div_pos (hκ i) (hl i)
+  rw [bestArm_eq_of_forall_lt hb] at hc
+  simp only [div_eq_mul_inv (gap ν _)] at hc
+  set S := univ.filter fun i ↦ 0 < gap ν i
+  set L := ∑ i ∈ S, gap ν i *
+    ((gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] (ν b)[id])⁻¹
+  -- Step 1: a level `z` above `μ_a`, and a constant `y` above the geometric series at `z`
+  obtain ⟨z, ⟨haz, hzb⟩, hz0, hzc⟩ := exists_mem_Ioo_rpow_div_one_sub_rpow_lt (hκ b) (hμ a) hab
+    (x := (c - L) / gap ν a) (by rw [lt_div_iff₀' hΔ0]; linarith)
+  obtain ⟨y, hzy, hyc⟩ := exists_between hzc
+  rw [lt_div_iff₀' hΔ0] at hyc
+  -- Step 2: the rounds at which every sampled mean is at most `z`, and those at which moreover the
+  -- arm `i` is played
+  set law : ℕ → Ω → α → Measure EReal := fun t ω ↦ expFamilyTSLaw
+    (fun i ↦ gammaMeasure (κ i) (r i)) (fun i ↦ (gammaMeasure (κ i) (r i)).jeffreysPrior id) t
+      (history O A R t ω)
+  set D : ℕ → ℝ≥0∞ := fun n ↦
+    ∑ t ∈ range n, ∫⁻ ω, Measure.pi (law t ω) {θ | ∀ i, θ i ≤ (z : EReal)} ∂P
+  set e : α → ℕ → ℝ≥0∞ := fun i n ↦
+    ∑ t ∈ range n, ∫⁻ ω, Measure.pi (law t ω) {θ | argmax θ = i ∧ θ i ≤ (z : EReal)} ∂P
+  have hD : ∀ᶠ n : ℕ in atTop, D n ≤ ENNReal.ofReal (y * Real.log n) := by
+    refine ExpFamilyTS.sum_lintegral_measure_pi_forall_le_le_eventually_le_gammaMeasure h (hκ b)
+      (hr b) (hl b) (hν b) ((hμ a).trans haz) (by rwa [← hmean]) ?_
+    rwa [← hmean]
+  have heD (s : Finset α) (n : ℕ) : ∑ i ∈ s, e i n ≤ D n := by
+    rw [sum_comm]
+    exact sum_le_sum fun t _ ↦ (sum_lintegral_le_lintegral_sum _ _ _).trans
+      (lintegral_mono fun ω ↦ sum_measure_argmax_eq_and_le_le _ s _)
+  have he (n : ℕ) (hn : D n ≤ ENNReal.ofReal (y * Real.log n)) (i : α) : e i n ≠ ∞ :=
+    ne_top_of_le_ne_top ENNReal.ofReal_ne_top
+      (((sum_singleton _ i).ge.trans (heD {i} n)).trans hn)
+  -- Step 3: the other rounds at which a second best arm is played, and all the rounds at which a
+  -- worse arm is played
+  have harm (i : α) (hi : i ∈ S) (c' : ℝ)
+      (hc' : c' > ((gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] (ν b)[id])⁻¹) :
+      ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A i n ω : ℝ)] -
+        (if gap ν i = gap ν a then (e i n).toReal else 0) ≤ c' * Real.log n := by
+    have hib : (ν i)[id] < (ν b)[id] := by linarith [hgap i, (mem_filter.1 hi).2]
+    have hia : (ν i)[id] ≤ (ν a)[id] := ha i (by rintro rfl; exact hib.false)
+    split_ifs with hi'
+    · filter_upwards [ExpFamilyTS.lintegral_pullCount_eventually_le_add_sum_gammaMeasure h
+        (fun i _ ↦ hκ i) (fun i _ ↦ hr i) (fun i _ ↦ ⟨l i, hl i, hν i⟩) (hia.trans_lt haz) hib hc',
+        hD] with n (hn : _ ≤ _ + e i n) hDn
+      have hc0 : 0 ≤ c' * Real.log n := by
+        refine mul_nonneg ((inv_nonneg.2 (Measure.expFamilyDiv_nonneg ?_ ?_)).trans hc'.le)
+          (Real.log_natCast_nonneg n) <;>
+        · rw [hν]
+          exact integral_id_gammaMeasure_mem_expFamilyMeans (hκ i) (hr i) (hκ _) (hl _)
+      rw [lintegral_pullCount_eq_ofReal_integral h.measurable_action,
+        ← ENNReal.ofReal_toReal (he n hDn i), ← ENNReal.ofReal_add hc0 ENNReal.toReal_nonneg,
+        ENNReal.ofReal_le_ofReal_iff (add_nonneg hc0 ENNReal.toReal_nonneg)] at hn
+      linarith
+    · simp only [sub_zero]
+      refine ExpFamilyTS.integral_pullCount_eventually_le_gammaMeasure h (fun i _ ↦ hκ i)
+        (fun i _ ↦ hr i) (fun i _ ↦ ⟨l i, hl i, hν i⟩) (k := a) (by rintro rfl; exact hab.false) hib
+        (hia.lt_of_ne fun hne ↦ hi' (by rw [hgap, hgap, hne])) hc'
+  -- Step 4: the sum over the arms
+  filter_upwards [hD, eventually_sum_mul_le_mul_of_forall_eventually_le_mul
+    (fun i _ ↦ gap_nonneg (ν := ν)) (.of_forall fun n ↦ Real.log_natCast_nonneg n) _ harm
+    (show L < c - gap ν a * y by linarith)] with n hDn hn
+  have hsecond : ∑ i ∈ S, gap ν i * (if gap ν i = gap ν a then (e i n).toReal else 0) ≤
+      gap ν a * (y * Real.log n) := by
+    calc _ ≤ ∑ i ∈ S, gap ν a * (e i n).toReal := by
+          refine sum_le_sum fun i _ ↦ ?_
+          split_ifs with hi
+          · rw [hi]
+          · rw [mul_zero]
+            positivity
+      _ = gap ν a * (∑ i ∈ S, e i n).toReal := by
+          rw [ENNReal.toReal_sum fun i _ ↦ he n hDn i, mul_sum]
+      _ ≤ _ := by
+          gcongr
+          exact ENNReal.toReal_le_of_le_ofReal
+            (mul_nonneg (hz0.trans hzy.le) (Real.log_natCast_nonneg n)) ((heD S n).trans hDn)
+  rw [integral_regret_eq_sum_gap_mul_integral_pullCount h.measurable_action,
+    ← sum_filter_of_ne fun i _ hi ↦ gap_nonneg.lt_of_ne' (left_ne_zero_of_mul hi)]
+  simp only [mul_sub, sum_sub_distrib] at hn
+  linarith
+
+/-- **Asymptotic regret of Thompson sampling with the Jeffreys prior for gamma arms with a unique
+best arm.** Let the law of every arm `i` be the gamma law of shape `κ i > 0` and rate `l i > 0`, and
+let the arm `b` be the unique best arm. Let `a` be a second best arm: its mean is smaller than that
+of `b`, and at least that of every other arm. In a run of Thompson sampling with the Jeffreys priors
+of the gamma families of shapes `κ i`, generated by any members `gammaMeasure (κ i) (r i)`,
+`E[R_n] / log n → ∑_{i : Δ_i > 0} Δ_i / d_i(μ_i, μ*) + Δ_a q / (1 - q)`, where
+`q = (μ_a / μ_b) ^ κ_b`. The first term is the Lai–Robbins constant. -/
+theorem tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure_of_forall_le
+    (hκ : ∀ i, 0 < κ i) (hr : ∀ i, 0 < r i) (hl : ∀ i, 0 < l i)
+    (hν : ∀ i, ν i = gammaMeasure (κ i) (l i)) {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {P : Measure Ω} [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {R : ℕ → Ω → ℝ}
+    (h : IsAlgEnvSeq O A R (expFamilyTS (fun i ↦ gammaMeasure (κ i) (r i))
+      fun i ↦ (gammaMeasure (κ i) (r i)).jeffreysPrior id) (Environment.bandit ν) P)
+    {a b : α} (hab : (ν a)[id] < (ν b)[id]) (ha : ∀ i ≠ b, (ν i)[id] ≤ (ν a)[id]) :
+    Tendsto (fun n : ℕ ↦ P[regret ν A n] / Real.log n) atTop
+      (𝓝 (∑ i ∈ univ.filter (fun i ↦ 0 < gap ν i),
+        gap ν i / (gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] (ν (bestArm ν))[id] +
+          gap ν a * (((ν a)[id] / (ν b)[id]) ^ κ b / (1 - ((ν a)[id] / (ν b)[id]) ^ κ b)))) :=
+  tendsto_div_of_eventually_mul_le
+    ((eventually_gt_atTop 1).mono fun _ hn ↦ Real.log_pos (Nat.one_lt_cast.2 hn))
+    (fun _ ↦ eventually_mul_log_le_expFamilyTS_jeffreysPrior_regret_gammaMeasure hκ hr hl hν h
+      hab ha)
+    fun _ ↦ eventually_expFamilyTS_jeffreysPrior_regret_le_mul_log_gammaMeasure hκ hr hl hν h
+      hab ha
 
 end Run
 

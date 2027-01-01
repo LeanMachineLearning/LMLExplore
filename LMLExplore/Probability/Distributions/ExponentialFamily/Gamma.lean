@@ -49,7 +49,9 @@ COLT 2016, where the closed form of the divergence makes the transportation cost
 * `LMLExplore.deriv_cgf_gammaMeasure`: the mean map of the family is `η ↦ a / (r - η)` on `η < r`.
 * `LMLExplore.not_ae_eq_const_gammaMeasure`: the identity is not almost everywhere constant under
   `gammaMeasure a r`, the nondegeneracy assumption of the mean parametrization.
-* `LMLExplore.expFamilyMeans_gammaMeasure`: the means of the family are `(0, ∞)`.
+* `LMLExplore.expFamilyMeans_gammaMeasure`: the means of the family are `(0, ∞)`, and
+  `LMLExplore.integral_id_gammaMeasure_mem_expFamilyMeans`: the mean of a gamma law of any positive
+  shape and rate is one of them.
 * `LMLExplore.natParam_gammaMeasure`: the natural parameter of the mean `μ > 0` is `r - a / μ`.
 * `LMLExplore.expFamily_natParam_gammaMeasure`: the member of mean `μ > 0` is
   `gammaMeasure a (a / μ)`.
@@ -143,6 +145,14 @@ theorem expFamilyMeans_gammaMeasure (ha : 0 < a) (hr : 0 < r) :
     deriv_cgf_gammaMeasure_sub_div ha hr hμ⟩⟩
   rw [← h, deriv_cgf_gammaMeasure ha hr hη]
   exact div_pos ha (sub_pos.2 hη)
+
+/-- The mean of a gamma law of any positive shape and rate is a mean of the exponential family of
+`gammaMeasure a r`, for `a, r > 0`. -/
+lemma integral_id_gammaMeasure_mem_expFamilyMeans {b s : ℝ} (ha : 0 < a) (hr : 0 < r) (hb : 0 < b)
+    (hs : 0 < s) : (gammaMeasure b s)[id] ∈ (gammaMeasure a r).expFamilyMeans id := by
+  simp only [expFamilyMeans_gammaMeasure ha hr, id_eq,
+    TauCeti.Probability.integral_id_gammaMeasure hb hs]
+  exact div_pos hb hs
 
 /-- The natural parameter of the member of mean `μ > 0` of the exponential family of
 `gammaMeasure a r` is `r - a / μ`. -/
