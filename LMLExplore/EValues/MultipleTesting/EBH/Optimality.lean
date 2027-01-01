@@ -276,7 +276,7 @@ theorem le_of_one_le_of_lintegral_fdp_univ_eBH_le [Nonempty ι]
         have hψω : 1 ≤ ψ (ENNReal.ofReal ω) :=
           le_trans hxψ (hψ hω)
         have hset : eBH (fun _ : ι ↦ ψ (ENNReal.ofReal ω)) 1 = Finset.univ :=
-          eBH_const_eq_univ _ (by simpa using hψω)
+           eBH_eq_univ_iff.2 (fun _ => by simpa using hψω)
         rw [hset, fdp_eq_one_of_nonempty_of_subset Finset.univ_nonempty
           (Finset.subset_univ _)])
     exact le_trans hmark hdiag
