@@ -24,10 +24,9 @@ arms belong to a one-dimensional canonical exponential family, among which [KKM1
 the gamma laws of known shape. This file proves that for at least two gamma arms of known shapes,
 whatever these shapes, this limit holds if and only if the best arm is not unique. The
 hypothesis of `tendsto_expFamilyTS_jeffreysPrior_regret_div_log`
-(`Bandits/AsymptoticOptimality.lean`) that the Jeffreys prior is finite on the natural parameters of
-the means at most `m`, for every mean `m` of the family, therefore cannot be replaced by the
-properness of the posteriors: the Jeffreys posteriors of the gamma laws are proper after one
-observation.
+(`Bandits/AsymptoticOptimality.lean`) that the Jeffreys priors have light lower tails
+(`MeasureTheory.Measure.HasLightJeffreysLowerTail`) therefore cannot be replaced by the properness
+of the posteriors: the Jeffreys posteriors of the gamma laws are proper after one observation.
 
 If the best arm is unique, the algorithm starves it often enough to add a multiple of `log n` to the
 Lai–Robbins lower bound on the regret (`Bandits/ThompsonSampling/Gamma/UniqueBestArm.lean`).

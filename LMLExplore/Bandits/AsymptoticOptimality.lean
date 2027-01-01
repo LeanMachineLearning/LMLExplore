@@ -730,7 +730,7 @@ theorem tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gaussianReal (m : α �
       (𝓝 (∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a), 2 * σ2 a / gap ν a)) := by
   rw [← sum_gap_div_expFamilyDiv_gaussianReal m hσ2]
   refine tendsto_expFamilyTS_jeffreysPrior_regret_div_log (fun a b ↦ by simp [hσ2])
-    (fun a ↦ ⟨1, 0, ?_⟩) (fun a ↦ hasLightJeffreysLowerTail_gaussianReal _ (hσ2 a))
+    (fun a ↦ ⟨1, 0, ?_⟩) (fun a ↦ hasLightJeffreysLowerTail_gaussianReal _ _)
     (fun a ↦ image_expFamily_gaussianReal _ (hσ2 a) ▸ ⟨μ a, (hν a).symm⟩) h
   rw [expFamilyPosterior_gaussianReal_jeffreysPrior _ (hσ2 a) one_ne_zero]
   exact IsProbabilityMeasure.ne_zero _

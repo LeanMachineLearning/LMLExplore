@@ -97,8 +97,7 @@ Fixed variance, statistic `id`:
 * `LMLExplore.iteratedDeriv_two_cgf_gaussianReal`, `LMLExplore.jeffreysPrior_gaussianReal`: the
   variance function of the family is the constant `v`, and its Jeffreys prior is `√v` times
   Lebesgue measure.
-* `LMLExplore.hasLightJeffreysLowerTail_gaussianReal`: for `v ≠ 0`, this prior has a light lower
-  tail.
+* `LMLExplore.hasLightJeffreysLowerTail_gaussianReal`: this prior has a light lower tail.
 * `LMLExplore.expFamilyPosterior_gaussianReal_volume`,
   `LMLExplore.expFamilyPosterior_gaussianReal_jeffreysPrior`: for `v ≠ 0` and `s ≠ 0`
   observations of sum `S`, the posterior of the natural parameter for the flat prior and for the
@@ -345,11 +344,13 @@ theorem jeffreysPrior_gaussianReal (m : ℝ) (v : ℝ≥0) :
     (gaussianReal m v).jeffreysPrior id = ENNReal.ofReal √v • volume := by
   simp [Measure.jeffreysPrior_def, integrableExpSet_id_gaussianReal, withDensity_const]
 
-/-- For `v ≠ 0`, the Jeffreys prior of the exponential family of `𝒩(m, v)` has a light lower tail,
-although it gives infinite mass to the natural parameters of the means at most `c`, for every
+/-- The Jeffreys prior of the exponential family of `𝒩(m, v)` has a light lower tail, although for
+`v ≠ 0` it gives infinite mass to the natural parameters of the means at most `c`, for every
 `c`. -/
-lemma hasLightJeffreysLowerTail_gaussianReal (m : ℝ) (hv : v ≠ 0) :
+lemma hasLightJeffreysLowerTail_gaussianReal (m : ℝ) (v : ℝ≥0) :
     (gaussianReal m v).HasLightJeffreysLowerTail id := by
+  rcases eq_or_ne v 0 with rfl | hv
+  · exact .of_measure_ne_top fun c _ ↦ by rw [jeffreysPrior_gaussianReal]; simp
   have hv' : (0 : ℝ) < v := by positivity
   have hV : iteratedDeriv 2 (cgf id (gaussianReal m v)) = fun _ ↦ (v : ℝ) :=
     funext (iteratedDeriv_two_cgf_gaussianReal m v)

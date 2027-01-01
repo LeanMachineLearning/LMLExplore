@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Mean
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Basic
+import LMLExplore.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import TauCeti.MeasureTheory.Measure.WithDensity
@@ -314,8 +315,11 @@ private lemma exists_forall_le_sq_mul_iteratedDeriv_two_cgf
     (mul_nonneg_iff_of_pos_left (sq_pos_of_neg ha0)).1 ((sq_nonneg _).trans hε')
   -- Step 3: the gap at `η` is at least the gap at `b`, where `b - a ≥ |a| / 2`
   have hgap : a ^ 2 * V a ≤ 8 * (cgf T ρ η - cgf T ρ a - deriv (cgf T ρ) a * (η - a)) := by
-    have h1 := mul_sq_div_two_le_cgf_sub hab (Icc_subset_Iic_self.trans hbΘ)
-      (v := V a) fun s hs ↦ hbV (mem_Iic.2 hab) hs.2 hs.1
+    have h1 := LMLExplore.add_mul_add_mul_sq_le_of_le_deriv2 (convex_Icc a b)
+      (left_mem_Icc.2 hab)
+      (fun s hs ↦ (analyticOnNhd_cgf _ (hbΘ hs.2)).differentiableAt.hasDerivAt)
+      (fun s hs ↦ (hasStrictDerivAt_deriv_cgf (hbΘ hs.2)).hasDerivAt)
+      (fun s hs ↦ hbV (mem_Iic.2 hab) hs.2 hs.1) (right_mem_Icc.2 hab)
     have h2 := cgf_add_deriv_cgf_mul_sub_le_cgf (hbΘ self_mem_Iic) hη
     have h3 := monotoneOn_deriv_cgf (hbΘ (mem_Iic.2 hab)) (hbΘ self_mem_Iic) hab
     have h4 := mul_nonneg (sub_nonneg.2 h3) (sub_nonneg.2 hbη)
