@@ -9,7 +9,7 @@ public import Mathlib.Topology.MetricSpace.Thickening
 public import Mathlib.Topology.Semicontinuity.Basic
 
 /-!
-# Uniform neighbourhoods for lower semicontinuity along a compact set
+# Semicontinuity and compact sets
 
 Let `f : X × Y → β` be lower semicontinuous within `univ ×ˢ s` at every point `(x, y)` with `y` in
 a compact set `C`, and let `c < f (x, y)` for all `y ∈ C`. By compactness of `C`, the inequality
@@ -17,10 +17,23 @@ a compact set `C`, and let `c < f (x, y)` for all `y ∈ C`. By compactness of `
 singleton `C = {y}`, this is the lower semicontinuity of `f` at `(x, y)` with a product
 neighbourhood `U × ball y η`.
 
+Let `f i`, `i ∈ A`, be functions that are upper semicontinuous on a compact set `K`, such that at
+every point of `K` one of them is less than `c`. Then finitely many of them are enough, and they are
+less than some `b < c` that does not depend on the point.
+
 ## Main statements
 
 * `IsCompact.exists_forall_mem_thickening_lt_of_lowerSemicontinuousWithinAt`: a neighbourhood `U`
   of `x` and `η > 0` such that `c < f (x', y)` for all `x' ∈ U` and `y ∈ s ∩ thickening η C`.
+* `IsCompact.exists_finset_forall_exists_lt_of_upperSemicontinuousOn`: a finite set `t ⊆ A` and
+  `b < c` such that at every point of `K` some `f i` with `i ∈ t` is less than `b`.
+
+## Implementation notes
+
+`IsCompact.exists_finset_forall_exists_lt_of_upperSemicontinuousOn` is the compactness step of the
+proof of `exists_finset_forall_far_measureReal_le` in
+`EValuesResearch/Results/SecondOrderIdentification/GaussianCounts.lean` in
+`RemyDegenne/evalues_research` at commit `d64e10e`, where the functions are linear.
 -/
 
 public section
@@ -46,3 +59,31 @@ theorem IsCompact.exists_forall_mem_thickening_lt_of_lowerSemicontinuousWithinAt
   obtain ⟨U, hU, V, hV, hUV⟩ := mem_prod_iff.1 h_mem
   obtain ⟨η, hη, hηV⟩ := (hasBasis_nhdsSet_thickening hC).mem_iff.1 hV
   exact ⟨U, hU, η, hη, fun x' hx' y hy hyC ↦ hUV (Set.mk_mem_prod hx' (hηV hyC)) hy⟩
+
+/-- Let `f i`, for `i ∈ A`, be functions that are upper semicontinuous on a compact set `K`, with
+values in a dense linear order without minimum. If for every `x ∈ K` there is `i ∈ A` with
+`f i x < c`, then there are a finite set `t ⊆ A` and `b < c` such that for every `x ∈ K` there is
+`i ∈ t` with `f i x < b`. -/
+theorem IsCompact.exists_finset_forall_exists_lt_of_upperSemicontinuousOn {ι X β : Type*}
+    [TopologicalSpace X] [LinearOrder β] [DenselyOrdered β] [NoMinOrder β] {K : Set X}
+    (hK : IsCompact K) {A : Set ι} {f : ι → X → β} (hf : ∀ i ∈ A, UpperSemicontinuousOn (f i) K)
+    {c : β} (h : ∀ x ∈ K, ∃ i ∈ A, f i x < c) :
+    ∃ t : Finset ι, ↑t ⊆ A ∧ ∃ b < c, ∀ x ∈ K, ∃ i ∈ t, f i x < b := by
+  classical
+  refine hK.induction_on
+    (p := fun s ↦ ∃ t : Finset ι, ↑t ⊆ A ∧ ∃ b < c, ∀ x ∈ s, ∃ i ∈ t, f i x < b)
+    ?_ ?_ ?_ fun x hx ↦ ?_
+  · obtain ⟨b, hb⟩ := exists_lt c
+    exact ⟨∅, by simp, b, hb, by simp⟩
+  · rintro s s' hs ⟨t, ht, b, hb, hlt⟩
+    exact ⟨t, ht, b, hb, fun x hx ↦ hlt x (hs hx)⟩
+  · rintro s s' ⟨t, ht, b, hb, hlt⟩ ⟨t', ht', b', hb', hlt'⟩
+    refine ⟨t ∪ t', by simp [ht, ht'], max b b', max_lt hb hb', fun x hx ↦ ?_⟩
+    rcases hx with hx | hx
+    · obtain ⟨i, hi, hix⟩ := hlt x hx
+      exact ⟨i, Finset.mem_union_left _ hi, hix.trans_le (le_max_left _ _)⟩
+    · obtain ⟨i, hi, hix⟩ := hlt' x hx
+      exact ⟨i, Finset.mem_union_right _ hi, hix.trans_le (le_max_right _ _)⟩
+  · obtain ⟨i, hi, hix⟩ := h x hx
+    obtain ⟨b, hib, hbc⟩ := exists_between hix
+    exact ⟨{y | f i y < b}, hf i hi x hx b hib, {i}, by simpa using hi, b, hbc, by simp⟩
