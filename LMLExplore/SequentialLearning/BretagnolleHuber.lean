@@ -5,8 +5,9 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.InformationTheory.KullbackLeibler.BretagnolleHuber
 public import LeanMachineLearning.SequentialLearning.Algorithm
+public import Mathlib.InformationTheory.KullbackLeibler.Basic
+import TauCeti.InformationTheory.KullbackLeibler.BretagnolleHuber
 
 /-!
 # The Bretagnolle–Huber inequality for the actions of sequential algorithms
@@ -60,7 +61,8 @@ lemma exp_neg_klDiv_map_history_div_two_le (hH : Measurable (history O A Y M))
       ≤ P.real (A t ⁻¹' s) + P'.real (A' t ⁻¹' sᶜ) := by
   have hE : MeasurableSet {h : Hist 𝓞 𝓐 𝓨 M | (h ⟨t, ht⟩).action ∈ s} :=
     (Round.measurable_action.comp (measurable_pi_apply _)) hs
-  have h_bh := exp_neg_klDiv_div_two_le hE h
+  have h_bh := TauCeti.half_exp_neg_klDiv_le_measureReal_add_measureReal_compl h
+    {h : Hist 𝓞 𝓐 𝓨 M | (h ⟨t, ht⟩).action ∈ s}
   rwa [map_measureReal_apply hH hE, map_measureReal_apply hH' hE.compl] at h_bh
 
 /-- **Bretagnolle–Huber inequality for the actions**, summed over the rounds: if the laws of the

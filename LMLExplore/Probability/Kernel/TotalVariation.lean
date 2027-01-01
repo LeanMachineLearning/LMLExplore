@@ -5,13 +5,14 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
-public import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 
 import Mathlib.MeasureTheory.Integral.IntegrableOn
 import Mathlib.Probability.Kernel.Composition.MeasureComp
 import Statlib.Divergence.TotalVariation
 import Statlib.ForMathlib.Probability.Kernel.Composition.MeasureCompProd
+import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 
 /-!
 # Total variation distance under Markov kernels
@@ -39,10 +40,9 @@ a Markov decision process.
 
 The composition-product `μ ⊗ₘ κ` is the composition of `μ` with the kernel `Kernel.id ×ₖ κ`
 (`MeasureTheory.Measure.compProd_eq_comp_prod`), so the first bound is the data processing
-inequality. The bound for a change of kernel is proved eventwise, through
-`MeasureTheory.tvDist_le_two_mul_of_forall_measureReal_le_add`: the mass of an event under
-`μ ⊗ₘ κ` is the integral of a function with values in `[0, 1]`
-(Statlib's `ProbabilityTheory.Measure.compProd_apply_toReal`).
+inequality. The bound for a change of kernel is proved eventwise, through Tau Ceti's
+`MeasureTheory.tvDist_le_two_mul_iff`: the mass of an event under `μ ⊗ₘ κ` is the integral of a
+function with values in `[0, 1]` (Statlib's `ProbabilityTheory.Measure.compProd_apply_toReal`).
 -/
 
 public section
@@ -68,8 +68,8 @@ theorem tvDist_compProd_right_le [IsFiniteMeasure μ] {κ η : Kernel α β} [Is
     [IsMarkovKernel η] {ε : ℝ} (hε : ∀ᵐ x ∂μ, tvDist (κ x) (η x) ≤ ε) :
     tvDist (μ ⊗ₘ κ) (μ ⊗ₘ η) ≤ μ.real univ * ε := by
   rw [← mul_div_cancel₀ (μ.real univ * ε) (two_ne_zero' ℝ)]
-  refine tvDist_le_two_mul_of_forall_measureReal_le_add
-    (by rw [Measure.compProd_apply_univ, Measure.compProd_apply_univ]) fun s hs ↦ ?_
+  refine (tvDist_le_two_mul_iff
+    (by rw [Measure.compProd_apply_univ, Measure.compProd_apply_univ])).2 fun s hs ↦ ?_
   rw [measureReal_def, Measure.compProd_apply_toReal hs, measureReal_def,
     Measure.compProd_apply_toReal hs]
   simp only [← measureReal_def]
@@ -89,8 +89,8 @@ theorem tvDist_compProd_right_le [IsFiniteMeasure μ] {κ η : Kernel α β} [Is
       ∫ x, ((η x).real (Prod.mk x ⁻¹' s) + ε / 2) ∂μ := by
     refine integral_mono_ae (hint hκ hκ1) ((hint hη hη1).add (integrable_const _)) ?_
     filter_upwards [hε] with x hx
-    have h := (abs_le.1 (abs_measureReal_sub_measureReal_le_tvDist_div_two (μ := κ x) (ν := η x)
-      (by simp) (measurable_prodMk_left (x := x) hs))).2
+    have h := (abs_le.1 (abs_measureReal_sub_le_tvDist_div_two (μ := κ x) (ν := η x) (by simp)
+      (Prod.mk x ⁻¹' s))).2
     linarith
   rw [integral_add (hint hη hη1) (integrable_const _), integral_const, smul_eq_mul] at hle
   linarith
