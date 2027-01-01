@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Gamma
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Invariance
-public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Basic
+public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Jeffreys
 public import LMLExplore.Probability.Distributions.ExponentialFamily.UpperConfidence
 public import LMLExplore.Probability.Distributions.Gaussian.Real
 public import LMLExplore.Probability.Moments.MGF.Bound
@@ -31,7 +31,9 @@ expression, and the upper confidence level of KL-UCB is the Hoeffding-type level
 `U(x, c) = x + √(2 v c)` of asymptotically optimal UCB (T. Lattimore and Cs. Szepesvári,
 *Bandit Algorithms*, Cambridge University Press, 2020, Algorithm 6).
 The variance function `ψ'' = v` is constant, so the Jeffreys prior is `√v` times Lebesgue
-measure. For `v ≠ 0`, the posterior of the natural parameter after `s ≠ 0` observations of sum
+measure. For `v ≠ 0`, this prior has a light lower tail, the condition under which Thompson
+sampling with the Jeffreys prior is asymptotically optimal.
+For `v ≠ 0`, the posterior of the natural parameter after `s ≠ 0` observations of sum
 `S` is the Gaussian law `𝒩((S - s m) / (s v), 1 / (s v))`, whose image by the mean map is
 `𝒩(S / s, v / s)`: Thompson sampling with the Jeffreys prior samples the mean of an arm from
 `𝒩(μ̂, v / s)`.
@@ -95,6 +97,7 @@ Fixed variance, statistic `id`:
 * `LMLExplore.iteratedDeriv_two_cgf_gaussianReal`, `LMLExplore.jeffreysPrior_gaussianReal`: the
   variance function of the family is the constant `v`, and its Jeffreys prior is `√v` times
   Lebesgue measure.
+* `LMLExplore.hasLightJeffreysLowerTail_gaussianReal`: this prior has a light lower tail.
 * `LMLExplore.expFamilyPosterior_gaussianReal_volume`,
   `LMLExplore.expFamilyPosterior_gaussianReal_jeffreysPrior`: for `v ≠ 0` and `s ≠ 0`
   observations of sum `S`, the posterior of the natural parameter for the flat prior and for the
@@ -125,7 +128,7 @@ Fixed mean, statistic `x ↦ (x - m) ^ 2`:
 -/
 public section
 
-open MeasureTheory ProbabilityTheory Real Set
+open MeasureTheory ProbabilityTheory Real Set Filter
 
 open scoped ENNReal NNReal Topology
 
@@ -340,6 +343,20 @@ theorem iteratedDeriv_two_cgf_gaussianReal (m : ℝ) (v : ℝ≥0) (η : ℝ) :
 theorem jeffreysPrior_gaussianReal (m : ℝ) (v : ℝ≥0) :
     (gaussianReal m v).jeffreysPrior id = ENNReal.ofReal √v • volume := by
   simp [Measure.jeffreysPrior_def, integrableExpSet_id_gaussianReal, withDensity_const]
+
+/-- The Jeffreys prior of the exponential family of `𝒩(m, v)` has a light lower tail, although for
+`v ≠ 0` it gives infinite mass to the natural parameters of the means at most `c`, for every
+`c`. -/
+lemma hasLightJeffreysLowerTail_gaussianReal (m : ℝ) (v : ℝ≥0) :
+    (gaussianReal m v).HasLightJeffreysLowerTail id := by
+  rcases eq_or_ne v 0 with rfl | hv
+  · exact .of_measure_ne_top fun c _ ↦ by rw [jeffreysPrior_gaussianReal]; simp
+  have hv' : (0 : ℝ) < v := by positivity
+  have hV : iteratedDeriv 2 (cgf id (gaussianReal m v)) = fun _ ↦ (v : ℝ) :=
+    funext (iteratedDeriv_two_cgf_gaussianReal m v)
+  refine .of_tendsto_sq_mul_iteratedDeriv ⟨0, by simpa only [hV] using monotoneOn_const⟩ ?_
+  simp only [hV, sq]
+  exact (tendsto_id.atBot_mul_atBot₀ tendsto_id).atTop_mul_const hv'
 
 /-- For `v ≠ 0` and `s ≠ 0` observations whose sum is `S`, the posterior of the natural parameter
 of the exponential family of `𝒩(m, v)` for the flat prior (Lebesgue measure) is the Gaussian law

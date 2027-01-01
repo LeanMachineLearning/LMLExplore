@@ -6,10 +6,9 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Mean
-public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Basic
+public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Jeffreys
 public import TauCeti.Probability.Distributions.InverseGaussian.Basic
 import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Concentration
-import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Jeffreys
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import TauCeti.Probability.Distributions.InverseGaussian.Moments
 
@@ -27,9 +26,9 @@ family are the interval `(0, ∞)`, the natural parameter of the mean `x` is
 The variance of the member of mean `x` is `x³ / lam`, so the Jeffreys prior is the measure
 `√lam x ^ (-3 / 2) dx` on the means. It gives infinite mass to the means at most `c`, for every
 `c > 0`, but its mass on the means at least `m` is `2 √lam / √m`, negligible as `m → 0` compared to
-the divergence `d(m, y)`, which is equivalent to `lam / (2 m)`. This comparison, with a smooth
-truncation of the prior at `m`, is what the analysis of Thompson sampling with the Jeffreys prior
-[KKM13] on inverse Gaussian arms uses (`Bandits/ThompsonSampling/InverseGaussian.lean`).
+the divergence `d(m, y)`, which is equivalent to `lam / (2 m)`. The prior thus has a light lower
+tail (`MeasureTheory.Measure.HasLightJeffreysLowerTail`), which is what the analysis of Thompson
+sampling with the Jeffreys prior [KKM13] on inverse Gaussian arms uses.
 
 ## Main statements
 
@@ -44,6 +43,11 @@ truncation of the prior at `m`, is what the analysis of Thompson sampling with t
   `LMLExplore.expFamily_natParam_inverseGaussianMeasure`: the natural parameter of a mean `x > 0`,
   whose member is `inverseGaussianMeasure x lam`.
 * `LMLExplore.expFamilyDiv_inverseGaussianMeasure`: the divergence of the family.
+* `LMLExplore.iteratedDeriv_two_cgf_inverseGaussianMeasure`,
+  `LMLExplore.iteratedDeriv_two_cgf_natParam_inverseGaussianMeasure`: the second derivative of the
+  log-partition function, `x³ / lam` at the natural parameter of the mean `x`.
+* `LMLExplore.hasLightJeffreysLowerTail_inverseGaussianMeasure`: the Jeffreys prior has a light
+  lower tail.
 * `LMLExplore.map_deriv_cgf_jeffreysPrior_inverseGaussianMeasure`: the image of the Jeffreys prior
   by the mean map is `√lam x ^ (-3 / 2) dx` on `(0, ∞)`.
 * `LMLExplore.jeffreysPrior_inverseGaussianMeasure_setOf_deriv_cgf_le_eq_top`: the Jeffreys prior is
@@ -64,7 +68,7 @@ truncation of the prior at `m`, is what the analysis of Thompson sampling with t
 
 public section
 
-open MeasureTheory ProbabilityTheory Real Set TauCeti.Probability
+open MeasureTheory ProbabilityTheory Real Set Filter TauCeti.Probability
 
 open scoped ENNReal
 
@@ -231,6 +235,18 @@ theorem expFamilyDiv_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam) (hx 
 
 /-! ### The Jeffreys prior and its posteriors -/
 
+/-- The second derivative of the log-partition function of the exponential family of
+`inverseGaussianMeasure μ lam` at `η < lam / (2 μ²)` is `x³ / lam`, where
+`x = μ / √(1 - 2 μ² η / lam)` is the mean of the member of natural parameter `η`. -/
+@[simp]
+lemma iteratedDeriv_two_cgf_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam)
+    (hη : η < lam / (2 * μ ^ 2)) : iteratedDeriv 2 (cgf id (inverseGaussianMeasure μ lam)) η =
+      (μ / √(1 - 2 * μ ^ 2 * η / lam)) ^ 3 / lam := by
+  rw [← Measure.variance_expFamily
+    (by rwa [interior_integrableExpSet_id_inverseGaussianMeasure hμ hlam]),
+    expFamily_inverseGaussianMeasure hμ hlam hη, variance_id_inverseGaussianMeasure
+      (div_pos hμ (sqrt_pos.2 (one_sub_two_mul_sq_mul_div_pos hlam hη))) hlam]
+
 /-- The variance function of the exponential family of `inverseGaussianMeasure μ lam`: the second
 derivative of its log-partition function at the natural parameter of the mean `x > 0` is
 `x³ / lam`. -/
@@ -257,6 +273,39 @@ theorem map_deriv_cgf_jeffreysPrior_inverseGaussianMeasure (hμ : 0 < μ) (hlam 
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with x (hx : 0 < x)
   rw [iteratedDeriv_two_cgf_natParam_inverseGaussianMeasure hμ hlam hx, sqrt_div (by positivity)]
   norm_num [sqrt_eq_rpow (x ^ 3), ← rpow_natCast_mul hx.le, rpow_neg hx.le, div_eq_mul_inv]
+
+/-- The Jeffreys prior of the exponential family of `inverseGaussianMeasure μ lam` has a light lower
+tail, although it gives infinite mass to the natural parameters of the means at most `c`, for every
+`c > 0` (`jeffreysPrior_inverseGaussianMeasure_setOf_deriv_cgf_le_eq_top`). -/
+lemma hasLightJeffreysLowerTail_inverseGaussianMeasure (hμ : 0 < μ) (hlam : 0 < lam) :
+    (inverseGaussianMeasure μ lam).HasLightJeffreysLowerTail id := by
+  have hη {η : ℝ} (h : η ≤ 0) : η < lam / (2 * μ ^ 2) := h.trans_lt (by positivity)
+  refine .of_tendsto_sq_mul_iteratedDeriv ⟨0, fun η₁ h₁ η₂ h₂ h ↦ ?_⟩ ?_
+  · rw [iteratedDeriv_two_cgf_inverseGaussianMeasure hμ hlam (hη h₁),
+      iteratedDeriv_two_cgf_inverseGaussianMeasure hμ hlam (hη h₂)]
+    have := sqrt_pos.2 (one_sub_two_mul_sq_mul_div_pos hlam (hη h₂))
+    gcongr
+  -- for `η ≤ -1`, with `K = 1 + 2 μ² / lam`, the mean is at least `μ / √(K |η|)`, and then
+  -- `η² ψ''(η)` is at least a constant times `√|η|`
+  set K := 1 + 2 * μ ^ 2 / lam
+  have hK : 0 < K := by positivity
+  refine tendsto_atTop_mono' _ ?_ ((tendsto_sqrt_atTop.comp tendsto_neg_atBot_atTop).const_mul_atTop
+    (show 0 < (μ / √K) ^ 3 / lam by positivity))
+  filter_upwards [eventually_le_atBot (-1)] with η h1
+  rw [iteratedDeriv_two_cgf_inverseGaussianMeasure hμ hlam (hη (by linarith))]
+  have hη0 : 0 < -η := by linarith
+  have hw : 1 - 2 * μ ^ 2 * η / lam ≤ K * (-η) := by
+    have : 1 - 2 * μ ^ 2 * η / lam = 1 + 2 * μ ^ 2 / lam * (-η) := by ring
+    rw [this, one_add_mul]
+    linarith
+  have hw0 := sqrt_pos.2 (one_sub_two_mul_sq_mul_div_pos hlam (hη (η := η) (by linarith)))
+  calc (μ / √K) ^ 3 / lam * √(-η) = η ^ 2 * ((μ / √(K * (-η))) ^ 3 / lam) := by
+        have h2 : η ^ 2 = √(-η) ^ 4 := by
+          rw [show 4 = 2 * 2 from rfl, pow_mul, sq_sqrt hη0.le, neg_sq]
+        rw [h2, sqrt_mul hK.le]
+        have := sqrt_pos.2 hη0
+        field_simp
+    _ ≤ _ := by gcongr
 
 /-- The integral of a function of the mean against the Jeffreys prior of the inverse Gaussian
 family, as an integral over the means. -/

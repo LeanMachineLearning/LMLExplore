@@ -215,10 +215,8 @@ to every nondegenerate interval `[a, b]` of natural parameters: `√ψ''` is con
 hence bounded below on `[a, b]`. -/
 lemma jeffreysPrior_Icc_ne_zero (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) {a b : ℝ} (hab : a < b)
     (hΘ : Icc a b ⊆ interior (integrableExpSet T ρ)) : ρ.jeffreysPrior T (Icc a b) ≠ 0 := by
-  have hcont : ContinuousOn (iteratedDeriv 2 (cgf T ρ)) (Icc a b) := fun θ hθ ↦ by
-    rw [iteratedDeriv_eq_iterate]
-    exact ((analyticAt_cgf (hΘ hθ)).iterated_deriv 2).continuousAt.continuousWithinAt
-  obtain ⟨θ₀, hθ₀, hmin⟩ := isCompact_Icc.exists_isMinOn (nonempty_Icc.2 hab.le) hcont
+  obtain ⟨θ₀, hθ₀, hmin⟩ := isCompact_Icc.exists_isMinOn (nonempty_Icc.2 hab.le)
+    (continuousOn_iteratedDeriv_two_cgf.mono hΘ)
   have hpos := iteratedDeriv_two_cgf_pos hT (hΘ hθ₀)
   refine ((ENNReal.ofReal_pos.2 (mul_pos (Real.sqrt_pos.2 hpos) (sub_pos.2 hab))).trans_le
     (ofReal_mul_le_jeffreysPrior_Icc (Real.sqrt_nonneg _) hΘ fun θ hθ ↦ ?_)).ne'
