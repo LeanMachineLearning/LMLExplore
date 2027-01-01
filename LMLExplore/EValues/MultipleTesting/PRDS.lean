@@ -61,6 +61,11 @@ e-values boosted by the factors of [WR22, (8)], e-BH has false discovery rate at
 `α * #N / K`. The Benjamini–Hochberg procedure, e-BH applied to `p⁻¹`, is the case of PRDS
 p-values: its false discovery rate is at most `α * #N / K` [BY01, Theorem 1.2; WR22, Theorem 1].
 
+For arbitrary dependence, [WR22, Lemma 1 (iii)] considers a set $G$ of
+admissible values. If $V$ takes values in $G$ almost everywhere, then
+the integral of $V$ on the event $V \le W$ is at most the integral of
+$\omega \mapsto \mathrm{sSup}\,(G \cap \mathrm{Set.Iic}\,(W\,\omega))$.
+
 ## Main definitions
 
 * `ProbabilityTheory.IsPRDS p P N`: the p-values `p` are PRDS on the hypotheses `N` under `P`.
@@ -94,6 +99,10 @@ p-values: its false discovery rate is at most `α * #N / K` [BY01, Theorem 1.2; 
   p-values are PRDS e-values [WR22, Fact 1].
 * `ProbabilityTheory.lintegral_indicator_le_le_iSup_mul`: the lemma of Blanchard and Roquain for
   upper tails, for two variables.
+* `ProbabilityTheory.lintegral_indicator_le_le_lintegral_sSup_inter_Iic`: the
+  arbitrary-dependence Blanchard–Roquain upper-tail bound [WR22, Lemma 1 (iii)]:
+  for `V ω ∈ G` almost everywhere, the integral of `V` over the event
+  `{ω | V ω ≤ W ω}` is at most the integral of `ω ↦ sSup (G ∩ Set.Iic (W ω))`.
 * `ProbabilityTheory.IsUpperPRDS.lintegral_indicator_le_le_iSup_mul`,
   `ProbabilityTheory.IsUpperPRDS.lintegral_indicator_le_le_biSup_mul`: the lemma of Blanchard and
   Roquain for upper tails [WR22, Lemma 1 (ii)], and its form for thresholds with finitely many
@@ -315,6 +324,22 @@ end TwoVariables
 section UpperTail
 
 variable {W : Ω → ℝ≥0∞}
+
+/-- Blanchard–Roquain upper-tail bound under arbitrary dependence,
+[WR22, Lemma 1 (iii)]. Suppose `V ω ∈ G` for `P`-almost every `ω`,
+where `G` is the admissible set. Then the integral of `V` over the
+event `V ω ≤ W ω` is at most the integral of the rounded value
+`sSup (G ∩ Set.Iic (W ω))`. -/
+theorem lintegral_indicator_le_le_lintegral_sSup_inter_Iic
+    {G : Set ℝ≥0∞} (hV : ∀ᵐ ω ∂P, V ω ∈ G) :
+    ∫⁻ ω, Set.indicator {ω | V ω ≤ W ω} V ω ∂P ≤
+      ∫⁻ ω, sSup (G ∩ Set.Iic (W ω)) ∂P := by
+  apply lintegral_mono_ae
+  filter_upwards [hV] with ω hω
+  apply Set.indicator_apply_le
+  intro hmem
+  have hle : V ω ≤ W ω := Set.mem_ofPred_eq.mp hmem
+  exact le_sSup ⟨hω, hle⟩
 
 /-- **The lemma of Blanchard and Roquain for upper tails**, the form of [WR22, Lemma 1 (ii)] for
 a single variable `V` in place of `f X`: if `P (v ≤ V ∣ b ≤ W)` is nonincreasing in `b` for every
