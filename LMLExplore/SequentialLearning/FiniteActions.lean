@@ -58,7 +58,7 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `measurable_pullCount_comp`: the number of pulls of an arm before a measurable random time is
   measurable, for any measurable space of arms with measurable singletons.
 * `sum_pullCount_le`: the arms of a finite set have been pulled at most `n` times in total before
-  round `n`.
+  round `n`, and `sum_pullCount'_le`: the same in a history of `n` rounds.
 * `sum_natCast_pullCount`: the pull counts of all arms before `K` add up to `K`, cast to an
   additive commutative monoid with one.
 * `sum_eq_one_of_tendsto_pullCount_div`: if the frequencies `N_n(a) / n` of the actions converge,
@@ -298,6 +298,16 @@ lemma iUnion_action_eq_and_pullCount_eq (A : ℕ → Ω → α) (n : ℕ) :
   Set.eq_univ_of_forall fun ω ↦
     Set.mem_iUnion.2 ⟨(A n ω, pullCount A (A n ω) n ω), rfl, rfl⟩
 
+/-- The arms of a finite set `S` have been pulled at most `n` times in total in a history of `n`
+rounds: every round plays at most one of them. -/
+lemma sum_pullCount'_le {𝓞 𝓨 : Type*} (S : Finset α) (n : ℕ) (h : Hist 𝓞 α 𝓨 n) :
+    ∑ a ∈ S, pullCount' n h a ≤ n := by
+  simp_rw [pullCount'_eq_sum]
+  rw [sum_comm]
+  refine (sum_le_card_nsmul _ _ 1 fun s _ ↦ ?_).trans_eq (by simp)
+  rw [sum_ite_eq]
+  split_ifs <;> simp
+
 /-- Two rounds play different arms or see different numbers of previous pulls of their arm: the
 map `t ↦ (pullCount A (A t ω) t ω, A t ω)` is injective. In the array model, the round `t` reads
 the observation number `pullCount A (A t ω) t ω` of the arm `A t ω`, so no entry of the table of
@@ -320,11 +330,8 @@ lemma injective_pullCount_action (A : ℕ → Ω → α) (ω : Ω) :
 /-- The arms of a finite set `S` have been pulled at most `n` times in total before round `n`:
 every round plays at most one of them. -/
 lemma sum_pullCount_le (S : Finset α) (n : ℕ) (ω : Ω) : ∑ a ∈ S, pullCount A a n ω ≤ n := by
-  simp_rw [pullCount_eq_sum]
-  rw [sum_comm]
-  refine (sum_le_card_nsmul _ _ 1 fun s _ ↦ ?_).trans_eq (by simp)
-  rw [sum_ite_eq]
-  split_ifs <;> simp
+  simpa only [pullCount_eq_pullCount' (O := fun _ _ ↦ ()) (R' := fun _ _ ↦ ())] using
+    sum_pullCount'_le S n _
 
 /-- The number of pulls of an arm before round `n` is the number of visits of the sequence of
 actions to this arm at the times `0, …, n - 1`, Tau Ceti's `TauCeti.visitCount`. -/
