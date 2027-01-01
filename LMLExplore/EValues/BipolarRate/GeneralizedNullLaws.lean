@@ -14,20 +14,21 @@ import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 /-!
 # The bipolar rate through the generalized null laws
 
-Let `S₁` be a set of probability measures on a measurable space `𝓧` (the null) and `Q₁` a
-probability measure on `𝓧` (the alternative), with bipolar rate `d = bipolarRate Q₁ S₁`. The
-generalized null laws of `S₁` (`ProbabilityTheory.generalizedNullLaws`) are the limits, for the
-convergence on every set of every block, of the laws of the blocks `k ↦ P ^ (k + 1)` of the
-members `P` of `S₁`. For such a `ν`, write `H(Q₁ ^ (k + 1) | ν k)` for the divergence over finite
-measurable partitions from the law of `k + 1` observations of `Q₁` to the block `ν k`
-(`ProbabilityTheory.partitionDivergence`). On every measurable space,
+Let `S₁` be a set of measures of mass at most one on a measurable space `𝓧` (the null), for example
+of probability measures, and `Q₁` a probability measure on `𝓧` (the alternative), with bipolar rate
+`d = bipolarRate Q₁ S₁`. The generalized null laws of `S₁`
+(`ProbabilityTheory.generalizedNullLaws`) are the limits, for the convergence on every set of every
+block, of the laws of the blocks `k ↦ P ^ (k + 1)` of the members `P` of `S₁`. For such a `ν`,
+write `H(Q₁ ^ (k + 1) | ν k)` for the divergence over finite measurable partitions from the law of
+`k + 1` observations of `Q₁` to the block `ν k` (`ProbabilityTheory.partitionDivergence`). On every
+measurable space,
 
   `d = ⨅ ν, ⨆ k, H(Q₁ ^ (k + 1) | ν k) / (k + 1)`
 
 over the generalized null laws, and the infimum is attained when `S₁` is nonempty: the rate is
 the smallest divergence rate from `Q₁` to a generalized null law [DS26, Theorem 4.16]. The
 partition formula `ProbabilityTheory.bipolarRate_eq_iSup_iInf_klDiv_map` is the other expression
-of the same theorem.
+of the same theorem, for a null of probability measures.
 
 Write `(ν k)_c` for the countably additive part of the block `ν k`
 (`MeasureTheory.countablyAdditivePart`), with `(ν 0)_c` read on `𝓧` through `x ↦ x 0`. The
@@ -52,24 +53,26 @@ the smallest divergence to the i.i.d. saturation without this hypothesis
 * `ProbabilityTheory.mem_iidSaturation_of_pi_le_of_mem_generalizedNullLaws`: a finite measure whose
   powers are below the blocks of a generalized null law is in the i.i.d. saturation.
 * `ProbabilityTheory.exists_mem_generalizedNullLaws_pi_le_and_klIntegral_eq_bipolarRate`: for a
-  nonempty null of probability measures, some member `R` of the i.i.d. saturation with
+  nonempty null of measures of mass at most one, some member `R` of the i.i.d. saturation with
   `klIntegral Q₁ R = d` has its powers below the blocks of a generalized null law.
 * `ProbabilityTheory.exists_mem_generalizedNullLaws_forall_partitionDivergence_le`,
   `ProbabilityTheory.exists_mem_generalizedNullLaws_bipolarRate_eq`: for a nonempty null of
-  probability measures, there is a generalized null law at the bipolar rate.
-* `ProbabilityTheory.bipolarRate_eq_iInf_generalizedNullLaws`: the bipolar rate is the smallest
-  divergence rate to a generalized null law [DS26, Theorem 4.16].
+  measures of mass at most one, there is a generalized null law at the bipolar rate.
+* `ProbabilityTheory.bipolarRate_eq_iInf_generalizedNullLaws`: for a null of measures of mass at
+  most one, the bipolar rate is the smallest divergence rate to a generalized null law
+  [DS26, Theorem 4.16].
 * `exists_mem_generalizedNullLaws_klIntegral_countablyAdditivePart_le_bipolarRate` (in
   `ProbabilityTheory`), `ProbabilityTheory.iInf_klIntegral_countablyAdditivePart_le_bipolarRate`:
-  for a nonempty null of probability measures, some generalized null law `ν` has
-  `klIntegral Q₁ (ν 0)_c ≤ d`; for every null of probability measures, the infimum over the
+  for a nonempty null of measures of mass at most one, some generalized null law `ν` has
+  `klIntegral Q₁ (ν 0)_c ≤ d`; for every null of measures of mass at most one, the infimum over the
   generalized null laws `ν` of `klIntegral Q₁ (ν 0)_c` is at most `d`.
 * `ProbabilityTheory.map_countablyAdditivePart_mem_iidSaturation`: for a null of measures of mass
   at most one and a generalized null law `ν`, if `(ν k)_c` is the `(k + 1)`-th power of `(ν 0)_c`
   for every `k`, then `(ν 0)_c` is in the i.i.d. saturation.
 * `ProbabilityTheory.bipolarRate_eq_iInf_klIntegral_countablyAdditivePart`: for a null of
-  probability measures, if `(ν k)_c` is the `(k + 1)`-th power of `(ν 0)_c` for every generalized
-  null law `ν` and every `k`, then `d = ⨅ ν, klIntegral Q₁ (ν 0)_c` [EVR26, Note 43, Corollary 5].
+  measures of mass at most one, if `(ν k)_c` is the `(k + 1)`-th power of `(ν 0)_c` for every
+  generalized null law `ν` and every `k`, then `d = ⨅ ν, klIntegral Q₁ (ν 0)_c`
+  [EVR26, Note 43, Corollary 5].
 
 ## Implementation notes
 
@@ -86,8 +89,9 @@ the smallest divergence to the i.i.d. saturation without this hypothesis
   all the blocks, these limits are a generalized null law `ν`. Since `R ^ (k + 1)` is below `ν k`,
   data processing (`ProbabilityTheory.partitionDivergence_le_klIntegral`) and the tensorization of
   `klIntegral` give `H(Q₁ ^ (k + 1) | ν k) ≤ klIntegral (Q₁ ^ (k + 1)) (R ^ (k + 1)) = (k + 1) d`
-  for every `k`. In [DS26, proof of Theorem 4.16], the minimizer comes instead from the compactness
-  of the generalized null laws and the finite partitions of the blocks.
+  for every `k`. In [DS26, proof of Theorem 4.16], where the null consists of probability measures,
+  the minimizer comes instead from the compactness of the generalized null laws and the finite
+  partitions of the blocks.
 * **When the countably additive parts are powers** [EVR26, Note 43, Corollary 5]. If `(ν k)_c`
   is the `(k + 1)`-th power of `(ν 0)_c` for every `k`, then the powers of `(ν 0)_c` are below the
   blocks of `ν`, so `(ν 0)_c` is in the i.i.d. saturation, and the bipolar rate is at most the
@@ -109,9 +113,9 @@ and the minimizer through the formula for the rate [EVR26, Note 58].
 
 * [DS26] R. Degenne and G. Serré, *The optimal rates of sequential testing and bandit
   identification*, arXiv:2612.05673v1.
-* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 55 and
-  the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
-  refereed by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*, and
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 43, *Is the bipolar rate `KL_inf` to the i.i.d. saturation?*, and
   Note 58, *The bipolar rate is a single-letter relative entropy, on every measurable space*.
 -/
 
@@ -165,33 +169,29 @@ theorem mem_iidSaturation_of_pi_le_of_mem_generalizedNullLaws {R : Measure 𝓧}
   exact mem_effectiveSet_sampleNull_of_le_of_mem_generalizedNullLaws hν (hR k)
 
 /-- **The minimizer of the formula for the rate is below a generalized null law.** For a probability
-measure `Q₁` and a nonempty null `S₁` of probability measures, there are a generalized null law `ν`
-and a member `R` of the i.i.d. saturation with `klIntegral Q₁ R` equal to the bipolar rate, such
-that `R ^ (k + 1)` is at most the block `ν k` on the measurable sets, for every `k`. -/
+measure `Q₁` and a nonempty null `S₁` of measures of mass at most one, there are a generalized null
+law `ν` and a member `R` of the i.i.d. saturation with `klIntegral Q₁ R` equal to the bipolar rate,
+such that `R ^ (k + 1)` is at most the block `ν k` on the measurable sets, for every `k`. -/
 theorem exists_mem_generalizedNullLaws_pi_le_and_klIntegral_eq_bipolarRate (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁_ne : S₁.Nonempty) :
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (hS₁_ne : S₁.Nonempty) :
     ∃ ν ∈ generalizedNullLaws S₁, ∃ R ∈ iidSaturation S₁,
       (∀ k s, MeasurableSet s → Measure.pi (fun _ : Fin (k + 1) ↦ R) s ≤ ν k s) ∧
       klIntegral Q₁ R = bipolarRate Q₁ S₁ := by
   obtain ⟨𝓥, R, h𝓥, hR1, hRn, hR⟩ :=
     exists_ultrafilter_pi_le_and_klIntegral_le_bipolarRate Q₁ hS₁ hS₁_ne
   have : IsFiniteMeasure R := ⟨hR1.trans_lt ENNReal.one_lt_top⟩
-  have hν : (fun k s ↦ ultrafilterContent 𝓥 (fun P ↦ Measure.pi fun _ : Fin (k + 1) ↦ P) s) ∈
-      generalizedNullLaws S₁ := by
-    rw [generalizedNullLaws_def]
-    refine mem_closure_of_tendsto (f := blockLaws) (b := (𝓥 : Filter (Measure 𝓧))) ?_
-      (mem_of_superset h𝓥 fun P hP ↦ mem_image_of_mem _ hP)
-    simp only [tendsto_pi_nhds, blockLaws_apply]
-    exact fun k s ↦ tendsto_ultrafilterContent 𝓥 _ s
+  have hν := ultrafilterContent_pi_mem_generalizedNullLaws (P := fun P ↦ P)
+    (eventually_mem_set.2 h𝓥)
   have hRS := mem_iidSaturation_of_pi_le_of_mem_generalizedNullLaws hν fun k ↦ hRn (k + 1)
   exact ⟨_, hν, R, hRS, fun k ↦ hRn (k + 1), hR.antisymm
-    (bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ (fun P hP ↦ (hS₁ P hP).measure_univ.le) hRS)⟩
+    (bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁ hRS)⟩
 
 /-- **A generalized null law at the bipolar rate** [DS26, proof of Theorem 4.16]: for a
-probability measure `Q₁` and a nonempty null `S₁` of probability measures, there is a generalized
-null law `ν` with `H(Q₁ ^ (k + 1) | ν k) ≤ (k + 1) d` for every `k`, with `d` the bipolar rate. -/
+probability measure `Q₁` and a nonempty null `S₁` of measures of mass at most one, there is a
+generalized null law `ν` with `H(Q₁ ^ (k + 1) | ν k) ≤ (k + 1) d` for every `k`, with `d` the
+bipolar rate. -/
 theorem exists_mem_generalizedNullLaws_forall_partitionDivergence_le (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁_ne : S₁.Nonempty) :
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (hS₁_ne : S₁.Nonempty) :
     ∃ ν ∈ generalizedNullLaws S₁, ∀ k : ℕ,
       partitionDivergence (Measure.pi fun _ : Fin (k + 1) ↦ Q₁) (ν k) ≤
         ((k + 1 : ℕ) : EReal) * bipolarRate Q₁ S₁ := by
@@ -199,37 +199,35 @@ theorem exists_mem_generalizedNullLaws_forall_partitionDivergence_le (Q₁ : Mea
     exists_mem_generalizedNullLaws_pi_le_and_klIntegral_eq_bipolarRate Q₁ hS₁ hS₁_ne
   have := (mem_iidSaturation_iff.1 hRS).1
   refine ⟨ν, hν, fun k ↦ (partitionDivergence_le_klIntegral _ (hRν k) fun s _ ↦
-    apply_ne_top_of_mem_generalizedNullLaws (fun P hP ↦ (hS₁ P hP).measure_univ.le) hν k s).trans_eq
-      ?_⟩
+    apply_ne_top_of_mem_generalizedNullLaws hS₁ hν k s).trans_eq ?_⟩
   simp [klIntegral_pi, hR]
 
 /-- **The infimum over the generalized null laws is attained** [DS26, Theorem 4.16]: for a
-probability measure `Q₁` and a nonempty null `S₁` of probability measures, there is a generalized
-null law `ν` with `d = ⨆ k, H(Q₁ ^ (k + 1) | ν k) / (k + 1)`. -/
+probability measure `Q₁` and a nonempty null `S₁` of measures of mass at most one, there is a
+generalized null law `ν` with `d = ⨆ k, H(Q₁ ^ (k + 1) | ν k) / (k + 1)`. -/
 theorem exists_mem_generalizedNullLaws_bipolarRate_eq (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁_ne : S₁.Nonempty) :
+    (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (hS₁_ne : S₁.Nonempty) :
     ∃ ν ∈ generalizedNullLaws S₁, bipolarRate Q₁ S₁ = ⨆ k : ℕ,
       partitionDivergence (Measure.pi fun _ : Fin (k + 1) ↦ Q₁) (ν k) / ((k + 1 : ℕ) : EReal) := by
   obtain ⟨ν, hν, hle⟩ := exists_mem_generalizedNullLaws_forall_partitionDivergence_le Q₁ hS₁ hS₁_ne
   refine ⟨ν, hν, le_antisymm (bipolarRate_le_iSup_partitionDivergence_div_of_mem_generalizedNullLaws
-    Q₁ (fun P hP ↦ (hS₁ P hP).measure_univ.le) hν) (iSup_le fun k ↦ ?_)⟩
+    Q₁ hS₁ hν) (iSup_le fun k ↦ ?_)⟩
   rw [EReal.div_le_iff_le_mul (by exact_mod_cast k.succ_pos) (EReal.natCast_ne_top _)]
   exact hle k
 
 /-- **The bipolar rate through the generalized null laws** [DS26, Theorem 4.16]: on every
-measurable space, for a probability measure `Q₁` and a null `S₁` of probability measures, the
-bipolar rate is the smallest divergence rate from `Q₁` to a generalized null law,
+measurable space, for a probability measure `Q₁` and a null `S₁` of measures of mass at most one,
+the bipolar rate is the smallest divergence rate from `Q₁` to a generalized null law,
 `d = ⨅ ν, ⨆ k, H(Q₁ ^ (k + 1) | ν k) / (k + 1)`. -/
 theorem bipolarRate_eq_iInf_generalizedNullLaws (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+    (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) :
     bipolarRate Q₁ S₁ = ⨅ ν ∈ generalizedNullLaws S₁, ⨆ k : ℕ,
       partitionDivergence (Measure.pi fun _ : Fin (k + 1) ↦ Q₁) (ν k) / ((k + 1 : ℕ) : EReal) := by
   rcases S₁.eq_empty_or_nonempty with rfl | hS₁_ne
   · simp [bipolarRate_empty]
   obtain ⟨ν, hν, hνeq⟩ := exists_mem_generalizedNullLaws_bipolarRate_eq Q₁ hS₁ hS₁_ne
   refine le_antisymm (le_iInf₂ fun ν' hν' ↦
-    bipolarRate_le_iSup_partitionDivergence_div_of_mem_generalizedNullLaws Q₁
-      (fun P hP ↦ (hS₁ P hP).measure_univ.le) hν') ?_
+    bipolarRate_le_iSup_partitionDivergence_div_of_mem_generalizedNullLaws Q₁ hS₁ hν') ?_
   rw [hνeq]
   exact iInf₂_le ν hν
 
@@ -237,18 +235,17 @@ theorem bipolarRate_eq_iInf_generalizedNullLaws (Q₁ : Measure 𝓧) [IsProbabi
 
 /-- **A generalized null law at which the divergence to the countably additive part of the first
 block is at most the bipolar rate** [EVR26, Note 43, proof of Corollary 5]: for a probability
-measure `Q₁` and a nonempty null of probability measures, there is a generalized null law `ν` such
-that the divergence `klIntegral` from `Q₁` to the countably additive part of `ν 0`, read on `𝓧`, is
-at most the bipolar rate. -/
+measure `Q₁` and a nonempty null of measures of mass at most one, there is a generalized null law
+`ν` such that the divergence `klIntegral` from `Q₁` to the countably additive part of `ν 0`, read on
+`𝓧`, is at most the bipolar rate. -/
 theorem exists_mem_generalizedNullLaws_klIntegral_countablyAdditivePart_le_bipolarRate
-    (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
     (hS₁_ne : S₁.Nonempty) :
     ∃ ν ∈ generalizedNullLaws S₁,
       klIntegral Q₁ ((countablyAdditivePart (ν 0)).map fun x ↦ x 0) ≤ bipolarRate Q₁ S₁ := by
   obtain ⟨ν, hν, R, -, hRν, hR⟩ :=
     exists_mem_generalizedNullLaws_pi_le_and_klIntegral_eq_bipolarRate Q₁ hS₁ hS₁_ne
-  have := isFiniteMeasure_countablyAdditivePart_of_mem_generalizedNullLaws
-    (fun P hP ↦ (hS₁ P hP).measure_univ.le) hν 0
+  have := isFiniteMeasure_countablyAdditivePart_of_mem_generalizedNullLaws hS₁ hν 0
   refine ⟨ν, hν, (klIntegral_anti_right ?_).trans_eq hR⟩
   -- `MeasurableEquiv.piUnique` is the evaluation at `default`, which is `0` by definition
   calc R = (Measure.pi fun _ : Fin (0 + 1) ↦ R).map fun x ↦ x 0 :=
@@ -258,11 +255,11 @@ theorem exists_mem_generalizedNullLaws_klIntegral_countablyAdditivePart_le_bipol
 
 /-- **The divergence to the countably additive part of the first block of a generalized null law
 can be as small as the bipolar rate** [EVR26, Note 43, proof of Corollary 5]: for a probability
-measure `Q₁` and a null of probability measures, the infimum over the generalized null laws `ν` of
-the divergence `klIntegral` from `Q₁` to the countably additive part of `ν 0`, read on `𝓧`, is at
-most the bipolar rate. -/
+measure `Q₁` and a null of measures of mass at most one, the infimum over the generalized null laws
+`ν` of the divergence `klIntegral` from `Q₁` to the countably additive part of `ν 0`, read on `𝓧`,
+is at most the bipolar rate. -/
 theorem iInf_klIntegral_countablyAdditivePart_le_bipolarRate (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) :
     ⨅ ν ∈ generalizedNullLaws S₁,
       klIntegral Q₁ ((countablyAdditivePart (ν 0)).map fun x ↦ x 0) ≤ bipolarRate Q₁ S₁ := by
   rcases S₁.eq_empty_or_nonempty with rfl | hS₁_ne
@@ -286,21 +283,20 @@ theorem map_countablyAdditivePart_mem_iidSaturation (hS₁ : ∀ P ∈ S₁, P u
   simpa using countablyAdditivePart_apply_le (blockContent hν k) hs
 
 /-- **When the countably additive parts are powers, the rate has one letter**
-[EVR26, Note 43, Corollary 5]: for a probability measure `Q₁` and a null `S₁` of probability
-measures, if the countably additive part of every block `ν k` of every generalized null law `ν` is
-the `(k + 1)`-th power of the countably additive part of `ν 0`, read on `𝓧`, then the bipolar rate
-is the smallest divergence `klIntegral` from `Q₁` to the countably additive part of the first block
-of a generalized null law. -/
+[EVR26, Note 43, Corollary 5]: for a probability measure `Q₁` and a null `S₁` of measures of
+mass at most one, if the countably additive part of every block `ν k` of every generalized null law
+`ν` is the `(k + 1)`-th power of the countably additive part of `ν 0`, read on `𝓧`, then the bipolar
+rate is the smallest divergence `klIntegral` from `Q₁` to the countably additive part of the first
+block of a generalized null law. -/
 theorem bipolarRate_eq_iInf_klIntegral_countablyAdditivePart (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P)
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P univ ≤ 1)
     (h : ∀ ν ∈ generalizedNullLaws S₁, ∀ k : ℕ, countablyAdditivePart (ν k) =
       Measure.pi fun _ : Fin (k + 1) ↦ (countablyAdditivePart (ν 0)).map fun x ↦ x 0) :
     bipolarRate Q₁ S₁ = ⨅ ν ∈ generalizedNullLaws S₁,
       klIntegral Q₁ ((countablyAdditivePart (ν 0)).map fun x ↦ x 0) := by
-  have hS₁' : ∀ P ∈ S₁, P univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
   refine le_antisymm (le_iInf₂ fun ν hν ↦ ?_)
     (iInf_klIntegral_countablyAdditivePart_le_bipolarRate Q₁ hS₁)
-  exact bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁'
-    (map_countablyAdditivePart_mem_iidSaturation hS₁' hν (h ν hν))
+  exact bipolarRate_le_klIntegral_of_mem_iidSaturation Q₁ hS₁
+    (map_countablyAdditivePart_mem_iidSaturation hS₁ hν (h ν hν))
 
 end ProbabilityTheory
