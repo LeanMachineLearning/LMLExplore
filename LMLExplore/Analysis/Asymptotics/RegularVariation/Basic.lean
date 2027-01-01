@@ -27,6 +27,8 @@ regularly varying function of index `0`.
 ## Main statements
 
 * `Asymptotics.IsRegularlyVarying.index_unique`: the index is unique.
+* `Asymptotics.IsRegularlyVarying.index_nonneg`: the index is nonnegative if `f (t * x) ≤ f x` holds
+  frequently, for some `t` in `(0, 1)`.
 * `Asymptotics.isRegularlyVarying_const`, `Asymptotics.isRegularlyVarying_rpow`: a positive constant
   is slowly varying, and `x ↦ x ^ ρ` is regularly varying of index `ρ`.
 * `Asymptotics.IsRegularlyVarying.mul`, `Asymptotics.IsRegularlyVarying.inv`,
@@ -36,6 +38,8 @@ regularly varying function of index `0`.
   if `x ↦ f x / x ^ ρ` is slowly varying.
 * `Asymptotics.IsRegularlyVarying.of_isEquivalent`: a measurable function that is asymptotically
   equivalent to a regularly varying function is regularly varying of the same index.
+* `Asymptotics.IsRegularlyVarying.of_tendsto_div`: the same for a measurable function whose ratio to
+  a regularly varying function has a finite positive limit.
 * `Asymptotics.isRegularlyVarying_comp_inv_atTop_iff`,
   `Asymptotics.isRegularlyVarying_comp_inv_nhdsGT_zero_iff`: the passage between `∞` and `0⁺`.
 
@@ -88,6 +92,17 @@ lemma IsRegularlyVarying.index_unique [l.NeBot] (hf : IsRegularlyVarying f ρ l)
     (hf' : IsRegularlyVarying f ρ' l) : ρ = ρ' :=
   (Real.strictMono_rpow_of_base_gt_one one_lt_two).injective <|
     tendsto_nhds_unique (hf.tendsto_div 2 two_pos) (hf'.tendsto_div 2 two_pos)
+
+/-- If `f` is regularly varying of index `ρ` and, for some `t` in `(0, 1)`, the inequality
+`f (t * x) ≤ f x` holds frequently along `l`, then `ρ ≥ 0`. This applies to the functions that are
+monotone on `(0, ∞)`, at `∞` and at `0⁺`. -/
+lemma IsRegularlyVarying.index_nonneg (hf : IsRegularlyVarying f ρ l) {t : ℝ} (ht0 : 0 < t)
+    (ht1 : t < 1) (h : ∃ᶠ x in l, f (t * x) ≤ f x) : 0 ≤ ρ := by
+  have h1 : t ^ ρ ≤ 1 := by
+    refine le_of_tendsto_of_frequently (hf.tendsto_div t ht0) ?_
+    exact (h.and_eventually hf.eventually_pos).mono fun x hx ↦ (div_le_one hx.2).2 hx.1
+  by_contra! hρ
+  exact (Real.one_lt_rpow_of_pos_of_lt_one_of_neg ht0 ht1 hρ).not_ge h1
 
 /-! ### Calculus -/
 
@@ -167,6 +182,15 @@ lemma of_isEquivalent (hf : IsRegularlyVarying f ρ l) (hg : Measurable g) (hgf 
     filter_upwards [hf.eventually_pos, hf.eventually_pos_const_mul ht] with x hx hx'
     simp only [Pi.div_apply, Function.comp_apply]
     rw [div_mul_div_cancel₀ hx'.ne', div_div_div_cancel_right₀ hx.ne']
+
+/-- A measurable function `g` whose ratio `g x / f x` to a regularly varying function `f` has a
+finite positive limit is regularly varying of the same index, along a filter that the maps
+`x ↦ t * x`, `t > 0`, preserve. -/
+lemma of_tendsto_div (hf : IsRegularlyVarying f ρ l) (hg : Measurable g) {a : ℝ} (ha : 0 < a)
+    (hgf : Tendsto (fun x ↦ g x / f x) l (𝓝 a))
+    (hl : ∀ t : ℝ, 0 < t → Tendsto (fun x ↦ t * x) l l) : IsRegularlyVarying g ρ l := by
+  refine (hf.const_mul ha).of_isEquivalent hg (isEquivalent_of_tendsto_one ?_) hl
+  simpa [Pi.div_def, mul_comm a, div_mul_eq_div_div, ha.ne'] using hgf.div_const a
 
 /-- If `f` is regularly varying of index `ρ` along `l`, then `x ↦ f x⁻¹` is regularly varying of
 index `-ρ` along the image of `l` by `x ↦ x⁻¹`. -/
