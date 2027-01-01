@@ -17,7 +17,7 @@ import LMLExplore.MeasureTheory.Constructions.Pi
 # The rate and the growth of the designs on a countable alphabet
 
 Finitely many sources `a : α` produce observations in a common measurable space `𝓧`, an instance
-is a family `μ : α → Measure 𝓧` of probability measures, and `Λ` is a set of such instances. The
+is a family `μ : α → Measure 𝓧` of probability measures, and `Λ` is a set of instances. The
 rate `D* = designRate μ Λ` of the designs is at most the entropy constant
 `⨆ w ∈ Δ, ⨅ ν ∈ Λ, ∑ a, w a * klDiv (μ a) (ν a)`, with equality on a finite alphabet
 (`LMLExplore.EValues.BipolarRate.Design.Finite`). On a countable alphabet
@@ -151,55 +151,51 @@ variable [Countable 𝓧] [MeasurableSingletonClass 𝓧]
 /-- **The bipolar rate of the tables of a design on a countable alphabet.** On a countable space
 with measurable singletons, the bipolar rate of the tables of the design `r` under an instance `μ`
 of probability measures against the tables under the instances of a set `Λ` of instances of
-probability measures is `⨅ ν ∈ Λ^v, ∑ a, r a * klIntegral (μ a) (ν a)`, over the pointwise closure
-`Λ^v` of `Λ` [EVR26, Note 41, Section 8]. -/
+measures of mass at most one is `⨅ ν ∈ Λ^v, ∑ a, r a * klIntegral (μ a) (ν a)`, over the pointwise
+closure `Λ^v` of `Λ` [EVR26, Note 41, Section 8]. -/
 theorem bipolarRate_designLaw_eq_iInf_sum_mul_klIntegral_of_countable (μ : α → Measure 𝓧)
-    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, ν a univ ≤ 1)
     (r : α → ℕ) :
     bipolarRate (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) =
       ⨅ ν ∈ instancePointwiseClosure Λ, ∑ a, (r a : EReal) * klIntegral (μ a) (ν a) := by
-  have hΛ1 : ∀ ν ∈ Λ, ∀ a, ν a univ ≤ 1 := fun ν hν a ↦ (hΛ ν hν a).measure_univ.le
-  rw [bipolarRate_eq_klInf_pointwiseClosure _ (by
-      rintro _ ⟨ν, hν, rfl⟩
-      have := hΛ ν hν
-      infer_instance), pointwiseClosure_image_designLaw ENNReal.one_ne_top hΛ1 r, klInf_def,
-    iInf_image]
+  rw [bipolarRate_eq_klInf_pointwiseClosure _
+      (forall_mem_image.2 fun ν hν ↦ designLaw_univ_le_one (hΛ ν hν) r),
+    pointwiseClosure_image_designLaw ENNReal.one_ne_top hΛ r, klInf_def, iInf_image]
   refine iInf_congr fun ν ↦ iInf_congr fun hν ↦ ?_
   have (a : α) : IsFiniteMeasure (ν a) :=
-    isFiniteMeasure_of_mem_instancePointwiseClosure (fun ν' hν' ↦ hΛ1 ν' hν' a)
+    isFiniteMeasure_of_mem_instancePointwiseClosure (fun ν' hν' ↦ hΛ ν' hν' a)
       ENNReal.one_ne_top hν
   exact klIntegral_designLaw μ ν r
 
 /-- **The growth of the designs on a countable alphabet** [DS26, Proposition 6.14]. On a countable
 space with measurable singletons, the growth of the designs proportional to `x : α → ℝ≥0`, for an
-instance `μ` of probability measures and a set `Λ` of instances of probability measures, is
+instance `μ` of probability measures and a set `Λ` of instances of measures of mass at most one, is
 `⨅ ν ∈ Λ^v, ∑ a, x a * klIntegral (μ a) (ν a)` over the pointwise closure `Λ^v` of `Λ`, with
 `0 * ∞ = 0`. The infimum is attained when `Λ` is nonempty
 (`exists_mem_instancePointwiseClosure_sum_mul_klIntegral_eq_designGrowth`). -/
 theorem designGrowth_eq_iInf_sum_mul_klIntegral_of_countable (μ : α → Measure 𝓧)
-    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, ν a univ ≤ 1)
     (x : α → ℝ≥0) :
     designGrowth μ Λ x = ⨅ ν ∈ instancePointwiseClosure Λ,
       ∑ a, ((x a : ℝ) : EReal) * klIntegral (μ a) (ν a) := by
   rcases Λ.eq_empty_or_nonempty with rfl | hne
   · simp
-  have hΛ1 : ∀ ν ∈ Λ, ∀ a, ν a univ ≤ 1 := fun ν hν a ↦ (hΛ ν hν a).measure_univ.le
   obtain ⟨ν, hν, h⟩ :=
     exists_mem_instancePointwiseClosure_sum_mul_klIntegral_eq_designGrowth μ hΛ hne x
   exact le_antisymm (le_iInf₂ fun ν hν ↦ designGrowth_le_sum_mul_klIntegral_of_mem_designSaturation
-    μ hΛ1 hne (instancePointwiseClosure_subset_designSaturation hΛ1 hν) x)
+    μ hΛ hne (instancePointwiseClosure_subset_designSaturation hΛ hν) x)
     ((iInf₂_le ν hν).trans_eq h)
 
 /-- **The rate of the designs on a countable alphabet** [DS26, Proposition 6.14]. On a
 countable space with measurable singletons, the rate of the designs of an instance `μ` of
-probability measures against a set `Λ` of instances of probability measures is
+probability measures against a set `Λ` of instances of measures of mass at most one is
 `⨆ w ∈ Δ, ⨅ ν ∈ Λ^v, ∑ a, w a * klIntegral (μ a) (ν a)` over the probability vectors `w` and the
 pointwise closure `Λ^v` of `Λ`, with `0 * ∞ = 0`. The members of `Λ^v` are instances of measures
 of mass at most one. There is at least one source: with none, the supremum over the empty simplex
 is `⊥` in `EReal`, while the rate of the designs is `0`. -/
 theorem designRate_eq_iSup_iInf_sum_mul_klIntegral_of_countable [Nonempty α]
     (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
+    (hΛ : ∀ ν ∈ Λ, ∀ a, ν a univ ≤ 1) :
     designRate μ Λ = ⨆ w ∈ LMLExplore.simplex α, ⨅ ν ∈ instancePointwiseClosure Λ,
       ∑ a, (w a : EReal) * klIntegral (μ a) (ν a) := by
   rw [designRate_eq_iSup_designGrowth μ hΛ]

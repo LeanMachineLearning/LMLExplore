@@ -117,7 +117,8 @@ theorem designGrowth_eq_weightedKLInf_of_finite_measurableSet
   by_cases hx : designGrowth μ Λ x = ⊤
   · exact le_top.trans_eq hx.symm
   obtain ⟨𝓥, S, h𝓥, hS1, hSn, hS⟩ :=
-    exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le μ hΛ hx
+    exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le μ
+      (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) hx
   refine (weightedKLInf_le_sum_mul_klIntegral_of_forall_exists_smul_le hΛ hS1
     (fun c hc ↦ ?_) x).trans hS
   have (a : α) : IsFiniteMeasure (S a) := ⟨(hS1 a).trans_lt ENNReal.one_lt_top⟩

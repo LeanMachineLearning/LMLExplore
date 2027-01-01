@@ -59,7 +59,9 @@ unless every factor is a probability measure.
   outside the range of `φ`, is an e-variable for `S`.
 * `ProbabilityTheory.IsTest.extend_zero`: the same extension by `0` for a test of level `α`.
 * `ProbabilityTheory.exists_isProbabilityMeasure_image_comap_some_eq`: a null of measures of mass at
-  most one on `Ω` is the set of the restrictions of a null of probability measures on `Option Ω`.
+  most one on `Ω` is the set of the restrictions of a null of probability measures on `Option Ω`;
+  `ProbabilityTheory.exists_isProbabilityMeasure_image_pi_comap_some_eq` is the same for a set of
+  families of measures.
 * `MeasurableEmbedding.image_comap_mapNull`, `MeasurableEmbedding.sampleNull_image_comap`: the
   restrictions of the members of the image of `S` by `φ` are the members of `S`, and the samples of
   the restrictions of the members of `S` are the restrictions of the samples of `S`.
@@ -263,6 +265,18 @@ theorem exists_isProbabilityMeasure_image_comap_some_eq (hS : ∀ P ∈ S, P uni
   refine Subset.antisymm (image_subset_iff.2 fun P hP ↦ hP.2) fun P hP ↦ ?_
   obtain ⟨P', hP', h⟩ := exists_isProbabilityMeasure_comap_some_eq (hS P hP)
   exact ⟨P', ⟨hP', by rwa [h]⟩, h⟩
+
+/-- Every set of families of measures of mass at most one on `Ω` is the set of the restrictions to
+`Ω` of a set of families of probability measures on `Option Ω`, which has one more point. -/
+theorem exists_isProbabilityMeasure_image_pi_comap_some_eq {ι : Type*} {Λ : Set (ι → Measure Ω)}
+    (hΛ : ∀ ν ∈ Λ, ∀ i, ν i univ ≤ 1) :
+    ∃ T : Set (ι → Measure (Option Ω)), (∀ ν ∈ T, ∀ i, IsProbabilityMeasure (ν i)) ∧
+      (fun ν i ↦ (ν i).comap some) '' T = Λ := by
+  choose! f hf using fun (P : Measure Ω) (hP : P univ ≤ 1) ↦
+    exists_isProbabilityMeasure_comap_some_eq hP
+  refine ⟨(fun ν i ↦ f (ν i)) '' Λ, forall_mem_image.2 fun ν hν i ↦ (hf _ (hΛ ν hν i)).1, ?_⟩
+  rw [image_image]
+  exact (image_congr fun ν hν ↦ funext fun i ↦ (hf _ (hΛ ν hν i)).2).trans (image_id' Λ)
 
 end MapNull
 

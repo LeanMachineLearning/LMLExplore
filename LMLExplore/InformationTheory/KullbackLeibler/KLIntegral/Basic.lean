@@ -89,6 +89,8 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
   s-finite `μ`, a σ-finite `ν` and a measurable map that generates the σ-algebra up to the null sets
   of a measure that dominates `μ` and `ν`, and `ProbabilityTheory.klIntegral_map_of_le_comap`: its
   case of a map that generates the σ-algebra, such as a measurable embedding.
+* `MeasurableEmbedding.klIntegral_map_left`: for an s-finite `μ`, a σ-finite `ν` and a measurable
+  embedding `φ`, `klIntegral (μ.map φ) ν = klIntegral μ (ν.comap φ)`.
 * `ProbabilityTheory.klIntegral_eq_eintegral_log_rnDeriv`: for `μ ≪ ν`, `klIntegral μ ν` is the
   expected logarithm of the likelihood ratio `μ.rnDeriv ν` under `μ`.
 * `ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub`: for finite measures `Q`, `P`
@@ -495,6 +497,16 @@ theorem klIntegral_map_of_le_comap [SFinite μ] [SigmaFinite ν] {g : Ω → Ω'
   klIntegral_map_of_le_eventuallyMeasurableSpace (ρ := μ + ν) hg
     (hgen.trans le_eventuallyMeasurableSpace) (Measure.AbsolutelyContinuous.rfl.add_right ν)
     (add_comm ν μ ▸ Measure.AbsolutelyContinuous.rfl.add_right μ)
+
+/-- **The divergence from a measure carried by the range of a measurable embedding** `φ`: for an
+s-finite measure `μ` and a σ-finite measure `ν`, the divergence from `μ.map φ` to `ν` is the
+divergence from `μ` to the restriction `ν.comap φ`. -/
+theorem _root_.MeasurableEmbedding.klIntegral_map_left [SFinite μ] {ν : Measure Ω'} [SigmaFinite ν]
+    {φ : Ω → Ω'} (hφ : MeasurableEmbedding φ) :
+    klIntegral (μ.map φ) ν = klIntegral μ (ν.comap φ) := by
+  have := SigmaFinite.comap ν hφ.measurable.nullMeasurable
+  rw [← klIntegral_map_of_le_comap hφ.measurable hφ.comap_eq.ge, hφ.map_comap]
+  exact (klIntegral_restrict_right (by simp [hφ.map_apply])).symm
 
 /-- **Differences of relative entropies.** For finite measures `Q`, `P` and `P'` with `Q ≪ P'`
 and `klIntegral Q P` finite, and densities `p` and `p'` of `P` and `P'` with respect to a

@@ -80,13 +80,14 @@ theorem setOf_isProbabilityMeasure_iidSaturation_cond_dirac_mixtures [IsProbabil
       (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1), IsProbabilityMeasure P := by
     rintro _ ⟨j, rfl⟩
     exact isProbabilityMeasure_cond_dirac_mixture (hQ j)
+  have hS1 := fun P hP ↦ (hS P hP).measure_univ.le
   ext R
   refine ⟨fun ⟨hR, hRp⟩ ↦ ?_, fun hR ↦ ⟨?_, hS R hR⟩⟩
-  · rw [mem_iidSaturation_iff_mem_pointwiseClosure hS, pointwiseClosure_cond_dirac_mixtures,
+  · rw [mem_iidSaturation_iff_mem_pointwiseClosure hS1, pointwiseClosure_cond_dirac_mixtures,
       mem_insert_iff] at hR
     -- the other member `Q / 2` of the pointwise closure has mass `1 / 2`
     exact hR.resolve_left fun h ↦ by simpa [h] using hRp.measure_univ
   · have := hS R hR
-    exact (mem_iidSaturation_iff_mem_pointwiseClosure hS).2 (subset_pointwiseClosure hR)
+    exact (mem_iidSaturation_iff_mem_pointwiseClosure hS1).2 (subset_pointwiseClosure hR)
 
 end ProbabilityTheory

@@ -305,8 +305,8 @@ theorem exists_sum_mul_klDiv_add_lintegral_le (μ : α → Measure 𝓧)
       ((fun ν ↦ designLaw ν (proportionalDesign x 0 q)) '' Λ) <
         ((q * (D + (ε / 2 : ℝ≥0)) : ℝ≥0∞) : EReal) ∧ q ≠ 0 := by
     refine (Frequently.and_eventually (fun h ↦ ?_) (eventually_ne_atTop 0)).exists
-    have h1 := (le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw hΛ
-      (h.mono fun q hq ↦ not_lt.1 hq)).trans hD
+    have h1 := (le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw
+      (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) (h.mono fun q hq ↦ not_lt.1 hq)).trans hD
     rw [EReal.coe_ennreal_le_coe_ennreal_iff] at h1
     exact h1.not_gt (ENNReal.lt_add_right ENNReal.coe_ne_top (by simpa using hε2))
   have hr (a : α) : (q : ℝ≥0) * x a ≤ proportionalDesign x 0 q a :=
