@@ -6,9 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.Saturation
+public import LMLExplore.MeasureTheory.Measure.AddContent.Ultrafilter
 import LMLExplore.EValues.BipolarRate.Design.Growth
 import LMLExplore.EValues.BipolarRate.Design.Saturation.Attainment
 import LMLExplore.EValues.BipolarRate.MeasurableEmbedding
+import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import TauCeti.MeasureTheory.MeasurableSpace.Option
 
@@ -26,6 +28,9 @@ no member of the saturation is closer to `Q₁` than the null.
 
 ## Main statements
 
+* `ProbabilityTheory.exists_ultrafilter_pi_le_and_klIntegral_le_bipolarRate`: for a nonempty null of
+  probability measures, a measure at relative entropy at most `d` whose powers are all below limits
+  of the powers of the members of the null, along one ultrafilter.
 * `ProbabilityTheory.exists_mem_iidSaturation_klIntegral_eq_bipolarRate`: the bipolar rate is
   attained in the i.i.d. saturation.
 * `ProbabilityTheory.bipolarRate_eq_klInf_iidSaturation`: `d = klInf Q₁ (iidSaturation S₁)`.
@@ -34,9 +39,10 @@ no member of the saturation is closer to `Q₁` than the null.
 
 ## Implementation notes
 
-For a null of probability measures, this is the attainment of the growth of the designs in the
-design saturation, for one source and the weight `1`. A null of measures of mass at most one is the
-set of the restrictions of a null of probability measures on a space with one more point
+For a null of probability measures, the minimizer comes from the growth of the designs with one
+source (`ProbabilityTheory.exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le`), which at the
+weight `1` is at most the bipolar rate. A null of measures of mass at most one is the set of the
+restrictions of a null of probability measures on a space with one more point
 (`ProbabilityTheory.exists_isProbabilityMeasure_image_comap_some_eq`).
 
 The statements are adapted from `EValuesResearch/Results/SingleLetterRate/Attainment.lean` in
@@ -47,16 +53,51 @@ The statements are adapted from `EValuesResearch/Results/SingleLetterRate/Attain
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
   by AI agents: Note 58, *The bipolar rate is a single-letter relative entropy, on every measurable
-  space*, Section 2.
+  space*, Sections 2 and 5.
 -/
 
 public section
 
-open MeasureTheory Set
+open Filter MeasureTheory Set
 
 namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
+
+/-- **The bipolar rate in the limit of one ultrafilter** [EVR26, Note 58, Section 5]. For a
+probability measure `Q₁` and a nonempty null `S₁` of probability measures, there are an ultrafilter
+on the measures that contains `S₁`, and a measure `R` of mass at most one with
+`klIntegral Q₁ R ≤ bipolarRate Q₁ S₁`, such that for every `n` the law `R ^ n` is below the limit of
+the laws `P ^ n` along the ultrafilter, on the measurable sets. -/
+theorem exists_ultrafilter_pi_le_and_klIntegral_le_bipolarRate (Q₁ : Measure 𝓧)
+    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hne : S₁.Nonempty) :
+    ∃ (𝓥 : Ultrafilter (Measure 𝓧)) (R : Measure 𝓧), S₁ ∈ 𝓥 ∧ R univ ≤ 1 ∧
+      (∀ n s, MeasurableSet s → Measure.pi (fun _ : Fin n ↦ R) s ≤
+        ultrafilterContent 𝓥 (fun P ↦ Measure.pi fun _ : Fin n ↦ P) s) ∧
+      klIntegral Q₁ R ≤ bipolarRate Q₁ S₁ := by
+  rcases eq_or_ne (bipolarRate Q₁ S₁) ⊤ with hd | hd
+  · -- an infinite rate: the limit along the principal ultrafilter of a member of the null
+    obtain ⟨P, hP⟩ := hne
+    refine ⟨pure P, P, hP, (hS₁ P hP).measure_univ.le, fun n s _ ↦ ?_, hd ▸ le_top⟩
+    exact (ultrafilterContent_eq_iff.2 (tendsto_pure_nhds _ P)).ge
+  -- the growth of the designs with one source, of weight `1`, is at most the bipolar rate
+  have hΛ : ∀ ν ∈ (fun P (_ : Unit) ↦ P) '' S₁, ∀ a, IsProbabilityMeasure (ν a) :=
+    forall_mem_image.2 fun P hP _ ↦ hS₁ P hP
+  have hle : designGrowth (fun _ : Unit ↦ Q₁) ((fun P _ ↦ P) '' S₁) 1 ≤ bipolarRate Q₁ S₁ := by
+    simpa [image_image] using designGrowth_le_mul_bipolarRate_of_forall_ne
+      (μ := fun _ : Unit ↦ Q₁) (a := ()) (fun ν hν ↦ (hΛ ν hν ()).measure_univ.le)
+      (hne.image _) (by simp) 1
+  obtain ⟨𝓥, S, h𝓥, hS1, hSn, hS⟩ := exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le
+    (fun _ : Unit ↦ Q₁) hΛ (ne_top_of_le_ne_top hd hle)
+  refine ⟨𝓥.map fun ν ↦ ν (), S (), ?_, hS1 (), fun n s hs ↦ ?_, by simpa using hS.trans hle⟩
+  · exact Ultrafilter.mem_map.2 (mem_of_superset h𝓥 (image_subset_iff.2 fun P hP ↦ hP))
+  -- the tables of a design with one source are the samples of its observations
+  have h (ν : Unit → Measure 𝓧) :=
+    (measurePreserving_designLaw_unique ν fun _ ↦ n).measure_preimage hs.nullMeasurableSet
+  rw [← h S]
+  refine (hSn _ _ ((MeasurableEquiv.measurable _) hs)).trans_eq (ultrafilterContent_eq_iff.2 ?_)
+  simp_rw [h]
+  exact tendsto_map'_iff.1 (tendsto_ultrafilterContent _ _ s)
 
 /-- For a null of probability measures, some member of the i.i.d. saturation is at relative entropy
 at most the bipolar rate. -/
@@ -65,13 +106,12 @@ private lemma exists_mem_iidSaturation_klIntegral_le_of_isProbabilityMeasure (Q�
     ∃ R ∈ iidSaturation S₁, klIntegral Q₁ R ≤ bipolarRate Q₁ S₁ := by
   rcases S₁.eq_empty_or_nonempty with rfl | hne
   · exact ⟨0, zero_mem_iidSaturation ∅, by simp [bipolarRate_empty]⟩
-  have hΛ : ∀ ν ∈ (fun P (_ : Unit) ↦ P) '' S₁, ∀ a, IsProbabilityMeasure (ν a) :=
-    forall_mem_image.2 fun P hP _ ↦ hS₁ P hP
-  obtain ⟨S, hS, hSx⟩ := exists_mem_designSaturation_sum_mul_klIntegral_eq_designGrowth
-    (fun _ : Unit ↦ Q₁) hΛ (hne.image _) 1
-  refine ⟨S (), by simpa [mem_designSaturation_iff_of_unique, image_image] using hS, ?_⟩
-  simpa [image_image] using hSx.trans_le (designGrowth_le_mul_bipolarRate_of_forall_ne (a := ())
-    (fun ν hν ↦ (hΛ ν hν ()).measure_univ.le) (hne.image _) (by simp) 1)
+  obtain ⟨𝓥, R, h𝓥, hR1, hRn, hR⟩ :=
+    exists_ultrafilter_pi_le_and_klIntegral_le_bipolarRate Q₁ hS₁ hne
+  refine ⟨R, mem_iidSaturation_iff.2 ⟨⟨hR1.trans_lt ENNReal.one_lt_top⟩, fun n _ ↦ ?_⟩, hR⟩
+  exact mem_effectiveSet_of_measure_le_liminf (l := 𝓥) (μs := fun P ↦ Measure.pi fun _ ↦ P)
+    (mem_of_superset h𝓥 fun P hP ↦ subset_effectiveSet (pi_mem_sampleNull hP))
+    fun s hs ↦ (hRn n s hs).trans_eq (tendsto_ultrafilterContent 𝓥 _ s).liminf_eq.symm
 
 /-- **The bipolar rate is attained in the i.i.d. saturation** [EVR26, Note 58, Theorem 1]. For a
 probability measure `Q₁` on an arbitrary measurable space and a null `S₁` of measures of mass at
