@@ -20,7 +20,9 @@ The relative entropy from the law `μ[|A]`, the probability measure `μ` conditi
 
 ## Main statements
 
-* `InformationTheory.klDiv_cond_le`: `klDiv (μ[|A]) μ ≤ log (1 / μ A)`.
+* `InformationTheory.klDiv_cond_le`: `klDiv (μ[|A]) μ ≤ log (1 / μ A)` in `EReal`.
+* `InformationTheory.klDiv_cond_ne_top`, `InformationTheory.toReal_klDiv_cond_le`: for `μ A ≠ 0`,
+  `klDiv (μ[|A]) μ` is finite, and the bound holds for real numbers.
 * `InformationTheory.ofReal_exp_mul_le_one_of_ofReal_le_klDiv_cond`: Csiszár's conditioning step
   [Csi84], `exp c * μ A ≤ 1` when `μ[|A]` is at relative entropy at least `c` from `μ`.
 
@@ -46,6 +48,24 @@ lemma klDiv_cond_le {μ : Measure 𝓧} [IsProbabilityMeasure μ] {A : Set 𝓧}
   refine coe_klDiv_le_log_inv_of_smul_le ?_
   rw [ProbabilityTheory.cond, smul_smul, ENNReal.mul_inv_cancel hμA (measure_ne_top μ A), one_smul]
   exact Measure.restrict_le_self
+
+/-- The relative entropy from the law `μ` conditioned on an event `A` of positive probability to `μ`
+is finite. -/
+lemma klDiv_cond_ne_top {μ : Measure 𝓧} [IsProbabilityMeasure μ] {A : Set 𝓧} (hμA : μ A ≠ 0) :
+    klDiv (μ[|A]) μ ≠ ∞ := by
+  intro htop
+  have h := klDiv_cond_le hμA
+  rw [htop, EReal.coe_ennreal_top, top_le_iff, ENNReal.log_eq_top_iff, ENNReal.inv_eq_top] at h
+  exact hμA h
+
+/-- The relative entropy from the law `μ` conditioned on an event `A` of positive probability to
+`μ`, as a real number, is at most `log (1 / μ A)`. -/
+lemma toReal_klDiv_cond_le {μ : Measure 𝓧} [IsProbabilityMeasure μ] {A : Set 𝓧} (hμA : μ A ≠ 0) :
+    (klDiv (μ[|A]) μ).toReal ≤ Real.log (μ.real A)⁻¹ := by
+  rw [← EReal.coe_le_coe_iff, EReal.coe_ennreal_toReal (klDiv_cond_ne_top hμA)]
+  refine (klDiv_cond_le hμA).trans_eq ?_
+  rw [ENNReal.log_pos_real (ENNReal.inv_ne_zero.2 (measure_ne_top μ A)) (ENNReal.inv_ne_top.2 hμA),
+    ENNReal.toReal_inv, measureReal_def]
 
 /-- **Csiszár's conditioning step** [Csi84]. If the probability measure `μ` conditioned on an event
 `A` of positive probability is at relative entropy at least `c` from `μ`, then `exp c * μ A ≤ 1`:
