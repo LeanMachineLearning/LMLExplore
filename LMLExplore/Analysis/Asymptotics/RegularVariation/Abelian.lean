@@ -227,9 +227,7 @@ private lemma tendsto_setIntegral_comp_div_div {l : Filter ℝ} [l.IsCountablyGe
     (hl.mono hmeas) hbound (hint.norm.const_mul C) ?_
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs
   rw [mul_left_comm]
-  refine Tendsto.const_mul _ (((hlim.comp (hmul s hs)).mul (hR.tendsto_div s hs)).congr' ?_)
-  filter_upwards [hR.eventually_pos_const_mul hs] with x hx
-  exact div_mul_div_cancel₀ hx.ne'
+  exact (hR.tendsto_comp_const_mul_div hlim hs (hmul s hs)).const_mul _
 
 /-- **Abelian theorem at `∞`.** Let `μ` be a measure on `ℝ` with `μ (0, s] < ∞` for every `s` and
 `μ (0, x] / R x → q` as `x → ∞`, where `R` is regularly varying of index `β` at `∞`. Let `g` be a
@@ -364,13 +362,9 @@ theorem tendsto_setIntegral_exp_neg_mul_div_atTop {c₀ : ℝ}
   -- the density `exp (-(c₁ * y))` makes the measure finite
   set c₁ := max c₀ 0
   have hc₁ : 0 ≤ c₁ := le_max_right _ _
-  have hint : IntegrableOn (fun y ↦ Real.exp (-(c₁ * y))) (Ioi 0) μ := by
-    refine hμ.integrable.mono' (by fun_prop) ?_
-    filter_upwards [ae_restrict_mem measurableSet_Ioi] with y hy
-    rw [Real.norm_of_nonneg (Real.exp_pos _).le]
-    have hy : 0 ≤ y := le_of_lt hy
-    gcongr
-    exact le_max_left _ _
+  have hint : IntegrableOn (fun y ↦ Real.exp (-(c₁ * y))) (Ioi 0) μ :=
+    integrable_exp_neg_mul_of_le hμ
+      (ae_restrict_of_forall_mem measurableSet_Ioi fun _ ↦ le_of_lt) (le_max_left _ _)
   have hfin (s : ℝ) : μ (Ioc 0 s) ≠ ∞ := measure_Ioc_ne_top_of_integrableOn_exp_neg_mul hμ s
   set ν := (μ.restrict (Ioi 0)).withDensity fun y ↦ ENNReal.ofReal (Real.exp (-(c₁ * y)))
   have : IsFiniteMeasure ν := isFiniteMeasure_withDensity_ofReal hint.integrable.2
