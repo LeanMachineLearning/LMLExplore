@@ -51,6 +51,10 @@ rounds only depends on `γ` and on the regret of the learner on the `m` examples
 
 * `isWeaklyLearnable_iff_exists_forall_le_sampleMargin`: weak learnability with edge `γ` by
   finitely many hypotheses is the existence of a majority vote with margin at least `γ`.
+* `IsWeaklyLearnable.exists_weakLearner`: weak learnability gives a weak learner for the algorithm.
+* `OnlineLearner.boostingWeights_eq_run`, `OnlineLearner.eq_boostingWeights_of_forall_lt`,
+  `OnlineLearner.boostingWeights_unique`: the weights of boosting are the unique plays of the
+  learner on the margins of the hypotheses returned for them, also on a finite horizon.
 * `OnlineLearner.sub_div_le_dotProduct_sampleMargin_boostingVote`: the margins of the vote of
   boosting through the regret, and `OnlineLearner.sampleMargin_boostingVote_pos`: the vote
   classifies an example correctly once the regret against it is less than `n γ`.
@@ -154,6 +158,18 @@ lemma isWeaklyLearnable_iff :
 lemma IsWeaklyLearnable.mono {γ' : ℝ} (hγ : IsWeaklyLearnable z y h γ) (hle : γ' ≤ γ) :
     IsWeaklyLearnable z y h γ' := fun q hq ↦ (hγ q hq).imp fun _ hb ↦ hle.trans hb
 
+/-- A sample that is weakly learnable with edge `γ` has a **weak learner**: a map `W` that returns
+for every distribution `q` on the sample one of the hypotheses `h b`, with mean margin at least `γ`
+under `q`. The constant sequence `fun _ ↦ W` is a weak learner for the boosting algorithm
+(`OnlineLearner.boostingVote`). -/
+lemma IsWeaklyLearnable.exists_weakLearner (hγ : IsWeaklyLearnable z y h γ) :
+    ∃ W : (ι → ℝ) → X → ℝ, ∀ q ∈ simplex ι,
+      W q ∈ Set.range h ∧ γ ≤ q ⬝ᵥ sampleMargin z y (W q) := by
+  have hex (q : ι → ℝ) (hq : q ∈ simplex ι) :
+      ∃ f ∈ Set.range h, γ ≤ q ⬝ᵥ sampleMargin z y f := Set.exists_range_iff.2 (hγ q hq)
+  choose! W hW using hex
+  exact ⟨W, hW⟩
+
 /-- **Weak learnability is the existence of a majority vote with a margin** [Ora, Section 15.4].
 For finitely many hypotheses `h b`, at least one, and a finite sample, every distribution on the
 sample gives some hypothesis a mean margin of at least `γ` if and only if some weighted majority
@@ -200,6 +216,26 @@ lemma boostingWeights_eq_run :
     A.boostingWeights c z y W =
       A.run c fun t ↦ sampleMargin z y (W t (A.boostingWeights c z y W t)) :=
   congrArg (A.run c) (funext (A.closedLoopFeedback_eq c _))
+
+variable {c z y W} in
+/-- **Uniqueness of the weights of boosting on a finite horizon.** Weights `q t` that are, at each
+round `t < n`, the play of `A` on the margins of the hypotheses returned for these weights agree
+with the weights of boosting on the rounds `t < n`. -/
+lemma eq_boostingWeights_of_forall_lt {q : ℕ → ι → ℝ} {n : ℕ}
+    (hq : ∀ t < n, q t = A.run c (fun s ↦ sampleMargin z y (W s (q s))) t) {t : ℕ} (ht : t < n) :
+    q t = A.boostingWeights c z y W t := by
+  rw [hq t ht, boostingWeights]
+  refine A.run_congr_feedback c fun s hs ↦ ?_
+  exact A.eq_closedLoopFeedback_of_forall_lt (φ := fun t q ↦ sampleMargin z y (W t q))
+    (fun r hr ↦ by rw [← hq r hr]) (hs.trans ht)
+
+variable {c z y W} in
+/-- **Uniqueness of the weights of boosting.** The weights of boosting are the unique sequence `q`
+of plays of `A` on the margins of the hypotheses returned for `q`. -/
+lemma boostingWeights_unique {q : ℕ → ι → ℝ}
+    (hq : ∀ t, q t = A.run c (fun s ↦ sampleMargin z y (W s (q s))) t) :
+    q = A.boostingWeights c z y W :=
+  funext fun t ↦ A.eq_boostingWeights_of_forall_lt (n := t + 1) (fun s _ ↦ hq s) t.lt_succ_self
 
 /-- **The vote of boosting** [Ora, Algorithm 15.5]: the average
 `n⁻¹ • ∑ t < n, W t (boostingWeights t)` of the hypotheses returned in the first `n` rounds. -/
@@ -289,10 +325,8 @@ theorem sub_sqrt_le_sampleMargin_boostingVote_exponentialWeights (hn : n ≠ 0)
     simpa only [regret_def, dotProduct] using h
   have h := sub_div_le_dotProduct_sampleMargin_boostingVote hn (fun t ht ↦ hγ t ht _ (hq t)) hR
   have e : √(2 * n * log (Fintype.card ι)) / n = √(2 * log (Fintype.card ι) / n) := by
-    have hn' : (0 : ℝ) < n := by positivity
-    rw [← sqrt_sq hn'.le, ← sqrt_div' _ (sq_nonneg _), sqrt_sq hn'.le]
-    congr 1
-    field_simp
+    rw [mul_right_comm, ← mul_sqrt_div_eq_sqrt_mul _ n.cast_nonneg,
+      mul_div_cancel_left₀ _ (Nat.cast_ne_zero.2 hn)]
   rwa [single_one_dotProduct, e] at h
 
 /-- **Boosting with exponentiated gradient has training error zero after more than
