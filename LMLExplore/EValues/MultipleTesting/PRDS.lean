@@ -326,10 +326,10 @@ section UpperTail
 variable {W : Ω → ℝ≥0∞}
 
 /-- Blanchard–Roquain upper-tail bound under arbitrary dependence,
-[WR22, Lemma 1 (iii)]. Here `G` is the set of admissible values, and
-the rounding cutoff is `sSup (G ∩ Set.Iic (W ω))`, the supremum of
-the elements of `G` at most `W ω`. The only assumption on `V` is that
-`V ω ∈ G` for almost every `ω`. -/
+[WR22, Lemma 1 (iii)]. Suppose `V ω ∈ G` for `P`-almost every `ω`,
+where `G` is the admissible set. Then the integral of `V` over the
+event `V ω ≤ W ω` is at most the integral of the rounded value
+`sSup (G ∩ Set.Iic (W ω))`. -/
 theorem lintegral_indicator_le_le_lintegral_sSup_inter_Iic
     {G : Set ℝ≥0∞} (hV : ∀ᵐ ω ∂P, V ω ∈ G) :
     ∫⁻ ω, Set.indicator {ω | V ω ≤ W ω} V ω ∂P ≤
