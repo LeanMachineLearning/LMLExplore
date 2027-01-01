@@ -24,7 +24,9 @@ the order of their values, such as a function of their ranks, is measurable.
 
 The lower tail `x ↦ μ (Iic x)` of a measure on a linear order with an order-closed topology whose
 open sets are measurable is monotone, hence measurable. If the topology is also second countable,
-then the points `x > a` with `μ (a, x] = 0` form a null set.
+then the points `x > a` with `μ (a, x] = 0` form a null set. On a dense linear order with a
+second-countable order topology, the upper tails `μ (Ioi x)` at the points `x > a`, if they are
+finite, determine the measure on `Ioi a`.
 
 ## Main statements
 
@@ -41,6 +43,9 @@ then the points `x > a` with `μ (a, x] = 0` form a null set.
 * `MeasureTheory.ae_restrict_Ioi_measure_Ioc_ne_zero`: `μ (a, x] ≠ 0` for `μ`-almost every `x > a`,
   for every measure `μ` on a linear order with a second-countable order-closed topology whose open
   sets are measurable.
+* `MeasureTheory.Measure.restrict_Ioi_eq_of_forall_measure_Ioi_eq`: two measures on a dense linear
+  order with a second-countable order topology that give the same finite mass to every ray `Ioi x`,
+  `x > a`, are equal on `Ioi a`.
 
 ## Implementation notes
 
@@ -51,6 +56,8 @@ The measurability of functions that are monotone on a set is adapted from
 -/
 
 public section
+
+open scoped ENNReal
 
 variable {α δ γ : Type*} [TopologicalSpace α] [MeasurableSpace α] [OpensMeasurableSpace α]
   [LinearOrder δ] [TopologicalSpace δ] [OrderTopology δ] [SecondCountableTopology δ]
@@ -123,5 +130,31 @@ lemma ae_restrict_Ioi_measure_Ioc_ne_zero {α : Type*} [TopologicalSpace α] [Li
   refine measure_null_of_forall_measure_Iic_eq_zero fun x hx ↦ ?_
   rw [Measure.restrict_apply measurableSet_Iic, Set.inter_comm, Set.Ioi_inter_Iic]
   simpa using hx
+
+/-- Two measures on a dense linear order with a second-countable order topology are equal on the ray
+`Ioi a` if they give the same finite mass to every ray `Ioi x` with `x > a`. The mass of `Ioi a` may
+be infinite. -/
+theorem Measure.restrict_Ioi_eq_of_forall_measure_Ioi_eq {α : Type*} [TopologicalSpace α]
+    [LinearOrder α] [OrderTopology α] [SecondCountableTopology α] [DenselyOrdered α]
+    [MeasurableSpace α] [BorelSpace α] {μ ν : Measure α} {a : α}
+    (hμ : ∀ x > a, μ (Set.Ioi x) ≠ ∞) (h : ∀ x > a, μ (Set.Ioi x) = ν (Set.Ioi x)) :
+    μ.restrict (Set.Ioi a) = ν.restrict (Set.Ioi a) := by
+  -- the ray `Ioi a` is the union of countably many rays `Ioi x`, `x > a`, of finite mass
+  obtain ⟨D, hD, hDd⟩ := TopologicalSpace.exists_countable_dense α
+  have hU : Set.Ioi a = ⋃ x ∈ D ∩ Set.Ioi a, Set.Ioi x := by
+    ext y
+    simp only [Set.mem_Ioi, Set.mem_iUnion, Set.mem_inter_iff, exists_prop]
+    refine ⟨fun hy ↦ ?_, fun ⟨x, hx, hxy⟩ ↦ hx.2.trans hxy⟩
+    obtain ⟨x, hx, hax, hxy⟩ := hDd.exists_between hy
+    exact ⟨x, ⟨hx, hax⟩, hxy⟩
+  rw [hU, restrict_biUnion_congr (hD.mono Set.inter_subset_left)]
+  intro x hx
+  have : IsFiniteMeasure (μ.restrict (Set.Ioi x)) := isFiniteMeasure_restrict.2 (hμ x hx.2)
+  refine ext_of_generate_finite (Set.range Set.Ioi)
+    (BorelSpace.measurable_eq.trans (borel_eq_generateFrom_Ioi α)) isPiSystem_Ioi ?_
+    (by simpa using h x hx.2)
+  rintro _ ⟨y, rfl⟩
+  rw [restrict_apply measurableSet_Ioi, restrict_apply measurableSet_Ioi, Set.Ioi_inter_Ioi]
+  exact h _ (lt_sup_of_lt_right hx.2)
 
 end MeasureTheory

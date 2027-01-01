@@ -7,12 +7,14 @@ module
 
 public import LMLExplore.EValues.RiskSafety.Basic
 public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.Probability.StochasticOrder.Integral
 import LMLExplore.Topology.Order.LiminfLimsup
 import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
 import Mathlib.Order.Monotone.Extension
 
 /-!
-# Post-hoc tests that are admissible against constant losses: a necessary criterion
+# Post-hoc tests that are admissible against constant losses: the criterion
 
 Let `P` be a simple null, `Q` a simple alternative, `LR ∈ [0, ∞]` the likelihood ratio
 `MeasureTheory.likelihoodRatio Q P` of `Q` against `P`, `L b ∈ (0, ∞)` the losses, indexed by any
@@ -25,8 +27,9 @@ an e-variable `E` for `{P}`, and the following three conditions on `E`.
 * **(G)** Where `0 < LR < ∞`, `E` is almost surely at most `M`, and for each gap of the set of the
   losses and of `0`, `E` is in the gap for at most one value of `LR`, up to null sets.
 
-If the family of tests of `E` is `const`-admissible, `E` is a function of `LR` and
-`1 ≤ M * P {LR ≠ 0}`, then the three conditions hold. The measure `P` is σ-finite and `Q` is finite.
+If `E` is a function of `LR` and `1 ≤ M * P {LR ≠ 0}`, then the family of tests of `E` is
+`const`-admissible if and only if the three conditions hold. The inequality `1 ≤ M * P {LR ≠ 0}` is
+used only for the necessity. The measure `P` is σ-finite and `Q` is finite.
 
 ## Main definitions
 
@@ -34,11 +37,19 @@ If the family of tests of `E` is `const`-admissible, `E` is a function of `LR` a
 
 ## Main statements
 
-In the last three statements the losses are in `(0, ∞)`, `P` is σ-finite, `Q` is finite, `E` is an
-e-variable for `{P}`, and its family of tests is `const`-admissible.
+In all the statements but the first one, the losses are in `(0, ∞)`, `P` is σ-finite and `Q` is
+finite.
 
 * `ProbabilityTheory.satisfiesPostHocCriterion_iff_ae_mem_Ioo`: for σ-finite `P` and `Q`, the
   conditions (M) and (G) can be asked only where `0 < LR < ∞`.
+* `ProbabilityTheory.isConstAdmissible_postHocTest_iff_satisfiesPostHocCriterion`: **the
+  criterion**. If `E` is an e-variable for `{P}`, which is `P`-almost surely a function of `LR`, and
+  `1 ≤ M * P {LR ≠ 0}`, then the family of tests of `E` is `const`-admissible if and only if the
+  three conditions hold.
+
+Necessity: in these three statements, `E` is an e-variable for `{P}`, and its family of tests is
+`const`-admissible.
+
 * `ProbabilityTheory.IsConstAdmissible.ae_iSup_le`: `E` is `Q`-almost surely at least `M` where
   `LR = ∞`.
 * `ProbabilityTheory.IsConstAdmissible.exists_threshold`: if no loss is in `(v, w)` and `E ≤ M`
@@ -48,16 +59,39 @@ e-variable for `{P}`, and its family of tests is `const`-admissible.
   If `E` is `P`-almost surely a function of `LR` and `1 ≤ M * P {LR ≠ 0}`, then the three conditions
   hold.
 
+Sufficiency: in these two statements, `E` is measurable and satisfies the three conditions.
+
+* `ProbabilityTheory.SatisfiesPostHocCriterion.setLIntegral_likelihoodRatio_preimage_eq`: if `F` is
+  an e-variable for `{P}` with `∫⁻ min E (L b) ∂Q ≤ ∫⁻ min F (L b) ∂Q` for every `b`, then `E` and
+  `F` have the same integral under `Q` over `{LR ∈ s}`, for every measurable `s` with `∞ ∉ s`.
+* `ProbabilityTheory.SatisfiesPostHocCriterion.isConstAdmissible`: **the criterion is sufficient**.
+  The family of tests of `E` is `const`-admissible.
+
 ## Implementation notes
 
-Each condition comes from the comparison of `E` with another e-variable. For (S) and `E ≤ M`, it is
-`E` raised to `∞` where `LR = ∞`, or `min E M` increased by a positive function where `LR ≠ 0`. For
-(M) and (G), a part of the value of `E` is transferred from the event `{v < E, LR < r}` to the event
-`{E < w, r' < LR}`, with `r < r'`.
+*Necessity.* Each condition comes from the comparison of `E` with another e-variable. For (S) and
+`E ≤ M`, it is `E` raised to `∞` where `LR = ∞`, or `min E M` increased by a positive function where
+`LR ≠ 0`. For (M) and (G), a part of the value of `E` is transferred from the event
+`{v < E, LR < r}` to the event `{E < w, r' < LR}`, with `r < r'`.
+
+*Sufficiency.* Let `F` be an e-variable with `∫⁻ min E (L b) ∂Q ≤ ∫⁻ min F (L b) ∂Q` for every `b`.
+By (M) and (G), for each `κ` a limit `t` of losses, or `0`, separates the values of `E` where
+`LR < κ` from its values where `κ ≤ LR`. The comparison at the level `t` then gives
+`∫⁻ E ∂Q ≤ ∫⁻ F ∂Q` over `{LR < κ}`. The integral of this inequality over the levels `1 / κ` is
+`∫⁻ E ∂P ≤ ∫⁻ F ∂P` over `{LR ≠ 0}`, where the left-hand side is `1` by (S) and the right-hand side
+is at most `1`. So there is equality at every `κ`, and `E` and `F` have the same integrals over the
+events of `LR`. The function `E` is a function of `LR`, and the truncation `x ↦ min x (L b)` is
+concave, so that `∫⁻ min F (L b) ∂Q ≤ ∫⁻ min E (L b) ∂Q`.
+
+*Measurability.* The type of the scenarios is arbitrary, and no statement asks for the measurability
+of a supremum over the scenarios. For the family of tests of `E`, this supremum is `min E M`, which
+is measurable (`ProbabilityTheory.postHocStatistic_postHocTest`). The other risk safe families are
+compared with `E` through e-variables (`ProbabilityTheory.IsRiskSafe.exists_isEVar`).
 
 Adapted from `EValuesResearch/Results/PostHocAdmissibility/Defs.lean` and
 `EValuesResearch/Results/PostHocAdmissibility/Necessity.lean` in `RemyDegenne/evalues_research` at
-commit `6db2ef6`.
+commit `6db2ef6`, and from `EValuesResearch/Results/PostHocAdmissibility/Sufficiency.lean` and
+`EValuesResearch/Results/PostHocAdmissibility/Basic.lean` at commit `d64e10e`.
 
 ## References
 
@@ -379,5 +413,185 @@ theorem IsConstAdmissible.satisfiesPostHocCriterion
     exact (hω' hωlu.2).antisymm (hω hωlu.1)
 
 end Necessity
+
+/-! ### Sufficiency -/
+
+section Sufficiency
+
+/-- Under the three conditions of `SatisfiesPostHocCriterion`, for each threshold `κ` there is a
+level `t`, a loss, `0`, or a limit of losses, such that `P`-almost surely, `E ≤ t` where the
+likelihood ratio is less than `κ`, and `t ≤ E` where it is at least `κ`. -/
+private theorem SatisfiesPostHocCriterion.exists_mem_closure
+    (h : SatisfiesPostHocCriterion E P Q L) (κ : ℝ≥0∞) :
+    ∃ t ∈ closure (insert 0 (range L)), (∀ᵐ ω ∂P, likelihoodRatio Q P ω < κ → E ω ≤ t) ∧
+      ∀ᵐ ω ∂P, κ ≤ likelihoodRatio Q P ω → t ≤ E ω := by
+  obtain ⟨g, hg, hEg⟩ := h.exists_monotone
+  set t₀ := min (g κ) (⨆ b, L b)
+  have ht₁ : ∀ᵐ ω ∂P, likelihoodRatio Q P ω < κ → E ω ≤ t₀ := by
+    filter_upwards [hEg, h.ae_le_iSup] with ω hω hω' hκ
+    exact le_min (hω.trans_le (hg hκ.le)) hω'
+  have ht₂ : ∀ᵐ ω ∂P, κ ≤ likelihoodRatio Q P ω → t₀ ≤ E ω := by
+    filter_upwards [hEg] with ω hω hκ
+    exact (min_le_left _ _).trans ((hg hκ).trans_eq hω.symm)
+  by_cases ht₀ : t₀ ∈ closure (insert 0 (range L))
+  · exact ⟨t₀, ht₀, ht₁, ht₂⟩
+  -- otherwise `t₀` is in a gap, and the level is one of the end points of the gap
+  have h0 : 0 < t₀ := pos_iff_ne_zero.2 fun h0 ↦
+    ht₀ (mem_of_eq_of_mem h0 (subset_closure (mem_insert _ _)))
+  have htM : t₀ < ⨆ b, L b := (min_le_right _ _).lt_of_ne fun htM ↦
+    ht₀ (mem_of_eq_of_mem htM (isGreatest_closure_insert_zero_range L).1)
+  obtain ⟨b, hb⟩ := lt_iSup_iff.1 htM
+  obtain ⟨l, u, hlu, htlu⟩ := exists_isGap_of_notMem_closure ht₀ (mem_insert _ _) h0
+    (mem_insert_of_mem _ (mem_range_self b)) hb
+  obtain ⟨r, hr⟩ := h.exists_ae_eq_of_isGap l u hlu
+  rcases lt_or_ge r κ with hrκ | hrκ
+  · refine ⟨u, hlu.right_mem_closure, ht₁.mono fun ω hω hκ ↦ (hω hκ).trans htlu.2.le, ?_⟩
+    filter_upwards [ht₂, hr] with ω hω hω' hκ
+    by_contra! hlt
+    exact (hrκ.trans_le hκ).ne' (hω' ⟨htlu.1.trans_le (hω hκ), hlt⟩)
+  · refine ⟨l, hlu.left_mem_closure, ?_, ht₂.mono fun ω hω hκ ↦ htlu.1.le.trans (hω hκ)⟩
+    filter_upwards [ht₁, hr] with ω hω hω' hκ
+    by_contra! hlt
+    exact (hκ.trans_le hrκ).ne (hω' ⟨hlt, (hω hκ).trans_lt htlu.2⟩)
+
+variable [SigmaFinite P] [IsFiniteMeasure Q]
+
+/-- If `E` satisfies the three conditions of `SatisfiesPostHocCriterion` and the integrals of the
+truncations of `F` at the losses are at least those of `E`, then the integral of `F` over the event
+that the likelihood ratio is less than `κ` is at least that of `E`. -/
+private theorem SatisfiesPostHocCriterion.setLIntegral_likelihoodRatio_lt_le
+    (h : SatisfiesPostHocCriterion E P Q L) (hE : Measurable E) (hF : Measurable F)
+    (hL : ∀ b, L b ≠ ∞)
+    (hEF : ∀ b, ∫⁻ ω, min (E ω) (L b) ∂Q ≤ ∫⁻ ω, min (F ω) (L b) ∂Q) (κ : ℝ≥0∞) :
+    ∫⁻ ω in {ω | likelihoodRatio Q P ω < κ}, E ω ∂Q ≤
+      ∫⁻ ω in {ω | likelihoodRatio Q P ω < κ}, F ω ∂Q := by
+  set A := {ω | likelihoodRatio Q P ω < κ}
+  have hA : MeasurableSet A := measurableSet_lt (measurable_likelihoodRatio Q P) measurable_const
+  have hM := isGreatest_closure_insert_zero_range L
+  obtain ⟨t, ht, ht₁, ht₂⟩ := h.exists_mem_closure κ
+  -- the bounds on `E` hold `Q`-almost surely
+  have hEA : ∀ᵐ ω ∂Q, ω ∈ A → E ω ≤ t ∧ E ω ≤ ⨆ b, L b := by
+    filter_upwards [ae_likelihoodRatio_ne_zero_imp_iff.1 ((ht₁.and h.ae_le_iSup).mono
+      fun _ hω _ ↦ hω)] with ω hω hωA
+    exact (hω (ne_top_of_lt hωA)).imp_left fun hωt ↦ hωt hωA
+  have hEA' : ∀ᵐ ω ∂Q, ω ∉ A → t ≤ E ω := by
+    filter_upwards [ae_likelihoodRatio_ne_zero_imp_iff.1 (ht₂.mono fun _ hω _ ↦ hω), h.ae_iSup_le]
+      with ω hω hω' hωA
+    rcases eq_or_ne (likelihoodRatio Q P ω) ∞ with htop | htop
+    · exact (hM.2 ht).trans (hω' htop)
+    · exact hω htop (not_lt.1 hωA)
+  -- the comparison of the truncations extends to the closure of the set of the losses and of `0`
+  have hEF' : closure (insert 0 (range L)) ⊆
+      {c | ∫⁻ ω, min (E ω) c ∂Q ≤ ∫⁻ ω, min (F ω) c ∂Q} :=
+    closure_minimal (insert_subset (by simp) (range_subset_iff.2 hEF))
+      (isClosed_le (continuous_lintegral_min_const hE.aemeasurable)
+        (continuous_lintegral_min_const hF.aemeasurable))
+  -- at the level `min t c`, it compares `min E c` and `F` on `A`, for each loss `c`
+  have key : insert 0 (range L) ⊆ {c | ∫⁻ ω in A, min (E ω) c ∂Q ≤ ∫⁻ ω in A, F ω ∂Q} := by
+    intro c hc
+    have hc_top : c ≠ ∞ := by
+      rcases hc with rfl | ⟨b, rfl⟩
+      exacts [ENNReal.zero_ne_top, hL b]
+    have htc : min t c ∈ closure (insert 0 (range L)) := by
+      rcases min_choice t c with h0 | h0 <;> rw [h0]
+      exacts [ht, subset_closure hc]
+    refine setLIntegral_le_of_lintegral_min_const_le (c := min t c) hA.nullMeasurableSet
+      (hEA.mono fun ω hω hωA ↦ min_le_min_right _ (hω hωA).1)
+      (hEA'.mono fun ω hω hωA ↦ min_le_min_right _ (hω hωA))
+      (ENNReal.mul_ne_top (ne_top_of_le_ne_top hc_top (min_le_right _ _)) (measure_ne_top _ _)) ?_
+    exact (lintegral_mono fun ω ↦ min_le_min_right _ (min_le_left _ _)).trans (hEF' htc).out
+  -- and the supremum of the losses is in the closure of the set of the losses and of `0`
+  have hM' : ∫⁻ ω in A, min (E ω) (⨆ b, L b) ∂Q ≤ ∫⁻ ω in A, F ω ∂Q :=
+    (closure_minimal key (isClosed_le (continuous_lintegral_min_const hE.aemeasurable)
+      continuous_const) hM.1).out
+  rwa [setLIntegral_congr_fun_ae hA (hEA.mono fun ω hω hωA ↦ min_eq_left (hω hωA).2)] at hM'
+
+/-- **Equality of the integrals over the events of the likelihood ratio.** Consider finite losses, a
+σ-finite null `P` and a finite alternative `Q`. Let `E` be measurable and satisfy the three
+conditions of `SatisfiesPostHocCriterion`, and let `F` be an e-variable such that
+`∫⁻ min F (L b) ∂Q` is at least `∫⁻ min E (L b) ∂Q` for every `b`. Then `E` and `F` have the same
+integral under `Q` over the event that the likelihood ratio of `Q` against `P` is in `s`, for every
+measurable set `s` that does not contain `∞`. -/
+theorem SatisfiesPostHocCriterion.setLIntegral_likelihoodRatio_preimage_eq
+    (h : SatisfiesPostHocCriterion E P Q L) (hE : Measurable E) (hF : IsEVar F {P})
+    (hL : ∀ b, L b ≠ ∞) (hEF : ∀ b, ∫⁻ ω, min (E ω) (L b) ∂Q ≤ ∫⁻ ω, min (F ω) (L b) ∂Q)
+    {s : Set ℝ≥0∞} (hs : MeasurableSet s) (hs' : ∞ ∉ s) :
+    ∫⁻ ω in likelihoodRatio Q P ⁻¹' s, F ω ∂Q = ∫⁻ ω in likelihoodRatio Q P ⁻¹' s, E ω ∂Q := by
+  have hℓ : Measurable fun ω ↦ (likelihoodRatio Q P ω)⁻¹ := (measurable_likelihoodRatio Q P).inv
+  -- the laws of the inverse of the likelihood ratio under the measures of densities `E` and `F`
+  let ρ (G : Ω → ℝ≥0∞) : Measure ℝ≥0∞ :=
+    (Q.withDensity G).map fun ω ↦ (likelihoodRatio Q P ω)⁻¹
+  have hρ (G : Ω → ℝ≥0∞) {t : Set ℝ≥0∞} (ht : MeasurableSet t) :
+      ρ G t = ∫⁻ ω in (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) ⁻¹' t, G ω ∂Q := by
+    rw [Measure.map_apply hℓ ht, withDensity_apply _ (hℓ ht)]
+  have hρmean {G : Ω → ℝ≥0∞} (hG : Measurable G) :
+      ∫⁻ x, x ∂(ρ G) = ∫⁻ ω in {ω | likelihoodRatio Q P ω ≠ 0}, G ω ∂P := by
+    rw [lintegral_map measurable_id' hℓ, lintegral_withDensity_eq_lintegral_mul _ hG hℓ, mul_comm G,
+      ← lintegral_withDensity_eq_lintegral_mul _ hℓ hG, withDensity_inv_likelihoodRatio]
+  have hE1 : ∫⁻ ω in {ω | likelihoodRatio Q P ω ≠ 0}, E ω ∂P = 1 := by
+    rw [← h.lintegral_eq_one, ← lintegral_indicator (measurableSet_likelihoodRatio_ne_zero Q P)]
+    refine lintegral_congr_ae (h.ae_eq_zero.mono fun ω hω ↦ indicator_apply_eq_self.2 fun h0 ↦ ?_)
+    exact hω (by simpa using h0)
+  have hρEF : (ρ E).restrict (Ioi 0) = (ρ F).restrict (Ioi 0) := by
+    refine Measure.restrict_Ioi_zero_eq_of_measure_Ioi_le_of_lintegral_le (fun x _ ↦ ?_) ?_ ?_
+    · rw [hρ E measurableSet_Ioi, hρ F measurableSet_Ioi]
+      simpa only [preimage, mem_Ioi, ENNReal.lt_inv_iff_lt_inv] using
+        h.setLIntegral_likelihoodRatio_lt_le hE hF.measurable hL hEF x⁻¹
+    · rw [hρmean hE, hρmean hF.measurable, hE1]
+      exact (setLIntegral_le_lintegral _ _).trans (hF.lintegral_le_one rfl)
+    · rw [hρmean hE, hE1]
+      exact ENNReal.one_ne_top
+  have hinv : (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) ⁻¹' (Inv.inv ⁻¹' s) =
+      likelihoodRatio Q P ⁻¹' s := by
+    ext ω
+    simp
+  have hsub : Inv.inv ⁻¹' s ⊆ Ioi (0 : ℝ≥0∞) := fun x hx ↦
+    mem_Ioi.2 (pos_iff_ne_zero.2 fun h0 ↦ hs' (by simpa [h0] using hx))
+  have h1 := congrArg (· (Inv.inv ⁻¹' s)) hρEF
+  simp only [Measure.restrict_apply (measurable_inv hs), inter_eq_left.2 hsub,
+    hρ _ (measurable_inv hs), hinv] at h1
+  exact h1.symm
+
+/-- **The criterion is sufficient**, one direction of [EVR26, Note 65, Theorem 2.1]. Consider losses
+in `(0, ∞)`, a σ-finite null `P` and a finite alternative `Q`. If a measurable `E` satisfies the
+conditions (S), (M) and (G) of `SatisfiesPostHocCriterion`, then its family of tests
+`min 1 (E / L b)` is `const`-admissible. -/
+theorem SatisfiesPostHocCriterion.isConstAdmissible (h : SatisfiesPostHocCriterion E P Q L)
+    (hE : Measurable E) (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞) :
+    IsConstAdmissible (postHocTest L E) {P} Q L := by
+  have hE' : IsEVar E {P} := isEVar_iff_lintegral_le_one.2 ⟨hE, by simp [h.lintegral_eq_one]⟩
+  refine (isConstAdmissible_postHocTest_iff_forall_isEVar hE' hL₀ hL).2 fun F hF hEF b ↦
+    (hEF b).antisymm' ?_
+  obtain ⟨g, hg, hEg⟩ := h.exists_monotone
+  -- `E` is at most `L b` where the likelihood ratio is in `s`, and at least `L b` elsewhere
+  let s : Set ℝ≥0∞ := {x | g x ≤ L b} \ {∞}
+  have hs : MeasurableSet s := (hg.measurable measurableSet_Iic).diff (measurableSet_singleton ∞)
+  have hEgQ : ∀ᵐ ω ∂Q, likelihoodRatio Q P ω ≠ ∞ → E ω = g (likelihoodRatio Q P ω) :=
+    ae_likelihoodRatio_ne_zero_imp_iff.1 (hEg.mono fun _ hω _ ↦ hω)
+  refine (lintegral_min_const_le_add F (L b) (likelihoodRatio Q P ⁻¹' s)).trans_eq ?_
+  rw [h.setLIntegral_likelihoodRatio_preimage_eq hE hF hL hEF hs (by simp [s])]
+  refine (lintegral_min_const_eq_add_of_ae (measurable_likelihoodRatio Q P hs).nullMeasurableSet
+    (hEgQ.mono fun ω hω hωs ↦ (hω hωs.2).trans_le hωs.1) ?_).symm
+  filter_upwards [hEgQ, h.ae_iSup_le] with ω hω hω' hωs
+  rcases eq_or_ne (likelihoodRatio Q P ω) ∞ with htop | htop
+  · exact (le_iSup L b).trans (hω' htop)
+  · rw [hω htop]
+    exact (not_le.1 fun hle ↦ hωs ⟨hle, htop⟩).le
+
+/-- **The criterion for `const`-admissibility** [EVR26, Note 65, Theorem 2.1]. Consider losses
+in `(0, ∞)` with supremum `M`, a σ-finite null `P` and a finite alternative `Q`, with likelihood
+ratio `LR` of `Q` against `P`, such that `1 ≤ M * P {LR ≠ 0}`. Let `E` be an e-variable which is
+`P`-almost surely a function of `LR`. Its family of tests `min 1 (E / L b)` is `const`-admissible if
+and only if `E` satisfies the conditions (S), (M) and (G) of `SatisfiesPostHocCriterion`. There may
+be uncountably many scenarios `b`. -/
+theorem isConstAdmissible_postHocTest_iff_satisfiesPostHocCriterion (hE : IsEVar E {P})
+    (hL₀ : ∀ b, L b ≠ 0) (hL : ∀ b, L b ≠ ∞)
+    (hM : 1 ≤ (⨆ b, L b) * P {ω | likelihoodRatio Q P ω ≠ 0}) {f : ℝ≥0∞ → ℝ≥0∞}
+    (hf : ∀ᵐ ω ∂P, E ω = f (likelihoodRatio Q P ω)) :
+    IsConstAdmissible (postHocTest L E) {P} Q L ↔ SatisfiesPostHocCriterion E P Q L :=
+  ⟨fun h ↦ h.satisfiesPostHocCriterion hE hL₀ hL hM hf,
+    fun h ↦ h.isConstAdmissible hE.measurable hL₀ hL⟩
+
+end Sufficiency
 
 end ProbabilityTheory

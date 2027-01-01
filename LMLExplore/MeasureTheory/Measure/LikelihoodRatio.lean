@@ -41,8 +41,10 @@ The measures are σ-finite in all the statements.
   finite almost everywhere under `P` and positive almost everywhere under `Q`.
   `MeasureTheory.absolutelyContinuous_iff_ae_likelihoodRatio_ne_top`: it is finite almost everywhere
   under `Q` exactly when `Q ≪ P`.
-* `MeasureTheory.withDensity_likelihoodRatio`: where it is finite, it is the density of `Q` with
-  respect to `P`. Hence `MeasureTheory.withDensity_likelihoodRatio_le` and
+* `MeasureTheory.withDensity_likelihoodRatio`, `MeasureTheory.withDensity_inv_likelihoodRatio`:
+  where it is finite, it is the density of `Q` with respect to `P`, and where it is positive, its
+  inverse is the density of `P` with respect to `Q`. Hence
+  `MeasureTheory.withDensity_likelihoodRatio_le` and
   `MeasureTheory.withDensity_inv_likelihoodRatio_le`: the measures `(q / p) P` and `(p / q) Q` are
   at most `Q` and `P`.
 * `MeasureTheory.ae_likelihoodRatio_ne_zero_imp_iff`: a property holds almost everywhere under `P`
@@ -192,11 +194,22 @@ theorem withDensity_likelihoodRatio_le (Q P : Measure Ω) [SigmaFinite Q] [Sigma
   (withDensity_likelihoodRatio Q P).trans_le Measure.restrict_le_self
 
 /-- The measure with density the inverse of the likelihood ratio of `Q` against `P` with respect to
+`Q` is the restriction of `P` to the set where the likelihood ratio is positive. -/
+theorem withDensity_inv_likelihoodRatio (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
+    Q.withDensity (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) =
+      P.restrict {ω | likelihoodRatio Q P ω ≠ 0} := by
+  have h := inv_likelihoodRatio_ae_eq Q P
+  rw [withDensity_congr_ae ((Measure.AbsolutelyContinuous.rfl.add_right P).ae_le h),
+    withDensity_likelihoodRatio]
+  refine Measure.restrict_congr_set ?_
+  filter_upwards [(Measure.AbsolutelyContinuous.rfl.add_right' Q).ae_le h] with ω hω
+  simp only [← hω, ne_eq, ENNReal.inv_eq_top]
+
+/-- The measure with density the inverse of the likelihood ratio of `Q` against `P` with respect to
 `Q` is at most `P`. -/
 theorem withDensity_inv_likelihoodRatio_le (Q P : Measure Ω) [SigmaFinite Q] [SigmaFinite P] :
     Q.withDensity (fun ω ↦ (likelihoodRatio Q P ω)⁻¹) ≤ P :=
-  (withDensity_congr_ae ((Measure.AbsolutelyContinuous.rfl.add_right P).ae_le
-    (inv_likelihoodRatio_ae_eq Q P))).trans_le (withDensity_likelihoodRatio_le P Q)
+  (withDensity_inv_likelihoodRatio Q P).trans_le Measure.restrict_le_self
 
 /-- A property holds `P`-almost everywhere where the likelihood ratio of `Q` against `P` is positive
 if and only if it holds `Q`-almost everywhere where the likelihood ratio is finite. -/
