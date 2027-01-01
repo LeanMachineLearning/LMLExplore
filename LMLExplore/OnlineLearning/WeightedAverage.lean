@@ -8,6 +8,7 @@ module
 public import LMLExplore.Analysis.Convex.ExpConcave
 public import LMLExplore.OnlineLearning.GibbsMixture
 public import LMLExplore.OnlineLearning.Learner.Basic
+import LMLExplore.MeasureTheory.Measure.Tilted
 import LMLExplore.Probability.Moments.IntegrableExpMul
 
 /-!
@@ -150,8 +151,8 @@ theorem sum_apply_le_mixLoss_of_expConcaveOn [CompleteSpace E] [IsProbabilityMea
     obtain ⟨c, hc⟩ := exists_le_sum_range hℓb ht.le
     rw [hx t ht]
     exact (hℓ t ht).apply_integral_le_mixLoss (hℓc t ht) hV ((hac t).ae_le hμV)
-      (Measure.integrable_tilted_neg_div_of_integrable hμ (aemeasurable_sum_range hℓm ht.le)
-        (hlam0 t) hc)
+      (hμ.tilted_of_ae_le
+        (hc.mono fun _ h ↦ div_le_div_of_nonneg_right (neg_le_neg h) (hlam0 t).le))
       (hlam0 t) (inv_le_of_inv_le₀ hα (hlam t)) ((hℓm t ht).mono_ac (hac t))
 
 /-- **The regret of the Weighted Average Algorithm against random comparators**
@@ -234,7 +235,7 @@ lemma run_weightedAverage_mem [CompleteSpace E] [IsProbabilityMeasure μ] (hVc :
   have := isProbabilityMeasure_tilted (integrable_exp_neg_sum_range_div hℓm hℓb le_rfl hlam)
   rw [run_weightedAverage]
   exact hVc.integral_mem hV ((tilted_absolutelyContinuous _ _).ae_le hμV)
-    (Measure.integrable_tilted_neg_div_of_integrable hμ (aemeasurable_sum_range hℓm le_rfl) hlam hb)
+    (hμ.tilted_of_ae_le (hb.mono fun _ h ↦ div_le_div_of_nonneg_right (neg_le_neg h) hlam.le))
 
 /-- **The total loss of the Weighted Average Algorithm** [Ora, Theorem 11.3]: for a prior
 concentrated on a closed set `V` with a finite first moment, nondecreasing temperatures with

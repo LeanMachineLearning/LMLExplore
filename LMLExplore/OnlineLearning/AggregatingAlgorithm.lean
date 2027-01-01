@@ -93,7 +93,8 @@ private lemma integrable_exp_neg_loss_div_tilted [IsProbabilityMeasure μ]
       (Measure.integrable_exp_neg_sum_range_div_of_tilted hlam0 hmono
         (fun r hr ↦ ih r hr (hr.trans ht)) (hmono (Nat.sub_le t 1)))
     -- the weights are integrable under the distribution of the predictions
-    exact (hs.integrable_exp_neg_div (Measure.ae_mem_map_tilted hS (hγ t ht) (hγS t ht) _)
+    exact (hs.integrable_exp_neg_div
+      ((ae_map_iff ((hγ t ht).mono_ac hac) hS).2 (hac.ae_le (hγS t ht)))
       (hlam0 t) (inv_le_of_inv_le₀ hη (hlam t)) ((hm t ht).mono_ac
       (hac.map_of_aemeasurable (hγ t ht)))).comp_aemeasurable ((hγ t ht).mono_ac hac)
 
@@ -141,7 +142,7 @@ theorem sum_loss_le_mixLoss_of_isSubstitutionOn [IsProbabilityMeasure μ]
   have : IsProbabilityMeasure G := isProbabilityMeasure_tilted
     (integrable_exp_neg_sum_loss_div hs hη hlam hmono hS hγ hγS hm ht.le (hmono (Nat.sub_le t 1)))
   rw [hx t ht, ← hG, ← Measure.mixLoss_map ((hγ t ht).mono_ac hac) hmG]
-  exact hs.le_mixLoss (Measure.ae_mem_map_tilted hS (hγ t ht) (hγS t ht) _) (hlam0 t)
+  exact hs.le_mixLoss ((ae_map_iff ((hγ t ht).mono_ac hac) hS).2 (hac.ae_le (hγS t ht))) (hlam0 t)
     (inv_le_of_inv_le₀ hη (hlam t)) hmG
 
 /-- **The total loss of the Aggregating Algorithm against random experts**
@@ -227,7 +228,9 @@ lemma run_aggregating_mem [IsProbabilityMeasure μ] (hs : IsSubstitutionOn S η 
   have := isProbabilityMeasure_tilted
     (integrable_exp_neg_sum_loss_div hs hη hlam hmono hS (fun r hr ↦ hγ r hr.le)
       (fun r hr ↦ hγS r hr.le) hm le_rfl (hmono (Nat.sub_le t 1)))
-  exact hs.apply_mem (Measure.ae_mem_map_tilted hS (hγ t le_rfl) (hγS t le_rfl) _)
+  have hac := tilted_absolutelyContinuous μ
+    fun θ ↦ -(∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) θ / lam t
+  exact hs.apply_mem ((ae_map_iff ((hγ t le_rfl).mono_ac hac) hS).2 (hac.ae_le (hγS t le_rfl)))
 
 /-- **The Weighted Average Algorithm is an Aggregating Algorithm**: its experts are the points of
 the space, whose predictions are themselves, the outcomes are the loss functions, and the
