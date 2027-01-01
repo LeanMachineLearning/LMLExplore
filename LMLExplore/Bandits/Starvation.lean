@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.LaiRobbins
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Probability.Kernel.Basic
 import LMLExplore.SequentialLearning.DivergenceDecomposition

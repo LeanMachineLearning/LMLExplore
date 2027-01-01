@@ -22,6 +22,7 @@ import LMLExplore.Probability.Independence.Wald
 import LMLExplore.Probability.Process.HittingTime
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
+import TauCeti.Probability.Process.PathLaw.Filtration
 
 /-!
 # The time for a growing process to reach a level
@@ -136,6 +137,7 @@ for `L ≤ 0`. The level `log (1/α)` is `(ENNReal.log α⁻¹).toENNReal`, as i
 public section
 
 open MeasureTheory Filter Topology
+open TauCeti.Probability (measurable_hittingAfter_coord)
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -331,7 +333,8 @@ theorem lintegral_inv_toENNReal_le_liminf_lintegral_hittingAfter_div_log {Q : Me
         (ENNReal.log α⁻¹).toENNReal) (𝓝[>] 0) := by
   have hτ (α : ℝ≥0∞) :
       AEMeasurable (fun ω ↦ ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0)) Q :=
-    Measurable.of_discrete.comp_aemeasurable (aemeasurable_hittingAfter hEm measurableSet_Ici)
+    Measurable.of_discrete.comp_aemeasurable
+      ((measurable_hittingAfter_coord measurableSet_Ici 0).comp_aemeasurable (.of_eval hEm))
   -- Fatou's lemma, along the countably generated filter `𝓝[>] 0`
   calc ∫⁻ ω, (L ω).toENNReal⁻¹ ∂Q
   _ ≤ ∫⁻ ω, liminf (fun α ↦ ENat.toENNReal (Function.hittingAfter (E · ω) (Set.Ici α⁻¹) 0) /
@@ -641,7 +644,8 @@ private lemma iIndepFun.tendsto_lintegral_hittingAfter_prod_div_log_of_measure_n
     ((hX.comp (fun _ ↦ z) fun _ ↦ hzm).lintegral_hittingAfter_sum_lt_top hZm
       (fun j ↦ (hident j).comp hzm) hZpos 1).ne
   have hGm : Measurable fun ω ↦ ENat.toENNReal (G ω) := Measurable.of_discrete.comp
-    (measurable_hittingAfter (fun k ↦ Finset.measurable_sum _ fun j _ ↦ hZm j) measurableSet_Ici)
+    ((measurable_hittingAfter_coord measurableSet_Ici 0).comp
+      (.of_eval fun k ↦ Finset.measurable_sum _ fun j _ ↦ hZm j))
   have hGfin : ∀ᵐ ω ∂μ, G ω ≠ ⊤ := by
     filter_upwards [ae_lt_top hGm hGint] with ω hω hG
     exact hω.ne (by rw [hG]; exact ENat.toENNReal_top)

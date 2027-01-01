@@ -184,7 +184,7 @@ theorem mono (hM : IsEDetector M ℱ S) (hN : Adapted ℱ N) (hNM : N ≤ M) : I
 theorem apply_zero_ae_eq_zero (hM : IsEDetector M ℱ S) (hP : P ∈ S) : M 0 =ᵐ[P] 0 := by
   have h : ∫⁻ ω, stoppedValue M (fun _ ↦ ((0 : ℕ) : WithTop ℕ)) ω ∂P ≤
       ∫⁻ _, ENat.toENNReal (0 : WithTop ℕ) ∂P :=
-    hM.lintegral_le _ (isStoppingTime_natCast 0) (fun _ ↦ WithTop.natCast_ne_top 0) P hP
+    hM.lintegral_le _ (isStoppingTime_const _ 0) (fun _ ↦ WithTop.natCast_ne_top 0) P hP
   rw [stoppedValue_natCast, ENat.toENNReal_withTop_zero, lintegral_zero, nonpos_iff_eq_zero] at h
   exact (lintegral_eq_zero_iff (hM.measurable 0)).1 h
 
@@ -287,7 +287,7 @@ theorem setLIntegral_le (hE : IsEProcessFrom E j ℱ S) {τ : Ω → WithTop ℕ
     (hs : MeasurableSet[ℱ j] s) (hsτ : s ⊆ {ω | (j : WithTop ℕ) ≤ τ ω}) :
     ∫⁻ ω in s, stoppedValue E τ ω ∂P ≤ P s := by
   -- on `s`, `τ` agrees with the stopping time `max τ j ≥ j`
-  have hτj : IsStoppingTime ℱ fun ω ↦ max (τ ω) j := hτ.max (isStoppingTime_natCast j)
+  have hτj : IsStoppingTime ℱ fun ω ↦ max (τ ω) j := hτ.max (isStoppingTime_const _ j)
   have hτj_top (ω : Ω) : max (τ ω) j ≠ ⊤ := max_ne_top (hτ_top ω) (WithTop.natCast_ne_top j)
   refine le_of_eq_of_le (setLIntegral_congr_fun (ℱ.le j _ hs) fun ω hω ↦ ?_)
     ((hE.isCondEVar_stoppedValue _ hτj hτj_top fun _ ↦ le_max_right _ _).setLIntegral_le P hP s
@@ -432,7 +432,7 @@ theorem isEDetector_shiryaevRoberts (hΛ : ∀ j, IsEProcessFrom (Λ j) j ℱ S)
   simp only [stoppedValue_natCast]
   -- the sum over `j < τ` is the sum over all `j` of the restrictions to `{j < τ}`
   have hset (j : ℕ) : MeasurableSet[ℱ j] {ω | j < τ ω} := by
-    simpa using hτ'.measurableSet_natCast_lt j
+    simpa using hτ'.measurableSet_gt j
   have hsum (g : ℕ → Ω → ℝ≥0∞) (ω : Ω) :
       ∑ j ∈ Finset.range (τ ω), g j ω = ∑' j, {ω | j < τ ω}.indicator (g j) ω := by
     rw [tsum_eq_sum (s := Finset.range (τ ω)) fun j hj ↦

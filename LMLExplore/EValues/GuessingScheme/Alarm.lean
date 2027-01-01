@@ -6,10 +6,12 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.GuessingScheme.Basic
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.EValues.BipolarRate.Alarm.Window
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.Process.StoppedValue
+import LMLExplore.Probability.Process.Stopping
 import Statlib.ForMathlib.MeasureTheory.Constructions.Pi
 
 /-!

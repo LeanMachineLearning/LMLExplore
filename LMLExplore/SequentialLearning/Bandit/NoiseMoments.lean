@@ -147,7 +147,7 @@ private lemma IsAlgEnvSeq.condExp_indicator_natCast_lt_eq_zero_bandit
   have hL2 := hτ.memLp_two_indicator_natCast_lt hτ_top
     (h.aestronglyMeasurable_comp_action_feedback_succ hf)
     ((h.lintegral_sum_range_condLExp_enorm_sq_bandit hf).trans_ne hfin) t
-  refine (h.condExp_indicator_comp_action_feedback_bandit (hτ.measurableSet_natCast_lt t) hf
+  refine (h.condExp_indicator_comp_action_feedback_bandit (hτ.measurableSet_gt t) hf
     (hL2.integrable one_le_two)).trans (.of_forall fun ω ↦ ?_)
   simp [h0]
 

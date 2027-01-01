@@ -332,7 +332,7 @@ theorem not_exists_forall_isNumeraireAt {P₁ Q₁ : Measure 𝓧} [IsProbabilit
   classical
   rintro ⟨E, hE⟩
   refine not_isNumeraireAt_one_and_ite hQP hA hA₁ hA₂ E
-    ⟨hE _ (by simpa using isStoppingTime_natCast 1) fun _ ↦ WithTop.one_ne_top,
+    ⟨hE _ (isStoppingTime_const piLT 1) fun _ ↦ WithTop.one_ne_top,
       hE _ (isStoppingTime_ite_mem hA) fun ω ↦ ?_⟩
   split_ifs
   exacts [WithTop.one_ne_top, WithTop.natCast_ne_top 2]

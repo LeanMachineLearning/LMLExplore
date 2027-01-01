@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.Probability.Process.Stopping
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Bandits.ArrayModel.Basic
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.SequentialLearning.Wald
 
 /-!

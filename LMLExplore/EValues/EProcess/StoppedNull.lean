@@ -155,8 +155,8 @@ theorem isEVar_stoppedNull_range_dirac_iff {X : ℕ × Ω → ℝ≥0∞} :
   refine isEVar_iff_of_forall_dirac_mem_effectiveSet
     (fun _ ↦ measure_univ_le_one_of_mem_stoppedNull (forall_mem_range.2 fun _ ↦ prob_le_one))
     fun ⟨n, ω⟩ ↦ subset_effectiveSet ?_
-  have h := stoppedLaw_mem_stoppedNull (mem_range_self (f := Measure.dirac) ω)
-    (isStoppingTime_natCast (ℱ := ℱ) n) fun _ ↦ WithTop.natCast_ne_top n
+  have h := stoppedLaw_mem_stoppedNull (τ := fun _ ↦ n) (mem_range_self (f := Measure.dirac) ω)
+    (isStoppingTime_const ℱ n) fun _ ↦ WithTop.natCast_ne_top n
   -- `Measure.map_dirac'` with the progressive σ-algebra on the stopped paths, passed explicitly.
   rwa [WithTop.untopA_natCast, stoppedLaw_def, @Measure.map_dirac' Ω (ℕ × Ω) mΩ ℱ.progressive _
     (Filtration.measurable_prodMk_progressive measurable_const) ω] at h
@@ -178,7 +178,7 @@ theorem eventually_quasiSure_stoppedNull_iff {p : ℕ × Ω → Prop}
     (∀ᶠ x in quasiSure (stoppedNull ℱ S), p x) ↔ ∀ n, ∀ᶠ ω in quasiSure S, p (n, ω) := by
   simp only [eventually_quasiSure_iff]
   refine ⟨fun h n P hP ↦ ?_, ?_⟩
-  · have h' := h _ (stoppedLaw_mem_stoppedNull hP (isStoppingTime_natCast n)
+  · have h' := h _ (stoppedLaw_mem_stoppedNull (τ := fun _ ↦ n) hP (isStoppingTime_const ℱ n)
       fun _ ↦ WithTop.natCast_ne_top n)
     rwa [ae_stoppedLaw_iff measurable_const hp, WithTop.untopA_natCast] at h'
   · rintro h _ ⟨P, hP, τ, hτ, -, rfl⟩

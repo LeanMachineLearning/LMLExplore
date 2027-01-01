@@ -197,7 +197,7 @@ lemma glrTime_le_iff : glrTime Q S α ω ≤ n ↔ ∃ m ≤ n, α⁻¹ ≤ glrP
 /-- The generalized likelihood ratio test of level `α` stops exactly when the statistic is at least
 `α⁻¹` at some time. -/
 lemma glrTime_lt_top_iff : glrTime Q S α ω < ⊤ ↔ ∃ n, α⁻¹ ≤ glrProcess Q S n ω := by
-  simp [glrTime_def, Function.hittingAfter_lt_top_iff]
+  simp [glrTime_def, lt_top_iff_ne_top, Function.hittingAfter_eq_top_iff]
 
 /-- The generalized likelihood ratio test of level `α` stops at the latest at a time at which the
 statistic is at least `α⁻¹`. -/

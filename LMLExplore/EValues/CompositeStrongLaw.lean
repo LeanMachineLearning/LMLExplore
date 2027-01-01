@@ -12,7 +12,6 @@ public import Mathlib.Probability.ProductMeasure
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
 import LMLExplore.Probability.Martingale.SampleMean
 import LMLExplore.Probability.Martingale.Upcrossing
-import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Martingale.Convergence
 import Mathlib.Probability.Process.HittingTime
@@ -230,8 +229,9 @@ private theorem exists_isLevelStoppingTime_lt_top_of_not_tendsto_mean_piLE {S : 
   -- the test is the first time `n` at which `stopEvent L K n` occurs
   refine ⟨_, IsTimeUniform.isLevelStoppingTime_hittingAfter
       ⟨measurableSet_stopEvent L K, forall_mem_iidNull.2 fun P hPS ↦ ?_⟩,
-    fun ω hω ↦ (hittingAfter_indicator_lt_top_iff _ 0 ω).2 <|
-      (Set.mem_iUnion.1 (mem_iUnion_stopEvent_of_not_tendsto hω)).imp fun _ hn ↦ ⟨zero_le, hn⟩⟩
+    fun ω hω ↦ by
+      simpa [lt_top_iff_ne_top, Function.hittingAfter_eq_top_iff] using
+        mem_iUnion_stopEvent_of_not_tendsto (L := L) (K := K) hω⟩
   have hP₁ := hS P hPS
   set μ := Measure.infinitePi fun _ : ℕ ↦ P
   set m := ∫ y, y ∂P

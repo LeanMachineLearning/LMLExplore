@@ -11,7 +11,6 @@ public import Mathlib.Probability.Process.HittingTime
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.Process.HittingTime
-import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Probability.Independence.Integration
 
 /-!
@@ -83,7 +82,7 @@ theorem iIndepFun.lintegral_tsum_indicator_lt_eq_mul (hX : iIndepFun X μ)
     ∫⁻ ω, ∑' j : ℕ, {ω | (j : WithTop ℕ) < τ ω}.indicator (fun ω ↦ g (X j ω)) ω ∂μ =
       m * ∫⁻ ω, ENat.toENNReal (τ ω) ∂μ := by
   have hA (j : ℕ) : MeasurableSet[Filtration.naturalLT X hXm j] {ω | (j : WithTop ℕ) < τ ω} :=
-    hτ.measurableSet_natCast_lt j
+    hτ.measurableSet_gt j
   have hA' (j : ℕ) : MeasurableSet {ω | (j : WithTop ℕ) < τ ω} := Filtration.le _ j _ (hA j)
   rw [lintegral_tsum
       (f := fun (j : ℕ) ω ↦ {ω | (j : WithTop ℕ) < τ ω}.indicator (fun ω ↦ g (X j ω)) ω)
@@ -122,7 +121,7 @@ theorem iIndepFun.lintegral_hittingAfter_sum_le (hX : iIndepFun X μ)
     Filtration.isStoppingTime_naturalLT_hittingAfter_sum hXm measurableSet_Ici 0
   have hAm (j : ℕ) : MeasurableSet[Filtration.naturalLT X hXm j] (A j) := by
     rw [← hNA]
-    exact hN.measurableSet_natCast_lt j
+    exact hN.measurableSet_gt j
   have hAm' (j : ℕ) : MeasurableSet (A j) := Filtration.le _ j _ (hAm j)
   rw [lintegral_toENNReal_eq_tsum_measure_lt hN.measurable'.aemeasurable]
   simp_rw [hNA]
