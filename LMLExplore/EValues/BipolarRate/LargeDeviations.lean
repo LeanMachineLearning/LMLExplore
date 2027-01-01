@@ -11,6 +11,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.Probability.LargeDeviations.EmpiricalAverage
+import Statlib.Divergence.KullbackLeibler.CondKL
 
 /-!
 # The bipolar rate as an exponent of large deviations

@@ -15,6 +15,7 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.KLInf.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import Statlib.Divergence.KullbackLeibler.CondKL
 import TauCeti.Data.EReal.Operations
 
 /-!
