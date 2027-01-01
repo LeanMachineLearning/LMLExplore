@@ -6,12 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.Regret
+public import LMLExplore.MeasureTheory.Order.MeasurableArg
 public import LMLExplore.NumberTheory.Harmonic.Basic
 public import Mathlib.NumberTheory.Harmonic.Bounds
 import TauCeti.NumberTheory.Harmonic.Basic
 
 /-!
-# The complexities `H₁` and `H₂` of best arm identification
+# The complexities of best arm identification and of top-`m` identification
 
 The fixed-budget guarantees of [ABM10] for best arm identification are stated in terms of the
 gaps `Δ_b` of the arms of a bandit `ν` through the complexity `H₂ = max_i i Δ_(i)⁻²`, where
@@ -25,6 +26,11 @@ logarithmic factor [ABM10]: `H₂ ≤ H₁` when the best arm is unique, and
 probability of error of successive rejects, can be read in terms of the more familiar `H₁` at the
 price of a factor `log (2 K)`.
 
+The fixed-confidence guarantees of [KTAS12] for top-`m` identification with tolerance `ε` are stated
+in terms of the complexity `H^γ = ∑_a max(Δ_a, γ)⁻²` at `γ = ε / 2`. There the gap `Δ_a` of an arm
+`a` is its distance to the `(m + 1)`-th largest mean if `a` is among the `m` arms with the largest
+means, and to the `m`-th largest mean otherwise. Both are defined here for a vector of means.
+
 ## Main definitions
 
 In the namespace `LMLExplore.Identification`:
@@ -36,6 +42,8 @@ In the namespace `LMLExplore.Identification`:
 * `complexityOne ν`: the complexity `H₁` of best arm identification, written without sorting the
   gaps: `∑_b Δ_b⁻² + max_b Δ_b⁻²`, with the inverse of a zero gap equal to `0`. It is the [ABM10]
   quantity when the best arm is unique.
+* `topMGap μ m a`: the gap `Δ_a` of the arm `a` in top-`m` identification for the means `μ`.
+* `topMComplexity μ m γ`: the complexity `H^γ = ∑_a max(Δ_a, γ)⁻²` of top-`m` identification.
 
 ## Main statements
 
@@ -53,11 +61,20 @@ In the namespace `LMLExplore.Identification`:
 * `complexityOne_le_logBar_mul`, `complexityOne_le_logBar_two_mul`,
   `complexityOne_le_log_two_mul_mul`: `H₁ ≤ log‾ K H₂`, hence `H₁ ≤ log‾ (2 K) H₂` and
   `H₁ ≤ log (2 K) H₂`.
+* `topMGap_le_sub_of_mem`, `topMGap_le_sub_of_notMem`: the gap of an arm is at most its distance to
+  the mean of every arm on the other side of the split into the `m` arms with the largest means and
+  the others.
+* `exists_forall_add_topMGap_div_two_le`: for `0 < m < K`, some level is at distance at least
+  `Δ_a / 2` of the mean of every arm `a`, and separates the `m` arms with the largest means from the
+  others.
+* `card_le_topMComplexity`: `K ≤ H^γ` when `0 < max(Δ_a, γ) ≤ 1` for every arm `a`.
 
 ## References
 
 * [ABM10] J.-Y. Audibert, S. Bubeck and R. Munos, *Best arm identification in multi-armed
   bandits*, COLT 2010.
+* [KTAS12] S. Kalyanakrishnan, A. Tewari, P. Auer and P. Stone, *PAC subset selection in
+  stochastic multi-armed bandits*, ICML 2012, Section 2 and Theorem 6.
 -/
 
 public section
@@ -319,5 +336,99 @@ lemma complexityOne_le_log_two_mul_mul [Nonempty α] (ν : Kernel α ℝ) :
     complexityOne ν ≤ Real.log (2 * Fintype.card α) * complexityTwo ν :=
   (complexityOne_le_logBar_mul ν).trans (mul_le_mul_of_nonneg_right
     (logBar_le_log_two_mul Fintype.card_ne_zero) (complexityTwo_nonneg ν))
+
+/-! ### The complexity of top-`m` identification -/
+
+section TopM
+
+variable {α : Type*} [Fintype α] [DecidableEq α] [Nonempty α] {μ : α → ℝ} {m : ℕ} {γ : ℝ}
+
+/-- The gap `Δ_a` of the arm `a` in top-`m` identification [KTAS12] for the means `μ : α → ℝ`. With
+`t = topArms μ m` a set of `m` arms with the largest means, it is the smallest `μ a - μ b` over the
+arms `b ∉ t` if `a ∈ t`, and the smallest `μ b - μ a` over the arms `b ∈ t` if `a ∉ t`. For
+`0 < m < K` and means sorted as `μ_1 ≥ ⋯ ≥ μ_K`, it is `μ_a - μ_{m+1}` for `a ≤ m` and `μ_m - μ_a`
+for `a > m`. -/
+noncomputable def topMGap (μ : α → ℝ) (m : ℕ) (a : α) : ℝ :=
+  if a ∈ topArms μ m then ⨅ b : {b // b ∉ topArms μ m}, (μ a - μ b)
+  else ⨅ b : {b // b ∈ topArms μ m}, (μ b - μ a)
+
+lemma topMGap_of_mem {a : α} (ha : a ∈ topArms μ m) :
+    topMGap μ m a = ⨅ b : {b // b ∉ topArms μ m}, (μ a - μ b) :=
+  ite_eq_left ha
+
+lemma topMGap_of_notMem {a : α} (ha : a ∉ topArms μ m) :
+    topMGap μ m a = ⨅ b : {b // b ∈ topArms μ m}, (μ b - μ a) :=
+  ite_eq_right ha
+
+/-- The gaps of top-`m` identification are nonnegative. -/
+lemma topMGap_nonneg (μ : α → ℝ) (m : ℕ) (a : α) : 0 ≤ topMGap μ m a := by
+  by_cases ha : a ∈ topArms μ m
+  · rw [topMGap_of_mem ha]
+    exact Real.iInf_nonneg fun b ↦
+      sub_nonneg.2 (le_of_mem_topArms_of_notMem_topArms μ ha b.property)
+  · rw [topMGap_of_notMem ha]
+    exact Real.iInf_nonneg fun b ↦
+      sub_nonneg.2 (le_of_mem_topArms_of_notMem_topArms μ b.property ha)
+
+/-- The gap of an arm `a` among the `m` arms with the largest means is at most its distance to the
+mean of every arm `b` outside them. -/
+lemma topMGap_le_sub_of_mem {a b : α} (ha : a ∈ topArms μ m) (hb : b ∉ topArms μ m) :
+    topMGap μ m a ≤ μ a - μ b := by
+  rw [topMGap_of_mem ha]
+  exact ciInf_le (Set.finite_range _).bddBelow (⟨b, hb⟩ : {b // b ∉ topArms μ m})
+
+/-- The gap of an arm `a` outside the `m` arms with the largest means is at most its distance to the
+mean of every arm `b` among them. -/
+lemma topMGap_le_sub_of_notMem {a b : α} (ha : a ∉ topArms μ m) (hb : b ∈ topArms μ m) :
+    topMGap μ m a ≤ μ b - μ a := by
+  rw [topMGap_of_notMem ha]
+  exact ciInf_le (Set.finite_range _).bddBelow (⟨b, hb⟩ : {b // b ∈ topArms μ m})
+
+/-- **A level that separates the means by half the gaps** [KTAS12]. For `0 < m < K`, there is a
+level `c` such that `c + Δ_a / 2 ≤ μ a` for every arm `a` among the `m` arms with the largest means
+and `μ a ≤ c - Δ_a / 2` for every other arm `a`. -/
+lemma exists_forall_add_topMGap_div_two_le (μ : α → ℝ) (hm : m ≠ 0) (hmK : m < Fintype.card α) :
+    ∃ c, (∀ a ∈ topArms μ m, c + topMGap μ m a / 2 ≤ μ a) ∧
+      ∀ a ∉ topArms μ m, μ a ≤ c - topMGap μ m a / 2 := by
+  have hcard := card_topArms μ hmK.le
+  have hne : (topArms μ m).Nonempty := card_pos.1 (by omega)
+  have hne' : (topArms μ m)ᶜ.Nonempty := card_pos.1 (by rw [card_compl]; omega)
+  -- the midpoint of the `m`-th and the `(m + 1)`-th largest means
+  obtain ⟨i, hi, hi_min⟩ := exists_min_image _ μ hne
+  obtain ⟨j, hj, hj_max⟩ := exists_max_image _ μ hne'
+  refine ⟨(μ i + μ j) / 2, fun a ha ↦ ?_, fun a ha ↦ ?_⟩
+  · linarith [topMGap_le_sub_of_mem ha (mem_compl.1 hj), hi_min a ha]
+  · linarith [topMGap_le_sub_of_notMem ha hi, hj_max a (mem_compl.2 ha)]
+
+/-- For `0 < m < K` and means in `[0, 1]`, the gaps of top-`m` identification are at most `1`. -/
+lemma topMGap_le_one (hm : m ≠ 0) (hmK : m < Fintype.card α) (hμ : ∀ a, μ a ∈ Set.Icc 0 1) (a : α) :
+    topMGap μ m a ≤ 1 := by
+  have hcard := card_topArms μ hmK.le
+  by_cases ha : a ∈ topArms μ m
+  · obtain ⟨b, hb⟩ : (topArms μ m)ᶜ.Nonempty := card_pos.1 (by rw [card_compl]; omega)
+    linarith [topMGap_le_sub_of_mem ha (mem_compl.1 hb), (hμ a).2, (hμ b).1]
+  · obtain ⟨b, hb⟩ : (topArms μ m).Nonempty := card_pos.1 (by omega)
+    linarith [topMGap_le_sub_of_notMem ha hb, (hμ b).2, (hμ a).1]
+
+/-- The complexity `H^γ = ∑_a max(Δ_a, γ)⁻²` of top-`m` identification [KTAS12] for the means
+`μ : α → ℝ`, with the gaps `Δ_a = topMGap μ m a`. A term with `max(Δ_a, γ) = 0` is `0`. -/
+noncomputable def topMComplexity (μ : α → ℝ) (m : ℕ) (γ : ℝ) : ℝ :=
+  ∑ a, (max (topMGap μ m a) γ ^ 2)⁻¹
+
+lemma topMComplexity_def (μ : α → ℝ) (m : ℕ) (γ : ℝ) :
+    topMComplexity μ m γ = ∑ a, (max (topMGap μ m a) γ ^ 2)⁻¹ := (rfl)
+
+lemma topMComplexity_nonneg (μ : α → ℝ) (m : ℕ) (γ : ℝ) : 0 ≤ topMComplexity μ m γ :=
+  sum_nonneg fun _ _ ↦ by positivity
+
+/-- The complexity `H^γ` is at least the number `K` of arms when every `max(Δ_a, γ)` is in
+`(0, 1]`. -/
+lemma card_le_topMComplexity (hpos : ∀ a, 0 < max (topMGap μ m a) γ)
+    (hle : ∀ a, max (topMGap μ m a) γ ≤ 1) : (Fintype.card α : ℝ) ≤ topMComplexity μ m γ := by
+  rw [topMComplexity_def, ← card_univ, ← nsmul_one]
+  exact card_nsmul_le_sum _ _ _ fun a _ ↦
+    (one_le_inv₀ (pow_pos (hpos a) 2)).2 (pow_le_one₀ (hpos a).le (hle a))
+
+end TopM
 
 end LMLExplore.Identification

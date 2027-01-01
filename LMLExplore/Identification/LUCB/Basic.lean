@@ -328,12 +328,12 @@ theorem measureReal_histOutputMeasure_lucbOfRate_le_of_hasSubgaussianMGF
   · refine le_trans (measureReal_mono fun ω hω ↦ ?_)
       (measureReal_exists_empMean_add_lt_le_tsum hseq a (hν a) hβ hsum)
     obtain ⟨n, hn, h⟩ := hω
-    rw [upperBound_def, ← empMean_eq_empMean', ← pullCount_eq_pullCount'] at h
+    rw [upperBound_history] at h
     exact ⟨n, hn, h⟩
   · refine le_trans (measureReal_mono fun ω hω ↦ ?_)
       (measureReal_exists_lt_empMean_sub_le_tsum hseq a (hν a) hβ hsum)
     obtain ⟨n, hn, h⟩ := hω
-    rw [lowerBound_def, ← empMean_eq_empMean', ← pullCount_eq_pullCount'] at h
+    rw [lowerBound_history] at h
     exact ⟨n, hn, h⟩
   · have hK : (0 : ℝ) < Fintype.card α := Nat.cast_pos.2 Fintype.card_pos
     rwa [← le_div_iff₀' hK]

@@ -415,8 +415,7 @@ lemma SuccessiveElimination.mem_and_le_of_abs_empMean_sub_le
     (μ b - 2 * β (pullCount X b n ω) ≤ lowerBound (fun u _ ↦ β u) n (history O X Y n ω) b ∧
       upperBound (fun u _ ↦ β u) n (history O X Y n ω) b ≤
         μ b + 2 * β (pullCount X b n ω)) := by
-  simp only [lowerBound_def, upperBound_def, ← empMean_eq_empMean',
-    ← pullCount_eq_pullCount']
+  rw [lowerBound_history, upperBound_history]
   have h := abs_le.1 (hgood n b hb)
   refine ⟨⟨?_, ?_⟩, ?_, ?_⟩ <;> linarith [h.1, h.2]
 

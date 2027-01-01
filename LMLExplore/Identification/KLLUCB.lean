@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.Concentration
-public import LMLExplore.Identification.LUCB
+public import LMLExplore.Identification.LUCB.Basic
 import LMLExplore.Analysis.PSeries
 
 /-!

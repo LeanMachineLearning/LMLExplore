@@ -64,6 +64,8 @@ and 10.8] used in the regret analysis of KL-UCB for exponential families [GC11; 
   independent, and σ²-sub-Gaussian if the arm is.
 * `sum_measureReal_streamMeasure_mul_le_sum_add_sqrt_le`: [LS, Lemma 8.2] for the rewards of one
   arm in LML's i.i.d. reward stream model `streamMeasure ν`, for σ²-sub-Gaussian arms.
+* `sum_measureReal_streamMeasure_sum_le_mul_sub_add_sqrt_le`: the same bound for the lower index
+  `μ̂_s - √(2 σ² c / s)` and the sample sizes `s` at which it is at most the mean minus `ε`.
 * `measureReal_streamMeasure_div_add_sqrt_le_sub_le`: the converse deviation, for the index
   `μ̂_s + √(2 σ² L / s)` of the first `s ≥ 1` rewards of a σ²-sub-Gaussian arm in the stream
   model: it is at most the mean minus `ε` with probability at most `exp (-L) exp (-s ε² / (2 σ²))`.
@@ -79,6 +81,10 @@ and 10.8] used in the regret analysis of KL-UCB for exponential families [GC11; 
   algorithm, the expected number of rounds at which an arm is played before its first pull or with
   an index above its mean plus `δ > 0` is at most `1 + 2 σ² / δ² (c + √(π c) + 1)`, by
   [LS, Lemma 8.2] on the stream.
+* `sum_measureReal_action_eq_and_abs_empMean_sub_le_sqrt_le`: in a run of any algorithm, the
+  expected number of rounds at which an arm is played while its confidence interval
+  `μ̂_a ∓ √(2 σ² L / T_a)` contains a level `c` and has width at least `ε` is at most
+  `1 + 2 σ² / γ² (L + √(π L) + 1)`, if `γ ≤ |μ_a - c|` or `γ ≤ ε / 2`.
 * `measureReal_streamMeasure_klUpper_le_sub_le`: in the reward stream model, the KL-UCB index
   `U(μ̂_s, L / s)` of the first `s ≥ 1` rewards of an arm with rewards in `[0, 1]` is at most its
   mean minus `ε > 0` with probability at most `exp (-L) exp (-2 ε² s)`.
@@ -173,6 +179,27 @@ theorem sum_measureReal_streamMeasure_mul_le_sum_add_sqrt_le
   congr 1
   ext ω
   simp only [Set.mem_ofPred_eq, sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
+  constructor <;> intro h <;> linarith
+
+/-- **[LS, Lemma 8.2]** for the lower index of one arm in the i.i.d. reward stream model: if arm `a`
+is σ²-sub-Gaussian with mean `μ_a`, then for `ε > 0` and `c ≥ 0`, the expected number of sample
+sizes `s < n` at which the index `(X₀ + ⋯ + X_{s-1}) / s - √(2 σ² c / s)` of the first `s` rewards
+of `a` is at most `μ_a - ε` is at most `1 + 2 σ² / ε² (c + √(π c) + 1)`. The event is stated
+multiplied by `s`; for `s = 0` it is the sure event. -/
+theorem sum_measureReal_streamMeasure_sum_le_mul_sub_add_sqrt_le
+    (hν : HasSubgaussianMGF (fun x ↦ x - (ν a)[id]) σ2 (ν a)) (hε : 0 < ε) (hc : 0 ≤ c) (n : ℕ) :
+    ∑ s ∈ range n, (streamMeasure ν).real
+        {ω | ∑ i ∈ range s, ω i a ≤ s * ((ν a)[id] - ε) + √(2 * σ2 * c * s)} ≤
+      1 + 2 * σ2 / ε ^ 2 * (c + √(π * c) + 1) := by
+  -- the centered rewards, multiplied by `-1`, are independent and σ²-sub-Gaussian
+  refine le_of_eq_of_le ?_ (sum_measureReal_mul_le_sum_add_sqrt_le
+    ((iIndepFun_streamMeasure_sub_mean ν a).comp (fun _ x ↦ -x) fun _ ↦ measurable_neg)
+    (fun i ↦ (hasSubgaussianMGF_streamMeasure_sub_mean hν i).neg) hε hc n)
+  refine sum_congr rfl fun s _ ↦ ?_
+  congr 1
+  ext ω
+  simp only [Set.mem_ofPred_eq, Function.comp_apply, neg_sub, sum_sub_distrib, sum_const,
+    card_range, nsmul_eq_mul]
   constructor <;> intro h <;> linarith
 
 /-- **Underestimation of the index of [LS, Algorithm 6].** If arm `a` is σ²-sub-Gaussian with mean
@@ -296,6 +323,82 @@ theorem sum_measureReal_action_eq_and_pullCount_eq_zero_or_lt_empMean_add_sqrt_l
     linarith
   _ ≤ 1 + 2 * σ2 / δ ^ 2 * (c + √(π * c) + 1) :=
     sum_measureReal_streamMeasure_mul_le_sum_add_sqrt_le hν hδ hc n
+
+/-- **Pulls of an arm whose wide confidence interval contains a level.** In a run of any algorithm
+against the stochastic bandit `Environment.bandit ν`, let the arm `a` be σ²-sub-Gaussian with mean
+`μ_a`, let `L ≥ 0` and `γ > 0`, and let `c` and `ε` be real numbers with `γ ≤ |μ_a - c|` or
+`γ ≤ ε / 2`. Write `w = √(2 σ² L / T_a)` for the confidence width of `a`. The expected number of
+rounds `t < n` at which `a` is played while `|μ̂_a - c| ≤ w` and `ε ≤ 2 w` is at most
+`1 + 2 σ² / γ² (L + √(π L) + 1)`, uniformly in `n`. -/
+theorem sum_measureReal_action_eq_and_abs_empMean_sub_le_sqrt_le
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) (a : α)
+    (hν : HasSubgaussianMGF (fun x ↦ x - (ν a)[id]) σ2 (ν a)) {L γ ε c : ℝ} (hL : 0 ≤ L)
+    (hγ : 0 < γ) (hγ_le : γ ≤ |(ν a)[id] - c| ∨ γ ≤ ε / 2) (n : ℕ) :
+    ∑ t ∈ range n, P.real {ω | A t ω = a ∧
+        |empMean A R a t ω - c| ≤ √(2 * σ2 * L / pullCount A a t ω) ∧
+        ε ≤ 2 * √(2 * σ2 * L / pullCount A a t ω)} ≤
+      1 + 2 * σ2 / γ ^ 2 * (L + √(π * L) + 1) := by
+  set p : ℕ → ℝ → Prop := fun s x ↦ |x / s - c| ≤ √(2 * σ2 * L / s) ∧ ε ≤ 2 * √(2 * σ2 * L / s)
+    with hp_def
+  have hp : Measurable fun q : ℕ × ℝ ↦ p q.1 q.2 :=
+    (measurableSet_setOfPred.mp (measurableSet_le (by fun_prop) (by fun_prop))).and
+      (measurableSet_setOfPred.mp (measurableSet_le (by fun_prop) (by fun_prop)))
+  refine (sum_measureReal_action_eq_and_pullCount_sumRewards_le h a n hp).trans ?_
+  have h_sqrt (s : ℕ) : s * √(2 * σ2 * L / s) = √(2 * σ2 * L * s) :=
+    mul_sqrt_div_eq_sqrt_mul (2 * σ2 * L) s.cast_nonneg
+  -- in the reward stream, the event is stated multiplied by `s`
+  have h_mul {s : ℕ} {x : ℝ} (hx : p s x) (hs0 : s ≠ 0) :
+      x ≤ s * c + √(2 * σ2 * L * s) ∧ s * c ≤ x + √(2 * σ2 * L * s) := by
+    have hs : (0 : ℝ) < s := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hs0)
+    have h1 := mul_le_mul_of_nonneg_left (abs_le.1 hx.1).1 hs.le
+    have h2 := mul_le_mul_of_nonneg_left (abs_le.1 hx.1).2 hs.le
+    rw [mul_neg, mul_sub, mul_div_cancel₀ _ hs.ne', h_sqrt] at h1
+    rw [mul_sub, mul_div_cancel₀ _ hs.ne', h_sqrt] at h2
+    constructor <;> linarith
+  rcases hγ_le with hγ_le | hγ_le
+  · rcases le_abs.1 hγ_le with hμ | hμ
+    · -- `c ≤ μ_a - γ`: the index `μ̂_a - w` is at most `μ_a - γ`
+      refine (sum_le_sum fun s _ ↦ measureReal_mono (fun ω hω ↦ ?_) (measure_ne_top _ _)).trans
+        (sum_measureReal_streamMeasure_sum_le_mul_sub_add_sqrt_le hν hγ hL n)
+      rw [Set.mem_ofPred_eq] at hω ⊢
+      rcases eq_or_ne s 0 with rfl | hs0
+      · simp
+      refine (h_mul hω hs0).1.trans ?_
+      gcongr
+      linarith
+    · -- `μ_a + γ ≤ c`: the index `μ̂_a + w` is at least `μ_a + γ`
+      refine (sum_le_sum fun s _ ↦ measureReal_mono (fun ω hω ↦ ?_) (measure_ne_top _ _)).trans
+        (sum_measureReal_streamMeasure_mul_le_sum_add_sqrt_le hν hγ hL n)
+      rw [Set.mem_ofPred_eq] at hω ⊢
+      rcases eq_or_ne s 0 with rfl | hs0
+      · simp
+      refine le_trans ?_ (h_mul hω hs0).2
+      gcongr
+      linarith
+  · -- `γ ≤ w` only holds for at most `2 σ² L / γ²` pulls
+    set u := 2 * σ2 * L / γ ^ 2
+    have hu : 0 ≤ u := by positivity
+    have h_le (s : ℕ) : (streamMeasure ν).real {ω | p s (∑ i ∈ range s, ω i a)} ≤
+        if s < ⌊u⌋₊ + 1 then 1 else 0 := by
+      split_ifs with hs
+      · exact measureReal_le_one
+      refine (measureReal_mono_null (fun ω hω ↦ hs ?_) measureReal_empty).le
+      have hw : γ ≤ √(2 * σ2 * L / s) := by linarith [hω.2]
+      have hs0 : (0 : ℝ) < s := Nat.cast_pos.2 (by omega)
+      rw [le_sqrt' hγ, le_div_iff₀ hs0, ← le_div_iff₀' (by positivity)] at hw
+      exact Nat.lt_succ_of_le (Nat.le_floor hw)
+    calc ∑ s ∈ range n, (streamMeasure ν).real {ω | p s (∑ i ∈ range s, ω i a)}
+    _ ≤ ∑ s ∈ range n, if s < ⌊u⌋₊ + 1 then (1 : ℝ) else 0 := sum_le_sum fun s _ ↦ h_le s
+    _ ≤ ⌊u⌋₊ + 1 := by
+      rw [sum_boole]
+      exact_mod_cast (card_le_card fun s hs ↦ mem_range.2 (mem_filter.1 hs).2).trans_eq
+        (card_range (⌊u⌋₊ + 1))
+    _ ≤ u + 1 := by grw [Nat.floor_le hu]
+    _ = 1 + 2 * σ2 / γ ^ 2 * (L + 0 + 0) := by ring
+    _ ≤ 1 + 2 * σ2 / γ ^ 2 * (L + √(π * L) + 1) := by
+      gcongr
+      · positivity
+      · exact zero_le_one
 
 end Runs
 
