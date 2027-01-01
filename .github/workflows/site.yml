@@ -1,34 +1,34 @@
-name: Referee site
+name: Site
 
-# The referee site of LMLExplore, served by GitHub Pages at https://leanmachinelearning.org/LMLExplore/,
-# built with the LeanTrustBuilders suite as LML builds its own:
+# LMLExplore's dataset, and its site, served by GitHub Pages at
+# https://leanmachinelearning.org/LMLExplore/. The declarations and their reviews are shown by the
+# library site (https://leanmachinelearning.org/library/, LeanMachineLearning/library), which takes the
+# commit of the newest dataset published here:
 #   check    decides whether main's commit needs its dataset extracted: not when an earlier run
 #            published it already;
 #   extract  builds main, extracts its dataset (S2) with trust-extract, and checks the Literature
 #            Links annotations of the citations in its docstrings and in the roadmaps of
 #            LeanMachineLearning/LMLRoadmaps (scripts/literature/);
 #   site     publishes the new dataset as the release dataset-<commit12> (or takes the one
-#            published already), records the build in the provenance ledger (the branch
-#            trust-ledger), and builds the site with referee-site, against the previous recorded
-#            build and with the evidence store LeanMachineLearning/LMLExplore-evidence and the
-#            stores it imports (LML's, Mathlib's), with the literature page beside it
+#            published already), for the library site and for the intake of the evidence store
+#            LeanMachineLearning/LMLExplore-evidence, and builds the site: the literature page
 #            (https://leanmachinelearning.org/LMLExplore/literature/), the pages of the papers built
 #            on LMLExplore (https://leanmachinelearning.org/LMLExplore/papers/, scripts/papers/), and
 #            the library as plain files for agents: llms.txt, the map of the library
 #            (https://leanmachinelearning.org/LMLExplore/map/) and the declaration index
-#            (scripts/index/);
+#            (scripts/index/). Its root sends readers to the library site;
 #   deploy   deploys the site to GitHub Pages;
 #   prune    deletes the dataset releases nobody needs any more.
 #
 # The split is the security boundary, as in ci.yml: Lean runs code at elaboration time, so the job
-# that builds and imports LMLExplore holds only a read token, and the jobs that write (releases, the
-# ledger branch, Pages) run no Lean, only Python tools that read the dataset and the sources as data.
+# that builds and imports LMLExplore holds only a read token, and the jobs that write (releases,
+# Pages) run no Lean, only Python tools that read the dataset and the sources as data.
 
 # Twice a day (05:17 and 17:17 UTC) rather than on every push: main moves many times a day, and the
-# site needs to be recent, not one build per commit. The site is rebuilt at every run, so that the
-# reviews filed since the last one show even when main has not moved; only the expensive part,
-# building and extracting, is skipped then. Forks run nothing: they have no Pages site, and a
-# scheduled run there would publish a release and a ledger branch in the fork, then fail to deploy.
+# site needs to be recent, not one build per commit. The site is rebuilt at every run, so that what
+# the papers and the roadmaps changed since the last one shows even when main has not moved; only the
+# expensive part, building and extracting, is skipped then. Forks run nothing: they have no Pages
+# site, and a scheduled run there would publish a release in the fork, then fail to deploy.
 on:
   schedule:
     - cron: '17 5,17 * * *'
@@ -41,9 +41,9 @@ on:
 
 permissions: {}
 
-# One build at a time, so that ledger pushes never race when a manual run meets a scheduled one.
+# One build at a time, also when a manual run meets a scheduled one.
 concurrency:
-  group: referee-site
+  group: site
   cancel-in-progress: false
 
 jobs:
@@ -108,8 +108,8 @@ jobs:
         run: bash scripts/build.sh
 
       # The newest trust-extract release for lean-toolchain. The upstream closure brings in the LML,
-      # Statlib, Tau Ceti and Mathlib declarations LMLExplore rests on: the site shows them, and the
-      # reviews of them in the imported stores. The kernel checks that each declaration's dependency
+      # Statlib, Tau Ceti and Mathlib declarations LMLExplore rests on, which the evidence store's intake
+      # finds there. The kernel checks that each declaration's dependency
       # closure is all it needs, proofs included.
       - name: Extract the dataset
         id: extract
@@ -157,12 +157,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write   # the dataset's release, and the ledger's branch
+      contents: write   # the dataset's release
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          # The ledger dates builds with git, and referee-site reads the sources at this commit.
-          fetch-depth: 0
 
       - if: needs.extract.result == 'success'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -171,8 +168,8 @@ jobs:
           path: ${{ runner.temp }}/dataset
 
       # What the extractor's action does when asked to publish, with the tag on this commit rather
-      # than on whatever main is by now. Later builds take it as their baseline, and the evidence
-      # store's intake keys records against it.
+      # than on whatever main is by now. The library site is built for the commit of the newest one,
+      # and the evidence store's intake keys records against it.
       - name: Publish the dataset as the release dataset-<commit12>
         if: needs.extract.result == 'success'
         env:
@@ -207,18 +204,14 @@ jobs:
           commit=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['library'].get('commit',''))" "$DATASET/meta.json")
           [ "$commit" = "$GITHUB_SHA" ] || { echo "::error::the dataset is of $commit, not $GITHUB_SHA"; exit 1; }
 
-      # Pinned to v0.26.0, which pins the evidence-core and evidence-store releases it was tested with.
-      - name: Build the referee site
-        id: referee
-        uses: LeanTrustBuilders/referee-site@40d0232642f47e4e256403c627a4139555aa1ff7 # v0.26.0
-        with:
-          root: LMLExplore
-          dataset: ${{ runner.temp }}/dataset
-          # An editorial claim: the publisher vouches for Mathlib and everything under it. LML,
-          # Statlib and Tau Ceti are not under Mathlib, so the declarations of theirs that LMLExplore
-          # rests on count as unaudited, unless reviews in the imported stores say otherwise.
-          trust: mathlib
-          evidence: LeanMachineLearning/LMLExplore-evidence
+      # The root of the site sends readers, and the links to a declaration's page that used to be
+      # here, to the library site. The steps below add the other pages.
+      - name: Start the site
+        run: |
+          set -euo pipefail
+          SITE="$RUNNER_TEMP/site"; mkdir -p "$SITE"
+          cp scripts/index/index.html "$SITE/"
+          echo "SITE=$SITE" >> "$GITHUB_ENV"
 
       # The papers built on LMLExplore, and what they bring to it: read through the GitHub API from
       # the public repositories with the topic lmlexplore-paper, and from the pull requests here that
@@ -228,7 +221,6 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          SITE: ${{ steps.referee.outputs.site }}
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/papers"
@@ -247,7 +239,6 @@ jobs:
         if: needs.extract.outputs.literature != 'failure'
         env:
           DATASET: ${{ runner.temp }}/dataset
-          SITE: ${{ steps.referee.outputs.site }}
           ROADMAPS: ${{ needs.extract.outputs.roadmaps }}
         run: |
           set -euo pipefail
@@ -263,7 +254,7 @@ jobs:
             --roadmaps-commit "$(git -C "$RUNNER_TEMP/LMLRoadmaps" rev-parse HEAD)" \
             "${papers[@]}" --summary "$GITHUB_STEP_SUMMARY"
 
-      # The library as plain files, for agents and for readers without the referee site's
+      # The library as plain files, for agents and for readers without the library site's
       # application (scripts/index/): llms.txt, the map of the library (map/, also as a page), one
       # Markdown page per module (api/) and declarations.jsonl, from the dataset and the sources of
       # this commit. A failure leaves them out without stopping the site.
@@ -271,14 +262,13 @@ jobs:
         continue-on-error: true
         env:
           DATASET: ${{ runner.temp }}/dataset
-          SITE: ${{ steps.referee.outputs.site }}
         run: |
           set -euo pipefail
           python3 scripts/index/index.py --dataset "$DATASET" --out "$SITE" --summary "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: ${{ steps.referee.outputs.site }}
+          path: ${{ env.SITE }}
 
   # The explicit conditions: by default a job is skipped when any job it rests on was, and extract
   # is skipped whenever main has not moved.
@@ -296,11 +286,11 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  # The dataset releases kept: those of the last 30 days; the newest two, this build's and its
-  # baseline (the previous build, which the next build compares against); and any whose commit an
-  # open issue of the evidence store names, since intake keys a form's record in the dataset of the
-  # commit the form names, and waits while it is missing. The site needs no other: the ledger keeps
-  # the history its pages show. A deleted release takes its tag with it.
+  # The dataset releases kept: those of the last 30 days; the newest two, this build's and the one
+  # before, whose commit the reviews filed from the library site name until its next build; and any
+  # whose commit an open issue of the evidence store names, since intake keys a form's record in the
+  # dataset of the commit the form names, and waits while it is missing. A deleted release takes its
+  # tag with it.
   prune:
     needs: site
     if: ${{ !cancelled() && needs.site.result == 'success' }}

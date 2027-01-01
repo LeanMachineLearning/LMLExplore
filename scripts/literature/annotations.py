@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Literature Links annotations for LMLExplore, and the page that lists them.
 
-Reads the dataset (S2) that the referee site workflow extracts, and a checkout of LMLRoadmaps. It
+Reads the dataset (S2) that the site workflow extracts, and a checkout of LMLRoadmaps. It
 finds the citations of numbered results of the literature, such as `[GK16, Theorem 14]`,
 `[LS, Lemmas 12.2–12.4]`, `[P, proof of Theorem 6.2.2]` or `[GK16, Theorem 1; LS, Theorem 33.5]`:
 
@@ -56,6 +56,7 @@ from pathlib import Path
 
 #: The location convention of a numbered result of a work, defined on the page this script writes.
 PROFILE = "https://leanmachinelearning.org/LMLExplore/literature/#numbered-item"
+LIBRARY = "https://leanmachinelearning.org/library/"
 #: The extension naming the roadmap items that cite an annotation's result.
 ROADMAPS = "org.leanmachinelearning.lmlroadmaps"
 ROADMAPS_REPO = "LeanMachineLearning/LMLRoadmaps"
@@ -794,7 +795,7 @@ def render(records: list[tuple[dict, str | None]], sources: dict, repo: str, com
                 s = sources.get(decl)
                 src = (f' <a class="src" href="https://github.com/{repo}/blob/{commit}/{s["path"]}#L{s["start"][0]}">source</a>'
                        if s else "")
-                decls.append(f'<li><a href="../#/d/{urllib.parse.quote(decl, safe="")}"><code>{html.escape(name)}</code></a>'
+                decls.append(f'<li><a href="{LIBRARY}#/d/{urllib.parse.quote(decl, safe="")}"><code>{html.escape(name)}</code></a>'
                              f'{private}{" <span class=tag>" + html.escape(extra) + "</span>" if extra else ""}{src}</li>')
             if not decls:
                 decls.append(f'<li class="none{" p" if pls else ""}">not linked yet</li>')
