@@ -6,11 +6,13 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+public import Mathlib.MeasureTheory.Measure.FiniteMeasure
 import LMLExplore.InformationTheory.KullbackLeibler.Continuity
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.LikelihoodRatio
 import LMLExplore.MeasureTheory.Integral.Bochner.Set
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
+import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
 import TauCeti.Topology.Instances.EReal
 
@@ -30,7 +32,9 @@ statement does not follow from the lower semicontinuity for the convergence of t
 the measurable sets (`ProbabilityTheory.klIntegral_le_liminf_of_tendsto_measure`).
 
 On a finite space no mass escapes, and `klIntegral (μs i) (νs i)` tends to `klIntegral μ ν` if every
-point of mass zero under both `μ` and `ν` has eventually mass zero under `μs i`.
+point of mass zero under both `μ` and `ν` has eventually mass zero under `μs i`. In particular, for
+a continuous map `g` from a topological space to a finite discrete space, `klIntegral μ (R.map g)`
+is a continuous function of the finite measure `R`, for the topology of weak convergence.
 
 ## Main statements
 
@@ -42,6 +46,9 @@ point of mass zero under both `μ` and `ν` has eventually mass zero under `μs 
   measurable singletons, the relative entropies converge, infinite values included, when the masses
   of the points converge to those under finite measures and every point of mass `0` under both
   limits has eventually mass `0` under the first measures.
+* `ProbabilityTheory.continuous_klIntegral_map_right`: for a finite measure `μ` on a finite discrete
+  space with measurable singletons and a continuous map `g` to this space, `klIntegral μ (R.map g)`
+  is weakly continuous in the finite measure `R`.
 
 ## Implementation notes
 
@@ -189,5 +196,20 @@ theorem tendsto_klIntegral_of_tendsto_measure_singleton [Finite α] [IsFiniteMea
   filter_upwards [eventually_isFiniteMeasure_of_tendsto_measure_univ hμu,
     eventually_isFiniteMeasure_of_tendsto_measure_univ hνu] with i _ _
     using klIntegral_eq_klDiv_add_coe_sub.symm
+
+omit [Countable α] in
+/-- **Weak continuity of the relative entropy between images in a finite space.** For a finite
+measure `μ` on a finite discrete space `α` and a continuous map `g` from a topological space to `α`,
+the divergence `klIntegral μ (R.map g)`, which may be infinite, is a continuous function of the
+finite measure `R`, for the topology of weak convergence. -/
+theorem continuous_klIntegral_map_right [Finite α] [TopologicalSpace α] [DiscreteTopology α]
+    (μ : Measure α) [IsFiniteMeasure μ] {Ω : Type*} [MeasurableSpace Ω] [TopologicalSpace Ω]
+    [OpensMeasurableSpace Ω] {g : Ω → α} (hg : Continuous g) :
+    Continuous fun R : FiniteMeasure Ω ↦ klIntegral μ ((R : Measure Ω).map g) := by
+  refine continuous_iff_continuousAt.2 fun R ↦ tendsto_klIntegral_of_tendsto_measure_singleton
+    (fun _ ↦ tendsto_const_nhds) (fun a ↦ ?_) fun _ hx _ ↦ .of_forall fun _ ↦ hx
+  simp only [Measure.map_apply hg.measurable (measurableSet_singleton a)]
+  exact (FiniteMeasure.continuous_measure_of_isClopen
+    ((isClopen_discrete {a}).preimage hg)).tendsto R
 
 end ProbabilityTheory

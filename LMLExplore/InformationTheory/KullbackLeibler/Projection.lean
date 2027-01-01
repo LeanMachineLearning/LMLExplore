@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 public import Mathlib.Dynamics.Ergodic.MeasurePreserving
 public import TauCeti.InformationTheory.KullbackLeibler.Projection
 import LMLExplore.InformationTheory.KullbackLeibler.Continuity
@@ -23,7 +24,7 @@ minimum is finite (`TauCeti.eq_fitLaw_of_klDiv_le`): Csiszár's I-projection [Cs
 finite with measurable singletons, `f` is a finite measurable partition of `Ω`, and `μ` prescribes
 the masses of its cells `f ⁻¹' {x}`.
 
-This file adds two properties of the projection.
+This file adds three properties of the projection.
 * **Symmetries.** Let `g : Ω → Ω` preserve `π` and act on the values of `f` through a map `g'`, that
   is, `f ∘ g = g' ∘ f` almost everywhere. If `g'` preserves `μ`, then `g` preserves
   `π.fitLaw f μ`. For a countable measurable partition, `g` maps cells into cells, and the condition
@@ -31,6 +32,10 @@ This file adds two properties of the projection.
   invertible, and neither `μ ≪ π.map f` nor a finite relative entropy is needed. For maps `f` that
   have no such `g'`, the projection onto the joint law of the `f ∘ t`, for `t` in a set of maps
   stable under the composition with `g`, is invariant under `g`.
+* **Divergence to the projection.** If `f` generates the σ-algebra of `Ω` up to `π`-null sets, the
+  divergence from a measure `Q ≪ π` to `π.fitLaw f μ` is the divergence from the law of `f` under
+  `Q` to `μ`. The measure `μ` need not be dominated by `π.map f`: the part of `μ` that is dominated
+  by `π.map f` is the law of `f` under `π.fitLaw f μ`.
 * **Limits.** For a finite measurable partition, the relative entropies of the projections with
   respect to the reference measures converge when the masses of the cells and the prescribed masses
   converge, if the limit of the reference measures charges the cells with a prescribed mass that is
@@ -45,6 +50,9 @@ This file adds two properties of the projection.
 * `MeasureTheory.MeasurePreserving.fitLaw_of_forall_comp_mem`: the projection onto the joint law,
   under a measure that `g` preserves, of the compositions of `f` with the maps of a set stable under
   the composition with `g`.
+* `ProbabilityTheory.klIntegral_fitLaw_right`: for a measurable map `f` that generates the σ-algebra
+  up to `π`-null sets, a finite measure `μ` with a Lebesgue decomposition with respect to `π.map f`,
+  and an s-finite `Q ≪ π`, `klIntegral Q (π.fitLaw f μ) = klIntegral (Q.map f) μ`.
 * `InformationTheory.tendsto_klDiv_fitLaw`: for a finite measurable partition, the relative
   entropies of the projections converge when the masses of the cells and the prescribed masses
   converge and every cell of mass `0` under the limit has eventually the prescribed mass `0`.
@@ -59,6 +67,10 @@ This file adds two properties of the projection.
 through the uniqueness of the projection. Here the density of `μ` with respect to `π.map f` is
 invariant by `g'`, as the density of two finite invariant measures
 (`MeasureTheory.MeasurePreserving.rnDeriv_comp_aeEq`), and no relative entropy appears.
+
+`ProbabilityTheory.klIntegral_fitLaw_right` is adapted from
+`EValuesResearch/Results/ExplicitEProcesses/Refining.lean` in the same project at commit `d64e10e`,
+where `f` is the sequence of the cells of a sequence of finite partitions.
 
 ## References
 
@@ -132,6 +144,24 @@ theorem fitLaw_of_forall_comp_mem {P : Measure Ω} [IsFiniteMeasure P] {G : Set 
   rw [Measure.map_map hg' hF, ← hFg, ← Measure.map_map hF hP.measurable, hP.map_eq]
 
 end MeasureTheory.MeasurePreserving
+
+namespace ProbabilityTheory
+
+/-- **The divergence to the projection.** Let `π` be a measure, `f` a measurable map that generates
+the σ-algebra up to `π`-null sets, `μ` a finite measure that has a Lebesgue decomposition with
+respect to the law of `f` under `π`, and `Q` an s-finite measure dominated by `π`. The divergence
+from `Q` to `π.fitLaw f μ`, which is `π` reweighted along `f` by the density of the part of `μ`
+dominated by the law of `f` under `π`, is the divergence from the law of `f` under `Q` to `μ`. -/
+theorem klIntegral_fitLaw_right {π Q : Measure Ω} [SFinite Q]
+    [μ.HaveLebesgueDecomposition (π.map f)] (hf : Measurable f)
+    (hgen : mΩ ≤ eventuallyMeasurableSpace (mX.comap f) (ae π)) (hQ : Q ≪ π) :
+    klIntegral Q (π.fitLaw f μ) = klIntegral (Q.map f) μ := by
+  have := Measure.isFiniteMeasure_fitLaw (π := π) (μ := μ) hf
+  rw [← klIntegral_map_of_le_eventuallyMeasurableSpace hf hgen hQ
+    Measure.fitLaw_absolutelyContinuous, Measure.map_fitLaw hf,
+    klIntegral_withDensity_rnDeriv (hQ.map hf)]
+
+end ProbabilityTheory
 
 namespace InformationTheory
 
