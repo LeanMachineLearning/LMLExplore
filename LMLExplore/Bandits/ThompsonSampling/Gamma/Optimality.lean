@@ -12,7 +12,6 @@ import LMLExplore.Analysis.Asymptotics.Lemmas
 import LMLExplore.Bandits.ThompsonSampling.Gamma.LogarithmicRegret
 import LMLExplore.Bandits.ThompsonSampling.Gamma.PullCount
 import LMLExplore.Bandits.ThompsonSampling.Gamma.UniqueBestArm
-import LMLExplore.Bandits.ThompsonSampling.Optimality
 import LMLExplore.Probability.Distributions.Gamma
 
 /-!
