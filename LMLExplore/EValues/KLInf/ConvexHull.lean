@@ -17,7 +17,6 @@ import LMLExplore.EValues.BipolarRate.Finite
 import LMLExplore.EValues.EffectiveSet.Compact
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Basic
-import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 
 /-!
 # The largest e-power as a relative entropy to the convex hull

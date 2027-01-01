@@ -10,14 +10,17 @@ public import LMLExplore.InformationTheory.KullbackLeibler.Pi
 public import Mathlib.Analysis.SpecialFunctions.Log.ERealExp
 public import Mathlib.Probability.Moments.Variance
 public import Statlib.Divergence.KullbackLeibler.Basic
+public import Statlib.EValues.RIPr
 public import Statlib.ForMathlib.MeasureTheory.Integral.Pi
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.Real
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import Mathlib.MeasureTheory.Measure.Tight
+import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.Probability.StrongLaw
 
 /-!
@@ -47,7 +50,9 @@ within `ε` of given values `a i`, from both sides.
 * `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one`: the Sanov-type bound for countably many
   measurable functions, `exp (m c) * P ^ m (A) ≤ 1` for a real `c`;
   `ProbabilityTheory.measure_pi_forall_abs_sum_div_sub_le_le_exp`: the bound
-  `P ^ m (A) ≤ exp (- m c)` for an extended real `c`.
+  `P ^ m (A) ≤ exp (- m c)` for an extended real `c`;
+  `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klIntegral`: the first bound for a
+  finite measure `P`, with the relative entropy `klIntegral`.
 * `ProbabilityTheory.mul_klDiv_sum_smul_map_eval_le`: `m` times the relative entropy from the
   average of the marginals of a law on `Fin m → 𝓧` is at most the sum of the relative entropies
   of the marginals.
@@ -69,6 +74,10 @@ The Sanov-type bound and the weak law for an integrable function are adapted fro
 `EValuesResearch/Results/DesignTestFunctionsAux.lean` (commit `cb8238f`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore. There the functions are
 `P`-integrable.
+
+The bound for a finite measure `P ≠ 0` is the one for the probability measure `P' = P / p`, where
+`p = P univ`: the level `c` becomes `c + log p`, since `klIntegral R P = klDiv R P' - log p`, and
+the factor `p ^ m` of `P ^ m = p ^ m • P' ^ m` cancels the shift.
 
 ## References
 
@@ -294,6 +303,52 @@ theorem measure_pi_forall_abs_sum_div_sub_le_le_exp {ι : Type*} [Countable ι]
     simpa [mul_comm] using h
   · rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_ofReal]
     exact max_le (hb.le.trans (hU R hR hRf)) (EReal.coe_ennreal_nonneg _)
+
+/-- **Sanov-type bound for a finite measure** [Csi84]. Let `f i`, for `i` in a countable type, be
+measurable functions, and `P` a finite measure. If every probability measure `R` that integrates the
+`f i` with `|∫ f i dR - a i| ≤ ε` for every `i` has `c ≤ klIntegral R P`, then the measure under
+`P ^ m` of the event that the empirical averages of all the `f i` are within `ε` of the `a i` is at
+most `exp (- m c)`. The functions need be neither bounded nor `P`-integrable. -/
+theorem ofReal_exp_mul_measure_pi_le_one_of_le_klIntegral {ι : Type*} [Countable ι]
+    {f : ι → 𝓧 → ℝ} (hf : ∀ i, Measurable (f i)) {P : Measure 𝓧} [IsFiniteMeasure P]
+    {a : ι → ℝ} {ε c : ℝ}
+    (hU : ∀ R : Measure 𝓧, IsProbabilityMeasure R →
+      (∀ i, Integrable (f i) R ∧ |∫ x, f i x ∂R - a i| ≤ ε) → (c : EReal) ≤ klIntegral R P)
+    (m : ℕ) :
+    ENNReal.ofReal (Real.exp (m * c)) *
+      (Measure.pi fun _ : Fin m ↦ P) {x | ∀ i, |(∑ j, f i (x j)) / m - a i| ≤ ε} ≤ 1 := by
+  rcases eq_or_ne P 0 with rfl | hP0
+  · rcases m.eq_zero_or_pos with rfl | hm
+    · simp [prob_le_one]
+    · rw [Measure.pi_eq_zero_of_eq_zero (k := (⟨0, hm⟩ : Fin m)) rfl]
+      simp
+  have : NeZero P := ⟨hP0⟩
+  -- `P = p • P'` for a probability measure `P'`, and `klIntegral R P = klDiv R P' - log p`
+  set p := P.real Set.univ
+  have hp : 0 < p := measureReal_univ_pos
+  set P' := (P Set.univ)⁻¹ • P
+  have hP' : IsProbabilityMeasure P' := isProbabilityMeasureSMul
+  have hPP' : P = ENNReal.ofReal p • P' := by
+    rw [ofReal_measureReal, smul_smul, ENNReal.mul_inv_cancel (NeZero.ne _) (measure_ne_top _ _),
+      one_smul]
+  have hkl (R : Measure 𝓧) (hR : IsProbabilityMeasure R) :
+      klIntegral R P = klDiv R P' - (Real.log p : EReal) := by
+    rw [hPP', klIntegral_smul_right (by simpa using hp) ENNReal.ofReal_ne_top,
+      klIntegral_eq_klDiv (by simp)]
+    simp [hp.le]
+  -- the bound for `P'` at the level `c + log p`
+  have h := ofReal_exp_mul_measure_pi_le_one (P := P') (a := a) (ε := ε) (c := c + Real.log p) hf
+    (fun R hR hRf ↦ ?_) m
+  · have hpi : (Measure.pi fun _ : Fin m ↦ P) =
+        ENNReal.ofReal (p ^ m) • Measure.pi fun _ : Fin m ↦ P' := by
+      rw [hPP', Measure.pi_smul_of_ne_top fun _ ↦ ENNReal.ofReal_ne_top]
+      simp [ENNReal.ofReal_pow hp.le]
+    have hexp : Real.exp (m * (c + Real.log p)) = Real.exp (m * c) * p ^ m := by
+      simp [mul_add, Real.exp_add, Real.exp_natCast_mul, Real.exp_log hp]
+    simpa [hpi, hexp, ENNReal.ofReal_mul (Real.exp_pos _).le, mul_assoc] using h
+  · have h := hU R hR hRf
+    rw [hkl R hR, EReal.le_sub_iff_add_le (by simp) (by simp), ← EReal.coe_add] at h
+    simpa [-EReal.coe_add] using EReal.toENNReal_le_toENNReal h
 
 /-! ### The weak law of large numbers -/
 

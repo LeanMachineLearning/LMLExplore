@@ -68,27 +68,27 @@ theorem maxLogGrowth_eq_mul_of_bipolarRate_le (Q₁ : Measure 𝓧) [IsProbabili
   le_antisymm ((maxLogGrowth_le_mul_bipolarRate Q₁ S₁ hn).trans (by gcongr))
     (mul_maxLogGrowth_one_le Q₁ hS₁ n)
 
-/-- If one observation attains the smallest relative entropy from `Q₁` to the null, the bipolar
-rate is the maximal expected logarithm of a one-observation e-variable
-[EVR26, Note 11, Theorem 9]. -/
+/-- If one observation attains the smallest relative entropy from `Q₁` to a null of finite measures,
+the bipolar rate is the maximal expected logarithm of a one-observation e-variable [EVR26, Note 11,
+Theorem 9]. -/
 theorem bipolarRate_eq_maxLogGrowth_one_of_klInf_le (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P)
     (h : klInf Q₁ S₁ ≤ maxLogGrowth Q₁ S₁ 1) :
     bipolarRate Q₁ S₁ = maxLogGrowth Q₁ S₁ 1 :=
   bipolarRate_eq_maxLogGrowth_one_of_le ((bipolarRate_le_klInf Q₁ hS₁).trans h)
 
-/-- If one observation attains the smallest relative entropy from `Q₁` to the null, the bipolar
-rate is the smallest relative entropy [DS26, Corollary 4.11]. -/
+/-- If one observation attains the smallest relative entropy from `Q₁` to a null of finite measures,
+the bipolar rate is the smallest relative entropy [DS26, Corollary 4.11]. -/
 theorem bipolarRate_eq_klInf_of_klInf_le_maxLogGrowth_one (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P)
     (h : klInf Q₁ S₁ ≤ maxLogGrowth Q₁ S₁ 1) :
     bipolarRate Q₁ S₁ = klInf Q₁ S₁ :=
   le_antisymm (bipolarRate_le_klInf Q₁ hS₁) (h.trans (maxLogGrowth_one_le_bipolarRate Q₁ S₁))
 
-/-- If one observation attains the smallest relative entropy from `Q₁` to the null, then for
-`n ≠ 0`, `n` observations are worth `n` times one: the maximal expected logarithm of an `n`-sample
-e-variable is `n` times that of a one-observation e-variable. The common value may be infinite
-[DS26, Corollary 4.11]. -/
+/-- If one observation attains the smallest relative entropy from `Q₁` to a null of measures of mass
+at most one, then for `n ≠ 0`, `n` observations are worth `n` times one: the maximal expected
+logarithm of an `n`-sample e-variable is `n` times that of a one-observation e-variable. The common
+value may be infinite [DS26, Corollary 4.11]. -/
 theorem maxLogGrowth_eq_mul_of_klInf_le_maxLogGrowth_one (Q₁ : Measure 𝓧)
     [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1)
     (h : klInf Q₁ S₁ ≤ maxLogGrowth Q₁ S₁ 1) (hn : n ≠ 0) :

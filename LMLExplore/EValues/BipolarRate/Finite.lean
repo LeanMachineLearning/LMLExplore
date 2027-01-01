@@ -34,11 +34,15 @@ a gap, see `LMLExplore.EValues.Examples.BipolarRate.ClosedNull.Basic` and
 
 The lower bound on the bipolar rate follows from the lower semicontinuity criterion
 `ProbabilityTheory.le_bipolarRate_of_forall_abs_measureReal_sub_le` [RR26, Theorem 4.1], whose
-hypothesis holds at `Q` for every null and every level below `klInf Q S`. The proof does not go
-through the compactness of the simplex. On a finite σ-algebra, for `ε > 0`, every probability
-measure `R` whose masses of the measurable sets charged by `Q` are close enough to those under `Q`
-satisfies `(1 - ε) KL(Q ‖ P) ≤ KL(R ‖ P) + ε` for every `P`
-(`InformationTheory.exists_forall_mul_klDiv_le_of_finite_measurableSet`), and a small `ε` gives the
+hypothesis holds at `Q` for every null of measures of mass at most one and every level below
+`klInf Q S`. The proof does not go through the compactness of the simplex. On a finite σ-algebra,
+for `ε > 0`, every probability measure `R` whose masses of the measurable sets charged by `Q` are
+close enough to those under `Q` satisfies `(1 - ε) KL(Q ‖ P) ≤ KL(R ‖ P) + ε` for every finite
+measure `P` (`InformationTheory.exists_forall_mul_klDiv_le_of_finite_measurableSet`). Here `KL` is
+`klDiv`, while `klInf` is the infimum of `klIntegral`. On probability measures, `klIntegral · P` is
+`klDiv · P + (1 - P univ)`, and since `1 - P univ ≥ 0`, which is where the bound on the masses is
+used, the inequality also holds for `klIntegral`
+(`ProbabilityTheory.mul_klIntegral_le_klIntegral_add_of_mul_klDiv_le`). A small `ε` then gives the
 semicontinuity at every level below `klInf Q S`. The statements and proofs are adapted from
 `EValuesResearch/Results/FiniteAlphabetRate.lean` (commit `9eee1f2`) in the paper project
 `RemyDegenne/evalues_research`, rewritten on the API of LMLExplore, with `klInf` in place of the
@@ -99,24 +103,13 @@ theorem bipolarRate_eq_klInf_of_finite_measurableSet (Q : Measure 𝓧) [IsProba
     (fun i ↦ (hs_mem i).2) hr fun R hR hRs ↦ le_klInf_iff.2 fun P hP ↦ ?_
   have := hS' P hP
   have hRP := hU R P hR inferInstance fun A hA hQA ↦ ?_
-  · -- with `m = 1 - P univ ≥ 0`, `klIntegral · P = klDiv · P + m`, so `b ≤ klDiv Q P + m`, hence
-    -- `c + ε = (1 - ε) b ≤ klDiv R P + ε + m`
-    have hbP := hb.le.trans (klInf_le_klIntegral hP)
-    have hP1 : P.real Set.univ ≤ 1 := by
-      simpa [measureReal_def] using ENNReal.toReal_mono ENNReal.one_ne_top (hS P hP)
-    rw [klIntegral_eq_klDiv_add_coe_sub, probReal_univ] at hbP ⊢
-    rcases eq_or_ne (klDiv R P) ∞ with hRP' | hRP'
-    · rw [hRP', EReal.coe_ennreal_top, EReal.top_add_coe]
-      exact le_top
-    have hQP : klDiv Q P ≠ ∞ := fun hQP ↦ by
-      rw [hQP, ENNReal.mul_top (ENNReal.ofReal_pos.2 hε1).ne', top_le_iff] at hRP
-      exact ENNReal.add_ne_top.2 ⟨hRP', ENNReal.ofReal_ne_top⟩ hRP
-    have h := ENNReal.toReal_mono (by finiteness) hRP
-    rw [ENNReal.toReal_mul, ENNReal.toReal_add (by finiteness) (by finiteness),
-      ENNReal.toReal_ofReal hε1.le, ENNReal.toReal_ofReal hε0.le] at h
-    rw [← EReal.coe_ennreal_toReal hQP, ← EReal.coe_add, EReal.coe_le_coe_iff] at hbP
-    rw [← EReal.coe_ennreal_toReal hRP', ← EReal.coe_add, EReal.coe_le_coe_iff]
-    nlinarith [mul_le_mul_of_nonneg_left hbP hε1.le, mul_nonneg hε0.le (sub_nonneg.2 hP1)]
+  · -- the same inequality for `klIntegral`, hence `c + ε = (1 - ε) b ≤ klIntegral R P + ε`
+    have h := mul_klIntegral_le_klIntegral_add_of_mul_klDiv_le (by simpa using hS P hP) (by simp)
+      hε1.le (by linarith) hε0.le hRP
+    have hbP := mul_le_mul_of_nonneg_left (hb.le.trans (klInf_le_klIntegral hP))
+      (EReal.coe_nonneg.2 hε1.le)
+    rw [← EReal.coe_mul, hεb, EReal.coe_add] at hbP
+    exact (EReal.addLECancellable_coe ε).add_le_add_iff_right.1 (hbP.trans h)
   · obtain ⟨i, rfl⟩ : ∃ i, s i = A := by
       rw [← Set.mem_range, hs]
       exact ⟨hA, hQA⟩

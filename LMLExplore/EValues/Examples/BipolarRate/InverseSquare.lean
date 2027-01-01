@@ -20,7 +20,7 @@ import Mathlib.NumberTheory.ZetaValues
 /-!
 # The block criterion for `d = klInf` needs a finite smallest relative entropy
 
-For a null `S` of probability measures with `klInf Q S < ∞`, the bipolar rate `d` equals
+For a null `S` of measures of mass at most one with `klInf Q S < ∞`, the bipolar rate `d` equals
 `klInf Q S` exactly when, for every `η > 0`, some `n ≥ 1` and some basic neighbourhood of `Q ^ n`
 for the topology of the integrals of the bounded measurable functions contain only laws at
 relative entropy at least `n (klInf Q S - η)` from every `P ^ n`, `P ∈ S`

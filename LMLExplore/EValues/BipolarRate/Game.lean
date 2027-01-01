@@ -44,7 +44,8 @@ of the max–min values divided by `n`, while the min–max values divided by `n
 
 * `ProbabilityTheory.iSup_betPayoff_eq_klIntegral`: the supremum of the payoffs of the bounded
   bets against one finite measure `P` is the relative entropy `klIntegral Q P`, and
-  `ProbabilityTheory.betPayoff_le_klIntegral`: no integrable bet pays more.
+  `ProbabilityTheory.betPayoff_le_klIntegral`: no bet `exp g`, with `g` integrable under `Q` and
+  `exp g` integrable under `P`, pays more.
 * `ProbabilityTheory.iSup_iInf_betPayoff_eq_maxEPower`: the max–min value is the largest
   e-power, for a null of measures of mass at most one.
 * `ProbabilityTheory.iInf_iSup_betPayoff_eq_klInf`: the min–max value is the smallest relative
@@ -54,7 +55,7 @@ of the max–min values divided by `n`, while the min–max values divided by `n
   observations the max–min value is `maxLogGrowth Q₁ S₁ n`, and divided by `n` it tends to the
   bipolar rate.
 * `ProbabilityTheory.iInf_iSup_betPayoff_sampleNull_eq_mul_klInf`: with `n ≠ 0` observations the
-  min–max value is `n * klInf Q₁ S₁`.
+  min–max value is `n * klInf Q₁ S₁`, for a null of finite measures.
 
 ## Implementation notes
 
@@ -105,9 +106,9 @@ lemma integral_le_betPayoff (Q : Measure Ω) {P : Measure Ω} {g : Ω → ℝ} (
   rw [betPayoff_def]
   linarith
 
-/-- **No bet pays more than the relative entropy**: for a probability measure `Q` and a finite
-measure `P`, the payoff of the bet `exp g` against `P` is at most `klIntegral Q P`, the easy part of
-the Donsker–Varadhan formula. -/
+/-- **No bet pays more than the relative entropy**: for a probability measure `Q`, a finite measure
+`P` and a function `g` integrable under `Q` with `exp g` integrable under `P`, the payoff of the bet
+`exp g` against `P` is at most `klIntegral Q P`, the easy part of the Donsker–Varadhan formula. -/
 lemma betPayoff_le_klIntegral {Q P : Measure Ω} [IsProbabilityMeasure Q] [IsFiniteMeasure P]
     {g : Ω → ℝ} (hg : Integrable g Q) (hexp : Integrable (fun x ↦ Real.exp (g x)) P) :
     (betPayoff Q P g : EReal) ≤ klIntegral Q P := by
@@ -260,9 +261,10 @@ theorem tendsto_iSup_iInf_betPayoff_sampleNull_div_bipolarRate (Q₁ : Measure �
   (tendsto_maxLogGrowth_div_bipolarRate Q₁ hS₁).congr fun n ↦ by
     rw [iSup_iInf_betPayoff_sampleNull_eq_maxLogGrowth Q₁ S₁ hS₁ n]
 
-/-- **The min–max value with `n` observations is `n * klInf Q₁ S₁`** [EVR26]: the case
-`T = sampleNull S₁ n`, `Q = Q₁ ^ n` of `iInf_iSup_betPayoff_eq_klInf`, with the tensorization
-`klInf_pi_sampleNull`. Divided by `n`, the min–max values are all `klInf Q₁ S₁`. -/
+/-- **The min–max value with `n` observations is `n * klInf Q₁ S₁`** [EVR26], for a probability
+measure `Q₁`, a null `S₁` of finite measures and `n ≠ 0`: the case `T = sampleNull S₁ n`,
+`Q = Q₁ ^ n` of `iInf_iSup_betPayoff_eq_klInf`. Divided by `n`, the min–max values are all
+`klInf Q₁ S₁`. -/
 theorem iInf_iSup_betPayoff_sampleNull_eq_mul_klInf (Q₁ : Measure 𝓧) [IsProbabilityMeasure Q₁]
     (S₁ : Set (Measure 𝓧)) (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P) {n : ℕ} (hn : n ≠ 0) :
     ⨅ μ ∈ sampleNull S₁ n, ⨆ (g : (Fin n → 𝓧) → ℝ) (_ : Measurable g) (_ : ∃ C, ∀ x, |g x| ≤ C),

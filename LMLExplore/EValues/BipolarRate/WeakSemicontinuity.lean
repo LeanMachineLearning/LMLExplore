@@ -130,13 +130,14 @@ theorem bipolarRate_eq_klInf_of_lowerSemicontinuousAt [OpensMeasurableSpace 𝓧
     fun i ↦ ⟨‖f i‖, fun x ↦ by simpa only [Real.norm_eq_abs] using (f i).norm_coe_le_norm x⟩,
     fun R hR hRf ↦ (hbox ⟨R, hR⟩ hRf).le⟩
 
-/-- **The bipolar rate under sequential weak lower semicontinuity** [RR26, Theorem 4.1]. If
-`klInf Q S ≤ liminf (klInf (R k) S)` for every sequence of probability measures `R k` that
-converges weakly to `Q` (Tau Ceti's `TauCeti.SeqLowerSemicontinuousAt`, see
-`TauCeti.seqLowerSemicontinuousAt_iff_le_liminf`), the hypothesis of [RR26], then the bipolar rate
-of `Q` against `S` equals the smallest relative entropy from `Q` to `S`. The weak neighbourhoods of
-`Q` are assumed countably generated, which Mathlib's Lévy–Prokhorov instance provides on every
-separable pseudo-metrizable space, in particular on a Polish space. -/
+/-- **The bipolar rate under sequential weak lower semicontinuity** [RR26, Theorem 4.1]. Let `S` be
+a null of measures of mass at most one. If `klInf Q S ≤ liminf (klInf (R k) S)` for every sequence
+of probability measures `R k` that converges weakly to `Q` (Tau Ceti's
+`TauCeti.SeqLowerSemicontinuousAt`, see `TauCeti.seqLowerSemicontinuousAt_iff_le_liminf`), the
+hypothesis of [RR26], then the bipolar rate of `Q` against `S` equals the smallest relative entropy
+from `Q` to `S`. The weak neighbourhoods of `Q` are assumed countably generated, which Mathlib's
+Lévy–Prokhorov instance provides on every separable pseudo-metrizable space, in particular on a
+Polish space. -/
 theorem bipolarRate_eq_klInf_of_seqLowerSemicontinuousAt [OpensMeasurableSpace 𝓧]
     (Q : ProbabilityMeasure 𝓧) [(𝓝 Q).IsCountablyGenerated] (S : Set (Measure 𝓧))
     (hS : ∀ P ∈ S, P univ ≤ 1)

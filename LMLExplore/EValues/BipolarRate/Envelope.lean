@@ -241,11 +241,12 @@ theorem bipolarRate_eq_klInf_of_klInf_le_tauEnvelope (Q : Measure 𝓧) [IsProba
   le_antisymm (bipolarRate_le_klInf Q fun P hP ↦ ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩)
     (h.trans (tauEnvelope_klInf_le_bipolarRate Q S hS))
 
-/-- If the smallest relative entropy to `S` is lower semicontinuous at `Q` for the topology of
-integrals of bounded measurable functions, in the sense of neighbourhoods, then the bipolar rate
-of `Q` against `S` equals the smallest relative entropy from `Q` to `S` [RR26, Theorem 4.1]. The
-test functions need only be bounded, by any constant, and measurable: no topology on `𝓧` is
-used, and lower semicontinuity for weak convergence is a special case. -/
+/-- If the smallest relative entropy to a null `S` of measures of mass at most one is lower
+semicontinuous at `Q` for the topology of integrals of bounded measurable functions, in the sense of
+neighbourhoods, then the bipolar rate of `Q` against `S` equals the smallest relative entropy from
+`Q` to `S` [RR26, Theorem 4.1]. The test functions need only be bounded, by any constant, and
+measurable: no topology on `𝓧` is used, and lower semicontinuity for weak convergence is a special
+case. -/
 theorem bipolarRate_eq_klInf_of_forall_exists_forall_le (Q : Measure 𝓧)
     [IsProbabilityMeasure Q] (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, P Set.univ ≤ 1)
     (h : ∀ c : EReal, c < klInf Q S →
