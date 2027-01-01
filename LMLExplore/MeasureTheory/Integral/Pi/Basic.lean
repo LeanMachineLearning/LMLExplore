@@ -10,7 +10,6 @@ public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
-import LMLExplore.Algebra.BigOperators.Perm
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
@@ -284,7 +283,8 @@ theorem exists_symmetric_integral_pi_eq {ι : Type*} [Fintype ι]
   · rw [abs_mul, abs_inv, abs_of_pos hc, inv_mul_le_iff₀ hc, ← hsum]
     exact (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun σ _ ↦ hC _)
   · -- permuting `x` permutes the terms of `∑ σ, h (x ∘ σ)`
-    simp only [Function.comp_def, Equiv.Perm.sum_comp_mul_left h x τ]
+    refine congrArg (c⁻¹ * ·) (Fintype.sum_equiv (Equiv.mulLeft τ) _ _ fun σ ↦ ?_)
+    rw [Equiv.coe_mulLeft, Equiv.Perm.coe_mul, Function.comp_assoc]
   · have hσ (σ : Equiv.Perm ι) : ∫ x, h (x ∘ σ) ∂Measure.pi (fun _ : ι ↦ R) =
         ∫ x, h x ∂Measure.pi (fun _ : ι ↦ R) :=
       integral_pi_comp_embedding (fun _ ↦ R) σ.toEmbedding hh.aestronglyMeasurable

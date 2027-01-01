@@ -7,12 +7,13 @@ module
 
 public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 public import LMLExplore.Probability.Martingale.TestSupermartingale
-import LMLExplore.Algebra.BigOperators.Intervals
 import LMLExplore.Data.Fintype.BigOperators
 import TauCeti.Data.Int.Interval
 import LMLExplore.Data.Nat.Mod
 import LMLExplore.MeasureTheory.Measure.Weighted
 import LMLExplore.Probability.Martingale.Finite
+import TauCeti.Algebra.BigOperators.Finset.Periodic
+import TauCeti.Algebra.BigOperators.Intervals
 
 /-!
 # E-BH on the running maxima of test martingales: the lower bound
@@ -435,7 +436,8 @@ private lemma sum_heightCount (H : Fin (n + 1) → Fin (n + 1)) {j : ℕ} (hj : 
 private lemma freeWalk_add (H : Fin (n + 1) → Fin (n + 1)) {j : ℕ} (hj : j ≤ n + 1) (z : ℕ) :
     freeWalk H j (z + (n + 1)) = freeWalk H j z + ((n : ℤ) + 1 - j) := by
   unfold freeWalk
-  rw [Finset.sum_range_add, sum_range_add_mod (fun x ↦ 1 - (heightCount H j x : ℤ)) (n + 1) z]
+  rw [Finset.sum_range_add,
+    Finset.sum_range_add_mod (fun x ↦ 1 - (heightCount H j x : ℤ)) (n + 1) z]
   congr 1
   rw [Finset.sum_sub_distrib, ← Nat.cast_sum, sum_heightCount H hj]
   simp
@@ -594,7 +596,9 @@ private lemma two_mul_sum_card_noWin_last_le :
       ≤ 2 * ((∑ i ∈ Finset.range (n + 1), (n + 1 - i)) * (n + 1) ^ (n + 1)) := by
         rw [mul_assoc]; exact Nat.mul_le_mul_left 2 h
     _ = (n + 2) * (n + 1) ^ (n + 2) := by
-        rw [← mul_assoc, two_mul_sum_range_sub (n + 1)]; ring
+        rw [← mul_assoc, Finset.sum_range_sub_id,
+          Nat.two_mul_div_two_of_even (Nat.even_mul_succ_self _)]
+        ring
 
 /-- The terminal values of the ladder have weighted sum at most `1` when
 `p * a ≤ 2 (n + 1) ^ 2 / (n + 2)`. -/

@@ -16,7 +16,6 @@ import Mathlib.NumberTheory.ZetaValues
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SumIntegralComparisons
-import LMLExplore.Data.Fintype.BigOperators
 import TauCeti.Analysis.SpecialFunctions.Log.Basic
 
 /-!
@@ -226,7 +225,7 @@ theorem sum_inv_sq_add_numbering_le (e : α ≃ Fin n) {m : ℕ} (hm : 1 ≤ m) 
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
   calc ∑ b, ((((k + 1 : ℕ) : ℝ) + (e b : ℕ)) ^ 2)⁻¹
       = ∑ i ∈ Finset.range n, ((((k + 1 : ℕ) : ℝ) + i) ^ 2)⁻¹ :=
-        e.sum_numbering_eq_sum_range fun i ↦ ((((k + 1 : ℕ) : ℝ) + i) ^ 2)⁻¹
+        by rw [Finset.sum_range, ← e.sum_comp]
     _ = ∑ i ∈ Finset.Ioo k (k + 1 + n), ((i : ℝ) ^ 2)⁻¹ := by
         rw [← Finset.Ico_add_one_left_eq_Ioo, Finset.sum_Ico_eq_sum_range,
           Nat.add_sub_cancel_left]
@@ -240,9 +239,9 @@ theorem log_card_le_sum_inv_numbering [DecidableEq α] (e : α ≃ Fin n) {a₀ 
     (ha₀ : (e a₀ : ℕ) = 0) :
     Real.log n ≤ ∑ j ∈ Finset.univ.erase a₀, (((e j : ℕ) : ℝ))⁻¹ := by
   rw [Finset.sum_erase _ (by simp [ha₀])]
-  rw [e.sum_numbering_eq_sum_range fun i ↦ ((i : ℝ))⁻¹]
   have h := Real.log_sub_log_le_sum_Ico_inv 0 n
-  rwa [Nat.cast_zero, Real.log_zero, sub_zero, ← Finset.range_eq_Ico] at h
+  rwa [Nat.cast_zero, Real.log_zero, sub_zero, ← Finset.range_eq_Ico, Finset.sum_range,
+    ← e.sum_comp] at h
 
 end Equiv
 

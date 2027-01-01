@@ -29,8 +29,6 @@ means, plus the distance from `b` to this sum.
 * `Finset.sum_one_sub_div_card`: the mean of the `1 - f i` is `1` minus the mean of the `f i`.
 * `Finset.le_add_of_sum_div_card_le`: an entry within `D` of every entry is at most `D` plus any
   upper bound of the mean.
-* `Finset.eq_of_forall_le_of_expect_le`, `Finset.eq_of_forall_le_of_le_expect`: if every entry is
-  at least `a` and the average is at most `a`, every entry is `a`; and dually for an upper bound.
 * `Finset.eq_expect_of_expect_notMem_Ioo`, `Fintype.eq_const_expect_of_expect_notMem_Ioo`: if the
   entries lie in `[a, b]` and their average does not lie in `(a, b)`, every entry is equal to the
   average.
@@ -76,40 +74,20 @@ section OrderedCancelAddCommMonoid
 variable {α : Type*} [AddCommMonoid α] [PartialOrder α] [IsOrderedCancelAddMonoid α]
   [Module ℚ≥0 α] [PosSMulStrictMono ℚ≥0 α]
 
-/-- If every entry of a family over a finite set is at least `a` and their average is at most `a`,
-then every entry is `a`. -/
-theorem eq_of_forall_le_of_expect_le {s : Finset ι} {f : ι → α} {a : α} (hf : ∀ i ∈ s, a ≤ f i)
-    (h : 𝔼 i ∈ s, f i ≤ a) {i : ι} (hi : i ∈ s) : f i = a :=
-  (hf i hi).eq_or_lt.elim Eq.symm fun hlt ↦ ((lt_expect hf ⟨i, hi, hlt⟩).not_ge h).elim
-
-/-- If every entry of a family over a finite set is at most `b` and their average is at least `b`,
-then every entry is `b`. -/
-theorem eq_of_forall_le_of_le_expect {s : Finset ι} {f : ι → α} {b : α} (hf : ∀ i ∈ s, f i ≤ b)
-    (h : b ≤ 𝔼 i ∈ s, f i) {i : ι} (hi : i ∈ s) : f i = b :=
-  (hf i hi).eq_or_lt.elim id fun hlt ↦ ((expect_lt hf ⟨i, hi, hlt⟩).not_ge h).elim
-
-end OrderedCancelAddCommMonoid
-
-section LinearOrderedCancelAddCommMonoid
-
-variable {α : Type*} [AddCommMonoid α] [LinearOrder α] [IsOrderedCancelAddMonoid α]
-  [Module ℚ≥0 α] [PosSMulStrictMono ℚ≥0 α]
-
 /-- If the entries of a family over a finite set lie in `[a, b]` and their average does not lie in
 `(a, b)`, then every entry is equal to the average. -/
 theorem eq_expect_of_expect_notMem_Ioo {s : Finset ι} {f : ι → α} {a b : α}
     (hf : ∀ i ∈ s, f i ∈ Set.Icc a b) (h : 𝔼 i ∈ s, f i ∉ Set.Ioo a b) {i : ι} (hi : i ∈ s) :
     f i = 𝔼 j ∈ s, f j := by
-  have ha := le_expect ⟨i, hi⟩ fun j hj ↦ (hf j hj).1
-  have hb := expect_le ⟨i, hi⟩ fun j hj ↦ (hf j hj).2
-  rcases le_or_gt (𝔼 j ∈ s, f j) a with h' | h'
-  · rw [le_antisymm h' ha]
-    exact eq_of_forall_le_of_expect_le (fun j hj ↦ (hf j hj).1) h' hi
-  · have h' : b ≤ 𝔼 j ∈ s, f j := not_lt.1 fun hlt ↦ h ⟨h', hlt⟩
-    rw [le_antisymm hb h']
-    exact eq_of_forall_le_of_le_expect (fun j hj ↦ (hf j hj).2) h' hi
+  by_contra hne
+  refine h ⟨(le_expect ⟨i, hi⟩ fun j hj ↦ (hf j hj).1).lt_of_ne fun ha ↦ ?_,
+    (expect_le ⟨i, hi⟩ fun j hj ↦ (hf j hj).2).lt_of_ne fun hb ↦ ?_⟩
+  · exact (lt_expect (fun j hj ↦ (hf j hj).1)
+      ⟨i, hi, (hf i hi).1.lt_of_ne fun h' ↦ hne (h'.symm.trans ha)⟩).ne ha
+  · exact (expect_lt (fun j hj ↦ (hf j hj).2)
+      ⟨i, hi, (hf i hi).2.lt_of_ne fun h' ↦ hne (h'.trans hb.symm)⟩).ne hb
 
-end LinearOrderedCancelAddCommMonoid
+end OrderedCancelAddCommMonoid
 
 /-- The deviations of the entries of a family over a finite set from their average sum to `0`. -/
 theorem sum_sub_expect {M : Type*} [AddCommGroup M] [Module ℚ≥0 M] (s : Finset ι) (f : ι → M) :
@@ -146,7 +124,7 @@ end Finset
 
 namespace Fintype
 
-variable {ι α : Type*} [Fintype ι] [AddCommMonoid α] [LinearOrder α] [IsOrderedCancelAddMonoid α]
+variable {ι α : Type*} [Fintype ι] [AddCommMonoid α] [PartialOrder α] [IsOrderedCancelAddMonoid α]
   [Module ℚ≥0 α] [PosSMulStrictMono ℚ≥0 α]
 
 /-- If the entries of a family over a finite type lie in `[a, b]` and their average does not lie in

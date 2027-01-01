@@ -104,7 +104,7 @@ theorem tendsto_sqrt_sq_div_atTop :
     exact_mod_cast Nat.sqrt_le' k
 
 /-- The weights `1 / ((n + 1) (n + 2))` sum to `1`. Their partial sums are computed by
-`LMLExplore.sum_range_inv_add_one_mul_add_two`. -/
+`Finset.sum_Ico_inv_add_one_mul_add_two`. -/
 theorem hasSum_inv_add_one_mul_add_two :
     HasSum (fun n : ℕ ↦ (((n : ℝ) + 1) * (n + 2))⁻¹) 1 := by
   refine TauCeti.hasSum_inv_add_one_sub_inv_add_two.congr_fun fun n ↦ ?_
