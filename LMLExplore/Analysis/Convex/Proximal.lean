@@ -194,7 +194,7 @@ variable {α : Type*} [Fintype α] {c : ℝ}
 `z` of `EuclideanSpace ℝ α`, its coordinatewise soft thresholding `s` satisfies
 `c * ∑ a, |s a| + ‖s - z‖ ^ 2 / 2 + ‖x - s‖ ^ 2 / 2 ≤ c * ∑ a, |x a| + ‖x - z‖ ^ 2 / 2` for every
 `x`. -/
-theorem mul_sum_abs_softThreshold_add_le (hc : 0 ≤ c) (z x : EuclideanSpace ℝ α) :
+theorem mul_sum_abs_softThresholdVec_add_le (hc : 0 ≤ c) (z x : EuclideanSpace ℝ α) :
     c * ∑ a, |TauCeti.softThresholdVec c z a| + ‖TauCeti.softThresholdVec c z - z‖ ^ 2 / 2 +
         ‖x - TauCeti.softThresholdVec c z‖ ^ 2 / 2 ≤
       c * ∑ a, |x a| + ‖x - z‖ ^ 2 / 2 := by
@@ -209,7 +209,7 @@ thresholding of `z` at the level `c`. -/
 theorem isMinOn_mul_sum_abs_add_norm_sub_sq_iff (hc : 0 ≤ c) (z y : EuclideanSpace ℝ α) :
     IsMinOn (fun x ↦ c * ∑ a, |x a| + ‖x - z‖ ^ 2 / 2) univ y ↔
       y = TauCeti.softThresholdVec c z := by
-  have hgrowth := mul_sum_abs_softThreshold_add_le hc z
+  have hgrowth := mul_sum_abs_softThresholdVec_add_le hc z
   set s := TauCeti.softThresholdVec c z
   refine ⟨fun hy ↦ ?_, fun hy ↦ hy ▸ isMinOn_univ_iff.2 fun x ↦ ?_⟩
   · -- `y` does at least as well as `s`, which beats `y` by `‖y - s‖ ^ 2 / 2`
