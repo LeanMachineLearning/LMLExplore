@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.MeasureTheory.Measure.Weighted
+public import LMLExplore.OnlineLearning.ConstantFractionBettor
 public import LMLExplore.OnlineLearning.KrichevskyTrofimov
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import Mathlib.Probability.ConditionalProbability
@@ -59,6 +60,8 @@ coins satisfy `y ≤ h (f y)` and keep the mean of `exp ∘ f` below `1` for `M`
   the bets `x` [Ora, (13.5)].
 * `LMLExplore.OnlineLearning.OnlineLearner.bettingExperts μ L B`: the reduction as an online
   learner, from a bettor `B` [Ora, Algorithm 13.4 for the Krichevsky–Trofimov bettor].
+* `LMLExplore.OnlineLearning.OnlineLearner.bettingWeights μ L B`: the same learner on finitely many
+  experts, playing the vector of their weights.
 
 ## Main statements
 
@@ -76,6 +79,14 @@ coins satisfy `y ≤ h (f y)` and keep the mean of `exp ∘ f` below `1` for `M`
   wealth guarantee of the bettor.
 * `OnlineLearner.hasRegretBound_bettingExperts_krichevskyTrofimov`: with Krichevsky–Trofimov
   bettors, the regret is at most `2 L √(2 n (KL(Q, μ) + log n / 2 + 1))` [Ora, §13.6].
+* `OnlineLearner.hasRegretBound_bettingExperts_constantFractionBettor` and
+  `OnlineLearner.regret_run_bettingExperts_constantFractionBettor_le`: with constant-fraction
+  bettors of parameter `a > 0`, the regret is at most `2 L √(4 (n + a) (KL(Q, μ) + n / (4 a)))`,
+  which is `L √(20 n (KL(Q, μ) + 1))` for `a = n / 4` [Ora, §13.7]. Both instances follow from
+  `OnlineLearner.hasRegretBound_bettingExperts_of_exp_sq_div_sub`, for bettors whose wealth is
+  exponential in the square of the sum of the coins.
+* `OnlineLearner.regret_run_bettingWeights`: on finitely many experts, the regret of the weights is
+  the regret of `bettingExperts`, so that the bounds above hold for `bettingWeights`.
 
 ## References
 
@@ -86,7 +97,7 @@ coins satisfy `y ≤ h (f y)` and keep the mean of `exp ∘ f` below `1` for `M`
 
 public section
 
-open MeasureTheory ProbabilityTheory InformationTheory Finset Real Set
+open MeasureTheory ProbabilityTheory InformationTheory Finset Matrix Real Set
 open scoped ENNReal
 
 namespace LMLExplore.OnlineLearning
@@ -430,19 +441,9 @@ theorem sum_integral_bettingMixture_le_of_forall_mem {a G : ℝ} {f h : ℝ → 
   have := cond_isProbabilityMeasure hμA
   have hμA' : 0 < μ.real A := ENNReal.toReal_pos hμA (measure_ne_top μ A)
   -- apply the regret bound to the prior conditioned on `A`, whose relative entropy to the prior is
-  -- at most `log (1 / μ A)` (`InformationTheory.klDiv_cond_le`)
-  have hKL := klDiv_cond_le hμA
-  rw [ENNReal.log_pos_real (ENNReal.inv_ne_zero.2 (measure_ne_top μ A)) (ENNReal.inv_ne_top.2 hμA),
-    ENNReal.toReal_inv] at hKL
-  have hne : klDiv (μ[|A]) μ ≠ ∞ := by
-    intro htop
-    rw [htop] at hKL
-    exact absurd hKL (by simp)
-  have hle : (klDiv (μ[|A]) μ).toReal ≤ log (μ.real A)⁻¹ := by
-    rw [← EReal.coe_le_coe_iff, EReal.coe_ennreal_toReal hne]
-    simpa [measureReal_def] using hKL
+  -- at most `log (1 / μ A)` (`InformationTheory.toReal_klDiv_cond_le`)
   have hreg := regret_bettingMixture_le_of_toReal_klDiv_le hL hg hgL hxm hx hW hf hfa hfh hh hhc
-    hhm (μ[|A]) hne hle
+    hhm (μ[|A]) (klDiv_cond_ne_top hμA) (toReal_klDiv_cond_le hμA)
   have hgi (t : ℕ) (ht : t < n) : Integrable (g t) (μ[|A]) :=
     Integrable.of_bound (hg t ht).aestronglyMeasurable L
       (Filter.Eventually.of_forall fun θ ↦ hgL t ht θ)
@@ -509,6 +510,14 @@ Krichevsky–Trofimov bettor, it is [Ora, Algorithm 13.4]. -/
 noncomputable def bettingExperts (μ : Measure Θ) (L : ℝ) (B : OnlineLearner C ℝ ℝ) :
     OnlineLearner C (Θ → ℝ) (Measure Θ) :=
   (pi fun _ : Θ ↦ B).reduce (bettingMixture μ) fun x g ↦ bettingCoin μ L g x
+
+/-- For a prior probability measure, the plays of the experts-through-betting learner are
+probability measures. -/
+instance isProbabilityMeasure_run_bettingExperts [IsProbabilityMeasure μ] (L : ℝ)
+    (B : OnlineLearner C ℝ ℝ) (d : ℕ → C) (g : ℕ → Θ → ℝ) (t : ℕ) :
+    IsProbabilityMeasure ((bettingExperts μ L B).run d g t) := by
+  rw [bettingExperts, run_reduce]
+  infer_instance
 
 /-- **The plays of the experts-through-betting learner**: they are the mixtures
 `bettingMixture μ (x t)` of bets `x t θ` that are the bets of `B` on the coins of the expert `θ`.
@@ -592,6 +601,43 @@ theorem hasRegretBound_bettingExperts (hL : 0 < L) {a : ℕ → ℝ} {f h : ℕ 
   exact regret_bettingMixture_le hL (fun t ht ↦ (hg t ht).1) (fun t ht ↦ (hg t ht).2) hxm hxi hW
     (hf n) (hfa n) (hfh n) (hh n) (hhc n) (hhm n) Q hQμ
 
+/-- **Experts through bettors whose wealth is exponential in the square of the sum of the coins.**
+Let the bettor `B` be measurable in the coins, with bets bounded at each round for coins in
+`[-1, 1]`, and guarantee after `n` rounds, from the initial wealth `1`, the wealth
+`exp ((∑ t < n, c t) ^ 2 / A n - K n)` on every sequence of coins in `[-1, 1]`, with `n ≤ A n`.
+Then for measurable losses in `[-L, L]`, the regret of `bettingExperts μ L B` against every
+probability measure `Q` with `KL(Q, μ) < ∞` is at most `2 L √(A n (KL(Q, μ) + K n))`. -/
+theorem hasRegretBound_bettingExperts_of_exp_sq_div_sub (hL : 0 < L) {A K : ℕ → ℝ}
+    (hBm : ∀ d t, Measurable fun c : ℕ → ℝ ↦ B.run d c t)
+    (hBb : ∀ d t, ∃ K, ∀ c : ℕ → ℝ, (∀ s < t, |c s| ≤ 1) → |B.run d c t| ≤ K)
+    (hA : ∀ n : ℕ, n ≤ A n)
+    (hB : ∀ d (c : ℕ → ℝ) n, (∀ t < n, |c t| ≤ 1) →
+      exp ((∑ t ∈ range n, c t) ^ 2 / A n - K n) ≤ wealth 1 c (B.run d c) n) :
+    (bettingExperts μ L B).HasRegretBound (fun g p ↦ ∫ θ, g θ ∂p)
+      (fun _ g ↦ Measurable g ∧ ∀ θ, |g θ| ≤ L) {Q | IsProbabilityMeasure Q ∧ klDiv Q μ ≠ ∞}
+      fun n _ _ Q ↦ 2 * L * √(A n * ((klDiv Q μ).toReal + K n)) := by
+  have hA0 (n : ℕ) : 0 ≤ A n := n.cast_nonneg.trans (hA n)
+  refine hasRegretBound_bettingExperts (a := fun n ↦ -K n) (f := fun n y ↦ y ^ 2 / A n - K n)
+    (h := fun n z ↦ √(A n * (z + K n))) hL hBm hBb hB (fun n ↦ by fun_prop) (fun n y _ ↦ ?_)
+    (fun n y hy ↦ ?_) (fun n ↦ ?_) (fun n ↦ by fun_prop) (fun n z _ w _ hzw ↦ ?_)
+  · linarith [div_nonneg (sq_nonneg y) (hA0 n)]
+  · rcases (hA0 n).eq_or_lt with h0 | h0
+    · -- then `n = 0`, hence `y = 0`
+      have hy0 : y = 0 := abs_nonpos_iff.1 (hy.trans ((hA n).trans h0.ge))
+      simp [hy0]
+    · rw [sub_add_cancel, mul_div_cancel₀ _ h0.ne', sqrt_sq_eq_abs]
+      exact le_abs_self y
+  · set φ : ℝ →ᵃ[ℝ] ℝ := A n • AffineMap.id ℝ ℝ + AffineMap.const ℝ ℝ (A n * K n)
+    have hφ (z : ℝ) : φ z = A n * (z + K n) := by
+      simp [φ]
+      ring
+    have hc := (strictConcaveOn_sqrt.concaveOn.comp_affineMap φ).subset
+      (s := Ici (-K n)) (fun z hz ↦ by
+      simp only [Set.mem_preimage, hφ, Set.mem_Ici] at hz ⊢
+      exact mul_nonneg (hA0 n) (by linarith)) (convex_Ici _)
+    exact hc.congr fun z _ ↦ by simp only [Function.comp_apply, hφ]
+  · exact sqrt_le_sqrt (mul_le_mul_of_nonneg_left (by linarith) (hA0 n))
+
 end OnlineLearner
 
 end Learner
@@ -611,43 +657,110 @@ theorem hasRegretBound_bettingExperts_krichevskyTrofimov (hL : 0 < L) :
       (fun _ g ↦ Measurable g ∧ ∀ θ, |g θ| ≤ L) {Q | IsProbabilityMeasure Q ∧ klDiv Q μ ≠ ∞}
       fun n _ _ Q ↦ 2 * L * √(2 * n * ((klDiv Q μ).toReal + log n / 2 + 1)) := by
   -- the logarithm of the horizon comes from the factor `1 / √n` of the wealth of the
-  -- Krichevsky–Trofimov bettor (`mul_exp_sq_div_sub_le_wealth`), with
-  -- `f y = y ^ 2 / (2 n) - log n / 2 - 1` and `h z = √(2 n (z + log n / 2 + 1))`
-  refine hasRegretBound_bettingExperts (a := fun n ↦ -(log n / 2 + 1))
-    (f := fun n y ↦ y ^ 2 / (2 * n) - log n / 2 - 1)
-    (h := fun n z ↦ √(2 * n * (z + log n / 2 + 1))) hL
-    (measurable_run_krichevskyTrofimov 1)
+  -- Krichevsky–Trofimov bettor (`mul_exp_sq_div_sub_le_wealth`)
+  simp only [add_assoc]
+  refine hasRegretBound_bettingExperts_of_exp_sq_div_sub (A := fun n ↦ 2 * n)
+    (K := fun n ↦ log n / 2 + 1) hL (measurable_run_krichevskyTrofimov 1)
     (fun d t ↦ ⟨1 * 2 ^ t, fun c hc ↦ abs_run_krichevskyTrofimov_le zero_le_one d hc⟩)
-    (fun d c n hc ↦ ?_) (fun n ↦ by fun_prop) (fun n y _ ↦ ?_) (fun n y hy ↦ ?_) (fun n ↦ ?_)
-    (fun n ↦ by fun_prop) (fun n z _ w _ hzw ↦ ?_)
-  · rcases Nat.eq_zero_or_pos n with rfl | hn
-    · simp [exp_le_one_iff]
-    · simpa using mul_exp_sq_div_sub_le_wealth zero_le_one hn hc
-        fun t _ ↦ run_krichevskyTrofimov 1 d c t
-  · simp only [neg_add_rev]
-    linarith [div_nonneg (sq_nonneg y) (by positivity : (0 : ℝ) ≤ 2 * n)]
-  · rcases Nat.eq_zero_or_pos n with rfl | hn
-    · simp only [CharP.cast_eq_zero, abs_nonpos_iff] at hy
-      simp [hy]
-    · have e : 2 * (n : ℝ) * (y ^ 2 / (2 * n) - log n / 2 - 1 + log n / 2 + 1) = y ^ 2 := by
-        field_simp
-        ring
-      simp only [e, sqrt_sq_eq_abs]
-      exact le_abs_self y
-  · set φ : ℝ →ᵃ[ℝ] ℝ :=
-      (2 * (n : ℝ)) • AffineMap.id ℝ ℝ + AffineMap.const ℝ ℝ (2 * n * (log n / 2 + 1))
-    have hφ (z : ℝ) : φ z = 2 * n * (z + log n / 2 + 1) := by
-      simp [φ]
-      ring
-    have hc := (strictConcaveOn_sqrt.concaveOn.comp_affineMap φ).subset
-      (s := Ici (-(log n / 2 + 1))) (fun z hz ↦ by
-      simp only [Set.mem_preimage, hφ, Set.mem_Ici] at hz ⊢
-      exact mul_nonneg (by positivity) (by linarith)) (convex_Ici _)
-    exact hc.congr fun z _ ↦ by simp only [Function.comp_apply, hφ]
-  · exact sqrt_le_sqrt (mul_le_mul_of_nonneg_left (by linarith) (by positivity))
+    (fun n ↦ by linarith [(n.cast_nonneg : (0 : ℝ) ≤ n)]) fun d c n hc ↦ ?_
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp [exp_le_one_iff]
+  · simpa [sub_sub] using mul_exp_sq_div_sub_le_wealth zero_le_one hn hc
+      fun t _ ↦ run_krichevskyTrofimov 1 d c t
 
 end OnlineLearner
 
 end KrichevskyTrofimov
+
+section ConstantFraction
+
+namespace OnlineLearner
+
+variable {C : Type*} [IsProbabilityMeasure μ] {L : ℝ}
+
+/-- **Experts through constant-fraction bettors** [Ora, §13.7]: for `a > 0` and measurable losses
+in `[-L, L]`, the regret after `n` rounds of `bettingExperts μ L (constantFractionBettor a 1)`
+against every probability measure `Q` with `KL(Q, μ) < ∞` is at most
+`2 L √(4 (n + a) (KL(Q, μ) + n / (4 a)))`. -/
+theorem hasRegretBound_bettingExperts_constantFractionBettor (hL : 0 < L) {a : ℝ} (ha : 0 < a) :
+    (bettingExperts (C := C) μ L (constantFractionBettor a 1)).HasRegretBound
+      (fun g p ↦ ∫ θ, g θ ∂p) (fun _ g ↦ Measurable g ∧ ∀ θ, |g θ| ≤ L)
+      {Q | IsProbabilityMeasure Q ∧ klDiv Q μ ≠ ∞}
+      fun n _ _ Q ↦ 2 * L * √(4 * (n + a) * ((klDiv Q μ).toReal + n / (4 * a))) :=
+  hasRegretBound_bettingExperts_of_exp_sq_div_sub (A := fun n ↦ 4 * (n + a))
+    (K := fun n ↦ n / (4 * a)) hL (measurable_run_constantFractionBettor a 1)
+    (fun d t ↦ ⟨1 * 2 ^ t, fun _ hc ↦ abs_run_constantFractionBettor_le ha zero_le_one d hc⟩)
+    (fun n ↦ by linarith [(n.cast_nonneg : (0 : ℝ) ≤ n)]) fun d c n hc ↦ by
+      simpa using mul_exp_sq_div_sub_div_le_wealth zero_le_one ha hc
+        fun t _ ↦ run_constantFractionBettor a 1 d c t
+
+/-- **Parameter-free experts without the logarithm of the horizon** [Ora, §13.7]: for measurable
+losses in `[-L, L]` at the rounds `t < n`, the experts-through-betting learner with
+constant-fraction bettors of parameter `n / 4` has after `n` rounds a regret against every
+probability measure `Q` with `KL(Q, μ) < ∞` of at most `L √(20 n (KL(Q, μ) + 1))`. -/
+theorem regret_run_bettingExperts_constantFractionBettor_le (hL : 0 < L) (d : ℕ → C)
+    {g : ℕ → Θ → ℝ} {n : ℕ} (hg : ∀ t < n, Measurable (g t)) (hgL : ∀ t < n, ∀ θ, |g t θ| ≤ L)
+    (Q : Measure Θ) [IsProbabilityMeasure Q] (hQ : klDiv Q μ ≠ ∞) :
+    regret (fun t p ↦ ∫ θ, g t θ ∂p)
+        ((bettingExperts μ L (constantFractionBettor (n / 4) 1)).run d g) Q n ≤
+      L * √(20 * n * ((klDiv Q μ).toReal + 1)) := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp
+  have hnR : (0 : ℝ) < n := Nat.cast_pos.2 hn
+  refine ((hasRegretBound_bettingExperts_constantFractionBettor hL (by positivity)).regret_le
+    (fun t ht ↦ ⟨hg t ht, hgL t ht⟩) ⟨inferInstance, hQ⟩).trans_eq ?_
+  -- `4 (n + n / 4) = 5 n`, and the factor `2` enters the square root
+  have h1 : (n : ℝ) / (4 * (n / 4)) = 1 := by field_simp
+  have h2 : 20 * (n : ℝ) * ((klDiv Q μ).toReal + 1) =
+      2 ^ 2 * (4 * (n + n / 4) * ((klDiv Q μ).toReal + 1)) := by ring
+  rw [h1, h2, sqrt_mul (sq_nonneg 2), sqrt_sq zero_le_two]
+  ring
+
+end OnlineLearner
+
+end ConstantFraction
+
+section FiniteLearner
+
+namespace OnlineLearner
+
+variable {C α : Type*} [Fintype α] [MeasurableSpace α] [MeasurableSingletonClass α]
+
+/-- **The experts-through-betting learner on finitely many experts**: the learner
+`bettingExperts μ L B`, playing the weights `P {i}` of the experts under its predictions `P`
+instead of the measures `P`. -/
+noncomputable def bettingWeights (μ : Measure α) (L : ℝ) (B : OnlineLearner C ℝ ℝ) :
+    OnlineLearner C (α → ℝ) (α → ℝ) :=
+  (bettingExperts μ L B).map fun P i ↦ P.real {i}
+
+variable {μ : Measure α} {L : ℝ} {B : OnlineLearner C ℝ ℝ}
+
+omit [Fintype α] [MeasurableSingletonClass α] in
+/-- The weights of the experts are their masses under the predictions of `bettingExperts μ L B`. -/
+@[simp]
+lemma run_bettingWeights (d : ℕ → C) (g : ℕ → α → ℝ) (t : ℕ) :
+    (bettingWeights μ L B).run d g t = fun i ↦ ((bettingExperts μ L B).run d g t).real {i} :=
+  run_map _ _ d g t
+
+variable [IsProbabilityMeasure μ]
+
+/-- For a prior probability measure, the weights of the experts are in the simplex. -/
+lemma run_bettingWeights_mem_simplex (d : ℕ → C) (g : ℕ → α → ℝ) (t : ℕ) :
+    (bettingWeights μ L B).run d g t ∈ simplex α := by
+  rw [run_bettingWeights]
+  exact mem_simplex_measureReal_singleton _
+
+/-- For a prior probability measure, the regret of the weights `bettingWeights μ L B` against the
+weights `Q {i}` of a probability measure `Q` is the regret of `bettingExperts μ L B` against `Q`.
+-/
+lemma regret_run_bettingWeights (d : ℕ → C) (g : ℕ → α → ℝ) (Q : Measure α)
+    [IsProbabilityMeasure Q] (n : ℕ) :
+    regret (fun t p ↦ p ⬝ᵥ g t) ((bettingWeights μ L B).run d g) (fun i ↦ Q.real {i}) n =
+      regret (fun t P ↦ ∫ i, g t i ∂P) ((bettingExperts μ L B).run d g) Q n := by
+  simp [regret_def, dotProduct, integral_fintype Integrable.of_finite]
+
+end OnlineLearner
+
+end FiniteLearner
 
 end LMLExplore.OnlineLearning

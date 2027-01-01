@@ -10,6 +10,7 @@ public import LMLExplore.Analysis.SpecialFunctions.Exp
 public import LMLExplore.Analysis.SpecialFunctions.Softmax.Basic
 public import LMLExplore.MeasureTheory.Measure.Weighted
 public import LMLExplore.OnlineLearning.GibbsMixture
+public import LMLExplore.OnlineLearning.Learner.Basic
 public import LMLExplore.Probability.Moments.SubGaussian.Simplex
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
 
@@ -64,6 +65,8 @@ bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping st
 * `LMLExplore.OnlineLearning.mixLoss η w ℓ`: the mix loss `-(1/η) log ∑ a, w a exp (-η ℓ a)`.
 * `LMLExplore.OnlineLearning.hedgePotential η L`: the potential
   `-(1/η) log ((1/k) ∑ a, exp (-η L a))` of exponential weights.
+* `LMLExplore.OnlineLearning.OnlineLearner.exponentialWeights η`: exponential weights with the
+  learning rates `η t`, as an online learner whose feedback are the loss vectors.
 
 ## Main statements
 
@@ -99,6 +102,8 @@ bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping st
   bound `∑ t < n, η t * ⟨p t, (y t) ^ 2⟩` for losses with `η t * y t a ≥ -1`.
 * `softmax_regret_le_of_antitone_of_sub_le`, `softmax_regret_le_of_sub_le`: the bound
   `∑ t < n, η t * b t ^ 2 / 8` for losses whose coordinates differ by at most `b t` at round `t`.
+* `OnlineLearner.run_exponentialWeights`: the plays of the learner `exponentialWeights η` are the
+  weights `p t = softmax (-(η t • ∑ s < t, y s))`.
 
 ## References
 
@@ -523,5 +528,30 @@ theorem softmax_regret_le_of_sub_le {η : ℝ} (hη : 0 < η) {y : ℕ → α �
   have h := softmax_regret_le_of_antitone_of_sub_le (η := fun _ ↦ η) (fun _ ↦ hη)
     antitone_const hy (single_mem_simplex a)
   simpa [Pi.single_apply, mul_sum, mul_div_assoc] using h
+
+/-! ### Exponential weights as an online learner -/
+
+namespace OnlineLearner
+
+variable {C : Type*}
+
+/-- **Exponential weights** with the learning rates `η t`, as an online learner whose feedback are
+loss vectors: at round `t`, it plays the softmax `softmax (-(η t • ∑ s < t, y s))` of the losses
+`y s` of the past rounds (`run_exponentialWeights`). It ignores the contexts. -/
+noncomputable def exponentialWeights (η : ℕ → ℝ) : OnlineLearner C (α → ℝ) (α → ℝ) where
+  play t h _ := softmax (-(η t • ∑ s, (h s).2))
+
+/-- The play of exponential weights from the history `h` of the rounds `s < t`. -/
+lemma play_exponentialWeights (η : ℕ → ℝ) (t : ℕ) (h : Fin t → C × (α → ℝ)) (c : C) :
+    (exponentialWeights η).play t h c = softmax (-(η t • ∑ s, (h s).2)) := (rfl)
+
+/-- On the loss vectors `y`, exponential weights play `softmax (-(η t • ∑ s < t, y s))` at
+round `t`. -/
+@[simp]
+lemma run_exponentialWeights (η : ℕ → ℝ) (c : ℕ → C) (y : ℕ → α → ℝ) (t : ℕ) :
+    (exponentialWeights η).run c y t = softmax (-(η t • ∑ s ∈ range t, y s)) := by
+  rw [run_def, play_exponentialWeights, Finset.sum_range]
+
+end OnlineLearner
 
 end LMLExplore.OnlineLearning
