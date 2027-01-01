@@ -77,7 +77,7 @@ theorem one_sub_div_mul_le_prod_changeLaw [IsFiniteMeasure π] [IsProbabilityMea
   set ν := π.prod (changeLaw P Q k)
   set A : Set (𝓢 × (ℕ → 𝓧)) := {ω | (k : WithTop ℕ) < T ω}
   have hνA : ν A = π.prod (Measure.infinitePi fun _ : ℕ ↦ P) A :=
-    prod_changeLaw_apply_eq_prod_infinitePi (hT.measurableSet_natCast_lt k)
+    prod_changeLaw_apply_eq_prod_infinitePi (hT.measurableSet_gt k)
   -- Markov's inequality for the delay, on the event `A`
   have h1 := measure_univ_sub_lintegral_toENNReal_div_le (μ := ν.restrict A)
     (f := fun ω ↦ T ω - (k : WithTop ℕ))
@@ -114,7 +114,7 @@ theorem measure_natCast_add_lt_le_mul [IsFiniteMeasure π] [IsProbabilityMeasure
   -- Step 1: the event `E ∩ A` is likely with a change after `k` observations, so also without it
   have h1 : (1 - D / (m + 1)) * μ A ≤ m * η * μ A + θ⁻¹ ^ m * μ (E ∩ A) :=
     (one_sub_div_mul_le_prod_changeLaw hT hD k m).trans (prod_changeLaw_inter_le h
-      (hT.measurableSet_natCast_lt k) (hT.measurableSet_le_natCast (k + m)))
+      (hT.measurableSet_gt k) (hT.measurableSet_le_natCast (k + m)))
   -- Step 2: the conditional probability of `T ≤ k + m` given `k < T` is bounded from below
   have h2 : θ ^ m * (1 - (D / (m + 1) + m * η)) * μ A ≤ μ (E ∩ A) := by
     calc θ ^ m * (1 - (D / (m + 1) + m * η)) * μ A

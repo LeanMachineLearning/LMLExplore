@@ -17,6 +17,7 @@ import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.SequentialLearning.FiniteActions
+import TauCeti.Probability.Process.PathLaw.Filtration
 
 /-!
 # Algorithms that attain the bipolar rates on the pulls of an informative arm
@@ -239,7 +240,8 @@ theorem lintegral_pullCount_blockBetAlgorithm_le [IsProbabilityMeasure P] {κ : 
   set K : (ℕ → 𝓧) → ℝ≥0∞ := fun x ↦
     ENat.toENNReal (Function.hittingAfter (seqBlockProd m V · x) (Set.Ici (c n)) 0) with hK
   have hKm : Measurable K := Measurable.of_discrete.comp
-    (measurable_hittingAfter (fun k ↦ measurable_seqBlockProd hV k) measurableSet_Ici)
+    ((TauCeti.Probability.measurable_hittingAfter_coord measurableSet_Ici 0).comp
+      (.of_eval fun k ↦ measurable_seqBlockProd hV k))
   -- the expected number of pulls depends only on the laws of the actions: pass to the array model
   rw [h.lintegral_pullCount_eq_arrayMeasure, ← hrow.lintegral_comp hKm.aemeasurable,
     ← lintegral_const_mul' _ _ (ENNReal.natCast_ne_top m)]

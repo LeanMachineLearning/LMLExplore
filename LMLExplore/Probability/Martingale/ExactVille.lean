@@ -177,11 +177,11 @@ theorem setLIntegral_eq_add_stoppedValueLimsup_min (hM : IsENNSupermartingale M 
   have hs' : MeasurableSet s := ℱ.le m _ hs
   have hTN : MeasurableSet {ω | T ω ≤ N} := ℱ.le N _ (hT.measurableSet_le_natCast N)
   have hNT : MeasurableSet {ω | (N : WithTop ℕ) < T ω} :=
-    ℱ.le N _ (hT.measurableSet_natCast_lt N)
+    ℱ.le N _ (hT.measurableSet_gt N)
   have hdiff : s \ {ω | T ω ≤ N} = s ∩ {ω | (N : WithTop ℕ) < T ω} := by
     ext ω
     simp [not_le]
-  rw [hM.setLIntegral_eq_add_stoppedValueLimsup hP h0 (hT.min_natCast N)
+  rw [hM.setLIntegral_eq_add_stoppedValueLimsup (τ := fun ω ↦ min (T ω) N) hP h0 (hT.min_const N)
     (fun ω ↦ le_min (hmT ω) (by exact_mod_cast hmN)) (fun ω ↦ min_le_right _ _) hs,
     ← lintegral_inter_add_sdiff _ s hTN, hdiff,
     setLIntegral_congr_fun (f := stoppedValueLimsup M fun ω ↦ min (T ω) N)
@@ -265,7 +265,7 @@ private theorem tendsto_setLIntegral_natCast_lt (hM : IsENNSupermartingale M ℱ
   set r : ℕ → ℝ≥0∞ := fun N ↦ ∫⁻ ω in s ∩ {ω | (N : WithTop ℕ) < T ω}, M N ω ∂P
   have hr_succ (N : ℕ) (hN : m ≤ N) : r (N + 1) ≤ r N := by
     refine (lintegral_mono_set (inter_subset_inter_right _ fun ω hω ↦ ?_)).trans
-      (hM.setLIntegral_succ_le P hP N _ ((ℱ.mono hN _ hs).inter (hT.measurableSet_natCast_lt N)))
+      (hM.setLIntegral_succ_le P hP N _ ((ℱ.mono hN _ hs).inter (hT.measurableSet_gt N)))
     rw [mem_ofPred_eq] at hω ⊢
     exact lt_trans (by exact_mod_cast N.lt_succ_self) hω
   rw [iInf_ge_eq_iInf_nat_add, ← tendsto_add_atTop_iff_nat m]

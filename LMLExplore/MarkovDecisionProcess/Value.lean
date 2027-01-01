@@ -42,9 +42,10 @@ characterizes the largest such value.
 * `Learning.MDP.hasSum_value`: the series `∑ n, γ ^ n * ∫ r_π ∂(P_π ^ n s)` converges to `v^π s`.
 * `Learning.MDP.value_eq_integral_resolvent`: `v^π = R_γ(P_π) r_π`, the resolvent
   `∑ n, γ ^ n P_π ^ n` of the state kernel applied to the reward.
-* `Learning.MDP.abs_value_le`, `Learning.MDP.measurable_value`: `v^π` is measurable and
-  `|v^π| ≤ C / (1 - γ)`; the same holds for `Q^π` (`Learning.MDP.abs_qValue_le`,
-  `Learning.MDP.measurable_qValue`). `Learning.MDP.value_nonneg`: `v^π` is nonnegative for
+* `Learning.MDP.abs_value_le`, `Learning.MDP.measurable_value`, `Learning.MDP.integrable_value`:
+  `v^π` is measurable, `|v^π| ≤ C / (1 - γ)`, and `v^π` is integrable for every finite measure; the
+  same holds for `Q^π` (`Learning.MDP.abs_qValue_le`, `Learning.MDP.measurable_qValue`,
+  `Learning.MDP.integrable_qValue`). `Learning.MDP.value_nonneg`: `v^π` is nonnegative for
   nonnegative mean rewards.
 * `Learning.MDP.value_eq_policyReward_add`: the evaluation equation `v^π = r_π + γ P_π v^π`.
 * `Learning.MDP.integral_qValue`: `v^π s = ∫ a, Q^π (s, a) ∂(π s)`, and
@@ -202,6 +203,12 @@ theorem measurable_value (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| �
     Measurable (M.value γ π) := by
   rw [funext (value_eq_integral_resolvent hγ hR)]
   exact Kernel.measurable_integral_resolvent measurable_policyReward
+
+/-- With bounded rewards and `γ < 1`, the value of a stationary policy is integrable for every
+finite measure on the states. -/
+theorem integrable_value (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (μ : Measure 𝓢)
+    [IsFiniteMeasure μ] : Integrable (M.value γ π) μ :=
+  integrable_of_abs_le (measurable_value hγ hR) (abs_value_le hγ hR) μ
 
 /-- **Evaluation equation**: with bounded rewards and `γ < 1`, the value of a stationary policy
 satisfies `v^π = r_π + γ P_π v^π`. -/

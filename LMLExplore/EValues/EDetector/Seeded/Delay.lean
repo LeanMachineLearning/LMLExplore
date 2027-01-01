@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.EDetector.AverageRunLength
 public import Mathlib.Probability.ConditionalProbability
 import LMLExplore.Probability.ConditionalProbability
-import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Probability.ProductMeasure
 
 /-!
@@ -356,7 +355,7 @@ theorem seededPollakDelay_le_seededLordenDelay
     seededPollakDelay T π S₁ Q ≤ seededLordenDelay T 𝓖 π S₁ Q := by
   simp only [seededPollakDelay_def, seededLordenDelay_def]
   gcongr with P _ k
-  exact le_iSup₂_of_le _ (hT.measurableSet_natCast_lt k) le_rfl
+  exact le_iSup₂_of_le _ (hT.measurableSet_gt k) le_rfl
 
 /-- **The delay of Pollak bounds the expected alarm time** under the post-change law: for a nonempty
 `S₁`, the mean of `T` when all the observations have law `Q` is at most the delay of Pollak. -/

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The library map and the declaration index of LMLExplore: plain files of its site, for agents.
 
-The referee site at the root of LMLExplore's site is an application that runs in the browser, so an
-agent fetching its pages gets an empty shell. This script writes the same library as plain files
-that an agent can fetch, search with grep or jq, or read whole:
+The library site (https://leanmachinelearning.org/library/) is an application that runs in the
+browser, so an agent fetching its pages gets an empty shell. This script writes the same library as
+plain files that an agent can fetch, search with grep or jq, or read whole:
 
 * `llms.txt`: what LMLExplore is, and where the files below are (https://llmstxt.org);
 * `map/index.md` and `map/index.html`: the areas of the library, and each module with the title and
   the summary of its module docstring and the declarations of its `## Main ...` lists; the page
-  links each declaration to the referee site;
+  links each declaration to the library site;
 * `map/<Area>.md`: the modules of one area, with their summaries and main declarations;
 * `api/<Module>.md`: one module: its docstrings and its public declarations, in the order of the
   file, each with its full signature (section variables included), its docstring and a link to its
@@ -34,6 +34,9 @@ import urllib.parse
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+
+# The library site, where each declaration has its page.
+LIBRARY = "https://leanmachinelearning.org/library/"
 
 # The top-level directories of Mathlib. An area of LMLExplore with one of these names follows
 # Mathlib's layout and holds mathematical infrastructure; the others are machine learning theory.
@@ -192,9 +195,9 @@ def api_file(module: str) -> str:
     return f"{module}.md"
 
 
-def referee(name: str, up: str) -> str:
-    """A declaration's page on the referee site, at the root of the site."""
-    return f"{up}#/d/{urllib.parse.quote(name, safe='')}"
+def library_page(name: str) -> str:
+    """A declaration's page on the library site."""
+    return f"{LIBRARY}#/d/{urllib.parse.quote(name, safe='')}"
 
 
 # Markdown.
@@ -320,8 +323,8 @@ def llms_txt(meta: dict, by_area: dict[str, list[Module]], repo: str, commit: st
             "declarations cite, in the Literature Links format",
             "- [Papers](papers/papers.json): the research papers formalized on top of LMLExplore, and what "
             "they bring to it",
-            "- [Referee site](./): the claims of LMLExplore, what they rest on, and their reviews (an "
-            "application for the browser)",
+            f"- [Library site]({LIBRARY}): the claims of LMLExplore, what they rest on, and their reviews, "
+            "with LML's and Statlib's (an application for the browser)",
             ""]
     return "\n".join(out)
 
@@ -343,13 +346,13 @@ def esc(text: str) -> str:
     return html.escape(text, quote=True)
 
 
-def inline(text: str, resolve, up: str) -> str:
+def inline(text: str, resolve) -> str:
     """Escaped docstring text, with its code spans; those naming a declaration link to it."""
     def code(m: re.Match) -> str:
         inner = m.group(1)
         name = resolve(inner) or resolve(inner.split()[0])   # also `f x y`, an application of `f`
         if name:
-            return f'<a href="{esc(referee(name, up))}"><code>{esc(inner)}</code></a>'
+            return f'<a href="{esc(library_page(name))}"><code>{esc(inner)}</code></a>'
         return f"<code>{esc(inner)}</code>"
     def prose(t: str) -> str:
         return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", esc(t))
@@ -371,12 +374,11 @@ def resolver(mod: Module, names: set[str]):
 
 
 def map_html(by_area: dict[str, list[Module]], repo: str, commit: str, names: set[str]) -> str:
-    up = "../"
     n_mods = sum(len(v) for v in by_area.values())
     out = [f'<div class="library-section"><p>The {n_mods} modules of LMLExplore at commit '
            f'<a href="https://github.com/{esc(repo)}/tree/{esc(commit)}"><code>{esc(commit[:12])}</code></a>, by area: '
            "the title and the first paragraph of each module's docstring, and its main declarations, "
-           'linked to their pages on the <a href="../">referee site</a>. The same map is in Markdown for '
+           'linked to their pages on the <a href="' + LIBRARY + '">library site</a>. The same map is in Markdown for '
            'agents, in <a href="index.md"><code>index.md</code></a> and one file per area; '
            '<a href="../llms.txt"><code>llms.txt</code></a> lists all the plain files.</p></div>']
     for group, areas in ordered_areas(by_area):
@@ -391,11 +393,11 @@ def map_html(by_area: dict[str, list[Module]], repo: str, commit: str, names: se
                 out.append(f'<div class="module-title"><a href="{esc(source_url(repo, commit, m.path))}">'
                            f'<code>{esc(m.name)}</code></a></div>')
                 if m.title:
-                    out.append(f'<div class="label">{inline(m.title, local, up)}</div>')
+                    out.append(f'<div class="label">{inline(m.title, local)}</div>')
                 if m.summary:
-                    out.append(f'<p>{inline(m.summary, local, up)}</p>')
+                    out.append(f'<p>{inline(m.summary, local)}</p>')
                 if m.main:
-                    out.append('<ul class="main">' + "".join(f"<li>{inline(t, local, up)}</li>" for t, _ in m.main) + "</ul>")
+                    out.append('<ul class="main">' + "".join(f"<li>{inline(t, local)}</li>" for t, _ in m.main) + "</ul>")
                 out.append("</div>")
             out.append("</details>")
         out.append("</div>")

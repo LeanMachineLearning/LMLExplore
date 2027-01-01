@@ -18,7 +18,7 @@ as `Identification 5.2`, with the commit of LMLRoadmaps they were read at. Secti
 appendices, figures and tables that the roadmaps cite are places, not results, and count in no
 coverage.
 
-The referee site workflow (`.github/workflows/referee-site.yml`) writes both from the dataset of
+The site workflow (`.github/workflows/site.yml`) writes both from the dataset of
 the build and a checkout of LMLRoadmaps, with `annotations.py`:
 
 ```bash
@@ -88,8 +88,8 @@ two keys has one entry, and the other key maps to it: `"CT06": {"same": "CT"}`.
 
 The page is rewritten at every build, so new citations in the docstrings and the roadmaps appear by
 themselves. The bibliography does not: a work cited for the first time is shown from its reference
-text, and a work cited under a new key gets a second section. The summary of each run of the referee
-site workflow lists both, under "Literature page". To fix them:
+text, and a work cited under a new key gets a second section. The summary of each run of the site
+workflow lists both, under "Literature page". To fix them:
 
 ```bash
 python3 scripts/literature/lookup.py propose --out proposals.json

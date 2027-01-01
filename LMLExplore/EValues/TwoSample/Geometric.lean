@@ -9,11 +9,11 @@ public import LMLExplore.EValues.CondEVariable.Statistic
 public import LMLExplore.EValues.Numeraire
 public import LMLExplore.Probability.Kernel.AntidiagonalUniform
 public import Mathlib.Probability.Distributions.Geometric
-import LeanMachineLearning.ForMathlib.MeasureTheory.Measure.AbsolutelyContinuous
-import LMLExplore.Algebra.BigOperators.NatAntidiagonal
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.Probability.Distributions.Geometric
 import LMLExplore.Probability.Distributions.Uniform.Basic
+import LeanMachineLearning.ForMathlib.MeasureTheory.Measure.AbsolutelyContinuous
+import Mathlib.Algebra.Ring.GeomSum
 import TauCeti.Probability.Distributions.Geometric.Measurability
 import TauCeti.Probability.Distributions.Uniform.Basic
 
@@ -185,7 +185,9 @@ private lemma antidiagonalUniform_comp_map_add_prod_geometricMeasure (h₁ : p�
   -- the law of the sum at `s`, a geometric sum over the antidiagonal
   have hsum : ∑ y ∈ antidiagonal s, (1 - (p₁ : ℝ)) ^ y.1 * p₁ * ((1 - p₂) ^ y.2 * p₂) =
       p₁ * p₂ * ((1 - p₁) ^ (s + 1) - (1 - p₂) ^ (s + 1)) / (p₂ - p₁) := by
-    rw [eq_div_iff h21, ← Nat.sum_antidiagonal_pow_mul_pow_mul_sub, sum_mul, sum_mul, mul_sum]
+    rw [eq_div_iff h21, ← geom_sum₂_mul, Nat.add_sub_cancel,
+      ← Nat.sum_antidiagonal_eq_sum_range_succ fun i j ↦ (1 - (p₁ : ℝ)) ^ i * (1 - p₂) ^ j,
+      sum_mul, sum_mul, mul_sum]
     refine sum_congr rfl fun y _ ↦ ?_
     ring
   rw [Kernel.antidiagonalUniform_comp_singleton, Measure.map_add_singleton_eq_sum_antidiagonal,

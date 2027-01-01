@@ -12,12 +12,12 @@ public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Mathlib.Probability.UniformOn
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
-import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.Distributions.Uniform.Finite
 import Mathlib.MeasureTheory.Integral.Average
 import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 import TauCeti.MeasureTheory.Integral.Bind
+import TauCeti.MeasureTheory.Measure.TotalVariation.Integral
 import TauCeti.Probability.UniformSampling
 
 /-!
@@ -400,7 +400,7 @@ theorem integral_abs_measureReal_pi_condGraph_sub_le
           (measurable_of_countable _).aemeasurable (hY (measurableSet_singleton y))
           (ae_of_all _ fun f ↦ measure_ne_top _ _)]
     _ ≤ ∫ x, h (Y x) ∂P + (Fintype.card ι).choose 2 / Nat.card S := by
-        have h2 := abs_integral_sub_integral_le_mul_tvDist_of_mem_Icc (μ := R) (ν := P) (by simp)
+        have h2 := abs_integral_sub_integral_le_mul_tvDist_div_two (μ := R) (ν := P) (by simp)
           hhY.aestronglyMeasurable hhY.aestronglyMeasurable (ae_of_all _ hh01) (ae_of_all _ hh01)
         have h3 := hD.tvDist_bind_pi_condGraph_le hμ
         linarith [le_abs_self (∫ x, h (Y x) ∂R - ∫ x, h (Y x) ∂P)]

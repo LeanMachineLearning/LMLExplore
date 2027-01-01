@@ -9,8 +9,8 @@ public import Mathlib.Analysis.SpecialFunctions.Exp
 public import Mathlib.MeasureTheory.Measure.WithDensity
 public import Mathlib.Order.Monotone.Monovary
 public import Statlib.ForMathlib.MeasureTheory.Integral.EReal.EIntegral
-import LMLExplore.Algebra.Order.Ring.Canonical
 import LMLExplore.MeasureTheory.Measure.WithDensity
+import TauCeti.Algebra.Order.Rearrangement
 
 /-!
 # Monotone likelihood ratios and stochastic dominance
@@ -58,7 +58,7 @@ The statements and proofs are adapted from
 `Grunwald2024Safe/ForLMLExplore/Probability/MonotoneLikelihoodRatio.lean` in
 `RemyDegenne/Grunwald2024Safe` at commit `e8c8a9c4eb2b`. Stochastic dominance integrates over
 pairs `(y, y')` the rearrangement inequality `(f y' - f y) (q y' p y - q y p y') ≥ 0`, written
-without subtractions (`CanonicallyOrderedAdd.mul_add_mul_le_mul_add_mul`).
+without subtractions (`TauCeti.mul_add_mul_le_mul_add_mul_of_canonicallyOrderedAdd`).
 
 ## References
 
@@ -92,7 +92,7 @@ private lemma mul_add_mul_le_of_monovary
   · calc p y' * f y' * q y + p y * f y * q y' = f y * (q y' * p y) + f y' * (q y * p y') := by
           ring
     _ ≤ f y * (q y * p y') + f y' * (q y' * p y) :=
-          CanonicallyOrderedAdd.mul_add_mul_le_mul_add_mul (hf h) (hpq h.le)
+          TauCeti.mul_add_mul_le_mul_add_mul_of_canonicallyOrderedAdd (hf h) (hpq h.le)
     _ = q y' * f y' * p y + q y * f y * p y' := by ring
   · have h_eq : q y * p y' = q y' * p y := le_antisymm (hpq h.le) (hpq h.ge)
     refine le_of_eq ?_
@@ -103,7 +103,7 @@ private lemma mul_add_mul_le_of_monovary
   · calc p y' * f y' * q y + p y * f y * q y' = f y' * (q y * p y') + f y * (q y' * p y) := by
           ring
     _ ≤ f y' * (q y' * p y) + f y * (q y * p y') :=
-          CanonicallyOrderedAdd.mul_add_mul_le_mul_add_mul (hf h) (hpq h.le)
+          TauCeti.mul_add_mul_le_mul_add_mul_of_canonicallyOrderedAdd (hf h) (hpq h.le)
     _ = q y' * f y' * p y + q y * f y * p y' := by ring
 
 /-- The integral over pairs `(y, y')` of `p y' f y' q y + p y f y q y'` is

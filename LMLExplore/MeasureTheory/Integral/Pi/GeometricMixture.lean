@@ -7,13 +7,13 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.MeasureTheory.Constructions.Pi
-import LMLExplore.Algebra.Order.Ring.Canonical
 import LMLExplore.Basic.ENNReal.BigOperators
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
+import TauCeti.Algebra.Order.Rearrangement
 import TauCeti.MeasureTheory.Integral.Pi
 
 /-!
@@ -76,7 +76,7 @@ private lemma lintegral_pi_mul_prod_add_const_add_le {t : ∀ z, 𝓧 z → ℝ�
   have htcm := aemeasurable_prod_comp_eval (s := Finset.univ) fun z _ ↦ htc z
   -- integrate the rearrangement inequality for `X y ≤ b` and `t z (y z) ≤ t z (y z) + c`
   have h2 := lintegral_mono (μ := Measure.pi S) fun y ↦
-    CanonicallyOrderedAdd.mul_add_mul_le_mul_add_mul (hXb y)
+    TauCeti.mul_add_mul_le_mul_add_mul_of_canonicallyOrderedAdd (hXb y)
       (Finset.prod_le_prod fun z (_ : z ∈ Finset.univ) ↦
         le_self_add (a := t z (y z)) (b := (c : ℝ≥0∞)))
   rw [lintegral_add_right' _ (htm.const_mul _), lintegral_add_right' _ (htcm.const_mul _),

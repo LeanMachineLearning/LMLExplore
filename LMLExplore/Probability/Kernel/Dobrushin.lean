@@ -12,8 +12,10 @@ public import LMLExplore.Probability.Kernel.TotalVariation
 public import Mathlib.Topology.UniformSpace.UniformConvergence
 public import TauCeti.Probability.MarkovChain.Mixing
 
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import Statlib.Divergence.TotalVariation
 import TauCeti.MeasureTheory.Integral.Bind
+import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 import TauCeti.Probability.MarkovChain.Dobrushin
 
 /-!
@@ -142,7 +144,7 @@ lemma tvDist_le_two_mul_tvContraction [IsMarkovKernel κ] (x y : α) :
   have hbdd : BddAbove (range fun p : α × α ↦ tvDist (κ p.1) (κ p.2) / 2) := by
     refine ⟨1, ?_⟩
     rintro _ ⟨p, rfl⟩
-    linarith [tvDist_le_two (μ := κ p.1) (ν := κ p.2)]
+    exact tvDist_div_two_le_one
   have := le_ciSup hbdd (x, y)
   rw [← tvContraction_def] at this
   linarith
@@ -156,7 +158,7 @@ lemma tvContraction_le_iff [IsMarkovKernel κ] {c : ℝ} (hc : 0 ≤ c) :
 
 /-- The Dobrushin coefficient of a Markov kernel is at most one. -/
 lemma tvContraction_le_one [IsMarkovKernel κ] : tvContraction κ ≤ 1 :=
-  tvContraction_le zero_le_one fun x y ↦ by simpa using tvDist_le_two (μ := κ x) (ν := κ y)
+  tvContraction_le zero_le_one fun x y ↦ by linarith [tvDist_div_two_le_one (μ := κ x) (ν := κ y)]
 
 /-- Precomposing a Markov kernel with a measurable map does not increase its Dobrushin
 coefficient. -/
@@ -167,10 +169,9 @@ lemma tvContraction_comap_le [IsMarkovKernel κ] {f : γ → α} (hf : Measurabl
 
 /-- The masses that a Markov kernel gives to an event from two starting points differ by at most
 its Dobrushin coefficient. -/
-lemma abs_measureReal_sub_measureReal_le_tvContraction [IsMarkovKernel κ] (x y : α) {s : Set β}
-    (hs : MeasurableSet s) :
+lemma abs_measureReal_sub_measureReal_le_tvContraction [IsMarkovKernel κ] (x y : α) (s : Set β) :
     |(κ x).real s - (κ y).real s| ≤ tvContraction κ :=
-  (abs_measureReal_sub_measureReal_le_tvDist_div_two (by simp) hs).trans
+  (abs_measureReal_sub_le_tvDist_div_two (by simp) s).trans
     (by linarith [tvDist_le_two_mul_tvContraction (κ := κ) x y])
 
 /-! ### Contraction in total variation and of the oscillation -/
@@ -206,23 +207,23 @@ open ProbabilityTheory Kernel
 
 variable {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β} {μ ν : Measure α}
 
-/-- **Contraction in total variation** by a Markov kernel: composing two finite measures `μ` and
-`ν` of the same mass with `κ` multiplies their total variation distance by at most the Dobrushin
-coefficient of `κ`. -/
-theorem tvDist_comp_right_le_tvContraction_mul [IsFiniteMeasure μ] [IsFiniteMeasure ν]
+/-- **Contraction in total variation** by a Markov kernel: composing a finite measure `μ` and a
+measure `ν` of the same mass with `κ` multiplies their total variation distance by at most the
+Dobrushin coefficient of `κ`. -/
+theorem tvDist_comp_right_le_tvContraction_mul [IsFiniteMeasure μ]
     (hμν : μ univ = ν univ) (κ : Kernel α β) [IsMarkovKernel κ] :
     tvDist (κ ∘ₘ μ) (κ ∘ₘ ν) ≤ tvContraction κ * tvDist μ ν := by
   suffices h : ∀ s, MeasurableSet s →
       (κ ∘ₘ μ).real s ≤ (κ ∘ₘ ν).real s + tvContraction κ / 2 * tvDist μ ν by
-    have := tvDist_le_two_mul_of_forall_measureReal_le_add
-      (by rw [Measure.comp_apply_univ, Measure.comp_apply_univ, hμν]) h
+    have := (tvDist_le_two_mul_iff
+      (by rw [Measure.comp_apply_univ, Measure.comp_apply_univ, hμν])).2 h
     linarith
   intro s hs
   -- the mass of `s` is the integral of `x ↦ κ x s`, whose values differ by at most `δ(κ)`
   have hg : Measurable fun x ↦ (κ x).real s := (κ.measurable_coe hs).ennreal_toReal
   have := abs_integral_sub_integral_le_mul_tvDist_of_forall_sub_le hμν hg.aestronglyMeasurable
     hg.aestronglyMeasurable fun x y ↦
-      (le_abs_self _).trans (abs_measureReal_sub_measureReal_le_tvContraction x y hs)
+      (le_abs_self _).trans (abs_measureReal_sub_measureReal_le_tvContraction x y s)
   rw [Measure.bind_apply_real κ.aemeasurable hs (ae_of_all _ fun _ ↦ measure_ne_top _ _),
     Measure.bind_apply_real κ.aemeasurable hs (ae_of_all _ fun _ ↦ measure_ne_top _ _)]
   linarith [(abs_le.1 this).2]
@@ -232,7 +233,7 @@ theorem tvDist_comp_right_le_tvContraction_mul [IsFiniteMeasure μ] [IsFiniteMea
 theorem tvDist_comp_right_le_two_mul_tvContraction [IsProbabilityMeasure μ]
     [IsProbabilityMeasure ν] (κ : Kernel α β) [IsMarkovKernel κ] :
     tvDist (κ ∘ₘ μ) (κ ∘ₘ ν) ≤ 2 * tvContraction κ := by
-  have h := tvDist_le_two (μ := μ) (ν := ν)
+  have h := tvDist_div_two_le_one (μ := μ) (ν := ν)
   have := tvDist_comp_right_le_tvContraction_mul (by simp) κ (μ := μ) (ν := ν)
   nlinarith [tvContraction_nonneg κ]
 
@@ -330,7 +331,7 @@ theorem tvContraction_le_one_sub_of_forall_le [Nonempty α] [IsMarkovKernel κ] 
     ENNReal.toReal_mono (measure_ne_top _ _) (hφ x s)
   have hφ1 : φ.real univ ≤ 1 := by simpa using hle x₀ univ
   refine tvContraction_le (by linarith) fun x y ↦
-    tvDist_le_two_mul_of_forall_measureReal_le_add (by simp) fun s hs ↦ ?_
+    (tvDist_le_two_mul_iff (by simp)).2 fun s hs ↦ ?_
   -- `κ x s = 1 - κ x sᶜ ≤ 1 - φ sᶜ = 1 - φ univ + φ s ≤ 1 - φ univ + κ y s`
   have h1 := hle x sᶜ
   have h2 := hle y s

@@ -15,6 +15,7 @@ import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.Data.Nat.Log
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
 import LMLExplore.Probability.Martingale.ConditionalLaws
+import TauCeti.Algebra.BigOperators.Field
 
 /-!
 # Chaining over the quantiles of the past observations
@@ -468,8 +469,7 @@ lemma sum_two_pow_mul_exp_neg_quantileLinkExponent_add (hδ : 0 < δ) (hrJ : r �
     field_simp
     ring
   simp only [hterm, exp_neg_quantileCellExponent hδ]
-  rw [← Finset.mul_sum, Finset.sum_Ico_eq_sub _ hrJ, LMLExplore.sum_range_inv_add_one_mul_add_two,
-    LMLExplore.sum_range_inv_add_one_mul_add_two]
+  rw [← Finset.mul_sum, Finset.sum_Ico_inv_add_one_mul_add_two hrJ]
   field_simp
   ring
 

@@ -10,8 +10,8 @@ public import Mathlib.Probability.Martingale.Basic
 public import Mathlib.Probability.Process.HittingTime
 import LMLExplore.Analysis.SpecialFunctions.Exp
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
-import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.Visits
+import TauCeti.Probability.Process.PathLaw.Filtration
 
 /-!
 # Expected time below a level of a process with a positive drift
@@ -373,8 +373,9 @@ theorem lintegral_hittingAfter_le [IsFiniteMeasure μ] (h : HasBernsteinIncremen
         ENNReal.ofReal (18 * A ^ 2 * (1 + (c * min D (D ^ 2))⁻¹) ^ 3) * μ univ := by
   have hm (t : ℕ) : Measurable fun ω ↦ D * t + X t ω :=
     ((hX.stronglyAdapted t).measurable.mono (ℱ.le t) le_rfl).const_add _
-  rw [lintegral_toENNReal_eq_tsum_measure_lt
-    (measurable_hittingAfter hm measurableSet_Ici).aemeasurable]
+  have hT : Measurable fun ω ↦ Function.hittingAfter (fun t ↦ D * t + X t ω) (Ici y) 0 :=
+    (TauCeti.Probability.measurable_hittingAfter_coord measurableSet_Ici 0).comp (.of_eval hm)
+  rw [lintegral_toENNReal_eq_tsum_measure_lt hT.aemeasurable]
   refine (tsum_le_tsum fun t ↦ measure_mono fun ω hω ↦ ?_).trans (h.tsum_measure_lt_le hX hc hD y)
   exact not_le.1 (Function.notMem_of_lt_hittingAfter t.zero_le hω)
 

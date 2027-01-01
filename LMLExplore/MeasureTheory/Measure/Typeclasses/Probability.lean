@@ -19,7 +19,8 @@ sum `1` is a probability measure. This is the finite form of Tau Ceti's
 `TauCeti.MeasureTheory.isProbabilityMeasure_smul_add_smul`, for two measures. A family of
 probability measures in which one member is replaced by a probability measure is again a family of
 probability measures. If the complement of a set has probability at most `c`, then the set has
-probability at least `1 - c`, and the set need not be measurable.
+probability at least `1 - c`, and the set need not be measurable. The odds against an event `s` of
+positive probability `p` are `p⁻¹ - 1`, and their product with `p` is the probability of `sᶜ`.
 
 ## Main statements
 
@@ -33,6 +34,8 @@ probability at least `1 - c`, and the set need not be measurable.
   in a singleton `{Q}` is a property of the probability measure `Q`.
 * `MeasureTheory.isProbabilityMeasure_update`: the instance for a family `Function.update μ j ν`.
 * `MeasureTheory.one_sub_le_prob_of_prob_compl_le`: if `P sᶜ ≤ c`, then `1 - c ≤ P s`.
+* `MeasureTheory.inv_prob_sub_one_mul_prob`: `((P s)⁻¹ - 1) * P s = P sᶜ` for a null measurable set
+  `s` with `P s ≠ 0`.
 -/
 
 public section
@@ -85,5 +88,13 @@ lemma one_sub_le_prob_of_prob_compl_le {α : Type*} {mα : MeasurableSpace α} {
     [IsProbabilityMeasure P] {s : Set α} {c : ℝ≥0∞} (h : P sᶜ ≤ c) : 1 - c ≤ P s := by
   rw [tsub_le_iff_right, ← measure_univ (μ := P)]
   exact (measure_univ_le_add_compl s).trans (by gcongr)
+
+/-- The odds `(P s)⁻¹ - 1` against an event `s` of positive probability, times `P s`, are the
+probability of the complement of `s`. -/
+lemma inv_prob_sub_one_mul_prob {α : Type*} {mα : MeasurableSpace α} {P : Measure α}
+    [IsProbabilityMeasure P] {s : Set α} (hs : NullMeasurableSet s P) (h0 : P s ≠ 0) :
+    ((P s)⁻¹ - 1) * P s = P sᶜ := by
+  have h := measure_ne_top P s
+  rw [ENNReal.sub_mul fun _ _ ↦ h, ENNReal.inv_mul_cancel h0 h, one_mul, prob_compl_eq_one_sub₀ hs]
 
 end MeasureTheory

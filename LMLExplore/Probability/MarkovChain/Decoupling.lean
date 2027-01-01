@@ -5,6 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 public import LMLExplore.Probability.Kernel.MixingTime
 public import TauCeti.Probability.MarkovChain.MarkovProperty
 
@@ -141,7 +142,9 @@ theorem tvDist_map_prefix_shift_iterate_markovChainLaw_le_two_mul_tvToStationary
   refine (tvDist_compProd_right_le (ε := 2 * Kernel.tvToStationary κ ν τ)
     (ae_of_all _ fun w ↦ ?_)).trans_eq (by simp)
   rw [Kernel.const_apply, Kernel.comp_apply, Kernel.comap_apply]
-  exact (tvDist_comp_le _ _ _).trans (Kernel.tvDist_pow_apply_le_two_mul_tvToStationary τ _)
+  refine (tvDist_comp_le _ _ _).trans ?_
+  linarith [κ.tvDist_pow_apply_div_two_le_tvToStationary_of_isFiniteKernel (π := ν) (t := τ)
+    (w (Fin.last t))]
 
 end MeasureTheory.Measure
 

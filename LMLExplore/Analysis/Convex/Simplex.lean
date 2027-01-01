@@ -44,6 +44,8 @@ supported distributions, not a subset of `α → ℝ`.
 * `LMLExplore.mem_simplex_iff`: membership in the simplex.
 * `LMLExplore.add_eq_one_of_mem_simplex`: on a type with two elements `a` and `b`, the entries of
   a vector of the simplex satisfy `w a + w b = 1`.
+* `LMLExplore.sum_toNNReal_eq_one_of_mem_simplex`: the entries of a vector of the simplex sum to
+  `1` in `ℝ≥0`.
 * `LMLExplore.simplex_subset_nonneg`: the simplex consists of nonnegative vectors.
 * `LMLExplore.single_mem_simplex`: the vertices `Pi.single a 1` lie in the simplex.
 * `LMLExplore.eq_single_of_mem_simplex`: a vector of the simplex with an entry equal to `1` is a
@@ -170,6 +172,11 @@ lemma mem_simplex_iff {w : α → ℝ} : w ∈ simplex α ↔ (∀ a, 0 ≤ w a)
 lemma add_eq_one_of_mem_simplex {w : α → ℝ} {a b : α} (hab : a ≠ b) (h : ∀ c, c = a ∨ c = b)
     (hw : w ∈ simplex α) : w a + w b = 1 :=
   Fintype.sum_eq_add (f := w) a b hab (fun c hc ↦ absurd (h c) (not_or.2 hc)) ▸ hw.2
+
+/-- The entries of a vector of the simplex, as nonnegative reals, sum to `1`. -/
+lemma sum_toNNReal_eq_one_of_mem_simplex {w : α → ℝ} (hw : w ∈ simplex α) :
+    ∑ a, (w a).toNNReal = 1 := by
+  rw [← Real.toNNReal_sum_of_nonneg fun a _ ↦ hw.1 a, hw.2, Real.toNNReal_one]
 
 lemma simplex_subset_nonneg : simplex α ⊆ Set.Ici 0 := fun _ hw ↦ hw.1
 

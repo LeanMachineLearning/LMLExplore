@@ -56,6 +56,9 @@ Krichevsky–Trofimov algorithm inside the logarithm.
   the increments of the regularizers.
 * `mul_exp_sq_div_sub_sum_le_wealth`, `mul_exp_sq_div_sub_div_le_wealth`: the wealth bounds
   [Ora, §13.7].
+* `OnlineLearner.measurable_run_constantFractionBettor`,
+  `OnlineLearner.abs_run_constantFractionBettor_le`: the bets are measurable in the coins, and
+  bounded at each round for coins in `[-1, 1]`.
 * `constantFractionBettor_regret_le`, `constantFractionBettor_regret_le_of_horizon`: the regret
   bounds of one-dimensional online linear optimization [Ora, (13.10)].
 * `OnlineLearner.hasRegretBound_constantFractionBettorOCO`,
@@ -342,6 +345,20 @@ theorem run_constantFractionBettor (a ε : ℝ) (d : ℕ → C) (c : ℕ → ℝ
       (∑ s ∈ range t, c s) / (2 * (t + a)) *
         wealth ε c ((constantFractionBettor a ε).run d c) t :=
   run_fractionBettor (fun _ _ _ ↦ apply_sum_range_congr fun t S ↦ S / (2 * (t + a))) ε d c t
+
+/-- The bets of the constant-fraction bettor are measurable functions of the coins. -/
+lemma measurable_run_constantFractionBettor (a ε : ℝ) (d : ℕ → C) (t : ℕ) :
+    Measurable fun c : ℕ → ℝ ↦ (constantFractionBettor a ε).run d c t :=
+  measurable_run_fractionBettor (fun _ _ _ ↦ apply_sum_range_congr fun t S ↦ S / (2 * (t + a)))
+    (fun _ ↦ by fun_prop) ε d t
+
+/-- For coins in `[-1, 1]`, the constant-fraction bettor with parameter `a > 0` from the initial
+wealth `ε ≥ 0` bets at most `ε 2 ^ t` in absolute value at round `t`. -/
+lemma abs_run_constantFractionBettor_le {a ε : ℝ} (ha : 0 < a) (hε : 0 ≤ ε) (d : ℕ → C)
+    {c : ℕ → ℝ} {t : ℕ} (hc : ∀ s < t, |c s| ≤ 1) :
+    |(constantFractionBettor a ε).run d c t| ≤ ε * 2 ^ t :=
+  abs_run_fractionBettor_le (fun _ _ _ ↦ apply_sum_range_congr fun t S ↦ S / (2 * (t + a))) hε d
+    (fun _ hs ↦ (abs_sum_div_le ha fun r hr ↦ hc r (hr.trans_le hs)).trans (by norm_num)) hc
 
 /-- The **constant-fraction bettor for one-dimensional online linear optimization** [Ora, §13.7]
 with losses bounded by `L`, parameter `a` and initial wealth `ε`: on the linear losses `g t`, it

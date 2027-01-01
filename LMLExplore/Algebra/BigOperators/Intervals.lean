@@ -12,8 +12,7 @@ public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
 import LMLExplore.Data.Nat.Log
-import Mathlib.Algebra.BigOperators.Fin
-import Mathlib.Algebra.Group.Fin.Basic
+import TauCeti.Algebra.BigOperators.Field
 
 /-!
 # The telescoping series `∑ 1 / ((i + 1) (i + 2))` and sums of clipped and shifted indices
@@ -25,8 +24,6 @@ the time-uniform deviation bounds of [LS, Lemma 33.8], thus spends at most `δ` 
 
 ## Main statements
 
-* `LMLExplore.sum_range_inv_add_one_mul_add_two`:
-  `∑ i < n, 1 / ((i + 1) (i + 2)) = 1 - 1 / (n + 1)`.
 * `LMLExplore.sum_range_inv_add_one_mul_add_two_le_one`: `∑ i < n, 1 / ((i + 1) (i + 2)) ≤ 1`.
 * `LMLExplore.sum_range_succ_comp_max_one`:
   `∑ j < n + 1, f (max 1 j) = ∑ j < n, f (j + 1) + f 1`. Clipping the index at `1` only changes
@@ -36,13 +33,6 @@ the time-uniform deviation bounds of [LS, Lemma 33.8], thus spends at most `δ` 
   over a final block of indices.
 * `LMLExplore.sum_Ioc_eq_sum_range_ite`, `LMLExplore.sum_range_ite_lt`: a sum over the indices
   `a < k ≤ n` as a sum over a range, restricted by a condition on the index.
-* `LMLExplore.sum_range_card_le_sum`: a monotone function summed over a finite set `R` of natural
-  numbers is at least its sum over `range #R`.
-* `LMLExplore.prod_range_add_mod`, `LMLExplore.sum_range_add_mod`:
-  `∑ x < K, f ((z + x) % K) = ∑ x < K, f x`, a sum over a full period of residues does not depend
-  on its starting point.
-* `LMLExplore.two_mul_sum_range_sub`: `2 * ∑ i < n, (n - i) = n * (n + 1)`, Gauss' summation
-  formula for the reflected indices `n - i`.
 * `LMLExplore.two_mul_sum_range_cast_add_one`: `2 * ∑ i < n, (i + 1) = n * (n + 1)` in a
   commutative semiring, Gauss' summation formula for the weights `i + 1`.
 * `LMLExplore.inv_mul_sum_range_sub_const`: the average of the terms `f i - c`, for `i < n` and
@@ -57,10 +47,9 @@ the time-uniform deviation bounds of [LS, Lemma 33.8], thus spends at most `δ` 
 
 ## Implementation notes
 
-`LMLExplore.sum_range_add_mod` and `LMLExplore.two_mul_sum_range_sub` are adapted from the helpers
-of the same names in `EValuesResearch/Results/RunningMaxima.lean` (commit `ffba78a`) of the paper
-project `RemyDegenne/evalues_research`, and `LMLExplore.prod_range_eq_mul_prod_Ico_pow` from
-`EValuesResearch/Results/DistributionBands/Chaining.lean` there, at commit `6db2ef6`.
+`LMLExplore.prod_range_eq_mul_prod_Ico_pow` is adapted from
+`EValuesResearch/Results/DistributionBands/Chaining.lean` in `RemyDegenne/evalues_research` at
+commit `6db2ef6`.
 
 ## References
 
@@ -75,24 +64,11 @@ namespace LMLExplore
 
 variable {α : Type*}
 
-/-- The partial sums of the telescoping series
-`∑ 1 / ((i + 1) (i + 2)) = ∑ (1 / (i + 1) - 1 / (i + 2))` are `1 - 1 / (n + 1)`. -/
-theorem sum_range_inv_add_one_mul_add_two [Field α] [CharZero α] (n : ℕ) :
-    ∑ i ∈ range n, ((i + 1 : α) * (i + 2))⁻¹ = 1 - (n + 1 : α)⁻¹ := by
-  have h (i : ℕ) : ((i + 1 : α) * (i + 2))⁻¹ = ((i : α) + 1)⁻¹ - (((i + 1 : ℕ) : α) + 1)⁻¹ := by
-    have h1 : (i + 1 : α) ≠ 0 := Nat.cast_add_one_ne_zero i
-    have h2 : (i + 2 : α) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero (i + 1)
-    rw [Nat.cast_add_one, add_assoc, one_add_one_eq_two]
-    field_simp
-    ring
-  rw [sum_congr rfl fun i _ ↦ h i, sum_range_sub' (fun i : ℕ ↦ ((i : α) + 1)⁻¹) n]
-  simp
-
 /-- The partial sums of the series `∑ 1 / ((i + 1) (i + 2))` are at most `1`. -/
 theorem sum_range_inv_add_one_mul_add_two_le_one [Field α] [LinearOrder α] [IsStrictOrderedRing α]
     (n : ℕ) : ∑ i ∈ range n, ((i + 1 : α) * (i + 2))⁻¹ ≤ 1 := by
-  rw [sum_range_inv_add_one_mul_add_two]
-  exact sub_le_self _ (by positivity)
+  rw [range_eq_Ico, sum_Ico_inv_add_one_mul_add_two n.zero_le]
+  simpa using by positivity
 
 /-- Clipping the index at `1` only changes the term `j = 0`:
 `∑_{j < n + 1} f (max 1 j) = ∑_{j < n} f (j + 1) + f 1`. -/
@@ -132,32 +108,6 @@ theorem sum_range_ite_lt {M : Type*} [AddCommMonoid M] (a n : ℕ) (F : ℕ → 
   simp only [mem_filter, mem_range, mem_Ioc]
   lia
 
-/-- A monotone function summed over a finite set `R` of natural numbers is at least its sum over
-the first `#R` natural numbers: `∑_{t < #R} g t ≤ ∑_{i ∈ R} g i`. -/
-theorem sum_range_card_le_sum {M : Type*} [AddCommMonoid M] [PartialOrder M]
-    [IsOrderedAddMonoid M] {g : ℕ → M} (hg : Monotone g) (R : Finset ℕ) :
-    ∑ t ∈ range #R, g t ≤ ∑ i ∈ R, g i := by
-  induction R using Finset.induction_on_max with
-  | empty => simp
-  | insert a s has ih =>
-    have ha : a ∉ s := fun h ↦ lt_irrefl _ (has a h)
-    have hcard : #s ≤ a :=
-      (card_le_card fun x hx ↦ mem_range.2 (has x hx)).trans_eq (card_range a)
-    rw [card_insert_of_notMem ha, sum_range_succ, sum_insert ha, add_comm]
-    exact add_le_add (hg hcard) ih
-
-/-- A product over a full period of residues modulo `K` does not depend on its starting point `z`:
-`∏_{x < K} f ((z + x) % K) = ∏_{x < K} f x`. -/
-@[to_additive /-- A sum over a full period of residues modulo `K` does not depend on its starting
-point `z`: `∑_{x < K} f ((z + x) % K) = ∑_{x < K} f x`. -/]
-theorem prod_range_add_mod {M : Type*} [CommMonoid M] (f : ℕ → M) (K z : ℕ) :
-    ∏ x ∈ range K, f ((z + x) % K) = ∏ x ∈ range K, f x := by
-  rcases K with _ | K
-  · simp
-  rw [← Fin.prod_univ_eq_prod_range (fun x ↦ f ((z + x) % (K + 1))),
-    ← Fin.prod_univ_eq_prod_range f]
-  exact Fintype.prod_equiv (Equiv.addLeft (Fin.ofNat (K + 1) z)) _ _ fun x ↦ by simp [Fin.val_add]
-
 /-- **Blocks between the powers of `b`**: for `b > 1` and `t ≠ 0`, the product over the indices
 `s < t` is the factor of index `0` times the products over the blocks
 `b ^ m ≤ s < min t (b ^ (m + 1))`, for the integers `m` with `b ^ m < t`, that is,
@@ -179,14 +129,6 @@ theorem prod_range_eq_mul_prod_Ico_pow {M : Type*} [CommMonoid M] (f : ℕ → M
       rw [prod_range_succ, ← mul_assoc, ← ih (by lia), min_eq_right hkt.le,
         prod_range_mul_prod_Ico _ (Nat.pow_le_min_pow_succ_of_lt_clog hk)]
   rw [← key _ le_rfl, min_eq_left (Nat.le_pow_clog hb t)]
-
-/-- Gauss' summation formula for the reflected indices `n - i`:
-`2 * ∑_{i < n} (n - i) = n * (n + 1)`. -/
-theorem two_mul_sum_range_sub (n : ℕ) : 2 * ∑ i ∈ range n, (n - i) = n * (n + 1) := by
-  have h : ∑ i ∈ range n, (n - i) = ∑ i ∈ range (n + 1), i := by
-    rw [sum_range_succ', add_zero, ← sum_range_reflect (fun i ↦ i + 1)]
-    exact sum_congr rfl fun i hi ↦ by have := mem_range.1 hi; omega
-  rw [h, mul_comm 2, sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]
 
 /-- Gauss' summation formula for the weights `i + 1`, in a commutative semiring:
 `2 * ∑_{i < n} (i + 1) = n * (n + 1)`. -/

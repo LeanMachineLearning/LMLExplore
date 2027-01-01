@@ -312,7 +312,8 @@ theorem IsEProcess.inverseCapital_le_inv (hE : IsEProcess E ℱ S) {c : ℝ≥0�
   refine inverseCapital_le_of_isLevelStoppingTime (hE.isLevelStoppingTime_hittingAfter d)
     fun ω hω ↦ ?_
   obtain ⟨n, hn⟩ := lt_iSup_iff.1 (hdc.trans_le (hA ω hω))
-  exact Function.hittingAfter_lt_top_iff.2 ⟨n, Nat.zero_le n, mem_Ici.2 hn.le⟩
+  exact (Function.hittingAfter_le_of_mem n.zero_le (mem_Ici.2 hn.le)).trans_lt
+    (WithTop.coe_lt_top n)
 
 /-- **The composite Ville theorem** [RLKR23, Theorem 3.1]. A set `A ⊆ Ω` has inverse capital
 outer measure zero exactly when some e-process for the null tends to infinity on `A`. For a

@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Algebra.Order.BigOperators.Ring.Finset
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Analysis.LocallyConvex.Separation
 public import Mathlib.Data.EReal.Basic
 public import Mathlib.Basic.NNReal.Basic
@@ -113,7 +113,8 @@ theorem jointlyConvexLikeOn_iff : JointlyConvexLikeOn C F h ↔
 /-- The Lagrangian of a nonnegative multiplier is below the objective on the feasible set. -/
 private lemma add_sum_mul_le [Fintype ι] (π : ι → ℝ≥0) {x : X} (hx : ∀ i, h i x ≤ 0) :
     F x + ∑ i, (π i : ℝ) * h i x ≤ F x :=
-  add_le_of_nonpos_right <| Finset.sum_mul_nonpos (fun i _ ↦ (π i).val_nonneg) fun i _ ↦ hx i
+  add_le_of_nonpos_right <| Finset.sum_nonpos fun i _ ↦
+    mul_nonpos_of_nonneg_of_nonpos (π i).val_nonneg (hx i)
 
 /-- **Weak duality** in `EReal`: for every problem, the supremum over the multipliers of the
 infimum of the Lagrangian over `C` is below the infimum of the objective on the feasible set. -/
@@ -266,9 +267,11 @@ theorem exists_forall_le_add_sum_mul_of_convexLike [Fintype ι]
   have hc_pos : 0 < c none := by
     refine (hc_nonneg none).lt_of_ne' fun h0 ↦ hc ?_
     have hsum : 0 ≤ ∑ i, c (some i) * h i x₀ := by simpa [h0] using hcx x₀ hx₀
+    have hle : (fun i ↦ c (some i) * h i x₀) ≤ 0 := fun i ↦
+      mul_nonpos_of_nonneg_of_nonpos (hc_nonneg _) (hx₀h i).le
     have hzero (i : ι) : c (some i) = 0 :=
-      (mul_eq_zero.1 (Finset.mul_eq_zero_of_sum_mul_nonneg (fun _ _ ↦ hc_nonneg _)
-        (fun i _ ↦ (hx₀h i).le) hsum (Finset.mem_univ i))).resolve_right (hx₀h i).ne
+      (mul_eq_zero.1 (congrFun ((Fintype.sum_eq_zero_iff_of_nonpos hle).1
+        ((Fintype.sum_nonpos hle).antisymm hsum)) i)).resolve_right (hx₀h i).ne
     ext (_ | i)
     exacts [h0, hzero i]
   -- Normalize the coefficient of the objective to `1`.
@@ -342,9 +345,11 @@ theorem isMinOn_iff_exists_isMinOn_add_sum_mul_of_convexLike [Fintype ι]
     obtain ⟨π, hπ⟩ := exists_forall_le_add_sum_mul_of_convexLike hconv hslater (m := F x)
       fun y hy hyh ↦ isMinOn_iff.1 hmin y ⟨hy, hyh⟩
     -- At `x` the sum of the nonpositive terms `π i * h i x` is nonnegative, hence each is zero.
-    have hslack (i : ι) : (π i : ℝ) * h i x = 0 :=
-      Finset.mul_eq_zero_of_sum_mul_nonneg (fun i _ ↦ (π i).val_nonneg) (fun i _ ↦ hxh i)
-        ((le_add_iff_nonneg_right _).1 (hπ x hx)) (Finset.mem_univ i)
+    have hle : (fun i ↦ (π i : ℝ) * h i x) ≤ 0 := fun i ↦
+      mul_nonpos_of_nonneg_of_nonpos (π i).val_nonneg (hxh i)
+    have hslack : ∀ i, (π i : ℝ) * h i x = 0 :=
+      congrFun ((Fintype.sum_eq_zero_iff_of_nonpos hle).1
+        ((Fintype.sum_nonpos hle).antisymm ((le_add_iff_nonneg_right _).1 (hπ x hx))))
     exact ⟨π, isMinOn_iff.2 fun y hy ↦ by simpa [hslack] using hπ y hy, hslack⟩
   · rintro ⟨π, hmin, hslack⟩
     exact hmin.of_add_sum_mul hslack

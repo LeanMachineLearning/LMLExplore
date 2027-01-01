@@ -68,6 +68,9 @@ rate `0`, as in [Ram26].
   [Ram26, Proposition 3.27 (i)].
 * `ProbabilityTheory.AttainsBipolarRate.isAttainableProfile`: the bipolar rate is attainable on a
   class on which an e-process attains it almost surely.
+* `ProbabilityTheory.isGreatest_lowerRate_bipolarRate`: the bipolar rate at a probability measure
+  `Q` is the largest lower rate at `Q` of an e-process for the i.i.d. null, an attained form of the
+  optimality of the bipolar rate in [RR26, Lemma 3.3 and Theorem 3.5].
 * `ProbabilityTheory.not_countable_setOf_lowerRate_lt_bipolarRate`,
   `ProbabilityTheory.not_countable_setOf_lowerRate_nonpos`: uncountable deficits
   [Ram26, Proposition 3.27 (ii)].
@@ -108,6 +111,7 @@ project `RemyDegenne/Ramdas2026Complete`, rewritten on the API of LMLExplore.
 
 * [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
   detectability in i.i.d. models*, arXiv:2609.05752v2.
+* [RR26] A. Ram and A. Ramdas, *The optimal betting wealth growth rate*, arXiv:2604.25280v1.
 -/
 
 public section
@@ -214,6 +218,24 @@ theorem AttainsBipolarRate.isAttainableProfile (h : AttainsBipolarRate E S₁ �
   obtain ⟨len, g, hlen, hgm, hgb, hge, hsup⟩ := h13.1 ⟨E, hE, h⟩
   exact (isAttainableProfile_iff_exists_le_iSup_integral_div hS₁).2
     ⟨len, g, hlen, hgm, hgb, hge, fun Q _ hQ ↦ (hsup Q hQ).ge⟩
+
+/-- **The bipolar rate is the largest lower rate of an e-process.** For a null `S₁` of probability
+measures and a probability measure `Q`, the largest lower rate `lowerRate E Q` at `Q`, over the
+e-processes `E` for the i.i.d. null in the filtration `Filtration.piLT` of the observations, is
+`bipolarRate Q S₁`. The upper bound is the bound in expectation of [RR26, Lemma 3.3];
+[RR26, Theorem 3.5] attains every rate below the bipolar rate, and here the bipolar rate itself is
+attained. -/
+theorem isGreatest_lowerRate_bipolarRate (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) :
+    IsGreatest ((lowerRate · Q) ''
+        {E | IsEProcess E (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (iidNull S₁)})
+      (bipolarRate Q S₁) := by
+  refine ⟨?_, forall_mem_image.2 fun E hE ↦ hE.lowerRate_le_bipolarRate Q hS₁⟩
+  obtain ⟨G, hG, hatt⟩ :=
+    exists_isEProcess_attainsBipolarRate_of_countable hS₁ (countable_singleton Q)
+  obtain ⟨E, hE, hQ⟩ := hatt.isAttainableProfile hS₁ hG
+  exact ⟨E, hE.isEProcess,
+    (hE.isEProcess.lowerRate_le_bipolarRate Q hS₁).antisymm (hQ Q (mem_singleton Q))⟩
 
 /-- **Patching countably many alternatives** [Ram26, proof of Proposition 3.27 (ii), (iii)]. For
 an e-process `E` for the i.i.d. null and a countable set `D`, some cash-hedged e-process has a

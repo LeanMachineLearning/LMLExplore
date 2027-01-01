@@ -10,8 +10,8 @@ public import LMLExplore.Bandits.ThompsonSampling.Basic
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Gamma
 import LMLExplore.Analysis.Asymptotics.Lemmas
 import LMLExplore.Bandits.ThompsonSampling.Gamma.LogarithmicRegret
+import LMLExplore.Bandits.ThompsonSampling.Gamma.PullCount
 import LMLExplore.Bandits.ThompsonSampling.Gamma.UniqueBestArm
-import LMLExplore.Bandits.ThompsonSampling.Optimality
 import LMLExplore.Probability.Distributions.Gamma
 
 /-!
@@ -24,13 +24,13 @@ arms belong to a one-dimensional canonical exponential family, among which [KKM1
 the gamma laws of known shape. This file proves that for at least two gamma arms of known shapes,
 whatever these shapes, this limit holds if and only if the best arm is not unique. The
 hypothesis of `tendsto_expFamilyTS_jeffreysPrior_regret_div_log`
-(`Bandits/AsymptoticOptimality.lean`) that the Jeffreys prior is finite on the natural parameters of
-the means at most `m`, for every mean `m` of the family, therefore cannot be replaced by the
-properness of the posteriors: the Jeffreys posteriors of the gamma laws are proper after one
-observation.
+(`Bandits/AsymptoticOptimality.lean`) that the Jeffreys priors have light lower tails
+(`MeasureTheory.Measure.HasLightJeffreysLowerTail`) therefore cannot be replaced by the properness
+of the posteriors: the Jeffreys posteriors of the gamma laws are proper after one observation.
 
 If the best arm is unique, the algorithm starves it often enough to add a multiple of `log n` to the
-Lai–Robbins lower bound on the regret (`Bandits/ThompsonSampling/Gamma/UniqueBestArm.lean`).
+Lai–Robbins lower bound on the regret, and the limit of `E[R_n] / log n` is larger than the
+Lai–Robbins constant (`Bandits/ThompsonSampling/Gamma/UniqueBestArm.lean`).
 
 If two arms `j` and `k` are optimal, a suboptimal arm `i` is over-played only if both are starved.
 Write `G_{a s}` for the probability that the mean sampled for the arm `a`, after its first `s`
@@ -40,15 +40,12 @@ expectation, which decays exponentially with the number of rewards. The rewards 
 independent, and the comparison of `i` with both arms bounds the cost of their starvation by the
 product of the sums `∑_s E[(1 / G_{j s} - 1) ^ (1 / 2)]` and `∑_s E[(1 / G_{k s} - 1) ^ (1 / 2)]`
 (`ExpFamilyTS.exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure`, in
-`Bandits/ThompsonSampling/Gamma/LogarithmicRegret.lean`), which does not depend on the horizon.
+`Bandits/ThompsonSampling/Gamma/LogarithmicRegret.lean`), which does not depend on the horizon. The
+number of pulls of `i` is then asymptotically optimal
+(`Bandits/ThompsonSampling/Gamma/PullCount.lean`).
 
 ## Main statements
 
-* `ExpFamilyTS.exists_lintegral_pullCount_le_log_div_add_gammaMeasure`: for a gamma arm `i` and two
-  gamma arms `j ≠ k` whose means are above a level `c > μ_i`, for every `0 < β < d_i(μ_i, c)`,
-  `E[T_i(n)] ≤ log n / β + C` for every `n`.
-* `ExpFamilyTS.integral_pullCount_eventually_le_gammaMeasure`: if the means of `j ≠ k` are at least
-  `m > μ_i`, then `limsup_n E[T_i(n)] / log n ≤ 1 / d_i(μ_i, m)`.
 * `tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure`: on a bandit with gamma arms of
   known shapes, at least two of them optimal, `E[R_n] / log n → ∑_{a : Δ_a > 0} Δ_a / d_a(μ_a, μ*)`.
 * `tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure_iff`: on a bandit with at least two
@@ -77,86 +74,6 @@ variable {α : Type*} [Fintype α] [Nonempty α] [DecidableEq α] [MeasurableSpa
   [IsProbabilityMeasure P] {O : ℕ → Ω → Unit} {A : ℕ → Ω → α} {R : ℕ → Ω → ℝ}
   {ν : Kernel α ℝ} [IsMarkovKernel ν] {κ r : α → ℝ}
 
-/-- **Number of pulls of a gamma arm with two better arms.** In a run of Thompson sampling with the
-Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the stochastic bandit
-`Environment.bandit ν`, let the arms `i`, `j ≠ k` have gamma laws of shapes `κ a > 0` and positive
-rates, with `r a > 0`. Let the means of `j` and `k` be larger than a level `c`, itself larger than
-the mean `μ_i` of `i`. Then for every `0 < β < d_i(μ_i, c)`, there is a constant `C` such that
-`E[T_i(n)] ≤ log n / β + C` for every horizon `n`. The laws of the other arms are arbitrary. -/
-theorem ExpFamilyTS.exists_lintegral_pullCount_le_log_div_add_gammaMeasure
-    (h : IsAlgEnvSeq O A R (expFamilyTS (fun a ↦ gammaMeasure (κ a) (r a))
-      fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) (Environment.bandit ν) P)
-    {i j k : α} (hκ : ∀ a ∈ ({i, j, k} : Finset α), 0 < κ a)
-    (hr : ∀ a ∈ ({i, j, k} : Finset α), 0 < r a)
-    (hν : ∀ a ∈ ({i, j, k} : Finset α), ∃ l > 0, ν a = gammaMeasure (κ a) l) (hjk : j ≠ k) {c : ℝ}
-    (hic : (ν i)[id] < c) (hcj : c < (ν j)[id]) (hck : c < (ν k)[id]) {β : ℝ} (hβ : 0 < β)
-    (hβd : β < (gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] c) :
-    ∃ C : ℝ, ∀ n : ℕ,
-      ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤ ENNReal.ofReal (Real.log n / β + C) := by
-  choose! l hl hν using hν
-  have hmean (a : α) (ha : a ∈ ({i, j, k} : Finset α)) : (ν a)[id] = κ a / l a := by
-    simp only [hν a ha, id_eq, TauCeti.Probability.integral_id_gammaMeasure (hκ a ha) (hl a ha)]
-  -- Step 1: the over-sampling of `i`
-  have hi : i ∈ ({i, j, k} : Finset α) := by simp
-  rw [hmean i hi] at hic hβd
-  have hc : 0 < c := (div_pos (hκ i hi) (hl i hi)).trans hic
-  obtain ⟨C₁, hC₁⟩ :=
-    exists_sum_streamMeasure_inv_lt_expFamilyTSStackLaw_gammaMeasure_jeffreysPrior_Ioi_le (hκ i hi)
-      (hr i hi) (hl i hi) (hν i hi) hic hβ hβd
-  -- Step 2: the under-sampling of `j` and `k`
-  have hsub (a : α) (ha : a ∈ ({j, k} : Finset α)) : a ∈ ({i, j, k} : Finset α) :=
-    mem_insert_of_mem ha
-  obtain ⟨C₂, hC₂, hjk_le⟩ := exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure h hjk
-    (fun a ha ↦ hκ a (hsub a ha)) (fun a ha ↦ hr a (hsub a ha)) (fun a ha ↦ hl a (hsub a ha))
-    (fun a ha ↦ hν a (hsub a ha)) hc fun a ha ↦ by
-      rw [← hmean a (hsub a ha)]
-      rcases mem_insert.1 ha with rfl | ha
-      · exact hcj
-      · exact mem_singleton.1 ha ▸ hck
-  -- Step 3: the sum of the two bounds
-  refine ⟨1 + C₂ + max C₁ 0, fun n ↦ ?_⟩
-  have hL : 0 ≤ Real.log n / β := div_nonneg (Real.log_natCast_nonneg n) hβ.le
-  have hC₁0 : 0 ≤ max C₁ 0 := le_max_right _ _
-  calc ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P
-      ≤ 1 + ENNReal.ofReal C₂ + ENNReal.ofReal (Real.log n / β + max C₁ 0) := by
-        refine (lintegral_pullCount_le_sum_lintegral_add_sum h i c n).trans ?_
-        gcongr
-        · exact hjk_le n
-        · exact (hC₁ n).trans (ENNReal.ofReal_le_ofReal (by gcongr; exact le_max_left _ _))
-    _ = ENNReal.ofReal (1 + C₂ + (Real.log n / β + max C₁ 0)) := by
-        rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_add zero_le_one hC₂,
-          ← ENNReal.ofReal_add (by positivity) (by positivity)]
-    _ = ENNReal.ofReal (Real.log n / β + (1 + C₂ + max C₁ 0)) := by ring_nf
-
-/-- **Asymptotic number of pulls of a gamma arm with two better arms.** In a run of Thompson
-sampling with the Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the
-stochastic bandit `Environment.bandit ν`, let the arms `i`, `j ≠ k` have gamma laws of shapes
-`κ a > 0` and positive rates, with `r a > 0`. Let the means of `j` and `k` be at least `m`, for a
-level `m` larger than the mean `μ_i` of `i`. Then for every `c > 1 / d_i(μ_i, m)`, the expected
-number of pulls of `i` before round `n` is eventually at most `c log n`; that is,
-`limsup_n E[T_i(n)] / log n ≤ 1 / d_i(μ_i, m)`. The laws of the other arms are arbitrary. -/
-theorem ExpFamilyTS.integral_pullCount_eventually_le_gammaMeasure
-    (h : IsAlgEnvSeq O A R (expFamilyTS (fun a ↦ gammaMeasure (κ a) (r a))
-      fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) (Environment.bandit ν) P)
-    {i j k : α} (hκ : ∀ a ∈ ({i, j, k} : Finset α), 0 < κ a)
-    (hr : ∀ a ∈ ({i, j, k} : Finset α), 0 < r a)
-    (hν : ∀ a ∈ ({i, j, k} : Finset α), ∃ l > 0, ν a = gammaMeasure (κ a) l) (hjk : j ≠ k) {m : ℝ}
-    (him : (ν i)[id] < m) (hmj : m ≤ (ν j)[id]) (hmk : m ≤ (ν k)[id]) {c : ℝ}
-    (hc : ((gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] m)⁻¹ < c) :
-    ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A i n ω : ℝ)] ≤ c * Real.log n := by
-  have hκi := hκ i (by simp)
-  have hμi : 0 < (ν i)[id] := by
-    obtain ⟨l, hl, hνi⟩ := hν i (by simp)
-    rw [hνi]
-    exact integral_id_gammaMeasure_pos hκi hl
-  have hmeans := expFamilyMeans_gammaMeasure hκi (hr i (by simp))
-  refine integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv h.measurable_action
-    (by rwa [hmeans]) (by rw [hmeans]; exact hμi.trans him) him ?_ hc
-  have h_Ioo : ∀ᶠ x in 𝓝[<] m, x ∈ Set.Ioo (ν i)[id] m := Ioo_mem_nhdsLT him
-  filter_upwards [h_Ioo] with x ⟨hix, hxm⟩ β hβ hβd
-  exact exists_lintegral_pullCount_le_log_div_add_gammaMeasure h hκ hr hν hjk hix
-    (hxm.trans_le hmj) (hxm.trans_le hmk) hβ hβd
-
 /-- **Asymptotic optimality of Thompson sampling with the Jeffreys prior for gamma arms, at least
 two of them optimal**: a case of [KKM13, Theorem 1]. Let the law of every arm `a` be the gamma law
 of shape `κ a > 0` and rate `l a > 0`, with two distinct optimal arms. The expected regret of
@@ -178,9 +95,8 @@ theorem tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure {l : α �
     exact gammaMeasure_mem_image_expFamily_gammaMeasure (hκ a) (hr a) (hl a)
   have hμs (a : α) (_ : 0 < gap ν a) :
       (ν (bestArm ν))[id] ∈ (gammaMeasure (κ a) (r a)).expFamilyMeans id := by
-    rw [expFamilyMeans_gammaMeasure (hκ a) (hr a),
-      ← expFamilyMeans_gammaMeasure (hκ (bestArm ν)) (hr (bestArm ν))]
-    exact Measure.integral_mem_expFamilyMeans_of_mem_image (hmem _)
+    rw [hν]
+    exact integral_id_gammaMeasure_mem_expFamilyMeans (hκ a) (hr a) (hκ _) (hl _)
   refine tendsto_div_of_eventually_mul_le
     ((eventually_gt_atTop 1).mono fun n hn ↦ Real.log_pos (by exact_mod_cast hn)) (fun c hc ↦ ?_)
     fun c hc ↦ ?_
@@ -193,10 +109,13 @@ theorem tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure {l : α �
       h.measurable_action (.of_forall fun n ↦ Real.log_natCast_nonneg n)
       (fun a ↦ ((gammaMeasure (κ a) (r a)).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id])⁻¹)
       (fun a ha _ hc ↦ ?_) (by simpa only [div_eq_mul_inv] using hc)
+    have hlt : (ν a)[id] < (ν (bestArm ν))[id] := by
+      linarith [gap_eq_bestArm_sub (ν := ν) (a := a)]
+    have hj' := integral_eq_of_gap_eq_zero hj
+    have hk' := integral_eq_of_gap_eq_zero hk
     exact ExpFamilyTS.integral_pullCount_eventually_le_gammaMeasure h (fun a _ ↦ hκ a)
-      (fun a _ ↦ hr a) (fun a _ ↦ ⟨l a, hl a, hν a⟩) hjk
-      (by linarith [gap_eq_bestArm_sub (ν := ν) (a := a)]) (integral_eq_of_gap_eq_zero hj).le
-      (integral_eq_of_gap_eq_zero hk).le hc
+      (fun a _ ↦ hr a) (fun a _ ↦ ⟨l a, hl a, hν a⟩) hjk (hlt.trans_eq hj') (hlt.trans_eq hk')
+      (by rwa [← hj'])
 
 /-- **Thompson sampling with the Jeffreys prior is asymptotically optimal for gamma arms if and only
 if the best arm is not unique.** Let the law of every arm `a`, among at least two arms, be the gamma
@@ -234,14 +153,10 @@ theorem tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure_iff [Nontr
   have hq1 : q < 1 := Real.rpow_lt_one (div_pos (hμ a) (hμ b)).le ((div_lt_one (hμ b)).2 hab) (hκ b)
   have hexc : 0 < gap ν a * (q / (1 - q)) :=
     mul_pos (gap_pos_of_forall_lt hb (ne_of_mem_erase ha)) (div_pos hq0 (sub_pos.2 hq1))
-  obtain ⟨c, hLc, hc⟩ := exists_between (lt_add_of_pos_right (∑ a ∈ univ.filter
-    (fun a ↦ 0 < gap ν a), gap ν a / (gammaMeasure (κ a) (r a)).expFamilyDiv id (ν a)[id]
-      (ν b)[id]) hexc)
-  refine hLc.not_ge (ge_of_tendsto hlim ?_)
-  filter_upwards [eventually_mul_log_le_expFamilyTS_jeffreysPrior_regret_gammaMeasure hκ hr hl hν h
-    hab (fun i hi ↦ hmax i (mem_erase.2 ⟨hi, mem_univ i⟩)) hc, eventually_gt_atTop 1]
-    with n hn hn1
-  exact (le_div_iff₀ (Real.log_pos (by exact_mod_cast hn1))).2 hn
+  have h_eq := tendsto_nhds_unique hlim
+    (tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure_of_forall_le hκ hr hl hν h hab
+      fun i hi ↦ hmax i (mem_erase.2 ⟨hi, mem_univ i⟩))
+  linarith
 
 end Run
 
@@ -281,7 +196,7 @@ theorem not_forall_tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure
       (gammaMeasure κ r).expFamily id '' interior (integrableExpSet id (gammaMeasure κ r)) := by
     exact gammaMeasure_mem_image_expFamily_gammaMeasure hκ hr (hl a)
   have hmean (a : α) : (ν a)[id] = κ / l a :=
-    TauCeti.Probability.integral_id_gammaMeasure hκ (hl a)
+    integral_id_gammaMeasure_eq_div hκ (hl a)
   have hb (a : α) (ha : a ≠ b) : (ν a)[id] < (ν b)[id] := by
     rw [hmean, hmean]
     simp only [l, ha, ite_false, ite_true]

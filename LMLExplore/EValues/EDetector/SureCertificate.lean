@@ -13,7 +13,6 @@ import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.DominatedConvergence
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
-import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure.MarkovProperty
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 import TauCeti.Probability.Process.Stopping
@@ -161,8 +160,8 @@ noncomputable def blockAlarm (B : (i : ι) → Set (Fin (n i) → 𝓧)) : (ℕ 
 are in one of the events `B i`. -/
 theorem blockAlarm_lt_top_iff {ω : ℕ → 𝓧} :
     blockAlarm B ω < ⊤ ↔
-      ∃ t ≥ 1, ∃ i, n i ≤ t ∧ initSeg (n i) ((shift 𝓧)^[t - n i] ω) ∈ B i :=
-  hittingAfter_indicator_lt_top_iff _ 1 ω
+      ∃ t ≥ 1, ∃ i, n i ≤ t ∧ initSeg (n i) ((shift 𝓧)^[t - n i] ω) ∈ B i := by
+  simp [blockAlarm, lt_top_iff_ne_top, Function.hittingAfter_eq_top_iff]
 
 /-- The alarm `blockAlarm B` is raised by time `t` exactly when, at some time `s` with
 `1 ≤ s ≤ t`, the last observations are in one of the events `B i`. -/
@@ -332,7 +331,7 @@ theorem exists_measurable_lintegral_pi_le_and_one_sub_lordenDelay_div_le
   -- Step 2: the probability of `{T ≤ k + n}` given the next `n` observations, for a past that has
   -- its law given `{k < T}`
   set H := {ω | (k : WithTop ℕ) < T ω}
-  have hH : MeasurableSet[Filtration.piLT k] H := hT.measurableSet_natCast_lt k
+  have hH : MeasurableSet[Filtration.piLT k] H := hT.measurableSet_gt k
   set A := {p : (Fin k → 𝓧) × (ℕ → 𝓧) | T (appendSeq p.1 p.2) ≤ (k + n : ℕ)}
   have hA : MeasurableSet A := measurable_appendSeq k (hT.measurable' measurableSet_Iic)
   have := cond_isProbabilityMeasure hk0

@@ -136,9 +136,9 @@ lemma measurable_stoppedSeq (hσ : IsStoppingTime (Filtration.piLE (X := fun _ :
   refine @Measurable.of_eval _ _ _ hσ.measurableSpace _ _ fun n ↦ ?_
   have hX : Adapted (Filtration.piLE (X := fun _ : ℕ ↦ A)) fun n ω ↦ ω n :=
     fun n ↦ Filtration.measurable_piLE_apply le_rfl
-  have hle : (hσ.min_natCast n).measurableSpace ≤ hσ.measurableSpace :=
-    (hσ.min_natCast n).measurableSpace_mono hσ fun ω ↦ min_le_left _ _
-  have h := (hX.measurable_stoppedValue (hσ.min_natCast n)).mono hle le_rfl
+  have hle : (hσ.min_const n).measurableSpace ≤ hσ.measurableSpace :=
+    (hσ.min_const n).measurableSpace_mono hσ fun ω ↦ min_le_left _ _
+  have h := (hX.measurable_stoppedValue (hσ.min_const n)).mono hle le_rfl
   simp_rw [stoppedSeq_apply, stoppedProcess_eq_stoppedValue_apply]
   convert h using 3
   exact min_comm _ _

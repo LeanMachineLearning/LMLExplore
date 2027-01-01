@@ -174,7 +174,7 @@ private lemma exists_integral_eq_one_and_eq_prod_div [IsProbabilityMeasure P]
   set G : ℕ → Ω → Prop := fun k ω ↦
     (k : WithTop ℕ) < τ ω ∧ a ≤ ‖∏ j ∈ range (k + 1), P[e j | ℱ j] ω‖
   have hGm (k : ℕ) : MeasurableSet[ℱ k] {ω | G k ω} := by
-    refine (hτ.measurableSet_natCast_lt k).inter (StronglyMeasurable.measurableSet_le
+    refine (hτ.measurableSet_gt k).inter (StronglyMeasurable.measurableSet_le
       stronglyMeasurable_const (Finset.stronglyMeasurable_fun_prod _ fun j hj ↦ ?_).norm)
     exact stronglyMeasurable_condExp.mono (ℱ.mono (Nat.le_of_lt_succ (mem_range.1 hj)))
   have hG : ∀ᵐ ω ∂P, ∀ k, G (k + 1) ω → G k ω := by

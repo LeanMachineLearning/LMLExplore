@@ -189,7 +189,8 @@ theorem IsTimeUniform.isLevelStoppingTime_hittingAfter {A : ℕ → Set Ω}
   isStoppingTime := Adapted.isStoppingTime_hittingAfter
     (fun n ↦ measurable_const.indicator (h.measurableSet n)) (measurableSet_singleton 1)
   measure_lt_top_le P hP := by
-    simpa [hittingAfter_indicator_lt_top_iff, ofPred_exists] using h.measure_iUnion_le P hP
+    simpa [lt_top_iff_ne_top, Function.hittingAfter_eq_top_iff, ofPred_exists] using
+      h.measure_iUnion_le P hP
 
 /-- The test that never rejects is a sequential test of every level. -/
 theorem isLevelStoppingTime_top (ℱ : Filtration ℕ mΩ) (S : Set (Measure Ω)) (α : ℝ≥0∞) :
@@ -431,7 +432,7 @@ theorem isSequentialTest_iff_isLevelStoppingTime_hittingAfter (hφ : Adapted ℱ
       α := by
   have h_lt_top : {ω | Function.hittingAfter (φ · ω) {1} 0 < ⊤} = {ω | ∃ n, φ n ω = 1} := by
     ext ω
-    simp [Function.hittingAfter_lt_top_iff]
+    simp [lt_top_iff_ne_top, Function.hittingAfter_eq_top_iff]
   refine ⟨fun h ↦ ⟨hφ.isStoppingTime_hittingAfter (measurableSet_singleton 1), ?_⟩,
     fun h ↦ ⟨hφ, h01, ?_⟩⟩
   · simpa only [h_lt_top] using h.measure_exists_eq_one_le
@@ -450,7 +451,7 @@ theorem IsSequentialTest.isLevelStoppingTime_hittingAfter (hφ : IsSequentialTes
 theorem IsEVar.isLevelStoppingTime_ite {X : Ω → ℝ≥0∞} (hX : IsEVar X S) {n : ℕ}
     (hXn : Measurable[ℱ n] X) (α : ℝ≥0∞) :
     IsLevelStoppingTime (fun ω ↦ if α⁻¹ ≤ X ω then (n : WithTop ℕ) else ⊤) ℱ S α where
-  isStoppingTime := (isStoppingTime_natCast n).piecewise_of_le (fun _ ↦ by simp)
+  isStoppingTime := (isStoppingTime_const _ n).piecewise_of_le (fun _ ↦ by simp)
     (fun _ ↦ le_rfl) (fun _ ↦ le_top) (measurableSet_le measurable_const hXn)
   measure_lt_top_le P hP := by
     refine (measure_mono fun ω hω ↦ ?_).trans (hX.measure_inv_le_le hP α)
@@ -464,7 +465,7 @@ theorem IsEProcess.isLevelStoppingTime_hittingAfter (hE : IsEProcess E ℱ S) (�
     IsLevelStoppingTime (fun ω ↦ Function.hittingAfter (E · ω) (Ici α⁻¹) 0) ℱ S α where
   isStoppingTime := hE.adapted.isStoppingTime_hittingAfter measurableSet_Ici
   measure_lt_top_le P hP := by
-    simpa [Function.hittingAfter_lt_top_iff, ENNReal.inv_le_iff_inv_le] using
+    simpa [lt_top_iff_ne_top, Function.hittingAfter_eq_top_iff, ENNReal.inv_le_iff_inv_le] using
       hE.isPProcess_inv.measure_exists_le_le hP α
 
 /-- **The e-process of a sequential test** [RW, Proposition 7.8]. A level-`α` sequential test `τ`
@@ -495,7 +496,8 @@ theorem IsEProcess.exists_isLevelStoppingTime_ae_lt_top (hE : IsEProcess E ℱ S
   filter_upwards [hQ] with ω hω
   -- the threshold `α⁻¹` is finite, so it is exceeded by some value of the unbounded process
   obtain ⟨n, hn⟩ := lt_iSup_iff.1 (hω ▸ ENNReal.inv_lt_top.2 (pos_iff_ne_zero.2 hα))
-  exact Function.hittingAfter_lt_top_iff.2 ⟨n, Nat.zero_le n, mem_Ici.2 hn.le⟩
+  exact (Function.hittingAfter_le_of_mem n.zero_le (mem_Ici.2 hn.le)).trans_lt
+    (WithTop.coe_lt_top n)
 
 /-- **Thresholding a p-process** [RRLK, Proposition 11 (1)]. The first time a p-process is at
 most `α` is a level-`α` sequential test. -/
@@ -503,6 +505,6 @@ theorem IsPProcess.isLevelStoppingTime_hittingAfter (hp : IsPProcess p ℱ S) (�
     IsLevelStoppingTime (fun ω ↦ Function.hittingAfter (p · ω) (Iic α) 0) ℱ S α where
   isStoppingTime := hp.adapted.isStoppingTime_hittingAfter measurableSet_Iic
   measure_lt_top_le P hP := by
-    simpa [Function.hittingAfter_lt_top_iff] using hp.measure_exists_le_le hP α
+    simpa [lt_top_iff_ne_top, Function.hittingAfter_eq_top_iff] using hp.measure_exists_le_le hP α
 
 end ProbabilityTheory

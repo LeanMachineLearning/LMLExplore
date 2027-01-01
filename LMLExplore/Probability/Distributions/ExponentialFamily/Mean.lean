@@ -11,6 +11,7 @@ public import Mathlib.Analysis.Calculus.Deriv.Inverse
 public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.Deriv
 public import Mathlib.Analysis.Convex.Deriv
 public import Mathlib.Topology.Order.MonotoneContinuity
+import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Probability.Moments.MGF.Minimizer
 
 /-!
@@ -109,6 +110,9 @@ the natural parameters to the means, from the file
   observations of sum `S ≥ s μ`, the log-likelihood `θ S - s ψ(θ)` is at most that of
   `max θ η(μ)` minus `d(μ, min μ ψ'(θ))`.
 * `MeasureTheory.Measure.continuousOn_expFamilyDiv`: `d` is continuous on the pairs of means.
+* `MeasureTheory.Measure.eventually_le_mul_log_of_forall_lt_expFamilyDiv`: for means `μ < μ'`,
+  bounds `f n ≤ log n / β + C` for every `0 < β < d(μ, m)` and every level `m < μ'` close to `μ'`
+  imply `f n ≤ c log n` eventually, for every `c > 1 / d(μ, μ')`.
 * `MeasureTheory.Measure.lipschitzOnWith_expFamilyDiv_left`: `d(·, μ')` is Lipschitz on a segment
   of means containing `μ'`.
 * `MeasureTheory.Measure.strictConvexOn_expFamilyDiv_left`: `d` is strictly convex in its first
@@ -183,7 +187,7 @@ public section
 
 open ProbabilityTheory InformationTheory Filter Set
 
-open scoped Topology
+open scoped ENNReal Topology
 
 namespace MeasureTheory.Measure
 
@@ -540,6 +544,46 @@ theorem continuousOn_expFamilyDiv (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) :
   simp_rw [expFamilyDiv_def]
   exact ((hψ.comp continuousOn_snd h₂).sub (hψ.comp continuousOn_fst h₁)).sub
     (continuousOn_fst.mul ((hη.comp continuousOn_snd h₂).sub (hη.comp continuousOn_fst h₁)))
+
+/-- **From bounds at levels below `μ'` to an asymptotic bound.** Let `μ < μ'` be means of the
+exponential family of `ρ` and `T`, with divergence `d`, and let `f : ℕ → ℝ≥0∞`. Suppose that for
+every level `m < μ'` close enough to `μ'` and every `0 < β < d(μ, m)`, there is a constant `C` such
+that `f n ≤ log n / β + C` for every `n`. Then for every `c > 1 / d(μ, μ')`, `f n` is eventually at
+most `c log n`; that is, `limsup_n f n / log n ≤ 1 / d(μ, μ')`. -/
+theorem eventually_le_mul_log_of_forall_lt_expFamilyDiv {f : ℕ → ℝ≥0∞}
+    (hμ : μ ∈ ρ.expFamilyMeans T) (hμ' : μ' ∈ ρ.expFamilyMeans T) (hμμ' : μ < μ')
+    (h : ∀ᶠ m in 𝓝[<] μ', ∀ β, 0 < β → β < ρ.expFamilyDiv T μ m → ∃ C : ℝ, ∀ n : ℕ,
+      f n ≤ ENNReal.ofReal (Real.log n / β + C)) {c : ℝ} (hc : (ρ.expFamilyDiv T μ μ')⁻¹ < c) :
+    ∀ᶠ n : ℕ in atTop, f n ≤ ENNReal.ofReal (c * Real.log n) := by
+  have hρ := not_ae_eq_const_of_mem_expFamilyMeans hμ hμ' hμμ'.ne
+  have hd0 : 0 < ρ.expFamilyDiv T μ μ' := expFamilyDiv_pos hμ hμ' hμμ'.ne
+  have hc0 : 0 < c := (inv_pos.2 hd0).trans hc
+  -- choose a level `m < μ'`, close enough to `μ'` that `1 / d(μ, m) < c`
+  have h_div : Tendsto (fun x : ℝ ↦ (ρ.expFamilyDiv T μ x)⁻¹) (𝓝[<] μ')
+      (𝓝 (ρ.expFamilyDiv T μ μ')⁻¹) := by
+    have h_pair : Tendsto (fun x : ℝ ↦ (μ, x)) (𝓝[<] μ') (𝓝 (μ, μ')) :=
+      ((Continuous.prodMk_right μ).tendsto μ').mono_left nhdsWithin_le_nhds
+    have hM := isOpen_expFamilyMeans hρ
+    exact (((continuousOn_expFamilyDiv hρ).continuousAt
+      ((hM.prod hM).mem_nhds ⟨hμ, hμ'⟩)).tendsto.comp h_pair).inv₀ hd0.ne'
+  have h_Ioo : ∀ᶠ x in 𝓝[<] μ', x ∈ Ioo μ μ' := Ioo_mem_nhdsLT hμμ'
+  obtain ⟨m, hm, ⟨hμm, hmμ'⟩, hmc⟩ :=
+    (h.and (h_Ioo.and (h_div.eventually_lt_const hc))).exists
+  have hdm : 0 < ρ.expFamilyDiv T μ m := expFamilyDiv_pos hμ
+    (Icc_subset_expFamilyMeans hμ hμ' ⟨hμm.le, hmμ'.le⟩) hμm.ne
+  -- a rate `β` with `1 / β < c` and `β < d(μ, m)`
+  have hcd : c⁻¹ < ρ.expFamilyDiv T μ m := inv_lt_of_inv_lt₀ hdm hmc
+  obtain ⟨β, hcβ, hβd⟩ := exists_between hcd
+  have hβ : 0 < β := (inv_pos.2 hc0).trans hcβ
+  have hβc : β⁻¹ < c := inv_lt_of_inv_lt₀ hc0 hcβ
+  obtain ⟨C, hC⟩ := hm β hβ hβd
+  have hL : Tendsto (fun n : ℕ ↦ Real.log n / Real.log n) atTop (𝓝 1) := by
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_gt_atTop 1] with n hn
+    exact (div_self (Real.log_pos (by exact_mod_cast hn)).ne').symm
+  filter_upwards [Real.eventually_lt_mul_log_of_tendsto_div_log
+    (Real.tendsto_div_add_div_log hL β C) hβc] with n hn
+  exact (hC n).trans (ENNReal.ofReal_le_ofReal hn.le)
 
 /-- The derivative of `x ↦ d(x, μ')` at a mean `μ` is `η(μ) - η(μ')`. -/
 theorem hasDerivAt_expFamilyDiv_left (hT : ∀ c, ¬ T =ᵐ[ρ] fun _ ↦ c) (hμ : μ ∈ ρ.expFamilyMeans T)

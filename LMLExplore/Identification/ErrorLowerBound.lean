@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.Identification.FixedBudget
 public import LMLExplore.Identification.LowerBound
-public import LMLExplore.InformationTheory.KullbackLeibler.BretagnolleHuber
+import TauCeti.InformationTheory.KullbackLeibler.BretagnolleHuber
 
 /-!
 # Lower bounds on the probability of error of identification algorithms
@@ -78,7 +78,7 @@ arm `a` before the stopping time `τ`, then the probabilities of error of `A` on
 `exp(-∑ a, E_θ[N_a(τ)] KL(ν_a(θ), ν_a(θ'))) / 2 ≤ P_θ(error) + P_θ'(error)`. -/
 theorem exp_neg_sum_lintegral_pullCount_mul_klDiv_div_two_le
     (hstop : StopsAS A (Environment.bandit (task.ν θ)))
-    (hdisj : Disjoint (task.correct θ) (task.correct θ')) (hc : MeasurableSet (task.correct θ))
+    (hdisj : Disjoint (task.correct θ) (task.correct θ'))
     (h : ∑ a, (∫⁻ ω, (pullCount IT.action a
       (ENat.toNat (A.stoppingTime IT.obs IT.action IT.feedback ω))
       ω : ℝ≥0∞) ∂(trajMeasure A.alg (Environment.bandit (task.ν θ)))) *
@@ -92,7 +92,8 @@ theorem exp_neg_sum_lintegral_pullCount_mul_klDiv_div_two_le
   have h_kl := klDiv_outputMeasure_le A (task.ν θ) (task.ν θ') hstop
   -- Bretagnolle–Huber for the event "the answer is not correct for `θ`", whose complement is
   -- contained in the event "the answer is not correct for `θ'`".
-  have h_bh := exp_neg_klDiv_div_two_le hc.compl (h_kl.trans_lt h.lt_top).ne
+  have h_bh := TauCeti.half_exp_neg_klDiv_le_measureReal_add_measureReal_compl
+    (h_kl.trans_lt h.lt_top).ne (task.correct θ)ᶜ
   rw [compl_compl] at h_bh
   refine le_trans ?_ (h_bh.trans (add_le_add_right
     (measureReal_mono hdisj.subset_compl_right (measure_ne_top _ _)) _))
@@ -108,7 +109,6 @@ of models, none of which has a common correct answer with `θ`. If the value
 `E_θ[τ] = T` (`IsFixedBudget.expectedStoppingTime_eq`). -/
 theorem exists_exp_neg_mul_div_four_le_max {Λ : Finset Θ} (hΛ : Λ.Nonempty)
     (hdisj : ∀ θ' ∈ Λ, Disjoint (task.correct θ) (task.correct θ'))
-    (hc : MeasurableSet (task.correct θ))
     (h : expectedStoppingTime A (Environment.bandit (task.ν θ)) ≠ ∞)
     (hD : ⨆ w ∈ simplex α, ⨅ θ' ∈ Λ, task.cost w θ θ' ≠ ∞) :
     ∃ θ' ∈ Λ, exp (-(expectedStoppingTime A (Environment.bandit (task.ν θ)) *
@@ -126,7 +126,7 @@ theorem exists_exp_neg_mul_div_four_le_max {Λ : Finset Θ} (hΛ : Λ.Nonempty)
             ⨆ w ∈ simplex α, ⨅ θ' ∈ Λ, task.cost w θ θ' by
     obtain ⟨θ', hθ', h_le⟩ := this
     have hED := ENNReal.mul_ne_top h hD
-    have h_bh := exp_neg_sum_lintegral_pullCount_mul_klDiv_div_two_le hstop (hdisj θ' hθ') hc
+    have h_bh := exp_neg_sum_lintegral_pullCount_mul_klDiv_div_two_le hstop (hdisj θ' hθ')
       (h_le.trans_lt hED.lt_top).ne
     refine ⟨θ', hθ', ?_⟩
     have h_exp := exp_le_exp.2 (neg_le_neg (ENNReal.toReal_mono hED h_le))
@@ -193,7 +193,7 @@ common correct answer. If `∑ a, E_θ[N_a(T)] KL(ν_a(θ), ν_a(θ'))` is finit
 number of pulls of the arm `a` in the first `T` rounds, then the probabilities of error of `A` on
 `θ` and `θ'` satisfy `exp(-∑ a, E_θ[N_a(T)] KL(ν_a(θ), ν_a(θ'))) / 2 ≤ P_θ(error) + P_θ'(error)`. -/
 theorem exp_neg_sum_lintegral_pullCount_mul_klDiv_div_two_le (hA : IsFixedBudget A T)
-    (hdisj : Disjoint (task.correct θ) (task.correct θ')) (hc : MeasurableSet (task.correct θ))
+    (hdisj : Disjoint (task.correct θ) (task.correct θ'))
     (h : ∑ a, (∫⁻ ω, (pullCount IT.action a T ω : ℝ≥0∞)
       ∂(trajMeasure A.alg (Environment.bandit (task.ν θ)))) * klDiv (task.ν θ a) (task.ν θ' a)
       ≠ ∞) :
@@ -203,7 +203,7 @@ theorem exp_neg_sum_lintegral_pullCount_mul_klDiv_div_two_le (hA : IsFixedBudget
       (A.outputMeasure (Environment.bandit (task.ν θ))).real (task.correct θ)ᶜ +
         (A.outputMeasure (Environment.bandit (task.ν θ'))).real (task.correct θ')ᶜ := by
   simpa only [hA.toNat_stoppingTime] using
-    IdentTask.exp_neg_sum_lintegral_pullCount_mul_klDiv_div_two_le (hA.stopsAS _) hdisj hc
+    IdentTask.exp_neg_sum_lintegral_pullCount_mul_klDiv_div_two_le (hA.stopsAS _) hdisj
       (by simpa only [hA.toNat_stoppingTime] using h)
 
 omit [Fintype α] [DecidableEq α] in
@@ -212,7 +212,7 @@ omit [Fintype α] [DecidableEq α] in
 divergences `KL(ν_a(θ), ν_a(θ'))`. Then one of the two models has probability of error at least
 `exp(-T max_a KL(ν_a(θ), ν_a(θ'))) / 4`. -/
 theorem exp_neg_mul_iSup_klDiv_div_four_le_max [Finite α] (hA : IsFixedBudget A T)
-    (hdisj : Disjoint (task.correct θ) (task.correct θ')) (hc : MeasurableSet (task.correct θ))
+    (hdisj : Disjoint (task.correct θ) (task.correct θ'))
     (h : ∀ a, klDiv (task.ν θ a) (task.ν θ' a) ≠ ∞) :
     exp (-(T * ⨆ a, klDiv (task.ν θ a) (task.ν θ' a)).toReal) / 4 ≤
       max ((A.outputMeasure (Environment.bandit (task.ν θ))).real (task.correct θ)ᶜ)
@@ -225,7 +225,7 @@ theorem exp_neg_mul_iSup_klDiv_div_four_le_max [Finite α] (hA : IsFixedBudget A
     simp only [Finset.iInf_singleton]
     exact iSup₂_le fun w hw ↦ task.cost_le_iSup_klDiv hw θ θ'
   obtain ⟨θ'', hθ'', h_le⟩ := IdentTask.exists_exp_neg_mul_div_four_le_max
-    (Finset.singleton_nonempty θ') (fun _ h ↦ Finset.mem_singleton.1 h ▸ hdisj) hc
+    (Finset.singleton_nonempty θ') (fun _ h ↦ Finset.mem_singleton.1 h ▸ hdisj)
     (hA.expectedStoppingTime_eq _ ▸ ENNReal.natCast_ne_top T) (hD.trans_lt h_sup.lt_top).ne
   rw [Finset.mem_singleton.1 hθ'', hA.expectedStoppingTime_eq] at h_le
   refine le_trans ?_ h_le

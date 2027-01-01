@@ -282,7 +282,7 @@ lemma preimage_stoppedValue_inter_preimage_hittingAfter_eq_preimage_history
   set τ := (fun ω ↦ Function.hittingAfter (sigmaHistory O X Y · ω) S 0) with hτ_def
   set F := stoppedValue (sigmaHistory O X Y) τ with hF_def
   have hF_of (ω : Ω) (hω : τ ω = n) : F ω = sigmaHistory O X Y n ω :=
-    stoppedValue_of_eq_natCast hω
+    stoppedValue_of_eq hω
   ext ω
   simp only [mem_inter_iff, mem_preimage, mem_singleton_iff,
     history_mem_notStoppedBeforeSet_iff]
@@ -339,7 +339,7 @@ lemma IsAlgEnvSeq.setLIntegral_stoppedHistMeasure_eq_tsum
   rw [h_set]
   refine setLIntegral_congr_fun ((h.measurable_history n) (hD n)) fun ω hω ↦ ?_
   rw [← h_set] at hω
-  have hFω : F ω = sigmaHistory O X Y n ω := stoppedValue_of_eq_natCast hω.2
+  have hFω : F ω = sigmaHistory O X Y n ω := stoppedValue_of_eq hω.2
   rw [hFω, sigmaHistory_apply]
 
 /-- On the event `{τ = n}` the stopped history is the history of the first `n` rounds, so the
@@ -808,7 +808,7 @@ lemma IsAlgEnvSeq.measure_exists_history_mem (h : IsAlgEnvSeq O X Y alg env P)
   have h_event : {ω | ∃ n, ⟨n, history O X Y n ω⟩ ∈ S} =
       {ω | Function.hittingAfter (sigmaHistory O X Y · ω) S 0 ≠ ⊤} := by
     ext ω
-    simp [← lt_top_iff_ne_top, Function.hittingAfter_lt_top_iff, sigmaHistory_apply]
+    simp [Function.hittingAfter_eq_top_iff, sigmaHistory_apply]
   rw [h_event, ← setLIntegral_one, ← setLIntegral_one,
     ← h.setLIntegral_comp_stoppedValue_sigmaHistory hS measurable_const]
 

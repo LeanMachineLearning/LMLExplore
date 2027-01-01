@@ -87,6 +87,10 @@ probability below. The coins are averaged uniformly over the sign cube `Fin n �
 * `LMLExplore.OnlineLearning.OnlineLearner.run_fractionBettor`,
   `LMLExplore.OnlineLearning.OnlineLearner.run_fractionBettorOCO_eq_mul_wealth`: the bets of the
   bettor with a fraction rule.
+* `LMLExplore.OnlineLearning.OnlineLearner.measurable_run_fractionBettor`,
+  `LMLExplore.OnlineLearning.OnlineLearner.abs_run_fractionBettor_le`: these bets are measurable
+  in the coins when the fractions are, and at most `ε 2 ^ t` in absolute value at round `t` for
+  fractions and coins in `[-1, 1]`.
 * `LMLExplore.OnlineLearning.isGreatest_prod_one_add_mul`: the wealth of the best constant
   fraction.
 * `LMLExplore.OnlineLearning.OnlineLearner.HasRegretBound.mul_norm_run_le`,
@@ -553,6 +557,43 @@ theorem run_fractionBettor
   induction t using Nat.strong_induction_on with
   | _ t ih =>
     rw [wealth_eq_mul_prod (β := fun s ↦ frac s c) fun s hs ↦ ih s hs, hbet, fractionBet]
+
+/-- If the fraction rule `frac` is measurable in the coins and depends only on the past coins, the
+bets of the bettor with this rule are measurable functions of the coins. -/
+lemma measurable_run_fractionBettor
+    (hfrac : ∀ t (c c' : ℕ → ℝ), (∀ s < t, c s = c' s) → frac t c = frac t c')
+    (hm : ∀ t, Measurable (frac t)) (ε : ℝ) (d : ℕ → C) (t : ℕ) :
+    Measurable fun c : ℕ → ℝ ↦ (fractionBettor frac ε).run d c t := by
+  induction t using Nat.strong_induction_on with
+  | _ t ih =>
+    simp_rw [run_fractionBettor hfrac ε d _ t, wealth_def]
+    exact (hm t).mul (measurable_const.add (Finset.measurable_sum _ fun s hs ↦
+      (measurable_pi_apply s).mul (ih s (mem_range.1 hs))))
+
+/-- For coins in `[-1, 1]`, a bettor from the initial wealth `ε ≥ 0` whose rule `frac` depends only
+on the past coins and gives fractions in `[-1, 1]` bets at most `ε 2 ^ t` in absolute value at
+round `t`. -/
+lemma abs_run_fractionBettor_le
+    (hfrac : ∀ t (c c' : ℕ → ℝ), (∀ s < t, c s = c' s) → frac t c = frac t c') {ε : ℝ}
+    (hε : 0 ≤ ε) (d : ℕ → C) {c : ℕ → ℝ} {t : ℕ} (hβ : ∀ s ≤ t, |frac s c| ≤ 1)
+    (hc : ∀ s < t, |c s| ≤ 1) : |(fractionBettor frac ε).run d c t| ≤ ε * 2 ^ t := by
+  have hrun := run_fractionBettor hfrac ε d c
+  have hfac (s : ℕ) (hs : s < t) : 0 ≤ 1 + frac s c * c s ∧ 1 + frac s c * c s ≤ 2 := by
+    have : |frac s c * c s| ≤ 1 := by
+      rw [abs_mul]
+      exact (mul_le_of_le_one_left (abs_nonneg _) (hβ s hs.le)).trans (hc s hs)
+    constructor <;> linarith [abs_le.1 this]
+  have hW : wealth ε c ((fractionBettor frac ε).run d c) t ≤ ε * 2 ^ t := by
+    rw [wealth_eq_mul_prod fun s _ ↦ hrun s]
+    refine mul_le_mul_of_nonneg_left ?_ hε
+    calc ∏ s ∈ range t, (1 + frac s c * c s) ≤ ∏ _s ∈ range t, (2 : ℝ) :=
+          prod_le_prod₀ (fun s hs ↦ (hfac s (mem_range.1 hs)).1)
+            fun s hs ↦ (hfac s (mem_range.1 hs)).2
+      _ = 2 ^ t := by rw [prod_const, card_range]
+  have hW0 : 0 ≤ wealth ε c ((fractionBettor frac ε).run d c) t :=
+    wealth_nonneg hε (fun s _ ↦ hrun s) (fun s hs ↦ hβ s hs.le) hc
+  rw [hrun, abs_mul, abs_of_nonneg hW0]
+  exact (mul_le_of_le_one_left hW0 (hβ t le_rfl)).trans hW
 
 /-- The **bettor with the fraction rule `frac` for one-dimensional online linear optimization**
 with losses bounded by `L`, from the initial wealth `ε`: on the linear losses `g t`, it plays the

@@ -10,6 +10,7 @@ public import LMLExplore.EValues.Null.PointwiseClosure
 public import LMLExplore.EValues.PartitionDivergence
 public import LMLExplore.EValues.Null.BlockHull
 public import LMLExplore.MeasureTheory.Constructions.Pi
+public import LMLExplore.MeasureTheory.Measure.AddContent.Ultrafilter
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.Analysis.Subadditive
 import LMLExplore.EValues.EffectiveSet.ConvexHull
@@ -64,6 +65,8 @@ For a null of probability measures:
 
 * `ProbabilityTheory.generalizedNullLaws_subset_of_isClosed`: a closed set that contains the laws
   of the blocks of every member of `S₁` contains every generalized null law.
+* `ProbabilityTheory.ultrafilterContent_pi_mem_generalizedNullLaws`: the limits along an ultrafilter
+  of the laws of the blocks of measures eventually in `S₁` form a generalized null law.
 * `ProbabilityTheory.isCompact_generalizedNullLaws`: the generalized null laws form a compact set.
 * `ProbabilityTheory.mem_blockHull_of_mem_generalizedNullLaws`: each block of a generalized null
   law is in the block hull.
@@ -184,6 +187,18 @@ theorem generalizedNullLaws_def (S₁ : Set (Measure 𝓧)) :
 /-- The laws of the blocks of a member of the null are a generalized null law. -/
 theorem blockLaws_mem_generalizedNullLaws (hP : P ∈ S₁) : blockLaws P ∈ generalizedNullLaws S₁ :=
   subset_closure (mem_image_of_mem _ hP)
+
+/-- **The limits of the laws of the blocks along an ultrafilter are a generalized null law**, for
+measures `P i` that are eventually in the null along the ultrafilter. -/
+theorem ultrafilterContent_pi_mem_generalizedNullLaws {ι : Type*} {𝒰 : Ultrafilter ι}
+    {P : ι → Measure 𝓧} (hP : ∀ᶠ i in 𝒰, P i ∈ S₁) :
+    (fun k s ↦ ultrafilterContent 𝒰 (fun i ↦ Measure.pi fun _ : Fin (k + 1) ↦ P i) s) ∈
+      generalizedNullLaws S₁ := by
+  rw [generalizedNullLaws_def]
+  refine mem_closure_of_tendsto (f := fun i ↦ blockLaws (P i)) (b := (𝒰 : Filter ι)) ?_
+    (hP.mono fun i hi ↦ mem_image_of_mem _ hi)
+  simp only [tendsto_pi_nhds, blockLaws_apply]
+  exact fun k s ↦ tendsto_ultrafilterContent 𝒰 _ s
 
 /-- **Closed conditions pass to the generalized null laws**: a closed set of families that contains
 the laws of the blocks of every member of `S₁` contains every generalized null law of `S₁`. -/

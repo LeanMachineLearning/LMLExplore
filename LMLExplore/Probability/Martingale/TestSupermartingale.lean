@@ -905,7 +905,7 @@ theorem IsENNSupermartingale.stoppedProcess_mul {A B : ℕ → Ω → ℝ≥0∞
     (hA : IsENNSupermartingale A ℱ S) {τ : Ω → WithTop ℕ} (hτ : IsStoppingTime ℱ τ)
     (hB : IsENNSupermartingale B ℱ S) (hB1 : ∀ (n : ℕ) ω, (n : WithTop ℕ) ≤ τ ω → B n ω = 1) :
     IsENNSupermartingale (stoppedProcess A τ * B) ℱ S := by
-  have hAτ := hA.adapted.stoppedProcess_of_discrete hτ
+  have hAτ := (hA.adapted.stronglyAdapted.stoppedProcess_of_discrete hτ).adapted
   refine ⟨hAτ.mul hB.adapted, fun P hP n s hs ↦ ?_⟩
   rw [setLIntegral_stoppedProcess_mul_eq hτ hB1 n.le_succ le_rfl hs,
     setLIntegral_stoppedProcess_mul_eq hτ hB1 le_rfl n.le_succ hs]
@@ -933,7 +933,7 @@ theorem IsTestMartingale.stoppedProcess_mul {A B : ℕ → Ω → ℝ≥0∞}
       ∫⁻ ω in s, B (n + 1) ω ∂P = ∫⁻ ω in s, B n ω ∂P)
     (hB1 : ∀ (n : ℕ) ω, (n : WithTop ℕ) ≤ τ ω → B n ω = 1) :
     IsTestMartingale (stoppedProcess A τ * B) ℱ S := by
-  have hAτ := hA.adapted.stoppedProcess_of_discrete hτ
+  have hAτ := (hA.adapted.stronglyAdapted.stoppedProcess_of_discrete hτ).adapted
   refine ⟨hAτ.mul hBa, fun P hP ↦ ?_, fun P hP n s hs ↦ ?_⟩
   · simpa [stoppedProcess_eq_of_le, hB1 0 _ (by simp)] using hA.lintegral_zero_le P hP
   rw [setLIntegral_stoppedProcess_mul_eq hτ hB1 n.le_succ le_rfl hs,

@@ -9,10 +9,8 @@ public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import LMLExplore.Probability.ProductMeasure.Blocks
 public import Mathlib.Probability.ProductMeasure
-import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.TestSupermartingale.IID
-import LMLExplore.Probability.Process.HittingTime
 
 /-!
 # Sequential tests whose expected number of observations attains the bipolar rate
@@ -137,7 +135,8 @@ private lemma hittingAfter_add_one_le {m : ℕ} (hm : m ≠ 0) {v : (Fin m → �
     Function.hittingAfter (fun n ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
       ((n + 1) / m) ω) (Set.Ici c) 0 + 1 ≤ (k * m : ℕ) := by
   -- the walk starts at `0 < b`, so it reaches `b` after at least one block
-  have hk0 : k ≠ 0 := Finset.ne_zero_of_sum_range_ne_zero (hb.trans_le hk).ne'
+  have hk0 : k ≠ 0 :=
+    Finset.nonempty_range_iff.1 (Finset.nonempty_of_sum_ne_zero (hb.trans_le hk).ne')
   have hmk : 1 ≤ k * m := Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hk0 hm)
   -- at the time `k m - 1`, the product over the complete blocks is the product over `k` blocks
   have hτ : Function.hittingAfter (fun n ↦ seqBlockProd m (fun x ↦ ENNReal.ofReal (Real.exp (v x)))
@@ -188,7 +187,7 @@ theorem exists_isLevelStoppingTime_forall_lintegral_le (hS₁ : ∀ P ∈ S₁, 
     have := hS₁ P hP
     refine (measure_mono fun ω hω ↦ ?_).trans
       ((measure_exists_le_seqBlockProd_le P hVm (hvP P hP) α⁻¹).trans_eq (inv_inv α))
-    obtain ⟨n, -, hn⟩ := Function.hittingAfter_lt_top_iff.1 hω
+    have hn := Function.hittingAfter_mem_of_ne_top (Set.mem_ofPred.1 hω).ne
     exact ⟨_, hn⟩
   -- the expected number of observations is at most `m * (b + C) / a`, `b = log (1/α)`
   set a := ∫ x, v x ∂Measure.pi fun _ : Fin m ↦ Q₁

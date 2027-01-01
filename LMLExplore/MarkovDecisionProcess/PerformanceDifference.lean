@@ -6,10 +6,11 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.MarkovDecisionProcess.Comparison
-public import LMLExplore.MarkovDecisionProcess.Occupancy
+public import LMLExplore.MarkovDecisionProcess.FlowPolytope
 public import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
 
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
+import TauCeti.MeasureTheory.Integral.Bind
 
 /-!
 # The performance difference lemma and the discounted value-difference identity
@@ -21,6 +22,10 @@ discounted sum, along the runs of the algorithm, of the Bellman residuals
 with the occupancy measure `d = M.occupancy γ alg μ` of the algorithm, this is
 
 `runValue γ alg μ - ∫ v dμ = (1 - γ)⁻¹ * ∫ (r + γ P v - v) dd`.
+
+It follows from the flow equation of `d` alone: every finite measure `x` of the flow polytope
+`M.flowPolytope γ μ` satisfies
+`(1 - γ)⁻¹ * ∫ r dx - ∫ v dμ = (1 - γ)⁻¹ * ∫ (r + γ P v - v) dx`.
 
 Two choices of `v` give the basic identities of the value-difference calculus:
 * for `v = v^π'` the value of a stationary policy `π'`, the residual is the advantage
@@ -40,6 +45,9 @@ reinforcement learning.
 
 ## Main statements
 
+* `Learning.MDP.inv_mul_integral_meanReward_sub_integral_eq`: the scaled mean reward
+  `(1 - γ)⁻¹ * ∫ r dx` of a measure `x` of the flow polytope of a finite measure `μ` minus `∫ v dμ`
+  is `(1 - γ)⁻¹` times the integral of the Bellman residual of `v` against `x`.
 * `Learning.MDP.runValue_sub_integral_eq_integral_occupancy`: the value of every algorithm minus
   `∫ v dμ` is `(1 - γ)⁻¹` times the integral of the Bellman residual of `v` against the occupancy
   measure of the algorithm.
@@ -76,8 +84,41 @@ open scoped NNReal
 
 namespace Learning.MDP
 
-variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableSpace 𝓐} [Nonempty 𝓢]
-  {M : MDP 𝓢 𝓐 ℝ} {γ : ℝ≥0} {C B : ℝ} {v : 𝓢 → ℝ} {μ : Measure 𝓢} [IsProbabilityMeasure μ]
+variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableSpace 𝓐}
+  {M : MDP 𝓢 𝓐 ℝ} {γ : ℝ≥0} {C B : ℝ} {v : 𝓢 → ℝ} {μ : Measure 𝓢}
+
+/-- **Value difference along a flow measure**: with bounded rewards and `γ < 1`, for every finite
+measure `x` satisfying the flow equation of the finite measure `μ` and every bounded measurable
+`v`, the scaled mean reward `(1 - γ)⁻¹ * ∫ r dx` exceeds `∫ v dμ` by `(1 - γ)⁻¹` times the integral
+of the Bellman residual `r (s, a) + γ * ∫ v dP (s, a) - v s` against `x`. -/
+theorem inv_mul_integral_meanReward_sub_integral_eq [IsFiniteMeasure μ] {x : Measure (𝓢 × 𝓐)}
+    (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B)
+    (hx : x ∈ M.flowPolytope γ μ) :
+    (1 - γ : ℝ)⁻¹ * ∫ p, meanReward M.R p ∂x - ∫ s, v s ∂μ =
+      (1 - γ : ℝ)⁻¹ * ∫ p, (M.lookahead γ v p - v p.1) ∂x := by
+  obtain ⟨_, hx⟩ := mem_flowPolytope_iff.1 hx
+  have h0 : (1 - γ : ℝ) ≠ 0 := (one_sub_coe_pos hγ).ne'
+  have hvi (ν : Measure 𝓢) [IsFiniteMeasure ν] : Integrable v ν := integrable_of_abs_le hv hvB ν
+  have hPv : Integrable (fun p ↦ ∫ s', v s' ∂(M.P p)) x :=
+    integrable_of_abs_le (hv.stronglyMeasurable.integral_kernel (κ := M.P)).measurable
+      (fun _ ↦ abs_integral_le_of_abs_le hvB) x
+  -- integrate `v` against both sides of the flow equation
+  have h_flow : ∫ p, v p.1 ∂x = (1 - γ) * ∫ s, v s ∂μ + γ * ∫ p, ∫ s', v s' ∂(M.P p) ∂x := by
+    rw [← Measure.integral_bind M.P.aemeasurable (hvi _),
+      ← integral_map measurable_fst.aemeasurable hv.aestronglyMeasurable, ← Measure.fst, hx,
+      integral_add_measure (hvi _) (hvi _)]
+    simp [integral_smul_nnreal_measure, NNReal.smul_def, NNReal.coe_sub hγ.le]
+  have h_look : ∫ p, M.lookahead γ v p ∂x =
+      ∫ p, meanReward M.R p ∂x + γ * ∫ p, ∫ s', v s' ∂(M.P p) ∂x := by
+    simp only [lookahead_def]
+    rw [integral_add (integrable_of_abs_le (measurable_meanReward M.R) (abs_meanReward_le hR) x)
+      (hPv.const_mul _), integral_const_mul]
+  rw [integral_sub (integrable_of_abs_le (measurable_lookahead hv) (abs_lookahead_le hR hvB) x)
+    (integrable_of_abs_le (by fun_prop) (fun p ↦ hvB p.1) x), h_look, h_flow]
+  field_simp
+  ring
+
+variable [Nonempty 𝓢] [IsProbabilityMeasure μ]
 
 /-- **Value difference along the occupancy measure**: with bounded rewards and `γ < 1`, for every
 algorithm `alg` and every bounded measurable `v`, the discounted value of `alg` from the
@@ -88,13 +129,8 @@ theorem runValue_sub_integral_eq_integral_occupancy (hγ : γ < 1)
     (alg : Algorithm 𝓢 𝓐 ℝ) :
     M.runValue γ alg μ - ∫ s, v s ∂μ =
       (1 - γ : ℝ)⁻¹ * ∫ p, (M.lookahead γ v p - v p.1) ∂(M.occupancy γ alg μ) := by
-  have h := IT.isAlgEnvSeq_trajMeasure alg (M.env μ)
-  have h0 : (1 - γ : ℝ) ≠ 0 := sub_ne_zero.2 (by exact_mod_cast hγ.ne')
-  rw [runValue_eq_integral_add_tsum h hγ hR hv hvB, add_sub_cancel_left,
-    integral_occupancy h hγ (integrable_lookahead_sub hR hv hvB hv hvB _), inv_mul_cancel_left₀ h0]
-  refine tsum_congr fun n ↦ ?_
-  rw [integral_map (h.measurable_obs_action n).aemeasurable
-    (integrable_lookahead_sub hR hv hvB hv hvB _).aestronglyMeasurable]
+  rw [runValue_eq_integral_occupancy hγ hR]
+  exact inv_mul_integral_meanReward_sub_integral_eq hγ hR hv hvB (occupancy_mem_flowPolytope alg)
 
 /-- **Performance difference lemma** [AJKS, Lemma 1.16]: with bounded rewards and `γ < 1`, for
 every algorithm `alg` and every stationary policy `π`, the discounted value of `alg` from the
