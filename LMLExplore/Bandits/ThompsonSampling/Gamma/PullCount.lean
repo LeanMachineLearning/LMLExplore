@@ -198,10 +198,10 @@ theorem integral_pullCount_sub_toReal_sum_eventually_le_gammaMeasure
   have hL : 0 ≤ c * Real.log n := mul_nonneg hc0 (Real.log_natCast_nonneg n)
   -- each term of the sum is the expectation of a probability
   have htop := ENNReal.sum_ne_top.2 fun t (_ : t ∈ range n) ↦
-    ((lintegral_mono fun ω ↦ prob_le_one (μ := Measure.pi (expFamilyTSLaw
-      (fun a ↦ gammaMeasure (κ a) (r a)) (fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) t
-        (history O A R t ω))) (s := {θ | argmax θ = i ∧ θ i ≤ (z : EReal)})).trans_lt
-          (by simp : ∫⁻ _, 1 ∂P < ∞)).ne
+    (IsFiniteMeasure.lintegral_lt_top_of_bounded_to_ennreal (μ := P)
+      (f := fun ω ↦ Measure.pi (expFamilyTSLaw (fun a ↦ gammaMeasure (κ a) (r a))
+        (fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) t (history O A R t ω))
+          {θ | argmax θ = i ∧ θ i ≤ (z : EReal)}) ⟨1, fun ω ↦ by simpa using prob_le_one⟩).ne
   rw [lintegral_pullCount_eq_ofReal_integral h.measurable_action, ← ENNReal.ofReal_toReal htop,
     ← ENNReal.ofReal_add hL ENNReal.toReal_nonneg,
     ENNReal.ofReal_le_ofReal_iff (add_nonneg hL ENNReal.toReal_nonneg)] at hn

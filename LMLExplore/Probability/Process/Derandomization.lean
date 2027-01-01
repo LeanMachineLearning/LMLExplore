@@ -262,7 +262,7 @@ theorem HasCondLaws.exists_lt_lintegral_strategyLaw [StandardBorelSpace 𝓨]
   obtain ⟨m, hm⟩ := hc
   obtain ⟨a, ha, hle⟩ := h.exists_lintegral_le_lintegral_strategyLaw hY
     (g := fun p ↦ min (g p) m) (hg.min measurable_const)
-    (lintegral_min_const_ne_top _ (ENNReal.natCast_ne_top m))
+    (IsFiniteMeasure.lintegral_lt_top_of_bounded_to_ennreal _ ⟨m, fun _ ↦ min_le_right ..⟩).ne
   exact ⟨a, ha, (hm.trans_le hle).trans_le (lintegral_mono fun _ ↦ min_le_left _ _)⟩
 
 end ProbabilityTheory

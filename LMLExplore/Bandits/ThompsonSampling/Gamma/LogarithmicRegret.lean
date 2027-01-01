@@ -14,7 +14,6 @@ import LMLExplore.Bandits.ThompsonSampling.Gamma.Basic
 import LMLExplore.Bandits.ThompsonSampling.Jeffreys
 import LMLExplore.EValues.LowerTailPValue
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
-import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Integral.MeanInequalities
 import LMLExplore.Probability.Distributions.Gamma
 import Mathlib.Analysis.Normed.Group.Tannery
@@ -264,9 +263,10 @@ theorem tendsto_sum_lintegral_streamMeasure_min_inv_expFamilyTSStackLaw_gammaMea
   rw [← hgeom.tsum_eq]
   refine (tendsto_tsum_of_dominated_convergence hsum hterm hbound).congr fun n ↦ ?_
   rw [tsum_eq_sum (s := Finset.range n) fun s hs ↦ ite_eq_right (by simpa using hs),
-    ENNReal.toReal_sum fun s _ ↦ lintegral_min_const_ne_top _ (ENNReal.natCast_ne_top n),
-    Finset.sum_div]
-  exact Finset.sum_congr rfl fun s hs ↦ ite_eq_left (Finset.mem_range.1 hs)
+    ENNReal.toReal_sum, Finset.sum_div]
+  · exact Finset.sum_congr rfl fun s hs ↦ ite_eq_left (Finset.mem_range.1 hs)
+  · exact fun s _ ↦
+      (IsFiniteMeasure.lintegral_lt_top_of_bounded_to_ennreal _ ⟨n, fun _ ↦ min_le_right ..⟩).ne
 
 /-- **Powers of the odds of a gamma arm in the reward-stack model.** Let the rewards of the arm `j`
 have the gamma law of shape `κ` and rate `l`, and let `0 < c < κ / l` be a level below its mean. In
@@ -432,9 +432,10 @@ theorem ExpFamilyTS.sum_lintegral_measure_pi_forall_le_le_eventually_le_gammaMea
       ((gammaMeasure (κ a) (r a)).jeffreysPrior id))
     (fun a ↦ measurable_expFamilyTSStackLaw _ _) (fun t x a ↦ expFamilyTSLaw_def _ _ t x.1 a) j
     c n).trans ?_
-  rw [← ENNReal.ofReal_toReal (ENNReal.sum_ne_top.2 fun s _ ↦
-    lintegral_min_const_ne_top _ (ENNReal.natCast_ne_top n))]
-  exact ENNReal.ofReal_le_ofReal ((div_lt_iff₀ (log_pos (by exact_mod_cast hn1))).1 hn).le
+  have hle := ((div_lt_iff₀ (log_pos (by exact_mod_cast hn1))).1 hn).le
+  exact (ENNReal.le_ofReal_iff_toReal_le (ENNReal.sum_ne_top.2 fun s _ ↦
+    (IsFiniteMeasure.lintegral_lt_top_of_bounded_to_ennreal _ ⟨n, fun _ ↦ min_le_right ..⟩).ne)
+    (ENNReal.toReal_nonneg.trans hle)).2 hle
 
 /-- **Logarithmic number of pulls of a suboptimal gamma arm.** In a run of Thompson sampling with
 the Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the stochastic bandit
