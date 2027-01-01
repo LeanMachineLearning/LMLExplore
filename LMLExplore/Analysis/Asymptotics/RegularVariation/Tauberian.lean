@@ -11,8 +11,6 @@ import LMLExplore.Analysis.Asymptotics.RegularVariation.Abelian
 import LMLExplore.MeasureTheory.Integral.ExpDecay
 import LMLExplore.MeasureTheory.Measure.LaplaceTransform
 import LMLExplore.MeasureTheory.Measure.Real
-import TauCeti.MeasureTheory.Integral.Exp.Damped
-import TauCeti.MeasureTheory.Measure.Typeclasses.Finite
 
 /-!
 # Karamata's theorem for Laplace–Stieltjes transforms
@@ -132,20 +130,14 @@ private lemma exists_measure_integral_exp_neg_mul_eq (hq : 0 ≤ q) (hβ : q ≠
 
 /-! ### The Laplace transform as a function of the scale `x = c⁻¹` -/
 
-private lemma integrableOn_exp_neg_mul_of_le {c₀ c : ℝ}
-    (hμ : IntegrableOn (fun y ↦ Real.exp (-(c₀ * y))) (Ioi 0) μ) (hc : c₀ ≤ c) :
-    IntegrableOn (fun y ↦ Real.exp (-(c * y))) (Ioi 0) μ := by
-  have h := TauCeti.integrable_exp_neg_mul_smul_of_le (G := fun _ ↦ (1 : ℝ))
-    (by simpa using hμ.integrable) ((ae_restrict_mem measurableSet_Ioi).mono fun _ ↦ le_of_lt) hc
-  simpa [IntegrableOn] using h
-
 /-- The Laplace transform is finite on `(0, ∞)` if its value, which is `0` where the integral
 diverges, is not `0` near `0⁺`. -/
 private lemma integrableOn_exp_neg_mul_of_eventually_ne_zero
     (h : ∀ᶠ c in 𝓝[>] 0, ∫ y in Ioi 0, Real.exp (-(c * y)) ∂μ ≠ 0) {c : ℝ} (hc : 0 < c) :
     IntegrableOn (fun y ↦ Real.exp (-(c * y))) (Ioi 0) μ := by
   obtain ⟨c', hc', hc'c⟩ := (h.and (Ioc_mem_nhdsGT hc)).exists
-  exact integrableOn_exp_neg_mul_of_le (.of_integral_ne_zero hc') hc'c.2
+  exact integrable_exp_neg_mul_of_le (.of_integral_ne_zero hc')
+    (ae_restrict_of_forall_mem measurableSet_Ioi fun _ ↦ le_of_lt) hc'c.2
 
 private lemma eventually_integrableOn_exp_neg_div_atTop
     (hμ : ∀ c, 0 < c → IntegrableOn (fun y ↦ Real.exp (-(c * y))) (Ioi 0) μ) :
@@ -157,7 +149,8 @@ private lemma eventually_integrableOn_exp_neg_div_nhdsGT_zero {c₀ : ℝ}
     (hμ : IntegrableOn (fun y ↦ Real.exp (-(c₀ * y))) (Ioi 0) μ) :
     ∀ᶠ x in 𝓝[>] 0, IntegrableOn (fun y ↦ Real.exp (-(y / x))) (Ioi 0) μ := by
   filter_upwards [tendsto_inv_nhdsGT_zero.eventually (eventually_ge_atTop c₀)] with x hx
-  simpa only [div_eq_inv_mul] using integrableOn_exp_neg_mul_of_le hμ hx
+  simpa only [div_eq_inv_mul, IntegrableOn] using integrable_exp_neg_mul_of_le hμ
+    (ae_restrict_of_forall_mem measurableSet_Ioi fun _ ↦ le_of_lt) hx
 
 /-- The mass of `(0, x]` is a measurable function of `x`, if the Laplace transform of `μ` is finite
 at one point. -/
@@ -172,8 +165,8 @@ private lemma measurable_setIntegral_exp_neg_div {x : ℝ}
     (hμ : IntegrableOn (fun y ↦ Real.exp (-(y / x))) (Ioi 0) μ) :
     Measurable fun x ↦ ∫ y in Ioi 0, Real.exp (-(y / x)) ∂μ := by
   have : IsLocallyFiniteMeasure (μ.restrict (Ioi 0)) :=
-    Measure.isLocallyFiniteMeasure_of_integrable_of_continuous (by fun_prop)
-      (fun y ↦ Real.exp_pos (-(y / x))) hμ
+    isLocallyFiniteMeasure_of_integrable_exp_neg_mul (c := x⁻¹)
+      (by simpa only [← div_eq_inv_mul] using hμ.integrable)
   have h : Measurable fun p : ℝ × ℝ ↦ Real.exp (-(p.2 / p.1)) := by fun_prop
   exact h.stronglyMeasurable.integral_prod_right'.measurable
 

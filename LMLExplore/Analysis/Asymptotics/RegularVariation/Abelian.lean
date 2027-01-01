@@ -362,13 +362,9 @@ theorem tendsto_setIntegral_exp_neg_mul_div_atTop {c₀ : ℝ}
   -- the density `exp (-(c₁ * y))` makes the measure finite
   set c₁ := max c₀ 0
   have hc₁ : 0 ≤ c₁ := le_max_right _ _
-  have hint : IntegrableOn (fun y ↦ Real.exp (-(c₁ * y))) (Ioi 0) μ := by
-    refine hμ.integrable.mono' (by fun_prop) ?_
-    filter_upwards [ae_restrict_mem measurableSet_Ioi] with y hy
-    rw [Real.norm_of_nonneg (Real.exp_pos _).le]
-    have hy : 0 ≤ y := le_of_lt hy
-    gcongr
-    exact le_max_left _ _
+  have hint : IntegrableOn (fun y ↦ Real.exp (-(c₁ * y))) (Ioi 0) μ :=
+    integrable_exp_neg_mul_of_le hμ
+      (ae_restrict_of_forall_mem measurableSet_Ioi fun _ ↦ le_of_lt) (le_max_left _ _)
   have hfin (s : ℝ) : μ (Ioc 0 s) ≠ ∞ := measure_Ioc_ne_top_of_integrableOn_exp_neg_mul hμ s
   set ν := (μ.restrict (Ioi 0)).withDensity fun y ↦ ENNReal.ofReal (Real.exp (-(c₁ * y)))
   have : IsFiniteMeasure ν := isFiniteMeasure_withDensity_ofReal hint.integrable.2

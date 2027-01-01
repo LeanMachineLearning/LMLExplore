@@ -6,9 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.MeasureTheory.Measure.Vague
+import LMLExplore.MeasureTheory.Integral.ExpDecay
 import Mathlib.Topology.ContinuousMap.Weierstrass
-import TauCeti.MeasureTheory.Integral.Exp.Damped
-import TauCeti.MeasureTheory.Measure.Typeclasses.Finite
 import TauCeti.MeasureTheory.Measure.Vague
 
 /-!
@@ -104,11 +103,8 @@ private lemma exp_neg_mul_eval_exp_neg (p : ℝ[X]) (x : ℝ) :
 
 private lemma integrable_coeff_mul_exp_neg (h0 : ∀ᵐ x ∂μ, 0 ≤ x)
     (hμ : Integrable (fun x ↦ Real.exp (-(c₀ * x))) μ) (p : ℝ[X]) (n : ℕ) :
-    Integrable (fun x ↦ p.coeff n * Real.exp (-((c₀ + n) * x))) μ := by
-  have h := TauCeti.integrable_exp_neg_mul_smul_of_le (G := fun _ ↦ (1 : ℝ)) (σ := c₀)
-    (x := c₀ + n) (by simpa using hμ) h0 (by simp)
-  simp only [smul_eq_mul, mul_one, neg_mul] at h
-  exact h.const_mul _
+    Integrable (fun x ↦ p.coeff n * Real.exp (-((c₀ + n) * x))) μ :=
+  (integrable_exp_neg_mul_of_le hμ h0 (by simp)).const_mul _
 
 private lemma integrable_exp_neg_mul_eval (h0 : ∀ᵐ x ∂μ, 0 ≤ x)
     (hμ : Integrable (fun x ↦ Real.exp (-(c₀ * x))) μ) (p : ℝ[X]) :
@@ -125,11 +121,6 @@ private lemma integral_exp_neg_mul_eval (h0 : ∀ᵐ x ∂μ, 0 ≤ x)
   rw [integral_finsetSum _ fun n _ ↦ integrable_coeff_mul_exp_neg h0 hμ p n]
   simp only [integral_const_mul]
 
-private lemma isLocallyFiniteMeasure_of_integrable_exp_neg
-    (hμ : Integrable (fun x ↦ Real.exp (-(c₀ * x))) μ) : IsLocallyFiniteMeasure μ :=
-  Measure.isLocallyFiniteMeasure_of_integrable_of_continuous (by fun_prop)
-    (fun x ↦ Real.exp_pos (-(c₀ * x))) hμ
-
 /-- The bound of `exists_polynomial_abs_exp_neg_mul_eval_sub_le`, integrated. -/
 private lemma abs_integral_exp_neg_mul_eval_sub_le (h0 : ∀ᵐ x ∂μ, 0 ≤ x)
     (hμ : Integrable (fun x ↦ Real.exp (-(c₀ * x))) μ) {f : C_c(ℝ, ℝ)} {ε : ℝ} {p : ℝ[X]}
@@ -137,7 +128,7 @@ private lemma abs_integral_exp_neg_mul_eval_sub_le (h0 : ∀ᵐ x ∂μ, 0 ≤ x
       |Real.exp (-(c₀ * x)) * p.eval (Real.exp (-x)) - f x| ≤ ε * Real.exp (-(c₀ * x))) :
     |∫ x, Real.exp (-(c₀ * x)) * p.eval (Real.exp (-x)) ∂μ - ∫ x, f x ∂μ| ≤
       ε * ∫ x, Real.exp (-(c₀ * x)) ∂μ := by
-  have := isLocallyFiniteMeasure_of_integrable_exp_neg hμ
+  have := isLocallyFiniteMeasure_of_integrable_exp_neg_mul hμ
   have hf : Integrable f μ := f.continuous.integrable_of_hasCompactSupport f.hasCompactSupport
   rw [← integral_sub (integrable_exp_neg_mul_eval h0 hμ p) hf, ← integral_const_mul,
     ← Real.norm_eq_abs]
@@ -190,12 +181,12 @@ theorem tendsto_measure_Iic_of_tendsto_integral_exp_neg (h0 : ∀ᶠ i in l, ∀
       (𝓝 (∫ x, Real.exp (-((c₀ + n) * x)) ∂μ))) {x : ℝ} (hx : μ {x} = 0) :
     Tendsto (fun i ↦ μs i (Iic x)) l (𝓝 (μ (Iic x))) := by
   classical
-  have := isLocallyFiniteMeasure_of_integrable_exp_neg hμ
+  have := isLocallyFiniteMeasure_of_integrable_exp_neg_mul hμ
   -- replace `μs i` by `0` for the indices `i` at which it is not locally finite
   set ν : ι → Measure ℝ := fun i ↦ if IsLocallyFiniteMeasure (μs i) then μs i else 0
   have hν : ν =ᶠ[l] μs := by
     filter_upwards [hint] with i hi
-    exact ite_eq_left (isLocallyFiniteMeasure_of_integrable_exp_neg hi)
+    exact ite_eq_left (isLocallyFiniteMeasure_of_integrable_exp_neg_mul hi)
   have (i : ι) : IsLocallyFiniteMeasure (ν i) := by
     simp only [ν]
     split_ifs <;> infer_instance
