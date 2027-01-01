@@ -227,9 +227,7 @@ private lemma tendsto_setIntegral_comp_div_div {l : Filter ℝ} [l.IsCountablyGe
     (hl.mono hmeas) hbound (hint.norm.const_mul C) ?_
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs
   rw [mul_left_comm]
-  refine Tendsto.const_mul _ (((hlim.comp (hmul s hs)).mul (hR.tendsto_div s hs)).congr' ?_)
-  filter_upwards [hR.eventually_pos_const_mul hs] with x hx
-  exact div_mul_div_cancel₀ hx.ne'
+  exact (hR.tendsto_comp_const_mul_div hlim hs (hmul s hs)).const_mul _
 
 /-- **Abelian theorem at `∞`.** Let `μ` be a measure on `ℝ` with `μ (0, s] < ∞` for every `s` and
 `μ (0, x] / R x → q` as `x → ∞`, where `R` is regularly varying of index `β` at `∞`. Let `g` be a

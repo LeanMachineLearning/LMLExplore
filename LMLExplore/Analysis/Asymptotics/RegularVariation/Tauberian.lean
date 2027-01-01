@@ -27,7 +27,9 @@ converse (Tauberian) halves, which use that the function `x ↦ μ (0, x]` is mo
 equivalences.
 
 It follows that the mass of `(0, x]` is regularly varying at one end if and only if the Laplace
-transform is regularly varying at the other end, with the opposite index.
+transform is regularly varying at the other end, with the opposite index. For the mass at `∞`, this
+needs no hypothesis on `μ`, since each side implies that the Laplace transform is finite at every
+`c > 0`.
 
 ## Main statements
 
@@ -64,7 +66,7 @@ adds the constant `μ.real {0}` to the Laplace transform and to the mass.
 public section
 
 open Filter Set
-open scoped Topology
+open scoped ENNReal Topology
 
 namespace MeasureTheory
 
@@ -111,7 +113,7 @@ private lemma exists_measure_integral_exp_neg_mul_eq_of_pos (hβ : 0 < β) :
 transform `q Γ(β + 1) c ^ (-β)`, without an atom at `1`, that gives the mass `q` to `[0, 1]`. -/
 private lemma exists_measure_integral_exp_neg_mul_eq (hq : 0 ≤ q) (hβ : q ≠ 0 → 0 ≤ β) :
     ∃ ν : Measure ℝ, (∀ᵐ x ∂ν, 0 ≤ x) ∧ ν {1} = 0 ∧ ν (Iic 1) = ENNReal.ofReal q ∧
-      Integrable (fun x ↦ Real.exp (-x)) ν ∧
+      Integrable (fun x ↦ Real.exp (-(1 * x))) ν ∧
       ∀ c, 0 < c → ∫ x, Real.exp (-(c * x)) ∂ν = q * Real.Gamma (β + 1) * c ^ (-β) := by
   rcases eq_or_ne q 0 with rfl | hq0
   · exact ⟨0, by simp⟩
@@ -123,12 +125,27 @@ private lemma exists_measure_integral_exp_neg_mul_eq (hq : 0 ≤ q) (hβ : q ≠
   refine ⟨ENNReal.ofReal q • ν, Measure.ae_smul_measure hν0 _, by simp [hν1], by simp [hνI],
     .smul_measure (.of_integral_ne_zero ?_) ENNReal.ofReal_ne_top, fun c hc ↦ ?_⟩
   · have h := hν 1 one_pos
-    simp only [one_mul, Real.one_rpow, mul_one] at h
+    rw [Real.one_rpow, mul_one] at h
     rw [h]
     exact (Real.Gamma_pos_of_pos (by linarith [hβ hq0])).ne'
   · rw [integral_smul_measure, hν c hc, ENNReal.toReal_ofReal hq, smul_eq_mul, mul_assoc]
 
 /-! ### The Laplace transform as a function of the scale `x = c⁻¹` -/
+
+private lemma integrableOn_exp_neg_mul_of_le {c₀ c : ℝ}
+    (hμ : IntegrableOn (fun y ↦ Real.exp (-(c₀ * y))) (Ioi 0) μ) (hc : c₀ ≤ c) :
+    IntegrableOn (fun y ↦ Real.exp (-(c * y))) (Ioi 0) μ := by
+  have h := TauCeti.integrable_exp_neg_mul_smul_of_le (G := fun _ ↦ (1 : ℝ))
+    (by simpa using hμ.integrable) ((ae_restrict_mem measurableSet_Ioi).mono fun _ ↦ le_of_lt) hc
+  simpa [IntegrableOn] using h
+
+/-- The Laplace transform is finite on `(0, ∞)` if its value, which is `0` where the integral
+diverges, is not `0` near `0⁺`. -/
+private lemma integrableOn_exp_neg_mul_of_eventually_ne_zero
+    (h : ∀ᶠ c in 𝓝[>] 0, ∫ y in Ioi 0, Real.exp (-(c * y)) ∂μ ≠ 0) {c : ℝ} (hc : 0 < c) :
+    IntegrableOn (fun y ↦ Real.exp (-(c * y))) (Ioi 0) μ := by
+  obtain ⟨c', hc', hc'c⟩ := (h.and (Ioc_mem_nhdsGT hc)).exists
+  exact integrableOn_exp_neg_mul_of_le (.of_integral_ne_zero hc') hc'c.2
 
 private lemma eventually_integrableOn_exp_neg_div_atTop
     (hμ : ∀ c, 0 < c → IntegrableOn (fun y ↦ Real.exp (-(c * y))) (Ioi 0) μ) :
@@ -140,9 +157,7 @@ private lemma eventually_integrableOn_exp_neg_div_nhdsGT_zero {c₀ : ℝ}
     (hμ : IntegrableOn (fun y ↦ Real.exp (-(c₀ * y))) (Ioi 0) μ) :
     ∀ᶠ x in 𝓝[>] 0, IntegrableOn (fun y ↦ Real.exp (-(y / x))) (Ioi 0) μ := by
   filter_upwards [tendsto_inv_nhdsGT_zero.eventually (eventually_ge_atTop c₀)] with x hx
-  have h := TauCeti.integrable_exp_neg_mul_smul_of_le (G := fun _ ↦ (1 : ℝ))
-    (by simpa using hμ.integrable) ((ae_restrict_mem measurableSet_Ioi).mono fun _ ↦ le_of_lt) hx
-  simpa [div_eq_inv_mul, IntegrableOn] using h
+  simpa only [div_eq_inv_mul] using integrableOn_exp_neg_mul_of_le hμ hx
 
 /-- The mass of `(0, x]` is a measurable function of `x`, if the Laplace transform of `μ` is finite
 at one point. -/
@@ -185,7 +200,8 @@ private lemma ae_rescale_nonneg {x : ℝ} (hx : 0 < x) (r : ℝ) : ∀ᵐ y ∂r
 
 private lemma integrable_exp_neg_rescale {x : ℝ}
     (hx : IntegrableOn (fun y ↦ Real.exp (-(y / x))) (Ioi 0) μ) (r : ℝ) :
-    Integrable (fun y ↦ Real.exp (-y)) (rescale μ x r) := by
+    Integrable (fun y ↦ Real.exp (-(1 * y))) (rescale μ x r) := by
+  simp only [one_mul]
   refine Integrable.smul_measure ?_ ENNReal.ofReal_ne_top
   exact (integrable_map_measure (by fun_prop) (by fun_prop)).2 hx
 
@@ -224,9 +240,8 @@ private lemma tendsto_measureReal_Ioc_div {l : Filter ℝ} [l.NeBot]
   -- Step 1: the limit of the Laplace transform at the scale `s * x`.
   have hscale (s : ℝ) (hs : 0 < s) :
       Tendsto (fun x ↦ (∫ y in Ioi 0, Real.exp (-(y / (s * x))) ∂μ) / R x) l
-        (𝓝 (q * Real.Gamma (β + 1) * s ^ β)) := by
-    refine ((hlim.comp (hmul s hs)).mul (hR.tendsto_div s hs)).congr' ?_
-    filter_upwards [hR.eventually_pos_const_mul hs] with x hx using div_mul_div_cancel₀ hx.ne'
+        (𝓝 (q * Real.Gamma (β + 1) * s ^ β)) :=
+    hR.tendsto_comp_const_mul_div hlim hs (hmul s hs)
   -- Step 2: a measure `ν` with this limit as Laplace transform.
   have hβ0 (hq0 : q ≠ 0) : 0 ≤ β := by
     obtain ⟨x, hx⟩ := hμ.exists
@@ -239,7 +254,7 @@ private lemma tendsto_measureReal_Ioc_div {l : Filter ℝ} [l.NeBot]
     refine tendsto_measure_Iic_of_tendsto_integral_exp_neg
       (hl.mono fun x hx ↦ ae_rescale_nonneg hx _) hν0
       (hμ.mono fun x hx ↦ integrable_exp_neg_rescale hx _) hνint (fun n ↦ ?_) hν1
-    have hn : (0 : ℝ) < n + 1 := by positivity
+    have hn : (0 : ℝ) < 1 + n := by positivity
     rw [hν _ hn, Real.rpow_neg hn.le, ← Real.inv_rpow hn.le]
     refine (hscale _ (inv_pos.2 hn)).congr' ?_
     filter_upwards [hR.eventually_pos] with x hx using (integral_exp_neg_mul_rescale _ x hx).symm
@@ -287,6 +302,31 @@ theorem tendsto_measureReal_Ioc_div_nhdsGT_zero_iff {c₀ : ℝ}
 
 /-! ### Regular variation of the Laplace transform -/
 
+/-- A regularly varying mass has a nonnegative index. -/
+private lemma index_nonneg_of_isRegularlyVarying_measureReal_Ioc {l : Filter ℝ} [l.NeBot]
+    (hl : ∀ᶠ x in l, 0 < x) (hμ : ∀ s, μ (Ioc 0 s) ≠ ∞)
+    (hR : Asymptotics.IsRegularlyVarying (fun x ↦ μ.real (Ioc 0 x)) β l) : 0 ≤ β := by
+  refine hR.index_nonneg (by norm_num) two_inv_lt_one (Eventually.frequently ?_)
+  filter_upwards [hl] with x hx using monotone_measureReal_Ioc hμ (by linarith)
+
+/-- If the mass is regularly varying at `∞`, then the Laplace transform is finite. -/
+private lemma integrableOn_exp_neg_mul_of_isRegularlyVarying_measureReal_Ioc
+    (hR : Asymptotics.IsRegularlyVarying (fun x ↦ μ.real (Ioc 0 x)) β atTop) {c : ℝ} (hc : 0 < c) :
+    IntegrableOn (fun y ↦ Real.exp (-(c * y))) (Ioi 0) μ := by
+  have hfin (s : ℝ) : μ (Ioc 0 s) ≠ ∞ := by
+    obtain ⟨x, hx, hsx⟩ := (hR.eventually_pos.and (eventually_ge_atTop s)).exists
+    exact measure_ne_top_of_subset (Ioc_subset_Ioc_right hsx)
+      fun h ↦ hx.ne' (by simp [measureReal_def, h])
+  have hβ := index_nonneg_of_isRegularlyVarying_measureReal_Ioc (eventually_gt_atTop 0) hfin hR
+  -- the quotient of the Laplace transform by the mass has a positive limit
+  have h := tendsto_setIntegral_exp_neg_mul_div_nhdsGT_zero hfin hR (by linarith)
+    (by simpa using hR.tendsto_div 1 one_pos)
+  have hΓ : 0 < 1 * Real.Gamma (β + 1) := by
+    rw [one_mul]
+    exact Real.Gamma_pos_of_pos (by linarith)
+  exact integrableOn_exp_neg_mul_of_eventually_ne_zero
+    ((h.eventually_ne hΓ.ne').mono fun _ hc' ↦ (div_ne_zero_iff.1 hc').1) hc
+
 /-- The common part of the theorems at `∞` and at `0⁺`, with the direct half as a hypothesis. -/
 private lemma isRegularlyVarying_measureReal_Ioc_iff {l : Filter ℝ} [l.NeBot]
     (hl : ∀ᶠ x in l, 0 < x) (hmul : ∀ s, 0 < s → Tendsto (fun x ↦ s * x) l l)
@@ -301,15 +341,11 @@ private lemma isRegularlyVarying_measureReal_Ioc_iff {l : Filter ℝ} [l.NeBot]
   have hU := measurable_measureReal_Ioc hx₀
   have hΓ (hβ : 0 ≤ β) : 0 < Real.Gamma (β + 1) := Real.Gamma_pos_of_pos (by linarith)
   have hone {f : ℝ → ℝ} (hf : Asymptotics.IsRegularlyVarying f β l) :
-      Tendsto (fun x ↦ f x / f x) l (𝓝 1) :=
-    tendsto_const_nhds.congr' (hf.eventually_pos.mono fun x hx ↦ (div_self hx.ne').symm)
+      Tendsto (fun x ↦ f x / f x) l (𝓝 1) := by simpa using hf.tendsto_div 1 one_pos
   refine ⟨fun hR ↦ ?_, fun hR ↦ ?_⟩
-  · have hβ : 0 ≤ β := by
-      refine hR.index_nonneg (by norm_num) two_inv_lt_one (Eventually.frequently ?_)
-      filter_upwards [hl] with x hx
-      refine measureReal_mono (Ioc_subset_Ioc_right (by linarith)) ?_
-      exact measure_Ioc_ne_top_of_integrableOn_exp_neg_mul (c := x₀⁻¹)
-        (by simpa only [← div_eq_inv_mul] using hx₀) x
+  · have hβ : 0 ≤ β := index_nonneg_of_isRegularlyVarying_measureReal_Ioc hl
+      (measure_Ioc_ne_top_of_integrableOn_exp_neg_mul (c := x₀⁻¹)
+        (by simpa only [← div_eq_inv_mul] using hx₀)) hR
     exact hR.of_tendsto_div (measurable_setIntegral_exp_neg_div hx₀) (hΓ hβ)
       (h hR (by linarith) (hone hR)) hmul
   · have hβ : 0 ≤ β := hR.index_nonneg (by norm_num) two_inv_lt_one
@@ -318,11 +354,8 @@ private lemma isRegularlyVarying_measureReal_Ioc_iff {l : Filter ℝ} [l.NeBot]
       (tendsto_measureReal_Ioc_div hl hmul hμ hR (by linarith) ?_) hmul
     simpa only [inv_mul_cancel₀ (hΓ hβ).ne'] using hone hR
 
-/-- **Karamata's theorem** for Laplace–Stieltjes transforms, regular variation of the mass at `∞`.
-If the Laplace transform of `μ` is finite at every `c > 0`, then `x ↦ μ (0, x]` is regularly varying
-of index `β` at `∞` if and only if the Laplace transform `c ↦ ∫_{(0, ∞)} exp (-c y) dμ(y)` is
-regularly varying of index `-β` at `0⁺`. -/
-theorem isRegularlyVarying_measureReal_Ioc_atTop_iff
+/-- The equivalence at `∞`, if the Laplace transform of `μ` is finite at every `c > 0`. -/
+private lemma isRegularlyVarying_measureReal_Ioc_atTop_iff_of_integrableOn
     (hμ : ∀ c, 0 < c → IntegrableOn (fun y ↦ Real.exp (-(c * y))) (Ioi 0) μ) :
     Asymptotics.IsRegularlyVarying (fun x ↦ μ.real (Ioc 0 x)) β atTop ↔
       Asymptotics.IsRegularlyVarying (fun c ↦ ∫ y in Ioi 0, Real.exp (-(c * y)) ∂μ) (-β)
@@ -334,6 +367,22 @@ theorem isRegularlyVarying_measureReal_Ioc_atTop_iff
     fun hR hβ h1 ↦ ?_
   simpa only [Function.comp_def, inv_inv, one_mul, ← div_eq_inv_mul] using
     ((tendsto_measureReal_Ioc_div_atTop_iff hμ hR hβ).1 h1).comp tendsto_inv_atTop_nhdsGT_zero
+
+/-- **Karamata's theorem** for Laplace–Stieltjes transforms, regular variation of the mass at `∞`.
+For every measure `μ` on `ℝ`, `x ↦ μ (0, x]` is regularly varying of index `β` at `∞` if and only if
+the Laplace transform `c ↦ ∫_{(0, ∞)} exp (-c y) dμ(y)` is regularly varying of index `-β` at `0⁺`.
+In these functions, an infinite mass and a divergent integral count as `0`. -/
+theorem isRegularlyVarying_measureReal_Ioc_atTop_iff :
+    Asymptotics.IsRegularlyVarying (fun x ↦ μ.real (Ioc 0 x)) β atTop ↔
+      Asymptotics.IsRegularlyVarying (fun c ↦ ∫ y in Ioi 0, Real.exp (-(c * y)) ∂μ) (-β)
+        (𝓝[>] 0) := by
+  -- each side implies that the Laplace transform is finite at every `c > 0`
+  refine ⟨fun hR ↦ ?_, fun hR ↦ ?_⟩
+  · exact (isRegularlyVarying_measureReal_Ioc_atTop_iff_of_integrableOn fun c hc ↦
+      integrableOn_exp_neg_mul_of_isRegularlyVarying_measureReal_Ioc hR hc).1 hR
+  · refine (isRegularlyVarying_measureReal_Ioc_atTop_iff_of_integrableOn fun c hc ↦
+      integrableOn_exp_neg_mul_of_eventually_ne_zero ?_ hc).2 hR
+    exact hR.eventually_pos.mono fun _ ↦ ne_of_gt
 
 /-- **Karamata's theorem** for Laplace–Stieltjes transforms, regular variation of the mass at `0⁺`.
 If the Laplace transform of `μ` is finite at one point `c₀`, then `x ↦ μ (0, x]` is regularly

@@ -29,6 +29,8 @@ regularly varying function of index `0`.
 * `Asymptotics.IsRegularlyVarying.index_unique`: the index is unique.
 * `Asymptotics.IsRegularlyVarying.index_nonneg`: the index is nonnegative if `f (t * x) ≤ f x` holds
   frequently, for some `t` in `(0, 1)`.
+* `Asymptotics.IsRegularlyVarying.tendsto_comp_const_mul_div`: if `g x / f x → a`, then
+  `g (t * x) / f x → a * t ^ ρ`.
 * `Asymptotics.isRegularlyVarying_const`, `Asymptotics.isRegularlyVarying_rpow`: a positive constant
   is slowly varying, and `x ↦ x ^ ρ` is regularly varying of index `ρ`.
 * `Asymptotics.IsRegularlyVarying.mul`, `Asymptotics.IsRegularlyVarying.inv`,
@@ -104,6 +106,15 @@ lemma IsRegularlyVarying.index_nonneg (hf : IsRegularlyVarying f ρ l) {t : ℝ}
   by_contra! hρ
   exact (Real.one_lt_rpow_of_pos_of_lt_one_of_neg ht0 ht1 hρ).not_ge h1
 
+/-- If `f` is regularly varying of index `ρ` along `l`, `g x / f x` tends to `a` along `l`, and the
+map `x ↦ t * x`, with `t > 0`, preserves `l`, then `g (t * x) / f x` tends to `a * t ^ ρ`. -/
+lemma IsRegularlyVarying.tendsto_comp_const_mul_div (hf : IsRegularlyVarying f ρ l) {a t : ℝ}
+    (hgf : Tendsto (fun x ↦ g x / f x) l (𝓝 a)) (ht : 0 < t)
+    (hl : Tendsto (fun x ↦ t * x) l l) :
+    Tendsto (fun x ↦ g (t * x) / f x) l (𝓝 (a * t ^ ρ)) := by
+  refine ((hgf.comp hl).mul (hf.tendsto_div t ht)).congr' ?_
+  filter_upwards [hf.eventually_pos_const_mul ht] with x hx using div_mul_div_cancel₀ hx.ne'
+
 /-! ### Calculus -/
 
 /-- A positive constant is slowly varying. -/
@@ -176,12 +187,10 @@ lemma of_isEquivalent (hf : IsRegularlyVarying f ρ l) (hg : Measurable g) (hgf 
   refine ⟨hg, ?_, fun t ht ↦ ?_⟩
   · filter_upwards [hf.eventually_pos, h1.eventually_const_lt one_pos] with x hx hx'
     exact (div_pos_iff_of_pos_right hx).1 hx'
-  · have h2 := ((h1.comp (hl t ht)).mul (hf.tendsto_div t ht)).div h1 one_ne_zero
+  · have h2 := (hf.tendsto_comp_const_mul_div h1 ht (hl t ht)).div h1 one_ne_zero
     rw [one_mul, div_one] at h2
     refine h2.congr' ?_
-    filter_upwards [hf.eventually_pos, hf.eventually_pos_const_mul ht] with x hx hx'
-    simp only [Pi.div_apply, Function.comp_apply]
-    rw [div_mul_div_cancel₀ hx'.ne', div_div_div_cancel_right₀ hx.ne']
+    filter_upwards [hf.eventually_pos] with x hx using div_div_div_cancel_right₀ hx.ne' _ _
 
 /-- A measurable function `g` whose ratio `g x / f x` to a regularly varying function `f` has a
 finite positive limit is regularly varying of the same index, along a filter that the maps
