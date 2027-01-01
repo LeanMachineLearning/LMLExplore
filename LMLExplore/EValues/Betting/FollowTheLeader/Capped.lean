@@ -160,7 +160,8 @@ theorem IsEProcess.ae_limsup_log_div_le_iSup_eintegral_log (Q : Measure ℝ≥0)
         IsProbabilityMeasure P :=
       isProbabilityMeasure_of_mem_constraintNull hP
     filter_upwards [hW.ae_limsup_log_div_le_bipolarRate Q hS] with ω hω
-    exact hω.trans ((bipolarRate_le_klInf Q hS).trans (klInf_le_iSup_eintegral_log Q hlog))
+    exact hω.trans ((bipolarRate_le_klInf Q fun P hP ↦ have := hS P hP; inferInstance).trans
+      (klInf_le_iSup_eintegral_log Q hlog))
   · rw [iSup_eintegral_log_eq_top Q hlog]
     exact ae_of_all _ fun _ ↦ le_top
 

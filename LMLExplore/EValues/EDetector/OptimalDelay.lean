@@ -438,7 +438,8 @@ theorem exists_isEDetector_tendsto_lordenDelay_div_log_of_lowerSemicontinuousAt
   refine ⟨D, hD, hD0, hcal, fun Q hQP hQ ↦ ?_⟩
   -- the bipolar rate is the smallest relative entropy where the latter is lower semicontinuous
   have hrate : bipolarRate Q S₁ = klInf Q S₁ :=
-    bipolarRate_eq_klInf_of_lowerSemicontinuousAt ⟨Q, hQP⟩ S₁ hS₁ (h𝒬 ⟨Q, hQP⟩ hQ)
+    bipolarRate_eq_klInf_of_lowerSemicontinuousAt ⟨Q, hQP⟩ S₁
+      (fun P hP ↦ (hS₁ P hP).measure_univ.le) (h𝒬 ⟨Q, hQP⟩ hQ)
   exact hrate ▸ hlim Q hQ
 
 /-- **Optimal detection from a weakly compact null** [Ram26, Corollary 4.10]. On a separable

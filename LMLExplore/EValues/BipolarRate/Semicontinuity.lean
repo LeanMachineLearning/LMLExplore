@@ -32,29 +32,32 @@ such that every probability measure `R` whose integrals of the `f i` are within 
 
 ## Main statements
 
-* `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klInf`: the probability under the
-  `m`-fold product of a member of the null of an event of empirical averages on whose laws the
-  smallest relative entropy to the null is at least `c` is at most `exp (- m c)`.
+* `ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klInf`: the measure, under the
+  `m`-fold product of a finite member of the null, of an event of empirical averages on whose laws
+  the smallest relative entropy to the null is at least `c` is at most `exp (- m c)`.
 * `ProbabilityTheory.exists_isEVar_exp_and_le_iSup_integral_div`: the bets on such an event of
   empirical averages of `n + 1` observations have normalized means of supremum at least `c` under
-  every probability measure whose integrals lie in a smaller box.
+  every probability measure whose integrals lie in a smaller box, for a null of measures of mass at
+  most one.
 * `ProbabilityTheory.le_bipolarRate_of_forall_le_klInf`: a level `c` up to which the smallest
-  relative entropy to the null is lower semicontinuous at `Q` is a lower bound on the bipolar rate.
+  relative entropy to the null is lower semicontinuous at `Q` is a lower bound on the bipolar rate,
+  for a null of measures of mass at most one.
 * `ProbabilityTheory.le_bipolarRate_of_forall_abs_measureReal_sub_le`: the same, for the
   neighbourhoods given by the masses of finitely many measurable sets.
 
 ## Implementation notes
 
-The lower bound is a Sanov-type argument with blocks of length one. The probability under `P ^ m`
-of the event `A` that the empirical averages of the test functions lie in the neighbourhood is at
-most `exp (- m c)` (`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klInf`, from
-`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one`, Csiszár's conditioning argument [Csi84]):
-condition `P ^ m` on that event, and use the superadditivity of the relative entropy over the
-coordinates and its convexity. The logarithm of the mixture `1/2 + (1/2) exp (m c) 1_A` is then a
-bounded measurable function whose exponential is an `m`-sample e-variable, and whose integral under
-`Q ^ m` is at least `m c Q ^ m (A) - log 2`
-(`ProbabilityTheory.exists_isEVar_exp_and_sub_log_two_le_integral`). The weak law of large numbers
-under `Q ^ m`, from Chebyshev's inequality
+The lower bound is a Sanov-type argument with blocks of length one. The measure under `P ^ m` of the
+event `A` that the empirical averages of the test functions lie in the neighbourhood is at most
+`exp (- m c)` (`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klInf`, from
+`ProbabilityTheory.ofReal_exp_mul_measure_pi_le_one_of_le_klIntegral`). A nonzero finite `P` is
+normalized to a probability measure, which shifts the level `c` by `log (P univ)`, and the bound for
+a probability measure is Csiszár's conditioning argument [Csi84]: condition `P ^ m` on that event,
+and use the superadditivity of the relative entropy over the coordinates and its convexity. The
+logarithm of the mixture `1/2 + (1/2) exp (m c) 1_A` is then a bounded measurable function whose
+exponential is an `m`-sample e-variable, and whose integral under `Q ^ m` is at least
+`m c Q ^ m (A) - log 2` (`ProbabilityTheory.exists_isEVar_exp_and_sub_log_two_le_integral`). The
+weak law of large numbers under `Q ^ m`, from Chebyshev's inequality
 (`ProbabilityTheory.one_sub_div_le_measureReal_pi_forall_abs_sum_div_sub_le_of_abs_sub_le`), gives
 `Q ^ m (A) ≥ 1 - D / m` for a constant `D`, so this is at least `m c - O(1)`; these steps are
 `ProbabilityTheory.exists_isEVar_exp_and_le_iSup_integral_div`. The rate is then at least the
@@ -78,30 +81,27 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧}
 
 /-- **Sanov-type bound under a null.** If every probability measure `R` whose integrals of the
 measurable functions `f i` are within `ε` of the `a i` has `c ≤ klInf R S`, then for every
-probability measure `P ∈ S`, the probability under `P ^ m` that the empirical averages of the `f i`
-are within `ε` of the `a i` is at most `exp (- m c)`. The functions need not be bounded. -/
+finite measure `P ∈ S`, the measure under `P ^ m` of the event that the empirical averages of the
+`f i` are within `ε` of the `a i` is at most `exp (- m c)`. The functions need not be bounded. -/
 lemma ofReal_exp_mul_measure_pi_le_one_of_le_klInf {k : ℕ} {f : Fin k → 𝓧 → ℝ}
     (hf : ∀ i, Measurable (f i)) {a : Fin k → ℝ} {ε c : ℝ} {S : Set (Measure 𝓧)}
-    {P : Measure 𝓧} [IsProbabilityMeasure P] (hP : P ∈ S)
+    {P : Measure 𝓧} [IsFiniteMeasure P] (hP : P ∈ S)
     (hU : ∀ R : Measure 𝓧, IsProbabilityMeasure R → (∀ i, |∫ x, f i x ∂R - a i| ≤ ε) →
       (c : EReal) ≤ klInf R S) (m : ℕ) :
     ENNReal.ofReal (Real.exp (m * c)) *
       (Measure.pi fun _ : Fin m ↦ P) {x | ∀ i, |(∑ j, f i (x j)) / m - a i| ≤ ε} ≤ 1 :=
-  ofReal_exp_mul_measure_pi_le_one hf (fun R hR hRf ↦ by
-    have h := (hU R hR fun i ↦ (hRf i).2).trans (klInf_le_klIntegral hP)
-    rw [klIntegral_eq_klDiv (by simp)] at h
-    rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_ennreal_ofReal]
-    exact max_le h (EReal.coe_ennreal_nonneg _)) m
+  ofReal_exp_mul_measure_pi_le_one_of_le_klIntegral hf
+    (fun R hR hRf ↦ (hU R hR fun i ↦ (hRf i).2).trans (klInf_le_klIntegral hP)) m
 
-/-- **The bets on a box of empirical averages.** Let `S` be a set of probability measures, and
-suppose that every probability measure `R` whose integrals of the bounded measurable functions
+/-- **The bets on a box of empirical averages.** Let `S` be a set of measures of mass at most one,
+and suppose that every probability measure `R` whose integrals of the bounded measurable functions
 `f i` are within `ε` of the `a i` has `c ≤ klInf R S`. There are bounded measurable functions `g n`
 of `n + 1` observations, with `exp (g n)` an e-variable for the `(n + 1)`-sample null, such that
 `c ≤ ⨆ n, (∫ g n ∂Q ^ (n + 1)) / (n + 1)` for every probability measure `Q` whose integrals of the
 `f i` are within some `δ < ε` of the `a i`. -/
 lemma exists_isEVar_exp_and_le_iSup_integral_div {k : ℕ} {f : Fin k → 𝓧 → ℝ}
     (hf : ∀ i, Measurable (f i)) {C : Fin k → ℝ} (hfC : ∀ i x, |f i x| ≤ C i) {a : Fin k → ℝ}
-    {ε c : ℝ} {S : Set (Measure 𝓧)} (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    {ε c : ℝ} {S : Set (Measure 𝓧)} (hS : ∀ P ∈ S, P Set.univ ≤ 1)
     (hU : ∀ R : Measure 𝓧, IsProbabilityMeasure R → (∀ i, |∫ x, f i x ∂R - a i| ≤ ε) →
       (c : EReal) ≤ klInf R S) :
     ∃ g : (n : ℕ) → (Fin (n + 1) → 𝓧) → ℝ, (∀ n, Measurable (g n)) ∧
@@ -118,10 +118,10 @@ lemma exists_isEVar_exp_and_le_iSup_integral_div {k : ℕ} {f : Fin k → 𝓧 �
   have hsan (n : ℕ) : ∀ μ ∈ sampleNull S (n + 1),
       ENNReal.ofReal (Real.exp (((n + 1 : ℕ) : ℝ) * c)) * μ (A n) ≤ 1 := by
     refine forall_mem_sampleNull.2 fun P hP ↦ ?_
-    have := hS P hP
+    have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
     exact ofReal_exp_mul_measure_pi_le_one_of_le_klInf hf hP hU _
   choose g hgm hgb hge hgmean using fun n ↦ exists_isEVar_exp_and_sub_log_two_le_integral
-    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS P hP).measure_univ.le) _)
+    (measure_univ_le_one_of_mem_sampleNull hS _)
     (measurableSet_setOf_forall_abs_sum_div_sub_le hf a ε (n + 1)) (hsan n)
   refine ⟨g, hgm, hgb, hge, fun Q _ δ hδ hQ ↦ ?_⟩
   -- Step 2: by the weak law of large numbers, `Q` charges the events with probability tending to
@@ -150,14 +150,15 @@ lemma exists_isEVar_exp_and_le_iSup_integral_div {k : ℕ} {f : Fin k → 𝓧 �
     _ ≤ _ := hgmean n (Measure.pi fun _ ↦ Q)
   exact le_of_tendsto' ((continuous_coe_real_ereal.tendsto _).comp hL) hle
 
-/-- **A lower bound on the bipolar rate from a neighbourhood of the alternative.** If there are
-finitely many bounded measurable functions `f i` and `ε > 0` such that every probability measure
-`R` whose integrals of the `f i` are within `ε` of those of `Q` is at relative entropy at least `c`
-from every member of `S`, then `c ≤ bipolarRate Q S`. This is the lower bound of [RR26,
-Theorem 4.1] at one level `c`; unlike `bipolarRate_eq_klInf_of_forall_exists_forall_le`, it
-applies also when the bipolar rate is smaller than `klInf Q S`. -/
+/-- **A lower bound on the bipolar rate from a neighbourhood of the alternative.** Let `S` be a null
+of measures of mass at most one. If there are finitely many bounded measurable functions `f i` and
+`ε > 0` such that every probability measure `R` whose integrals of the `f i` are within `ε` of those
+of `Q` is at relative entropy at least `c` from every member of `S`, then `c ≤ bipolarRate Q S`.
+This is the lower bound of [RR26, Theorem 4.1] at one level `c`; unlike
+`bipolarRate_eq_klInf_of_forall_exists_forall_le`, it applies also when the bipolar rate is smaller
+than `klInf Q S`. -/
 theorem le_bipolarRate_of_forall_le_klInf (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, IsProbabilityMeasure P) {c : EReal} {k : ℕ}
+    (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, P Set.univ ≤ 1) {c : EReal} {k : ℕ}
     {f : Fin k → 𝓧 → ℝ} {ε : ℝ} (hε : 0 < ε) (hfm : ∀ i, Measurable (f i))
     (hfC : ∀ i, ∃ C, ∀ x, |f i x| ≤ C)
     (h : ∀ R : Measure 𝓧, IsProbabilityMeasure R →
@@ -177,13 +178,14 @@ theorem le_bipolarRate_of_forall_le_klInf (Q : Measure 𝓧) [IsProbabilityMeasu
     exact integral_div_le_bipolarRate n.succ_ne_zero
       (LMLExplore.integrable_of_abs_le (hgm n) hB _) (hge n)
 
-/-- **A lower bound on the bipolar rate from the masses of finitely many sets.** If there are
-finitely many measurable sets `s i` charged by `Q` and `ε > 0` such that every probability measure
-`R` whose masses of the `s i` are within the relative error `ε` of those under `Q` is at relative
-entropy at least `c` from every member of `S`, then `c ≤ bipolarRate Q S`. This is
-`le_bipolarRate_of_forall_le_klInf` for the test functions `𝟙_{s i} / Q (s i)`. -/
+/-- **A lower bound on the bipolar rate from the masses of finitely many sets.** Let `S` be a null
+of measures of mass at most one. If there are finitely many measurable sets `s i` charged by `Q` and
+`ε > 0` such that every probability measure `R` whose masses of the `s i` are within the relative
+error `ε` of those under `Q` is at relative entropy at least `c` from every member of `S`, then
+`c ≤ bipolarRate Q S`. This is `le_bipolarRate_of_forall_le_klInf` for the test functions
+`𝟙_{s i} / Q (s i)`. -/
 theorem le_bipolarRate_of_forall_abs_measureReal_sub_le (Q : Measure 𝓧) [IsProbabilityMeasure Q]
-    (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, IsProbabilityMeasure P) {c : EReal} {k : ℕ}
+    (S : Set (Measure 𝓧)) (hS : ∀ P ∈ S, P Set.univ ≤ 1) {c : EReal} {k : ℕ}
     {s : Fin k → Set 𝓧} (hs : ∀ i, MeasurableSet (s i)) (hQs : ∀ i, 0 < Q.real (s i)) {ε : ℝ}
     (hε : 0 < ε) (h : ∀ R : Measure 𝓧, IsProbabilityMeasure R →
       (∀ i, |R.real (s i) - Q.real (s i)| ≤ ε * Q.real (s i)) → c ≤ klInf R S) :

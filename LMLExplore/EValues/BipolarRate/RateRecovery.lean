@@ -224,7 +224,8 @@ theorem exists_isEProcess_attainsBipolarRate_of_lowerSemicontinuousAt [Topologic
   -- empirical averages of `n + 1` observations lie in the box of `Q`
   choose g hgm hgb hge hg using fun p : (c : ℚ) × T c ↦
     exists_isEVar_exp_and_le_iSup_integral_div (fun i ↦ (f p.1 p.2 i).continuous.measurable)
-      (fun i x ↦ by simpa [Real.norm_eq_abs] using (f p.1 p.2 i).norm_coe_le_norm x) hS₁
+      (fun i x ↦ by simpa [Real.norm_eq_abs] using (f p.1 p.2 i).norm_coe_le_norm x)
+      (fun P hP ↦ (hS₁ P hP).measure_univ.le)
       (fun R hR hRf ↦ (hbox p.1 p.2 (hTI p.1 p.2.property) ⟨R, hR⟩ hRf).le)
   refine (exists_isEProcess_attainsBipolarRate_of_le_iSup
     (len := fun p : ((c : ℚ) × T c) × ℕ ↦ p.2 + 1) (g := fun p ↦ g p.1 p.2)
@@ -235,7 +236,8 @@ theorem exists_isEProcess_attainsBipolarRate_of_lowerSemicontinuousAt [Topologic
   -- Step 3: at an alternative `Q'`, a rational level `c` below `klInf Q' S₁ = bipolarRate Q' S₁`,
   -- and a center `Q` whose box of half width contains `Q'`
   have hΓ : bipolarRate Q' S₁ = klInf Q' S₁ :=
-    bipolarRate_eq_klInf_of_lowerSemicontinuousAt ⟨Q', hQ'P⟩ S₁ hS₁ (h𝒬 ⟨Q', hQ'P⟩ hQ')
+    bipolarRate_eq_klInf_of_lowerSemicontinuousAt ⟨Q', hQ'P⟩ S₁
+      (fun P hP ↦ (hS₁ P hP).measure_univ.le) (h𝒬 ⟨Q', hQ'P⟩ hQ')
   refine le_of_forall_lt_imp_le_of_dense fun x hx ↦ ?_
   rw [hΓ] at hx
   obtain ⟨c, hxc, hc⟩ := EReal.exists_rat_btwn_of_lt hx

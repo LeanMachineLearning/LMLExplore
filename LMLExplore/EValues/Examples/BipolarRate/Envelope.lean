@@ -8,13 +8,13 @@ module
 public import LMLExplore.EValues.Examples.BipolarRate.Circle
 public import LMLExplore.MeasureTheory.Measure.TauEnvelope
 import LMLExplore.EValues.BipolarRate.Envelope
+import LMLExplore.EValues.BipolarRate.Game
 import LMLExplore.EValues.Examples.BipolarRate.FiniteSupport
 import LMLExplore.MeasureTheory.Function.SimpleFunc.Basic
 import LMLExplore.MeasureTheory.Group.AddCircle
 import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
 import Mathlib.MeasureTheory.Integral.Average
-import TauCeti.InformationTheory.KullbackLeibler.Variational
 import TauCeti.MeasureTheory.Measure.Haar.UnitAddTorus
 
 /-!
@@ -174,20 +174,10 @@ private lemma le_klInf_finitelySupported_mixtures [MeasurableSingletonClass 𝓧
   have hRf : ∫ x, f x ∂R = t * (1 - R.real s) := by
     rw [hf_def, integral_indicator_const _ hsm, probReal_compl_eq_one_sub hs.measurableSet,
       smul_eq_mul, mul_comm]
-  have hDV := TauCeti.ofReal_integral_sub_log_integral_exp_le_klDiv (μ := R)
-    (ν := (1 - ε) • F + ε • Q) ((integrable_const t).indicator hsm) hexpi
-  rw [klIntegral_eq_klDiv (by simp [tsub_add_cancel_of_le hε])]
-  calc ((t * (1 - R.real C) - Real.log (e * Real.exp t + (1 - e)) : ℝ) : EReal)
-  _ ≤ ((∫ x, f x ∂R - Real.log (∫ x, Real.exp (f x) ∂((1 - ε) • F + ε • Q)) : ℝ) :
-      EReal) := by
-    rw [hRf, hZ]
-    exact EReal.coe_le_coe_iff.2 (by nlinarith)
-  _ ≤ ((ENNReal.ofReal (∫ x, f x ∂R -
-      Real.log (∫ x, Real.exp (f x) ∂((1 - ε) • F + ε • Q))) : ℝ≥0∞) : EReal) := by
-    rw [EReal.coe_ennreal_ofReal]
-    exact EReal.coe_le_coe_iff.2 (le_max_left _ _)
-  _ ≤ (klDiv R ((1 - ε) • F + ε • Q) : EReal) :=
-    EReal.coe_ennreal_le_coe_ennreal_iff.2 hDV
+  -- no bet pays more than the relative entropy
+  refine le_trans ?_ (betPayoff_le_klIntegral ((integrable_const t).indicator hsm) hexpi)
+  rw [betPayoff_def, hRf, hZ]
+  exact EReal.coe_le_coe_iff.2 (by nlinarith)
 
 /-- For `0 < e ≤ 1`, `t - log (e e^t + 1 - e) → - log e` as `t → ∞`. -/
 private lemma tendsto_sub_log_mul_exp_add {e : ℝ} (he : 0 < e) (he1 : e ≤ 1) :

@@ -294,7 +294,8 @@ theorem bipolarRate_coset_mixtures (hε : ε ≤ 1) :
     isProbabilityMeasure_of_mem_coset_mixtures hε hP
   have hSC : ∀ P ∈ S, ∃ C, P Cᶜ ≤ ε ∧ ∀ a ∈ C, ∀ b ∈ C, a - b ∈ ratCircle := fun P hP ↦
     (exists_measure_compl_eq_of_mem_coset_mixtures hP).imp fun _ ↦ .imp_left le_of_eq
-  exact le_antisymm ((bipolarRate_le_klInf volume hS).trans_eq
+  exact le_antisymm ((bipolarRate_le_klInf volume
+    fun P hP ↦ have := hS P hP; inferInstance).trans_eq
     (klInf_coset_mixtures hε))
     (log_inv_le_bipolarRate_of_forall_le_maxLogGrowth hε fun n hn ↦ log_le_maxLogGrowth hS hSC hn)
 

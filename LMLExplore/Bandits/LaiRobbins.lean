@@ -333,7 +333,7 @@ theorem eventually_mul_log_le_integral_pullCount_of_isConsistent [DecidableEq α
       obtain ⟨hνν', -, hQ⟩ := hν'
       exact halg.eventually_integral_sub_pullCount_le_rpow hν'M (sub_pos.2 hQ)
         (fun b hb ↦ sub_iSup_le_gap (hνν' b hb) a) hp) ?_
-  rw [himage, sigmaBipolarRate_eq_klInf _ fun Q (hQ : Q ∈ M a ∧ _) ↦ hM Q hQ.1,
+  rw [himage, sigmaBipolarRate_eq_klInf _ fun Q (hQ : Q ∈ M a ∧ _) ↦ (hM Q hQ.1).measure_univ.le,
     ← coe_dInf_eq_klInf fun Q hQ ↦ (hM Q hQ).measure_univ.trans measure_univ.symm]
   exact EReal.coe_mul_coe_ennreal_lt_one_of_ofReal_lt_inv hc
 

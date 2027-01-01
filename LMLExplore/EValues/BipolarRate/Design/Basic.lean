@@ -15,6 +15,7 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.KLInf.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import Statlib.Divergence.KullbackLeibler.CondKL
 import TauCeti.Data.EReal.Operations
 
 /-!
@@ -541,7 +542,7 @@ the table of the empty design is a point mass under every instance. -/
 lemma bipolarRate_designLaw_zero (μ : α → Measure 𝓧) (hΛ : Λ.Nonempty) :
     bipolarRate (designLaw μ 0) ((fun ν ↦ designLaw ν 0) '' Λ) = 0 := by
   simp_rw [designLaw_zero, hΛ.image_const]
-  rw [bipolarRate_singleton, klDiv_self, EReal.coe_ennreal_zero]
+  rw [bipolarRate_singleton_eq_klDiv, klDiv_self, EReal.coe_ennreal_zero]
 
 /-- **The rate of the designs and the bipolar rates of blocks.** The rate of the designs is the
 supremum over the designs `r` of the bipolar rate of the tables of `r` against the tables of the

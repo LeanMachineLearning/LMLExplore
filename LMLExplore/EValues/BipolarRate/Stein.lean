@@ -27,8 +27,8 @@ the optimal growth rate of the evidence against the i.i.d. null [RR26], also whe
 [EVR26, Note 01]: the exponent does not depend on `β`, a strong converse. Nothing is assumed on
 `S₁` besides that its members are probability measures: no domination, convexity or compactness.
 For a simple null `{P₁}`, the bipolar rate is `klDiv Q₁ P₁`
-(`ProbabilityTheory.bipolarRate_singleton`), and this is the Chernoff–Stein lemma with its strong
-converse.
+(`ProbabilityTheory.bipolarRate_singleton_eq_klDiv`), and this is the Chernoff–Stein lemma
+with its strong converse.
 
 The two bounds are obtained from `ProbabilityTheory.le_liminf_neg_log_minTestSize_map_initSeg_div`
 and `ProbabilityTheory.limsup_neg_log_minTestSize_map_initSeg_div_le`, which hold for any null of
@@ -144,6 +144,6 @@ theorem tendsto_neg_log_minTestSize_div_klDiv (Q₁ P₁ : Measure 𝓧) [IsProb
       {Measure.pi fun _ : Fin n ↦ P₁} β) / (n : EReal)) atTop (𝓝 (klDiv Q₁ P₁ : EReal)) := by
   have h := tendsto_neg_log_minTestSize_div_bipolarRate Q₁ (S₁ := {P₁})
     (fun P hP ↦ by rw [Set.mem_singleton_iff.1 hP]; infer_instance) hβ0 hβ1
-  simpa only [sampleNull_singleton, bipolarRate_singleton] using h
+  simpa only [sampleNull_singleton, bipolarRate_singleton_eq_klDiv] using h
 
 end ProbabilityTheory

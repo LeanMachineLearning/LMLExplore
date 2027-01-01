@@ -66,6 +66,9 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
 * `ProbabilityTheory.klIntegral_nonneg`: `0 ≤ klIntegral μ ν` when `ν univ ≤ μ univ`.
 * `ProbabilityTheory.eq_of_klIntegral_eq_zero`: for `ν univ ≤ μ univ`, `klIntegral μ ν = 0`
   implies `μ = ν`.
+* `ProbabilityTheory.mul_klIntegral_le_klIntegral_add_of_mul_klDiv_le`: for
+  `ξ univ ≤ μ univ ≤ ν univ`, `0 ≤ t ≤ 1` and `0 ≤ δ`, the inequality
+  `t * klDiv μ ξ ≤ klDiv ν ξ + δ` implies `t * klIntegral μ ξ ≤ klIntegral ν ξ + δ`.
 * `ProbabilityTheory.klIntegral_map_le`: data processing for `klIntegral` along a measurable map.
 * `ProbabilityTheory.klIntegral_eq_iSup_integral_sub_integral_exp_add`: the variational formula for
   `klIntegral`.
@@ -100,7 +103,8 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
   `c • μ ≤ ν`, `klIntegral μ ν ≤ log (1 / c)`.
 * `ProbabilityTheory.klIntegral_pi`: the tensorization
   `klIntegral (Measure.pi μ) (Measure.pi ν) = ∑ i, klIntegral (μ i) (ν i)`, for probability
-  measures `μ i` and finite measures `ν i` indexed by a finite type.
+  measures `μ i` and finite measures `ν i` indexed by a finite type, and
+  `ProbabilityTheory.klIntegral_pi_const`: its case of identical factors.
 
 ## Implementation notes
 
@@ -270,6 +274,26 @@ theorem eq_of_klIntegral_eq_zero (h : ν univ ≤ μ univ) (h0 : klIntegral μ �
     rw [h1, EReal.coe_nonpos, sub_nonpos]
     exact ENNReal.toReal_mono (measure_ne_top μ univ) h
   exact_mod_cast le_antisymm h2 (EReal.coe_ennreal_nonneg _)
+
+/-- An inequality `t * klDiv μ ξ ≤ klDiv ν ξ + δ` between relative entropies to a finite measure
+`ξ`, with `0 ≤ t ≤ 1` and `0 ≤ δ`, implies the same inequality for `klIntegral`, for finite measures
+with `ξ univ ≤ μ univ ≤ ν univ`: in particular for probability measures `μ` and `ν` and a measure
+`ξ` of mass at most one. -/
+theorem mul_klIntegral_le_klIntegral_add_of_mul_klDiv_le {ξ : Measure Ω} [IsFiniteMeasure ξ]
+    (hξ : ξ univ ≤ μ univ) (hμν : μ univ ≤ ν univ) {t δ : ℝ} (ht0 : 0 ≤ t) (ht1 : t ≤ 1)
+    (hδ : 0 ≤ δ) (h : ENNReal.ofReal t * klDiv μ ξ ≤ klDiv ν ξ + ENNReal.ofReal δ) :
+    t * klIntegral μ ξ ≤ klIntegral ν ξ + δ := by
+  have hξ' : ξ.real univ ≤ μ.real univ := ENNReal.toReal_mono (measure_ne_top _ _) hξ
+  have hμν' : μ.real univ ≤ ν.real univ := ENNReal.toReal_mono (measure_ne_top _ _) hμν
+  have h' : (t : EReal) * klDiv μ ξ ≤ klDiv ν ξ + δ := by
+    simpa [ht0, hδ] using EReal.coe_ennreal_le_coe_ennreal_iff.2 h
+  rw [klIntegral_eq_klDiv_add_coe_sub, klIntegral_eq_klDiv_add_coe_sub,
+    EReal.left_distrib_of_nonneg_of_ne_top (EReal.coe_nonneg.2 ht0) (EReal.coe_ne_top t),
+    add_right_comm]
+  -- the differences of the masses satisfy `t (μ univ - ξ univ) ≤ ν univ - ξ univ`
+  refine add_le_add h' ?_
+  rw [← EReal.coe_mul, EReal.coe_le_coe_iff]
+  nlinarith
 
 /-- **Data processing** for `klIntegral` along a measurable map. -/
 theorem klIntegral_map_le {g : Ω → Ω'} (hg : Measurable g) :
@@ -590,5 +614,14 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
   _ = ∑ i, klIntegral (μ i) (ν i) := Finset.sum_congr rfl fun i _ ↦ by
     rw [hνP i, klIntegral_smul_right (hc0 i) (hc i), klIntegral_eq_klDiv (by simp), sub_eq_add_neg]
     simp
+
+/-- **Tensorization of `klIntegral` for identical factors.** For a probability measure `μ` and a
+finite measure `ν`, the divergence between their products indexed by a finite type `ι` is
+`Fintype.card ι` times `klIntegral μ ν`. -/
+theorem klIntegral_pi_const {ι : Type*} [Fintype ι] (μ ν : Measure Ω) [IsProbabilityMeasure μ]
+    [IsFiniteMeasure ν] :
+    klIntegral (Measure.pi fun _ : ι ↦ μ) (Measure.pi fun _ : ι ↦ ν) =
+      Fintype.card ι * klIntegral μ ν := by
+  simp [klIntegral_pi, EReal.nsmul_eq_mul]
 
 end ProbabilityTheory

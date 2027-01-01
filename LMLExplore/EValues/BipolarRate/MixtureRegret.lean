@@ -14,6 +14,7 @@ import LMLExplore.EValues.Numeraire
 import LMLExplore.InformationTheory.KullbackLeibler.Convex
 import LMLExplore.MeasureTheory.Constructions.Pi
 import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
+import Statlib.Divergence.KullbackLeibler.CondKL
 import TauCeti.MeasureTheory.Measure.GiryMonad
 
 /-!

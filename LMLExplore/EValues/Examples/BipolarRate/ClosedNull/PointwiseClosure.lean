@@ -190,7 +190,8 @@ theorem sigmaBipolarRate_cond_dirac_mixtures [IsProbabilityMeasure Q] (hQ : ∀ 
     sigmaBipolarRate Q (Set.range fun j : ℕ ↦
       (2⁻¹ : ℝ≥0∞) • Q[|{j}ᶜ] + (2⁻¹ : ℝ≥0∞) • Measure.dirac (j + 1)) = ⊤ := by
   rw [sigmaBipolarRate_eq_klInf_of_countable Q (forall_mem_range.2 fun j ↦
-      isProbabilityMeasure_cond_dirac_mixture (measure_compl_singleton_ne_zero hQ j))
+      (isProbabilityMeasure_cond_dirac_mixture
+        (measure_compl_singleton_ne_zero hQ j)).measure_univ.le)
     (countable_range _), klInf_cond_dirac_mixtures hQ]
 
 end ProbabilityTheory

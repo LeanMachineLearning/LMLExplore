@@ -85,7 +85,7 @@ theorem bipolarRate_eq_klInf_of_setFinite {S₁ : Set (Measure 𝓧)} (hfin : S�
     have hP' : ∀ P' ∈ ({P} : Set (Measure 𝓧)), IsProbabilityMeasure P' := by
       rintro _ rfl
       exact hP
-    rw [Set.insert_eq, bipolarRate_union Q hP' hS, ih hS, bipolarRate_singleton, klInf_union,
-      klInf_singleton, klIntegral_eq_klDiv (by simp)]
+    rw [Set.insert_eq, bipolarRate_union Q hP' hS, ih hS, bipolarRate_singleton_eq_klDiv,
+      klInf_union, klInf_singleton, klIntegral_eq_klDiv (by simp)]
 
 end ProbabilityTheory

@@ -69,7 +69,7 @@ these rates is less than the bipolar rate.
 
 * `ProbabilityTheory.cellRate_le_bipolarRate`, `ProbabilityTheory.blockCellRate_le_bipolarRate`: the
   rate of a finite measurable partition, of the observation space or of the blocks of `m`
-  observations, is at most the bipolar rate.
+  observations, is at most the bipolar rate, for a null of measures of mass at most one.
 * `ProbabilityTheory.bipolarRate_eq_iSup_iInf_klDiv_map`: the bipolar rate as a supremum over the
   finite measurable partitions of the blocks [DS26, Theorem 4.16].
 * `ProbabilityTheory.blockPartitionDivergence_div_le_bipolarRate`,
@@ -170,13 +170,14 @@ theorem cellRate_eq_iInf_klDiv [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁,
   exact iInf_image
 
 /-- **The rate of a finite measurable partition is at most the bipolar rate** [DS26, Theorem 4.16;
-EVR26, Note 71]: for a probability measure `Q`, a null `S₁` of probability measures and a measurable
-map `f` to a finite set of cells. Both sides may be infinite. -/
+EVR26, Note 71]: for a probability measure `Q`, a null `S₁` of measures of mass at most one and a
+measurable map `f` to a finite set of cells. Both sides may be infinite. -/
 theorem cellRate_le_bipolarRate [Finite ι] [IsProbabilityMeasure Q]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hf : Measurable f) :
+    (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (hf : Measurable f) :
     cellRate Q S₁ f ≤ bipolarRate Q S₁ := by
-  rw [cellRate_def, ← bipolarRate_eq_klInf_of_finite _ _ (isProbabilityMeasure_of_mem_mapNull hS₁)]
-  exact bipolarRate_map_le Q (fun P hP ↦ have := hS₁ P hP; inferInstance) hf
+  rw [cellRate_def,
+    ← bipolarRate_eq_klInf_of_finite _ _ (measure_univ_le_one_of_mem_mapNull hS₁)]
+  exact bipolarRate_map_le Q (fun P hP ↦ ⟨(hS₁ P hP).trans_lt ENNReal.one_lt_top⟩) hf
 
 /-! ### The rate of one partition of blocks -/
 
@@ -222,20 +223,19 @@ theorem blockCellRate_eq_iInf_klDiv [IsProbabilityMeasure Q]
     sampleNull_def, iInf_image]
 
 /-- **The rate of a finite measurable partition of the blocks is at most the bipolar rate** [DS26,
-Theorem 4.16; EVR26, Note 71]: for a probability measure `Q`, a null `S₁` of probability measures
-and a measurable map `g` from the blocks of `m` observations to a finite set of cells. Both sides
-may be infinite. -/
+Theorem 4.16; EVR26, Note 71]: for a probability measure `Q`, a null `S₁` of measures of mass
+at most one and a measurable map `g` from the blocks of `m` observations to a finite set of cells.
+Both sides may be infinite. -/
 theorem blockCellRate_le_bipolarRate [Finite ι] [IsProbabilityMeasure Q]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hg : Measurable g) :
+    (hS₁ : ∀ P ∈ S₁, P Set.univ ≤ 1) (hg : Measurable g) :
     blockCellRate Q S₁ g ≤ bipolarRate Q S₁ := by
-  have hS₁' : ∀ P ∈ S₁, P Set.univ ≤ 1 := fun P hP ↦ (hS₁ P hP).measure_univ.le
   rcases eq_or_ne m 0 with rfl | hm
   · rw [blockCellRate_zero]
-    exact bipolarRate_nonneg Q hS₁'
+    exact bipolarRate_nonneg Q hS₁
   -- the bipolar rate of the blocks of `m` observations is `m` times that of the observations
   rw [blockCellRate_def, EReal.div_le_iff_le_mul (by exact_mod_cast hm.bot_lt)
-    (EReal.natCast_ne_top m), ← bipolarRate_pi_sampleNull Q hS₁' hm]
-  exact cellRate_le_bipolarRate (isProbabilityMeasure_of_mem_sampleNull hS₁ m) hg
+    (EReal.natCast_ne_top m), ← bipolarRate_pi_sampleNull Q hS₁ hm]
+  exact cellRate_le_bipolarRate (measure_univ_le_one_of_mem_sampleNull hS₁ m) hg
 
 end CellRate
 
@@ -269,7 +269,7 @@ theorem bipolarRate_eq_iSup_iInf_klDiv_map (Q₁ : Measure 𝓧) [IsProbabilityM
     exact maxEPower_le_klInf fun μ hμ ↦ ⟨(measure_univ_le_one_of_mem_mapNull
       (measure_univ_le_one_of_mem_sampleNull hS₁' _) μ hμ).trans_lt ENNReal.one_lt_top⟩
   · rw [← blockCellRate_eq_iInf_klDiv hS₁]
-    exact blockCellRate_le_bipolarRate hS₁ hf
+    exact blockCellRate_le_bipolarRate hS₁' hf
 
 /-! ### The best partitions of the blocks of a fixed length -/
 

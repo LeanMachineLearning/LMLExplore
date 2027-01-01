@@ -20,7 +20,7 @@ import Mathlib.NumberTheory.ZetaValues
 /-!
 # The block criterion for `d = klInf` needs a finite smallest relative entropy
 
-For a null `S` of probability measures with `klInf Q S < ∞`, the bipolar rate `d` equals
+For a null `S` of measures of mass at most one with `klInf Q S < ∞`, the bipolar rate `d` equals
 `klInf Q S` exactly when, for every `η > 0`, some `n ≥ 1` and some basic neighbourhood of `Q ^ n`
 for the topology of the integrals of the bounded measurable functions contain only laws at
 relative entropy at least `n (klInf Q S - η)` from every `P ^ n`, `P ∈ S`
@@ -138,16 +138,16 @@ theorem not_bipolarRate_eq_klInf_iff_of_klDiv_eq_top
         ∀ R : Measure (Fin n → 𝓧), IsProbabilityMeasure R →
           (∀ i, |∫ x, g i x ∂R - ∫ x, g i x ∂(Measure.pi fun _ : Fin n ↦ Q)| ≤ ε) →
           ∀ P' ∈ ({P} : Set (Measure 𝓧)), (n : EReal) * (klInf Q {P} - η) ≤
-            ((klDiv R (Measure.pi fun _ : Fin n ↦ P') : ℝ≥0∞) : EReal)) := by
+            klIntegral R (Measure.pi fun _ : Fin n ↦ P')) := by
   have hkl : klInf Q {P} = ⊤ := by
     rw [klInf_singleton, klIntegral_eq_klDiv (by simp), hQP, EReal.coe_ennreal_top]
-  rw [bipolarRate_singleton, hQP, EReal.coe_ennreal_top, hkl]
+  rw [bipolarRate_singleton_eq_klDiv, hQP, EReal.coe_ennreal_top, hkl]
   intro h
   obtain ⟨n, k, g, ε, hn, hε, hg, hgb, hR⟩ := h.1 rfl 1 one_pos
   obtain ⟨R, hR1, hRg, hRP⟩ := exists_klDiv_pi_ne_top_forall_abs_integral_sub_le Q P hP n hg hgb hε
   have h1 := hR R hR1 hRg P rfl
   rw [EReal.top_sub_coe, EReal.mul_top_of_pos (by exact_mod_cast Nat.pos_of_ne_zero hn),
-    top_le_iff, EReal.coe_ennreal_eq_top_iff] at h1
+    top_le_iff, klIntegral_eq_klDiv (by simp), EReal.coe_ennreal_eq_top_iff] at h1
   exact hRP h1
 
 /-! ### The inverse-square law against the geometric law -/

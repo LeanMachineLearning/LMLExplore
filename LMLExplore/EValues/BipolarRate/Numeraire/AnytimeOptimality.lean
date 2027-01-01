@@ -278,7 +278,7 @@ theorem numeraireEqRnDeriv_iff_maxLogGrowth_one_eq_klInf [Countable 𝓧] [Measu
   obtain ⟨P, hP, hPd⟩ := exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral Q hS hne
   refine (numeraireEqRnDeriv_iff_exists_klIntegral_le hS1 (h ▸ hd)).2 ⟨P, hcl hP, ?_⟩
   rw [← hPd, h]
-  exact bipolarRate_le_klInf Q hS
+  exact bipolarRate_le_klInf Q fun P hP ↦ have := hS P hP; inferInstance
 
 /-- **If the numeraire of one observation is a likelihood ratio to a null law, the numeraires are
 products**, for a probability measure `Q` and a null of measures of mass at most one. The bipolar
@@ -340,13 +340,13 @@ theorem numeraireEqProd_iff_maxLogGrowth_one_eq_bipolarRate [IsProbabilityMeasur
   rw [← h, maxLogGrowth_one, maxEPower_eq_eintegral_numeraire hS]
 
 /-- **If one observation attains the smallest relative entropy to the null, the numeraires are
-products**, when the bipolar rate is finite. -/
+products**, for a null of measures of mass at most one and when the bipolar rate is finite. -/
 theorem numeraireEqProd_of_maxLogGrowth_one_eq_klInf [IsProbabilityMeasure Q]
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hd : bipolarRate Q S ≠ ⊤)
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hd : bipolarRate Q S ≠ ⊤)
     (h : maxLogGrowth Q S 1 = klInf Q S) : NumeraireEqProd Q S :=
-  (numeraireEqProd_iff_maxLogGrowth_one_eq_bipolarRate
-    (fun P hP ↦ (hS P hP).measure_univ.le) hd).2
-      (bipolarRate_eq_maxLogGrowth_one_of_klInf_le Q hS h.ge).symm
+  (numeraireEqProd_iff_maxLogGrowth_one_eq_bipolarRate hS hd).2
+    (bipolarRate_eq_maxLogGrowth_one_of_klInf_le Q
+      (fun P hP ↦ ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩) h.ge).symm
 
 /-! ### Products of numeraires at stopping times -/
 
