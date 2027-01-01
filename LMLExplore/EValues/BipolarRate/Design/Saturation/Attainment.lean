@@ -284,7 +284,7 @@ theorem exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le (μ : α → M
     (ν := ν) hlim
   refine ⟨𝓤.map ν, S, Ultrafilter.mem_map.2 (Ultrafilter.mem_coe.1 (univ_mem' hν)), hS1,
     fun n B hB ↦ (hSn n B hB).trans_eq ?_, ?_⟩
-  · exact ultrafilterContent_eq_iff.2 (tendsto_map'_iff.1 (tendsto_ultrafilterContent _ _ B))
+  · rw [ultrafilterContent_map]
   · rw [hD]
     refine sum_mul_klIntegral_le_of_tendsto ?_ hkl fun a ha ↦ hSkl a ha
     simpa using tendsto_const_nhds.add ((ENNReal.tendsto_coe.2 hε).mono_left h𝓤)
@@ -320,9 +320,8 @@ theorem exists_mem_designSaturation_sum_mul_klIntegral_eq_designGrowth (μ : α 
     exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le μ hΛ hx
   refine ⟨S, mem_designSaturation_iff.2 ⟨fun a ↦ ⟨(hS1 a).trans_lt ENNReal.one_lt_top⟩,
     fun n _ ↦ ?_⟩, hS⟩
-  exact mem_effectiveSet_of_measure_le_liminf (l := 𝓥) (μs := fun ν ↦ designLaw ν n)
-    (mem_of_superset h𝓥 fun ν hν ↦ subset_effectiveSet (mem_image_of_mem _ hν))
-    fun B hB ↦ (hSn n B hB).trans_eq (tendsto_ultrafilterContent 𝓥 _ B).liminf_eq.symm
+  exact mem_effectiveSet_of_le_ultrafilterContent
+    (mem_of_superset h𝓥 fun ν hν ↦ subset_effectiveSet (mem_image_of_mem _ hν)) (hSn n)
 
 /-- **A formula for the growth of the designs** [EVR26, Note 58, Theorem 2]. For an instance `μ` of
 probability measures and a nonempty set `Λ` of instances of probability measures, the growth of the
