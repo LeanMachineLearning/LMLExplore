@@ -48,6 +48,7 @@ API = "https://api.github.com"
 TOPIC = "lmlexplore-paper"
 ROADMAPS = "LeanMachineLearning/LMLRoadmaps"
 FORMALIZE = "https://leanmachinelearning.org/formalize/"
+LIBRARY = "https://leanmachinelearning.org/library/"
 TEMPLATE = "https://github.com/LeanMachineLearning/lml-paper-template"
 #: A repository's `owner/name`, as GitHub allows them.
 FULL_NAME = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$")
@@ -286,9 +287,9 @@ def decl(item: Item) -> str | None:
     return m.group(1) if m else None
 
 
-def decl_link(name: str, up: str) -> str:
-    """A declaration of LMLExplore, on the referee site at the root of LMLExplore's site."""
-    return f'<a href="{up}#/d/{urllib.parse.quote(name, safe="")}"><code>{esc(name)}</code></a>'
+def decl_link(name: str) -> str:
+    """A declaration of LMLExplore, on the library site."""
+    return f'<a href="{LIBRARY}#/d/{urllib.parse.quote(name, safe="")}"><code>{esc(name)}</code></a>'
 
 
 def paper_link(paper: Paper) -> str:
@@ -317,7 +318,7 @@ def papers_page(papers: list[Paper], repo: str) -> str:
     waiting = sum(1 for p in papers for it in p.items if it.tag in ("target", "refactor", "staged")
                   and not any(pr["state"] == "merged" for pr in it.prs) and not it.status.startswith("merged"))
     out = ['<div class="library-header"><p><strong>Papers</strong></p>'
-           '<p>Research papers formalized on top of <a href="../">LMLExplore</a></p></div>',
+           '<p>Research papers formalized on top of <a href="' + LIBRARY + '">LMLExplore</a></p></div>',
            tiles([("papers", str(len(papers))), ("main results proved", f"{proved}/{total}"),
                   ("pull requests merged", str(merged)), ("items still to contribute", str(waiting))])]
     out.append(section("How papers get here", (
@@ -361,12 +362,11 @@ def papers_page(papers: list[Paper], repo: str) -> str:
 
 
 def material_page(papers: list[Paper], repo: str) -> str:
-    up = "../../"  # the referee site, at the root of LMLExplore's site
     items = [(p, it) for p in papers for it in p.items]
     by_tag = {t: [(p, it) for p, it in items if it.tag == t] for t in ("target", "refactor", "staged", "exists", "paper")}
     used = {decl(it) for _, it in by_tag["exists"] if decl(it)}
     out = ['<div class="library-header"><p><strong>What the papers bring</strong></p>'
-           '<p>The general results of the <a href="../">papers</a> built on <a href="../../">LMLExplore</a>, '
+           '<p>The general results of the <a href="../">papers</a> built on <a href="' + LIBRARY + '">LMLExplore</a>, '
            "and where each one goes</p></div>",
            tiles([("for roadmap targets", str(len(by_tag["target"]))), ("refactors", str(len(by_tag["refactor"]))),
                   ("staged, with a proposed target", str(len(by_tag["staged"]))),
@@ -407,7 +407,7 @@ def material_page(papers: list[Paper], repo: str) -> str:
                        "".join(cards) or '<p class="muted">None yet.</p>', "targets"))
 
     # Refactors.
-    rows = "".join(f'<tr><td>{decl_link(decl(it), up) if decl(it) else inline(it.link)}</td>'
+    rows = "".join(f'<tr><td>{decl_link(decl(it)) if decl(it) else inline(it.link)}</td>'
                    f"<td>{inline(it.text)}{file_links(p, it)}</td><td>{paper_link(p)} {esc(it.id)}</td>"
                    f"<td>{status(repo, it)}</td></tr>" for p, it in by_tag["refactor"])
     table = ('<div class="table-scroll"><table class="stats-table"><thead><tr><th scope="col">LMLExplore declaration</th>'
@@ -432,7 +432,7 @@ def material_page(papers: list[Paper], repo: str) -> str:
     users: dict[str, list] = {}
     for p, it in by_tag["exists"]:
         users.setdefault(decl(it) or it.link, []).append((p, it))
-    rows = "".join(f"<tr><td>{decl_link(name, up) if decl(users[name][0][1]) else inline(name)}</td>"
+    rows = "".join(f"<tr><td>{decl_link(name) if decl(users[name][0][1]) else inline(name)}</td>"
                    "<td>" + "<br>".join(f"{paper_link(p)} {esc(it.id)}: {inline(it.text)}" for p, it in users[name])
                    + "</td></tr>" for name in sorted(users))
     table = ('<div class="table-scroll"><table class="stats-table"><thead><tr><th scope="col">Declaration</th>'

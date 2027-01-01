@@ -37,22 +37,12 @@ probability, and on a finite space the mean of a function of its first states is
   is at `x` at time `0`, in the form of a joint law: the pair `(X 0, X)` has law
   `(Kernel.id ×ₖ κ.markovChainKernel) x`. Unlike an almost sure equality `X 0 = x`, this needs no
   measurable singletons.
-* `ProbabilityTheory.Kernel.markovChainKernel_map_shift_iterate`: started from `x`, the path
-  shifted by `n` steps is the chain started from the law `(κ ^ n) x`.
-* `ProbabilityTheory.Kernel.Invariant.markovChainLaw_map_eval`: if the initial law is invariant,
-  every state has this law.
-* `MeasureTheory.Measure.lintegral_markovChainLaw`: the integral of a function `f ≥ 0` of the path
-  is the integral over the initial law of its integrals for the chains started at fixed states.
 * `MeasureTheory.Measure.hasCondDistrib_eval_succ_markovChainLaw`: given `X 0, …, X n`, the next
   state `X (n + 1)` has conditional law `κ (X n)`.
-  `MeasureTheory.Measure.hasCondDistrib_eval_succ_eval_markovChainLaw`: the same holds given `X n`
-  only.
 * `MeasureTheory.Measure.ae_forall_singleton_ne_zero_markovChainLaw`: on a countable space, the
   chain almost surely makes only transitions of nonzero probability.
 * `MeasureTheory.Measure.ae_forall_eq_imp_shift_iterate`: a property that holds almost surely for
   the paths started from a state `z` holds almost surely for the path after each visit to `z`.
-* `TauCeti.Probability.markovChainLaw_univ`: the law of the chain has the mass of the initial
-  measure.
 * `TauCeti.Probability.IsMarkovChain.condExp_pair_succ`: given the past up to time `n`, the mean of
   `F (X n) (X (n + 1))` is `∫ y, F (X n) y ∂κ (X n)`, for a bounded measurable `F`.
 * `TauCeti.Probability.integral_prefix_markovChainLaw`: on a finite space, the expectation of a
@@ -105,21 +95,6 @@ theorem markovChainKernel_map_prodMk_eval_zero :
   rwa [Measure.map_map (by fun_prop) (by fun_prop), Measure.map_map (by fun_prop) (by fun_prop)]
     at h2
 
-/-- Started from `x`, the path shifted by `n` steps is the chain started from the law `(κ ^ n) x`
-(`Measure.markovChainLaw_map_shift_iterate` from a Dirac initial law). -/
-theorem markovChainKernel_map_shift_iterate (n : ℕ) :
-    κ.markovChainKernel.map (shift α)^[n] = κ.markovChainKernel ∘ₖ (κ ^ n) := by
-  ext x : 1
-  rw [Kernel.map_apply _ (measurable_shift.iterate n), markovChainKernel_apply,
-    Measure.markovChainLaw_map_shift_iterate, Measure.dirac_bind (Kernel.measurable _),
-    Kernel.comp_apply, Measure.markovChainLaw_eq_comp]
-
-/-- **The states of a stationary chain.** If the initial measure `π` is invariant for the Markov
-kernel `κ`, the state at every time `n` has law `π`. -/
-theorem Invariant.markovChainLaw_map_eval {π : Measure α} (hπ : κ.Invariant π) (n : ℕ) :
-    (markovChainLaw π κ).map (fun ω ↦ ω n) = π := by
-  rw [Measure.markovChainLaw_map_eval, hπ.pow_comp]
-
 end ProbabilityTheory.Kernel
 
 namespace MeasureTheory.Measure
@@ -128,16 +103,6 @@ open ProbabilityTheory Kernel
 
 variable {α : Type*} {mα : MeasurableSpace α} {κ : Kernel α α} [IsMarkovKernel κ]
   {ν : Measure α} [IsProbabilityMeasure ν]
-
-/-- The integral of a function `f ≥ 0` of the path of the chain with initial law `ν` is the integral
-over `ν` of its integrals for the chains started at fixed states. The initial measure `ν` is
-arbitrary. -/
-theorem lintegral_markovChainLaw (ν : Measure α) (κ : Kernel α α) [IsMarkovKernel κ]
-    {f : (ℕ → α) → ℝ≥0∞} (hf : AEMeasurable f (markovChainLaw ν κ)) :
-    ∫⁻ ω, f ω ∂markovChainLaw ν κ = ∫⁻ x, ∫⁻ ω, f ω ∂markovChainLaw (Measure.dirac x) κ ∂ν := by
-  rw [Measure.markovChainLaw_eq_comp] at hf ⊢
-  simpa only [markovChainKernel_apply] using
-    Measure.lintegral_bind κ.markovChainKernel.aemeasurable hf
 
 /-- The next state of the chain has conditional law `κ` from the last state, given the prefix of
 the path, for an s-finite initial measure: the conditional-distribution form of
@@ -150,20 +115,13 @@ theorem hasCondDistrib_eval_succ_markovChainLaw {ν : Measure α} [SFinite ν] (
   map_eq := by
     simpa only [initSeg_def] using markovChainLaw_map_prefix_succ_eq_compProd ν κ n
 
-/-- The next state of the chain has conditional law `κ` given the last state, for an s-finite
-initial measure: the conditional-distribution form of
-`TauCeti.Probability.markovChainLaw_map_pair_succ`. -/
-theorem hasCondDistrib_eval_succ_eval_markovChainLaw {ν : Measure α} [SFinite ν] (n : ℕ) :
-    HasCondDistrib (fun ω : ℕ → α ↦ ω (n + 1)) (fun ω ↦ ω n) κ (markovChainLaw ν κ) where
-  aemeasurable := by fun_prop
-  map_eq := markovChainLaw_map_pair_succ ν κ n
-
 /-- Almost surely, a Markov chain on a countable space only makes transitions of nonzero
 probability. -/
 theorem ae_forall_singleton_ne_zero_markovChainLaw {α : Type*} [MeasurableSpace α]
     [MeasurableSingletonClass α] [Countable α] (ν : Measure α) [SFinite ν] (κ : Kernel α α)
     [IsMarkovKernel κ] : ∀ᵐ x ∂markovChainLaw ν κ, ∀ n, κ (x n) {x (n + 1)} ≠ 0 :=
-  ae_all_iff.2 fun n ↦ (hasCondDistrib_eval_succ_eval_markovChainLaw n).ae_apply_singleton_ne_zero
+  ae_all_iff.2 fun n ↦ HasCondDistrib.ae_apply_singleton_ne_zero
+    ⟨by fun_prop, markovChainLaw_map_pair_succ ν κ n⟩
 
 /-- **The Markov property at the visits of a state**: a property of the path that is almost sure for
 the chain started at `z` holds almost surely, for every initial measure, for the path from any time
@@ -201,13 +159,6 @@ end MeasureTheory.Measure
 namespace TauCeti.Probability
 
 open ProbabilityTheory
-
-/-- The law of a Markov chain, as a measure on the paths, has the mass of the initial measure. -/
-@[simp]
-lemma markovChainLaw_univ {α : Type*} [MeasurableSpace α] (ν : Measure α) (κ : Kernel α α)
-    [IsMarkovKernel κ] : markovChainLaw ν κ Set.univ = ν Set.univ := by
-  conv_rhs => rw [← markovChainLaw_map_eval_zero ν κ]
-  rw [Measure.map_apply (measurable_pi_apply 0) .univ, Set.preimage_univ]
 
 /-- **The conditional mean of a function of two successive states of a Markov chain**: for a bounded
 measurable `F`, `E[F (X n) (X (n + 1)) | ℱ n] = ∫ y, F (X n) y ∂κ (X n)` almost everywhere. -/

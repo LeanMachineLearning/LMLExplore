@@ -12,7 +12,6 @@ public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.HasLaw
 import LeanMachineLearning.ForMathlib.Probability.ConditionalProbability
-import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 
 /-!
@@ -267,7 +266,7 @@ lemma tvDist_cond_compl (Q : Measure Ω) [IsProbabilityMeasure Q] {s : Set Ω}
       · exact .inl ⟨hx, hxs⟩
     linarith
   · have h1 : Q[|sᶜ].real s = 0 := by simp [hreal]
-    have h2 := abs_measureReal_sub_measureReal_le_tvDist_div_two (μ := Q) (ν := Q[|sᶜ]) (by simp) hs
+    have h2 := abs_measureReal_sub_le_tvDist_div_two (μ := Q) (ν := Q[|sᶜ]) (by simp) s
     rw [h1, sub_zero, abs_of_nonneg measureReal_nonneg] at h2
     linarith
 

@@ -6,8 +6,8 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.Task.TransportationCost
-public import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.Basic
 public import Mathlib.Topology.Semicontinuity.Defs
+public import TauCeti.Statistics.ExponentialFamily.Basic
 import LMLExplore.Identification.Task.Continuity
 import LMLExplore.Probability.Distributions.ExponentialFamily.VectorStatistic.KullbackLeibler
 
@@ -18,7 +18,7 @@ Consider an identification task and a set `S` of models at which every arm `a` h
 exponential family with a vector statistic: for a measure `ρ a` and a statistic `T a` with values in
 a finite-dimensional real inner product space `E a`, the law of the arm `a` at the model `θ ∈ S` is
 the member of natural parameter `η θ a` of the family of `ρ a` and `T a`, in the interior of
-`(ρ a).vecIntegrableExpSet (T a)`. This is the setting of
+`TauCeti.naturalParameterSpace (ρ a) (T a)`. This is the setting of
 `LMLExplore/Identification/Task/DesignRate/VecExpFamily.lean`. Let the alternatives to the answer
 `i` be in `S`. If the natural parameters are continuous functions of the model on `S`, then the
 relative entropies `θ ↦ KL(ν_a(θ), ν_a(θ'))` are finite and continuous on `S` for every `θ' ∈ S`,
@@ -28,13 +28,13 @@ This is the hypothesis of `LMLExplore/Identification/Task/OptAllocSelection.lean
 measurable plug-in targets `w(θ)`. The targets of a tracking algorithm on exponential families are
 their values at an estimate of the model with values in `S`. When the models are the vectors of
 natural parameters, `Learning.expFamilyEstimate` is such an estimate if its default value `η₀` is in
-the interiors of the sets `(ρ a).vecIntegrableExpSet (T a)` and `S` contains all the vectors in
-these interiors.
+the interiors of the sets `TauCeti.naturalParameterSpace (ρ a) (T a)` and `S` contains all the
+vectors in these interiors.
 
 ## Main statements
 
-* `LMLExplore.Identification.IdentTask.upperSemicontinuousOn_altCost_vecExpFamily`: the upper
-  semicontinuity of the cost of the alternatives to an answer `i` on `S ×ˢ univ`, if these
+* `LMLExplore.Identification.IdentTask.upperSemicontinuousOn_altCost_exponentialFamilyMeasure`: the
+  upper semicontinuity of the cost of the alternatives to an answer `i` on `S ×ˢ univ`, if these
   alternatives are in `S` and the natural parameters, in the interiors, are continuous on `S`.
 
 ## Implementation notes
@@ -46,7 +46,7 @@ parameters of regular minimal families.
 
 public section
 
-open MeasureTheory InformationTheory Set
+open MeasureTheory InformationTheory Set TauCeti
 
 namespace LMLExplore.Identification.IdentTask
 
@@ -58,22 +58,22 @@ variable {α Θ ℐ 𝓨 : Type*} [Fintype α] {mα : MeasurableSpace α} {m𝓨
 /-- **The cost of the alternatives is upper semicontinuous on exponential families.** At the models
 `θ` of a set `S`, let the finitely many arms have laws in exponential families with statistics in
 finite-dimensional real inner product spaces, with natural parameters `η θ a` in the interiors of
-`(ρ a).vecIntegrableExpSet (T a)` that are continuous functions of `θ` on `S`, and let the
+`naturalParameterSpace (ρ a) (T a)` that are continuous functions of `θ` on `S`, and let the
 alternatives to `i` be in `S`. Then `(θ, w) ↦ D(θ, w, ¬i)` is upper semicontinuous on
 `S ×ˢ univ`. -/
-theorem upperSemicontinuousOn_altCost_vecExpFamily
-    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a))
-    (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior ((ρ a).vecIntegrableExpSet (T a)))
+theorem upperSemicontinuousOn_altCost_exponentialFamilyMeasure
+    (hν : ∀ θ ∈ S, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a))
+    (hη : ∀ θ ∈ S, ∀ a, η θ a ∈ interior (naturalParameterSpace (ρ a) (T a)))
     (hη_cont : ContinuousOn η S) (h_alt : task.alt i ⊆ S) :
     UpperSemicontinuousOn (fun p : Θ × (α → ℝ) ↦ task.altCost p.1 p.2 i) (S ×ˢ univ) := by
   simp_rw [altCost_def]
   refine task.upperSemicontinuousOn_biInf_cost (fun θ' hθ' a ↦ ?_) fun θ' hθ' θ hθ a ↦ ?_
   · have hθ'a := interior_subset (hη θ' (h_alt hθ') a)
     refine ContinuousOn.congr ?_ fun θ hθ ↦ by rw [hν θ hθ a, hν θ' (h_alt hθ') a]
-    exact (Measure.continuousOn_klDiv_vecExpFamily_left hθ'a).comp
+    exact (Measure.continuousOn_klDiv_exponentialFamilyMeasure_left hθ'a).comp
       ((continuous_apply a).comp_continuousOn hη_cont) fun θ hθ ↦ hη θ hθ a
   · have hθ'a := interior_subset (hη θ' (h_alt hθ') a)
-    rw [hν θ hθ a, hν θ' (h_alt hθ') a, Measure.klDiv_vecExpFamily (hη θ hθ a) hθ'a]
+    rw [hν θ hθ a, hν θ' (h_alt hθ') a, Measure.klDiv_exponentialFamilyMeasure (hη θ hθ a) hθ'a]
     exact ENNReal.ofReal_ne_top
 
 end LMLExplore.Identification.IdentTask

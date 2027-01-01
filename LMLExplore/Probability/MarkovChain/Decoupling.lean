@@ -5,10 +5,10 @@ Authors: LMLExplore contributors
 -/
 module
 
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 public import LMLExplore.Probability.Kernel.MixingTime
 public import TauCeti.Probability.MarkovChain.MarkovProperty
 
-import LMLExplore.Probability.MarkovChain.MarkovProperty
 
 /-!
 # Decoupling the past and the far future of a Markov chain
@@ -87,9 +87,9 @@ private lemma map_prefix_shift_iterate_markovChainLaw_eq_compProd (t τ : ℕ) :
   have hρ : (κ.markovChainKernel.comap _ (measurable_pi_apply (Fin.last t))).map (shift α)^[τ] =
       κ.markovChainKernel ∘ₖ (κ ^ τ).comap (fun w : Fin (t + 1) → α ↦ w (Fin.last t))
         (measurable_pi_apply _) := by
-    rw [← Kernel.comap_map_comm _ _ (measurable_shift_iterate τ),
-      Kernel.markovChainKernel_map_shift_iterate, ← Kernel.comp_deterministic_eq_comap,
-      Kernel.comp_assoc, Kernel.comp_deterministic_eq_comap]
+    ext w : 1
+    rw [Kernel.map_apply _ (measurable_shift_iterate τ), Kernel.comap_apply, Kernel.comp_apply,
+      Kernel.comap_apply, Kernel.markovChainKernel_apply, markovChainLaw_dirac_map_shift_iterate]
   rw [hfun, ← Measure.map_map (measurable_id.prodMap (measurable_shift_iterate τ))
     (hpre.prodMk (measurable_shift_iterate t)),
     markovChainLaw_map_prefix_shift_iterate_eq_compProd, ← Measure.compProd_map
@@ -142,7 +142,9 @@ theorem tvDist_map_prefix_shift_iterate_markovChainLaw_le_two_mul_tvToStationary
   refine (tvDist_compProd_right_le (ε := 2 * Kernel.tvToStationary κ ν τ)
     (ae_of_all _ fun w ↦ ?_)).trans_eq (by simp)
   rw [Kernel.const_apply, Kernel.comp_apply, Kernel.comap_apply]
-  exact (tvDist_comp_le _ _ _).trans (Kernel.tvDist_pow_apply_le_two_mul_tvToStationary τ _)
+  refine (tvDist_comp_le _ _ _).trans ?_
+  linarith [κ.tvDist_pow_apply_div_two_le_tvToStationary_of_isFiniteKernel (π := ν) (t := τ)
+    (w (Fin.last t))]
 
 end MeasureTheory.Measure
 

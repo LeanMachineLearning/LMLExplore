@@ -122,7 +122,7 @@ namespace Exp3IX
 
 section Pathwise
 
-variable [Nonempty α] {Ω : Type*} (O : ℕ → Ω → 𝓞) (A : ℕ → Ω → α) (Y : ℕ → Ω → ℝ) (ω : Ω)
+variable {Ω : Type*} (O : ℕ → Ω → 𝓞) (A : ℕ → Ω → α) (Y : ℕ → Ω → ℝ) (ω : Ω)
   {η γ : ℕ → ℝ} {n : ℕ}
 
 /-- **Bias of the loss estimates of Exp3-IX** [LS, Lemma 12.4]. Along every sequence of

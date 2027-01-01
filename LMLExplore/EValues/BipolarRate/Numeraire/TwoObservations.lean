@@ -12,8 +12,8 @@ import LMLExplore.EValues.EffectiveSet.Compact
 import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.EValues.Numeraire
 import LMLExplore.EValues.Numeraire.LogOptimal
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # Two observations decide whether the numeraires are products
@@ -262,9 +262,9 @@ private lemma numeraire_sampleNull_two_ae_eq_prod_of_isEVar_stoppedValue
   -- so the ratio of the numeraire to the product has mean at most one
   have hprod := hN.isEVar.prod_sampleNull (fun P hP ↦ have := hS P hP; inferInstance) 2
   have h0 : ∀ᵐ x ∂Measure.pi fun _ : Fin 2 ↦ Q, ∀ k, numeraire Q S (x k) ≠ 0 :=
-    Measure.ae_pi_of_forall_ae fun _ ↦ hN.ae_ne_zero hS1
+    Measure.ae_pi_of_ae fun _ ↦ hN.ae_ne_zero hS1
   have ht : ∀ᵐ x ∂Measure.pi fun _ : Fin 2 ↦ Q, ∀ k, numeraire Q S (x k) ≠ ∞ :=
-    Measure.ae_pi_of_forall_ae fun _ ↦ hQ
+    Measure.ae_pi_of_ae fun _ ↦ hQ
   refine (hN2.ae_eq_of_lintegral_div_le hprod ?_).symm
   rw [measure_fsupport_eq_measure_univ (ht.mono fun x hx ↦ ENNReal.prod_ne_top fun k _ ↦ hx k)
       (h0.mono fun x hx ↦ Finset.prod_ne_zero_iff.2 fun k _ ↦ hx k), measure_univ,

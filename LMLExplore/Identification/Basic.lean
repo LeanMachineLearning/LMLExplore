@@ -239,8 +239,7 @@ include hO hX hY
 
 @[fun_prop]
 lemma measurable_stoppingTime : Measurable (A.stoppingTime O X Y) :=
-  measurable_to_countable' fun x ↦ measurable_hittingAfter_sigmaHistory hO hX hY
-    A.measurableSet_stopSet (measurableSet_singleton (α := WithTop ℕ) x)
+  measurable_hittingAfter_sigmaHistory hO hX hY A.measurableSet_stopSet
 
 /-- The stopping time, as an extended nonnegative real number, is measurable. -/
 @[fun_prop]

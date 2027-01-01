@@ -7,8 +7,8 @@ module
 
 public import LMLExplore.Identification.GameSampling.Basic
 import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
-import LMLExplore.Data.Nat.Cast.Order.Ring
 import LMLExplore.SequentialLearning.Pigeonhole
+import TauCeti.Algebra.Order.Ring.Basic
 
 /-!
 # The sample complexity of pure exploration by solving games
@@ -239,7 +239,7 @@ lemma gameSlack_nonneg (K n : ℕ) (σ2 L : ℝ≥0) {D F : ℝ} (hD : 0 ≤ D) 
     0 ≤ gameSlack K n σ2 L D F := by
   have hK : (0 : ℝ) ≤ (K - 1) * K := by
     rw [mul_comm]
-    exact K.cast_mul_cast_sub_one_nonneg
+    exact TauCeti.natCast_mul_nonneg fun h ↦ sub_nonneg.2 (Nat.one_le_cast.2 h)
   have h1 := mul_nonneg hK hD
   have h2 := trackingSlack_nonneg K n le_rfl (v := L * √(2 * σ2 * F)) (z := L * √(2 * σ2 * D))
     (by positivity) (by positivity)

@@ -19,6 +19,7 @@ import LMLExplore.MeasureTheory.Measure.LogLikelihoodRatio
 import LMLExplore.MeasureTheory.Measure.Typeclasses.SFinite
 import Statlib.Divergence.KullbackLeibler.CondKL
 import TauCeti.InformationTheory.KullbackLeibler.Variational
+import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
 import TauCeti.MeasureTheory.Measure.WithDensity
 
@@ -93,6 +94,8 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
 * `ProbabilityTheory.eintegral_log_rnDeriv_div_eq_klIntegral_sub`: for finite measures `Q`, `P`
   and `P'` with `Q ≪ P'` and `klIntegral Q P` finite, and densities `p` and `p'` of `P` and `P'`
   with respect to a σ-finite measure, `∫ log (p' / p) dQ = klIntegral Q P - klIntegral Q P'`.
+* `ProbabilityTheory.klIntegral_le_add_log_inv_of_smul_le`: for a probability measure `μ`, any
+  measure `ν`, `c ≠ ∞` and `c • ν ≤ ν'`, `klIntegral μ ν' ≤ klIntegral μ ν + log (1 / c)`.
 * `ProbabilityTheory.klIntegral_le_log_inv_of_smul_le`: for a probability measure `μ` and
   `c • μ ≤ ν`, `klIntegral μ ν ≤ log (1 / c)`.
 * `ProbabilityTheory.klIntegral_pi`: the tensorization
@@ -523,13 +526,26 @@ theorem eintegral_log_rnDeriv_div_eq_klIntegral_sub {P' : Measure Ω} [IsFiniteM
   norm_cast
   ring
 
+/-- If a finite measure `ν'` is at least `c • ν` for a measure `ν` and a finite `c`, the divergence
+from a probability measure `μ` to `ν'` is at most the divergence to `ν` plus `log (1 / c)`. The
+bound is infinite for `c = 0`. -/
+theorem klIntegral_le_add_log_inv_of_smul_le {ν' : Measure Ω} [IsProbabilityMeasure μ]
+    [IsFiniteMeasure ν'] {c : ℝ≥0∞} (hc : c ≠ ∞) (h : c • ν ≤ ν') :
+    klIntegral μ ν' ≤ klIntegral μ ν + ENNReal.log c⁻¹ := by
+  rcases eq_or_ne c 0 with rfl | hc0
+  · simp [EReal.add_top_of_ne_bot (klIntegral_ne_bot μ ν)]
+  have : IsFiniteMeasure ν := ⟨ENNReal.lt_top_of_mul_ne_top_right
+    (ne_top_of_le_ne_top (measure_ne_top ν' univ) (by simpa using h univ)) hc0⟩
+  refine (klIntegral_anti_right h).trans_eq ?_
+  rw [klIntegral_smul_right hc0 hc, ENNReal.log_inv, ENNReal.log_pos_real hc0 hc]
+  simp [sub_eq_add_neg]
+
 /-- The divergence from a probability measure `μ` to a finite measure that is at least `c • μ` is at
 most `log (1 / c)`. The bound is infinite for `c = 0`. -/
 theorem klIntegral_le_log_inv_of_smul_le [IsProbabilityMeasure μ] [IsFiniteMeasure ν] {c : ℝ≥0∞}
     (h : c • μ ≤ ν) : klIntegral μ ν ≤ ENNReal.log c⁻¹ := by
   have hc : c ≠ ∞ := ne_top_of_le_ne_top (measure_ne_top ν univ) (by simpa using h univ)
-  have := μ.smul_finite hc
-  exact (klIntegral_anti_right h).trans_eq (klIntegral_smul_right_self_eq_log_inv hc)
+  simpa using klIntegral_le_add_log_inv_of_smul_le (μ := μ) hc h
 
 /-- **Tensorization of `klIntegral`.** For probability measures `μ i` and finite measures `ν i`
 indexed by a finite type, the divergence between the products is the sum of the divergences,
@@ -541,7 +557,7 @@ theorem klIntegral_pi {ι : Type*} [Fintype ι] {X : ι → Type*} {mX : ∀ i, 
   by_cases h0 : ∃ i, ν i = 0
   · -- a factor `ν i` is zero, and both sides are `⊤`
     obtain ⟨i, hi⟩ := h0
-    rw [Measure.pi_eq_zero hi, klIntegral_zero_right,
+    rw [Measure.pi_eq_zero_of_eq_zero hi, klIntegral_zero_right,
       ← Finset.add_sum_erase _ _ (Finset.mem_univ i), hi, klIntegral_zero_right,
       EReal.top_add_of_ne_bot]
     exact EReal.sum_ne_bot.2 fun j _ ↦ klIntegral_ne_bot _ _

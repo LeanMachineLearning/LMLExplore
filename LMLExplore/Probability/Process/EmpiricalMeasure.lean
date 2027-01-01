@@ -18,12 +18,12 @@ import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Pi.Basic
 import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
-import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
 import LMLExplore.MeasureTheory.Measure.TotalVariation.Pi
 import LeanMachineLearning.ForMathlib.Probability.HasLaw
 import Mathlib.Analysis.PSeries
 import Mathlib.Probability.Independence.InfinitePi
 import TauCeti.MeasureTheory.Integral.Lebesgue.Subsequence
+import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 import TauCeti.Probability.PopulationSampling.Finite
 
 /-!
@@ -450,8 +450,7 @@ theorem ae_tendsto_integral_pi_empiricalMeasureOfFintype [IsProbabilityMeasure Q
 theorem tvDist_empiricalMeasure_le (x : ℕ → α) {m n : ℕ} (hmn : m ≤ n) :
     tvDist (empiricalMeasure x m : Measure α) (empiricalMeasure x n) ≤
       2 * (1 - (m + 1) / (n + 1)) := by
-  refine tvDist_le_two_mul_of_forall_measureReal_le_add (by simp only [measure_univ])
-    fun A hA ↦ ?_
+  refine (tvDist_le_two_mul_iff (by simp only [measure_univ])).2 fun A hA ↦ ?_
   have hr : ((m : ℝ) + 1) / (n + 1) ≤ 1 := by
     rw [div_le_one (by positivity)]
     gcongr

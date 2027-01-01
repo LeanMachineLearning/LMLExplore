@@ -10,6 +10,7 @@ public import LMLExplore.Probability.ProductMeasure.Table
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.Probability.ProductMeasure
 import Mathlib.Probability.Independence.InfinitePi
+import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
@@ -57,7 +58,8 @@ measures, `m` independent tables of `r` have the law of the table of `m • r`.
   which gives `c ^ (∑ a, n a)`.
 * `ProbabilityTheory.measurePreserving_designLaw_perm`: the invariance under the permutations of the
   observations of each source.
-* `ProbabilityTheory.measurePreserving_designLaw_single`: the law of a table of one observation;
+* `ProbabilityTheory.measurePreserving_designLaw_single`: the law of a table of one observation,
+  and `ProbabilityTheory.designLaw_single_preimage_eval`: its mass of the tables with entry in `B`;
   `ProbabilityTheory.measurePreserving_designLaw_unique`: the law of a table for one source.
 * `ProbabilityTheory.measurePreserving_designCompEquiv`: the table of a design that observes only
   sources in the range of an injective map `f` has the law of a table for the sources `b` with the
@@ -172,7 +174,7 @@ lemma designLaw_zero (ν : α → Measure 𝓧) :
 /-- The table of a design that observes a source with the measure `0` has the law `0`. -/
 lemma designLaw_eq_zero {a : α} (ha : n a ≠ 0) (h : μ a = 0) : designLaw μ n = 0 := by
   rw [designLaw_def]
-  exact Measure.pi_eq_zero (i := ⟨a, ⟨0, Nat.pos_of_ne_zero ha⟩⟩) h
+  exact Measure.pi_eq_zero_of_eq_zero (k := ⟨a, ⟨0, Nat.pos_of_ne_zero ha⟩⟩) h
 
 /-! ### Monotonicity, scaling and permutations -/
 
@@ -212,7 +214,8 @@ lemma measurePreserving_designLaw_perm (μ : α → Measure 𝓧) (σ : ∀ a, E
     MeasurePreserving (fun (y : (Σ a, Fin (n a)) → 𝓧) p ↦ y ⟨p.1, σ p.1 p.2⟩)
       (designLaw μ n) (designLaw μ n) := by
   rw [designLaw_def]
-  exact measurePreserving_pi_comp_equiv (fun p : Σ a, Fin (n a) ↦ μ p.1) (Equiv.sigmaCongrRight σ)
+  exact TauCeti.measurePreserving_pi_comp_equiv (fun p : Σ a, Fin (n a) ↦ μ p.1)
+    (Equiv.sigmaCongrRight σ)
 
 /-! ### The laws of the entries, of the rows and of the smaller tables -/
 
@@ -290,6 +293,13 @@ lemma measurePreserving_designLaw_single [DecidableEq α] (μ : α → Measure �
   -- `MeasurableEquiv.piUnique` is the evaluation at `default`, which is `p` by definition
   exact h1
 
+/-- The only entry of the table of one observation of the source `a` is in a measurable set `B` with
+mass `μ a B`, for any measures of the sources. -/
+lemma designLaw_single_preimage_eval [DecidableEq α] (μ : α → Measure 𝓧) {a : α}
+    (p : Σ b, Fin ((Pi.single a 1 : α → ℕ) b)) {B : Set 𝓧} (hB : MeasurableSet B) :
+    designLaw μ (Pi.single a 1) ((fun y ↦ y p) ⁻¹' B) = μ a B :=
+  (measurePreserving_designLaw_single μ p).measure_preimage hB.nullMeasurableSet
+
 /-- **One source.** The table of a design for one source is a sample of `n default` independent
 observations of the source, for any measure of the source. -/
 lemma measurePreserving_designLaw_unique [Unique α] (μ : α → Measure 𝓧) (n : α → ℕ) :
@@ -302,7 +312,7 @@ lemma measurePreserving_designLaw_unique [Unique α] (μ : α → Measure 𝓧) 
     rw [MeasurableEquiv.coe_piCongrLeft, Equiv.piCongrLeft_apply_eq_cast, cast_eq]
   rw [designLaw_def, h]
   -- by definition, `(Equiv.uniqueSigma _).symm i` is the entry `⟨default, i⟩`
-  exact measurePreserving_pi_comp_equiv (fun p : Σ a, Fin (n a) ↦ μ p.1)
+  exact TauCeti.measurePreserving_pi_comp_equiv (fun p : Σ a, Fin (n a) ↦ μ p.1)
     (Equiv.uniqueSigma fun a ↦ Fin (n a)).symm
 
 /-- With one source, the null of the tables of a design under the instances of `Λ` is the null of
@@ -359,7 +369,7 @@ lemma measurePreserving_designCompEquiv [Fintype α] [Fintype β] (μ : α → M
     ext y q
     rw [designCompEquiv_apply]
   rw [designLaw_def, designLaw_def, h]
-  simpa only [Equiv.ofBijective_apply, Sigma.map, id] using measurePreserving_pi_comp_equiv
+  simpa only [Equiv.ofBijective_apply, Sigma.map, id] using TauCeti.measurePreserving_pi_comp_equiv
     (fun p : Σ a, Fin (n a) ↦ μ p.1) (Equiv.ofBijective _ (bijective_sigmaMap_id hf hn))
 
 /-- For a design `n` that observes only sources in the range of an injective map `f`, the null of

@@ -8,30 +8,19 @@ module
 public import Mathlib.Data.Nat.Log
 
 /-!
-# Powers and the upper logarithm
+# Powers below the upper logarithm
 
-Mathlib's `Nat.le_pow_clog` says that `n ≤ b ^ clog b n`. This file adds the matching upper bound:
-for `n ≠ 0` and `b ≠ 0`, the power `b ^ clog b n` is at most `b n`, so that the powers of `b`
-interpolate every `n ≠ 0` up to a factor `b`. It also compares the ends of the block
-`b ^ m ≤ s < min n (b ^ (m + 1))` of the indices `s < n`, for `m < clog b n`.
+For `m < clog b n`, the power `b ^ m` is less than `n` (Mathlib's `Nat.pow_lt_of_lt_clog`). This
+file compares the ends of the block `b ^ m ≤ s < min n (b ^ (m + 1))` of the indices `s < n`.
 
 ## Main statements
 
-* `Nat.pow_clog_le_mul`: `b ^ clog b n ≤ b * n` for `b ≠ 0` and `n ≠ 0`.
 * `Nat.pow_le_min_pow_succ_of_lt_clog`: `b ^ m ≤ min n (b ^ (m + 1))` for `m < clog b n`.
 -/
 
 public section
 
 namespace Nat
-
-/-- For `b ≠ 0` and `n ≠ 0`, the power `b ^ clog b n` is at most `b * n`. -/
-theorem pow_clog_le_mul {b n : ℕ} (hb : b ≠ 0) (hn : n ≠ 0) : b ^ clog b n ≤ b * n := by
-  rcases Nat.eq_zero_or_pos (clog b n) with h0 | hpos
-  · rw [h0, Nat.pow_zero]
-    exact Nat.one_le_iff_ne_zero.2 (Nat.mul_ne_zero hb hn)
-  · rw [← Nat.succ_pred_eq_of_pos hpos, Nat.pow_succ']
-    exact Nat.mul_le_mul_left b (pow_lt_of_lt_clog (Nat.pred_lt hpos.ne')).le
 
 /-- For `m < clog b n`, the power `b ^ m` is at most `n` and at most the next power
 `b ^ (m + 1)`. -/

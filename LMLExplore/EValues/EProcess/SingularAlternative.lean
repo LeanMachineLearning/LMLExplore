@@ -201,7 +201,7 @@ theorem not_isNumeraireAt_one_and_ite_of_null {P₁ Q₁ : Measure 𝓧} [IsProb
   have hE_top : ∀ᵐ ω ∂Q, (∃ i < τ ω, ω i ∈ N) → E (τ ω) ω = ∞ := by
     have hPN' : ∀ μ ∈ ({P} : Set (Measure (ℕ → 𝓧))), ∀ᵐ ω ∂μ, ∀ i, ω i ∉ N := by
       rintro _ rfl
-      exact Measure.ae_forall_notMem_infinitePi _ fun _ ↦ hPN
+      exact Measure.ae_forall_apply_infinitePi _ fun _ ↦ measure_eq_zero_iff_ae_notMem.1 hPN
     filter_upwards [h2.ae_eq_top_of_eq_top (isEProcess_ite_top (by simp) hN hPN')
       hτ.measurable'] with ω hω h
     simp only [stoppedValue_natCast] at hω
@@ -332,7 +332,7 @@ theorem not_exists_forall_isNumeraireAt {P₁ Q₁ : Measure 𝓧} [IsProbabilit
   classical
   rintro ⟨E, hE⟩
   refine not_isNumeraireAt_one_and_ite hQP hA hA₁ hA₂ E
-    ⟨hE _ (by simpa using isStoppingTime_natCast 1) fun _ ↦ WithTop.one_ne_top,
+    ⟨hE _ (isStoppingTime_const piLT 1) fun _ ↦ WithTop.one_ne_top,
       hE _ (isStoppingTime_ite_mem hA) fun ω ↦ ?_⟩
   split_ifs
   exacts [WithTop.one_ne_top, WithTop.natCast_ne_top 2]
@@ -414,7 +414,7 @@ theorem isNumeraireAt_ite_top_of_mutuallySingular {P₁ Q₁ : Measure 𝓧} [Is
   have hPN' : ∀ μ ∈ ({Measure.infinitePi fun _ ↦ P₁} : Set (Measure (ℕ → 𝓧))),
       ∀ᵐ ω ∂μ, ∀ i, ω i ∉ N := by
     rintro _ rfl
-    exact Measure.ae_forall_notMem_infinitePi _ fun _ ↦ hPN
+    exact Measure.ae_forall_apply_infinitePi _ fun _ ↦ measure_eq_zero_iff_ae_notMem.1 hPN
   obtain ⟨τ, rfl⟩ := WithTop.exists_eq_natCast_of_forall_ne_top hτ_top
   rw [isNumeraireAt_iff hτ.measurable']
   refine ⟨isEProcess_ite_top (by simp) hN hPN', fun F hF ↦ ?_⟩

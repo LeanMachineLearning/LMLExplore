@@ -16,13 +16,15 @@ import Mathlib.Order.Filter.AtTopBot.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
+import TauCeti.Algebra.Order.Floor.Div
 
 /-!
 # Ceiling division of natural numbers: sums and large numerators
 
 The ceiling division `n ⌈/⌉ q` of natural numbers is the number of blocks of size `q` that cover
-`n` objects. The covering wastes less than one block: `q * (n ⌈/⌉ q) ≤ n + q`. This file sums this
-bound over a finite family, and gives the behavior of `n ⌈/⌉ q` for large `n`.
+`n` objects. For `0 < q`, the covering wastes less than one block: `(n ⌈/⌉ q) * q < n + q`, from
+Tau Ceti's `Nat.le_ceilDiv_iff_mul_lt`. This file sums this bound over a finite family, and gives
+the behavior of `n ⌈/⌉ q` for large `n`.
 
 The sums are used to round a family `f` of counts with sum at most `n`: with `m = n ⌈/⌉ q`, the
 family is at most `m` times the family `f i ⌈/⌉ m`, whose sum is at most `q + #s`, a bound that does
@@ -30,7 +32,6 @@ not depend on `n`.
 
 ## Main statements
 
-* `Nat.mul_ceilDiv_le`: `b * (a ⌈/⌉ b) ≤ a + b`.
 * `Nat.mul_sum_ceilDiv_le`: `b * ∑ i ∈ s, f i ⌈/⌉ b ≤ ∑ i ∈ s, f i + #s * b`.
 * `Nat.sum_ceilDiv_ceilDiv_le`: if `∑ i ∈ s, f i ≤ n` and `0 < q`, then
   `∑ i ∈ s, f i ⌈/⌉ (n ⌈/⌉ q) ≤ q + #s`.
@@ -53,19 +54,16 @@ namespace Nat
 
 variable {ι : Type*}
 
-/-- The blocks of size `b` that cover `a` objects have at most `b` elements too many. The bound also
-holds for `b = 0`, where `a ⌈/⌉ 0 = 0`. -/
-lemma mul_ceilDiv_le (a b : ℕ) : b * (a ⌈/⌉ b) ≤ a + b := by
-  rw [ceilDiv_eq_add_pred_div]
-  exact (Nat.mul_div_le _ b).trans (Nat.sub_le _ 1)
-
 /-- The sum over `i ∈ s` of the ceiling divisions `f i ⌈/⌉ b`, multiplied by `b`, exceeds the sum
 of `f` by at most `b` for each element of `s`. -/
 lemma mul_sum_ceilDiv_le (s : Finset ι) (f : ι → ℕ) (b : ℕ) :
     b * ∑ i ∈ s, f i ⌈/⌉ b ≤ ∑ i ∈ s, f i + s.card * b := by
+  rcases Nat.eq_zero_or_pos b with rfl | hb
+  · simp
   calc b * ∑ i ∈ s, f i ⌈/⌉ b
-  _ = ∑ i ∈ s, b * (f i ⌈/⌉ b) := Finset.mul_sum _ _ _
-  _ ≤ ∑ i ∈ s, (f i + b) := Finset.sum_le_sum fun i _ ↦ mul_ceilDiv_le (f i) b
+  _ = ∑ i ∈ s, (f i ⌈/⌉ b) * b := by rw [mul_comm, Finset.sum_mul]
+  _ ≤ ∑ i ∈ s, (f i + b) :=
+    Finset.sum_le_sum fun i _ ↦ ((le_ceilDiv_iff_mul_lt hb).1 le_rfl).le
   _ = ∑ i ∈ s, f i + s.card * b := by
     rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul]
 
@@ -109,12 +107,13 @@ lemma exists_add_mul_lt_and_eventually_mul_ceilDiv_le {D c : ℝ} (hD : 0 ≤ D)
   obtain ⟨s, hs1, hs2⟩ := exists_between (show (q + K) * D < c * q by linarith)
   have hs0 : 0 ≤ s := (by positivity : 0 ≤ (q + K) * D).trans hs1.le
   refine ⟨q, s, hq0, hs1, ?_⟩
-  -- `q` times the bound: `s * (q * (n ⌈/⌉ q)) ≤ s * (n + q) ≤ c * q * n` for large `n`
+  -- `q` times the bound: `s * ((n ⌈/⌉ q) * q) ≤ s * (n + q) ≤ c * q * n` for large `n`
   obtain ⟨n₀, hn₀⟩ := exists_nat_gt (s * q / (c * q - s))
   filter_upwards [eventually_ge_atTop n₀] with n hn
   have h1 : s * q < n * (c * q - s) :=
     (div_lt_iff₀ (sub_pos.2 hs2)).1 (hn₀.trans_le (by exact_mod_cast hn))
-  have h2 : (q * (n ⌈/⌉ q : ℕ) : ℝ) ≤ n + q := by exact_mod_cast Nat.mul_ceilDiv_le n q
+  have h2 : ((n ⌈/⌉ q : ℕ) * q : ℝ) ≤ n + q := by
+    exact_mod_cast ((Nat.le_ceilDiv_iff_mul_lt hq0).1 le_rfl).le
   refine le_of_mul_le_mul_left ?_ (Nat.cast_pos.2 hq0 : (0 : ℝ) < q)
   linarith [mul_le_mul_of_nonneg_left h2 hs0]
 

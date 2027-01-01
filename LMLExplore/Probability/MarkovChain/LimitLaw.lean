@@ -9,7 +9,6 @@ public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 public import TauCeti.Probability.Kernel.Reachability
 public import TauCeti.Probability.MarkovChain.Classification
 public import TauCeti.Probability.MarkovChain.Occupation
-import LMLExplore.Combinatorics.Enumerative.SuccessorArray
 import LMLExplore.Data.Fintype.Lattice
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
@@ -314,7 +313,7 @@ private lemma tsum_measure_le_abs_visitCount_div_sub_ne_top [IsProbabilityMeasur
         (n : ℝ)⁻¹ * ∑ t ∈ range n, (h (x t) - f) := by
     have hcount : (visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) =
         ∑ t ∈ range n, F (x t) (x (t + 1)) := by
-      simp [visitCount_eq_sum, hF, Set.indicator_apply]
+      simp [visitCount_eq_count, Nat.count_eq_card_filter_range, hF, Set.indicator_apply]
     rw [hcount, ← mul_add, ← Finset.sum_add_distrib]
     simp only [sub_add_sub_cancel, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range,
       nsmul_eq_mul]

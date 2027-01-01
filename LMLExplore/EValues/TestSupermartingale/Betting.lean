@@ -491,13 +491,13 @@ private lemma stoppedValue_coinEProcess_le {τ : (ℕ → Bool) → WithTop ℕ}
   have hk : ∀ ω, ∃ k : ℕ, τ ω = k ∧ stoppedValue coinEProcess τ ω = coinEProcess k ω := fun ω ↦ by
     obtain ⟨k, hk⟩ := WithTop.ne_top_iff_exists.1
       (ne_top_of_le_ne_top (WithTop.natCast_ne_top N) (hτN ω))
-    exact ⟨k, hk.symm, stoppedValue_of_eq_natCast hk.symm⟩
+    exact ⟨k, hk.symm, stoppedValue_of_eq hk.symm⟩
   by_cases hτ0 : ∃ ω, τ ω = ((0 : ℕ) : WithTop ℕ)
   · -- a time that stops at `0` somewhere stops at `0` everywhere
     obtain ⟨ω₀, hω₀⟩ := hτ0
     refine .inl fun ω ↦ ?_
-    rw [stoppedValue_of_eq_natCast (hτ.eq_of_forall_lt hω₀ fun i hi ↦ absurd hi (by omega)),
-      coinEProcess_zero]
+    rw [stoppedValue_of_eq (hτ.eq_of_forall_lt hω₀ fun i hi ↦ absurd hi (by omega)),
+      Nat.cast_id, coinEProcess_zero]
   have hτ0' : ∀ ω (k : ℕ), τ ω = k → k ≠ 0 := fun ω k h hk0 ↦ hτ0 ⟨ω, by rw [h, hk0]⟩
   by_cases hτ1 : ∃ ω, ω 0 = false ∧ τ ω = ((1 : ℕ) : WithTop ℕ)
   · -- the time stops at `1` on every sequence starting with `false`

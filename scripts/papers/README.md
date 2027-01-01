@@ -32,7 +32,7 @@ It also reads the pull requests of LMLExplore whose description has the lines
 on the pages is the newest of its pull requests' (merged, then open), else the one its roadmap
 gives.
 
-The referee site workflow (`.github/workflows/referee-site.yml`) writes the pages at each build,
+The site workflow (`.github/workflows/site.yml`) writes the pages at each build,
 twice a day:
 
 ```bash

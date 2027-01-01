@@ -604,7 +604,7 @@ lemma not_ae_eq_const_of_gap_pos [Fintype α] [Nonempty α] {a : α}
     (hμ : (ν a)[id] ∈ ρ.expFamilyMeans id) (hμs : (ν (bestArm ν))[id] ∈ ρ.expFamilyMeans id)
     (hgap : 0 < gap ν a) : ∀ c, ¬ id =ᵐ[ρ] fun _ ↦ c :=
   Measure.not_ae_eq_const_of_mem_expFamilyMeans hμ hμs
-    (integral_lt_integral_bestArm_of_gap_pos hgap).ne
+    (sub_pos.1 (hgap.trans_eq gap_eq_bestArm_sub)).ne
 
 variable [Fintype α] [Nonempty α] {ρ : α → Measure ℝ}
 
@@ -631,7 +631,7 @@ theorem sum_ofReal_gap_div_dInf_expFamily
   have hdInf := dInf_image_expFamily hρa hμa (hμs a hgap) (le_bestArm a)
   rw [Measure.expFamily_natParam_integral_of_mem_image hρa (hν a)] at hdInf
   rw [iSup_integral_eq_integral_bestArm, hdInf, ENNReal.ofReal_div_of_pos
-    (Measure.expFamilyDiv_pos hμa (hμs a hgap) (integral_lt_integral_bestArm_of_gap_pos hgap).ne)]
+    (Measure.expFamilyDiv_pos hμa (hμs a hgap) (sub_pos.1 (hgap.trans_eq gap_eq_bestArm_sub)).ne)]
 
 omit [Finite α] in
 /-- **Lai–Robbins lower bound for exponential families** [LS, Theorem 16.2; BK96]. Let `ρ a` be

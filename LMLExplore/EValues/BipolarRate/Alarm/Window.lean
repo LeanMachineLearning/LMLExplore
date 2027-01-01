@@ -6,7 +6,6 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.BipolarRate.RenewalBet
-public import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.EValues.BipolarRate.StoppingTime
@@ -126,9 +125,9 @@ lemma _root_.Measurable.windowBet {Θ : Type*} {mΘ : MeasurableSpace Θ} {τ : 
 /-- For a stopping time `T` of a filtration, the bet that `T` is at most `n` is measurable for the
 σ-algebra of the events known at the time `min T n`. -/
 lemma measurable_windowBet_of_isStoppingTime {ℱ : Filtration ℕ mΩ} (hT : IsStoppingTime ℱ T)
-    (n : ℕ) (t : ℝ) : Measurable[(hT.min_natCast n).measurableSpace] (windowBet T n t) := by
-  have h : MeasurableSet[(hT.min_natCast n).measurableSpace] {ω | T ω ≤ n} := by
-    simpa using hT.measurableSet_stopping_time_le (hT.min_natCast n)
+    (n : ℕ) (t : ℝ) : Measurable[(hT.min_const n).measurableSpace] (windowBet T n t) := by
+  have h : MeasurableSet[(hT.min_const n).measurableSpace] {ω | T ω ≤ n} := by
+    simpa using hT.measurableSet_stopping_time_le (hT.min_const n)
   exact measurable_const.add ((measurable_const.indicator h).const_mul _)
 
 /-- **Validity.** If `e^t P(T ≤ n) ≤ 1` for every member `P` of a set `S` of measures of mass at
@@ -171,7 +170,7 @@ lemma dependsOnBefore_windowBet (hT : IsStoppingTime Filtration.piLT T) (n : ℕ
     DependsOnBefore (fun ω ↦ ENat.toNat (min (T ω) n : WithTop ℕ)) (windowBet T n t) :=
   dependsOnBefore_iff.2 fun _ _ _ h hu ↦
     (measurable_windowBet_of_isStoppingTime hT n t).eq_of_forall_lt_of_isStoppingTime
-      (hT.min_natCast n) (ENat.natCast_toNat_min _ n).symm fun i hi ↦ h i (hi.trans_le hu)
+      (hT.min_const n) (ENat.natCast_toNat_min _ n).symm fun i hi ↦ h i (hi.trans_le hu)
 
 /-- **The information bound for one window.** Let `T` be a stopping time with
 `e^t P^ℕ (T ≤ n) ≤ 1` for every `P` in a nonempty set `S₁` of probability measures. For every
@@ -186,7 +185,7 @@ theorem mul_measureReal_sub_log_two_le_lintegral_mul_bipolarRate (Q : Measure �
       ((∫⁻ ω, ENat.toENNReal (min (T ω) n) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) : ℝ≥0∞) : EReal) *
         bipolarRate Q S₁ := by
   refine (mul_measureReal_sub_log_two_le_eintegral_log_windowBet _ hT.measurable' n t).trans
-    (eintegral_log_le_lintegral_mul_bipolarRate Q hS₁ hS₁ne (hT.min_natCast n)
+    (eintegral_log_le_lintegral_mul_bipolarRate Q hS₁ hS₁ne (hT.min_const n)
       (measurable_windowBet_of_isStoppingTime hT n t) (fun P hPS ↦ ?_)
       (ae_of_all _ fun ω ↦ ne_top_of_le_ne_top (ENat.natCast_ne_top n) (min_le_right _ _)))
   exact (setLIntegral_le_lintegral _ _).trans <|

@@ -66,6 +66,7 @@ Hoeffding's lemma applies.
 public section
 
 open Finset Real
+open TauCeti (softmax)
 open scoped RealInnerProductSpace
 
 namespace LMLExplore.OnlineLearning

@@ -7,12 +7,13 @@ module
 
 public import LMLExplore.EValues.MultipleTesting.EBH.Basic
 public import LMLExplore.Probability.Martingale.TestSupermartingale
-import LMLExplore.Algebra.BigOperators.Intervals
 import LMLExplore.Data.Fintype.BigOperators
-import LMLExplore.Data.Int.Interval
+import TauCeti.Data.Int.Interval
 import LMLExplore.Data.Nat.Mod
 import LMLExplore.MeasureTheory.Measure.Weighted
 import LMLExplore.Probability.Martingale.Finite
+import TauCeti.Algebra.BigOperators.Finset.Periodic
+import TauCeti.Algebra.BigOperators.Intervals
 
 /-!
 # E-BH on the running maxima of test martingales: the lower bound
@@ -435,7 +436,8 @@ private lemma sum_heightCount (H : Fin (n + 1) → Fin (n + 1)) {j : ℕ} (hj : 
 private lemma freeWalk_add (H : Fin (n + 1) → Fin (n + 1)) {j : ℕ} (hj : j ≤ n + 1) (z : ℕ) :
     freeWalk H j (z + (n + 1)) = freeWalk H j z + ((n : ℤ) + 1 - j) := by
   unfold freeWalk
-  rw [Finset.sum_range_add, sum_range_add_mod (fun x ↦ 1 - (heightCount H j x : ℤ)) (n + 1) z]
+  rw [Finset.sum_range_add,
+    Finset.sum_range_add_mod (fun x ↦ 1 - (heightCount H j x : ℤ)) (n + 1) z]
   congr 1
   rw [Finset.sum_sub_distrib, ← Nat.cast_sum, sum_heightCount H hj]
   simp
@@ -517,13 +519,14 @@ private lemma card_shift_noWin_le (H : Fin (n + 1) → Fin (n + 1)) {j : ℕ} (h
     rcases lt_or_gt_of_ne hne with h' | h'
     · exact (hlt u' u hu h').ne h.symm
     · exact (hlt u u' hu' h').ne h
-  have hcard := Int.card_le_toNat_of_forall_lt_add (S := G.image φ) (d := (n : ℤ) + 1 - j)
+  have hcard := (G.image φ).cast_card_le_of_forall_sub_le (d := (n : ℤ) - j) (by omega)
     fun x hx y hy hxy ↦ by
       obtain ⟨u, hu, rfl⟩ := Finset.mem_image.1 hx
       obtain ⟨u', hu', rfl⟩ := Finset.mem_image.1 hy
       simp only [G, Finset.mem_filter, Finset.mem_univ, true_and] at hu hu'
       rcases le_or_gt u' u with h | h
-      · exact hle u u' hu h
+      · rw [Int.cast_id, Int.cast_id]
+        linarith [hle u u' hu h]
       · exact absurd hxy (not_le.2 (hlt u' u hu h))
   rw [Finset.card_image_of_injOn hinj] at hcard
   omega
@@ -593,7 +596,9 @@ private lemma two_mul_sum_card_noWin_last_le :
       ≤ 2 * ((∑ i ∈ Finset.range (n + 1), (n + 1 - i)) * (n + 1) ^ (n + 1)) := by
         rw [mul_assoc]; exact Nat.mul_le_mul_left 2 h
     _ = (n + 2) * (n + 1) ^ (n + 2) := by
-        rw [← mul_assoc, two_mul_sum_range_sub (n + 1)]; ring
+        rw [← mul_assoc, Finset.sum_range_sub_id,
+          Nat.two_mul_div_two_of_even (Nat.even_mul_succ_self _)]
+        ring
 
 /-- The terminal values of the ladder have weighted sum at most `1` when
 `p * a ≤ 2 (n + 1) ^ 2 / (n + 2)`. -/

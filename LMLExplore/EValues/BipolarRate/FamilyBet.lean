@@ -9,7 +9,6 @@ public import LMLExplore.EValues.BipolarRate.TimeMixture
 public import LMLExplore.EValues.Null.PrefixBet
 public import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
 public import LMLExplore.Probability.ProductMeasure.Blocks
-import LMLExplore.Algebra.BigOperators.Group.Finset.Defs
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Analysis.SpecificLimits.Basic
@@ -292,7 +291,8 @@ private theorem hittingAfter_timeMixture_familyBet_le {i : ℕ} (hlen : 1 ≤ le
     linarith [Real.add_two_le_two_mul_add_two_mul_log_two_div hδ]
   -- the walk starts at `0 < L + A`, so it reaches `L + A` after at least one block
   have hk1 : k ≠ 0 :=
-    Finset.ne_zero_of_sum_range_ne_zero ((add_pos_of_nonneg_of_pos hL0 hA).trans_le hk).ne'
+    Finset.nonempty_range_iff.1 <|
+      Finset.nonempty_of_sum_ne_zero ((add_pos_of_nonneg_of_pos hL0 hA).trans_le hk).ne'
   have hsum : L + A + δ * k ≤ ∑ j ∈ Finset.range k, g i (seqBlock (len i) j ω) := by
     have := Finset.sum_le_sum fun j (_ : j ∈ Finset.range k) ↦ hv (seqBlock (len i) j ω)
     rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at this

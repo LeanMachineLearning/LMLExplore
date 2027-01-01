@@ -169,7 +169,7 @@ theorem isAlarm_hittingAfter {β : Type*} [MeasurableSpace β] {u : ℕ → Ω �
 /-- The maximum of a stopping time and of `1` is an alarm. -/
 theorem _root_.MeasureTheory.IsStoppingTime.isAlarm_max_one (hT : IsStoppingTime ℱ T) :
     IsAlarm (fun ω ↦ max (T ω) 1) ℱ :=
-  ⟨by simpa using hT.max (isStoppingTime_natCast 1), fun _ ↦ le_max_right _ _⟩
+  ⟨by simpa using hT.max (isStoppingTime_const _ 1), fun _ ↦ le_max_right _ _⟩
 
 /-- An alarm composed with a map that is measurable between two filtrations at every time is an
 alarm. -/
@@ -290,8 +290,8 @@ theorem IsOptionallyARLValid.isFixedHorizonARLValid (hS : ∀ P ∈ S, IsProbabi
   -- the validity bound at the deterministic horizon `σ = n`, before which `T` is finite
   have hset : {ω | T ω ≤ n ∧ T ω < ⊤} = {ω | T ω ≤ n} :=
     ext fun ω ↦ and_iff_left_of_imp fun h ↦ h.trans_lt (WithTop.natCast_lt_top n)
-  refine (le_of_eq_of_le (by rw [hset]) (hT.mul_measure_le _ (isStoppingTime_natCast n) P
-    hP)).trans_eq ?_
+  refine (le_of_eq_of_le (by rw [hset]) (hT.mul_measure_le (fun _ ↦ n)
+    (isStoppingTime_const ℱ n) P hP)).trans_eq ?_
   rw [lintegral_const, measure_univ, mul_one, ENat.toENNReal_withTop_natCast]
 
 /-- **The minimum of a time `c ≠ 0` and of an alarm that the null never raises** is optional-horizon
@@ -299,7 +299,7 @@ ARL-valid at every scale `γ ≤ c`. -/
 theorem IsAlarm.isOptionallyARLValid_min_natCast (hT : IsAlarm T ℱ)
     (hnull : ∀ P ∈ S, P {ω | T ω < ⊤} = 0) {c : ℕ} (hc : c ≠ 0) (hγ : γ ≤ c) :
     IsOptionallyARLValid (fun ω ↦ min (T ω) c) ℱ S γ := by
-  refine ⟨⟨hT.isStoppingTime.min_natCast c, fun ω ↦ le_min (hT.one_le ω) ?_⟩,
+  refine ⟨⟨hT.isStoppingTime.min_const c, fun ω ↦ le_min (hT.one_le ω) ?_⟩,
     fun σ hσ P hP ↦ ?_⟩
   · exact_mod_cast Nat.one_le_iff_ne_zero.2 hc
   · -- `T` is infinite almost surely, so the alarm is at most `σ` only if `c` is

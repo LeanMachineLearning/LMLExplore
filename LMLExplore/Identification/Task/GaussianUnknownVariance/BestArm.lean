@@ -246,14 +246,14 @@ theorem designRate_baiTask_gaussianMeanVarBandit_restrict_eq_inv_charTime
           ((baiTask Bandits.gaussianMeanVarBandit fun θ a ↦ (θ a).1).restrict S).alt i) =
       ((((baiTask Bandits.gaussianMeanVarBandit fun θ a ↦ (θ a).1).restrict S).charTime θ)⁻¹ :
         ℝ≥0∞) := by
-  have h := IdentTask.designRate_eq_inv_charTime_vecExpFamily (S := S) (θ := θ) (i := i)
+  have h := IdentTask.designRate_eq_inv_charTime_exponentialFamilyMeasure (S := S) (θ := θ) (i := i)
     (task := (baiTask Bandits.gaussianMeanVarBandit fun θ a ↦ (θ a).1).restrict S)
     (ρ := fun _ ↦ gaussianReal 0 1) (T := fun _ ↦ gaussianMeanVarStat)
     (η := fun θ a ↦ gaussianMeanVarNatParam (θ a).1 (θ a).2)
     (by rwa [IdentTask.correct_restrict, correct_baiTask_eq_singleton_iff])
     (fun _ ↦ measurable_gaussianMeanVarStat)
-    (fun θ hθ a ↦ by simp [vecExpFamily_gaussianMeanVarNatParam _ (hS θ hθ a)])
-    (fun θ hθ a ↦ gaussianMeanVarNatParam_mem_interior_vecIntegrableExpSet _ (hS θ hθ a))
+    (fun θ hθ a ↦ by simp [exponentialFamilyMeasure_gaussianMeanVarNatParam _ (hS θ hθ a)])
+    (fun θ hθ a ↦ gaussianMeanVarNatParam_mem_interior_naturalParameterSpace _ (hS θ hθ a))
     (by rw [IdentTask.alt_restrict]; exact inter_subset_right) hθ
   simpa only [IdentTask.ν_restrict, ν_baiTask] using h
 

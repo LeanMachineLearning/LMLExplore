@@ -89,6 +89,7 @@ public section
 
 open MeasureTheory Finset ContinuousLinearMap InnerProductSpace Module LMLExplore.OnlineLearning
 open scoped InnerProductSpace ProbabilityTheory
+open TauCeti (softmax softmax_pos sum_softmax)
 
 namespace LMLExplore.Bandits
 
@@ -169,7 +170,7 @@ lemma linearExp3Weights_mem_simplex (hπ : π ∈ simplex α) (hγ0 : 0 ≤ γ)
   have := nonempty_of_mem_simplex hπ
   refine mem_simplex_iff.2 ⟨fun a ↦ ?_, ?_⟩
   · rw [linearExp3Weights_apply]
-    have := softmax_nonneg (-(η • S)) a
+    have := (softmax_pos (-(η • S)) a).le
     have := (mem_simplex_iff.1 hπ).1 a
     have : 0 ≤ 1 - γ := sub_nonneg.2 hγ1
     positivity
@@ -181,7 +182,7 @@ lemma linearExp3Weights_mem_simplex (hπ : π ∈ simplex α) (hγ0 : 0 ≤ γ)
 lemma mul_le_linearExp3Weights (hγ1 : γ ≤ 1) (S : α → ℝ) (a : α) :
     γ * π a ≤ linearExp3Weights π η γ S a := by
   rw [linearExp3Weights_apply]
-  have := mul_nonneg (sub_nonneg.2 hγ1) (softmax_nonneg (-(η • S)) a)
+  have := mul_nonneg (sub_nonneg.2 hγ1) (softmax_pos (-(η • S)) a).le
   linarith
 
 /-- The weights without the exploration, `P a - γ * π a`, are the exponential weights scaled by
@@ -196,7 +197,7 @@ lemma linearExp3Weights_sub_mul_eq (S : α → ℝ) (a : α) :
 lemma abs_linearExp3Weights_sub_mul_le_one (hγ0 : 0 ≤ γ) (hγ1 : γ ≤ 1) (S : α → ℝ) (a : α) :
     |linearExp3Weights π η γ S a - γ * π a| ≤ 1 := by
   have : Nonempty α := ⟨a⟩
-  have hQ := softmax_nonneg (-(η • S)) a
+  have hQ := (softmax_pos (-(η • S)) a).le
   rw [linearExp3Weights_sub_mul_eq, abs_of_nonneg (mul_nonneg (sub_nonneg.2 hγ1) hQ)]
   exact (mul_le_of_le_one_right (sub_nonneg.2 hγ1)
     ((simplex_subset_Icc (softmax_mem_simplex _)).2 a)).trans (by linarith)

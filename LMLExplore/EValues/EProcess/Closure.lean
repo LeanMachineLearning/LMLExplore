@@ -241,7 +241,7 @@ theorem IsEProcess.stoppedProcess_mul (hS : ∀ P ∈ S, IsProbabilityMeasure P)
     (hB : IsEProcess B ℱ S) (hB1 : ∀ (n : ℕ) ω, (n : WithTop ℕ) ≤ τ ω → 1 ≤ B n ω) :
     IsEProcess (stoppedProcess A τ * B) ℱ S := by
   have hM : Adapted ℱ (stoppedProcess A τ * B) :=
-    (hA.adapted.stoppedProcess_of_discrete hτ).mul hB.adapted
+    (hA.adapted.stronglyAdapted.stoppedProcess_of_discrete hτ).adapted.mul hB.adapted
   refine .of_lintegral_le_one hM fun σ hσ N hσN P hP ↦ ?_
   have hσ_top (ω : Ω) : σ ω ≠ ⊤ := WithTop.ne_top_of_le_natCast (hσN ω)
   -- `ρ = min σ τ`, the time at which `A` is read

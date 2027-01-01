@@ -138,7 +138,7 @@ theorem isEProcessLogBound_iff_forall_isEProcess :
   refine le_of_eq_of_le (setLIntegral_congr_fun hs fun ω hω ↦ ?_)
     (hE.setLIntegral_stoppedValue_le_one hτ (mem_singleton P))
   obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top (mem_ofPred.1 hω)
-  simp [stoppedValue_of_eq_natCast hn, hn]
+  simp [stoppedValue_of_eq hn, hn]
 
 /-- An adapted process that is `P`-almost surely at least a log-bound at every time is a
 log-bound. -/
@@ -209,7 +209,7 @@ theorem IsEProcessLogBound.measure_stoppedValue_le_log_div_le (hΞ : IsEProcessL
   refine (measure_mono ?_).trans (hΞ.measure_exists_le_log_div_le hτ η)
   rintro ω ⟨hω, h⟩
   obtain ⟨n, hn⟩ := WithTop.exists_eq_natCast_of_ne_top hω
-  exact ⟨n, hn.le, by rwa [stoppedValue_of_eq_natCast hn] at h⟩
+  exact ⟨n, hn.le, by rwa [stoppedValue_of_eq hn] at h⟩
 
 /-! ### The log-likelihood ratios of a simple null -/
 

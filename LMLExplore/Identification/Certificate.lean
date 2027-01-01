@@ -147,7 +147,7 @@ on every arm, since the support of the mixture is not known in advance.
 
 public section
 
-open MeasureTheory ProbabilityTheory InformationTheory Learning Finset Convexity
+open MeasureTheory ProbabilityTheory InformationTheory Learning Finset Convexity TauCeti
 
 open scoped ENNReal NNReal Topology
 
@@ -213,9 +213,9 @@ theorem isAltEProcess_mixLikelihoodRatio [Countable α] [MeasurableSingletonClas
     [∀ a, MeasurableSpace (F a)] [∀ a, OpensMeasurableSpace (F a)]
     [∀ a, SecondCountableTopology (F a)] {ρ : α → Measure 𝓨} [∀ a, SFinite (ρ a)]
     {T : (a : α) → 𝓨 → F a} (hT : ∀ a, Measurable (T a)) {C : Set ((a : α) → F a)}
-    (hν : ∀ θ ∈ task.alt i, ∃ η ∈ C, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η a))
+    (hν : ∀ θ ∈ task.alt i, ∃ η ∈ C, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η a))
     {π : Measure ((a : α) → F a)} (hπ1 : π Set.univ ≤ 1)
-    (hπ : ∀ᵐ φ ∂π, ∀ a, φ a ∈ (ρ a).vecIntegrableExpSet (T a)) :
+    (hπ : ∀ᵐ φ ∂π, ∀ a, φ a ∈ naturalParameterSpace (ρ a) (T a)) :
     task.IsAltEProcess alg i (mixLikelihoodRatio ρ T π C) := by
   have : IsFiniteMeasure π := ⟨hπ1.trans_lt ENNReal.one_lt_top⟩
   refine isAltEProcess_iff.2 ⟨measurable_mixLikelihoodRatio hT π C, ?_⟩

@@ -11,6 +11,7 @@ public import LMLExplore.EValues.EVariable
 public import LMLExplore.EValues.Null.Polar
 public import LMLExplore.EValues.PVariable
 public import LMLExplore.MeasureTheory.Measure.AbsolutelyContinuousSet
+public import LMLExplore.MeasureTheory.Measure.AddContent.Ultrafilter
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Measure.Setwise.Convergence
@@ -53,6 +54,8 @@ the same e-variables and the same effective null.
   `ProbabilityTheory.mem_effectiveSet_of_tendsto`: the effective null is closed under setwise
   convergence, along any filter, and more generally contains every measure `μ` with
   `μ s ≤ liminf (μs · s)` for every measurable `s`, for a net `μs` eventually in it.
+* `ProbabilityTheory.mem_effectiveSet_of_le_ultrafilterContent`: the effective null contains every
+  measure below the limit content, along an ultrafilter, of measures eventually in it.
 * `ProbabilityTheory.pi_mem_effectiveSet_sampleNull_of_measure_le_liminf`: along a countably
   generated filter, for σ-finite measures, the `n`-fold product of such a `μ` for a family `μs`
   eventually in `S` is in the effective null of the `n`-sample null of `S`.
@@ -220,6 +223,15 @@ theorem mem_effectiveSet_of_measure_le_liminf {ι : Type*} {l : Filter ι} [l.Ne
     μ ∈ effectiveSet S := by
   rw [effectiveSet_eq_polarNull] at hμs ⊢
   exact mem_polarNull_of_measure_le_liminf hμs h
+
+/-- **A measure below a limit content of the effective null is in the effective null.** If `μs i` is
+eventually in the effective null along an ultrafilter, and `μ s` is at most the limit of `μs i s`
+along it for every measurable set `s`, then `μ` is in the effective null. -/
+theorem mem_effectiveSet_of_le_ultrafilterContent {ι : Type*} {𝒰 : Ultrafilter ι}
+    {μs : ι → Measure Ω} (hμs : ∀ᶠ i in 𝒰, μs i ∈ effectiveSet S)
+    (h : ∀ s, MeasurableSet s → μ s ≤ ultrafilterContent 𝒰 μs s) : μ ∈ effectiveSet S :=
+  mem_effectiveSet_of_measure_le_liminf hμs fun s hs ↦
+    (h s hs).trans_eq (tendsto_ultrafilterContent 𝒰 μs s).liminf_eq.symm
 
 /-- **Fatou's lemma for the effective null.** If `P i` is eventually in the effective null along
 a countably generated filter, a measure with density `f` with respect to `μ` is in the effective

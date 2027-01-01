@@ -337,8 +337,8 @@ policy is at most the optimal action value: `Q^π ≤ Q*`. -/
 theorem qValue_le_optQValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
     M.qValue γ π ≤ M.optQValue γ := fun p ↦ by
   rw [qValue_eq_lookahead, optQValue_eq_lookahead]
-  exact lookahead_mono (integrable_of_abs_le (measurable_value hγ hR) (abs_value_le hγ hR) _)
-    (integrable_optValue hγ hR _) (value_le_optValue hγ hR)
+  exact lookahead_mono (integrable_value hγ hR _) (integrable_optValue hγ hR _)
+    (value_le_optValue hγ hR)
 
 /-- With countably many actions, bounded rewards and `γ < 1`, a stationary policy whose value is
 within `ε` of the optimal value, `v* - v^π ≤ ε`, has action values within `γ ε` of the optimal
@@ -348,7 +348,7 @@ theorem optQValue_sub_qValue_le_of_optValue_sub_value_le (hγ : γ < 1)
     (p : 𝓢 × 𝓐) :
     M.optQValue γ p - M.qValue γ π p ≤ γ * ε := by
   have hv := integrable_optValue hγ hR (M.P p)
-  have hv' := integrable_of_abs_le (measurable_value (π := π) hγ hR) (abs_value_le hγ hR) (M.P p)
+  have hv' := integrable_value (π := π) hγ hR (M.P p)
   rw [optQValue_def, qValue_eq_lookahead, lookahead_def, add_sub_add_left_eq_sub, ← mul_sub,
     ← integral_sub hv hv']
   gcongr

@@ -38,6 +38,8 @@ No bound on the masses of the `P i` is assumed.
 
 * `MeasureTheory.tendsto_ultrafilterContent`: `P i s` tends to `ultrafilterContent 𝒰 P s` along `𝒰`,
   for every set `s`.
+* `MeasureTheory.ultrafilterContent_map`: the limit along the image of `𝒰` by a map `m` is the limit
+  of the measures `P (m i)` along `𝒰`.
 * `MeasureTheory.exists_measure_forall_tendsto_ultrafilter`: the limit is a measure when the `P i`
   are uniformly absolutely continuous, along `𝒰`, with respect to one finite measure.
 * `MeasureTheory.exists_measure_le_forall_tendsto_ultrafilter`: the limit is a measure when it is at
@@ -109,6 +111,23 @@ theorem ultrafilterContent_mono (h : P ≤ᶠ[𝒰] Q) (s : Set Ω) :
 theorem ultrafilterContent_const (𝒰 : Ultrafilter ι) (μ : Measure Ω) :
     ⇑(ultrafilterContent 𝒰 fun _ ↦ μ) = μ :=
   funext fun _ ↦ ultrafilterContent_eq_iff.2 tendsto_const_nhds
+
+/-- The limit content along the principal ultrafilter of an index `i` is the measure `P i`. -/
+@[simp]
+theorem ultrafilterContent_pure (i : ι) (P : ι → Measure Ω) :
+    ⇑(ultrafilterContent (pure i) P) = P i :=
+  funext fun s ↦ ultrafilterContent_eq_iff.2 <| by
+    rw [Ultrafilter.coe_pure]
+    exact tendsto_pure_nhds (fun j ↦ P j s) i
+
+/-- The limit content along the image of an ultrafilter by a map `m` is the limit content of the
+measures `P (m i)`. -/
+@[simp]
+theorem ultrafilterContent_map {κ : Type*} (𝒰 : Ultrafilter ι) (m : ι → κ) (P : κ → Measure Ω) :
+    ultrafilterContent (𝒰.map m) P = ultrafilterContent 𝒰 fun i ↦ P (m i) :=
+  AddContent.ext fun s ↦ ultrafilterContent_eq_iff.2 <| by
+    rw [Ultrafilter.coe_map, tendsto_map'_iff]
+    exact tendsto_ultrafilterContent 𝒰 (fun i ↦ P (m i)) s
 
 /-- The limit content of probability measures has mass one. -/
 @[simp]

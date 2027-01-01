@@ -13,6 +13,7 @@ public import LMLExplore.Probability.Martingale.SubGaussian
 public import LMLExplore.Probability.Martingale.Ville.Basic
 public import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
 
+import LMLExplore.MeasureTheory.Measure.Real
 import TauCeti.Analysis.Matrix.EuclideanLin
 
 /-!
@@ -234,19 +235,9 @@ theorem le_measureReal_forall_inner_ringInverse_designOp_lt [IsProbabilityMeasur
         Ring.inverse (designOp V₀ (fun s ↦ x s ω) t) (∑ s ∈ range t, η s ω • x s ω)⟫_ℝ <
       2 * σ2 * log (1 / δ) + σ2 * log (LinearMap.det (designOp V₀ (fun s ↦ x s ω) t :
         E →ₗ[ℝ] E) / LinearMap.det (V₀ : E →ₗ[ℝ] E))} := by
-  set G := {ω | ∀ t, ⟪∑ s ∈ range t, η s ω • x s ω,
-      Ring.inverse (designOp V₀ (fun s ↦ x s ω) t) (∑ s ∈ range t, η s ω • x s ω)⟫_ℝ <
-    2 * σ2 * log (1 / δ) + σ2 * log (LinearMap.det (designOp V₀ (fun s ↦ x s ω) t :
-      E →ₗ[ℝ] E) / LinearMap.det (V₀ : E →ₗ[ℝ] E))}
-  have hbad : P.real Gᶜ ≤ δ := by
-    refine ENNReal.toReal_le_of_le_ofReal hδ.le ((measure_mono fun ω hω ↦ ?_).trans
-      (measure_exists_inner_ringInverse_designOp_ge_le hx hη hsub hσ hV₀ hV₀u hδ))
-    simpa [G] using hω
-  have h1 : P.real Set.univ ≤ P.real G + P.real Gᶜ := by
-    rw [← Set.union_compl_self G]
-    exact measureReal_union_le _ _
-  rw [probReal_univ] at h1
-  linarith
+  refine one_sub_le_measureReal_of_measure_compl_le hδ.le ((measure_mono fun ω hω ↦ ?_).trans
+    (measure_exists_inner_ringInverse_designOp_ge_le hx hη hsub hσ hV₀ hV₀u hδ))
+  simpa using hω
 
 /-- **The self-normalized bound** with the ridge regularizer [LS, Theorem 20.4]: for predictable
 features `x`, a conditionally `σ²`-sub-Gaussian noise `η` with `σ² ≠ 0`, `λ > 0` and `δ > 0`, the

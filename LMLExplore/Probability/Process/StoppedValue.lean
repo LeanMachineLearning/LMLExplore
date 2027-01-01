@@ -44,11 +44,9 @@ occur, where it is infinite [RRLK, Lemma 2]. This event is contained in the unio
 
 * `MeasureTheory.stoppedValueLimsup_of_eq_natCast`, `MeasureTheory.stoppedValueLimsup_of_eq_top`:
   its values at finite and infinite times.
-* `MeasureTheory.stoppedValue_of_eq_natCast`, `MeasureTheory.stoppedValue_natCast`,
-  `MeasureTheory.stoppedValue_zero`, `MeasureTheory.stoppedValue_add_one`: Mathlib's
-  `stoppedValue` where the random time is finite, at the cast of a random time with values in
-  `ℕ`, at the time `0`, and the value of a shifted process at a random time that is finite
-  everywhere.
+* `MeasureTheory.stoppedValue_natCast`, `MeasureTheory.stoppedValue_add_one`: Mathlib's
+  `stoppedValue` at the cast of a random time with values in `ℕ`, and the value of a shifted process
+  at a random time that is finite everywhere.
 * `MeasureTheory.stoppedValue_congr`: the value of a process at a random time at `ω` depends only
   on the time at `ω`.
 * `MeasureTheory.aemeasurable_stoppedValue_of_countable`: in countable time, the value of a process
@@ -124,13 +122,6 @@ namespace MeasureTheory
 
 variable {Ω β : Type*} {τ : Ω → WithTop ℕ} {ω : Ω}
 
-/-- Where the random time is finite, Mathlib's `stoppedValue` reads the process at that time.
-This is Tau Ceti's `stoppedValue_of_eq` with the cast `(n : WithTop ℕ)`, the simp normal form of a
-finite time in `WithTop ℕ`, in place of the coercion `WithTop.some n`. -/
-theorem stoppedValue_of_eq_natCast {u : ℕ → Ω → β} {n : ℕ} (h : τ ω = n) :
-    stoppedValue u τ ω = u n ω :=
-  stoppedValue_of_eq h
-
 /-- The value of a process at a random time at `ω` depends only on the time at `ω`. -/
 theorem stoppedValue_congr {ι : Type*} [Nonempty ι] {u : ι → Ω → β} {σ σ' : Ω → WithTop ι}
     (h : σ ω = σ' ω) : stoppedValue u σ ω = stoppedValue u σ' ω := by
@@ -141,12 +132,7 @@ time. -/
 @[simp]
 theorem stoppedValue_natCast (u : ℕ → Ω → β) (τ : Ω → ℕ) :
     stoppedValue u (fun ω ↦ (τ ω : WithTop ℕ)) = fun ω ↦ u (τ ω) ω :=
-  funext fun _ ↦ stoppedValue_of_eq_natCast rfl
-
-/-- At the random time `0`, `stoppedValue` reads the process at time `0`. -/
-@[simp]
-theorem stoppedValue_zero (u : ℕ → Ω → β) : stoppedValue u 0 = u 0 :=
-  funext fun _ ↦ stoppedValue_of_eq_natCast (by rw [Pi.zero_apply, Nat.cast_zero])
+  funext fun _ ↦ stoppedValue_of_eq rfl
 
 /-- At a random time that is finite everywhere, the shift `fun n ↦ u (n + 1)` read at `τ` is `u`
 read at `τ + 1`. -/
@@ -255,9 +241,7 @@ theorem liminf_stoppedValue_min (u : ℕ → Ω → β) (τ : Ω → WithTop ℕ
       ← liminf_const (f := (atTop : Filter ℕ)) (stoppedValue u τ ω)]
     refine liminf_congr ?_
     filter_upwards [eventually_ge_atTop b] with N hN
-    rw [← Nat.cast_withTop] at hτω
-    rw [stoppedValue_of_eq_natCast hτω,
-      stoppedValue_of_eq_natCast (by rw [hτω, min_eq_left (by exact_mod_cast hN)])]
+    exact stoppedValue_congr (min_eq_left (hτω.trans_le (WithTop.coe_le_coe.2 hN)))
 
 end ConditionallyCompleteLattice
 
@@ -345,12 +329,12 @@ theorem lintegral_stoppedValueLimsup_le_of_bounded {mΩ : MeasurableSpace Ω}
   · -- `τ` is almost surely finite: the bound at the truncations `min τ N`, and Fatou's lemma
     have hN (N : ℕ) : ∫⁻ ω, stoppedValue M (fun ω ↦ min (τ ω) N) ω ∂P ≤
         ∫⁻ ω, ENat.toENNReal (τ ω) ∂P :=
-      (h _ (hτ.min_natCast N) ⟨N, fun _ ↦ min_le_right _ _⟩).trans
+      (h _ (hτ.min_const N) ⟨N, fun _ ↦ min_le_right _ _⟩).trans
         (lintegral_mono fun ω ↦ ENat.toENNReal_le.2 (min_le_left _ _))
     refine lintegral_le_of_tendsto_of_eventually_le (l := atTop)
       (f := fun (N : ℕ) ↦ stoppedValue M (fun ω ↦ min (τ ω) N))
       (fun N ↦ (measurable_stoppedValue_of_countable hM
-        (hτ.min_natCast N).measurable').aemeasurable) ?_ (.of_forall hN)
+        (hτ.min_const N).measurable').aemeasurable) ?_ (.of_forall hN)
     filter_upwards [measure_eq_zero_iff_ae_notMem.1 htop] with ω hω
     have hk : ((τ ω).untopA : WithTop ℕ) = τ ω := WithTop.natCast_untopA hω
     rw [stoppedValueLimsup_of_eq_natCast hk.symm]

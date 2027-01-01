@@ -315,10 +315,10 @@ theorem hasCondDistrib_processShift_history
           congr 1
           ext hist : 1
           rw [Kernel.map_apply _ measurable_shift, Kernel.comap_apply,
-            ← Function.iterate_one (shift _), ← Kernel.map_apply _ (measurable_shift.iterate 1),
-            Kernel.markovChainKernel_map_shift_iterate, pow_one, Kernel.comp_apply,
-            Kernel.comp_apply, env_obs_add_one_apply, trajKernel_def, ← Measure.comp_assoc,
-            roundKernel_apply, stateRoundKernel_comp]
+            Kernel.markovChainKernel_apply, ← Function.iterate_one (shift _),
+            markovChainLaw_dirac_map_shift_iterate, pow_one, Kernel.comp_apply,
+            env_obs_add_one_apply, trajKernel_def, ← Measure.comp_assoc, roundKernel_apply,
+            stateRoundKernel_comp]
 
 /-- **Markov property** of the runs of a stationary policy: given the rounds before `n` and the
 state `s` of round `n`, the rounds from `n` on have law `trajKernel M π s`. -/

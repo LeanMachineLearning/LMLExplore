@@ -10,13 +10,13 @@ public import TauCeti.Probability.MarkovChain.Invariant
 public import TauCeti.Probability.MarkovChain.MeanHittingTime.Basic
 public import TauCeti.Probability.Process.Occupation.Measure
 
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.MeasureTheory.Measure.Singletons
-import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.HittingTime
-import LMLExplore.Probability.Process.Stopping
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
 import TauCeti.Probability.MarkovChain.Filtered.StrongMarkov
+import TauCeti.Probability.MarkovChain.MeanHittingTime.LinearSystem
 
 /-!
 # Mean hitting times of a Markov chain, and occupation before a stopping time
@@ -63,9 +63,8 @@ filtration `Filtration.piLE` of the coordinates, is a Markov chain in this sense
   probability measure `π`.
 * `ProbabilityTheory.Kernel.IsPositiveRecurrent.meanHittingTime_ne_top`: the mean hitting time of a
   positive recurrent state is finite from every state that it reaches.
-* `ProbabilityTheory.Kernel.meanHittingTime_ne_top_of_finite`: the mean hitting times of an
-  irreducible chain on a finite space are finite.
-* `ProbabilityTheory.Kernel.maxMeanHittingTime_ne_top_of_finite`: the largest one is then finite.
+* `ProbabilityTheory.Kernel.maxMeanHittingTime_ne_top_of_finite`: the largest mean hitting time of
+  an irreducible chain on a finite space is finite.
 * `TauCeti.Probability.IsMarkovChain.lintegral_meanHittingTime_add_setLIntegral_occupationMeasure`:
   the identity at a stopping time, for a measurable set of states.
 * `TauCeti.Probability.IsMarkovChain.occupationMeasure_singleton_mul_meanReturnTime_add`: the
@@ -120,7 +119,7 @@ lemma meanHittingTime_anti (ν : Measure α) : Antitone (κ.meanHittingTime ν) 
 the sequence. -/
 private lemma measurable_toENNReal_hittingAfter (hA : MeasurableSet A) (n : ℕ) :
     Measurable fun ω : ℕ → α ↦ ENat.toENNReal (Function.hittingAfter ω A n) :=
-  Measurable.of_discrete.comp (measurable_hittingAfter measurable_pi_apply hA)
+  Measurable.of_discrete.comp (measurable_hittingAfter_coord hA n)
 
 omit [MeasurableSpace α] in
 /-- The first time `n ≥ 1` at which a sequence is in `A` is one plus the first time `n ≥ 0` at which
@@ -140,8 +139,10 @@ theorem lintegral_hittingAfter_one_markovChainLaw (ν : Measure α) (hA : Measur
     ∫⁻ ω, ENat.toENNReal (Function.hittingAfter ω A 1) ∂markovChainLaw ν κ =
       ∫⁻ y, (1 + ∫⁻ z, κ.meanHittingTime (.dirac z) A ∂κ y) ∂ν := by
   have hm := measurable_toENNReal_hittingAfter hA 0
-  rw [Measure.lintegral_markovChainLaw ν κ (measurable_toENNReal_hittingAfter hA 1).aemeasurable]
+  rw [Measure.markovChainLaw_eq_comp, Measure.lintegral_bind κ.markovChainKernel.aemeasurable
+    (measurable_toENNReal_hittingAfter hA 1).aemeasurable]
   refine lintegral_congr fun y ↦ ?_
+  rw [markovChainKernel_apply]
   have hs : (markovChainLaw (Measure.dirac y) κ).map (shift α) = markovChainLaw (κ y) κ := by
     simpa [Measure.dirac_bind κ.measurable] using
       Measure.markovChainLaw_map_shift_iterate (Measure.dirac y) κ 1
@@ -182,16 +183,6 @@ theorem IsPositiveRecurrent.meanHittingTime_ne_top (hx : κ.IsPositiveRecurrent 
   refine hclosed.mem_of_reaches hms ?_ hxy
   simp
 
-/-- **The mean hitting times of an irreducible chain on a finite space are finite**, for every
-nonempty set of states and from every state. -/
-theorem meanHittingTime_ne_top_of_finite [Finite α] (κ : Kernel α α) [IsMarkovKernel κ]
-    [IsIrreducible Measure.count κ] (hA : A.Nonempty) (y : α) :
-    κ.meanHittingTime (.dirac y) A ≠ ∞ := by
-  obtain ⟨x, hx⟩ := hA
-  exact ne_top_of_le_ne_top ((isPositiveRecurrent_of_finite κ x).meanHittingTime_ne_top
-    (isIrreducible_count_iff_forall_reaches.1 ‹_› x y))
-    (κ.meanHittingTime_anti (.dirac y) (Set.singleton_subset_iff.2 hx))
-
 /-- The **largest mean hitting time** of the chain with kernel `κ`: the supremum over the states `x`
 and `y` of the mean hitting time of `x` from `y`. -/
 noncomputable def maxMeanHittingTime (κ : Kernel α α) [IsMarkovKernel κ] : ℝ≥0∞ :=
@@ -211,8 +202,8 @@ lemma meanHittingTime_singleton_le_maxMeanHittingTime (x y : α) :
 /-- The largest mean hitting time of an irreducible chain on a finite space is finite. -/
 lemma maxMeanHittingTime_ne_top_of_finite [Finite α] (κ : Kernel α α) [IsMarkovKernel κ]
     [IsIrreducible Measure.count κ] : κ.maxMeanHittingTime ≠ ∞ :=
-  iSup_ne_top fun x ↦ iSup_ne_top fun y ↦
-    meanHittingTime_ne_top_of_finite κ (Set.singleton_nonempty x) y
+  iSup_ne_top fun x ↦ iSup_ne_top <| meanHittingTime_dirac_ne_top fun z ↦
+    (reaches_def z x).1 (isIrreducible_count_iff_forall_reaches.1 ‹_› z x)
 
 /-- **The Poisson equation of the mean hitting times.** For an irreducible chain with invariant
 probability measure `π`, the mean hitting times `m {x}` of a state `x` satisfy
@@ -317,7 +308,7 @@ private lemma setLIntegral_occupationMeasure_eq_lintegral_tsum (h : IsMarkovChai
         ENat.toENNReal (Function.hittingAfter (processShift X n ω) A 1)) (X n ω)) ω ∂μ := by
   have hXm (n : ℕ) : Measurable (X n) := h.adapted.measurable
   have hD (n : ℕ) : MeasurableSet {ω | (n : WithTop ℕ) < τ ω} :=
-    ℱ.le _ _ (hτ.measurableSet_natCast_lt n)
+    ℱ.le _ _ (hτ.measurableSet_gt n)
   have hr : Measurable (A.indicator fun y ↦ 1 + ∫⁻ z, κ.meanHittingTime (.dirac z) A ∂κ y) :=
     .indicator ((measurable_meanHittingTime_dirac hA).lintegral_kernel.const_add 1) hA
   have hrX (n : ℕ) : Measurable fun ω ↦
@@ -331,8 +322,8 @@ private lemma setLIntegral_occupationMeasure_eq_lintegral_tsum (h : IsMarkovChai
     lintegral_tsum fun n ↦ ((hrX n).indicator (hD n)).aemeasurable,
     lintegral_tsum fun n ↦ ((hG n).indicator (hD n)).aemeasurable]
   refine tsum_congr fun n ↦ ?_
-  rw [lintegral_indicator (hD n), lintegral_indicator (hD n),
-    setLIntegral_indicator_hittingAfter_one h hA (hτ.measurableSet_natCast_lt n)]
+  rw [lintegral_indicator (hD n), lintegral_indicator (hD n)]
+  exact (setLIntegral_indicator_hittingAfter_one h hA (hτ.measurableSet_gt n)).symm
 
 /-- **Mean hitting times at a stopping time.** Let `X` be a Markov chain with kernel `κ` for the
 filtration `ℱ`, with any initial law, `τ` a stopping time of `ℱ` and `A` a measurable set of states
@@ -423,7 +414,8 @@ theorem occupationMeasure_singleton_eq_mul_sub [Finite α] (h : IsMarkovChain �
       (measurable_meanHittingTime_dirac (κ := κ) (measurableSet_singleton x))
       h.adapted.measurable, lintegral_fintype]
     exact ENNReal.sum_ne_top.2 fun y _ ↦ ENNReal.mul_ne_top
-      (meanHittingTime_ne_top_of_finite κ (Set.singleton_nonempty x) y) (measure_ne_top _ _)
+      (ne_top_of_le_ne_top κ.maxMeanHittingTime_ne_top_of_finite
+        (meanHittingTime_singleton_le_maxMeanHittingTime x y)) (measure_ne_top _ _)
   rw [ENNReal.mul_sub fun _ _ ↦ measure_ne_top π {x}]
   exact ENNReal.eq_sub_of_add_eq (ENNReal.mul_ne_top (measure_ne_top π {x}) h0)
     (h.occupationMeasure_singleton_add_mul_lintegral hτ hπ x)

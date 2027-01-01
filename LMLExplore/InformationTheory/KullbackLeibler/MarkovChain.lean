@@ -13,6 +13,7 @@ import LMLExplore.InformationTheory.KullbackLeibler.DataProcessing
 import LMLExplore.InformationTheory.KullbackLeibler.Sequence
 import LMLExplore.Probability.MarkovChain.MarkovProperty
 import TauCeti.InformationTheory.KullbackLeibler.ChainRule
+import TauCeti.Probability.MarkovChain.Stationary
 
 /-!
 # Relative entropy of the laws of two Markov chains, up to a stopping time
@@ -104,7 +105,7 @@ theorem klDiv_map_initSeg_succ_markovChainLaw_of_invariant [IsFiniteMeasure π] 
   -- every state of the first chain has law `π`
   have h (k : ℕ) : ∫⁻ ω, klDiv (η (ω k)) (κ (ω k)) ∂markovChainLaw π η = condKL η κ π := by
     rw [condKL_eq_lintegral]
-    nth_rw 2 [← hπ.markovChainLaw_map_eval k]
+    nth_rw 2 [← hπ.markovChainLaw_map_eval_of_stationary k]
     rw [lintegral_map (Kernel.measurable_klDiv η κ) (measurable_pi_apply k)]
   rw [klDiv_map_initSeg_succ_eq_add_sum n
       (fun _ _ ↦ Measure.hasCondDistrib_eval_succ_markovChainLaw _)

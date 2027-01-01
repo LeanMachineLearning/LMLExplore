@@ -8,6 +8,7 @@ module
 public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import LMLExplore.Bandits.Regret
 public import LMLExplore.Bandits.ThompsonSampling.Jeffreys
+public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Jeffreys
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Odds
 import LMLExplore.Analysis.SpecialFunctions.Exp
 
@@ -45,22 +46,26 @@ mass truncated below `m`, `∫ exp (-d_j(m, min m x)) dπ_j`. If this mass is ne
 `d_j(m, μ_j)` when `d_j(m, μ_j) → ∞`, then the arm `j` is rarely underestimated
 (`LMLExplore.Bandits.isRarelyUnderestimated_of_lintegral_exp_neg_expFamilyDiv_le`).
 
-The finiteness of the Jeffreys prior on the natural parameters of the means below `μ*` holds for
-Bernoulli arms, whose Jeffreys prior is finite, and for Poisson arms, whose Jeffreys prior,
-proportional to `e^{θ / 2} dθ`, is finite on every half-line `(-∞, θ]`. It fails for inverse
-Gaussian arms of known shape, which satisfy the second criterion
-(`Bandits/ThompsonSampling/InverseGaussian.lean`), and for gamma arms of known shape `κ`,
-exponential arms (`κ = 1`) included: their Jeffreys prior `dλ / λ` on the rate `λ` gives infinite
-mass to the large rates, that is, to the small means. Then, after one observation `S` of the optimal
-arm, the posterior of the rate is the gamma law of shape `κ` and rate `S`, `G_{j 1}` is of order
-`S ^ κ` for small `S`, and `E[1 / G_{j 1}]` is infinite, so the bound without truncation gives
-nothing. The second criterion fails too: the prior mass truncated below `m` and `d_j(m, μ_j)` are
-both of order `log (1 / m)`. The conclusion is in fact false for gamma arms of every shape when the
-best arm is unique, and it holds for them when at least two arms are optimal:
+A Jeffreys prior satisfies one of these two conditions, for all means `c < μ*`, if it has a light
+lower tail (`MeasureTheory.Measure.HasLightJeffreysLowerTail`). The first one holds for Bernoulli
+arms, whose Jeffreys prior is finite, and for Poisson arms, whose Jeffreys prior, proportional to
+`e^{θ / 2} dθ`, is finite on every half-line `(-∞, θ]`. The second one holds when `ψ_j''` is
+monotone near `-∞` and `θ² ψ_j''(θ) → ∞` as `θ → -∞`
+(`MeasureTheory.Measure.HasLightJeffreysLowerTail.of_tendsto_sq_mul_iteratedDeriv`). Gaussian arms
+of known variance, whose Jeffreys prior is a multiple of Lebesgue measure, and inverse Gaussian arms
+of known shape satisfy this criterion, although their Jeffreys priors give infinite mass to the
+small means.
+
+Gamma arms of known shape `κ`, exponential arms (`κ = 1`) included, are at the boundary of the
+criterion: `θ² ψ_j''(θ) → κ`. Their Jeffreys prior `dλ / λ` on the rate `λ` gives infinite mass to
+the large rates, that is, to the small means. Then, after one observation `S` of the optimal arm,
+the posterior of the rate is the gamma law of shape `κ` and rate `S`, `G_{j 1}` is of order `S ^ κ`
+for small `S`, and `E[1 / G_{j 1}]` is infinite, so the bound without truncation gives nothing. The
+second condition fails too: the prior mass truncated below `m` and `d_j(m, μ_j)` are both of order
+`log (1 / m)`. The conclusion is in fact false for gamma arms of every shape when the best arm is
+unique, and it holds for them when at least two arms are optimal:
 `tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure_iff`
-(`Bandits/ThompsonSampling/Gamma/Optimality.lean`). Gaussian arms, whose Jeffreys prior is a
-multiple of Lebesgue measure, are treated separately by `gaussianTS_regret_eventually_le`, through
-the explicit Gaussian posteriors.
+(`Bandits/ThompsonSampling/Gamma/Optimality.lean`).
 
 For gamma arms of known shapes, the regret is nevertheless at most a multiple of `1 + log n`: see
 `Bandits/ThompsonSampling/Gamma/LogarithmicRegret.lean`, which truncates the odds `1 / G_{j s} - 1`
@@ -83,7 +88,9 @@ at the horizon `n`.
 * `LMLExplore.Bandits.IsRarelyUnderestimated`: the arm `j` is rarely underestimated at the level
   `c`; `LMLExplore.Bandits.isRarelyUnderestimated_of_measure_ne_top` and
   `LMLExplore.Bandits.isRarelyUnderestimated_of_lintegral_exp_neg_expFamilyDiv_le`: the two
-  sufficient conditions above on the prior.
+  sufficient conditions above on the prior;
+  `LMLExplore.Bandits.isRarelyUnderestimated_jeffreysPrior`: the case of a Jeffreys prior of light
+  lower tail.
 * `LMLExplore.Bandits.ExpFamilyTS.exists_lintegral_pullCount_le_log_div_add`: for Thompson
   sampling with the Jeffreys priors, if `j` is rarely underestimated at the level `c`, then
   `E[T_i(n)] ≤ log n / β + C` for every `β < d_i(μ_i, c)`.
@@ -97,8 +104,7 @@ at the horizon `n`.
   the optimal arm is rarely underestimated at every level close enough to `μ*`, then for every
   `c > ∑_{a : Δ_a > 0} Δ_a / d_a(μ_a, μ*)`, eventually `E[R_n] ≤ c log n`.
 * `LMLExplore.Bandits.expFamilyTS_jeffreysPrior_regret_eventually_le`: [KKM13, Theorem 1], upper
-  bound: the same conclusion when the Jeffreys prior of the optimal arm is finite on the natural
-  parameters of the means at most `m`, for every `m < μ*`.
+  bound: the same conclusion when the Jeffreys prior of the optimal arm has a light lower tail.
 
 ## References
 
@@ -627,6 +633,23 @@ theorem isRarelyUnderestimated_of_lintegral_exp_neg_expFamilyDiv_le
     (fun k ↦ (identDistrib_eval_eval_id_streamMeasure ν k j).mgfDominatedOn.trans hν)
     hT hμ hc hcμ hπ hπc hε
 
+/-- **An optimal arm is rarely underestimated under a Jeffreys prior of light lower tail.** Let the
+rewards of arm `j` be dominated on `Set.Iic 0` by the member of mean `μ` of the natural exponential
+family of `ρ`, let `c < μ` be a mean of the family, and let the Jeffreys prior of the family have a
+light lower tail. Then `j` is rarely underestimated at the level `c` under this prior. -/
+theorem isRarelyUnderestimated_jeffreysPrior
+    (hν : MGFDominatedOn id (ν j) id (ρ.expFamily id (ρ.natParam id μ)) (Iic 0))
+    (hμ : μ ∈ ρ.expFamilyMeans id) (hc : c ∈ ρ.expFamilyMeans id) (hcμ : c < μ)
+    (hρ : ρ.HasLightJeffreysLowerTail id) :
+    IsRarelyUnderestimated ρ (ρ.jeffreysPrior id) ν j c := by
+  have hT := Measure.not_ae_eq_const_of_mem_expFamilyMeans hc hμ hcμ.ne
+  have hπ (a b : ℝ) (hab : a < b) (hΘ : Icc a b ⊆ interior (integrableExpSet id ρ)) :=
+    Measure.jeffreysPrior_Icc_ne_zero hT hab hΘ
+  rcases Measure.hasLightJeffreysLowerTail_iff.1 hρ with h | h
+  · exact isRarelyUnderestimated_of_measure_ne_top hν hT hμ hc hcμ (h c hc) hπ
+  · exact isRarelyUnderestimated_of_lintegral_exp_neg_expFamilyDiv_le hν hT hμ hc hcμ hπ
+      (h c hc μ hμ hcμ)
+
 end IsRarelyUnderestimated
 
 /-- **From bounds at levels below `μ'` to the asymptotic number of pulls.** Let `μ < μ'` be means of
@@ -797,8 +820,8 @@ lie in the interval of means of `ρ a`, together with the largest mean `μ*`, le
 dominated on `Set.univ` by the member of mean `μ_a` of `ρ a`, and let the Jeffreys posterior of
 `ρ a` be proper after some observations. Let the optimal arm `a*` have its mean `μ*` in the
 interval of means of `ρ a*`, its law dominated on `Set.Iic 0` by the member of mean `μ*`, a
-statistic that is not almost everywhere constant, and a Jeffreys prior that is finite on the
-natural parameters of the means at most `m`, for every `m < μ*`. Then for every
+statistic that is not almost everywhere constant, and a Jeffreys prior of light lower tail. Then for
+every
 `c > ∑_{a : Δ_a > 0} Δ_a / d_a(μ_a, μ*)`, the expected regret at horizon `n` is eventually at most
 `c log n`; that is, `limsup_n E[R_n] / log n ≤ ∑_{a : Δ_a > 0} Δ_a / d_a(μ_a, μ*)`. -/
 theorem expFamilyTS_jeffreysPrior_regret_eventually_le [StandardBorelSpace α]
@@ -814,8 +837,7 @@ theorem expFamilyTS_jeffreysPrior_regret_eventually_le [StandardBorelSpace α]
     (hνs : MGFDominatedOn id (ν (bestArm ν)) id ((ρ (bestArm ν)).expFamily id
       ((ρ (bestArm ν)).natParam id (ν (bestArm ν))[id])) (Iic 0))
     (hρs : ∀ c, ¬ (id : ℝ → ℝ) =ᵐ[ρ (bestArm ν)] fun _ ↦ c)
-    (hπs : ∀ m < (ν (bestArm ν))[id], (ρ (bestArm ν)).jeffreysPrior id
-      {θ | deriv (cgf id (ρ (bestArm ν))) θ ≤ m} ≠ ∞) {c : ℝ}
+    (hπs : (ρ (bestArm ν)).HasLightJeffreysLowerTail id) {c : ℝ}
     (hc : ∑ a ∈ Finset.univ.filter (fun a ↦ 0 < gap ν a),
       gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id] < c) :
     ∀ᶠ n : ℕ in atTop, P[regret ν A n] ≤ c * log n :=
@@ -823,7 +845,6 @@ theorem expFamilyTS_jeffreysPrior_regret_eventually_le [StandardBorelSpace α]
     (by
       filter_upwards [mem_nhdsWithin_of_mem_nhds ((Measure.isOpen_expFamilyMeans hρs).mem_nhds hs),
         self_mem_nhdsWithin] with m hm hmμ
-      exact isRarelyUnderestimated_of_measure_ne_top hνs hρs hs hm hmμ (hπs m hmμ)
-        fun a b hab hΘ ↦ Measure.jeffreysPrior_Icc_ne_zero hρs hab hΘ) hc
+      exact isRarelyUnderestimated_jeffreysPrior hνs hs hm hmμ hπs) hc
 
 end LMLExplore.Bandits

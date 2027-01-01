@@ -12,11 +12,11 @@ public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.BigOperators
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
 import LMLExplore.MeasureTheory.Measure.MeasureSpaceDef
 import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import LMLExplore.Probability.LargeDeviations.Cramer
+import TauCeti.MeasureTheory.Constructions.Pi
 import TauCeti.MeasureTheory.Constructions.Pi.Cond
 import TauCeti.MeasureTheory.Integral.Pi
 
@@ -291,7 +291,7 @@ private lemma pi_sum_nonpos_eq_pi_map_toReal {ν : Measure EReal} [IsProbability
   have hmeas : MeasurableSet {y : Fin t → ℝ | ∑ i, y i ≤ 0} :=
     measurableSet_le (by fun_prop) measurable_const
   have hae : ∀ᵐ z ∂(Measure.pi fun _ : Fin t ↦ ν), ∀ i, z i ≠ ⊥ :=
-    Measure.ae_pi_of_forall_ae fun _ ↦ hν
+    Measure.ae_pi_of_ae fun _ ↦ hν
   rw [← Measure.pi_map_pi fun _ ↦ measurable_ereal_toReal.aemeasurable,
     Measure.map_apply hmap hmeas, ← Measure.restrict_pi_pi, Measure.restrict_apply (hmap hmeas)]
   refine measure_congr ?_

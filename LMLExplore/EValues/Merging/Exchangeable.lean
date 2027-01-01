@@ -220,8 +220,12 @@ private lemma isEMerging_sum_perm_div_iff {F : (ι → ℝ≥0∞) → ℝ≥0�
       ∃ l : ℝ≥0∞, l ≤ 1 ∧ ∀ e : ι → ℝ≥0,
         (∑ σ : Equiv.Perm ι, F fun i ↦ e (σ i)) / (Fintype.card (Equiv.Perm ι) : ℝ≥0∞) ≤
           (1 - l) + l * ((∑ i, (e i : ℝ≥0∞)) / (Fintype.card ι : ℝ≥0∞)) := by
-  rw [isEMerging_iff_of_symmetric fun τ e ↦ by
-      simp only [Equiv.Perm.sum_comp_mul_left F (fun i ↦ (e i : ℝ≥0∞)) τ],
+  -- permuting `e` permutes the terms of `∑ σ, F (e ∘ σ)`
+  have hsymm (τ : Equiv.Perm ι) (e : ι → ℝ≥0) :
+      ∑ σ : Equiv.Perm ι, F (fun i ↦ e (τ (σ i))) = ∑ σ : Equiv.Perm ι, F fun i ↦ e (σ i) :=
+    Fintype.sum_equiv (Equiv.mulLeft τ) _ _ fun σ ↦ by
+      simp only [Equiv.coe_mulLeft, Equiv.Perm.mul_apply]
+  rw [isEMerging_iff_of_symmetric fun τ e ↦ by simp only [hsymm],
     and_iff_right (by fun_prop)]
   -- the bound `λ + (1 - λ) * mean` of [VW21, Theorem 3.2], with `l = 1 - λ`
   constructor

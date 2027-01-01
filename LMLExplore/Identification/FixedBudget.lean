@@ -8,6 +8,7 @@ module
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.SequentialLearning.Algorithms.OfSeq
 public import LMLExplore.SequentialLearning.StoppedHistory
+import LMLExplore.Data.ENat.Basic
 
 /-!
 # Fixed-budget and fixed-design identification algorithms

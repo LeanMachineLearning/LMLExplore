@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Identification.GLR
+import LMLExplore.Data.ENat.Basic
 
 /-!
 # Almost sure sample complexity of the GLRT

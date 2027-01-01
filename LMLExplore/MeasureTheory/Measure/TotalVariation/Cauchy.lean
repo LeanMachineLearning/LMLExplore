@@ -5,11 +5,12 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.MeasureTheory.Measure.TotalVariation.Basic
+public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
 
 import Mathlib.MeasureTheory.Measure.Continuity
 import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
 import Mathlib.Topology.MetricSpace.Cauchy
+import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 
 /-!
 # Cauchy sequences of probability measures in total variation
@@ -95,54 +96,48 @@ theorem exists_isProbabilityMeasure_forall_tvDist_le {ν : ℕ → Measure 𝓧}
     (h : ∀ n m, n ≤ m → tvDist (ν m) (ν n) ≤ ε n) :
     ∃ π : Measure 𝓧, IsProbabilityMeasure π ∧ ∀ n, tvDist (ν n) π ≤ ε n := by
   have he : Tendsto (fun n ↦ ε n / 2) atTop (𝓝 0) := by simpa using hε.div_const 2
-  have hνν {n m : ℕ} (hnm : n ≤ m) {s : Set 𝓧} (hs : MeasurableSet s) :
-      |(ν m).real s - (ν n).real s| ≤ ε n / 2 :=
-    (abs_measureReal_sub_measureReal_le_tvDist_div_two (by simp) hs).trans
-      (by linarith [h n m hnm])
-  -- the masses of each measurable set converge, to a limit `L s` within `ε n / 2` of `ν n s`
-  have hcauchy {s : Set 𝓧} (hs : MeasurableSet s) : CauchySeq fun n ↦ (ν n).real s := by
+  have hνν {n m : ℕ} (hnm : n ≤ m) (s : Set 𝓧) : |(ν m).real s - (ν n).real s| ≤ ε n / 2 :=
+    (abs_measureReal_sub_le_tvDist_div_two (by simp) s).trans (by linarith [h n m hnm])
+  -- the masses of each set converge, to a limit `L s` within `ε n / 2` of `ν n s`
+  have hcauchy (s : Set 𝓧) : CauchySeq fun n ↦ (ν n).real s := by
     refine cauchySeq_of_le_tendsto_0 (fun N ↦ ε N) (fun n k N hn hk ↦ ?_) hε
-    have h1 := hνν hn hs
-    have h2 := hνν hk hs
+    have h1 := hνν hn s
+    have h2 := hνν hk s
     rw [Real.dist_eq]
     calc |(ν n).real s - (ν k).real s|
         ≤ |(ν n).real s - (ν N).real s| + |(ν N).real s - (ν k).real s| := abs_sub_le _ _ _
       _ ≤ ε N := by rw [abs_sub_comm ((ν N).real s)]; linarith
   set L := fun s ↦ limUnder atTop fun n ↦ (ν n).real s
-  have hL (s : Set 𝓧) (hs : MeasurableSet s) :
-      Tendsto (fun n ↦ (ν n).real s) atTop (𝓝 (L s)) :=
-    (hcauchy hs).tendsto_limUnder
-  have hνL (N : ℕ) (s : Set 𝓧) (hs : MeasurableSet s) : |(ν N).real s - L s| ≤ ε N / 2 := by
-    refine le_of_tendsto (((hL s hs).const_sub _).abs)
-      (eventually_atTop.2 ⟨N, fun n hn ↦ ?_⟩)
+  have hL (s : Set 𝓧) : Tendsto (fun n ↦ (ν n).real s) atTop (𝓝 (L s)) :=
+    (hcauchy s).tendsto_limUnder
+  have hνL (N : ℕ) (s : Set 𝓧) : |(ν N).real s - L s| ≤ ε N / 2 := by
+    refine le_of_tendsto (((hL s).const_sub _).abs) (eventually_atTop.2 ⟨N, fun n hn ↦ ?_⟩)
     rw [abs_sub_comm]
-    exact hνν hn hs
-  have hL0 {s : Set 𝓧} (hs : MeasurableSet s) : 0 ≤ L s :=
-    ge_of_tendsto' (hL s hs) fun _ ↦ measureReal_nonneg
+    exact hνν hn s
+  have hL0 (s : Set 𝓧) : 0 ≤ L s := ge_of_tendsto' (hL s) fun _ ↦ measureReal_nonneg
   -- the limit is countably additive, hence defines a measure
-  have hLempty : L ∅ = 0 := tendsto_nhds_unique (hL ∅ MeasurableSet.empty) (by
+  have hLempty : L ∅ = 0 := tendsto_nhds_unique (hL ∅) (by
     simp only [measureReal_empty]
     exact tendsto_const_nhds)
   let π : Measure 𝓧 := Measure.ofMeasurable (fun s _ ↦ ENNReal.ofReal (L s))
     (by rw [hLempty, ENNReal.ofReal_zero])
     (fun f hf hd ↦ by
-      have hs := (hasSum_iff_tendsto_nat_of_nonneg (fun i ↦ hL0 (hf i)) _).2
-        (tendsto_sum_of_abs_measureReal_sub_le he hL hνL hf hd)
-      rw [← hs.tsum_eq, ENNReal.ofReal_tsum_of_nonneg (fun i ↦ hL0 (hf i)) hs.summable])
+      have hs := (hasSum_iff_tendsto_nat_of_nonneg (fun i ↦ hL0 (f i)) _).2
+        (tendsto_sum_of_abs_measureReal_sub_le he (fun s _ ↦ hL s) (fun n s _ ↦ hνL n s) hf hd)
+      rw [← hs.tsum_eq, ENNReal.ofReal_tsum_of_nonneg (fun i ↦ hL0 (f i)) hs.summable])
   have hπs {s : Set 𝓧} (hs : MeasurableSet s) : π s = ENNReal.ofReal (L s) :=
     Measure.ofMeasurable_apply s hs
-  have hπ1 : L univ = 1 := tendsto_nhds_unique (hL univ MeasurableSet.univ) (by
+  have hπ1 : L univ = 1 := tendsto_nhds_unique (hL univ) (by
     simp only [probReal_univ]
     exact tendsto_const_nhds)
   have : IsProbabilityMeasure π :=
     ⟨by rw [hπs MeasurableSet.univ, hπ1, ENNReal.ofReal_one]⟩
   -- the setwise bound `|ν n s - π s| ≤ ε n / 2` gives the bound in total variation
   refine ⟨π, this, fun n ↦ ?_⟩
-  have := tvDist_le_two_mul_of_forall_measureReal_le_add (μ := ν n) (ν := π)
-    (c := ε n / 2) (by simp)
+  have := (tvDist_le_two_mul_iff (μ := ν n) (ν := π) (c := ε n / 2) (by simp)).2
     fun s hs ↦ by
-      rw [measureReal_def π s, hπs hs, ENNReal.toReal_ofReal (hL0 hs)]
-      linarith [(abs_le.1 (hνL n s hs)).2]
+      rw [measureReal_def π s, hπs hs, ENNReal.toReal_ofReal (hL0 s)]
+      linarith [(abs_le.1 (hνL n s)).2]
   linarith
 
 end MeasureTheory

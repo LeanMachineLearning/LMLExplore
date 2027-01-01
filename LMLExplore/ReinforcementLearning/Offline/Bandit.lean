@@ -10,12 +10,12 @@ public import LeanMachineLearning.SequentialLearning.SumRewards
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.HasCondDistrib
 import LMLExplore.Analysis.Convex.Integral
-import LMLExplore.InformationTheory.KullbackLeibler.BretagnolleHuber
 import LMLExplore.Probability.Distributions.Bernoulli
 import LMLExplore.Probability.Moments.KLChernoff
 import LMLExplore.Probability.Moments.SubGaussian.Selection
 import LMLExplore.SequentialLearning.SumRewards
 import Statlib.Divergence.KullbackLeibler.CondKL
+import TauCeti.InformationTheory.KullbackLeibler.BretagnolleHuber
 
 /-!
 # Offline bandits: the lower confidence bound algorithm and the minimax lower bound
@@ -81,9 +81,10 @@ the second, and every other arm has mean `1 / 2 + Δ`, with `Δ = min 1 √(C / 
 estimator loses `Δ` in the first instance unless it returns `a₂`, and in the second instance when
 it returns `a₂`. The two laws of the dataset differ only through the rewards of `a₂`, and their
 relative entropy is `n / C` times the binary relative entropy `d(1 / 2 + 2 Δ, 1 / 2) ≤ 16 Δ²`,
-at most `1`. The Bretagnolle–Huber inequality `LMLExplore.exp_neg_klDiv_div_two_le` concludes. The
-source's instances have the means `1 / 2 ± Δ` at `a₂` and `1 / 2` elsewhere. Here the second mean
-at `a₂` is `1 / 2`, at which the `χ²` bound `LMLExplore.klBer_le_ofReal_sq_sub_div` reads
+at most `1`. The Bretagnolle–Huber inequality
+`TauCeti.half_exp_neg_klDiv_le_measureReal_add_measureReal_compl` concludes. The source's instances
+have the means `1 / 2 ± Δ` at `a₂` and `1 / 2` elsewhere. Here the second mean at `a₂` is `1 / 2`,
+at which the `χ²` bound `LMLExplore.klBer_le_ofReal_sq_sub_div` reads
 `d(p, 1 / 2) ≤ 4 (p - 1 / 2)²` for every `p ∈ [0, 1]`.
 
 ## References
@@ -478,7 +479,6 @@ theorem exists_mul_min_sqrt_le_integral_sub_integral [Nontrivial 𝓐] {C : ℝ}
     rw [measureReal_def, bernoulliMeasure_apply_singleton_right p h12.symm,
       unitInterval.coe_toNNReal_symm_eq_ofReal,
       ENNReal.toReal_ofReal (sub_nonneg.2 p.property.2)]
-  have hE : MeasurableSet (â ⁻¹' {a₂}) := hâ (measurableSet_singleton a₂)
   -- Step 2: the estimator loses `Δ` when it misses `a₂` in the first instance, and when it
   -- returns `a₂` in the second instance
   have h_risk₁ : ∫ D, ((lowerBoundKernel a₂ θ₁ m a₂)[id] - (lowerBoundKernel a₂ θ₁ m (â D))[id])
@@ -504,8 +504,8 @@ theorem exists_mul_min_sqrt_le_integral_sub_integral [Nontrivial 𝓐] {C : ℝ}
     exact natCast_mul_min_one_sqrt_sq_le hC0.le n
   -- Step 4: by the Bretagnolle–Huber inequality, the two errors sum to at least `exp (-1) / 2`
   have h_bh : exp (-1) / 2 ≤ P₁.real (â ⁻¹' {a₂})ᶜ + P₂.real (â ⁻¹' {a₂}) := by
-    have h := exp_neg_klDiv_div_two_le (μ := P₁) (ν := P₂) hE.compl
-      (ne_top_of_le_ne_top ENNReal.one_ne_top h_kl)
+    have h := TauCeti.half_exp_neg_klDiv_le_measureReal_add_measureReal_compl
+      (ne_top_of_le_ne_top ENNReal.one_ne_top h_kl) (â ⁻¹' {a₂})ᶜ
     rw [compl_compl] at h
     refine le_trans ?_ h
     gcongr

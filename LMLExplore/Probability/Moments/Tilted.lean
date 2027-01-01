@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Moments.Tilted
+import LMLExplore.MeasureTheory.Measure.Real
 import TauCeti.Analysis.Calculus.DerivativeTest
 
 /-!
@@ -34,7 +35,11 @@ measure proves the lower bound of Cramér's theorem.
 * `ProbabilityTheory.iteratedDeriv_two_cgf_pos`: if `X` is not almost surely constant, the second
   derivative of `cgf X μ` is positive on the interior of `integrableExpSet X μ`.
 * `ProbabilityTheory.hasStrictDerivAt_deriv_cgf`: on the interior of `integrableExpSet X μ`,
-  the derivative of `deriv (cgf X μ)` is `iteratedDeriv 2 (cgf X μ)`.
+  the derivative of `deriv (cgf X μ)` is `iteratedDeriv 2 (cgf X μ)`, and
+  `ProbabilityTheory.continuousOn_iteratedDeriv_two_cgf`: this second derivative is continuous
+  there.
+* `ProbabilityTheory.hasDerivAt_cgf_sub_cgf_sub`: for `Λ = cgf X μ`, the derivative of the gap
+  `t ↦ Λ(s) - Λ(t) - Λ'(t) (s - t)` at `s` between `Λ` and its tangent at `t`.
 * `ProbabilityTheory.variance_le_variance_of_mgf_le`: if `mgf X μ ≤ mgf Y μ'` near `0`, for two
   probability measures and finite exponential moments around `0`, then
   `Var[X; μ] ≤ Var[Y; μ']`.
@@ -83,6 +88,26 @@ lemma hasStrictDerivAt_deriv_cgf (ht : t ∈ interior (integrableExpSet X μ)) :
     HasStrictDerivAt (deriv (cgf X μ)) (iteratedDeriv 2 (cgf X μ) t) t := by
   rw [iteratedDeriv_succ, iteratedDeriv_one]
   exact (analyticOnNhd_cgf.deriv t ht).hasStrictDerivAt
+
+/-- The second derivative of the cumulant generating function is continuous on the interior of
+`integrableExpSet X μ`. -/
+lemma continuousOn_iteratedDeriv_two_cgf :
+    ContinuousOn (iteratedDeriv 2 (cgf X μ)) (interior (integrableExpSet X μ)) := fun t ht ↦ by
+  rw [iteratedDeriv_eq_iterate]
+  exact ((analyticAt_cgf ht).iterated_deriv 2).continuousAt.continuousWithinAt
+
+/-- For `t` in the interior of `integrableExpSet X μ` and `Λ = cgf X μ`, the gap
+`Λ(s) - Λ(t) - Λ'(t) (s - t)` at `s` between `Λ` and its tangent at `t` has the derivative
+`-(s - t) Λ''(t)` with respect to `t`. -/
+lemma hasDerivAt_cgf_sub_cgf_sub (s : ℝ) (ht : t ∈ interior (integrableExpSet X μ)) :
+    HasDerivAt (fun t ↦ cgf X μ s - cgf X μ t - deriv (cgf X μ) t * (s - t))
+      (-((s - t) * iteratedDeriv 2 (cgf X μ) t)) t := by
+  have h1 := (analyticOnNhd_cgf _ ht).differentiableAt.hasDerivAt
+  have h2 := (hasStrictDerivAt_deriv_cgf ht).hasDerivAt
+  convert ((hasDerivAt_const t (cgf X μ s)).sub h1).sub
+    (h2.mul ((hasDerivAt_const t s).sub (hasDerivAt_id' t))) using 1
+  simp only [Pi.sub_apply]
+  ring
 
 /-- **A domination of moment generating functions near `0` orders the variances.** If two real
 random variables, on two probability spaces, have finite exponential moments around `0`, and the
@@ -204,16 +229,13 @@ lemma exp_mul_le_measureReal_abs_sub_deriv_cgf_le [NeZero μ]
   have := isProbabilityMeasure_tilted h_int
   -- Chebyshev's inequality under the tilted measure, where `X` has mean `m` and variance `Λ''(t)`.
   have h_tilt : 1 - iteratedDeriv 2 (cgf X μ) t / c ^ 2 ≤ (μ.tilted (t * X ·)).real A := by
-    have h_compl : (μ.tilted (t * X ·)).real Aᶜ ≤ iteratedDeriv 2 (cgf X μ) t / c ^ 2 := by
-      rw [← variance_tilted_mul ht]
-      refine ENNReal.toReal_le_of_le_ofReal (div_nonneg (variance_nonneg _ _) (sq_nonneg c)) ?_
-      refine (measure_mono fun ω hω ↦ ?_).trans
-        (meas_ge_le_variance_div_sq (memLp_tilted_mul ht 2) hc)
-      simp only [A, mem_compl_iff, mem_ofPred_eq, not_le] at hω
-      simp only [mem_ofPred_eq, integral_tilted_mul_self ht]
-      exact hω.le
-    rw [measureReal_compl₀ (hA.mono_ac (tilted_absolutelyContinuous _ _)), probReal_univ] at h_compl
-    linarith
+    rw [← variance_tilted_mul ht]
+    refine LMLExplore.one_sub_le_measureReal_of_measure_compl_le
+      (div_nonneg (variance_nonneg _ _) (sq_nonneg c)) ((measure_mono fun ω hω ↦ ?_).trans
+        (meas_ge_le_variance_div_sq (memLp_tilted_mul ht 2) hc))
+    simp only [A, mem_compl_iff, mem_ofPred_eq, not_le] at hω
+    simp only [mem_ofPred_eq, integral_tilted_mul_self ht]
+    exact hω.le
   -- On `A`, `t X` is within `|t| c` of `t m`, which bounds the density of the tilted measure.
   have h_bounds := tilted_mul_apply_mem_Icc h_int hA (a := t * m - |t| * c) (b := t * m + |t| * c)
     fun ω hω ↦ by

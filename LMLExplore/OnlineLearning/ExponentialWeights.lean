@@ -7,23 +7,19 @@ module
 
 public import LMLExplore.Analysis.Convex.Simplex
 public import LMLExplore.Analysis.SpecialFunctions.Exp
+public import LMLExplore.Analysis.SpecialFunctions.Softmax.Basic
 public import LMLExplore.MeasureTheory.Measure.Weighted
 public import LMLExplore.OnlineLearning.GibbsMixture
+public import LMLExplore.OnlineLearning.Learner.Basic
 public import LMLExplore.Probability.Moments.SubGaussian.Simplex
-public import Mathlib.Algebra.BigOperators.Field
-public import Mathlib.Analysis.Calculus.FDeriv.Prod
-public import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
-import Mathlib.Analysis.Calculus.Deriv.Inv
-import Mathlib.Analysis.Calculus.FDeriv.Mul
-import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
 
 /-!
 # Exponential weights
 
-The softmax of a vector `v : α → ℝ` over a finite set `α`, also called its exponential weights, is
-the probability vector `softmax v = a ↦ exp (v a) / ∑ b, exp (v b)`. Exponential weights with
-learning rate `η > 0` and losses `y 0, y 1, …` play at round `t` the vector
+The softmax `TauCeti.softmax v` of a vector `v : α → ℝ` over a finite set `α`, also called its
+exponential weights, is the probability vector `a ↦ exp (v a) / ∑ b, exp (v b)`. Exponential
+weights with learning rate `η > 0` and losses `y 0, y 1, …` play at round `t` the vector
 `p t = softmax (-(η • ∑ s < t, y s))`, which puts more mass on the coordinates with small
 cumulative loss. For rewards `r t = 1 - y t` (more generally `r t = c t - y t` with constants
 `c t`), the softmax of `η` times the cumulative rewards is the same vector, since adding a constant
@@ -66,23 +62,14 @@ bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping st
 
 ## Main definitions
 
-* `LMLExplore.OnlineLearning.softmax v`: the softmax (exponential weights) of `v`.
 * `LMLExplore.OnlineLearning.mixLoss η w ℓ`: the mix loss `-(1/η) log ∑ a, w a exp (-η ℓ a)`.
 * `LMLExplore.OnlineLearning.hedgePotential η L`: the potential
   `-(1/η) log ((1/k) ∑ a, exp (-η L a))` of exponential weights.
+* `LMLExplore.OnlineLearning.OnlineLearner.exponentialWeights η`: exponential weights with the
+  learning rates `η t`, as an online learner whose feedback are the loss vectors.
 
 ## Main statements
 
-* `softmax_mem_simplex`, `softmax_pos`: on a nonempty finite type, the softmax is a probability
-  vector with positive entries.
-* `softmax_add_const`: adding a constant to every coordinate does not change the softmax.
-* `softmax_log_add_apply`, `softmax_log_softmax_add`: the softmax of `log w + v` is the
-  multiplicative update `a ↦ w a * exp (v a)` normalized, and a multiplicative update of a softmax
-  is a softmax; `softmax_add_apply`: the softmax of `v + u` is the update of `softmax v` by
-  `exp u`.
-* `measurable_softmax`: `v ↦ softmax v` is measurable.
-* `hasFDerivAt_softmax`: the Jacobian of the softmax is `diag (softmax v) - softmax v (softmax v)ᵀ`:
-  the coordinate `a` has derivative `softmax v a • (proj a - ∑ b, softmax v b • proj b)`.
 * `sum_mul_exp_neg_sub_one_add_le`: for nonnegative weights `p`, a nonnegative loss `y` and
   `η ≥ 0`, `∑ b, p b * (exp (-(η * y b)) - 1 + η * y b) ≤ η ^ 2 / 2 * ∑ b, p b * y b ^ 2`.
 * `sum_mul_exp_neg_sub_one_add_le_of_neg_one_le`: for nonnegative weights `p` and a loss `y` with
@@ -115,12 +102,8 @@ bounds `mixLoss_le_sum_mul` and `le_mixLoss` on the mix loss, the telescoping st
   bound `∑ t < n, η t * ⟨p t, (y t) ^ 2⟩` for losses with `η t * y t a ≥ -1`.
 * `softmax_regret_le_of_antitone_of_sub_le`, `softmax_regret_le_of_sub_le`: the bound
   `∑ t < n, η t * b t ^ 2 / 8` for losses whose coordinates differ by at most `b t` at round `t`.
-
-## Implementation notes
-
-The lemmas `softmax_log_add_apply` and `softmax_log_softmax_add` are adapted from the
-formalization of [SSKM26] in the paper project `RemyDegenne/Schlisselberg2026Hidden`
-(same author).
+* `OnlineLearner.run_exponentialWeights`: the plays of the learner `exponentialWeights η` are the
+  weights `p t = softmax (-(η t • ∑ s < t, y s))`.
 
 ## References
 
@@ -133,105 +116,16 @@ formalization of [SSKM26] in the paper project `RemyDegenne/Schlisselberg2026Hid
 * [LS] T. Lattimore and Cs. Szepesvári, *Bandit Algorithms*, Cambridge University Press, 2020.
 * [Ora] F. Orabona, *Online learning: a modern introduction using convex optimization*,
   arXiv:1912.13213v10, 2026.
-* [SSKM26] O. Schlisselberg, U. Sherman, T. Koren and Y. Mansour, *The hidden cost of
-  approximation in online mirror descent*, arXiv:2511.22283v2, 2026.
 -/
 
 public section
 
 open Finset Real MeasureTheory
+open TauCeti (softmax softmax_apply softmax_pos)
 
 namespace LMLExplore.OnlineLearning
 
 variable {α : Type*} [Fintype α]
-
-/-- The **softmax** of `v : α → ℝ`, also called its exponential weights: the probability vector
-`a ↦ exp (v a) / ∑ b, exp (v b)`. -/
-noncomputable def softmax (v : α → ℝ) : α → ℝ := fun a ↦ exp (v a) / ∑ b, exp (v b)
-
-lemma softmax_apply (v : α → ℝ) (a : α) :
-    softmax v a = exp (v a) / ∑ b, exp (v b) := (rfl)
-
-lemma softmax_pos [Nonempty α] (v : α → ℝ) (a : α) : 0 < softmax v a :=
-  div_pos (exp_pos _) (Finset.sum_pos (fun b _ ↦ exp_pos (v b)) univ_nonempty)
-
-lemma softmax_nonneg (v : α → ℝ) (a : α) : 0 ≤ softmax v a :=
-  div_nonneg (exp_pos _).le (Finset.sum_nonneg fun b _ ↦ (exp_pos (v b)).le)
-
-@[simp]
-lemma sum_softmax [Nonempty α] (v : α → ℝ) : ∑ a, softmax v a = 1 := by
-  simp_rw [softmax_apply, ← Finset.sum_div]
-  exact div_self (Finset.sum_pos (fun b _ ↦ exp_pos (v b)) univ_nonempty).ne'
-
-lemma softmax_mem_simplex [Nonempty α] (v : α → ℝ) : softmax v ∈ simplex α :=
-  mem_simplex_iff.2 ⟨softmax_nonneg v, sum_softmax v⟩
-
-/-- Adding a constant `c` to every coordinate of `v` does not change its softmax. -/
-@[simp]
-lemma softmax_add_const (v : α → ℝ) (c : ℝ) :
-    softmax (fun a ↦ v a + c) = softmax v := by
-  funext a
-  simp_rw [softmax_apply, exp_add, ← Finset.sum_mul]
-  exact mul_div_mul_right _ _ (exp_pos c).ne'
-
-/-- The softmax of the zero vector is uniform. -/
-@[simp]
-lemma softmax_zero : softmax (0 : α → ℝ) = fun _ ↦ (Fintype.card α : ℝ)⁻¹ := by
-  funext a
-  simp [softmax_apply]
-
-/-- The softmax of `log w + v`, for `w` with positive coordinates, is the multiplicative update
-of `w` by `exp v`: the vector `a ↦ w a * exp (v a)` normalized. -/
-lemma softmax_log_add_apply {w : α → ℝ} (hw : ∀ a, 0 < w a) (v : α → ℝ) (a : α) :
-    softmax (fun a ↦ log (w a) + v a) a = w a * exp (v a) / ∑ b, w b * exp (v b) := by
-  simp only [softmax_apply, exp_add, exp_log (hw _)]
-
-/-- A multiplicative update of a softmax is a softmax:
-`softmax (log (softmax v) + u) = softmax (v + u)`. -/
-lemma softmax_log_softmax_add [Nonempty α] (v u : α → ℝ) :
-    softmax (fun a ↦ log (softmax v a) + u a) = softmax (fun a ↦ v a + u a) := by
-  have hS : 0 < ∑ b, exp (v b) := sum_pos (fun b _ ↦ exp_pos _) univ_nonempty
-  have h : (fun a ↦ log (softmax v a) + u a) = fun a ↦ (v a + u a) + -log (∑ b, exp (v b)) := by
-    funext a
-    rw [softmax_apply, log_div (exp_pos _).ne' hS.ne', log_exp]
-    ring
-  rw [h, softmax_add_const]
-
-/-- The softmax of `v + u` is the multiplicative update of the softmax of `v` by `exp u`: the
-vector `a ↦ softmax v a * exp (u a)` normalized. -/
-lemma softmax_add_apply [Nonempty α] (v u : α → ℝ) (a : α) :
-    softmax (fun b ↦ v b + u b) a = softmax v a * exp (u a) / ∑ b, softmax v b * exp (u b) := by
-  rw [← softmax_log_softmax_add, softmax_log_add_apply (softmax_pos v)]
-
-@[fun_prop]
-lemma measurable_softmax : Measurable (softmax (α := α)) := by
-  refine Measurable.of_eval fun a ↦ ?_
-  simp_rw [softmax_apply]
-  exact (Real.measurable_exp.comp (measurable_pi_apply a)).div
-    (Finset.measurable_sum _ fun b _ ↦ Real.measurable_exp.comp (measurable_pi_apply b))
-
-/-- The **Jacobian of the softmax** is `diag (softmax v) - softmax v (softmax v)ᵀ`: the coordinate
-`w ↦ softmax w a` has at `v` the derivative `softmax v a • (proj a - ∑ b, softmax v b • proj b)`,
-that is `u ↦ softmax v a * (u a - ∑ b, softmax v b * u b)`. -/
-theorem hasFDerivAt_softmax (v : α → ℝ) (a : α) :
-    HasFDerivAt (fun w ↦ softmax w a)
-      (softmax v a • (ContinuousLinearMap.proj a -
-        ∑ b, softmax v b • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : α ↦ ℝ) b)) v := by
-  have : Nonempty α := ⟨a⟩
-  have hS : 0 < ∑ b, exp (v b) := Finset.sum_pos (fun b _ ↦ exp_pos (v b)) univ_nonempty
-  have hsum : HasFDerivAt (fun w : α → ℝ ↦ ∑ b, exp (w b))
-      (∑ b, exp (v b) • ContinuousLinearMap.proj b) v :=
-    HasFDerivAt.fun_sum fun b _ ↦ (hasFDerivAt_apply b v).exp
-  simp_rw [softmax_apply, div_eq_mul_inv]
-  refine ((hasFDerivAt_apply a v).exp.mul
-    ((hasDerivAt_inv hS.ne').comp_hasFDerivAt v hsum)).congr_fderiv ?_
-  ext u
-  simp only [add_apply, smul_apply,
-    sub_apply, FunLike.coe_sum, Finset.sum_apply,
-    ContinuousLinearMap.proj_apply, smul_eq_mul, Function.comp_apply]
-  simp_rw [mul_comm _ (∑ b, exp (v b))⁻¹, mul_assoc, ← Finset.mul_sum]
-  field_simp
-  ring
 
 /-- **Second-order bound under exponential weights.** For nonnegative weights `p`, a nonnegative
 loss `y` and a learning rate `η ≥ 0`,
@@ -370,7 +264,7 @@ lemma mixLoss_softmax [Nonempty α] (η : ℝ) (L ℓ : α → ℝ) :
     mixLoss η (softmax (-(η • L))) ℓ = hedgePotential η (L + ℓ) - hedgePotential η L := by
   let _ : MeasurableSpace α := ⊤
   have := isProbabilityMeasure_weightedMeasure (uniform_mem_simplex α)
-  rw [mixLoss_eq_mixLoss_weightedMeasure (softmax_nonneg _), weightedMeasure_softmax,
+  rw [mixLoss_eq_mixLoss_weightedMeasure (fun b ↦ (softmax_pos _ b).le), weightedMeasure_softmax,
     Measure.mixLoss_gibbs Integrable.of_finite Integrable.of_finite,
     hedgePotential_eq_mixLoss_weightedMeasure, hedgePotential_eq_mixLoss_weightedMeasure]
 
@@ -477,7 +371,7 @@ theorem sum_mixLoss_softmax_le_of_antitone [Nonempty α] {η : ℕ → ℝ} (hη
   refine Measure.sum_le_mixLoss_of_le_mixLoss_gibbs (lam := fun t ↦ (η t)⁻¹)
     (fun t ↦ inv_pos.2 (hη t)) (fun s t hst ↦ inv_anti₀ (hη t) (hη_anti hst))
     (fun _ _ ↦ Integrable.of_finite) fun t _ ↦ ?_
-  rw [mixLoss_eq_mixLoss_weightedMeasure (softmax_nonneg _), weightedMeasure_softmax]
+  rw [mixLoss_eq_mixLoss_weightedMeasure (fun b ↦ (softmax_pos _ b).le), weightedMeasure_softmax]
 
 /-- **Regret of exponential weights with nonincreasing learning rates**, through the mixability
 gaps [dRvEGK14, Section 2; Ora, Section 7.5]. For losses `y t` and nonincreasing learning rates
@@ -541,7 +435,8 @@ theorem softmax_regret_le_of_antitone {η : ℕ → ℝ} (hη : ∀ t, 0 < η t)
     (add_le_add le_rfl (sum_le_sum fun t ht ↦ ?_))
   rw [div_le_iff₀ (hη t)]
   calc _ ≤ η t ^ 2 / 2 * ∑ b, softmax (-(η t • ∑ s ∈ range t, y s)) b * y t b ^ 2 :=
-        sum_mul_exp_neg_sub_one_add_le (softmax_nonneg _) (hy t (mem_range.1 ht)) (hη t).le
+        sum_mul_exp_neg_sub_one_add_le (fun b ↦ (softmax_pos _ b).le) (hy t (mem_range.1 ht))
+          (hη t).le
     _ = _ := by ring
 
 /-- **Regret of exponential weights with nonincreasing learning rates, for losses bounded
@@ -561,7 +456,8 @@ theorem softmax_regret_le_of_antitone_of_neg_one_le {η : ℕ → ℝ} (hη : �
     (add_le_add le_rfl (sum_le_sum fun t ht ↦ ?_))
   rw [div_le_iff₀ (hη t)]
   calc _ ≤ η t ^ 2 * ∑ b, softmax (-(η t • ∑ s ∈ range t, y s)) b * y t b ^ 2 :=
-        sum_mul_exp_neg_sub_one_add_le_of_neg_one_le (softmax_nonneg _) (hy t (mem_range.1 ht))
+        sum_mul_exp_neg_sub_one_add_le_of_neg_one_le (fun b ↦ (softmax_pos _ b).le)
+          (hy t (mem_range.1 ht))
     _ = _ := by ring
 
 /-- **Regret of exponential weights with nonincreasing learning rates, for losses of bounded
@@ -632,5 +528,30 @@ theorem softmax_regret_le_of_sub_le {η : ℝ} (hη : 0 < η) {y : ℕ → α �
   have h := softmax_regret_le_of_antitone_of_sub_le (η := fun _ ↦ η) (fun _ ↦ hη)
     antitone_const hy (single_mem_simplex a)
   simpa [Pi.single_apply, mul_sum, mul_div_assoc] using h
+
+/-! ### Exponential weights as an online learner -/
+
+namespace OnlineLearner
+
+variable {C : Type*}
+
+/-- **Exponential weights** with the learning rates `η t`, as an online learner whose feedback are
+loss vectors: at round `t`, it plays the softmax `softmax (-(η t • ∑ s < t, y s))` of the losses
+`y s` of the past rounds (`run_exponentialWeights`). It ignores the contexts. -/
+noncomputable def exponentialWeights (η : ℕ → ℝ) : OnlineLearner C (α → ℝ) (α → ℝ) where
+  play t h _ := softmax (-(η t • ∑ s, (h s).2))
+
+/-- The play of exponential weights from the history `h` of the rounds `s < t`. -/
+lemma play_exponentialWeights (η : ℕ → ℝ) (t : ℕ) (h : Fin t → C × (α → ℝ)) (c : C) :
+    (exponentialWeights η).play t h c = softmax (-(η t • ∑ s, (h s).2)) := (rfl)
+
+/-- On the loss vectors `y`, exponential weights play `softmax (-(η t • ∑ s < t, y s))` at
+round `t`. -/
+@[simp]
+lemma run_exponentialWeights (η : ℕ → ℝ) (c : ℕ → C) (y : ℕ → α → ℝ) (t : ℕ) :
+    (exponentialWeights η).run c y t = softmax (-(η t • ∑ s ∈ range t, y s)) := by
+  rw [run_def, play_exponentialWeights, Finset.sum_range]
+
+end OnlineLearner
 
 end LMLExplore.OnlineLearning

@@ -26,6 +26,7 @@ import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 import LMLExplore.Topology.Instances.EReal.Lemmas
 import Mathlib.Probability.Independence.Integration
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Bochner
+import TauCeti.Probability.Process.PathLaw.Filtration
 import TauCeti.Probability.StrongLaw
 
 /-!
@@ -115,7 +116,7 @@ The definitions and their first lemmas are adapted from
 public section
 
 open Filter
-open TauCeti.Probability (shift shift_iterate_apply)
+open TauCeti.Probability (measurable_hittingAfter_coord shift shift_iterate_apply)
 open scoped ENNReal Topology
 
 namespace MeasureTheory
@@ -436,7 +437,7 @@ theorem lintegral_hittingAfter_eval_add_one (P : Measure 𝓧) [IsProbabilityMea
     simp [Set.mem_pi]
   rw [lintegral_add_right _ measurable_const,
     lintegral_toENNReal_eq_tsum_measure_lt
-      (measurable_hittingAfter measurable_pi_apply hs).aemeasurable,
+      (measurable_hittingAfter_coord hs 0).aemeasurable,
     lintegral_const, measure_univ, one_mul]
   simp_rw [hset, Measure.infinitePi_pi _ fun _ _ ↦ hs.compl, Finset.prod_const, Finset.card_range]
   -- with the term `1` in front, the sum is the geometric series of ratio `P sᶜ`
@@ -455,7 +456,7 @@ theorem lintegral_toENNReal_le_div_of_seqBlock_mem (P : Measure 𝓧) [IsProbabi
   set σ : (ℕ → Fin m → 𝓧) → WithTop ℕ := fun ω ↦ Function.hittingAfter ω B 0
   have hσ : Measurable fun z ↦ ENat.toENNReal (σ z) + 1 :=
     ((Measurable.of_discrete (f := fun t : WithTop ℕ ↦ ENat.toENNReal t)).comp
-      (measurable_hittingAfter measurable_pi_apply hB)).add_const 1
+      (measurable_hittingAfter_coord hB 0)).add_const 1
   -- pathwise, `τ` is at most `m` times the number of blocks until the first one in `B`
   have hle (ω : ℕ → 𝓧) :
       ENat.toENNReal (τ ω) ≤ m * (ENat.toENNReal (σ fun j ↦ seqBlock m j ω) + 1) := by

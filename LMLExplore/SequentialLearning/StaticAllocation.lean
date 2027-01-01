@@ -375,7 +375,7 @@ theorem hasLDP_empMean_of_abs_pullCount_sub_le
       (fun T ↦ (P T).map fun ω a ↦ empMean (A T) (R T) a T ω)
       (fun x ↦ ∑ a, ENNReal.ofReal (w a) * I a (x a)) := by
   have hmeas (T : ℕ) : Measurable fun ω a ↦ empMean (A T) (R T) a T ω :=
-    measurable_empMean_pi (h T).measurable_action (h T).measurable_feedback T
+    .of_eval fun a ↦ measurable_empMean (h T).measurable_action (h T).measurable_feedback a T
   have hS (T : ℕ) : ∀ᵐ ω ∂(P T), (fun a ↦ pullCount (A T) a T ω) ∈
       {n : α → ℕ | ∀ a, |(n a : ℝ) - T * w a| ≤ k} := h_pull T
   refine .of_isClosed_of_mem_nhds (isGoodRateFunction_sum_mul hI hw).lowerSemicontinuous

@@ -18,6 +18,7 @@ import LMLExplore.MeasureTheory.Measure.Portmanteau
 import LMLExplore.MeasureTheory.Measure.Real
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Convex
+import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.Process.Stopping
 
 /-!
@@ -238,8 +239,8 @@ theorem eventually_klDiv_map_initSeg_eq_top_of_mem_periodicNull {s : Set 𝓧} (
       (Filtration.measurable_piLT_apply hn hs.compl)
   have h := Filtration.absolutelyContinuous_trim_piLT_iff_map_initSeg.2 hac
     (by rwa [trim_measurableSet_eq _ hsj])
-  rw [trim_measurableSet_eq _ hsj, (indepSet_eval_preimage_infinitePi (fun _ : ℕ ↦ μ) hj.symm hs
-    hs.compl).measure_inter_eq_mul] at h
+  rw [trim_measurableSet_eq _ hsj, ((TauCeti.Probability.iIndepFun_eval_infinitePi
+    fun _ : ℕ ↦ μ).indepFun hj.symm).measure_inter_preimage_eq_mul _ _ hs hs.compl] at h
   have heval (k : ℕ) {t : Set 𝓧} (ht : MeasurableSet t) :
       Measure.infinitePi (fun _ : ℕ ↦ μ) (Function.eval k ⁻¹' t) = μ t :=
     (measurePreserving_eval_infinitePi (fun _ : ℕ ↦ μ) k).measure_preimage ht.nullMeasurableSet

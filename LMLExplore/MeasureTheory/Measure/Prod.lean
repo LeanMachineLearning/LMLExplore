@@ -33,9 +33,9 @@ import TauCeti.MeasureTheory.Measure.Prod
   points `x` whose section of a measurable set has `ν`-measure at least `t` have `μ`-measure `m`,
   then `a - m` times the `ν`-measure of the points `y` whose section has `μ`-measure at least `a` is
   at most `t * μ univ`.
-* `MeasureTheory.Measure.prod_apply_ne_zero_iff`,
-  `MeasureTheory.Measure.prod_apply_ne_zero_iff_symm`: a product measure charges a measurable set
-  exactly when the set of points whose slice of it is charged is charged.
+* `MeasureTheory.Measure.prod_apply_ne_zero_iff_symm`: for s-finite measures, the product
+  `μ.prod ν` charges a measurable set exactly when `ν` charges the set of the points `y` whose slice
+  `(·, y) ⁻¹' s` is charged by `μ`.
 * `MeasureTheory.Measure.map_prod_eq_of_ae_map_eq_symm`: for s-finite measures, the law of a
   function of a pair is determined by its laws when the second coordinate is fixed.
 * `MeasureTheory.Measure.prod_compl_diagonal_eq_lintegral`: on a space with measurable diagonal,
@@ -184,16 +184,9 @@ lemma tsub_mul_measure_le_mul_measure_univ {μ : Measure α} {ν : Measure β} [
     · exact (measure_mono (preimage_mono sdiff_subset)).trans (not_le.1 (notMem_ofPred_iff.1 hx)).le
   _ = t * μ univ := lintegral_const t
 
-/-- A product measure charges a measurable set `s` exactly when `μ` charges the set of points `x`
-whose slice `Prod.mk x ⁻¹' s` is charged by `ν`. -/
-lemma prod_apply_ne_zero_iff {μ : Measure α} {ν : Measure β} [SFinite ν] {s : Set (α × β)}
-    (hs : MeasurableSet s) :
-    μ.prod ν s ≠ 0 ↔ μ (Function.support fun x ↦ ν (Prod.mk x ⁻¹' s)) ≠ 0 := by
-  rw [← pos_iff_ne_zero, ← pos_iff_ne_zero, prod_apply hs,
-    lintegral_pos_iff_support (measurable_measure_prodMk_left hs)]
-
 /-- A product measure charges a measurable set `s` exactly when `ν` charges the set of points `y`
-whose slice `(·, y) ⁻¹' s` is charged by `μ`. -/
+whose slice `(·, y) ⁻¹' s` is charged by `μ`. Mathlib's `MeasureTheory.Measure.measure_prod_null` is
+the statement for the slices `Prod.mk x ⁻¹' s`. -/
 lemma prod_apply_ne_zero_iff_symm {μ : Measure α} {ν : Measure β} [SFinite μ] [SFinite ν]
     {s : Set (α × β)} (hs : MeasurableSet s) :
     μ.prod ν s ≠ 0 ↔ ν (Function.support fun y ↦ μ ((fun x ↦ (x, y)) ⁻¹' s)) ≠ 0 := by

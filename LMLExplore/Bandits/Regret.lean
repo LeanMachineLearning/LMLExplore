@@ -6,10 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Analysis.Real.Sqrt
-public import LMLExplore.Data.Fintype.Card
 public import LMLExplore.SequentialLearning.FiniteActions
 public import LeanMachineLearning.Online.Bandit.Regret
 public import LeanMachineLearning.SequentialLearning.IonescuTulceaSpace
+import TauCeti.SetTheory.Cardinal.Finite
 
 /-!
 # Bounds on the gaps and the expected regret
@@ -146,14 +146,8 @@ theorem gap_eq_sub_of_forall_lt [Finite α] {ν : Kernel α ℝ} {a : α}
 
 /-- The largest mean of a bandit is the mean of its best arm. -/
 theorem iSup_integral_eq_integral_bestArm [Fintype α] [Nonempty α] (ν : Kernel α ℝ) :
-    (⨆ b, (ν b)[id]) = (ν (bestArm ν))[id] :=
-  le_antisymm (ciSup_le le_bestArm)
-    (le_ciSup (f := fun b ↦ (ν b)[id]) (Set.finite_range _).bddAbove _)
-
-/-- An arm with a positive gap has a mean below the mean of the best arm. -/
-theorem integral_lt_integral_bestArm_of_gap_pos [Fintype α] [Nonempty α] {ν : Kernel α ℝ} {a : α}
-    (ha : 0 < gap ν a) : (ν a)[id] < (ν (bestArm ν))[id] := by
-  linarith [gap_eq_bestArm_sub (ν := ν) (a := a)]
+    (⨆ b, (ν b)[id]) = (ν (bestArm ν))[id] := by
+  rw [← sub_eq_zero, ← gap, gap_bestArm]
 
 section OneArm
 
@@ -182,7 +176,8 @@ variable [Fintype α] {ν : Kernel α ℝ} {a b : α}
 theorem bestArm_eq_of_card_eq_two [Nonempty α] (hα : Fintype.card α = 2)
     (hab : (ν a)[id] < (ν b)[id]) : bestArm ν = b :=
   bestArm_eq_of_forall_lt fun c hc ↦ by
-    rwa [Fintype.eq_of_ne_of_card_eq_two hα (ne_of_apply_ne (fun c ↦ (ν c)[id]) hab.ne) hc]
+    have hne : a ≠ b := ne_of_apply_ne (fun c ↦ (ν c)[id]) hab.ne
+    rwa [(Finite.eq_or_eq_of_card_le_two (by simp [hα]) hne c).resolve_right hc]
 
 /-- In a bandit with two arms `a` and `b` of means `μ_a < μ_b`, the gap of every arm `c` is
 `μ_b - μ_c`. -/
@@ -198,9 +193,10 @@ theorem filter_gap_pos_eq_singleton_of_card_eq_two (hα : Fintype.card α = 2)
   ext c
   simp only [mem_filter, mem_univ, true_and, mem_singleton, gap_eq_sub_of_card_eq_two hα hab,
     sub_pos]
-  refine ⟨fun hc ↦ ?_, fun hc ↦ hc ▸ hab⟩
-  exact Fintype.eq_of_ne_of_card_eq_two hα (ne_of_apply_ne (fun c ↦ (ν c)[id]) hab.ne)
-    (ne_of_apply_ne (fun c ↦ (ν c)[id]) hc.ne)
+  have hne : a ≠ b := ne_of_apply_ne (fun c ↦ (ν c)[id]) hab.ne
+  obtain rfl | rfl := Finite.eq_or_eq_of_card_le_two (by simp [hα]) hne c
+  · simpa using hab
+  · simp [hne.symm]
 
 /-- In a bandit with two arms `a` and `b` of means `μ_a < μ_b`, a gap-weighted sum
 `∑ c, Δ_c f(c)` is `Δ_a f(a)`. -/

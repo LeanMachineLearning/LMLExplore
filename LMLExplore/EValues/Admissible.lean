@@ -541,9 +541,10 @@ theorem IsStronglyAdmissibleEVar.prod {F : Ω' → ℝ≥0∞} (hE : IsStronglyA
     -- replace the first factor by a member of `S` under which `E` is exact
     have hB := measurable_measure_prodMk_left (ν := P') hA
     obtain ⟨P₁, hP₁, hP₁B, hP₁E⟩ := hE.exists_lintegral_eq _ (measurableSet_support hB)
-      ⟨P, hP, (Measure.prod_apply_ne_zero_iff hA).1 hPA⟩
+      ⟨P, hP, P.measure_support_eq_zero_iff.not.2 ((Measure.measure_prod_null hA).not.1 hPA)⟩
     have := hS P₁ hP₁
-    have hP₁A : (P₁.prod P') A ≠ 0 := (Measure.prod_apply_ne_zero_iff hA).2 hP₁B
+    have hP₁A : (P₁.prod P') A ≠ 0 :=
+      (Measure.measure_prod_null hA).not.2 (P₁.measure_support_eq_zero_iff.not.1 hP₁B)
     -- then the second factor by a member of `T` under which `F` is exact
     have hC := measurable_measure_prodMk_right (μ := P₁) hA
     obtain ⟨P₂, hP₂, hP₂C, hP₂F⟩ := hF.exists_lintegral_eq _ (measurableSet_support hC)

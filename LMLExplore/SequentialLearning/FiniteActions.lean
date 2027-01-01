@@ -8,7 +8,6 @@ module
 public import LeanMachineLearning.SequentialLearning.FiniteActions
 public import LMLExplore.Analysis.Convex.Simplex
 public import TauCeti.Combinatorics.Enumerative.SuccessorArray
-import LMLExplore.Combinatorics.Enumerative.SuccessorArray
 import LMLExplore.MeasureTheory.Integral.Bochner.Set
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 
@@ -50,8 +49,6 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
   the actions of the rounds before `t`.
 * `pullCount_comp_stepsUntil`: the counts of a second sequence `B` along the rounds that play `c`
   are the counts of the pairs `(c, a)`.
-* `cast_pullCount_add_one`, `cast_pullCount_action_add_one`: the recursion for `pullCount`, cast
-  to an additive monoid with one.
 * `natCast_pullCount_eq_sum_indicator`: the number of pulls of `a` before round `n`, cast to an
   additive commutative monoid with one, is the sum over `t < n` of the indicators of `{A t = a}`.
 * `pullCount_eq_visitCount`: the number of pulls of an arm is the number of visits of the sequence
@@ -279,16 +276,6 @@ lemma pullCount_comp_stepsUntil {γ : Type*} [DecidableEq γ] (C : ℕ → Ω �
       by_cases ha : B t ω = a <;> simp [ha]
     · simp [pullCount_eq_pullCount_of_action_ne hc, hc]
 
-/-- `pullCount_add_one`, cast to an additive monoid with one. -/
-lemma cast_pullCount_add_one {R : Type*} [AddMonoidWithOne R] :
-    (pullCount A a (n + 1) ω : R) = pullCount A a n ω + if A n ω = a then 1 else 0 := by
-  rw [pullCount_add_one, Nat.cast_add, Nat.cast_ite, Nat.cast_one, Nat.cast_zero]
-
-/-- `pullCount_action_eq_pullCount_add_one`, cast to an additive monoid with one. -/
-lemma cast_pullCount_action_add_one {R : Type*} [AddMonoidWithOne R] :
-    (pullCount A (A n ω) (n + 1) ω : R) = pullCount A (A n ω) n ω + 1 := by
-  rw [pullCount_action_eq_pullCount_add_one, Nat.cast_add_one]
-
 /-- The number of pulls of `a` before round `n`, cast to an additive commutative monoid with one, is
 the sum over the rounds `t < n` of the indicators of the events that round `t` plays `a`. -/
 lemma natCast_pullCount_eq_sum_indicator {R : Type*} [AddCommMonoidWithOne R] (A : ℕ → Ω → α)
@@ -343,7 +330,7 @@ lemma sum_pullCount_le (S : Finset α) (n : ℕ) (ω : Ω) : ∑ a ∈ S, pullCo
 actions to this arm at the times `0, …, n - 1`, Tau Ceti's `TauCeti.visitCount`. -/
 lemma pullCount_eq_visitCount (a : α) (n : ℕ) (ω : Ω) :
     pullCount A a n ω = TauCeti.visitCount (fun s ↦ A s ω) a n := by
-  rw [pullCount_eq_sum, TauCeti.visitCount_eq_sum]
+  rw [pullCount_eq_sum, TauCeti.visitCount_eq_count, Nat.count_eq_card_filter_range, card_filter]
 
 /-- The number of pulls of an arm before round `n` is measurable as soon as the actions of the first
 `n` rounds are. LML's `measurable_pullCount` asks for the measurability of all the actions. -/

@@ -98,7 +98,7 @@ theorem mem_boundedStoppingTimesFrom_iff :
 /-- The constant time `n` is a bounded stopping time after `n`. -/
 theorem const_mem_boundedStoppingTimesFrom (ℱ : Filtration ℕ mΩ) (n : ℕ) :
     (fun _ : Ω ↦ (n : WithTop ℕ)) ∈ boundedStoppingTimesFrom ℱ n :=
-  ⟨isStoppingTime_natCast n, fun _ ↦ le_rfl, n, fun _ ↦ le_rfl⟩
+  ⟨isStoppingTime_const _ n, fun _ ↦ le_rfl, n, fun _ ↦ le_rfl⟩
 
 /-- A bounded stopping time after a time `n` is a bounded stopping time after every earlier
 time. -/

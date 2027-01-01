@@ -81,18 +81,12 @@ section Markov
 variable [IsMarkovKernel κ] [IsProbabilityMeasure π]
 
 omit [IsProbabilityMeasure π] in
-/-- The `t`-step law from any starting point is within twice the distance to stationarity of
-`π`. -/
-lemma tvDist_pow_apply_le_two_mul_tvToStationary (t : ℕ) (x : α) :
-    tvDist ((κ ^ t) x) π ≤ 2 * tvToStationary κ π t := by
-  linarith [κ.tvDist_pow_apply_div_two_le_tvToStationary_of_isFiniteKernel (π := π) (t := t) x]
-
-omit [IsProbabilityMeasure π] in
 /-- `d(t) ≤ c` if and only if `tvDist ((κ ^ t) x) π ≤ 2 * c` for every `x`, for every
 `c ≥ 0`. -/
 lemma tvToStationary_le_iff_of_nonneg {c : ℝ} {t : ℕ} (hc : 0 ≤ c) :
     tvToStationary κ π t ≤ c ↔ ∀ x, tvDist ((κ ^ t) x) π ≤ 2 * c :=
-  ⟨fun h x ↦ (tvDist_pow_apply_le_two_mul_tvToStationary t x).trans (by linarith),
+  ⟨fun h x ↦ by
+    linarith [κ.tvDist_pow_apply_div_two_le_tvToStationary_of_isFiniteKernel (π := π) (t := t) x],
     tvToStationary_le hc⟩
 
 /-- `δ(κ ^ t) ≤ 2 * d(t)`: two `t`-step laws are close when both are close to `π`. -/
@@ -101,8 +95,8 @@ theorem tvContraction_le_two_mul_tvToStationary (t : ℕ) :
   refine tvContraction_le (mul_nonneg zero_le_two tvToStationary_nonneg) fun x y ↦ ?_
   have := tvDist_triangle ((κ ^ t) x) π ((κ ^ t) y)
   rw [tvDist_comm π] at this
-  linarith [tvDist_pow_apply_le_two_mul_tvToStationary (κ := κ) (π := π) t x,
-    tvDist_pow_apply_le_two_mul_tvToStationary (κ := κ) (π := π) t y]
+  linarith [κ.tvDist_pow_apply_div_two_le_tvToStationary_of_isFiniteKernel (π := π) (t := t) x,
+    κ.tvDist_pow_apply_div_two_le_tvToStationary_of_isFiniteKernel (π := π) (t := t) y]
 
 variable (hπ : κ.Invariant π)
 include hπ
@@ -120,7 +114,7 @@ theorem Invariant.tvToStationary_add_le (t s : ℕ) :
   -- `(κ ^ (t + s)) x = κ ^ t ∘ₘ (κ ^ s) x` and `π = κ ^ t ∘ₘ π`
   have h := tvDist_comp_right_le_tvContraction_mul (μ := (κ ^ s) x) (ν := π) (by simp) (κ ^ t)
   rw [(hπ.pow t).def, ← comp_apply, ← Kernel.pow_add] at h
-  have := tvDist_pow_apply_le_two_mul_tvToStationary (κ := κ) (π := π) s x
+  have := κ.tvDist_pow_apply_div_two_le_tvToStationary_of_isFiniteKernel (π := π) (t := s) x
   nlinarith [tvContraction_nonneg (κ ^ t)]
 
 /-- The distance to stationarity from an invariant probability measure is nonincreasing. -/
@@ -159,7 +153,7 @@ theorem tvToStationary_mul_le_inv_two_pow {s : ℕ} (hs : tvToStationary κ π s
 theorem tvDist_pow_apply_le_inv_two_pow_div {s t : ℕ} (hs : tvToStationary κ π s ≤ 1 / 4)
     (hst : s ≤ t) (x : α) :
     tvDist ((κ ^ t) x) π ≤ 2⁻¹ ^ (t / s) := by
-  refine (tvDist_pow_apply_le_two_mul_tvToStationary t x).trans ?_
+  have hx := κ.tvDist_pow_apply_div_two_le_tvToStationary_of_isFiniteKernel (π := π) (t := t) x
   rcases Nat.eq_zero_or_pos s with rfl | hs0
   · -- `d(t) ≤ d(0) ≤ 1 / 4`
     have := antitone_tvToStationary hπ (Nat.zero_le t)

@@ -5,15 +5,16 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.BipolarRate.Design.Basic
+public import LMLExplore.EValues.BipolarRate.Design.Growth
 public import LMLExplore.EValues.Null.PointwiseClosure
-import LMLExplore.Data.EReal.BigOperators
 import LMLExplore.EValues.BipolarRate.Countable
-import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
+import LMLExplore.EValues.BipolarRate.Design.Saturation.Attainment
+import LMLExplore.EValues.BipolarRate.Design.Saturation.Bound
+import LMLExplore.EValues.BipolarRate.Design.Saturation.PointwiseClosure
 import LMLExplore.MeasureTheory.Constructions.Pi
 
 /-!
-# The rate of the designs on a countable alphabet
+# The rate and the growth of the designs on a countable alphabet
 
 Finitely many sources `a : α` produce observations in a common measurable space `𝓧`, an instance
 is a family `μ : α → Measure 𝓧` of probability measures, and `Λ` is a set of such instances. The
@@ -32,6 +33,14 @@ masses of the points of every source along one sequence. Mass may escape to infi
 a sequence, so the members of `Λ^v` are instances of measures of mass at most one, which
 `klIntegral` compares with no correction for the mass.
 
+The growth `designGrowth μ Λ x` of the designs proportional to `x : α → ℝ≥0` is the infimum
+`⨅ ν ∈ Λ^v, ∑ a, x a * klIntegral (μ a) (ν a)`, and it is attained when `Λ` is nonempty
+(`ProbabilityTheory.exists_mem_instancePointwiseClosure_sum_mul_klIntegral_eq_designGrowth`). The
+rate of the designs is the supremum of the growths over the probability vectors
+(`ProbabilityTheory.designRate_eq_iSup_designGrowth`), which gives the formula above. These are the
+cases of a countable alphabet of the formulas over the design saturation of `Λ`
+(`ProbabilityTheory.designGrowth_eq_iInf_designSaturation`), which hold on every measurable space.
+
 The bipolar rate of the tables of a design `r`, the observations of the design under `μ`, against
 the tables under the instances of `Λ` is the smallest divergence from the table under `μ` to the
 pointwise closure of the tables under `Λ`
@@ -42,8 +51,7 @@ finite products of masses of points, which converge with them, and conversely a 
 members of `Λ` has a subsequence whose masses of points converge for every source, by sequential
 compactness. The divergence between tables is additive also for measures of mass at most one
 (`ProbabilityTheory.klIntegral_designLaw`), so the bipolar rate of the tables of `r` is
-`⨅ ν ∈ Λ^v, ∑ a, r a * klIntegral (μ a) (ν a)`, and the rate of the designs follows as on a finite
-alphabet (`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq`).
+`⨅ ν ∈ Λ^v, ∑ a, r a * klIntegral (μ a) (ν a)`.
 
 ## Main statements
 
@@ -53,16 +61,21 @@ alphabet (`ProbabilityTheory.designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq
 * `ProbabilityTheory.bipolarRate_designLaw_eq_iInf_sum_mul_klIntegral_of_countable`: on a
   countable space with measurable singletons, the bipolar rate of the tables of a design `r` is
   `⨅ ν ∈ Λ^v, ∑ a, r a * klIntegral (μ a) (ν a)`.
+* `ProbabilityTheory.designGrowth_eq_iInf_sum_mul_klIntegral_of_countable`: on a countable space
+  with measurable singletons, the growth of the designs proportional to `x` is
+  `⨅ ν ∈ Λ^v, ∑ a, x a * klIntegral (μ a) (ν a)`.
 * `ProbabilityTheory.designRate_eq_iSup_iInf_sum_mul_klIntegral_of_countable`: on a countable
   space with measurable singletons, with at least one source, the rate of the designs is
   `⨆ w ∈ Δ, ⨅ ν ∈ Λ^v, ∑ a, w a * klIntegral (μ a) (ν a)`.
 
 ## Implementation notes
 
-[DS26, Proposition 6.14] writes a minimum over `Λ^v`; its attainment is not stated here.
-The statements and proofs are adapted from
+[DS26, Proposition 6.14] writes a minimum over `Λ^v`; the statements here use an infimum, and the
+attainment is the separate statement
+`ProbabilityTheory.exists_mem_instancePointwiseClosure_sum_mul_klIntegral_eq_designGrowth`.
+The statements on the tables and their proofs are adapted from
 `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the paper project
-`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore.
+`RemyDegenne/evalues_research`, rewritten on the API of LMLExplore, as is the statement on the rate.
 
 ## References
 
@@ -77,28 +90,15 @@ The statements and proofs are adapted from
 public section
 
 open MeasureTheory InformationTheory Filter Set
-open scoped ENNReal Topology
+open scoped ENNReal NNReal Topology
 
 namespace ProbabilityTheory
 
 variable {α 𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {Λ : Set (α → Measure 𝓧)}
-  {ν : α → Measure 𝓧}
 
 /-! ### The tables of the designs -/
 
 variable [Fintype α]
-
-/-- On a countable space, the table of a design under a member of the pointwise closure of `Λ` is
-in the pointwise closure of the tables under the members of `Λ`. -/
-private lemma designLaw_mem_pointwiseClosure [Countable 𝓧] [∀ a, IsFiniteMeasure (ν a)]
-    (hΛ : ∀ ν' ∈ Λ, ∀ a, SigmaFinite (ν' a)) (hν : ν ∈ instancePointwiseClosure Λ)
-    (r : α → ℕ) : designLaw ν r ∈ pointwiseClosure ((fun ν' ↦ designLaw ν' r) '' Λ) := by
-  obtain ⟨ν', hν', hlim⟩ := mem_instancePointwiseClosure_iff_exists_seq.1 hν
-  have (k : ℕ) (a : α) : SigmaFinite (ν' k a) := hΛ _ (hν' k) a
-  refine mem_pointwiseClosure_iff_exists_seq.2
-    ⟨fun k ↦ designLaw (ν' k) r, fun k ↦ ⟨ν' k, hν' k, rfl⟩, fun y ↦ ?_⟩
-  simp_rw [designLaw_def]
-  exact Measure.tendsto_pi_singleton y fun p ↦ hlim p.1 (y p)
 
 /-- On a countable space with measurable singletons, for a set `Λ` of instances of measures of
 mass at most a finite `c`, every member of the pointwise closure of the tables of a design under
@@ -113,23 +113,20 @@ private lemma exists_mem_instancePointwiseClosure_designLaw_eq [Countable 𝓧]
   have (k : ℕ) (a : α) : IsFiniteMeasure (ν' k a) := ⟨(hΛ _ (hν' k) a).trans_lt hc.lt_top⟩
   -- along a subsequence, the masses of the points of every source converge
   obtain ⟨m, φ, hφ, hm⟩ := SeqCompactSpace.tendsto_subseq fun k (a : α) (x : 𝓧) ↦ ν' k a {x}
-  set ν : α → Measure 𝓧 := fun a ↦ Measure.sum fun x ↦ m a x • Measure.dirac x
-  have hνm (a : α) (x : 𝓧) : ν a {x} = m a x := Measure.sum_smul_dirac_singleton
-  have hνmem : ν ∈ instancePointwiseClosure Λ := by
-    rw [mem_instancePointwiseClosure_iff_exists_seq]
-    refine ⟨fun k ↦ ν' (φ k), fun k ↦ hν' _, fun a x ↦ ?_⟩
-    rw [hνm]
-    exact tendsto_pi_nhds.1 (tendsto_pi_nhds.1 hm a) x
+  have hm (a : α) (x : 𝓧) : Tendsto (fun k ↦ ν' (φ k) a {x}) atTop (𝓝 (m a x)) :=
+    tendsto_pi_nhds.1 (tendsto_pi_nhds.1 hm a) x
+  obtain ⟨ν, hν, hνm⟩ :=
+    exists_mem_instancePointwiseClosure_eq_of_tendsto (.of_forall fun k ↦ hν' (φ k)) hm
   have (a : α) : IsFiniteMeasure (ν a) :=
-    isFiniteMeasure_of_mem_instancePointwiseClosure (fun ν' hν' ↦ hΛ ν' hν' a) hc hνmem
+    isFiniteMeasure_of_mem_instancePointwiseClosure (fun ν' hν' ↦ hΛ ν' hν' a) hc hν
   -- the masses of the points of the tables under `ν' (φ k)` tend to those of `R` and of the table
   -- under `ν`
-  refine ⟨ν, hνmem, Measure.ext_of_singleton fun y ↦ tendsto_nhds_unique ?_
+  refine ⟨ν, hν, Measure.ext_of_singleton fun y ↦ tendsto_nhds_unique ?_
     ((hlim y).comp hφ.tendsto_atTop)⟩
   simp_rw [Function.comp_def, ← hν'P, designLaw_def]
   refine Measure.tendsto_pi_singleton y fun p ↦ ?_
   rw [hνm]
-  exact tendsto_pi_nhds.1 (tendsto_pi_nhds.1 hm p.1) (y p)
+  exact hm p.1 (y p)
 
 /-- **The pointwise closure of the tables of a design.** On a countable space with measurable
 singletons, for a set `Λ` of instances of measures of mass at most a finite `c`, the pointwise
@@ -173,6 +170,26 @@ theorem bipolarRate_designLaw_eq_iInf_sum_mul_klIntegral_of_countable (μ : α �
       ENNReal.one_ne_top hν
   exact klIntegral_designLaw μ ν r
 
+/-- **The growth of the designs on a countable alphabet** [DS26, Proposition 6.14]. On a countable
+space with measurable singletons, the growth of the designs proportional to `x : α → ℝ≥0`, for an
+instance `μ` of probability measures and a set `Λ` of instances of probability measures, is
+`⨅ ν ∈ Λ^v, ∑ a, x a * klIntegral (μ a) (ν a)` over the pointwise closure `Λ^v` of `Λ`, with
+`0 * ∞ = 0`. The infimum is attained when `Λ` is nonempty
+(`exists_mem_instancePointwiseClosure_sum_mul_klIntegral_eq_designGrowth`). -/
+theorem designGrowth_eq_iInf_sum_mul_klIntegral_of_countable (μ : α → Measure 𝓧)
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a))
+    (x : α → ℝ≥0) :
+    designGrowth μ Λ x = ⨅ ν ∈ instancePointwiseClosure Λ,
+      ∑ a, ((x a : ℝ) : EReal) * klIntegral (μ a) (ν a) := by
+  rcases Λ.eq_empty_or_nonempty with rfl | hne
+  · simp
+  have hΛ1 : ∀ ν ∈ Λ, ∀ a, ν a univ ≤ 1 := fun ν hν a ↦ (hΛ ν hν a).measure_univ.le
+  obtain ⟨ν, hν, h⟩ :=
+    exists_mem_instancePointwiseClosure_sum_mul_klIntegral_eq_designGrowth μ hΛ hne x
+  exact le_antisymm (le_iInf₂ fun ν hν ↦ designGrowth_le_sum_mul_klIntegral_of_mem_designSaturation
+    μ hΛ1 hne (instancePointwiseClosure_subset_designSaturation hΛ1 hν) x)
+    ((iInf₂_le ν hν).trans_eq h)
+
 /-- **The rate of the designs on a countable alphabet** [DS26, Proposition 6.14]. On a
 countable space with measurable singletons, the rate of the designs of an instance `μ` of
 probability measures against a set `Λ` of instances of probability measures is
@@ -185,20 +202,9 @@ theorem designRate_eq_iSup_iInf_sum_mul_klIntegral_of_countable [Nonempty α]
     (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) :
     designRate μ Λ = ⨆ w ∈ LMLExplore.simplex α, ⨅ ν ∈ instancePointwiseClosure Λ,
       ∑ a, (w a : EReal) * klIntegral (μ a) (ν a) := by
-  -- the members of `Λ^v` have mass at most one, so the divergences from `μ` are nonnegative
-  have hk (ν : α → Measure 𝓧) (hν : ν ∈ instancePointwiseClosure Λ) (a : α)
-      (_ : a ∈ Finset.univ) : 0 ≤ klIntegral (μ a) (ν a) := by
-    have hmass : ν a univ ≤ 1 := measure_univ_le_of_mem_instancePointwiseClosure
-      (fun ν' hν' ↦ (hΛ ν' hν' a).measure_univ.le) hν
-    have : IsFiniteMeasure (ν a) := ⟨hmass.trans_lt ENNReal.one_lt_top⟩
-    exact klIntegral_nonneg (hmass.trans_eq measure_univ.symm)
-  rw [designRate_eq_iSup_iInf_of_bipolarRate_designLaw_eq μ
-      (fun ν hν a ↦ have := hΛ ν hν a; inferInstance) (S := instancePointwiseClosure Λ)
-      (k := fun ν a ↦ (klIntegral (μ a) (ν a)).toENNReal) fun r _ ↦ by
-        rw [bipolarRate_designLaw_eq_iInf_sum_mul_klIntegral_of_countable μ hΛ r,
-          EReal.coe_ennreal_biInf_sum_mul_toENNReal _ hk]
-        simp_rw [ENNReal.toEReal_natCast],
-    EReal.coe_ennreal_biSup_biInf_sum_ofReal_mul_toENNReal (LMLExplore.simplex_nonempty α)
-      (fun _ hw a _ ↦ (LMLExplore.mem_simplex_iff.1 hw).1 a) hk]
+  rw [designRate_eq_iSup_designGrowth μ hΛ]
+  refine biSup_congr fun w hw ↦ ?_
+  simp_rw [designGrowth_eq_iInf_sum_mul_klIntegral_of_countable μ hΛ,
+    Real.coe_toNNReal _ ((LMLExplore.mem_simplex_iff.1 hw).1 _)]
 
 end ProbabilityTheory

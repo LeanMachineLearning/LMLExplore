@@ -11,9 +11,9 @@ public import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import TauCeti.MeasureTheory.Measure.Decomposition.Lebesgue
-import LMLExplore.InformationTheory.KullbackLeibler.Pinsker
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.MeasureTheory.Measure.Weighted
+import TauCeti.InformationTheory.KullbackLeibler.Pinsker
 import TauCeti.MeasureTheory.Measure.TotalVariation.Countable
 
 /-!
@@ -28,13 +28,12 @@ correction `ν.real univ - μ.real univ`.
 
 **Gibbs' inequality** states that it is nonnegative as soon as `∑ a, z a ≤ ∑ a, x a`; it follows
 from the log-sum inequality. **Pinsker's inequality** for probability vectors reads
-`(∑ a, |x a - z a|) ^ 2 ≤ 2 ∑ a, x a * log (x a / z a)` [CT, Lemma 11.6.1]. It is Tau Ceti's
-Pinsker inequality `TauCeti.etvDist_sq_le_two_mul_klDiv`, in its real form
-`LMLExplore.tvDist_sq_le_two_mul_toReal_klDiv`, for the laws on `α` of masses `x` and `z`
-(`LMLExplore.weightedMeasure`), whose total variation distance is the `ℓ¹` distance of `x` and
-`z` (`MeasureTheory.tvDist_eq_tsum_abs_singleton`) and whose Kullback–Leibler divergence is the
-relative entropy of `x` with respect to `z`. In particular, the relative entropy of two
-probability vectors vanishes only when they are equal.
+`(∑ a, |x a - z a|) ^ 2 ≤ 2 ∑ a, x a * log (x a / z a)` [CT, Lemma 11.6.1]. It is the square of
+Tau Ceti's Pinsker inequality `TauCeti.tvDist_div_two_le_sqrt_of_klDiv_le`, for the laws on `α` of
+masses `x` and `z` (`LMLExplore.weightedMeasure`), whose total variation distance is the `ℓ¹`
+distance of `x` and `z` (`MeasureTheory.tvDist_eq_tsum_abs_singleton`) and whose Kullback–Leibler
+divergence is the relative entropy of `x` with respect to `z`. In particular, the relative entropy
+of two probability vectors vanishes only when they are equal.
 
 The integral term `klIntegral U P = ∫ log (dU/dP) dU` of the relative entropy of finite measures
 `U` and `P` has no mass correction: it is minus the entropy of `U` minus the logarithm of the
@@ -136,9 +135,8 @@ theorem integral_log_measureReal_div_eq_toReal_klDiv [Finite α] [MeasurableSpac
 /-- **Pinsker's inequality** for probability vectors: if `x` and `z` lie in the simplex and
 `x a = 0` whenever `z a = 0`, then `(∑ a, |x a - z a|) ^ 2 ≤ 2 ∑ a, x a * log (x a / z a)`.
 The sum on the right is the relative entropy of `x` with respect to `z`, and the sum on the left
-the total variation distance of the laws on `α` of masses `x` and `z`. This is Tau Ceti's
-`TauCeti.etvDist_sq_le_two_mul_klDiv`, in its real form `tvDist_sq_le_two_mul_toReal_klDiv`, for
-these laws. -/
+the total variation distance of the laws on `α` of masses `x` and `z`. This is the square of Tau
+Ceti's `TauCeti.tvDist_div_two_le_sqrt_of_klDiv_le`, for these laws. -/
 theorem sq_sum_abs_sub_le_two_mul_sum_mul_log_div {x z : α → ℝ} (hx : x ∈ simplex α)
     (hz : z ∈ simplex α) (hxz : ∀ a, z a = 0 → x a = 0) :
     (∑ a, |x a - z a|) ^ 2 ≤ 2 * ∑ a, x a * log (x a / z a) := by
@@ -159,7 +157,9 @@ theorem sq_sum_abs_sub_le_two_mul_sum_mul_log_div {x z : α → ℝ} (hx : x ∈
     simp [tvDist_eq_tsum_abs_singleton, hμ, hν]
   have h_fin : klDiv μ ν ≠ ∞ := klDiv_ne_top_iff.2 ⟨hμν, Integrable.of_finite⟩
   rw [← h_kl, ← h_tv]
-  exact tvDist_sq_le_two_mul_toReal_klDiv h_fin
+  have h := (Real.le_sqrt (div_nonneg tvDist_nonneg zero_le_two) (by positivity)).1
+    (TauCeti.tvDist_div_two_le_sqrt_of_klDiv_le (ENNReal.ofReal_toReal h_fin).ge)
+  linarith
 
 /-- The relative entropy of two probability vectors `x` and `z`, with `x a = 0` whenever
 `z a = 0`, vanishes if and only if `x = z`. The forward direction follows from Pinsker's

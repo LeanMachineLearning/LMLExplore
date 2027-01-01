@@ -81,7 +81,7 @@ which treats regular minimal families with the vectors of natural parameters as 
 
 public section
 
-open MeasureTheory ProbabilityTheory Learning
+open MeasureTheory ProbabilityTheory Learning TauCeti
 
 open scoped ENNReal
 
@@ -215,10 +215,10 @@ theorem isDeltaCorrectOnStop_evidenceAlg_mixLikelihoodRatio [Countable α]
     [∀ a, InnerProductSpace ℝ (F a)] [∀ a, MeasurableSpace (F a)] [∀ a, OpensMeasurableSpace (F a)]
     [∀ a, SecondCountableTopology (F a)] {ρ : α → Measure 𝓨} [∀ a, SFinite (ρ a)]
     {T : (a : α) → 𝓨 → F a} (hT : ∀ a, Measurable (T a)) {η : Θ → (a : α) → F a}
-    (hν : ∀ θ ∈ task.M, ∀ a, task.ν θ a = (ρ a).vecExpFamily (T a) (η θ a))
+    (hν : ∀ θ ∈ task.M, ∀ a, task.ν θ a = exponentialFamilyMeasure (ρ a) (T a) (η θ a))
     (hc : ∀ θ ∈ task.M, MeasurableSet (task.correct θ)) {C : ℐ → Set ((a : α) → F a)}
     (hC : ∀ i, ∀ θ ∈ task.alt i, η θ ∈ C i) {π : Measure ((a : α) → F a)} [SFinite π]
-    (hπ1 : π Set.univ ≤ 1) (hπ : ∀ᵐ φ ∂π, ∀ a, φ a ∈ (ρ a).vecIntegrableExpSet (T a))
+    (hπ1 : π Set.univ ≤ 1) (hπ : ∀ᵐ φ ∂π, ∀ a, φ a ∈ naturalParameterSpace (ρ a) (T a))
     (alg : Algorithm Unit α 𝓨) {δ : ℝ} (hδ : 0 ≤ δ) :
     task.IsDeltaCorrectOnStop (evidenceAlg alg (fun i ↦ mixLikelihoodRatio ρ T π (C i))
       (fun i ↦ measurable_mixLikelihoodRatio hT π (C i)) (ENNReal.ofReal δ)⁻¹) δ :=

@@ -49,6 +49,7 @@ gradient is universal.
 public section
 
 open Finset Real
+open TauCeti (softmax softmax_add_const)
 
 namespace LMLExplore.OnlineLearning
 

@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.LaiRobbins
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Probability.Kernel.Basic
 import LMLExplore.SequentialLearning.DivergenceDecomposition
@@ -467,7 +468,7 @@ theorem eventually_mul_log_le_integral_regret_expFamily_of_mul_log_le_sum_measur
   have hterm (a : α) (ha : 0 < gap ν a) :
       0 < gap ν a / (ρ a).expFamilyDiv id (ν a)[id] (ν (bestArm ν))[id] :=
     div_pos ha (Measure.expFamilyDiv_pos (Measure.integral_mem_expFamilyMeans_of_mem_image (hν a))
-      (hμs a ha) (integral_lt_integral_bestArm_of_gap_pos ha).ne)
+      (hμs a ha) (sub_pos.1 (ha.trans_eq gap_eq_bestArm_sub)).ne)
   obtain ⟨a₀, ha₀⟩ := exists_ne b
   have hL : 0 < L := sum_pos (fun a ha ↦ hterm a (mem_filter.1 ha).2)
     ⟨a₀, mem_filter.2 ⟨mem_univ _, hΔ0.trans_le (hΔ a₀ ha₀)⟩⟩
