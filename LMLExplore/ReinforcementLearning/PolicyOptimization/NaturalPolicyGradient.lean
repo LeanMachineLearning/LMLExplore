@@ -339,8 +339,8 @@ private lemma sum_integral_npgLogPartition_le (hr : ∀ p, 0 ≤ meanReward M.R 
   refine (sum_le_sum fun t _ ↦ h_le t).trans ?_
   rw [← mul_sum, sum_range_sub (fun t ↦ ∫ s, M.value γ (softmaxPolicy (npgParam M γ η t)) s ∂μ)]
   gcongr
-  have h_T := integral_mono (integrable_of_abs_le (measurable_value hγ hR) (abs_value_le hγ hR) μ)
-    (integrable_const _) fun s ↦ (le_abs_self _).trans
+  have h_T := integral_mono (integrable_value hγ hR μ) (integrable_const _)
+    fun s ↦ (le_abs_self _).trans
       (abs_value_le (π := softmaxPolicy (npgParam M γ η T)) hγ hR s)
   have h_0 := integral_nonneg (μ := μ) (f := M.value γ (softmaxPolicy (npgParam M γ η 0)))
     fun s ↦ value_nonneg hγ hR hr s
@@ -398,7 +398,7 @@ theorem integral_value_sub_le_integral_value_npg (hr : ∀ p, 0 ≤ meanReward M
       ∫ s, M.value γ (softmaxPolicy (npgParam M γ η T)) s ∂ρ := by
   have hT' : (0 : ℝ) < T := by exact_mod_cast hT
   have h_int (t : ℕ) : Integrable (M.value γ (softmaxPolicy (npgParam M γ η t))) ρ :=
-    integrable_of_abs_le (measurable_value hγ hR) (abs_value_le hγ hR) ρ
+    integrable_value hγ hR ρ
   -- the last iterate is the best one, so `T` times its suboptimality is at most the sum
   have h_mono : (T : ℝ) * (∫ s, M.value γ π s ∂ρ -
       ∫ s, M.value γ (softmaxPolicy (npgParam M γ η T)) s ∂ρ) ≤

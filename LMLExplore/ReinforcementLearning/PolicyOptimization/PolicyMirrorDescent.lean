@@ -431,9 +431,9 @@ theorem integral_value_sub_integral_value_le
     refine sum_le_sum fun j hj ↦ sub_le_sub_left (integral_mono ?_ ?_ fun s ↦
       h.monotone_value hF hγ hR (fun _ ↦ hη) s (Nat.lt_succ_iff.1 (mem_range.1 hj))) _
     · have := h.isMarkovKernel j
-      exact integrable_of_abs_le (measurable_value hγ hR) (abs_value_le hγ hR) ρ
+      exact integrable_value hγ hR ρ
     · have := h.isMarkovKernel k
-      exact integrable_of_abs_le (measurable_value hγ hR) (abs_value_le hγ hR) ρ
+      exact integrable_value hγ hR ρ
   have hk : (0 : ℝ) < k + 1 := by positivity
   have hD0 : D 0 / (η₀ * (1 - γ)) + C / (1 - γ) ^ 2 = (D 0 / η₀ + C / (1 - γ)) / (1 - γ) := by
     field_simp
