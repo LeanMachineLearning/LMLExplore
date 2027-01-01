@@ -39,6 +39,8 @@ probability, and on a finite space the mean of a function of its first states is
   measurable singletons.
 * `MeasureTheory.Measure.hasCondDistrib_eval_succ_markovChainLaw`: given `X 0, …, X n`, the next
   state `X (n + 1)` has conditional law `κ (X n)`.
+* `MeasureTheory.Measure.hasLaw_eval_zero_markovChainLaw`: the first state has the initial measure
+  as its law.
 * `MeasureTheory.Measure.markovChainLaw_apply_univ`: the law of a chain has the mass of its initial
   measure.
 * `MeasureTheory.Measure.ae_forall_singleton_ne_zero_markovChainLaw`: on a countable space, the
@@ -116,6 +118,11 @@ theorem hasCondDistrib_eval_succ_markovChainLaw {ν : Measure α} [SFinite ν] (
   aemeasurable := by fun_prop
   map_eq := by
     simpa only [initSeg_def] using markovChainLaw_map_prefix_succ_eq_compProd ν κ n
+
+/-- The first state of a Markov chain has the initial measure of the chain as its law. -/
+theorem hasLaw_eval_zero_markovChainLaw (ν : Measure α) (κ : Kernel α α) [IsMarkovKernel κ] :
+    HasLaw (fun x : ℕ → α ↦ x 0) ν (markovChainLaw ν κ) :=
+  ⟨(measurable_pi_apply 0).aemeasurable, markovChainLaw_map_eval_zero ν κ⟩
 
 /-- The law of a Markov chain has the mass of its initial measure. -/
 @[simp]

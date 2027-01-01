@@ -262,4 +262,5 @@ theorem isLeast_condKL_image_pointwiseClosure {α β : Type*} [MeasurableSpace �
     have := hKfin κs hκs
     exact ge_of_tendsto' (tendsto_condKL_of_tendsto_measure_singleton hlim)
       fun n ↦ iInf₂_le (κs n) (hκs n)
+
 end ProbabilityTheory

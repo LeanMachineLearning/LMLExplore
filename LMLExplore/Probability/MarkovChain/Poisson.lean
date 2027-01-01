@@ -337,11 +337,6 @@ theorem exists_harmonic_integral_abs_sum_sub_le (κ : Kernel α α) [IsMarkovKer
   · simp
   have hn1 : 1 ≤ √(n : ℝ) := Real.one_le_sqrt.2 (by exact_mod_cast hn)
   set S : Ω → ℝ := fun ω ↦ |∑ t ∈ range n, (F (X t ω) (X (t + 1) ω) - h (X t ω))|
-  have hXm (t : ℕ) : Measurable (X t) := hX.adapted.measurable
-  have hS : Measurable S := by
-    refine continuous_abs.measurable.comp (Finset.measurable_fun_sum _ fun t _ ↦ ?_)
-    exact ((Measurable.of_discrete (f := Function.uncurry F)).comp
-      ((hXm t).prodMk (hXm (t + 1)))).sub (Measurable.of_discrete.comp (hXm t))
   -- the tail of `S - b` is at most quadratic, since `exp (-u) ≤ 1 / u`
   have htail (s : ℝ) (hs : s > 0) :
       μ {ω | s < S ω - b} ≤ ENNReal.ofReal (2 * (c * n) / s ^ 2) := by
@@ -353,15 +348,15 @@ theorem exists_harmonic_integral_abs_sum_sub_le (κ : Kernel α α) [IsMarkovKer
     refine ENNReal.ofReal_le_ofReal ((measureReal_mono hsub).trans ((hH hX n hs.le).trans ?_))
     rw [mul_div_assoc]
     gcongr
-    rw [neg_div, Real.exp_neg, ← inv_div (s ^ 2)]
-    gcongr
-    exact (le_add_of_nonneg_right zero_le_one).trans (Real.add_one_le_exp _)
+    have h1 := Real.exp_neg_le_factorial_div_pow (y := s ^ 2 / (c * n)) (by positivity) 1
+    rwa [Nat.factorial_one, Nat.cast_one, pow_one, one_div_div, ← neg_div] at h1
   calc ∫ ω, S ω ∂μ
-  _ ≤ b + 2 * √(2 * (c * n)) := integral_le_add_two_mul_sqrt_of_measure_lt_sub_le hb (by positivity)
-    hS.aestronglyMeasurable (ae_of_all _ fun ω ↦ abs_nonneg _) htail
+  _ ≤ b + 2 * √(2 * (c * n)) :=
+    integral_le_add_two_mul_sqrt_of_measure_lt_sub_le hb (by positivity) htail
   _ = b + 2 * √(2 * c) * √n := by
     rw [← mul_assoc, Real.sqrt_mul (by positivity), mul_assoc 2]
   _ ≤ (b + 2 * √(2 * c)) * √n := by nlinarith
+
 /-- **Summable deviations for the additive functionals of a finite Markov chain**, with any
 communicating classes and any period. Let `F` be a function of two states and `h` a harmonic
 function, `κ h = h`, with the same integral as `F` for every invariant law: `∫ h dπ` is the integral

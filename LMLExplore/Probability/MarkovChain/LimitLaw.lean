@@ -9,6 +9,7 @@ public import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 public import TauCeti.Probability.Kernel.Reachability
 public import TauCeti.Probability.MarkovChain.Classification
 public import TauCeti.Probability.MarkovChain.Occupation
+import LMLExplore.Combinatorics.Enumerative.SuccessorArray
 import LMLExplore.Data.Fintype.Lattice
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Probability.Kernel.Composition.IntegralCompProd
@@ -19,6 +20,7 @@ import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.MarkovChain.Poisson
 import LMLExplore.Probability.MarkovChain.RecurrentClass
 import LMLExplore.Probability.MarkovChain.TransitionFrequency
+import LMLExplore.Probability.Process.Visits
 
 /-!
 # The invariant law of the class in which the path of a Markov chain ends
@@ -52,7 +54,8 @@ In the namespace `ProbabilityTheory.Kernel`:
 * `Invariant.exists_integral_abs_visitCount_transition_sub_le`: for an irreducible kernel on a
   finite space, the numbers of the transitions among the first `n` are in mean at a distance at most
   `C * √n` from `n` times their masses under `π ⊗ₘ κ`, for a `C` that does not depend on the initial
-  law.
+  law. `Invariant.exists_integrable_and_integral_sum_abs_visitCount_transition_sub_le`: the sum of
+  these distances over the transitions is integrable, with a mean of the same order.
 * `ae_isProbabilityMeasure_limitLaw`, `ae_invariant_limitLaw`: on a finite space, `κ.limitLaw x` is
   almost surely an invariant probability measure.
 * `ae_tendsto_visitCount_div_limitLaw`: the frequencies of the states of a finite chain.
@@ -188,12 +191,37 @@ theorem Invariant.exists_integral_abs_visitCount_transition_sub_le [Finite α]
         (by simp [isClosedSet_iff_forall_reaches_mem]) (by simp)
       rw [← Measure.integral_integral_indicator_one (measurableSet_singleton p), hFh π hπ]
       simp [hy]
-    simp [hconst, visitCount_eq_count, Nat.count_eq_card_filter_range, Set.indicator_apply]
+    simp [hconst, cast_visitCount_eq_sum_indicator]
   choose C hC using h
   obtain ⟨B, hB⟩ := Finite.exists_le C
   refine ⟨max B 0, le_max_right _ _, fun ν _ p n ↦ (hC p ν n).trans ?_⟩
   gcongr
   exact (hB p).trans (le_max_left _ _)
+
+/-- **Mean total deviation of the numbers of the transitions of an irreducible finite chain.** On a
+finite space, if every state reaches every other state and `π` is an invariant probability measure,
+there is a constant `C ≥ 0` such that, from any initial probability measure and for every `n`, the
+sum over the transitions `p` of the distances from the number of the transitions `p` among the first
+`n` to `n * (π ⊗ₘ κ).real {p}` is integrable, with mean at most `C * √n`. -/
+theorem Invariant.exists_integrable_and_integral_sum_abs_visitCount_transition_sub_le [Fintype α]
+    (hπ : κ.Invariant π) : ∃ C : ℝ, 0 ≤ C ∧ ∀ (ν : Measure α) [IsProbabilityMeasure ν] (n : ℕ),
+      Integrable (fun x ↦ ∑ p : α × α, |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) -
+        n * (π ⊗ₘ κ).real {p}|) (markovChainLaw ν κ) ∧
+      ∫ x, ∑ p : α × α, |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) -
+        n * (π ⊗ₘ κ).real {p}| ∂markovChainLaw ν κ ≤ C * √n := by
+  obtain ⟨C, hC0, hC⟩ := hπ.exists_integral_abs_visitCount_transition_sub_le
+  refine ⟨Fintype.card (α × α) * C, by positivity, fun ν _ n ↦ ?_⟩
+  have hint (p : α × α) : Integrable (fun x ↦ |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) -
+      n * (π ⊗ₘ κ).real {p}|) (markovChainLaw ν κ) := by
+    have hX (k : ℕ) : Measurable fun x : ℕ → α ↦ (x k, x (k + 1)) :=
+      (measurable_pi_apply k).prodMk (measurable_pi_apply (k + 1))
+    have h := integrable_visitCount (μ := markovChainLaw ν κ) (n := n) (measurableSet_singleton p)
+      fun k _ ↦ hX k
+    exact (h.sub (integrable_const _)).abs
+  refine ⟨integrable_finsetSum _ fun p _ ↦ hint p, ?_⟩
+  rw [integral_finsetSum _ fun p _ ↦ hint p]
+  refine (Finset.sum_le_sum fun p _ ↦ hC ν p n).trans_eq ?_
+  rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_assoc]
 
 end Irreducible
 
@@ -368,7 +396,7 @@ private lemma tsum_measure_le_abs_visitCount_div_sub_ne_top [IsProbabilityMeasur
         (n : ℝ)⁻¹ * ∑ t ∈ range n, (h (x t) - f) := by
     have hcount : (visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) =
         ∑ t ∈ range n, F (x t) (x (t + 1)) := by
-      simp [visitCount_eq_count, Nat.count_eq_card_filter_range, hF, Set.indicator_apply]
+      simp only [hF, cast_visitCount_eq_sum_indicator]
     rw [hcount, ← mul_add, ← Finset.sum_add_distrib]
     simp only [sub_add_sub_cancel, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range,
       nsmul_eq_mul]

@@ -69,7 +69,9 @@ import Statlib.ForMathlib.EReal
   `ENNReal.continuous_mul_toENNReal_log_inv`: it is a continuous function of `x : ℝ≥0∞`.
 * `ENNReal.toENNReal_log_inv_mul_add_mul_le`: `(log (1/x))⁺` is a convex function of `x : ℝ≥0∞`.
 * `ENNReal.tendsto_toReal_log_inv_nhdsGT_zero`: the level `log (1/α)` tends to `∞` as `α → 0`.
-* `ENNReal.tendsto_toENNReal_log_inv_nhdsGT_zero`: the same for the level in `ℝ≥0∞`.
+* `ENNReal.tendsto_toENNReal_log_inv_nhdsGT_zero`: the same for the level in `ℝ≥0∞`, and
+  `ENNReal.eventually_toENNReal_log_inv_ne_zero_and_ne_top`: this level is neither `0` nor `∞` for
+  small `α > 0`.
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
   finite, has `limsup_{α → 0} f α / log (1/α) ≤ r`. This is the form of the bounds on the expected
   number of observations of a sequential test of level `α`.
@@ -463,6 +465,13 @@ lemma tendsto_toENNReal_log_inv_nhdsGT_zero :
     Tendsto (fun α : ℝ≥0∞ ↦ (log α⁻¹).toENNReal) (𝓝[>] 0) (𝓝 ∞) := by
   simpa using (continuous_toENNReal_log_inv.tendsto 0).mono_left nhdsWithin_le_nhds
 
+/-- The level `log (1/α)`, in `ℝ≥0∞`, is neither `0` nor `∞` for small `α > 0`. -/
+lemma eventually_toENNReal_log_inv_ne_zero_and_ne_top :
+    ∀ᶠ α in 𝓝[>] (0 : ℝ≥0∞), (log α⁻¹).toENNReal ≠ 0 ∧ (log α⁻¹).toENNReal ≠ ∞ := by
+  filter_upwards [Ioo_mem_nhdsGT zero_lt_one] with α ⟨hα0, hα1⟩
+  exact ⟨EReal.toENNReal_ne_zero_iff.2 (zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1)),
+    by simpa using hα0.ne'⟩
+
 /-- A function bounded by `K + log (1/α) * r` on `(0, 1)`, with `K` finite, has
 `limsup_{α → 0} f α / log (1/α) ≤ r`: the constant `K` is negligible against the level
 `log (1/α)`, which tends to `∞`. -/
@@ -478,10 +487,7 @@ lemma le_liminf_div_toENNReal_log_inv {f : ℝ≥0∞ → ℝ≥0∞} {r : ℝ�
     (hf : ∀ᶠ α in 𝓝[>] 0, (log α⁻¹).toENNReal * r ≤ f α) :
     r ≤ liminf (fun α ↦ f α / (log α⁻¹).toENNReal) (𝓝[>] 0) := by
   refine le_liminf_of_le (by isBoundedDefault) ?_
-  filter_upwards [hf, Ioo_mem_nhdsGT zero_lt_one] with α hα ⟨hα0, hα1⟩
-  have h0 : (log α⁻¹).toENNReal ≠ 0 :=
-    EReal.toENNReal_ne_zero_iff.2 (zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))
-  have htop : (log α⁻¹).toENNReal ≠ ∞ := by simpa using hα0.ne'
+  filter_upwards [hf, eventually_toENNReal_log_inv_ne_zero_and_ne_top] with α hα ⟨h0, htop⟩
   rwa [ENNReal.le_div_iff_mul_le (.inl h0) (.inl htop), mul_comm]
 
 /-- A function that is eventually at most `A + B log x` is negligible with respect to `x`: its

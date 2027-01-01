@@ -165,9 +165,8 @@ theorem Invariant.ae_markovPathRate_eq [∀ i, IsSFiniteKernel (κ i)] (hπ : η
       ∃ j, μ j {y} ≠ 0 ∧ condKL η (κ j) π ≤ condKL η (κ i) π) :
     ∀ᵐ x ∂markovChainLaw ν η, η.markovPathRate μ κ x = ⨅ i, condKL η (κ i) π := by
   have := countable_of_isIrreducible_count (κ := η)
-  have h0 : HasLaw (fun x : ℕ → α ↦ x 0) ν (markovChainLaw ν η) :=
-    ⟨(measurable_pi_apply 0).aemeasurable, markovChainLaw_map_eval_zero ν η⟩
-  filter_upwards [hπ.ae_limitLaw_eq ν, h0.ae_apply_singleton_ne_zero,
+  filter_upwards [hπ.ae_limitLaw_eq ν,
+    (Measure.hasLaw_eval_zero_markovChainLaw ν η).ae_apply_singleton_ne_zero,
     Measure.ae_forall_singleton_ne_zero_markovChainLaw ν η] with x hx hx0 hstep
   refine le_antisymm (le_iInf fun i ↦ ?_) ((η.le_markovPathRate_iff μ κ).2 fun i _ _ ↦ ?_)
   · by_cases hi : condKL η (κ i) π = ∞
