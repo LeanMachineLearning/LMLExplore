@@ -9,6 +9,7 @@ public import LMLExplore.Bandits.LaiRobbins
 public import LMLExplore.Bandits.ThompsonSampling.Basic
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Gamma
 import LMLExplore.Analysis.Asymptotics.Lemmas
+import LMLExplore.Analysis.SpecificLimits.Normed
 import LMLExplore.Bandits.Starvation
 import LMLExplore.Bandits.ThompsonSampling.Gamma.Basic
 import LMLExplore.Bandits.ThompsonSampling.Gamma.LogarithmicRegret
@@ -306,7 +307,7 @@ theorem ExpFamilyTS.eventually_mul_log_le_sum_measureReal_pullCount_eq_gammaMeas
           {ω | pullCount IT.action b t ω = k} := by
   have : Nontrivial α := ⟨a, b, hab⟩
   have hmean (i : α) : (ν i)[id] = κ i / l i := by
-    simp only [hν i, id_eq, TauCeti.Probability.integral_id_gammaMeasure (hκ i) (hl i)]
+    rw [hν i, integral_id_gammaMeasure_eq_div (hκ i) (hl i)]
   have hμ (i : α) : 0 < κ i / l i := div_pos (hκ i) (hl i)
   have hμab : κ a / l a < κ b / l b := by simpa only [hmean] using hb a hab
   set alg := expFamilyTS (fun a ↦ gammaMeasure (κ a) (r a))
@@ -421,12 +422,11 @@ theorem eventually_mul_log_le_expFamilyTS_jeffreysPrior_regret_gammaMeasure
   set q := ((ν a)[id] / (ν b)[id]) ^ κ b
   have hq0 : 0 ≤ q := Real.rpow_nonneg (div_pos (hμ a) (hμ b)).le _
   have hq1 : q < 1 := Real.rpow_lt_one (div_pos (hμ a) (hμ b)).le ((div_lt_one (hμ b)).2 hab) (hκ b)
-  have hgeom : HasSum (fun s : ℕ ↦ q ^ (s + 1)) (q / (1 - q)) := by
-    simpa only [pow_succ', div_eq_mul_inv] using (hasSum_geometric_of_lt_one hq0 hq1).mul_left q
   have hcL : (c - L) / gap ν a < q / (1 - q) := by
     rw [div_lt_iff₀' hΔ0]
     linarith
-  obtain ⟨m, hm⟩ := (hgeom.tendsto_sum_nat.eventually_const_lt hcL).exists
+  obtain ⟨m, hm⟩ :=
+    ((hasSum_pow_succ_of_lt_one hq0 hq1).tendsto_sum_nat.eventually_const_lt hcL).exists
   obtain ⟨x, hcx, hxm⟩ := exists_between hm
   rw [div_lt_iff₀ hΔ0] at hcx
   -- Step 2: the best arm is pulled at most `m` times during `x log n` rounds
@@ -506,18 +506,16 @@ theorem eventually_expFamilyTS_jeffreysPrior_regret_le_mul_log_gammaMeasure
   have hΔ0 : 0 < gap ν a := by
     rw [hgap]
     exact sub_pos.2 hab
-  have hmean (i : α) : (ν i)[id] = κ i / l i := by
-    simp only [hν i, id_eq, TauCeti.Probability.integral_id_gammaMeasure (hκ i) (hl i)]
-  have hμ (i : α) : 0 < (ν i)[id] := by
-    rw [hmean]
-    exact div_pos (hκ i) (hl i)
+  have hμa : 0 < (ν a)[id] := by
+    rw [hν a]
+    exact integral_id_gammaMeasure_pos (hκ a) (hl a)
   rw [bestArm_eq_of_forall_lt hb] at hc
   simp only [div_eq_mul_inv (gap ν _)] at hc
   set S := univ.filter fun i ↦ 0 < gap ν i
   set L := ∑ i ∈ S, gap ν i *
     ((gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] (ν b)[id])⁻¹
   -- Step 1: a level `z` above `μ_a`, and a constant `y` above the geometric series at `z`
-  obtain ⟨z, ⟨haz, hzb⟩, hz0, hzc⟩ := exists_mem_Ioo_rpow_div_one_sub_rpow_lt (hκ b) (hμ a) hab
+  obtain ⟨z, ⟨haz, hzb⟩, hz0, hzc⟩ := exists_mem_Ioo_rpow_div_one_sub_rpow_lt (hκ b) hμa hab
     (x := (c - L) / gap ν a) (by rw [lt_div_iff₀' hΔ0]; linarith)
   obtain ⟨y, hzy, hyc⟩ := exists_between hzc
   rw [lt_div_iff₀' hΔ0] at hyc
@@ -531,9 +529,9 @@ theorem eventually_expFamilyTS_jeffreysPrior_regret_le_mul_log_gammaMeasure
   set e : α → ℕ → ℝ≥0∞ := fun i n ↦
     ∑ t ∈ range n, ∫⁻ ω, Measure.pi (law t ω) {θ | argmax θ = i ∧ θ i ≤ (z : EReal)} ∂P
   have hD : ∀ᶠ n : ℕ in atTop, D n ≤ ENNReal.ofReal (y * Real.log n) := by
-    refine ExpFamilyTS.sum_lintegral_measure_pi_forall_le_le_eventually_le_gammaMeasure h (hκ b)
-      (hr b) (hl b) (hν b) ((hμ a).trans haz) (by rwa [← hmean]) ?_
-    rwa [← hmean]
+    rw [hν b, integral_id_gammaMeasure_eq_div (hκ b) (hl b)] at hzb hzy
+    exact ExpFamilyTS.sum_lintegral_measure_pi_forall_le_le_eventually_le_gammaMeasure h (hκ b)
+      (hr b) (hl b) (hν b) (hμa.trans haz) hzb hzy
   have heD (s : Finset α) (n : ℕ) : ∑ i ∈ s, e i n ≤ D n := by
     rw [sum_comm]
     exact sum_le_sum fun t _ ↦ (sum_lintegral_le_lintegral_sum _ _ _).trans
@@ -543,33 +541,23 @@ theorem eventually_expFamilyTS_jeffreysPrior_regret_le_mul_log_gammaMeasure
       (((sum_singleton _ i).ge.trans (heD {i} n)).trans hn)
   -- Step 3: the other rounds at which a second best arm is played, and all the rounds at which a
   -- worse arm is played
-  have harm (i : α) (hi : i ∈ S) (c' : ℝ)
+  have harm (i : α) (hi : 0 < gap ν i) (c' : ℝ)
       (hc' : c' > ((gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] (ν b)[id])⁻¹) :
       ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A i n ω : ℝ)] -
         (if gap ν i = gap ν a then (e i n).toReal else 0) ≤ c' * Real.log n := by
-    have hib : (ν i)[id] < (ν b)[id] := by linarith [hgap i, (mem_filter.1 hi).2]
+    have hib : (ν i)[id] < (ν b)[id] := by linarith [hgap i]
     have hia : (ν i)[id] ≤ (ν a)[id] := ha i (by rintro rfl; exact hib.false)
     split_ifs with hi'
-    · filter_upwards [ExpFamilyTS.lintegral_pullCount_eventually_le_add_sum_gammaMeasure h
-        (fun i _ ↦ hκ i) (fun i _ ↦ hr i) (fun i _ ↦ ⟨l i, hl i, hν i⟩) (hia.trans_lt haz) hib hc',
-        hD] with n (hn : _ ≤ _ + e i n) hDn
-      have hc0 : 0 ≤ c' * Real.log n := by
-        refine mul_nonneg ((inv_nonneg.2 (Measure.expFamilyDiv_nonneg ?_ ?_)).trans hc'.le)
-          (Real.log_natCast_nonneg n) <;>
-        · rw [hν]
-          exact integral_id_gammaMeasure_mem_expFamilyMeans (hκ i) (hr i) (hκ _) (hl _)
-      rw [lintegral_pullCount_eq_ofReal_integral h.measurable_action,
-        ← ENNReal.ofReal_toReal (he n hDn i), ← ENNReal.ofReal_add hc0 ENNReal.toReal_nonneg,
-        ENNReal.ofReal_le_ofReal_iff (add_nonneg hc0 ENNReal.toReal_nonneg)] at hn
-      linarith
+    · exact ExpFamilyTS.integral_pullCount_sub_toReal_sum_eventually_le_gammaMeasure h
+        (fun i _ ↦ hκ i) (fun i _ ↦ hr i) (fun i _ ↦ ⟨l i, hl i, hν i⟩) (hia.trans_lt haz) hib hc'
     · simp only [sub_zero]
       refine ExpFamilyTS.integral_pullCount_eventually_le_gammaMeasure h (fun i _ ↦ hκ i)
         (fun i _ ↦ hr i) (fun i _ ↦ ⟨l i, hl i, hν i⟩) (k := a) (by rintro rfl; exact hab.false) hib
         (hia.lt_of_ne fun hne ↦ hi' (by rw [hgap, hgap, hne])) hc'
   -- Step 4: the sum over the arms
   filter_upwards [hD, eventually_sum_mul_le_mul_of_forall_eventually_le_mul
-    (fun i _ ↦ gap_nonneg (ν := ν)) (.of_forall fun n ↦ Real.log_natCast_nonneg n) _ harm
-    (show L < c - gap ν a * y by linarith)] with n hDn hn
+    (fun i _ ↦ gap_nonneg (ν := ν)) (.of_forall fun n ↦ Real.log_natCast_nonneg n) _
+    (fun i _ ↦ harm i) (show L < c - gap ν a * y by linarith)] with n hDn hn
   have hsecond : ∑ i ∈ S, gap ν i * (if gap ν i = gap ν a then (e i n).toReal else 0) ≤
       gap ν a * (y * Real.log n) := by
     calc _ ≤ ∑ i ∈ S, gap ν a * (e i n).toReal := by

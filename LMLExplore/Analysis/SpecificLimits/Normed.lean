@@ -25,6 +25,7 @@ sequence in `ℝ≥0∞` that is multiplied by at most `r` from each multiple of
 
 * `LMLExplore.sum_range_natCast_mul_pow_le`: for `0 ≤ r < 1`,
   `∑ j ∈ range n, j * r ^ j ≤ r / (1 - r) ^ 2`.
+* `LMLExplore.hasSum_pow_succ_of_lt_one`: for `0 ≤ r < 1`, `∑ n, r ^ (n + 1) = r / (1 - r)`.
 * `LMLExplore.hasSum_pow_div_of_lt_one`: for `0 ≤ r < 1` and `m ≠ 0`,
   `∑ n, r ^ (n / m) = m / (1 - r)`.
 * `LMLExplore.isLittleO_pow_mul_pow_div_const_pow`: for `r > 1` and `m ≥ 2`,
@@ -68,6 +69,12 @@ lemma sum_range_natCast_mul_pow_le {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) (n : 
     ∑ j ∈ range n, (j * r ^ j : ℝ) ≤ r / (1 - r) ^ 2 :=
   sum_le_hasSum (range n) (fun j _ ↦ by positivity)
     (hasSum_coe_mul_geometric_of_norm_lt_one (by rwa [Real.norm_of_nonneg hr0]))
+
+/-- The geometric series without its first term: `∑ n, r ^ (n + 1) = r / (1 - r)` for
+`0 ≤ r < 1`. -/
+theorem hasSum_pow_succ_of_lt_one {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
+    HasSum (fun n : ℕ ↦ r ^ (n + 1)) (r / (1 - r)) := by
+  simpa only [pow_succ', div_eq_mul_inv] using (hasSum_geometric_of_lt_one hr0 hr1).mul_left r
 
 /-- `∑ n, r ^ (n / m) = m / (1 - r)` for `0 ≤ r < 1` and `m ≠ 0`: each power `r ^ k` appears `m`
 times. -/

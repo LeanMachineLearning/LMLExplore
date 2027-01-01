@@ -10,6 +10,7 @@ public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Independence.Basic
 import LMLExplore.Analysis.SpecialFunctions.Gamma.Inequalities
 import LMLExplore.Analysis.SpecialFunctions.IncompleteGamma.Basic
+import LMLExplore.Analysis.SpecificLimits.Normed
 import LMLExplore.Probability.Moments.MGF.Dominated
 import TauCeti.Probability.Distributions.Gamma.Cdf
 
@@ -41,7 +42,9 @@ order of their means.
   `e (r β) ^ a ≤ 1 / 2`.
 * `ProbabilityTheory.measureReal_Ici_gammaMeasure_le`: Chernoff's bound
   `P(X ≥ x) ≤ exp (-(r x - a - a log (r x / a)))` for `X ∼ Gamma(a, r)` and `x ≥ a / r`.
-* `ProbabilityTheory.integral_id_gammaMeasure_pos`: the mean of a gamma law is positive.
+* `ProbabilityTheory.integral_id_gammaMeasure_eq_div`,
+  `ProbabilityTheory.integral_id_gammaMeasure_pos`: the mean of `Gamma(a, r)` is `a / r`, and it is
+  positive.
 * `ProbabilityTheory.gammaMeasure_le_smul_gammaMeasure`:
   `Gamma(a, r) ≤ (r / s) ^ a • Gamma(a, s)` for `0 < s ≤ r`.
 * `ProbabilityTheory.lintegral_gammaMeasure_Iic_gammaMeasure_le`,
@@ -134,10 +137,9 @@ theorem measureReal_exists_sum_gammaMeasure_lt_mul_le {Ω : Type*} {mΩ : Measur
     rintro ω ⟨_ | s, hs⟩
     · simp at hs
     · exact mem_iUnion.2 ⟨s, by simpa using hs.le⟩
-  have hsum : HasSum (fun s : ℕ ↦ q ^ (s + 1)) (q * (1 - q)⁻¹) := by
-    simpa [pow_succ'] using (hasSum_geometric_of_lt_one hq.le (by linarith)).mul_left q
+  have hsum := LMLExplore.hasSum_pow_succ_of_lt_one hq.le (by linarith)
   have hle : P (⋃ s : ℕ, {ω | ∑ i ∈ Finset.range (s + 1), X i ω ≤
-      β * (Finset.range (s + 1)).card}) ≤ ENNReal.ofReal (q * (1 - q)⁻¹) := by
+      β * (Finset.range (s + 1)).card}) ≤ ENNReal.ofReal (q / (1 - q)) := by
     rw [← hsum.tsum_eq, ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ by positivity) hsum.summable]
     refine (measure_iUnion_le _).trans (tsum_le_tsum fun s ↦ ?_)
     rw [← ofReal_measureReal]
@@ -147,10 +149,12 @@ theorem measureReal_exists_sum_gammaMeasure_lt_mul_le {Ω : Type*} {mΩ : Measur
   have hq1 : (1 - q)⁻¹ ≤ 2 := by
     rw [inv_le_comm₀ (by linarith) two_pos]
     linarith
-  calc _ ≤ q * (1 - q)⁻¹ :=
-        ENNReal.toReal_le_of_le_ofReal (mul_nonneg hq.le (inv_nonneg.2 (by linarith)))
+  calc _ ≤ q / (1 - q) :=
+        ENNReal.toReal_le_of_le_ofReal (div_nonneg hq.le (by linarith))
           ((measure_mono hsub).trans hle)
-    _ ≤ 2 * q := by nlinarith
+    _ ≤ 2 * q := by
+        rw [div_eq_mul_inv]
+        nlinarith
 
 /-- **Chernoff's bound for the upper tail of a gamma law**: for `x ≥ a / r`, the gamma law of shape
 `a` and rate `r` gives `[x, ∞)` a mass at most `exp (-(r x - a - a log (r x / a)))`. -/
@@ -171,9 +175,16 @@ theorem measureReal_Ici_gammaMeasure_le {x : ℝ} (ha : 0 < a) (hr : 0 < r)
   field_simp
   ring
 
+/-- The mean of the gamma law of shape `a > 0` and rate `r > 0`, as the expectation of `id`, is
+`a / r`. -/
+lemma integral_id_gammaMeasure_eq_div (ha : 0 < a) (hr : 0 < r) :
+    (gammaMeasure a r)[id] = a / r := by
+  simpa only [id_eq] using TauCeti.Probability.integral_id_gammaMeasure ha hr
+
 /-- The mean of a gamma law of positive shape and rate is positive. -/
 lemma integral_id_gammaMeasure_pos (ha : 0 < a) (hr : 0 < r) : 0 < (gammaMeasure a r)[id] := by
-  simpa only [id_eq, TauCeti.Probability.integral_id_gammaMeasure ha hr] using div_pos ha hr
+  rw [integral_id_gammaMeasure_eq_div ha hr]
+  exact div_pos ha hr
 
 /-- **A gamma law is dominated by the gamma law of the same shape and a smaller rate**: for
 `0 < s ≤ r`, the gamma law of shape `a > 0` and rate `r` is at most `(r / s) ^ a` times the gamma

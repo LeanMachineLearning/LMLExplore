@@ -13,6 +13,7 @@ public import TauCeti.MeasureTheory.Measure.ProductKernel
 import LeanMachineLearning.Online.Bandit.Concentration
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 
 /-!
 # Follow-the-perturbed-leader policies
@@ -210,16 +211,6 @@ lemma mul_measure_pi_forall_le_le_mul (μ : α → Measure β) [∀ a, IsProbabi
   gcongr
   exact mul_prod_erase_le_measure_pi_argmax_eq μ j c
 
-omit [MeasurableEq β] [MeasurableSup₂ β] in
-/-- The odds of the event `θ ≤ c`: with `G = P(θ > c) ≠ 0`, `(G⁻¹ - 1) G = P(θ ≤ c)`. -/
-private lemma inv_measure_Ioi_sub_one_mul [TopologicalSpace β] [OrderClosedTopology β]
-    [OpensMeasurableSpace β] (μ : Measure β) [IsProbabilityMeasure μ] {c : β}
-    (hc : μ (Set.Ioi c) ≠ 0) :
-    ((μ (Set.Ioi c))⁻¹ - 1) * μ (Set.Ioi c) = μ (Set.Iic c) := by
-  have hG := measure_ne_top μ (Set.Ioi c)
-  rw [ENNReal.sub_mul fun _ _ ↦ hG, ENNReal.inv_mul_cancel hc hG, one_mul, ← Set.compl_Ioi,
-    prob_compl_eq_one_sub measurableSet_Ioi]
-
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
 /-- The key inequality `mul_measure_pi_forall_le_le_mul` in terms of odds: for an arm `j`, a level
 `c` and independent perturbations `θ b ∼ μ b`, with `G = P(θ j > c) ≠ 0`,
@@ -230,8 +221,10 @@ lemma measure_pi_forall_le_le_inv_sub_one_mul [TopologicalSpace β] [OrderClosed
     Measure.pi μ {θ | ∀ a, θ a ≤ c} ≤
       ((μ j (Set.Ioi c))⁻¹ - 1) * Measure.pi μ {θ | argmax θ = j} := by
   classical
+  have hodds := inv_prob_sub_one_mul_prob measurableSet_Ioi.nullMeasurableSet hj
+  rw [Set.compl_Ioi] at hodds
   rw [Measure.pi_setOf_forall_le μ fun _ ↦ c, ← Finset.mul_prod_erase _ _ (Finset.mem_univ j),
-    ← inv_measure_Ioi_sub_one_mul (μ j) hj, mul_assoc]
+    ← hodds, mul_assoc]
   gcongr
   exact mul_prod_erase_le_measure_pi_argmax_eq μ j c
 
@@ -279,14 +272,19 @@ lemma measure_pi_forall_le_le_rpow_mul_rpow_mul [TopologicalSpace β] [OrderClos
         rw [ENNReal.mul_rpow_of_nonneg _ _ hr, ENNReal.mul_rpow_of_nonneg _ _ hr,
           mul_mul_mul_comm, hsq]
 
+omit [MeasurableSpace α] [MeasurableSpace β] [MeasurableEq β] [MeasurableSup₂ β] in
+/-- If the largest perturbation is that of `i` and is at most `c`, then all of them are. -/
+private lemma setOf_argmax_eq_and_le_subset (i : α) (c : β) :
+    {θ : α → β | argmax θ = i ∧ θ i ≤ c} ⊆ {θ | ∀ a, θ a ≤ c} := by
+  rintro θ ⟨rfl, hc⟩ a
+  exact (isMaxOn_argmax θ (Set.mem_univ a)).trans hc
+
 omit [MeasurableSpace α] [MeasurableEq β] [MeasurableSup₂ β] in
 /-- If the largest perturbation is that of `i` and is at most `c`, then all of them are: for every
 measure on the perturbations, `P(argmax θ = i, θ i ≤ c) ≤ P(∀ a, θ a ≤ c)`. -/
 lemma measure_argmax_eq_and_le_le (μ : Measure (α → β)) (i : α) (c : β) :
-    μ {θ | argmax θ = i ∧ θ i ≤ c} ≤ μ {θ | ∀ a, θ a ≤ c} := by
-  refine measure_mono ?_
-  rintro θ ⟨rfl, hc⟩ a
-  exact (isMaxOn_argmax θ (Set.mem_univ a)).trans hc
+    μ {θ | argmax θ = i ∧ θ i ≤ c} ≤ μ {θ | ∀ a, θ a ≤ c} :=
+  measure_mono (setOf_argmax_eq_and_le_subset i c)
 
 /-- The sum over the arms `i` of `s` of the probabilities `P(argmax θ = i, θ i ≤ c)` is at most
 `P(∀ a, θ a ≤ c)`, for every measure on the perturbations. -/
@@ -294,9 +292,7 @@ lemma sum_measure_argmax_eq_and_le_le [MeasurableSingletonClass α] [Topological
     [OrderClosedTopology β] [OpensMeasurableSpace β] (μ : Measure (α → β)) (s : Finset α) (c : β) :
     ∑ i ∈ s, μ {θ | argmax θ = i ∧ θ i ≤ c} ≤ μ {θ | ∀ a, θ a ≤ c} := by
   rw [← measure_biUnion_finset]
-  · refine measure_mono (Set.iUnion₂_subset ?_)
-    rintro _ - θ ⟨rfl, hc⟩ a
-    exact (isMaxOn_argmax θ (Set.mem_univ a)).trans hc
+  · exact measure_mono (Set.iUnion₂_subset fun i _ ↦ setOf_argmax_eq_and_le_subset i c)
   · exact fun i _ j _ hij ↦ Set.disjoint_left.2 fun θ hi hj ↦ hij (hi.1.symm.trans hj.1)
   · exact fun i _ ↦ (measurable_argmax (measurableSet_singleton i)).inter
       (measurable_pi_apply i measurableSet_Iic)
@@ -390,7 +386,8 @@ lemma measure_pi_argmax_eq_and_le_le_add_mul [TopologicalSpace β] [OrderClosedT
             (μ b (Set.Ioi c) * ∏ a ∈ (Finset.univ.erase i).erase b, μ a (Set.Iic c))) := by
           rw [Measure.pi_setOf_lt_and_forall_ne_le μ i z fun _ ↦ c,
             ← Finset.mul_prod_erase _ _ (Finset.mem_erase.2 ⟨hbi, Finset.mem_univ b⟩),
-            ← mul_assoc (_ - 1), inv_measure_Ioi_sub_one_mul (μ b) h0]
+            ← mul_assoc (_ - 1),
+            inv_prob_sub_one_mul_prob measurableSet_Ioi.nullMeasurableSet h0, Set.compl_Ioi]
       _ ≤ μ i (Set.Ioi z) * (((μ b (Set.Ioi c))⁻¹ - 1) * p) := by
           gcongr
           exact mul_prod_erase_erase_le_measure_pi_argmax_eq_add μ hbi c

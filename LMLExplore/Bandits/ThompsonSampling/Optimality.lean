@@ -5,7 +5,6 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 public import LMLExplore.Bandits.Regret
 public import LMLExplore.Bandits.ThompsonSampling.Jeffreys
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.Odds
@@ -88,11 +87,9 @@ at the horizon `n`. With a unique best arm, its exact rate is in
 * `LMLExplore.Bandits.ExpFamilyTS.exists_lintegral_pullCount_le_log_div_add`: for Thompson
   sampling with the Jeffreys priors, if `j` is rarely underestimated at the level `c`, then
   `E[T_i(n)] ≤ log n / β + C` for every `β < d_i(μ_i, c)`.
-* `LMLExplore.Bandits.eventually_le_mul_log_of_forall_lt_expFamilyDiv`: for means `μ < μ'`, bounds
-  `f n ≤ log n / β + C` for every `0 < β < d(μ, m)` and every level `m < μ'` close to `μ'` imply
-  `f n ≤ c log n` eventually, for every `c > 1 / d(μ, μ')`, and
-  `LMLExplore.Bandits.integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv`: its case
-  `f n = E[T_a(n)]`.
+* `LMLExplore.Bandits.integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv`: for means
+  `μ < μ'`, bounds `E[T_a(n)] ≤ log n / β + C` for every `0 < β < d(μ, m)` and every level `m < μ'`
+  close to `μ'` imply `E[T_a(n)] ≤ c log n` eventually, for every `c > 1 / d(μ, μ')`.
 * `LMLExplore.Bandits.ExpFamilyTS.integral_pullCount_eventually_le`: if `b` is rarely
   underestimated at every level close enough to `μ_b`, then for every `c > 1 / d_a(μ_a, μ_b)`,
   eventually `E[T_a(n)] ≤ c log n`.
@@ -115,8 +112,7 @@ public section
 
 open MeasureTheory ProbabilityTheory Set Learning Bandits Filter Topology LMLExplore
   LMLExplore.Bandits
-open Real (exp log exp_add exp_pos exp_le_exp log_natCast_nonneg log_pos
-  eventually_lt_mul_log_of_tendsto_div_log tendsto_div_add_div_log)
+open Real (exp log exp_add exp_pos exp_le_exp log_natCast_nonneg)
 
 open scoped ENNReal
 
@@ -632,46 +628,6 @@ theorem isRarelyUnderestimated_of_lintegral_exp_neg_expFamilyDiv_le
 
 end IsRarelyUnderestimated
 
-/-- **From bounds at levels below `μ'` to an asymptotic bound.** Let `μ < μ'` be means of the
-exponential family of `ρ`, with divergence `d`, and let `f : ℕ → ℝ≥0∞`. Suppose that for every
-level `m < μ'` close enough to `μ'` and every `0 < β < d(μ, m)`, `f n` is at most `log n / β + C`,
-for some `C` and every `n`. Then for every `c > 1 / d(μ, μ')`, `f n` is eventually at most
-`c log n`; that is, `limsup_n f n / log n ≤ 1 / d(μ, μ')`. -/
-theorem eventually_le_mul_log_of_forall_lt_expFamilyDiv {ρ : Measure ℝ} {f : ℕ → ℝ≥0∞} {μ μ' : ℝ}
-    (hμ : μ ∈ ρ.expFamilyMeans id) (hμ' : μ' ∈ ρ.expFamilyMeans id) (hμμ' : μ < μ')
-    (h : ∀ᶠ m in 𝓝[<] μ', ∀ β, 0 < β → β < ρ.expFamilyDiv id μ m → ∃ C : ℝ, ∀ n : ℕ,
-      f n ≤ ENNReal.ofReal (log n / β + C)) {c : ℝ} (hc : (ρ.expFamilyDiv id μ μ')⁻¹ < c) :
-    ∀ᶠ n : ℕ in atTop, f n ≤ ENNReal.ofReal (c * log n) := by
-  have hρ := Measure.not_ae_eq_const_of_mem_expFamilyMeans hμ hμ' hμμ'.ne
-  have hd0 : 0 < ρ.expFamilyDiv id μ μ' := Measure.expFamilyDiv_pos hμ hμ' hμμ'.ne
-  have hc0 : 0 < c := (inv_pos.2 hd0).trans hc
-  -- choose a level `m < μ'`, close enough to `μ'` that `1 / d(μ, m) < c`
-  have h_div : Tendsto (fun x : ℝ ↦ (ρ.expFamilyDiv id μ x)⁻¹) (𝓝[<] μ')
-      (𝓝 (ρ.expFamilyDiv id μ μ')⁻¹) := by
-    have h_pair : Tendsto (fun x : ℝ ↦ (μ, x)) (𝓝[<] μ') (𝓝 (μ, μ')) :=
-      ((Continuous.prodMk_right μ).tendsto μ').mono_left nhdsWithin_le_nhds
-    have hM := Measure.isOpen_expFamilyMeans hρ
-    exact (((Measure.continuousOn_expFamilyDiv hρ).continuousAt
-      ((hM.prod hM).mem_nhds ⟨hμ, hμ'⟩)).tendsto.comp h_pair).inv₀ hd0.ne'
-  have h_Ioo : ∀ᶠ x in 𝓝[<] μ', x ∈ Ioo μ μ' := Ioo_mem_nhdsLT hμμ'
-  obtain ⟨m, hm, ⟨hμm, hmμ'⟩, hmc⟩ :=
-    (h.and (h_Ioo.and (h_div.eventually_lt_const hc))).exists
-  have hdm : 0 < ρ.expFamilyDiv id μ m := Measure.expFamilyDiv_pos hμ
-    (Measure.Icc_subset_expFamilyMeans hμ hμ' ⟨hμm.le, hmμ'.le⟩) hμm.ne
-  -- a rate `β` with `1 / β < c` and `β < d(μ, m)`
-  have hcd : c⁻¹ < ρ.expFamilyDiv id μ m := inv_lt_of_inv_lt₀ hdm hmc
-  obtain ⟨β, hcβ, hβd⟩ := exists_between hcd
-  have hβ : 0 < β := (inv_pos.2 hc0).trans hcβ
-  have hβc : β⁻¹ < c := inv_lt_of_inv_lt₀ hc0 hcβ
-  obtain ⟨C, hC⟩ := hm β hβ hβd
-  have hL : Tendsto (fun n : ℕ ↦ log n / log n) atTop (𝓝 1) := by
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_gt_atTop 1] with n hn
-    exact (div_self (log_pos (by exact_mod_cast hn)).ne').symm
-  filter_upwards [eventually_lt_mul_log_of_tendsto_div_log (tendsto_div_add_div_log hL β C) hβc]
-    with n hn
-  exact (hC n).trans (ENNReal.ofReal_le_ofReal hn.le)
-
 /-- **From bounds at levels below `μ'` to the asymptotic number of pulls.** Let `μ < μ'` be means of
 the exponential family of `ρ`, with divergence `d`. Suppose that for every level `m < μ'` close
 enough to `μ'` and every `0 < β < d(μ, m)`, the expected number of pulls of `a` before round `n` is
@@ -687,7 +643,8 @@ theorem integral_pullCount_eventually_le_of_forall_lt_expFamilyDiv {ρ : Measure
     {c : ℝ} (hc : (ρ.expFamilyDiv id μ μ')⁻¹ < c) :
     ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ c * log n := by
   have hc0 : 0 < c := (inv_pos.2 (Measure.expFamilyDiv_pos hμ hμ' hμμ'.ne)).trans hc
-  filter_upwards [eventually_le_mul_log_of_forall_lt_expFamilyDiv hμ hμ' hμμ' h hc] with n hn
+  filter_upwards [Measure.eventually_le_mul_log_of_forall_lt_expFamilyDiv hμ hμ' hμμ' h hc]
+    with n hn
   rwa [lintegral_pullCount_eq_ofReal_integral hA,
     ENNReal.ofReal_le_ofReal_iff (mul_nonneg hc0.le (log_natCast_nonneg n))] at hn
 

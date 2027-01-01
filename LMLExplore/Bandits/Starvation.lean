@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.LaiRobbins
+import LMLExplore.Analysis.Asymptotics.Lemmas
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Probability.Kernel.Basic
@@ -410,8 +411,8 @@ theorem eventually_mul_log_le_integral_regret_of_mul_log_le_sum_measureReal [Fin
     if pullCount IT.action b (u n) ω < k then u n else n
   -- Step 2: the regret before the early stop
   simp_rw [div_eq_mul_inv] at hc
-  have hstop := eventually_mul_le_sum_mul_of_forall_eventually_mul_le (S := univ) (Δ := gap ν)
-    (fun _ _ ↦ gap_nonneg) (f := fun n : ℕ ↦ log n) (.of_forall log_natCast_nonneg)
+  have hstop := Asymptotics.eventually_mul_le_sum_mul_of_forall_eventually_mul_le (S := univ)
+    (w := gap ν) (fun _ _ ↦ gap_nonneg) (f := fun n : ℕ ↦ log n) (.of_forall log_natCast_nonneg)
     (u := fun a n ↦ ∫ ω, (pullCount IT.action a (T n ω) ω : ℝ) ∂P)
     (fun _ _ _ ↦ integral_nonneg fun _ ↦ Nat.cast_nonneg _) _
     (fun a _ ha c hc ↦ eventually_mul_log_le_integral_pullCount_ite_of_isConsistent (hM a) halg

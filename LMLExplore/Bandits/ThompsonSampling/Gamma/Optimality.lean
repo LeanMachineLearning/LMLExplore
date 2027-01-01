@@ -198,7 +198,7 @@ theorem not_forall_tendsto_expFamilyTS_jeffreysPrior_regret_div_log_gammaMeasure
       (gammaMeasure κ r).expFamily id '' interior (integrableExpSet id (gammaMeasure κ r)) := by
     exact gammaMeasure_mem_image_expFamily_gammaMeasure hκ hr (hl a)
   have hmean (a : α) : (ν a)[id] = κ / l a :=
-    TauCeti.Probability.integral_id_gammaMeasure hκ (hl a)
+    integral_id_gammaMeasure_eq_div hκ (hl a)
   have hb (a : α) (ha : a ≠ b) : (ν a)[id] < (ν b)[id] := by
     rw [hmean, hmean]
     simp only [l, ha, ite_false, ite_true]

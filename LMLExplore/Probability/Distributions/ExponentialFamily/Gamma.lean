@@ -9,6 +9,7 @@ public import LMLExplore.Probability.Distributions.ExponentialFamily.Posterior.B
 public import LMLExplore.Probability.Distributions.ExponentialFamily.UpperConfidence
 public import TauCeti.Probability.Distributions.Gamma.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Probability.Distributions.Gamma
 import TauCeti.MeasureTheory.Measure.WithDensity
 import TauCeti.Probability.Distributions.Tilted
 
@@ -150,9 +151,8 @@ theorem expFamilyMeans_gammaMeasure (ha : 0 < a) (hr : 0 < r) :
 `gammaMeasure a r`, for `a, r > 0`. -/
 lemma integral_id_gammaMeasure_mem_expFamilyMeans {b s : ℝ} (ha : 0 < a) (hr : 0 < r) (hb : 0 < b)
     (hs : 0 < s) : (gammaMeasure b s)[id] ∈ (gammaMeasure a r).expFamilyMeans id := by
-  simp only [expFamilyMeans_gammaMeasure ha hr, id_eq,
-    TauCeti.Probability.integral_id_gammaMeasure hb hs]
-  exact div_pos hb hs
+  rw [expFamilyMeans_gammaMeasure ha hr]
+  exact integral_id_gammaMeasure_pos hb hs
 
 /-- The natural parameter of the member of mean `μ > 0` of the exponential family of
 `gammaMeasure a r` is `r - a / μ`. -/

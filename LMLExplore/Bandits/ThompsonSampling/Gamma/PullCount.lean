@@ -38,7 +38,9 @@ multiple of `log n` to it (`Bandits/ThompsonSampling/Gamma/UniqueBestArm.lean`).
   perturbation at most `z`, for every `n`.
 * `ExpFamilyTS.lintegral_pullCount_eventually_le_add_sum_gammaMeasure`: for gamma arms `i` and `j`
   with `μ_i < μ_j`, a level `z > μ_i` and `c > 1 / d_i(μ_i, μ_j)`, `E[T_i(n)]` is eventually at most
-  `c log n` plus the same number of rounds.
+  `c log n` plus the same number of rounds, and
+  `ExpFamilyTS.integral_pullCount_sub_toReal_sum_eventually_le_gammaMeasure`: the same bound between
+  real numbers.
 * `ExpFamilyTS.exists_lintegral_pullCount_le_log_div_add_gammaMeasure`: for gamma arms `i` and
   `j ≠ k` with `μ_i < c < μ_j` and `μ_i < μ_k`, for every `0 < β < d_i(μ_i, c)`,
   `E[T_i(n)] ≤ log n / β + C` for every `n`.
@@ -94,10 +96,8 @@ theorem exists_lintegral_pullCount_le_log_div_add_sum_gammaMeasure
   have hi : i ∈ ({i, j} : Finset α) := by simp
   have hj : j ∈ ({i, j} : Finset α) := by simp
   choose! l hl hν using hν
-  have hmean (a : α) (ha : a ∈ ({i, j} : Finset α)) : (ν a)[id] = κ a / l a := by
-    simp only [hν a ha, id_eq, TauCeti.Probability.integral_id_gammaMeasure (hκ a ha) (hl a ha)]
-  rw [hmean i hi] at hiz hic hβd
-  rw [hmean j hj] at hcj
+  rw [hν i hi, integral_id_gammaMeasure_eq_div (hκ i hi) (hl i hi)] at hiz hic hβd
+  rw [hν j hj, integral_id_gammaMeasure_eq_div (hκ j hj) (hl j hj)] at hcj
   have hc : 0 < c := (div_pos (hκ i hi) (hl i hi)).trans hic
   -- Step 1: the rounds at which the perturbation of `i` exceeds `c`
   obtain ⟨C₁, hC₁⟩ :=
@@ -109,7 +109,7 @@ theorem exists_lintegral_pullCount_le_log_div_add_sum_gammaMeasure
       (p := 2⁻¹) (hκ j hj) (hr j hj) (hl j hj) (hν j hj) hc hcj (by norm_num) (by norm_num)
   obtain ⟨C₃, hC₃, hC₃n⟩ :=
     exists_sum_lintegral_streamMeasure_expFamilyTSStackLaw_gammaMeasure_Ioi_rpow_le
-      (p := 2⁻¹) (hκ i hi) (hr i hi) (hl i hi) (hν i hi) hiz (by norm_num) (by norm_num)
+      (p := 2⁻¹) (hκ i hi) (hr i hi) (hl i hi) (hν i hi) hiz (by norm_num)
   have h' := h
   rw [expFamilyTS_def] at h'
   have hmid (n : ℕ) := PerturbedLeader.sum_lintegral_measure_pi_argmax_eq_and_le_le_add_mul h'
@@ -165,11 +165,47 @@ theorem lintegral_pullCount_eventually_le_add_sum_gammaMeasure
   have hmem {a : α} (ha : a ∈ ({i, j} : Finset α)) :=
     integral_id_mem_expFamilyMeans_of_forall_mem (i := i) hκ hr hν (by simp) ha
   simp_rw [← tsub_le_iff_right]
-  refine eventually_le_mul_log_of_forall_lt_expFamilyDiv (hmem (by simp)) (hmem (by simp)) hij ?_ hc
+  refine Measure.eventually_le_mul_log_of_forall_lt_expFamilyDiv (hmem (by simp)) (hmem (by simp))
+    hij ?_ hc
   have h_Ioo : ∀ᶠ x in 𝓝[<] (ν j)[id], x ∈ Set.Ioo (ν i)[id] (ν j)[id] := Ioo_mem_nhdsLT hij
   filter_upwards [h_Ioo] with x ⟨hix, hxj⟩ β hβ hβd
   simpa only [tsub_le_iff_right] using
     exists_lintegral_pullCount_le_log_div_add_sum_gammaMeasure h hκ hr hν hiz hix hxj hβ hβd
+
+/-- **Asymptotic number of pulls of a gamma arm with a better arm**, in real form. In the setting of
+`lintegral_pullCount_eventually_le_add_sum_gammaMeasure`, for every `c > 1 / d_i(μ_i, μ_j)`, for
+every large `n`, `E[T_i(n)]` minus the expected number of rounds `t < n` at which `i` is played with
+a perturbation at most `z` is at most `c log n`. -/
+theorem integral_pullCount_sub_toReal_sum_eventually_le_gammaMeasure
+    (h : IsAlgEnvSeq O A R (expFamilyTS (fun a ↦ gammaMeasure (κ a) (r a))
+      fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) (Environment.bandit ν) P)
+    {i j : α} (hκ : ∀ a ∈ ({i, j} : Finset α), 0 < κ a)
+    (hr : ∀ a ∈ ({i, j} : Finset α), 0 < r a)
+    (hν : ∀ a ∈ ({i, j} : Finset α), ∃ l > 0, ν a = gammaMeasure (κ a) l) {z : ℝ}
+    (hiz : (ν i)[id] < z) (hij : (ν i)[id] < (ν j)[id]) {c : ℝ}
+    (hc : ((gammaMeasure (κ i) (r i)).expFamilyDiv id (ν i)[id] (ν j)[id])⁻¹ < c) :
+    ∀ᶠ n : ℕ in atTop, P[fun ω ↦ (pullCount A i n ω : ℝ)] -
+      (∑ t ∈ range n, ∫⁻ ω, Measure.pi (expFamilyTSLaw
+        (fun a ↦ gammaMeasure (κ a) (r a)) (fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) t
+          (history O A R t ω)) {θ | argmax θ = i ∧ θ i ≤ (z : EReal)} ∂P).toReal ≤
+      c * Real.log n := by
+  have hmem {a : α} (ha : a ∈ ({i, j} : Finset α)) :=
+    integral_id_mem_expFamilyMeans_of_forall_mem (i := i) hκ hr hν (by simp) ha
+  have hc0 : 0 ≤ c :=
+    (inv_nonneg.2 (Measure.expFamilyDiv_nonneg (hmem (by simp)) (hmem (by simp)))).trans hc.le
+  filter_upwards [lintegral_pullCount_eventually_le_add_sum_gammaMeasure h hκ hr hν hiz hij hc]
+    with n hn
+  have hL : 0 ≤ c * Real.log n := mul_nonneg hc0 (Real.log_natCast_nonneg n)
+  -- each term of the sum is the expectation of a probability
+  have htop := ENNReal.sum_ne_top.2 fun t (_ : t ∈ range n) ↦
+    ((lintegral_mono fun ω ↦ prob_le_one (μ := Measure.pi (expFamilyTSLaw
+      (fun a ↦ gammaMeasure (κ a) (r a)) (fun a ↦ (gammaMeasure (κ a) (r a)).jeffreysPrior id) t
+        (history O A R t ω))) (s := {θ | argmax θ = i ∧ θ i ≤ (z : EReal)})).trans_lt
+          (by simp : ∫⁻ _, 1 ∂P < ∞)).ne
+  rw [lintegral_pullCount_eq_ofReal_integral h.measurable_action, ← ENNReal.ofReal_toReal htop,
+    ← ENNReal.ofReal_add hL ENNReal.toReal_nonneg,
+    ENNReal.ofReal_le_ofReal_iff (add_nonneg hL ENNReal.toReal_nonneg)] at hn
+  linarith
 
 /-- **Number of pulls of a gamma arm with two better arms.** In a run of Thompson sampling with the
 Jeffreys priors of the families of `gammaMeasure (κ a) (r a)` against the stochastic bandit
@@ -201,14 +237,16 @@ theorem exists_lintegral_pullCount_le_log_div_add_gammaMeasure
     hcj hβ hβd
   -- the number of rounds at which no perturbation exceeds `z` is bounded
   choose! l hl hν using hν
-  have hmean (a : α) (ha : a ∈ ({i, j, k} : Finset α)) : (ν a)[id] = κ a / l a := by
-    simp only [hν a ha, id_eq, TauCeti.Probability.integral_id_gammaMeasure (hκ a ha) (hl a ha)]
   have hi : i ∈ ({i, j, k} : Finset α) := by simp
-  have hz0 : 0 < z := (div_pos (hκ i hi) (hl i hi)).trans ((hmean i hi).symm.trans_lt hiz)
+  have hz0 : 0 < z := by
+    refine LT.lt.trans ?_ hiz
+    rw [hν i hi]
+    exact integral_id_gammaMeasure_pos (hκ i hi) (hl i hi)
   obtain ⟨C₂, hC₂, hC₂n⟩ := exists_sum_lintegral_measure_pi_forall_le_le_gammaMeasure h hjk
     (fun a ha ↦ hκ a (hjk' a ha)) (fun a ha ↦ hr a (hjk' a ha)) (fun a ha ↦ hl a (hjk' a ha))
     (fun a ha ↦ hν a (hjk' a ha)) hz0 fun a ha ↦ by
-      rw [← hmean a (hjk' a ha)]
+      rw [← integral_id_gammaMeasure_eq_div (hκ a (hjk' a ha)) (hl a (hjk' a ha)),
+        ← hν a (hjk' a ha)]
       rcases mem_insert.1 ha with rfl | ha
       · exact hzj
       · rwa [mem_singleton.1 ha]

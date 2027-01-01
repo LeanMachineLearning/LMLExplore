@@ -12,6 +12,7 @@ public import Mathlib.Probability.Distributions.Gamma
 public import Mathlib.Probability.Moments.Basic
 import LMLExplore.Analysis.Asymptotics.Lemmas
 import LMLExplore.MeasureTheory.Constructions.BorelSpace.Order
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.Probability.Distributions.Gamma
 import TauCeti.Probability.Distributions.Gamma.Basic
 import TauCeti.Probability.Distributions.Tilted
@@ -414,7 +415,7 @@ theorem tendsto_lintegral_min_inv_gammaMeasure_Iic_sub_one_div_log {k l l' : ℝ
   · filter_upwards [(hlog.const_mul_atTop (sub_pos.2 hc)).eventually_ge_atTop 1,
       eventually_ge_atTop 1] with n hn hn1
     have hE : ∫⁻ x, min ((gammaMeasure k l (Iic x))⁻¹ - 1) n ∂(gammaMeasure k l') ≠ ∞ :=
-      ((lintegral_mono fun x ↦ min_le_right _ _).trans_lt (by simp)).ne
+      lintegral_min_const_ne_top _ (ENNReal.natCast_ne_top n)
     have h := (ENNReal.ofReal_le_iff_le_toReal (ENNReal.add_ne_top.2 ⟨hE, ENNReal.one_ne_top⟩)).1
       (ofReal_mul_log_le_lintegral_min_inv_gammaMeasure_Iic_sub_one_add_one hk hl' hll' hn1)
     rw [ENNReal.toReal_add hE ENNReal.one_ne_top, ENNReal.toReal_one] at h
