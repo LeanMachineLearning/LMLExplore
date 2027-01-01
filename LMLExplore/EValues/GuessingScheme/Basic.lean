@@ -46,7 +46,8 @@ That the confidence can be raised to any level below `1`, at the cost of an arbi
 of rate, is in `LMLExplore.EValues.GuessingScheme.SeveralGuesses`. The comparison of
 `guessRate Q S₁` with the bipolar rate and with the smallest relative entropy to `S₁` is in
 `LMLExplore.EValues.GuessingScheme.BipolarRate`, and its value for a union of two nulls in
-`LMLExplore.EValues.GuessingScheme.Union`.
+`LMLExplore.EValues.GuessingScheme.Union`. The alarms of large average run length that guessing
+schemes give, and their detection delay, are in `LMLExplore.EValues.GuessingScheme.DetectionDelay`.
 
 ## Main definitions
 
