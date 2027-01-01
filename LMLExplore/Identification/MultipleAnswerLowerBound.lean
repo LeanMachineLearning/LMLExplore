@@ -470,34 +470,11 @@ theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite [Nonempty α
       expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) := by
   -- choose `c < c' < T*(θ)`; the target probability of stopping early is `κ = 1 - c / c'`
   obtain ⟨c', hcc', hc'⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hc
-  have hcc'_real : (c : ℝ) < c' := mod_cast ENNReal.coe_lt_coe.1 hcc'
-  have hc'0 : (0 : ℝ) < c' := c.coe_nonneg.trans_lt hcc'_real
-  set κ : ℝ := 1 - c / c' with hκ
-  have hκ0 : 0 < κ := by
-    rw [hκ, sub_pos, div_lt_one hc'0]
-    exact hcc'_real
-  filter_upwards [eventually_forall_histOutputMeasure_stop_le_le_of_finite hθ hfin hc'
-    (ENNReal.ofReal_pos.2 hκ0).ne', hA, Ioo_mem_nhdsGT (zero_lt_one' ℝ)] with δ h_stop hAδ hδ
-  replace h_stop := h_stop (A δ) hAδ
-  set T := ⌈(c' : ℝ) * Real.log (1 / δ)⌉₊ with hT_def
-  have hLδ : 0 < Real.log (1 / δ) := Real.log_pos (one_lt_one_div hδ.1 hδ.2)
-  -- hence `E_θ[τ_δ] ≥ (T + 1) (1 - κ) ≥ c' log (1 / δ) · c / c'`
-  calc (c : ℝ≥0∞) * ENNReal.ofReal (Real.log (1 / δ))
-  _ = ENNReal.ofReal ((c' : ℝ) * Real.log (1 / δ)) * ENNReal.ofReal (c / c') := by
-      rw [← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_coe_nnreal,
-        ← ENNReal.ofReal_mul c.coe_nonneg]
-      congr 1
-      field_simp
-  _ ≤ ((T : ℝ≥0∞) + 1) * (1 - ENNReal.ofReal κ) := by
-      gcongr
-      · rw [← ENNReal.ofReal_natCast]
-        exact (ENNReal.ofReal_le_ofReal (Nat.le_ceil _)).trans le_self_add
-      · rw [hκ, ← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ (by positivity)]
-        exact ENNReal.ofReal_le_ofReal (by linarith)
-  _ ≤ ((T : ℝ≥0∞) + 1) * (1 - histOutputMeasure (A δ) (Environment.bandit (task.ν θ))
-        {p | p.1 ∈ (A δ).stopSet ∧ p.1.1 ≤ T}) := by
-      gcongr
-  _ ≤ _ := mul_one_sub_le_expectedStoppingTime _ _ T
+  have hκ : 1 - (c : ℝ≥0∞) / c' ≠ 0 :=
+    (tsub_pos_of_lt (ENNReal.div_lt_of_lt_mul (by rwa [one_mul]))).ne'
+  filter_upwards [eventually_forall_histOutputMeasure_stop_le_le_of_finite hθ hfin hc' hκ, hA]
+    with δ h_stop hAδ
+  exact mul_ofReal_le_expectedStoppingTime (ENNReal.coe_lt_coe.1 hcc') (h_stop (A δ) hAδ)
 
 /-- **Asymptotic optimality from a matching upper bound, with several correct answers.** Let
 `A δ` be `δ`-correct when it stops for all small enough `δ` and let `θ` be an admissible model with

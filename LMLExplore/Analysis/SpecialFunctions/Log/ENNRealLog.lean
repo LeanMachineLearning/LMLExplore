@@ -75,6 +75,8 @@ import Statlib.ForMathlib.EReal
   number of observations of a sequential test of level `α`.
 * `ENNReal.le_liminf_div_toENNReal_log_inv`: a function that is at least `log (1/α) * r` for small
   `α` has `r ≤ liminf_{α → 0} f α / log (1/α)`.
+* `ENNReal.le_liminf_div_ofReal_log_one_div`: if for every `c < x` a function of `δ : ℝ` is at
+  least `c log (1 / δ)` for all small enough `δ > 0`, then `x ≤ liminf_{δ → 0} f δ / log (1 / δ)`.
 * `ENNReal.tendsto_div_ofReal_of_eventually_le_ofReal_add_mul_log`: a function that is eventually
   at most `A + B log x` is `o(x)` as `x → ∞`.
 * `ENNReal.tendsto_nhds_top_of_liminf_log_div_pos`: a sequence with
@@ -483,6 +485,18 @@ lemma le_liminf_div_toENNReal_log_inv {f : ℝ≥0∞ → ℝ≥0∞} {r : ℝ�
     EReal.toENNReal_ne_zero_iff.2 (zero_lt_log_iff.2 (ENNReal.one_lt_inv.2 hα1))
   have htop : (log α⁻¹).toENNReal ≠ ∞ := by simpa using hα0.ne'
   rwa [ENNReal.le_div_iff_mul_le (.inl h0) (.inl htop), mul_comm]
+
+/-- If, for every `c < x`, `c * log (1 / δ) ≤ f δ` for all small enough `δ > 0`, then
+`x ≤ liminf_{δ → 0} f δ / log (1 / δ)`. -/
+lemma le_liminf_div_ofReal_log_one_div {f : ℝ → ℝ≥0∞} {x : ℝ≥0∞}
+    (h : ∀ c : ℝ≥0, (c : ℝ≥0∞) < x →
+      ∀ᶠ δ in 𝓝[>] 0, c * ENNReal.ofReal (Real.log (1 / δ)) ≤ f δ) :
+    x ≤ liminf (fun δ ↦ f δ / ENNReal.ofReal (Real.log (1 / δ))) (𝓝[>] 0) := by
+  refine le_of_forall_nnreal_lt fun c hc ↦ le_liminf_div_of_eventually_mul_le_add
+    (tendsto_ofReal_nhds_top.2 Real.tendsto_log_one_div_nhdsGT_zero)
+    (.of_forall fun _ ↦ ofReal_ne_top) zero_ne_top ?_
+  filter_upwards [h c hc] with δ hδ
+  rwa [zero_add, mul_comm]
 
 /-- A function that is eventually at most `A + B log x` is negligible with respect to `x`: its
 quotient by `x` tends to `0` as `x → ∞`. -/

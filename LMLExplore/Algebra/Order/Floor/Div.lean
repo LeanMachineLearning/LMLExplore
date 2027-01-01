@@ -36,6 +36,8 @@ not depend on `n`.
 * `Nat.sum_ceilDiv_ceilDiv_le`: if `∑ i ∈ s, f i ≤ n` and `0 < q`, then
   `∑ i ∈ s, f i ⌈/⌉ (n ⌈/⌉ q) ≤ q + #s`.
 * `Nat.tendsto_ceilDiv_atTop`: `n ⌈/⌉ q → ∞` as `n → ∞`, for `0 < q`.
+* `LMLExplore.ceilDiv_ne_zero`: `b ⌈/⌉ a ≠ 0` for `0 < a` and `b ≠ 0` in a canonically ordered
+  monoid.
 * `LMLExplore.exists_add_mul_lt_and_eventually_mul_ceilDiv_le`: if `0 ≤ D < c`, there are `q` and
   `s` with `(q + K) * D < s` and `s * (n ⌈/⌉ q) ≤ c * n` for all large `n`.
 
@@ -90,6 +92,12 @@ lemma tendsto_ceilDiv_atTop {q : ℕ} (hq : 0 < q) :
 end Nat
 
 namespace LMLExplore
+
+/-- In a canonically ordered monoid, the ceiling division of `b ≠ 0` by `a > 0` is not `0`. -/
+lemma ceilDiv_ne_zero {α β : Type*} [AddCommMonoid α] [PartialOrder α] [AddCommMonoid β]
+    [PartialOrder β] [CanonicallyOrderedAdd β] [SMulZeroClass α β] [CeilDiv α β] {a : α} {b : β}
+    (ha : 0 < a) (hb : b ≠ 0) : b ⌈/⌉ a ≠ 0 := fun h ↦
+  hb (nonpos_iff_eq_zero.1 (by simpa [h] using le_smul_ceilDiv (b := b) ha))
 
 /-- **Constants for blocks of size `q`.** Let `0 ≤ D < c` and let `K` be a natural number. There are
 a block size `q > 0` and a real `s > (q + K) * D` such that `s` times the number `n ⌈/⌉ q` of blocks

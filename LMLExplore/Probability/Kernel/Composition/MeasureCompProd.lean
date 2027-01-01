@@ -34,6 +34,8 @@ measure by a scalar in `ℝ≥0`.
 * `MeasureTheory.Integrable.comp_snd_compProd_const`: if `f` is integrable for `ν`, then
   `fun p ↦ f p.2` is integrable for `μ ⊗ₘ Kernel.const α ν`, for a finite measure `μ`.
 * `MeasureTheory.Measure.compProd_apply_singleton`: `(μ ⊗ₘ κ) {p} = μ {p.1} * κ p.1 {p.2}`.
+* `MeasureTheory.Measure.map_snd_prodMk_compProd_apply_prod`: for measurable `f`, `s` and `t`, the
+  law of `(b, f a)` under `μ ⊗ₘ κ` gives mass `∫⁻ a in f ⁻¹' s, κ a t ∂μ` to `t ×ˢ s`.
 * `MeasureTheory.Measure.compProd_nnreal_smul_left`: `(c • μ) ⊗ₘ κ = c • (μ ⊗ₘ κ)` for `c : ℝ≥0`.
 * `MeasureTheory.Measure.compProd_eq_smul_map_add_restrict`: on a space with measurable singletons,
   `μ ⊗ₘ κ` is the sum of its part `μ {a} • (κ a).map (Prod.mk a)` above a point `a` and of its part
@@ -112,6 +114,19 @@ lemma compProd_apply_singleton [MeasurableSingletonClass α] [MeasurableSingleto
   have hp : ({p} : Set (α × β)) = {p.1} ×ˢ {p.2} := by simp
   rw [hp, compProd_apply_prod (measurableSet_singleton _) (measurableSet_singleton _),
     lintegral_singleton, mul_comm]
+
+/-- Under the composition-product `μ ⊗ₘ κ` of an s-finite measure and an s-finite kernel, for
+measurable `f`, `s` and `t`, the mass of the pairs whose second coordinate is in `t` and whose first
+coordinate `a` satisfies `f a ∈ s` is the integral of `κ a t` over the points `a` with
+`f a ∈ s`. -/
+lemma map_snd_prodMk_compProd_apply_prod {γ : Type*} {mγ : MeasurableSpace γ} [SFinite μ]
+    [IsSFiniteKernel κ] {f : α → γ} (hf : Measurable f) {t : Set β} (ht : MeasurableSet t)
+    {s : Set γ} (hs : MeasurableSet s) :
+    (μ ⊗ₘ κ).map (fun p ↦ (p.2, f p.1)) (t ×ˢ s) = ∫⁻ a in f ⁻¹' s, κ a t ∂μ := by
+  rw [map_apply (by fun_prop) (ht.prod hs), ← compProd_apply_prod (hf hs) ht]
+  congr 1
+  ext p
+  simp [and_comm]
 
 /-- The composition-product of a multiple `c • μ` of an s-finite measure, for `c : ℝ≥0`, with an
 s-finite kernel. This is Mathlib's `compProd_smul_left` for a scalar in `ℝ≥0`. -/

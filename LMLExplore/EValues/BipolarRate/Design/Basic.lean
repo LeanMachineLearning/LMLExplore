@@ -56,6 +56,8 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
   family of sources with probability measures `μ a` is `⊤`, and
   `ProbabilityTheory.nonempty_of_designRate_ne_top`: a set of instances against which it is finite
   is nonempty.
+* `ProbabilityTheory.designRate_eq_zero_of_mem`: for `μ` of probability measures, the rate of the
+  designs is `0` if `μ` is one of the instances.
 * `ProbabilityTheory.exists_lt_designRate_one_lt_mul`: for `b > 1 / D*`, there is a real `D` with
   `0 ≤ D < D*` and `1 < D b`.
 * `ProbabilityTheory.klDiv_designLaw`: the relative entropy between the tables of a design is
@@ -324,6 +326,13 @@ lemma designValue_le_sum_mul_klDiv [∀ a, IsProbabilityMeasure (μ a)] (hν : �
     maxEPower_anti (Set.singleton_subset_iff.2 ⟨ν, hν, rfl⟩)
   _ = ((∑ a, (n a : ℝ≥0∞) * klDiv (μ a) (ν a) : ℝ≥0∞) : EReal) := by
     rw [maxEPower_singleton_eq_klDiv, klDiv_designLaw]
+
+/-- The rate of the designs vanishes if the instance `μ` of probability measures is itself in the
+set of instances. -/
+lemma designRate_eq_zero_of_mem [∀ a, IsProbabilityMeasure (μ a)] (hμ : μ ∈ Λ) :
+    designRate μ Λ = 0 :=
+  le_antisymm ((designRate_le_iff le_rfl).2 fun n _ ↦
+    (designValue_le_sum_mul_klDiv hμ n).trans_eq (by simp)) (designRate_nonneg μ Λ)
 
 /-! ### The weighted smallest relative entropy -/
 
