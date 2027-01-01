@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Real.Sqrt
 public import LMLExplore.SequentialLearning.FiniteActions
 public import LeanMachineLearning.Online.Bandit.Regret
 public import LeanMachineLearning.SequentialLearning.IonescuTulceaSpace
+import LMLExplore.Analysis.Asymptotics.Lemmas
 import TauCeti.SetTheory.Cardinal.Finite
 
 /-!
@@ -75,9 +76,6 @@ for `trajMeasure`, such as lower bounds, apply to every run.
 * `integral_regret_eventually_le_of_forall_integral_pullCount_eventually_le`: eventual bounds
   `E[T_a(n)] ≤ c f(n)` for every `c > C_a` give the eventual bound `E[R_n] ≤ c f(n)` for every
   `c > ∑_{a : Δ_a > 0} Δ_a C_a`.
-* `eventually_mul_le_sum_mul_of_forall_eventually_mul_le`: eventual bounds `c f(n) ≤ u_a(n)` for
-  every `c < C_a` give the eventual bound `c f(n) ≤ ∑_a Δ_a u_a(n)` for every
-  `c < ∑_{a : Δ_a > 0} Δ_a C_a`, for any nonnegative weights `Δ` and sequences `u_a`.
 * `eventually_le_integral_regret_of_forall_eventually_le_integral_pullCount`: eventual bounds
   `c f(n) ≤ E[T_a(n)]` for every `c < C_a` give the eventual bound `c f(n) ≤ E[R_n]` for every
   `c < ∑_{a : Δ_a > 0} Δ_a C_a`.
@@ -345,92 +343,10 @@ theorem integral_regret_eventually_le_of_forall_integral_pullCount_eventually_le
       ∀ᶠ n in atTop, P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ c * f n)
     {c : ℝ} (hc : ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a), gap ν a * C a < c) :
     ∀ᶠ n in atTop, P[regret ν A n] ≤ c * f n := by
-  set S := univ.filter (fun a ↦ 0 < gap ν a)
-  -- Each arm of `S` gets the slack `δ / Δ_a` on its constant, where `#S δ ≤ c - ∑ a ∈ S, Δ_a C_a`.
-  set δ := (c - ∑ a ∈ S, gap ν a * C a) / (#S + 1) with hδ_def
-  have hδ : 0 < δ := div_pos (sub_pos.mpr hc) (by positivity)
-  have hδS : #S * δ ≤ c - ∑ a ∈ S, gap ν a * C a := by
-    rw [hδ_def, mul_div_assoc']
-    exact div_le_of_le_mul₀ (by positivity) (sub_pos.mpr hc).le (by nlinarith)
-  have h_arms : ∀ᶠ n in atTop, ∀ a ∈ S,
-      P[fun ω ↦ (pullCount A a n ω : ℝ)] ≤ (C a + δ / gap ν a) * f n :=
-    (eventually_all_finset S).mpr fun a ha ↦ h_le a (mem_filter.mp ha).2 _
-      (lt_add_of_pos_right _ (div_pos hδ (mem_filter.mp ha).2))
-  filter_upwards [h_arms, hf] with n h_arms hfn
-  rw [integral_regret_eq_sum_gap_mul_integral_pullCount hA,
+  filter_upwards [Asymptotics.eventually_sum_mul_le_mul_of_forall_eventually_le_mul
+    (fun a _ ↦ gap_nonneg (ν := ν)) hf C (fun a _ ↦ h_le a) hc] with n hn
+  rwa [integral_regret_eq_sum_gap_mul_integral_pullCount hA,
     ← sum_filter_of_ne fun a _ ha ↦ gap_nonneg.lt_of_ne' (left_ne_zero_of_mul ha)]
-  calc ∑ a ∈ S, gap ν a * P[fun ω ↦ (pullCount A a n ω : ℝ)]
-  _ ≤ ∑ a ∈ S, gap ν a * ((C a + δ / gap ν a) * f n) :=
-    sum_le_sum fun a ha ↦ mul_le_mul_of_nonneg_left (h_arms a ha) gap_nonneg
-  _ = ∑ a ∈ S, (gap ν a * C a + δ) * f n :=
-    sum_congr rfl fun a ha ↦ by field_simp [(mem_filter.mp ha).2.ne']
-  _ = (∑ a ∈ S, gap ν a * C a + #S * δ) * f n := by simp [← sum_mul, sum_add_distrib]
-  _ ≤ c * f n := mul_le_mul_of_nonneg_right (by linarith) hfn
-
-omit [DecidableEq α] [Fintype α] [MeasurableSpace α] [StandardBorelSpace α] in
-/-- **Asymptotic lower bound on a weighted sum.** Let `f` be eventually nonnegative, `Δ` and `u` be
-nonnegative and `C : α → ℝ≥0∞`. If for every `a ∈ S` with `0 < Δ a` and every real `c` with
-`c < C a`, eventually `c f(n) ≤ u a n`, then for every real `c < ∑_{a ∈ S, 0 < Δ a} Δ_a C_a`,
-eventually `c f(n) ≤ ∑_{a ∈ S} Δ_a u_a(n)`. -/
-theorem eventually_mul_le_sum_mul_of_forall_eventually_mul_le {S : Finset α} {Δ : α → ℝ}
-    (hΔ : ∀ a ∈ S, 0 ≤ Δ a) {f : ℕ → ℝ} (hf : ∀ᶠ n in atTop, 0 ≤ f n) {u : α → ℕ → ℝ}
-    (hu : ∀ a ∈ S, ∀ n, 0 ≤ u a n) (C : α → ℝ≥0∞)
-    (h_le : ∀ a ∈ S, 0 < Δ a → ∀ c : ℝ, ENNReal.ofReal c < C a → ∀ᶠ n in atTop, c * f n ≤ u a n)
-    {c : ℝ} (hc : ENNReal.ofReal c < ∑ a ∈ S with 0 < Δ a, ENNReal.ofReal (Δ a) * C a) :
-    ∀ᶠ n in atTop, c * f n ≤ ∑ a ∈ S, Δ a * u a n := by
-  set S' := S.filter (fun a ↦ 0 < Δ a)
-  -- The bound for an index of `S'` holds trivially for a nonpositive constant.
-  have h_le' : ∀ a ∈ S', ∀ c : ℝ, (c ≤ 0 ∨ ENNReal.ofReal c < C a) →
-      ∀ᶠ n in atTop, c * f n ≤ u a n := by
-    rintro a ha c (hc | hc)
-    · filter_upwards [hf] with n hfn
-      exact (mul_nonpos_of_nonpos_of_nonneg hc hfn).trans (hu a (mem_filter.mp ha).1 n)
-    · exact h_le a (mem_filter.mp ha).1 (mem_filter.mp ha).2 c hc
-  -- It suffices to write `c ≤ ∑_{a ∈ S'} Δ_a c_a` with constants `c_a` to which `h_le'` applies.
-  suffices h_split : ∃ c' : α → ℝ, (∀ a ∈ S', c' a ≤ 0 ∨ ENNReal.ofReal (c' a) < C a) ∧
-      c ≤ ∑ a ∈ S', Δ a * c' a by
-    obtain ⟨c', hc'C, hc'⟩ := h_split
-    have h_arms := (eventually_all_finset S').mpr fun a ha ↦ h_le' a ha (c' a) (hc'C a ha)
-    filter_upwards [h_arms, hf] with n h_arms hfn
-    calc c * f n
-    _ ≤ (∑ a ∈ S', Δ a * c' a) * f n := mul_le_mul_of_nonneg_right hc' hfn
-    _ = ∑ a ∈ S', Δ a * (c' a * f n) := by simp_rw [sum_mul, mul_assoc]
-    _ ≤ ∑ a ∈ S', Δ a * u a n :=
-      sum_le_sum fun a ha ↦ mul_le_mul_of_nonneg_left (h_arms a ha) (hΔ a (mem_filter.mp ha).1)
-    _ ≤ ∑ a ∈ S, Δ a * u a n :=
-      sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun a ha _ ↦
-        mul_nonneg (hΔ a ha) (hu a ha n)
-  rcases le_or_gt c 0 with hc0 | hc0
-  · exact ⟨0, fun _ _ ↦ Or.inl le_rfl, by simpa using hc0⟩
-  by_cases hC : ∃ a ∈ S', C a = ∞
-  · -- An index with an infinite constant carries all of `c`.
-    classical
-    obtain ⟨a₀, ha₀, hCa₀⟩ := hC
-    have hΔa₀ : 0 < Δ a₀ := (mem_filter.mp ha₀).2
-    refine ⟨Pi.single a₀ (c / Δ a₀), fun a _ ↦ ?_, ?_⟩
-    · rcases eq_or_ne a a₀ with rfl | ha
-      · exact Or.inr (by simp [hCa₀])
-      · exact Or.inl (by simp [ha])
-    · rw [sum_eq_single_of_mem a₀ ha₀ fun b _ hb ↦ by simp [hb], Pi.single_eq_same,
-        mul_div_cancel₀ _ hΔa₀.ne']
-  · -- Otherwise, every constant is scaled by `c / s < 1`, where `s = ∑_{a ∈ S'} Δ_a C_a`.
-    push Not at hC
-    set s := ∑ a ∈ S', Δ a * (C a).toReal with hs_def
-    have hsum : ∑ a ∈ S', ENNReal.ofReal (Δ a) * C a = ENNReal.ofReal s := by
-      rw [hs_def, ENNReal.ofReal_sum_of_nonneg fun a ha ↦
-        mul_nonneg (mem_filter.mp ha).2.le ENNReal.toReal_nonneg]
-      refine sum_congr rfl fun a ha ↦ ?_
-      rw [ENNReal.ofReal_mul (mem_filter.mp ha).2.le, ENNReal.ofReal_toReal (hC a ha)]
-    rw [hsum, ENNReal.ofReal_lt_ofReal_iff'] at hc
-    refine ⟨fun a ↦ c / s * (C a).toReal, fun a ha ↦ ?_, ?_⟩
-    · rcases eq_or_ne (C a) 0 with h0 | h0
-      · exact Or.inl (by simp [h0])
-      · have hpos := ENNReal.toReal_pos h0 (hC a ha)
-        have hcs : c / s < 1 := (div_lt_one hc.2).mpr hc.1
-        refine Or.inr ?_
-        rw [← ENNReal.ofReal_toReal (hC a ha), ENNReal.ofReal_lt_ofReal_iff hpos]
-        nlinarith
-    · simp_rw [mul_left_comm _ (c / s), ← mul_sum, ← hs_def, div_mul_cancel₀ _ hc.2.ne', le_rfl]
 
 /-- **Asymptotic lower bound on the regret from the numbers of pulls.** Let `f` be eventually
 nonnegative and `C : α → ℝ≥0∞`. If for every arm `a` with positive gap and every real `c` with
@@ -446,7 +362,7 @@ theorem eventually_le_integral_regret_of_forall_eventually_le_integral_pullCount
       ∑ a ∈ univ.filter (fun a ↦ 0 < gap ν a), ENNReal.ofReal (gap ν a) * C a) :
     ∀ᶠ n in atTop, c * f n ≤ P[regret ν A n] := by
   simp_rw [integral_regret_eq_sum_gap_mul_integral_pullCount hA]
-  exact eventually_mul_le_sum_mul_of_forall_eventually_mul_le (fun _ _ ↦ gap_nonneg) hf
+  exact Asymptotics.eventually_mul_le_sum_mul_of_forall_eventually_mul_le (fun _ _ ↦ gap_nonneg) hf
     (fun _ _ _ ↦ integral_nonneg fun _ ↦ Nat.cast_nonneg _) C (fun a _ ↦ h_le a) hc
 
 end Asymptotic

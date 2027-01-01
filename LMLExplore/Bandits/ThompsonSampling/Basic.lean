@@ -57,7 +57,8 @@ constant multiple of Lebesgue measure, and Thompson sampling is Gaussian Thompso
   `ExpFamilyTS.lintegral_pullCount_le_mul`: its form for the comparison with two arms, in which the
   square roots of the odds of the two arms appear in a product.
 * `ExpFamilyTS.lintegral_pullCount_le_sum_lintegral_add_sum`: the bound from which both follow, in
-  terms of the expected number of rounds at which no perturbation exceeds a level.
+  terms of the expected number of rounds at which the arm is played with a perturbation at most a
+  level.
 
 ## References
 
@@ -227,15 +228,16 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {O : ℕ → �
 /-- [LS, Theorem 36.2] for Thompson sampling for exponential families, before the comparison with
 other arms. In a run of Thompson sampling against the stochastic bandit `Environment.bandit ν`, for
 an arm `i`, a level `c` and every horizon `n`, `E[T_i(n)]` is at most
-`1 + ∑_{t < n} E[P(∀ a, θ a ≤ c)] + ∑_{s < n} P(G_{i s} > 1 / n)`, where `θ` are the perturbations
-of round `t` and `G_{i s}` is the probability that the perturbation of `i` after its first `s`
-rewards in the reward-stack model `streamMeasure ν` exceeds `c`. -/
+`1 + ∑_{t < n} E[P(argmax θ = i, θ i ≤ c)] + ∑_{s < n} P(G_{i s} > 1 / n)`, where `θ` are the
+perturbations of round `t` and `G_{i s}` is the probability that the perturbation of `i` after its
+first `s` rewards in the reward-stack model `streamMeasure ν` exceeds `c`. -/
 lemma lintegral_pullCount_le_sum_lintegral_add_sum [IsProbabilityMeasure P] {ν : Kernel α ℝ}
     [IsMarkovKernel ν] (h : IsAlgEnvSeq O A R (expFamilyTS ρ π) (Environment.bandit ν) P) (i : α)
     (c : EReal) (n : ℕ) :
     ∫⁻ ω, (pullCount A i n ω : ℝ≥0∞) ∂P ≤
       1 + ∑ t ∈ Finset.range n,
-          ∫⁻ ω, Measure.pi (expFamilyTSLaw ρ π t (history O A R t ω)) {θ | ∀ a, θ a ≤ c} ∂P +
+          ∫⁻ ω, Measure.pi (expFamilyTSLaw ρ π t (history O A R t ω))
+            {θ | argmax θ = i ∧ θ i ≤ c} ∂P +
         ∑ s ∈ Finset.range n, streamMeasure ν {x | (n : ℝ≥0∞)⁻¹ <
           expFamilyTSStackLaw (ρ i) (π i) s (∑ k ∈ Finset.range s, x k i) (Set.Ioi c)} :=
   PerturbedLeader.lintegral_pullCount_le_sum_lintegral_add_sum h
