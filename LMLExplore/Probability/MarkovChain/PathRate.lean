@@ -16,8 +16,8 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.InformationTheory.KullbackLeibler.CondKL
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Probability.MarkovChain.RecurrentClass
+import LMLExplore.Topology.Order.CountableSup
 import TauCeti.Data.EReal.Operations
-import TauCeti.Topology.Order.CountableSup
 
 /-!
 # The rate of a family of Markov laws along a path
@@ -181,15 +181,9 @@ lemma measurable_markovPathRate [MeasurableSingletonClass α] :
 a countable part of the family. -/
 lemma exists_countable_markovPathRate_eq : ∃ s : Set ι, s.Countable ∧
     ∀ x, η.markovPathRate (fun i : s ↦ μ i) (fun i : s ↦ κ i) x = η.markovPathRate μ κ x := by
-  let _ : TopologicalSpace (α × Set (α × α) × Set α) := ⊥
-  have : DiscreteTopology (α × Set (α × α) × Set α) := ⟨rfl⟩
-  obtain ⟨s, hs, h⟩ := TauCeti.exists_countable_iSup_eq_of_continuous (Y := ℝ≥0∞ᵒᵈ)
-    (f := fun i z ↦ OrderDual.toDual (η.typeRate μ κ i z)) fun i ↦ continuous_of_discreteTopology
+  obtain ⟨s, hs, h⟩ := LMLExplore.exists_countable_iInf_eq (η.typeRate μ κ)
   refine ⟨s, hs, fun x ↦ ?_⟩
-  have h1 := congrArg OrderDual.ofDual (h (pathType x))
-  simp only [ofDual_iSup, OrderDual.ofDual_toDual] at h1
-  simp only [markovPathRate_eq_comp_pathType, Function.comp_apply, h1]
-  simp only [typeRate, iInf_subtype]
+  simpa only [markovPathRate_eq_comp_pathType, Function.comp_apply, typeRate] using h (pathType x)
 
 end Kernel
 

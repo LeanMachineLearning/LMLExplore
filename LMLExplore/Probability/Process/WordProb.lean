@@ -142,6 +142,11 @@ lemma wordProb_one [MeasurableSingletonClass A] (P : Measure (ℕ → A)) (ω : 
 lemma antitone_wordProb (P : Measure (ℕ → A)) (ω : ℕ → A) : Antitone fun n ↦ wordProb P n ω :=
   fun _ _ hmn ↦ measure_mono fun _ hη i hi ↦ hη i (hi.trans_le hmn)
 
+/-- The probability of a word is at most the total mass of the measure. -/
+lemma wordProb_le_measure_univ (P : Measure (ℕ → A)) (n : ℕ) (ω : ℕ → A) :
+    wordProb P n ω ≤ P univ :=
+  measure_mono (subset_univ _)
+
 /-- Under a probability measure, or the zero measure, the probability of a word is at most `1`. -/
 lemma wordProb_le_one (P : Measure (ℕ → A)) [IsZeroOrProbabilityMeasure P] (n : ℕ) (ω : ℕ → A) :
     wordProb P n ω ≤ 1 :=

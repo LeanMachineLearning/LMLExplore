@@ -80,8 +80,7 @@ lemma maxWordProb_mono (hN : N ⊆ N') (n : ℕ) (ω : ℕ → A) :
 /-- For measures of mass at most `1`, the largest probability of the first letters is at most
 `1`. -/
 lemma maxWordProb_le_one (hN : ∀ P ∈ N, P univ ≤ 1) (n : ℕ) (ω : ℕ → A) : maxWordProb N n ω ≤ 1 :=
-  maxWordProb_le_iff.2 fun P hP ↦
-    ((antitone_wordProb P ω n.zero_le).trans_eq (wordProb_zero P ω)).trans (hN P hP)
+  maxWordProb_le_iff.2 fun P hP ↦ (wordProb_le_measure_univ P n ω).trans (hN P hP)
 
 /-- A longer word has a smaller largest probability. -/
 lemma antitone_maxWordProb (N : Set (Measure (ℕ → A))) (ω : ℕ → A) :

@@ -23,7 +23,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
 ## Main statements
 
 * `ExpGrowth.tendsto_log_div_iff_expGrowth`: `log (u n) / n` tends to `a` if and only if
-  `a ≤ expGrowthInf u` and `expGrowthSup u ≤ a`.
+  `a ≤ expGrowthInf u` and `expGrowthSup u ≤ a`, and `ExpGrowth.tendsto_neg_log_div_iff_expGrowth`
+  is the same for `-log (u n) / n` and `-a`.
 * `ExpGrowth.le_expGrowthInf_iff_forall_real`, `ExpGrowth.expGrowthSup_le_iff_forall_real`: the
   bounds `a ≤ expGrowthInf u` and `expGrowthSup u ≤ a` are the eventual bounds
   `exp (n r) ≤ u n` for every real `r < a`, and `u n ≤ exp (n r)` for every real `r > a`.
@@ -43,7 +44,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
   `ExpGrowth.tendsto_log_ofReal_exp_div`: the exponentials `exp (n r)` have rate `r`.
 * `ExpGrowth.tendsto_log_natCast_pow_div`: the powers `n ^ k`, for a fixed `k`, have rate `0`.
 * `ExpGrowth.tendsto_log_mul_div`: the rate of a product is the sum of the rates, when this is not
-  the sum of `⊥` and `⊤`.
+  the sum of `⊥` and `⊤`, and `ExpGrowth.tendsto_log_div_div`: the rate of a quotient is the
+  difference of the rates, when they are neither both `⊤` nor both `⊥`.
 * `ExpGrowth.expGrowthInf_mul_of_tendsto_zero`, `ExpGrowth.expGrowthSup_mul_of_tendsto_zero`: a
   factor of rate `0` does not change the lower and the upper exponential growth.
 * `ExpGrowth.tendsto_log_mul_div_iff`: a factor of rate `0` does not change the rate `a`, finite or
@@ -74,6 +76,14 @@ lemma tendsto_log_div_iff_expGrowth :
   rw [expGrowthInf, expGrowthSup]
   exact ⟨fun h ↦ ⟨h.liminf_eq.ge, h.limsup_eq.le⟩,
     fun h ↦ tendsto_of_le_liminf_of_limsup_le h.1 h.2⟩
+
+/-- The limit of `-log (u n) / n` is `a` if and only if `-a` is at most the lower exponential growth
+of `u` and at least its upper exponential growth. -/
+lemma tendsto_neg_log_div_iff_expGrowth :
+    Tendsto (fun n : ℕ ↦ -log (u n) / n) atTop (𝓝 a) ↔
+      -a ≤ expGrowthInf u ∧ expGrowthSup u ≤ -a := by
+  rw [← tendsto_log_div_iff_expGrowth, ← tendsto_neg_iff]
+  simp only [EReal.neg_div, neg_neg]
 
 /-! ### Exponential bounds -/
 
@@ -197,6 +207,16 @@ lemma tendsto_log_mul_div (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (�
   refine ((EReal.continuousAt_add (p := (a, b)) h h').tendsto.comp (hu.prodMk_nhds hv)).congr
     fun n ↦ ?_
   rw [Function.comp_apply, log_mul_add, EReal.add_div_of_nonneg_right n.cast_nonneg']
+
+/-- The exponential rate of a quotient is the difference of the rates, finite or infinite, when they
+are neither both `⊤` nor both `⊥`. -/
+lemma tendsto_log_div_div (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 a))
+    (hv : Tendsto (fun n : ℕ ↦ log (v n) / n) atTop (𝓝 b)) (h : a ≠ ⊤ ∨ b ≠ ⊤)
+    (h' : a ≠ ⊥ ∨ b ≠ ⊥) :
+    Tendsto (fun n : ℕ ↦ log (u n / v n) / n) atTop (𝓝 (a - b)) := by
+  simp only [div_eq_mul_inv (u _), sub_eq_add_neg]
+  refine tendsto_log_mul_div hu ?_ (by simpa using h) (by simpa using h')
+  simpa only [log_inv, EReal.neg_div] using hv.neg
 
 /-- A factor of exponential rate `0` does not change the lower exponential growth. -/
 lemma expGrowthInf_mul_of_tendsto_zero (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 0)) :
