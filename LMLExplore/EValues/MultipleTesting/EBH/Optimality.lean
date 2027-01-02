@@ -6,16 +6,33 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.Merging
-public import LMLExplore.EValues.MultipleTesting.EBH.Basic
+public import LMLExplore.EValues.MultipleTesting.PRDS
+import LMLExplore.EValues.MultipleTesting.Simes
 
 /-!
-# Optimality of e-BH among transformed step-up procedures
+# Optimality of e-BH and BH among transformed step-up procedures
 
-This is a strengthening of the e-value case of Wang and Ramdas
-[WR22, Theorem 5]. It suffices to assume control of the false
-discovery rate under the global null for every joint law of e-values.
-The transform need only be measurable.
+This strengthens the e-value case of Wang and Ramdas [WR22, Theorem 5]
+by assuming only global-null FDR control, with a merely measurable
+transform. For p-values, transformed e-BH at level one is included in
+e-BH on reciprocal p-values at level `α` under global-null FDR
+control at `α` for all PRDS p-configurations under the restricted
+uniform law, together with
+the antitone transform, inputs at most one, nonzero `α`, and the
+finite-threshold cutoff conditions.
 
+Ordinary Benjamini–Hochberg (BH) is e-BH on reciprocal p-values at
+the same level in the range `0 < α < 1`. The inclusion uses
+uniform-law global-null PRDS FDR control at `α`, antitonicity,
+nonzero `α`, inputs at most one, the forward finite-threshold cutoff
+and product bounds, and a least upper bound at threshold one.
+
+## Main definitions
+
+- `EBHCompControlsPRDSGlobalNullFDR`: the predicate on `ι`, `α`, `ψ` asserting that
+  under the restricted real uniform measure on `[0, 1]`, for every jointly
+  PRDS family of p-variables `p` with all hypotheses null, e-BH on
+  `ψ ∘ p` at procedure level `1` has FDR at most `α`.
 ## Main statements
 
 * `isEMerging_fdp_univ_eBH_div_of_lintegral_le`: for a finite
@@ -40,7 +57,41 @@ The transform need only be measurable.
   are essential. The inclusion covers inputs with infinite
   coordinates, and an empty hypothesis type is covered
   automatically.
-
+* `le_of_one_le_of_lintegral_fdp_univ_eBH_le`: the cutoff bound at
+  threshold one used in the proof of [WR22, Proposition 5]. For a
+  finite nonempty hypothesis type `ι`, an antitone transform
+  `ψ : ℝ≥0∞ → ℝ≥0∞`, and `α : ℝ≥0∞`, if transformed e-BH at level `1`
+  controls the global-null FDR at `α` for every PRDS configuration of
+  p-variables on the restricted real unit-interval uniform law, then
+  every `x ≤ 1` with `1 ≤ ψ x` satisfies `x ≤ α`.
+* `eBH_comp_subset_eBH_inv_of_threshold_bound`: the deterministic
+  threshold-product criterion. For each integer `1 ≤ k ≤ K` and `x ≤ 1`
+  with `K / k ≤ ψ x`, the product `(K / k) * x` must be `≤ α`. At
+  nonzero `α` and with `p i ≤ 1` for every `i`, e-BH on `ψ ∘ p` at
+  level `1` is pointwise contained in e-BH on reciprocal p-values at
+  level `α`.
+* `eBH_comp_subset_eBH_inv_of_cutoff_bounds`: the forward-cutoff form.
+  Let `c : ℝ≥0∞ → ℝ≥0∞` be a cutoff function, `K = Fintype.card ι`,
+  and, for `1 ≤ k ≤ K`, let `t = K / k`. The forward-cutoff bound
+  states that `x ≤ 1` and `t ≤ ψ x` imply `x ≤ c t`. The
+  threshold-product bound states that `t * c t ≤ c 1`. For nonzero
+  `α` (top is allowed), `p i ≤ 1` for every hypothesis `i`, the
+  forward-cutoff bound, the threshold-product bound, and `c 1 ≤ α`
+  imply the pointwise inclusion of e-BH applied to `ψ ∘ p` at level
+  `1` in e-BH applied to the reciprocal p-values at level `α`.
+* `eBH_comp_subset_eBH_inv_of_cutoffs`: the generalized form of
+  [WR22, Proposition 5, condition (29)]. Let `c : ℝ≥0∞ → ℝ≥0∞`
+  be a cutoff function, `K = Fintype.card ι` (the empty type is
+  allowed), and, for `1 ≤ k ≤ K`, let `t = K / k`. The
+  forward-cutoff bound states that `x ≤ 1` and `t ≤ ψ x` imply
+  `x ≤ c t`. The threshold-product bound states that
+  `t * c t ≤ c 1`. For antitone `ψ`, nonzero `α` (top is allowed),
+  and `p i ≤ 1` for every hypothesis `i`, global-null PRDS FDR
+  control under the restricted uniform law at level `α`, together
+  with the forward-cutoff bound, the threshold-product bound, and
+   `IsLUB {x : ℝ≥0∞ | x ≤ 1 ∧ 1 ≤ ψ x} (c 1)`, implies the pointwise inclusion of
+   e-BH applied to `ψ ∘ p` at level `1` in e-BH applied to the
+  reciprocal p-values at level `α`.
 ## References
 
 * [WR22] R. Wang and A. Ramdas, *False discovery rate control with e-values*,
@@ -149,4 +200,209 @@ theorem eBH_comp_subset_eBH_of_lintegral_fdp_univ_le (hφ : Measurable φ)
   rw [hsum] at hle
   simpa [mul_assoc] using hle
 
+
+
+/-- Transformed `eBH` at level `1` FDR-controls at `α` for every PRDS
+family of p-variables under `MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)`
+with all hypotheses null: the expected false discovery proportion of
+`eBH (fun i ↦ ψ (p i ·)) 1` is at most `α`. -/
+def EBHCompControlsPRDSGlobalNullFDR (ι : Type*) [Fintype ι] [DecidableEq ι]
+    (α : ℝ≥0∞) (ψ : ℝ≥0∞ → ℝ≥0∞) : Prop :=
+  ∀ {p : ι → ℝ → ℝ≥0∞},
+    (∀ i : ι, IsPVar (p i)
+      {MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)}) →
+    IsPRDS p (MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)) Set.univ →
+    ∫⁻ ω : ℝ, fdp Finset.univ (eBH (fun i : ι ↦ ψ (p i ω)) 1)
+      ∂(MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)) ≤ α
+
+/-- `EBHCompControlsPRDSGlobalNullFDR` holds iff, for every family
+`p : ι → ℝ → ℝ≥0∞` of p-variables under the restricted real uniform
+measure on `[0, 1]` that is jointly PRDS with all hypotheses null, the
+expected false discovery proportion of `eBH (fun i ↦ ψ (p i ·)) 1`
+under that measure is at most `α`. -/
+theorem eBHCompControlsPRDSGlobalNullFDR_iff (ι : Type*) [Fintype ι]
+    [DecidableEq ι] (α : ℝ≥0∞) (ψ : ℝ≥0∞ → ℝ≥0∞) :
+    EBHCompControlsPRDSGlobalNullFDR ι α ψ ↔
+      ∀ {p : ι → ℝ → ℝ≥0∞},
+        (∀ i : ι, IsPVar (p i)
+          {MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)}) →
+        IsPRDS p (MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)) Set.univ →
+        ∫⁻ ω : ℝ, fdp Finset.univ (eBH (fun i : ι ↦ ψ (p i ω)) 1)
+          ∂(MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)) ≤ α :=
+  Iff.rfl
+
+/-- The cutoff bound at threshold one used in the proof of
+[WR22, Proposition 5].
+
+For a finite nonempty hypothesis type `ι` and an antitone
+`ψ : ℝ≥0∞ → ℝ≥0∞`, suppose that transformed `eBH` at level `1`
+controls the global-null FDR at level `α` for every PRDS
+configuration of p-variables on the restricted real unit-interval
+uniform law `MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)`,
+with all hypotheses null. Then every `x ≤ 1` with `1 ≤ ψ x`
+satisfies `x ≤ α`. -/
+theorem le_of_one_le_of_lintegral_fdp_univ_eBH_le [Nonempty ι]
+    {α : ℝ≥0∞} {ψ : ℝ≥0∞ → ℝ≥0∞} (hψ : Antitone ψ)
+    {x : ℝ≥0∞} (hx : x ≤ 1) (hxψ : 1 ≤ ψ x)
+    (hFDR : EBHCompControlsPRDSGlobalNullFDR ι α ψ) :
+    x ≤ α := by
+  classical
+  let μ : MeasureTheory.Measure ℝ :=
+    MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)
+  let U : ℝ → ℝ≥0∞ := fun t : ℝ ↦ ENNReal.ofReal t
+  have hdiag : ∫⁻ ω : ℝ, fdp Finset.univ
+        (eBH (fun _ : ι ↦ ψ (ENNReal.ofReal ω)) 1) ∂μ ≤ α := by
+    have hvalid : ∀ i : ι, IsPVar U {μ} :=
+      fun _ ↦ isExactPVar_ofReal_volume.toIsPVar
+    have hprds : IsPRDS (fun _ : ι ↦ U) μ Set.univ :=
+      isPRDS_of_monotone (X := U)
+        (g := fun (_ : ι) (y : ℝ≥0∞) ↦ y)
+        (fun (_ : ι) ↦ monotone_id)
+        (fun (i : ι) (_ : i ∈ Set.univ) ↦ ENNReal.measurable_ofReal)
+    exact hFDR hvalid hprds
+  have hmeas_eBH : Measurable (fun ω : ℝ =>
+      eBH (fun _ : ι ↦ ψ (ENNReal.ofReal ω)) 1) :=
+    measurable_eBH (fun _ : ι ↦ hψ.measurable.comp ENNReal.measurable_ofReal) 1
+  have hmeas_fdp : Measurable (fun ω : ℝ =>
+      fdp Finset.univ (eBH (fun _ : ι ↦ ψ (ENNReal.ofReal ω)) 1)) :=
+    (Measurable.of_discrete (f := fun R : Finset ι ↦ fdp Finset.univ R)).comp hmeas_eBH
+  have hbound : (MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1))
+      {ω : ℝ | ENNReal.ofReal ω ≤ x} ≤ α := by
+    have hmark := MeasureTheory.meas_le_lintegral₀
+      (μ := MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1))
+      hmeas_fdp.aemeasurable
+      (s := {ω : ℝ | ENNReal.ofReal ω ≤ x}) (by
+        intro ω hω
+        have hψω : 1 ≤ ψ (ENNReal.ofReal ω) :=
+          le_trans hxψ (hψ hω)
+        have hset : eBH (fun _ : ι ↦ ψ (ENNReal.ofReal ω)) 1 = Finset.univ :=
+           eBH_eq_univ_iff.2 (fun _ => by simpa using hψω)
+        rw [hset, fdp_eq_one_of_nonempty_of_subset Finset.univ_nonempty
+          (Finset.subset_univ _)])
+    exact le_trans hmark hdiag
+  -- The restricted uniform law gives this probability as `x` for `x ≤ 1`.
+  have hprob : (MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1))
+      {ω : ℝ | ENNReal.ofReal ω ≤ x} = x := by
+    rw [volume_restrict_Icc_ofReal_le x, min_eq_left hx]
+  rw [hprob] at hbound
+  exact hbound
+omit [DecidableEq ι] in
+/-- Deterministic inclusion of e-BH on transformed p-values in e-BH on
+reciprocal p-values. The pointwise threshold product condition says that
+whenever `K / k ≤ ψ x` for `1 ≤ k ≤ K` and `x ≤ 1`, the product
+`(K / k) * x` is at most `α`. Under this condition, together with
+`α ≠ 0` and all input p-values at most `1`, e-BH applied to `ψ ∘ p` at
+level `1` is contained in e-BH applied to the reciprocal p-values at
+level `α`. -/
+theorem eBH_comp_subset_eBH_inv_of_threshold_bound
+    {ψ : ℝ≥0∞ → ℝ≥0∞} {p : ι → ℝ≥0∞}
+    (hα0 : α ≠ 0)
+    (hp1 : ∀ i : ι, p i ≤ 1)
+    (hbound : ∀ k : ℕ, 1 ≤ k → k ≤ Fintype.card ι → ∀ x : ℝ≥0∞,
+      x ≤ 1 → (Fintype.card ι : ℝ≥0∞) / k ≤ ψ x →
+        ((Fintype.card ι : ℝ≥0∞) / k) * x ≤ α) :
+    eBH (fun i : ι ↦ ψ (p i)) 1 ⊆ eBH (fun i : ι ↦ (p i)⁻¹) α := by
+  intro i hi
+  set R := eBH (fun i : ι ↦ ψ (p i)) 1 with hRdef
+  have hselfψ : IsSelfConsistent (fun i : ι ↦ ψ (p i)) 1 R :=
+    isSelfConsistent_eBH
+  have hself : IsSelfConsistent (fun i : ι ↦ (p i)⁻¹) α R := by
+    by_cases hαtop : α = ⊤
+    · rw [isSelfConsistent_iff]
+      intro j hj
+      set k := R.card with hkdef
+      have hkpos : 1 ≤ k := Finset.card_pos.mpr ⟨j, hj⟩
+      have hk0 : (k : ℝ≥0∞) ≠ 0 := by
+        exact_mod_cast Nat.ne_of_gt hkpos
+      have hpj_ne_top : p j ≠ ⊤ :=
+        ne_of_lt (lt_of_le_of_lt (hp1 j) ENNReal.one_lt_top)
+      have hinv_ne : (p j)⁻¹ ≠ 0 := ENNReal.inv_ne_zero.mpr hpj_ne_top
+      rw [hαtop, ENNReal.top_mul hk0, ENNReal.top_mul hinv_ne]
+      exact le_top
+    · rw [isSelfConsistent_inv_iff hα0 hαtop]
+      intro j hj
+      set k := R.card with hkdef
+      have hkpos : 1 ≤ k := Finset.card_pos.mpr ⟨j, hj⟩
+      have hkK : k ≤ Fintype.card ι := Finset.card_le_univ R
+      have hk0 : (k : ℝ≥0∞) ≠ 0 := by
+        exact_mod_cast Nat.ne_of_gt hkpos
+      have hkTop : (k : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top k
+      have ht : (Fintype.card ι : ℝ≥0∞) / k ≤ ψ (p j) := by
+        rw [ENNReal.div_le_iff_le_mul (Or.inl hk0) (Or.inl hkTop)]
+        have hpoint := (isSelfConsistent_iff.mp hselfψ) j hj
+        simpa only [one_mul, mul_comm] using hpoint
+      have hle : ((Fintype.card ι : ℝ≥0∞) / k) * p j ≤ α :=
+        hbound k hkpos hkK (p j) (hp1 j) ht
+      calc (Fintype.card ι : ℝ≥0∞) * p j
+          = (((Fintype.card ι : ℝ≥0∞) / k) * p j) * k := by
+            rw [mul_right_comm, ENNReal.div_mul_cancel hk0 hkTop]
+        _ ≤ α * k := by
+            gcongr
+  exact IsSelfConsistent.subset_eBH hself hi
+omit [DecidableEq ι] in
+/-- Deterministic step in the proof of [WR22, Proposition 5],
+condition (29): inclusion of transformed e-BH in e-BH on
+reciprocal p-values at level `α` via cutoff bounds for `ψ`.
+The level `α` is nonzero, every p-value satisfies `p i ≤ 1`,
+and the cutoff function `c` satisfies the forward implication
+from `x ≤ 1` and `K / k ≤ ψ x` to `x ≤ c (K / k)` for
+`1 ≤ k ≤ K`, where `K = Fintype.card ι`. Moreover, threshold
+times cutoff is bounded by `c 1`, and `c 1 ≤ α`. Under these
+purely deterministic assumptions, e-BH applied to `ψ ∘ p` at
+level `1` is contained in e-BH applied to the reciprocal
+p-values at level `α`. -/
+theorem eBH_comp_subset_eBH_inv_of_cutoff_bounds
+    {α : ℝ≥0∞} {ψ : ℝ≥0∞ → ℝ≥0∞} {p : ι → ℝ≥0∞}
+    (hα0 : α ≠ 0)
+    (hp1 : ∀ i : ι, p i ≤ 1)
+    {c : ℝ≥0∞ → ℝ≥0∞}
+    (hcut : ∀ k : ℕ, 1 ≤ k → k ≤ Fintype.card ι → ∀ x : ℝ≥0∞,
+      x ≤ 1 ∧ (Fintype.card ι : ℝ≥0∞) / k ≤ ψ x →
+        x ≤ c ((Fintype.card ι : ℝ≥0∞) / k))
+    (hprod : ∀ k : ℕ, 1 ≤ k → k ≤ Fintype.card ι →
+      ((Fintype.card ι : ℝ≥0∞) / k) * c ((Fintype.card ι : ℝ≥0∞) / k) ≤ c 1)
+    (hc1 : c 1 ≤ α) :
+    eBH (fun i : ι ↦ ψ (p i)) 1 ⊆ eBH (fun i : ι ↦ (p i)⁻¹) α := by
+  apply eBH_comp_subset_eBH_inv_of_threshold_bound hα0 hp1
+  intro k hk1 hkK x hx1 hψx
+  have hxle : x ≤ c ((Fintype.card ι : ℝ≥0∞) / k) :=
+    hcut k hk1 hkK x ⟨hx1, hψx⟩
+  calc ((Fintype.card ι : ℝ≥0∞) / k) * x
+      ≤ ((Fintype.card ι : ℝ≥0∞) / k) * c ((Fintype.card ι : ℝ≥0∞) / k) := by
+        gcongr
+    _ ≤ c 1 := hprod k hk1 hkK
+    _ ≤ α := hc1
+/-- Generalized finite-threshold form of [WR22, Proposition 5,
+condition (29)]: pointwise inclusion of transformed e-BH in e-BH
+on reciprocal p-values at level `α`. The level `α` is nonzero, `ψ` is
+antitone, and every p-value satisfies `p i ≤ 1`. Transformed e-BH at
+level `1` controls global-null FDR at `α` for all PRDS p-configurations
+under the restricted real unit-interval uniform law. For each threshold
+`t = K / k` with `1 ≤ k ≤ K`, where `K = Fintype.card ι`, the cutoff
+function `c` satisfies the forward cutoff implication for `x ≤ 1`, and
+threshold times cutoff is bounded by the cutoff at `1`. The value `c 1`
+is the least upper bound of the level set `{x | x ≤ 1 ∧ 1 ≤ ψ x}`. Under these
+assumptions, e-BH applied to `ψ ∘ p` at level `1` is contained in e-BH
+applied to the reciprocal p-values at level `α`. -/
+theorem eBH_comp_subset_eBH_inv_of_cutoffs
+    {α : ℝ≥0∞} {ψ : ℝ≥0∞ → ℝ≥0∞} {p : ι → ℝ≥0∞}
+    (hψ : Antitone ψ)
+    (hα0 : α ≠ 0)
+    (hp1 : ∀ i : ι, p i ≤ 1)
+    (hFDR : EBHCompControlsPRDSGlobalNullFDR ι α ψ)
+    {c : ℝ≥0∞ → ℝ≥0∞}
+    (hcut : ∀ k : ℕ, 1 ≤ k → k ≤ Fintype.card ι → ∀ x : ℝ≥0∞,
+      (x ≤ 1 ∧ (Fintype.card ι : ℝ≥0∞) / k ≤ ψ x) →
+        x ≤ c ((Fintype.card ι : ℝ≥0∞) / k))
+    (hprod : ∀ k : ℕ, 1 ≤ k → k ≤ Fintype.card ι →
+      ((Fintype.card ι : ℝ≥0∞) / k) * c ((Fintype.card ι : ℝ≥0∞) / k) ≤ c 1)
+    (hLUB : IsLUB {x : ℝ≥0∞ | x ≤ 1 ∧ 1 ≤ ψ x} (c 1)) :
+    eBH (fun i : ι ↦ ψ (p i)) 1 ⊆ eBH (fun i : ι ↦ (p i)⁻¹) α := by
+  intro i hi
+  have : Nonempty ι := ⟨i⟩
+  have hc1 : c 1 ≤ α := by
+    apply hLUB.2
+    intro x hx
+    exact le_of_one_le_of_lintegral_fdp_univ_eBH_le hψ hx.1 hx.2 hFDR
+  exact eBH_comp_subset_eBH_inv_of_cutoff_bounds hα0 hp1 hcut hprod hc1 hi
 end ProbabilityTheory

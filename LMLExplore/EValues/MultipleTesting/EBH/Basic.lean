@@ -104,6 +104,8 @@ class, is covered by these bounds directly.
   some nonempty set is self-consistent (`ProbabilityTheory.eBH_nonempty_iff`).
 * `ProbabilityTheory.card_eBH`, `ProbabilityTheory.mem_eBH_iff_le_mul_card`: the number of
   rejections of e-BH, and its threshold form [WR22, Proposition 1].
+* `ProbabilityTheory.eBH_eq_univ_iff`: e-BH at level `α` rejects every hypothesis iff
+  `1 ≤ α * e i` for every `i`.
 * `Antitone.le_card_eBH_iff`: for e-values in nonincreasing order, e-BH rejects at least `k ≥ 1`
   hypotheses exactly when some rank `l ≥ k` has `K ≤ α * l * e[l]`, the form of e-BH with order
   statistics [WR22, (5)].
@@ -348,6 +350,28 @@ theorem isSelfConsistent_eBH : IsSelfConsistent e α (eBH e α) := by
 /-- **e-BH is the largest self-consistent set** [WR22, §5; RW, Definition 9.9]. -/
 theorem isGreatest_eBH : IsGreatest {R | IsSelfConsistent e α R} (eBH e α) :=
   ⟨isSelfConsistent_eBH, fun _ h ↦ h.subset_eBH⟩
+
+/-- `eBH e α = univ` if and only if `1 ≤ α * e i` for every `i`. -/
+theorem eBH_eq_univ_iff : eBH e α = (univ : Finset ι) ↔ ∀ i, 1 ≤ α * e i := by
+  constructor
+  · intro h_eq i
+    have hmem : i ∈ eBH e α := by
+      rw [h_eq]
+      exact Finset.mem_univ i
+    exact isSelfConsistent_eBH.one_le_mul hmem
+  · intro h
+    have hself : IsSelfConsistent e α (univ : Finset ι) := by
+      apply isSelfConsistent_iff.2
+      intro i _
+      have hcard : (Fintype.card ι : ℝ≥0∞) ≤ α * #(univ : Finset ι) * e i := by
+        rw [Finset.card_univ]
+        calc (Fintype.card ι : ℝ≥0∞) = (Fintype.card ι : ℝ≥0∞) * 1 := (mul_one _).symm
+          _ ≤ (Fintype.card ι : ℝ≥0∞) * (α * e i) := by
+            gcongr
+            exact h i
+          _ = α * (Fintype.card ι : ℝ≥0∞) * e i := by ring
+      exact hcard
+    exact Finset.eq_univ_of_forall fun i => hself.subset_eBH (Finset.mem_univ i)
 
 /-- **e-BH is the union of all self-consistent sets**: it rejects `i` exactly when some
 self-consistent set contains `i`. -/
