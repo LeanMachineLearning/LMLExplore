@@ -6,12 +6,12 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Bandits.LinearBandit.Basic
-public import LMLExplore.InformationTheory.KullbackLeibler.Gaussian
 public import LMLExplore.SequentialLearning.BretagnolleHuber
 public import LMLExplore.SequentialLearning.Environments.Stationary
 public import LeanMachineLearning.SequentialLearning.DivergenceDecomposition
 
 import LMLExplore.SequentialLearning.Pinsker
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # Divergence decomposition for linear bandits with Gaussian noise
@@ -82,7 +82,7 @@ theorem klDiv_map_history_gaussianLinearEnv
   rw [h.klDiv_map_history_bandit h']
   refine sum_congr rfl fun t _ ↦ lintegral_congr fun ω ↦ ?_
   rw [Kernel.comap_apply, Kernel.comap_apply, gaussianLinearKernel_apply,
-    gaussianLinearKernel_apply, klDiv_gaussianReal_gaussianReal_same_var hσ2, inner_sub_left]
+    gaussianLinearKernel_apply, Real.klDiv_gaussianReal _ _ hσ2, inner_sub_left]
 
 /-- **Divergence decomposition for linear bandits with Gaussian noise**, in real form. If the
 squared differences `⟪θ - θ', φ (A t)⟫²` of the mean rewards of the actions played are integrable,

@@ -13,6 +13,7 @@ import LMLExplore.Identification.Task.BestArm.Gaussian.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLFun
 import LMLExplore.Logic.Equiv.Fin
 import Mathlib.Analysis.Complex.ExponentialBounds
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # Difficulty ratios in best arm identification
@@ -161,7 +162,7 @@ private lemma charTime_update_mul_klDiv_le [DecidableEq α] (hσ2 : σ2 ≠ 0)
       (ENNReal.ofReal_le_ofReal ((mul_le_mul_of_nonneg_left hH zero_le_two).trans_eq (by ring)))
   have hKL : klDiv (gaussianReal (μ j) σ2) (gaussianReal (m : ℝ) σ2) =
       ENNReal.ofReal (2 * (m : ℝ) ^ 2 / σ2) := by
-    rw [klDiv_gaussianReal_gaussianReal_same_var hσ2, hμ]
+    rw [Real.klDiv_gaussianReal _ _ hσ2, hμ]
     congr 1
     field_simp
     ring

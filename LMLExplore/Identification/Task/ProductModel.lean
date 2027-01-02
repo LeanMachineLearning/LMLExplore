@@ -8,6 +8,8 @@ module
 public import LMLExplore.Identification.Task.BestArm.Basic
 public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.InformationTheory.KullbackLeibler.Gaussian
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # Product models and the transportation costs `K⁻` and `K⁺`
@@ -716,15 +718,14 @@ theorem kInfUpper_gaussianReal (hv : v ≠ 0) (hμu : μ ≤ u) :
 /-- If `D(𝒩(μ, v), 𝒩(μ', v')) ≤ R` for positive variances, then the variance ratio is bounded on
 both sides and so is the distance between the means: `v / (4 R + 2) ≤ v' ≤ v exp (1 + 2 R)` and
 `(μ - μ')² ≤ 2 R v'`. With `s = v / v'`, the divergence is
-`(s - 1 - log s + (μ - μ')² / v') / 2`, and `s - 1 - log s` is at least `0`, `s / 2 - 1` and
+`(s - 1 - log s) / 2 + (μ - μ')² / (2 v')`, and `s - 1 - log s` is at least `0`, `s / 2 - 1` and
 `-1 - log s`. -/
 private lemma le_and_le_and_sq_le_of_klDiv_le {μ μ' v v' R : ℝ} (hv : 0 < v) (hv' : 0 < v')
-    (h : (log (v' / v) + (v + (μ - μ') ^ 2) / v' - 1) / 2 ≤ R) :
+    (h : (v / v' - 1 - log (v / v')) / 2 + (μ - μ') ^ 2 / (2 * v') ≤ R) :
     v / (4 * R + 2) ≤ v' ∧ v' ≤ v * exp (1 + 2 * R) ∧ (μ - μ') ^ 2 ≤ 2 * R * v' := by
   have hs : 0 < v / v' := div_pos hv hv'
-  have h_log : log (v' / v) = -log (v / v') := by rw [← log_inv, inv_div]
   have hq : 0 ≤ (μ - μ') ^ 2 / v' := div_nonneg (sq_nonneg _) hv'.le
-  rw [h_log, add_div] at h
+  rw [mul_comm, ← div_div] at h
   have h₀ := log_le_sub_one_of_pos hs
   -- `log s ≤ s / e ≤ s / 2`
   have h₁ := log_le_rpow_div_exp_one_mul hs.le one_pos
@@ -737,7 +738,7 @@ private lemma le_and_le_and_sq_le_of_klDiv_le {μ μ' v v' R : ℝ} (hv : 0 < v)
     rw [div_le_iff₀ hv'] at this
     rw [div_le_iff₀ h4]
     linarith
-  · have : log (v' / v) ≤ 1 + 2 * R := by rw [h_log]; linarith
+  · have : log (v' / v) ≤ 1 + 2 * R := by rw [← inv_div, log_inv]; linarith
     rw [log_le_iff_le_exp (div_pos hv' hv), div_le_iff₀ hv] at this
     linarith
   · have : (μ - μ') ^ 2 / v' ≤ 2 * R := by linarith
@@ -776,7 +777,7 @@ theorem exists_mem_nhds_forall_exists_isCompact_klDiv_gaussianReal {x : ℝ × �
     simp only [NNReal.coe_zero] at hv₁
     linarith
   have hvpos : (0 : ℝ) < v := by linarith
-  rw [klDiv_gaussianReal_gaussianReal hv0 hv', ENNReal.ofReal_le_iff_le_toReal hr] at hle
+  rw [Real.klDiv_gaussianReal_gaussianReal _ _ hv0 hv', ENNReal.ofReal_le_iff_le_toReal hr] at hle
   obtain ⟨h₁, h₂, h₃⟩ := le_and_le_and_sq_le_of_klDiv_le hvpos
     (NNReal.coe_pos.2 (pos_iff_ne_zero.2 hv')) hle
   have h_lo : a ≤ v' := (div_le_div_of_nonneg_right hv₁.le (by linarith)).trans h₁
@@ -815,7 +816,8 @@ theorem continuousOn_biInf_cost_gaussianMeanVarBandit
     ContinuousOn (fun p : (α → ℝ × ℝ≥0) × (α → ℝ) ↦ ⨅ θ' ∈ A, task.cost p.2 p.1 θ')
       ((univ.pi fun _ ↦ {p : ℝ × ℝ≥0 | p.2 ≠ 0}) ×ˢ univ) :=
   continuousOn_biInf_cost_productBandit (hν.trans (funext gaussianMeanVarBandit_eq_productBandit))
-    (fun _ _ hx _ hy ↦ klDiv_gaussianReal_gaussianReal_ne_top hx hy)
+    (fun _ _ hx _ hy ↦
+      (Real.klDiv_gaussianReal_gaussianReal _ _ hx hy).trans_ne ENNReal.ofReal_ne_top)
     (fun _ ↦ continuousOn_klDiv_gaussianReal)
     (fun _ ↦ exists_mem_nhdsWithin_forall_exists_isCompact_klDiv_gaussianReal) hA
 
@@ -838,7 +840,8 @@ theorem continuousOn_gameValue_gaussianMeanVarBandit [Finite ℐ]
     (hν : task.ν = Bandits.gaussianMeanVarBandit) (hM : task.M ⊆ univ.pi fun _ ↦ {p | p.2 ≠ 0}) :
     ContinuousOn task.gameValue task.M :=
   continuousOn_gameValue_productBandit (hν.trans (funext gaussianMeanVarBandit_eq_productBandit))
-    (fun _ _ hx _ hy ↦ klDiv_gaussianReal_gaussianReal_ne_top hx hy)
+    (fun _ _ hx _ hy ↦
+      (Real.klDiv_gaussianReal_gaussianReal _ _ hx hy).trans_ne ENNReal.ofReal_ne_top)
     (fun _ ↦ continuousOn_klDiv_gaussianReal)
     (fun _ ↦ exists_mem_nhdsWithin_forall_exists_isCompact_klDiv_gaussianReal) hM
 
@@ -849,7 +852,8 @@ theorem continuousOn_charTime_gaussianMeanVarBandit [Finite ℐ]
     (hν : task.ν = Bandits.gaussianMeanVarBandit) (hM : task.M ⊆ univ.pi fun _ ↦ {p | p.2 ≠ 0}) :
     ContinuousOn task.charTime task.M :=
   continuousOn_charTime_productBandit (hν.trans (funext gaussianMeanVarBandit_eq_productBandit))
-    (fun _ _ hx _ hy ↦ klDiv_gaussianReal_gaussianReal_ne_top hx hy)
+    (fun _ _ hx _ hy ↦
+      (Real.klDiv_gaussianReal_gaussianReal _ _ hx hy).trans_ne ENNReal.ofReal_ne_top)
     (fun _ ↦ continuousOn_klDiv_gaussianReal)
     (fun _ ↦ exists_mem_nhdsWithin_forall_exists_isCompact_klDiv_gaussianReal) hM
 

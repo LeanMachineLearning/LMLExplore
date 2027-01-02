@@ -114,7 +114,7 @@ private lemma integrable_indicator_abs_sub_smul (m : ℝ) {v : ℝ≥0} (hv : v 
   refine (integrable_prod_iff' ?_).2 ⟨ae_of_all _ fun s ↦ ?_, ?_⟩
   · exact hkm.aestronglyMeasurable.smul
       (hg'.aestronglyMeasurable.mono_ac (gaussianReal_absolutelyContinuous' m hv)).comp_snd
-  · refine Integrable.smul_const ((LMLExplore.integrable_sub_gaussianReal m).mono
+  · refine Integrable.smul_const ((IsGaussian.integrable_fun_id.sub' (integrable_const m)).mono
       (hkm.comp measurable_prodMk_right).aestronglyMeasurable (ae_of_all _ fun x ↦ ?_)) (g' s)
     simpa using norm_indicator_le_norm_self (fun x ↦ |x - m|) x
   · have hk0 (x s : ℝ) : 0 ≤ {x | s ∈ Ι m x}.indicator (fun x ↦ |x - m|) x :=
@@ -157,7 +157,8 @@ theorem integral_sub_smul_eq_smul_integral_gaussianReal_of_integral_eq_sub {m : 
       = ∫ x, (x - m) • (g x - g m) ∂gaussianReal m v := by
     have h : Integrable (fun x ↦ (x - m) • (g x - g m)) (gaussianReal m v) := by
       simpa only [Function.uncurry_apply_pair, hs] using hprod.integral_prod_left
-    have h0 := integral_add h ((LMLExplore.integrable_sub_gaussianReal m).smul_const (g m))
+    have h0 := integral_add h
+      ((IsGaussian.integrable_fun_id.sub' (integrable_const m)).smul_const (g m))
     rw [integral_smul_const, LMLExplore.integral_sub_gaussianReal, sub_self, zero_smul,
       add_zero] at h0
     simpa [← smul_add] using h0

@@ -368,7 +368,7 @@ lemma run_aggregating_id_eq_run_universalPortfolio (c : ℕ → C)
     filter_upwards [hpos] with u hu
     rw [div_one, Finset.sum_apply, ← sum_neg_distrib, exp_sum, portfolioWealth_def]
     exact prod_congr rfl fun s hs ↦ by rw [neg_neg, id, exp_log (hu s (mem_range.1 hs))]
-  rw [run_aggregating, run_universalPortfolio, Measure.map_id, Measure.integral_gibbs,
+  rw [run_aggregating, run_universalPortfolio, Measure.map_id, integral_tilted,
     integral_congr_ae hexp, ← integral_smul]
   refine integral_congr_ae ?_
   filter_upwards [hexp] with u hu

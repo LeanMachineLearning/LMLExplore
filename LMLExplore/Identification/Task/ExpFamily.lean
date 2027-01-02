@@ -9,6 +9,7 @@ public import LMLExplore.Bandits.Instances
 public import LMLExplore.Identification.Task.Continuity
 public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Mean
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # Transportation costs under per-arm divergences
@@ -541,7 +542,7 @@ lemma cost_gaussianReal {v : α → ℝ≥0} {task : IdentTask α (α → ℝ) �
   rw [cost_def, ENNReal.ofReal_sum_of_nonneg fun c _ ↦
     div_nonneg (mul_nonneg (hw c) (sq_nonneg _)) (by positivity)]
   refine Finset.sum_congr rfl fun c _ ↦ ?_
-  rw [hν, hν, klDiv_gaussianReal_gaussianReal_same_var (hv c), ← ENNReal.ofReal_mul (hw c),
+  rw [hν, hν, Real.klDiv_gaussianReal _ _ (hv c), ← ENNReal.ofReal_mul (hw c),
     mul_div_assoc]
 
 /-- For Gaussian arms with variances `v c ≠ 0`, the transportation cost is symmetric in the two
@@ -549,7 +550,7 @@ vectors of means: `cost_μ(w, μ') = cost_{μ'}(w, μ)`. -/
 lemma cost_comm_gaussianReal {v : α → ℝ≥0} {task : IdentTask α (α → ℝ) ℐ ℝ} (hv : ∀ c, v c ≠ 0)
     (hν : ∀ μ c, task.ν μ c = gaussianReal (μ c) (v c)) (w μ' : α → ℝ) :
     task.cost w μ μ' = task.cost w μ' μ := by
-  simp_rw [cost_def, hν, klDiv_gaussianReal_gaussianReal_same_var (hv _), sub_sq_comm]
+  simp_rw [cost_def, hν, Real.klDiv_gaussianReal _ _ (hv _), sub_sq_comm]
 
 /-- For Gaussian arms with a common variance `σ2 ≠ 0`, the transportation cost is a weighted
 squared distance between the vectors of means: `cost_μ(w, μ') = ∑ c, w c (μ c - μ' c)² / (2 σ2)`. -/
@@ -708,7 +709,7 @@ private lemma klDiv_eq_expFamilyDiv_and_exists_lt_gaussianReal {v : α → ℝ�
     fun c ↦ forall_exists_gt_of_tendsto_atTop
       (fun x _ ↦ tendsto_expFamilyDiv_gaussianReal_atTop 0 (hv c) x) fun x _ ↦
         (eventually_gt_atTop x).mono fun y hy ↦ ⟨mem_expFamilyMeans_gaussianReal 0 (hv c) y, hy⟩⟩
-  rw [hν, hν, klDiv_gaussianReal_gaussianReal_same_var (hv c),
+  rw [hν, hν, Real.klDiv_gaussianReal _ _ (hv c),
     expFamilyDiv_gaussianReal 0 (hv c)]
 
 /-- **Continuity of the cost of the alternatives for Gaussian arms** [DK19, Lemma 27]: for

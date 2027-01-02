@@ -7,6 +7,9 @@ module
 
 public import LMLExplore.Probability.Distributions.Gaussian.Real
 public import TauCeti.Probability.Distributions.Gaussian.Cdf
+import TauCeti.Probability.Distributions.Gaussian.Basic
+import TauCeti.Probability.Distributions.Gaussian.MillsRatio
+import TauCeti.Probability.Distributions.Gaussian.PDF
 
 /-!
 # Tail bounds for Gaussian distributions
@@ -15,7 +18,9 @@ For a standard Gaussian random variable `Z` with density `φ = gaussianPDFReal 0
 
 `t / (1 + t²) φ(t) ≤ P(Z ≥ t) ≤ min (φ(t) / t) (exp (-t² / 2) / 2)`,
 
-and `φ(t) / (1 + t) ≤ P(Z ≥ t)` for `t ≥ 0`, a lower bound that stays meaningful at `t = 0`.
+and `φ(t) / (1 + t) ≤ P(Z ≥ t)` for `t ≥ 0`, a lower bound that stays meaningful at `t = 0`. The
+bounds of the display are in Tau Ceti, stated for `1 - cdf (gaussianReal 0 1) t`. This file has the
+last bound, and upper bounds for the Gaussian laws of every mean and variance.
 
 The inverse `1 / P(Z > u)` of the tail grows like `(1 + u) / φ(u)`. Evaluated at a Gaussian
 point `U ∼ N(-a, 1)` with `a > 0`, its excess over `1` has expectation
@@ -26,41 +31,29 @@ the expected number of rounds at which an optimal arm is underestimated [LS, Exe
 
 ## Main statements
 
-* `LMLExplore.div_mul_gaussianPDFReal_le_measureReal_Ici_gaussianReal_zero_one`: the Mills-ratio
-  lower bound `t / (1 + t²) φ(t) ≤ P(Z ≥ t)`.
 * `LMLExplore.measureReal_Ici_gaussianReal_le_div`: the Mills-ratio upper bound
   `P(X ≥ t) ≤ v φ(t) / (t - μ)` for `X ~ N(μ, v)` of density `φ` and `t > μ`.
 * `LMLExplore.gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one`: the lower
   bound `φ(t) / (1 + t) ≤ P(Z ≥ t)` for `t ≥ 0`.
 * `LMLExplore.eventually_exp_neg_mul_sq_lt_measureReal_Ioi_gaussianReal`: for `a > 1 / (2 v)` and
   `X ~ N(m, v)`, `exp (-a u²) < P(X > u)` for every large enough `u`.
-* `LMLExplore.measureReal_Ici_gaussianReal_zero_one_le_exp`: `P(Z ≥ t) ≤ exp (-t² / 2) / 2` for
-  `t ≥ 0`.
 * `LMLExplore.measureReal_Ici_gaussianReal_le_exp`: the Chernoff bound
   `P(X ≥ t) ≤ exp (-(t - μ)² / (2 v))` for `X ~ N(μ, v)` and `t ≥ μ`, for every variance `v`.
 * `LMLExplore.measureReal_Iic_gaussianReal_le_exp`: the same bound for `P(X ≤ t)` and `t ≤ μ`.
 * `LMLExplore.lintegral_inv_gaussianReal_Ioi_sub_one_le`: for `a > 0` and `U ∼ N(-a, 1)`,
   `𝔼[1 / P(Z > U) - 1] ≤ exp (-a² / 4) / √2 + exp (-a² / 2) (1 / a + 1 / a²)`.
 
-Along the way: the tail probability as an integral of the density
-(`measureReal_Ici_gaussianReal`, `measureReal_Iic_gaussianReal`), `P(X ≥ μ) = 1 / 2` for
-`X ~ N(μ, v)` with `v ≠ 0` (`measureReal_Ici_gaussianReal_self`), the lower tail as an integral of
-`exp (-u² / (2 v))` over a bounded interval (`measureReal_Iic_gaussianReal_eq_sub_integral`), and
-`∫ x in Ioi t, (x - μ) φ x = v φ t` for the density `φ` of `N(μ, v)`
-(`integral_Ioi_sub_mul_gaussianPDFReal`).
+Along the way: the lower tail as an integral of `exp (-u² / (2 v))` over a bounded interval
+(`measureReal_Iic_gaussianReal_eq_sub_integral`), and `∫ x in Ioi t, (x - μ) φ x = v φ t` for the
+density `φ` of `N(μ, v)` (`integral_Ioi_sub_mul_gaussianPDFReal`).
 
 ## Implementation notes
 
-The lower bound `div_mul_gaussianPDFReal_le_measureReal_Ici_gaussianReal_zero_one` and its private
-helpers are adapted from the LMLPapers project (Rémy Degenne),
-`LMLPapers/LeanMachineLearning/ForMathlib/Probability/Distributions/Gaussian/Real.lean` in
-<https://github.com/LeanMachineLearning/LMLPapers>. The upper bound
-`measureReal_Ici_gaussianReal_zero_one_le_exp`, `integral_Ioi_sub_mul_gaussianPDFReal`,
-`measureReal_Ici_gaussianReal` and `measureReal_Ici_gaussianReal_self` are new here, as is the lower
-bound `gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one`, which follows the same
-integration argument with the antiderivative `-φ(x) / (1 + x)`. The Chernoff bound
-`measureReal_Ici_gaussianReal_le_exp` is Mathlib's sub-Gaussian tail bound
-`HasSubgaussianMGF.measure_ge_le` applied to the Gaussian distribution.
+The lower bound `gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one` is a
+consequence of the Birnbaum lower bound on the Mills ratio,
+`TauCeti.Probability.sqrt_sq_add_four_sub_div_two_lt_millsRatio`. The one-sided Chernoff bounds
+`measureReal_Ici_gaussianReal_le_exp` and `measureReal_Iic_gaussianReal_le_exp` are consequences of
+the two-sided one, `TauCeti.Probability.measureReal_gaussianReal_abs_sub_ge_le`.
 
 `measureReal_Iic_gaussianReal_eq_sub_integral` and the Mills-ratio upper bound for every mean and
 variance are adapted from
@@ -84,38 +77,6 @@ open scoped NNReal
 
 namespace LMLExplore
 
-/-- For `v ≠ 0`, the upper tail probability of `N(μ, v)` at `t` is the integral of the density
-over `Ioi t`. -/
-lemma measureReal_Ici_gaussianReal (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) (t : ℝ) :
-    (gaussianReal μ v).real (Ici t) = ∫ x in Ioi t, gaussianPDFReal μ v x := by
-  rw [measureReal_def, gaussianReal_apply_eq_integral μ hv,
-    ENNReal.toReal_ofReal (integral_nonneg (gaussianPDFReal_nonneg μ v)),
-    restrict_Ioi_eq_restrict_Ici]
-
-/-- A Gaussian distribution with nonzero variance puts mass `1 / 2` above its mean. -/
-@[simp]
-lemma measureReal_Ici_gaussianReal_self (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
-    (gaussianReal μ v).real (Ici μ) = 1 / 2 := by
-  have hv' : (0 : ℝ) < v := by positivity
-  have h0 : (gaussianReal 0 v).real (Ici 0) = 1 / 2 := by
-    rw [measureReal_Ici_gaussianReal 0 hv]
-    simp_rw [gaussianPDFReal_def, sub_zero, integral_const_mul,
-      show ∀ x : ℝ, -x ^ 2 / (2 * v) = -(1 / (2 * v)) * x ^ 2 from fun x ↦ by ring]
-    rw [integral_gaussian_Ioi, show π / (1 / (2 * v)) = 2 * π * v by field_simp]
-    have : 0 < √(2 * π * v) := by positivity
-    field_simp
-  have hmap : gaussianReal μ v = (gaussianReal 0 v).map (· + μ) := by
-    rw [gaussianReal_map_add_const, zero_add]
-  rw [hmap, map_measureReal_apply (measurable_add_const μ) measurableSet_Ici,
-    show (· + μ) ⁻¹' Ici μ = Ici (0 : ℝ) by ext x; simp, h0]
-
-/-- For `v ≠ 0`, the lower tail probability of `N(μ, v)` at `t` is the integral of the density
-over `Iic t`. -/
-lemma measureReal_Iic_gaussianReal (μ : ℝ) {v : ℝ≥0} (hv : v ≠ 0) (t : ℝ) :
-    (gaussianReal μ v).real (Iic t) = ∫ x in Iic t, gaussianPDFReal μ v x := by
-  rw [measureReal_def, gaussianReal_apply_eq_integral μ hv,
-    ENNReal.toReal_ofReal (integral_nonneg (gaussianPDFReal_nonneg μ v))]
-
 /-- For `v ≠ 0`, the lower tail probability of `N(μ, v)` at `t` is `1 / 2` minus the integral of
 `exp (-u² / (2 v)) / √(2 π v)` over `[0, μ - t]`, with the sign convention of interval integrals for
 `t > μ`. -/
@@ -137,8 +98,9 @@ lemma measureReal_Iic_gaussianReal_eq_sub_integral (μ : ℝ) {v : ℝ≥0} (hv 
     ring
   have h4 := intervalIntegral.integral_Iic_sub_Iic (hi.integrableOn (s := Iic t))
     (hi.integrableOn (s := Iic μ))
-  rw [← measureReal_Iic_gaussianReal μ hv, ← measureReal_Iic_gaussianReal μ hv,
-    ← cdf_eq_real _ μ, TauCeti.Probability.cdf_gaussianReal_self μ hv, h] at h4
+  rw [← TauCeti.Probability.measureReal_gaussianReal_eq_setIntegral μ hv,
+    ← TauCeti.Probability.measureReal_gaussianReal_eq_setIntegral μ hv, ← cdf_eq_real _ μ,
+    TauCeti.Probability.cdf_gaussianReal_self μ hv, h] at h4
   linarith
 
 /-- `∫ x in Ioi t, (x - μ) φ x = v φ t` for the Gaussian density `φ = gaussianPDFReal μ v`. -/
@@ -152,73 +114,11 @@ lemma integral_Ioi_sub_mul_gaussianPDFReal (μ : ℝ) (v : ℝ≥0) (t : ℝ) :
     ((TauCeti.Probability.hasDerivAt_gaussianPDFReal μ v x).const_mul (v : ℝ)).neg.congr_deriv
       (by field_simp)
   have htend : Tendsto (fun x ↦ -(v * gaussianPDFReal μ v x)) atTop (𝓝 0) := by
-    simpa using ((tendsto_gaussianPDFReal_atTop μ v).const_mul (v : ℝ)).neg
+    simpa using (((TauCeti.Probability.tendsto_gaussianPDFReal_cocompact μ v).mono_left
+      atTop_le_cocompact).const_mul (v : ℝ)).neg
   rw [integral_Ioi_of_hasDerivAt_of_tendsto (hderiv t).continuousAt.continuousWithinAt
     (fun x _ ↦ hderiv x) (integrable_sub_mul_gaussianPDFReal μ v).integrableOn htend]
   ring
-
-/-- Derivative of `-φ x / x` for `x > 0`: it equals `φ x (1 + 1 / x²)`. -/
-private lemma hasDerivAt_neg_gaussianPDFReal_div {x : ℝ} (hx : 0 < x) :
-    HasDerivAt (fun x ↦ -gaussianPDFReal 0 1 x / x)
-      (gaussianPDFReal 0 1 x * (1 + 1 / x ^ 2)) x := by
-  refine (((TauCeti.Probability.hasDerivAt_gaussianPDFReal 0 1 x).neg).div
-    (hasDerivAt_id x) hx.ne').congr_deriv ?_
-  simp only [sub_zero, NNReal.coe_one, div_one, id, Pi.neg_apply]
-  field_simp
-  ring
-
-/-- `-φ x / x` tends to `0` at `+∞`. -/
-private lemma tendsto_neg_gaussianPDFReal_div_atTop :
-    Tendsto (fun x ↦ -gaussianPDFReal 0 1 x / x) atTop (𝓝 0) := by
-  refine squeeze_zero_norm' (a := fun x ↦ (√(2 * π))⁻¹ / x) ?_
-    (tendsto_const_nhds.div_atTop tendsto_id)
-  filter_upwards [eventually_gt_atTop 0] with x hx
-  rw [Real.norm_eq_abs, abs_div, abs_neg, abs_of_pos hx,
-    abs_of_nonneg (gaussianPDFReal_nonneg 0 1 x)]
-  gcongr
-  simpa using TauCeti.Probability.gaussianPDFReal_le 0 1 x
-
-/-- `φ x (1 + 1 / x²) ≤ (1 + 1 / t²) φ x` for `0 < t < x`. -/
-private lemma gaussianPDFReal_mul_le_of_lt {t x : ℝ} (ht : 0 < t) (hx : t < x) :
-    gaussianPDFReal 0 1 x * (1 + 1 / x ^ 2) ≤ (1 + 1 / t ^ 2) * gaussianPDFReal 0 1 x := by
-  rw [mul_comm]
-  gcongr
-  exact gaussianPDFReal_nonneg 0 1 x
-
-/-- `φ x (1 + 1 / x²)` is integrable on `Ioi t` for `t > 0`. -/
-private lemma integrableOn_gaussianPDFReal_mul_Ioi {t : ℝ} (ht : 0 < t) :
-    IntegrableOn (fun x ↦ gaussianPDFReal 0 1 x * (1 + 1 / x ^ 2)) (Ioi t) := by
-  refine ((integrable_gaussianPDFReal 0 1).restrict.const_mul (1 + 1 / t ^ 2)).mono' ?_ ?_
-  · exact ((measurable_gaussianPDFReal 0 1).mul (by fun_prop)).aestronglyMeasurable
-  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with x hx
-    rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (gaussianPDFReal_nonneg 0 1 x) (by positivity))]
-    exact gaussianPDFReal_mul_le_of_lt ht hx
-
-/-- `∫ x in Ioi t, φ x (1 + 1 / x²) = φ t / t` for `t > 0` and the standard Gaussian density
-`φ = gaussianPDFReal 0 1`. -/
-private lemma integral_Ioi_gaussianPDFReal_mul_zero_one {t : ℝ} (ht : 0 < t) :
-    ∫ x in Ioi t, gaussianPDFReal 0 1 x * (1 + 1 / x ^ 2) = gaussianPDFReal 0 1 t / t := by
-  rw [integral_Ioi_of_hasDerivAt_of_tendsto
-    (hasDerivAt_neg_gaussianPDFReal_div ht).continuousAt.continuousWithinAt
-    (fun x hx ↦ hasDerivAt_neg_gaussianPDFReal_div (ht.trans hx))
-    (integrableOn_gaussianPDFReal_mul_Ioi ht) tendsto_neg_gaussianPDFReal_div_atTop]
-  ring
-
-/-- **Mills-ratio lower bound**: `t / (1 + t²) φ(t) ≤ P(Z ≥ t)` for a standard Gaussian `Z` and
-`t > 0`, where `φ = gaussianPDFReal 0 1` is its density. -/
-lemma div_mul_gaussianPDFReal_le_measureReal_Ici_gaussianReal_zero_one {t : ℝ} (ht : 0 < t) :
-    t / (1 + t ^ 2) * gaussianPDFReal 0 1 t ≤ (gaussianReal 0 1).real (Ici t) := by
-  rw [measureReal_Ici_gaussianReal 0 one_ne_zero]
-  have h : gaussianPDFReal 0 1 t / t ≤ (1 + 1 / t ^ 2) * ∫ x in Ioi t, gaussianPDFReal 0 1 x := by
-    rw [← integral_Ioi_gaussianPDFReal_mul_zero_one ht, ← integral_const_mul]
-    exact setIntegral_mono_on (integrableOn_gaussianPDFReal_mul_Ioi ht)
-      ((integrable_gaussianPDFReal 0 1).restrict.const_mul _) measurableSet_Ioi
-      fun x hx ↦ gaussianPDFReal_mul_le_of_lt ht hx
-  calc t / (1 + t ^ 2) * gaussianPDFReal 0 1 t
-      = t ^ 2 / (1 + t ^ 2) * (gaussianPDFReal 0 1 t / t) := by field_simp
-    _ ≤ t ^ 2 / (1 + t ^ 2) * ((1 + 1 / t ^ 2) * ∫ x in Ioi t, gaussianPDFReal 0 1 x) := by
-        gcongr
-    _ = ∫ x in Ioi t, gaussianPDFReal 0 1 x := by field_simp; ring
 
 /-- **Mills-ratio upper bound**: `P(X ≥ t) ≤ v φ(t) / (t - μ)` for `X ~ N(μ, v)` and `t > μ`, where
 `φ = gaussianPDFReal μ v` is its density. -/
@@ -227,7 +127,8 @@ lemma measureReal_Ici_gaussianReal_le_div {μ t : ℝ} (v : ℝ≥0) (ht : μ < 
   rcases eq_or_ne v 0 with rfl | hv
   · simp [ht]
   have ht' : 0 < t - μ := sub_pos.2 ht
-  rw [measureReal_Ici_gaussianReal μ hv, le_div_iff₀ ht', ← integral_Ioi_sub_mul_gaussianPDFReal,
+  rw [TauCeti.Probability.measureReal_gaussianReal_eq_setIntegral μ hv,
+    integral_Ici_eq_integral_Ioi, le_div_iff₀ ht', ← integral_Ioi_sub_mul_gaussianPDFReal,
     ← integral_mul_const]
   refine setIntegral_mono_on ((integrable_gaussianPDFReal μ v).integrableOn.mul_const _)
     (integrable_sub_mul_gaussianPDFReal μ v).integrableOn measurableSet_Ioi fun x hx ↦ ?_
@@ -236,55 +137,29 @@ lemma measureReal_Ici_gaussianReal_le_div {μ t : ℝ} (v : ℝ≥0) (ht : μ < 
   · exact gaussianPDFReal_nonneg _ _ _
   · exact (mem_Ioi.1 hx).le
 
-/-- Derivative of `-φ x / (1 + x)` for `x ≥ 0`: it equals `φ x (x² + x + 1) / (1 + x)²`. -/
-private lemma hasDerivAt_neg_gaussianPDFReal_div_one_add {x : ℝ} (hx : 0 ≤ x) :
-    HasDerivAt (fun x ↦ -gaussianPDFReal 0 1 x / (1 + x))
-      (gaussianPDFReal 0 1 x * ((x ^ 2 + x + 1) / (1 + x) ^ 2)) x := by
-  have h1 : 1 + x ≠ 0 := by positivity
-  refine (((TauCeti.Probability.hasDerivAt_gaussianPDFReal 0 1 x).neg).div
-    ((hasDerivAt_id x).const_add 1) h1).congr_deriv ?_
-  simp only [sub_zero, NNReal.coe_one, div_one, id, Pi.neg_apply]
-  field_simp
-  ring
-
-/-- `-φ x / (1 + x)` tends to `0` at `+∞`. -/
-private lemma tendsto_neg_gaussianPDFReal_div_one_add_atTop :
-    Tendsto (fun x ↦ -gaussianPDFReal 0 1 x / (1 + x)) atTop (𝓝 0) := by
-  simpa using (tendsto_gaussianPDFReal_atTop 0 1).neg.div_atTop
-    (tendsto_atTop_add_const_left _ 1 tendsto_id)
-
 /-- **Lower bound on the Gaussian tail**: `φ(t) / (1 + t) ≤ P(Z ≥ t)` for a standard Gaussian `Z`
-and `t ≥ 0`, where `φ = gaussianPDFReal 0 1` is its density. Unlike the Mills-ratio lower bound
-`div_mul_gaussianPDFReal_le_measureReal_Ici_gaussianReal_zero_one`, it is not trivial at
-`t = 0`. -/
+and `t ≥ 0`, where `φ = gaussianPDFReal 0 1` is its density. Unlike the lower bound
+`t / (1 + t²) φ(t)`, `TauCeti.Probability.mul_gaussianPDFReal_le_one_add_sq_mul_one_sub_cdf`, it
+is not trivial at `t = 0`. -/
 lemma gaussianPDFReal_div_one_add_le_measureReal_Ici_gaussianReal_zero_one {t : ℝ} (ht : 0 ≤ t) :
     gaussianPDFReal 0 1 t / (1 + t) ≤ (gaussianReal 0 1).real (Ici t) := by
-  -- `φ(t) / (1 + t)` is the integral over `Ioi t` of `φ x (x² + x + 1) / (1 + x)² ≤ φ x`
-  have hle : ∀ x ∈ Ioi t, gaussianPDFReal 0 1 x * ((x ^ 2 + x + 1) / (1 + x) ^ 2) ≤
-      gaussianPDFReal 0 1 x := fun x hx ↦ by
-    have hx : 0 ≤ x := ht.trans (le_of_lt hx)
-    refine mul_le_of_le_one_right (gaussianPDFReal_nonneg 0 1 x) ?_
-    rw [div_le_one (by positivity)]
-    nlinarith
-  have hint : IntegrableOn (fun x ↦ gaussianPDFReal 0 1 x * ((x ^ 2 + x + 1) / (1 + x) ^ 2))
-      (Ioi t) := by
-    refine (integrable_gaussianPDFReal 0 1).integrableOn.mono'
-      ((measurable_gaussianPDFReal 0 1).mul (by fun_prop)).aestronglyMeasurable ?_
-    filter_upwards [ae_restrict_mem measurableSet_Ioi] with x hx
-    have hx0 : 0 ≤ x := ht.trans (le_of_lt hx)
-    rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (gaussianPDFReal_nonneg 0 1 x)
-      (by positivity))]
-    exact hle x hx
-  have h_eq : ∫ x in Ioi t, gaussianPDFReal 0 1 x * ((x ^ 2 + x + 1) / (1 + x) ^ 2) =
-      gaussianPDFReal 0 1 t / (1 + t) := by
-    rw [integral_Ioi_of_hasDerivAt_of_tendsto
-      (hasDerivAt_neg_gaussianPDFReal_div_one_add ht).continuousAt.continuousWithinAt
-      (fun x hx ↦ hasDerivAt_neg_gaussianPDFReal_div_one_add (ht.trans (le_of_lt hx))) hint
-      tendsto_neg_gaussianPDFReal_div_one_add_atTop]
-    ring
-  rw [measureReal_Ici_gaussianReal 0 one_ne_zero, ← h_eq]
-  exact setIntegral_mono_on hint (integrable_gaussianPDFReal 0 1).integrableOn measurableSet_Ioi
-    hle
+  have hx0 : 0 ≤ (1 + t)⁻¹ := by positivity
+  have hx1 : (1 + t)⁻¹ ≤ 1 := inv_le_one_of_one_le₀ (by linarith)
+  have hx : (1 + t)⁻¹ * (1 + t) = 1 := inv_mul_cancel₀ (by positivity)
+  -- `1 / (1 + t)` is at most the Birnbaum lower bound on the Mills ratio
+  have h : (1 + t)⁻¹ ≤ (√(t ^ 2 + 4) - t) / 2 := by
+    have : 2 * (1 + t)⁻¹ + t ≤ √(t ^ 2 + 4) :=
+      le_sqrt_of_sq_le (by nlinarith [mul_le_mul_of_nonneg_left hx1 hx0])
+    linarith
+  calc gaussianPDFReal 0 1 t / (1 + t) = (1 + t)⁻¹ * gaussianPDFReal 0 1 t := by
+        rw [div_eq_inv_mul]
+    _ ≤ TauCeti.Probability.millsRatio t * gaussianPDFReal 0 1 t := by
+        gcongr
+        · exact gaussianPDFReal_nonneg 0 1 t
+        · exact h.trans (TauCeti.Probability.sqrt_sq_add_four_sub_div_two_lt_millsRatio t).le
+    _ = (gaussianReal 0 1).real (Ici t) := by
+        simp [TauCeti.Probability.measureReal_Ici_gaussianReal_eq_one_sub_cdf 0 one_ne_zero,
+          TauCeti.Probability.millsRatio_mul_gaussianPDFReal]
 
 /-- **The Gaussian tail decays no faster than its Chernoff bound, on the exponential scale**: for a
 nonzero variance `v` and `a > 1 / (2 v)`, `exp (-a u²) < P(X > u)` for `X ~ N(m, v)` and every large
@@ -325,53 +200,25 @@ lemma eventually_exp_neg_mul_sq_lt_measureReal_Ioi_gaussianReal (m : ℝ) {v : �
           TauCeti.Probability.measureReal_Ioi_gaussianReal_eq_cdf 0 one_ne_zero]
         simp [ht, ← neg_div]
 
-/-- `φ x ≤ exp (-t² / 2) φ_t x` for `0 ≤ t ≤ x`, where `φ = gaussianPDFReal 0 1` and
-`φ_t = gaussianPDFReal t 1` is the density of `N(t, 1)`. -/
-private lemma gaussianPDFReal_zero_one_le_exp_mul {t x : ℝ} (ht : 0 ≤ t) (hx : t ≤ x) :
-    gaussianPDFReal 0 1 x ≤ exp (-t ^ 2 / 2) * gaussianPDFReal t 1 x := by
-  calc gaussianPDFReal 0 1 x = (√(2 * π))⁻¹ * exp (-(x ^ 2 / 2)) :=
-        TauCeti.Probability.gaussianPDFReal_zero_one x
-    _ ≤ (√(2 * π))⁻¹ * exp (-t ^ 2 / 2 + -(x - t) ^ 2 / 2) := by gcongr; nlinarith
-    _ = exp (-t ^ 2 / 2) * gaussianPDFReal t 1 x := by
-        rw [gaussianPDFReal_def, exp_add, NNReal.coe_one, mul_one, mul_one]
-        ring
-
 /-- The Chernoff bound for the upper tail of a Gaussian distribution: for `X ~ N(μ, v)` and
 `t ≥ μ`, `P(X ≥ t) ≤ exp (-(t - μ)² / (2 v))`. It holds for every variance `v`: for `v = 0` the
 right-hand side is `exp 0 = 1` with Lean's division by zero. -/
 lemma measureReal_Ici_gaussianReal_le_exp {μ t : ℝ} (v : ℝ≥0) (ht : μ ≤ t) :
-    (gaussianReal μ v).real (Ici t) ≤ exp (-(t - μ) ^ 2 / (2 * v)) := by
-  have h := (hasSubgaussianMGF_sub_of_hasLaw_gaussianReal
-    (HasLaw.id (μ := gaussianReal μ v))).measure_ge_le (sub_nonneg.2 ht)
-  convert h using 2
-  ext x
-  simp
+    (gaussianReal μ v).real (Ici t) ≤ exp (-(t - μ) ^ 2 / (2 * v)) :=
+  (measureReal_mono fun _ hx ↦
+    mem_ofPred.2 ((sub_le_sub_right (mem_Ici.1 hx) μ).trans (le_abs_self _))).trans
+    (TauCeti.Probability.measureReal_gaussianReal_abs_sub_ge_le μ v (sub_nonneg.2 ht))
 
 /-- The Chernoff bound for the lower tail of a Gaussian distribution: for `X ~ N(μ, v)` and
 `t ≤ μ`, `P(X ≤ t) ≤ exp (-(t - μ)² / (2 v))`. It holds for every variance `v`: for `v = 0` the
 right-hand side is `exp 0 = 1` with Lean's division by zero. -/
 lemma measureReal_Iic_gaussianReal_le_exp {μ t : ℝ} (v : ℝ≥0) (ht : t ≤ μ) :
     (gaussianReal μ v).real (Iic t) ≤ exp (-(t - μ) ^ 2 / (2 * v)) := by
-  have h := measureReal_Ici_gaussianReal_le_exp v (neg_le_neg ht)
-  rw [← gaussianReal_map_neg, map_measureReal_apply measurable_neg measurableSet_Ici] at h
-  convert h using 2
-  · ext x
-    simp
-  · ring
-
-/-- `P(Z ≥ t) ≤ exp (-t² / 2) / 2` for a standard Gaussian `Z` and `t ≥ 0`. -/
-lemma measureReal_Ici_gaussianReal_zero_one_le_exp {t : ℝ} (ht : 0 ≤ t) :
-    (gaussianReal 0 1).real (Ici t) ≤ exp (-t ^ 2 / 2) / 2 := by
-  have h_half : ∫ x in Ioi t, gaussianPDFReal t 1 x = 1 / 2 := by
-    rw [← measureReal_Ici_gaussianReal t one_ne_zero,
-      measureReal_Ici_gaussianReal_self t one_ne_zero]
-  rw [measureReal_Ici_gaussianReal 0 one_ne_zero,
-    show exp (-t ^ 2 / 2) / 2 = exp (-t ^ 2 / 2) * ∫ x in Ioi t, gaussianPDFReal t 1 x by
-      rw [h_half]; ring,
-    ← integral_const_mul]
-  exact setIntegral_mono_on (integrable_gaussianPDFReal 0 1).integrableOn
-    ((integrable_gaussianPDFReal t 1).integrableOn.const_mul _) measurableSet_Ioi
-    fun x hx ↦ gaussianPDFReal_zero_one_le_exp_mul ht (le_of_lt hx)
+  rw [sub_sq_comm]
+  refine (measureReal_mono fun x hx ↦ ?_).trans
+    (TauCeti.Probability.measureReal_gaussianReal_abs_sub_ge_le μ v (sub_nonneg.2 ht))
+  rw [mem_ofPred, abs_sub_comm]
+  exact (sub_le_sub_left (mem_Iic.1 hx) μ).trans (le_abs_self _)
 
 /-- For `u ≤ 0`, `1 / P(Z > u) - 1 ≤ exp (-u² / 2)` for a standard Gaussian `Z`: the tail
 `q = P(Z > -u)` is at most `exp (-u² / 2) / 2 ≤ 1 / 2`, and `1 / (1 - q) - 1 ≤ 2 q`. -/
@@ -383,9 +230,9 @@ private lemma inv_measureReal_Ioi_sub_one_le_exp {u : ℝ} (hu : u ≤ 0) :
     simp [TauCeti.Probability.cdf_gaussianReal_zero_one_neg]
   set q := (gaussianReal 0 1).real (Ioi (-u))
   have hq_le : q ≤ exp (-u ^ 2 / 2) / 2 := by
-    calc q ≤ (gaussianReal 0 1).real (Ici (-u)) := measureReal_mono Ioi_subset_Ici_self
-      _ ≤ exp (-(-u) ^ 2 / 2) / 2 := measureReal_Ici_gaussianReal_zero_one_le_exp (by linarith)
-      _ = exp (-u ^ 2 / 2) / 2 := by rw [neg_sq]
+    rw [← neg_sq u]
+    exact (Measure.measureReal_Ioi_eq_one_sub_cdf _ _).trans_le
+      (TauCeti.Probability.one_sub_cdf_gaussianReal_le_exp_div_two (by linarith))
   have hexp : exp (-u ^ 2 / 2) ≤ 1 := exp_le_one_iff.2 (by nlinarith)
   have hp : 0 < 1 - q := by linarith
   rw [show (gaussianReal 0 1).real (Ioi u) = 1 - q by linarith, inv_eq_one_div,

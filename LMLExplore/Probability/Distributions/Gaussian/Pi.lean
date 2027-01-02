@@ -7,30 +7,23 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.Distributions.Gaussian.Real
-public import Mathlib.Probability.HasLaw
 import LMLExplore.Algebra.Group.Pi.Lemmas
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.MeasurableSpace.Constructions
-import LMLExplore.Probability.Distributions.Gaussian.Real
 import TauCeti.Probability.Distributions.Gaussian.Affine
-import TauCeti.Probability.Distributions.Gaussian.Symmetry
 
 /-!
 # Products of real Gaussian laws
 
 A vector with independent real Gaussian coordinates has the law
-`Measure.pi fun i ↦ gaussianReal (m i) (v i)`. This file gives the laws of its images by affine
-maps and changes of sign of the coordinates, of the linear combinations of the coordinates, and of
-the vector after one step of a random walk along a coordinate.
+`Measure.pi fun i ↦ gaussianReal (m i) (v i)`. This file gives the laws of its images by affine maps
+of the coordinates and of the vector after one step of a random walk along a coordinate.
 
 ## Main statements
 
 * `ProbabilityTheory.map_add_mul_pi_gaussianReal`: the law of `(a i + c i * x i)_i`.
 * `ProbabilityTheory.map_sqrt_mul_pi_gaussianReal`: for independent standard Gaussian variables
   `x i`, the variables `√(v i) * x i` are independent and centered, with variances `v i`.
-* `ProbabilityTheory.measurePreserving_mul_pi_gaussianReal`: changing the signs of some coordinates
-  of a vector of independent centered Gaussian variables preserves its law.
-* `ProbabilityTheory.hasLaw_sum_mul_pi_gaussianReal`: the law of `∑ i, c i * x i`.
 * `ProbabilityTheory.map_add_single_pi_gaussianReal`: **one step of a Gaussian random walk along a
   coordinate**. Adding an independent variable of law `𝒩(m', w)` to the coordinate `a` of a vector
   with independent coordinates of laws `𝒩(m i, v i)` adds `m'` to the mean `m a` and `w` to the
@@ -77,29 +70,6 @@ theorem map_sqrt_mul_pi_gaussianReal (v : ι → ℝ≥0) :
   congr 1
   ext
   simp
-
-/-- Changing the signs of some coordinates of a vector of independent centered Gaussian variables
-preserves its law. -/
-lemma measurePreserving_mul_pi_gaussianReal (v : ι → ℝ≥0) {η : ι → ℝ} (hη : ∀ i, |η i| = 1) :
-    MeasurePreserving (fun (x : ι → ℝ) i ↦ η i * x i) (Measure.pi fun i ↦ gaussianReal 0 (v i))
-      (Measure.pi fun i ↦ gaussianReal 0 (v i)) := by
-  have hind : iIndepFun (fun i (x : ι → ℝ) ↦ x i) (Measure.pi fun i ↦ gaussianReal 0 (v i)) :=
-    iIndepFun_pi (X := fun _ x ↦ x) fun _ ↦ aemeasurable_id
-  exact ⟨by fun_prop, (hind.hasLaw_pi_mul_gaussianReal_of_abs_eq_one
-    (fun i ↦ (measurePreserving_eval (fun i ↦ gaussianReal 0 (v i)) i).hasLaw) hη).map_eq⟩
-
-/-- If the variables `x i` are independent with laws `𝒩(m i, v i)`, then `∑ i, c i * x i` has the
-law `𝒩(∑ i, c i * m i, ∑ i, c i ^ 2 * v i)`. -/
-theorem hasLaw_sum_mul_pi_gaussianReal (m : ι → ℝ) (v : ι → ℝ≥0) (c : ι → ℝ) :
-    HasLaw (fun x : ι → ℝ ↦ ∑ i, c i * x i)
-      (gaussianReal (∑ i, c i * m i) (∑ i, .mk (c i ^ 2) (sq_nonneg _) * v i))
-      (Measure.pi fun i ↦ gaussianReal (m i) (v i)) := by
-  have hind : iIndepFun (fun i (x : ι → ℝ) ↦ c i * x i)
-      (Measure.pi fun i ↦ gaussianReal (m i) (v i)) :=
-    (iIndepFun_pi (X := fun _ x ↦ x) fun _ ↦ aemeasurable_id).comp (fun i x ↦ c i * x)
-      fun i ↦ by fun_prop
-  exact hind.hasLaw_sum_gaussianReal (fun i ↦ gaussianReal_const_mul
-    (measurePreserving_eval (fun i ↦ gaussianReal (m i) (v i)) i).hasLaw (c i)) Finset.univ
 
 /-- **One step of a Gaussian random walk along a coordinate.** If the variables `x i` are
 independent with laws `𝒩(m i, v i)`, then adding to the coordinate `a` of `x` an independent

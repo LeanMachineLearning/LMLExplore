@@ -53,6 +53,8 @@ measure proves the lower bound of Cramér's theorem.
   `μ.tilted (t * X ·)` has density `exp (t X - c)` with respect to `μ`.
 * `ProbabilityTheory.isProbabilityMeasure_tilted_mul_of_mgf_pos`: if `mgf X μ t` is positive, the
   tilt `μ.tilted (t * X ·)` is a probability measure.
+* `ProbabilityTheory.integrable_tilted_neg_div_of_le`: if `L` is almost surely bounded below under a
+  finite measure `μ` and `lam > 0`, then `L` is integrable under `μ.tilted fun ω ↦ -L ω / lam`.
 * `ProbabilityTheory.tilted_mul_apply_mem_Icc`: if `a ≤ t X ≤ b` on `A`, then
   `μ.tilted (t * X ·) A` lies between `exp (a - cgf X μ t) μ(A)` and `exp (b - cgf X μ t) μ(A)`.
 * `ProbabilityTheory.exp_mul_le_measureReal_abs_sub_deriv_cgf_le`: for `t` in the interior of
@@ -186,6 +188,25 @@ lemma isProbabilityMeasure_tilted_mul_of_mgf_pos (h : 0 < mgf X μ t) :
   -- The moment generating function of the zero measure is `0`.
   have : NeZero μ := ⟨by rintro rfl; simp at h⟩
   exact isProbabilityMeasure_tilted (mgf_pos_iff.1 h)
+
+/-! ### Integrability under an exponential tilt -/
+
+/-- If `L` is almost surely bounded below under a finite measure `μ`, then at every temperature
+`lam > 0` it is integrable under the Gibbs measure `μ.tilted fun ω ↦ -L ω / lam`. -/
+lemma integrable_tilted_neg_div_of_le [IsFiniteMeasure μ] {L : Ω → ℝ} {lam c : ℝ}
+    (hlam : 0 < lam) (hc : ∀ᵐ ω ∂μ, c ≤ L ω) :
+    Integrable L (μ.tilted fun ω ↦ -L ω / lam) := by
+  simp only [div_eq_inv_mul]
+  by_cases h_int : Integrable (fun ω ↦ exp (lam⁻¹ * -L ω)) μ
+  · have hL := aemeasurable_of_aemeasurable_exp_mul (inv_pos.2 hlam).ne' h_int.aemeasurable
+    -- every `t > 0` is in `integrableExpSet (-L) μ`, so `lam⁻¹` is in its interior
+    have hsub : Ioi 0 ⊆ integrableExpSet (fun ω ↦ -L ω) μ := fun t ht ↦
+      integrable_exp_mul_of_le t (-c) (mem_Ioi.1 ht).le hL (hc.mono fun _ h ↦ neg_le_neg h)
+    have h := (memLp_tilted_mul (interior_maximal hsub isOpen_Ioi (inv_pos.2 hlam)) 1).integrable
+      (by simp)
+    simpa only [neg_neg] using h.fun_neg
+  · rw [tilted_of_not_integrable h_int]
+    exact integrable_zero_measure
 
 /-! ### Lower bounds on probabilities by exponential tilting -/
 

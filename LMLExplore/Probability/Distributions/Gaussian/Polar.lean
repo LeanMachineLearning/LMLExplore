@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Distributions.Chi
 import LMLExplore.MeasureTheory.Constructions.HaarToSphere
 import TauCeti.Probability.Distributions.Uniform.Sphere.Basic
 import TauCeti.Probability.Distributions.Chi.Moments
+import TauCeti.Probability.Distributions.Gaussian.NullSets
 import LMLExplore.Probability.Moments.Basic
 
 /-!
@@ -35,9 +36,8 @@ monotone likelihood ratio of the noncentral `t` laws [Kru54].
 
 ## Main statements
 
-* `LMLExplore.stdGaussian_absolutelyContinuous_volume`,
-  `LMLExplore.volume_absolutelyContinuous_stdGaussian`: the standard Gaussian law and Lebesgue
-  measure are equivalent; in positive dimension the Gaussian law has no atoms.
+* In positive dimension the standard Gaussian law has no atoms, an instance of
+  `NullSingletonClass`.
 * `LMLExplore.map_log_norm_prod_normalize_stdGaussian`: `log ‖Z‖` and `Z / ‖Z‖` are independent.
 * `LMLExplore.integrable_log_norm_stdGaussian`: `log ‖Z‖` is integrable.
 * `LMLExplore.exists_lintegral_ofReal_neg_log_norm_add_le`: the negative part of `log ‖c + Z‖`
@@ -86,22 +86,9 @@ namespace LMLExplore
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]
 
-variable (E) in
-/-- The standard Gaussian law is absolutely continuous with respect to Lebesgue measure. -/
-theorem stdGaussian_absolutelyContinuous_volume : stdGaussian E ≪ volume := by
-  rw [stdGaussian_eq_withDensity_norm E]
-  exact withDensity_absolutelyContinuous _ _
-
-variable (E) in
-/-- Lebesgue measure is absolutely continuous with respect to the standard Gaussian law. -/
-theorem volume_absolutelyContinuous_stdGaussian : (volume : Measure E) ≪ stdGaussian E := by
-  rw [stdGaussian_eq_withDensity_norm E]
-  exact withDensity_absolutelyContinuous' (by fun_prop)
-    (ae_of_all _ fun x ↦ (ENNReal.ofReal_pos.mpr (by positivity)).ne')
-
 /-- In positive dimension, a standard Gaussian vector has no atoms. -/
 instance [Nontrivial E] : NullSingletonClass (stdGaussian E) :=
-  ⟨fun c ↦ stdGaussian_absolutelyContinuous_volume E (measure_singleton c)⟩
+  ⟨fun c ↦ stdGaussian_absolutelyContinuous_volume (measure_singleton c)⟩
 
 /-- **The log-radius and the direction of a standard Gaussian vector are independent.** -/
 theorem map_log_norm_prod_normalize_stdGaussian [Nontrivial E] :

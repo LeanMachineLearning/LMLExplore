@@ -191,7 +191,8 @@ total loss of the plays exceeds that of every `u ∈ V` by at most
 theorem sum_apply_le_sum_apply_add_of_expConcaveOn_uniformConvexMeasure (hVk : IsCompact V)
     (hα : 0 < α) (hlam : ∀ t, α⁻¹ ≤ lam t) (hmono : Monotone lam)
     (hℓ : ∀ t < n, ExpConcaveOn V α (ℓ t)) (hℓc : ∀ t < n, ContinuousOn (ℓ t) V)
-    (hx : ∀ t < n, x t = ∫ y, y ∂(V.uniformConvexMeasure.gibbs (∑ s ∈ range t, ℓ s) (lam t)))
+    (hx : ∀ t < n, x t =
+      ∫ y, y ∂(V.uniformConvexMeasure.tilted fun y ↦ -(∑ s ∈ range t, ℓ s) y / lam t))
     (hu : u ∈ V) :
     ∑ t ∈ range n, ℓ t (x t) ≤ ∑ t ∈ range n, ℓ t u + lam (n - 1) *
       (finrank ℝ (vectorSpan ℝ V) * (1 + log (n / finrank ℝ (vectorSpan ℝ V) + 1))) := by
@@ -263,8 +264,8 @@ theorem sum_loss_le_sum_loss_add_of_isSubstitutionOn_uniformConvexMeasure {loss 
     (hγ : ∀ t < n, AEMeasurable (γ t) V.uniformConvexMeasure) (hγS : ∀ t < n, ∀ θ ∈ V, γ t θ ∈ S)
     (hm : ∀ t < n, AEMeasurable (fun g ↦ loss g (ω t)) (V.uniformConvexMeasure.map (γ t)))
     (hK : ∀ t < n, LipschitzOnWith (K t) (fun θ ↦ loss (γ t θ) (ω t)) V)
-    (hx : ∀ t < n, x t = s ((V.uniformConvexMeasure.gibbs
-      (∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) (lam t)).map (γ t))) (hu : u ∈ V) :
+    (hx : ∀ t < n, x t = s ((V.uniformConvexMeasure.tilted
+      fun θ ↦ -(∑ r ∈ range t, fun θ ↦ loss (γ r θ) (ω r)) θ / lam t).map (γ t))) (hu : u ∈ V) :
     ∑ t ∈ range n, loss (x t) (ω t) ≤ ∑ t ∈ range n, loss (γ t u) (ω t) + lam (n - 1) *
       (finrank ℝ (vectorSpan ℝ V) * (1 + log (max 1 ((∑ t ∈ range n, (K t : ℝ)) * Metric.diam V /
         (lam (n - 1) * finrank ℝ (vectorSpan ℝ V)))))) := by
