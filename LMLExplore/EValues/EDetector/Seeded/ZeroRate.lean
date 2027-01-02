@@ -88,10 +88,7 @@ theorem lintegral_prod_infinitePi_le_of_bipolarRate_eq_zero [IsProbabilityMeasur
         ∫⁻ ω, f ω ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ P) :=
     (measurePreserving_seedOfObs π fun _ ↦ P).lintegral_comp hfm
   have hle (P) (hP : P ∈ S₁) : P univ ≤ 1 := have := hS₁ P hP; prob_le_one
-  have hS : ∀ R ∈ image2 Measure.prod {π} S₁, IsProbabilityMeasure R := by
-    rintro _ ⟨_, rfl, P, hP, rfl⟩
-    have := hS₁ P hP
-    infer_instance
+  have hS := isProbabilityMeasure_of_mem_image2_prod (S := {π}) (by simpa) hS₁
   rw [← bipolarRate_prod_left π Q hle, bipolarRate_eq_zero_iff_mem_iidSaturation _
     fun R hR ↦ have := hS R hR; prob_le_one] at h₀
   rw [← hpairs Q]
