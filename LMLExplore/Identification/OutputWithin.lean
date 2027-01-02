@@ -5,9 +5,8 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.Identification.Basic
+public import LMLExplore.Identification.Correctness.Basic
 public import LMLExplore.SequentialLearning.StopRound
-import LMLExplore.Probability.HasCondDistrib
 
 /-!
 # The conditional law of the output given the first rounds
@@ -43,6 +42,11 @@ rounds, for example tests.
   independently of the first `n` rounds given the stopped history.
 * `LMLExplore.Identification.map_restrict_runMeasure_eq_compProd_outputWithin`: the case of the
   canonical run of `A` in an environment.
+* `Learning.IdentAlg.lintegral_outputWithin_history_eq_histOutputMeasure`: along every
+  algorithm-environment sequence of the sampling rule of `A` in `env`, the mean of the mass that the
+  kernel gives to a measurable set is the mass that the joint law `histOutputMeasure A env` of the
+  stopped history and of the output gives to the event that `A` stops within `n` rounds with an
+  output in this set.
 * `Learning.IdentAlg.IsRun.measure_stoppingTime_le_and_mem_eq_lintegral_outputWithin`: along every
   run, the mean of the kernel is the probability that `A` stops within `n` rounds with an output in
   a given set, and
@@ -53,7 +57,8 @@ rounds, for example tests.
 
 This file is adapted from
 `EValuesResearch/ForLMLExplore/Identification/Correctness/OutputBefore.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, and the mean of the kernel along an
+algorithm-environment sequence from the same file at commit `d64e10e`.
 -/
 
 public section
@@ -179,6 +184,33 @@ theorem map_restrict_stoppingTime_le_eq_compProd_outputWithin [IsFiniteMeasure P
   rw [Measure.restrict_apply' (hτ ▸ hhist hstop), mk_preimage_prod, inter_comm, ← inter_assoc, h]
   simp only [Kernel.prodMkRight_apply]
 
+/-- **The mean of the kernel `A.outputWithin n`** at the history of the first `n` rounds, along
+every algorithm-environment sequence of the sampling rule of `A` in `env`, is the mass that
+`histOutputMeasure A env` gives to the event that `A` stops within `n` rounds with an output in the
+measurable set `C`. -/
+theorem lintegral_outputWithin_history_eq_histOutputMeasure [IsProbabilityMeasure P]
+    {env : Environment 𝓞 𝓐 𝓨} (h : IsAlgEnvSeq O X Y A.alg env P) (n : ℕ) {C : Set 𝓓}
+    (hC : MeasurableSet C) :
+    ∫⁻ ω, A.outputWithin n (history O X Y n ω) C ∂P =
+      histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ n ∧ p.2 ∈ C} := by
+  have hE : MeasurableSet (A.stopSet ∩ {x | x.1 ≤ n}) :=
+    A.measurableSet_stopSet.inter (measurableSet_sigma_fst_le n)
+  have hτ : {ω | A.stoppingTime O X Y ω ≤ n} =
+      A.stoppedHist O X Y ⁻¹' (A.stopSet ∩ {x | x.1 ≤ n}) := by
+    ext ω
+    simp only [mem_ofPred_eq, mem_preimage, mem_inter_iff, stoppedHist_mem_stopSet_and_fst_le_iff]
+  have hprod : {p : (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × 𝓓 | p.1 ∈ A.stopSet ∧ p.1.1 ≤ n ∧ p.2 ∈ C} =
+      (A.stopSet ∩ {x | x.1 ≤ n}) ×ˢ C := by
+    ext p
+    simp only [mem_ofPred_eq, mem_prod, mem_inter_iff, and_assoc]
+  have hlaw : P.map (A.stoppedHist O X Y) = stoppedHistMeasure A.alg env A.stopSet := by
+    rw [stoppedHist_def, stoppingTime_def]
+    exact (h.hasLaw_stoppedValue_sigmaHistory A.measurableSet_stopSet).map_eq
+  rw [← setLIntegral_univ, setLIntegral_outputWithin_history h.measurable_obs h.measurable_action
+    h.measurable_feedback, inter_univ, hτ, hprod, histOutputMeasure_def,
+    Measure.compProd_apply_prod hE hC, ← hlaw, setLIntegral_map hE (A.output.measurable_coe hC)
+      (A.measurable_stoppedHist h.measurable_obs h.measurable_action h.measurable_feedback)]
+
 /-- **The probability to stop within `n` rounds with an output in `C`** is the mean of the kernel
 `A.outputWithin n` at the history of the first `n` rounds, along every run of `A`. -/
 theorem IsRun.measure_stoppingTime_le_and_mem_eq_lintegral_outputWithin [IsProbabilityMeasure P]
@@ -186,17 +218,14 @@ theorem IsRun.measure_stoppingTime_le_and_mem_eq_lintegral_outputWithin [IsProba
     (hC : MeasurableSet C) :
     P {ω | A.stoppingTime O X Y ω ≤ n ∧ out ω ∈ C} =
       ∫⁻ ω, A.outputWithin n (history O X Y n ω) C ∂P := by
-  have hseq := h.isAlgEnvSeq
-  have hE : MeasurableSet (A.stopSet ∩ {x | x.1 ≤ n}) :=
-    A.measurableSet_stopSet.inter (measurableSet_sigma_fst_le n)
-  have hτ : {ω | A.stoppingTime O X Y ω ≤ n} =
-      A.stoppedHist O X Y ⁻¹' (A.stopSet ∩ {x | x.1 ≤ n}) := by
-    ext ω
-    simp only [mem_ofPred_eq, mem_preimage, mem_inter_iff, stoppedHist_mem_stopSet_and_fst_le_iff]
-  rw [← setLIntegral_univ, setLIntegral_outputWithin_history hseq.measurable_obs
-    hseq.measurable_action hseq.measurable_feedback, inter_univ, hτ,
-    ← h.hasCondDistrib_output.measure_preimage_inter_eq_setLIntegral hE hC, ← hτ, ofPred_and]
-  simp only [preimage]
+  have hE : MeasurableSet {p : (Σ n : ℕ, Hist 𝓞 𝓐 𝓨 n) × 𝓓 |
+      p.1 ∈ A.stopSet ∧ p.1.1 ≤ n ∧ p.2 ∈ C} :=
+    (measurable_fst A.measurableSet_stopSet).inter
+      ((measurable_fst (measurableSet_sigma_fst_le n)).inter (measurable_snd hC))
+  rw [lintegral_outputWithin_history_eq_histOutputMeasure h.isAlgEnvSeq n hC,
+    ← h.hasLaw_stoppedHist_output.measure_eq hE]
+  refine congrArg P (Set.ext fun ω ↦ ?_)
+  simp only [mem_ofPred_eq, ← and_assoc, stoppedHist_mem_stopSet_and_fst_le_iff]
 
 /-- The probability to stop within `n` rounds with an output in `C`, as the integral of the kernel
 `A.outputWithin n` with respect to the law of the history of the first `n` rounds. -/

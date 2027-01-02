@@ -7,12 +7,14 @@ module
 
 public import LMLExplore.Identification.SampleComplexity
 public import LMLExplore.Identification.Task.CorrectnessOnStop
-public import LMLExplore.Identification.Task.Minimax
+public import LMLExplore.Identification.Task.TransportationCost
 public import LMLExplore.SequentialLearning.HistoryDensity
 public import LMLExplore.SequentialLearning.WeakLaw
+public import Mathlib.Geometry.Convex.ConvexSpace.Defs
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.Geometry.Convex.ConvexSpace.Defs
+import LMLExplore.Identification.RandomAnswerLowerBound
 import LMLExplore.MeasureTheory.Integral.Scheffe
 
 /-!
@@ -29,10 +31,19 @@ answers `i` with probability at least `1 - δ` at `θ` and at most `δ` at every
 With several correct answers the algorithm may split its probability among them, and a bound on
 the expected stopping time from the divergence of the laws of the stopped history loses a factor
 of the number of answers. Degenne and Koolen replace it by a bound in probability: the algorithm
-cannot stop before `T = (1 - η) T*(θ) log (1 / δ)` with any answer `i`, except with a probability
-tending to `0`.
+cannot stop before `T = (1 - η) T*(θ) log (1 / δ)`, except with a probability tending to `0`, and
+`E_θ[τ_δ] ≥ T (1 - P_θ(τ_δ ≤ T))`.
 
-The alternatives to a correct answer `i` are combined into a mixture. By the minimax theorem
+Here the two bounds are special cases of the lower bounds for every set of answers
+(`IdentTask.eventually_forall_histOutputMeasure_stop_le_le` and
+`IdentTask.eventually_forall_mul_ofReal_log_le_sampleComplexity` in
+`Identification/RandomAnswerLowerBound.lean`), which hold for every constant smaller than
+`1 / D_rand(θ)`. With finitely many correct answers, the rate `D_rand(θ)` of random answers is the
+largest rate `D_max(θ)` of an answer, which is at most `T*(θ)⁻¹`.
+
+The file also contains the steps of the proof of Degenne and Koolen, which bound the probability of
+stopping early for every `δ` and every horizon. The alternatives to a correct answer `i` are
+combined into a mixture. By the minimax theorem
 (`IdentTask.exists_forall_sum_klDiv_lt_of_answerValue_lt`), for every `d > D(θ, ¬i)` there is a
 finitely supported distribution `q` on the alternatives to `i` with
 `E_{λ ∼ q}[KL(ν_a(θ), ν_a(λ))] < d` for every arm `a`. Whatever the arms it pulls, the weighted
@@ -44,9 +55,8 @@ The change of measure towards the mixture
 (`Learning.setLIntegral_stoppedHistMeasure_bandit_le`) bounds the probability that the algorithm
 stops by `T` with the answer `i` by `e^γ δ + P_θ(∃ n ≤ T, Λ_n > γ)`: the first term is the error
 of the algorithm on the alternatives, which do not have `i` as a correct answer. For
-`γ = (d + ε) T` and `T ≈ c log (1 / δ)` with `c (d + ε) < 1`, both terms tend to `0`. Summing
-over the correct answers, `A δ` stops by `T` with probability tending to `0`, and
-`E_θ[τ_δ] ≥ T (1 - P_θ(τ_δ ≤ T))`.
+`γ = (d + ε) T` and `T ≈ c log (1 / δ)` with `c (d + ε) < 1`, both terms tend to `0`. The
+certificates of `Identification/Certificate.lean` use the same bounds on `Λ_n`.
 
 The bound in probability says more than the bound on the expected stopping time. It is uniform over
 the algorithms that are `δ`-correct when they stop, and if `T*(θ) < ∞` and the expected stopping
@@ -76,8 +86,8 @@ the relative entropies to the alternatives in the support of `q`.
   it stops, the probability of stopping by `T` is at most `δ` plus the sum over the correct answers
   `i` of the probability of stopping by `T` with the answer `i`.
 * `IdentTask.eventually_forall_histOutputMeasure_stop_le_le_of_finite`: for every `c < T*(θ)`, the
-  probability of stopping by `c log (1 / δ)` tends to `0` as `δ → 0`, uniformly over the algorithms
-  that are `δ`-correct when they stop.
+  probability of stopping after at most `⌈c log (1 / δ)⌉` rounds tends to `0` as `δ → 0`, uniformly
+  over the algorithms that are `δ`-correct when they stop.
 * `IdentTask.eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite`: **the lower bound with
   several correct answers** [DK19, Theorem 1]: for algorithms `δ`-correct when they stop and every
   `c < T*(θ)`, `c log (1 / δ) ≤ E_θ[τ_δ]` for all small enough `δ`.
@@ -342,162 +352,33 @@ theorem eventually_measure_exists_le_lt_sum_sum_mul_llr_le [Finite α] {q : StdS
   simp only [hz]
   linarith
 
-/-- At a correct answer `i` of `θ` and for `d > D(θ)`, the probability that an algorithm stops after
-at most `⌈c log (1 / δ)⌉` rounds with the answer `i` tends to `0` as `δ → 0`, uniformly over the
-algorithms that are `δ`-correct when they stop, whenever `c d < 1`. -/
-private lemma eventually_histOutputMeasure_le_of_mem_correct [Nonempty α]
-    (hi : i ∈ task.correct θ) {d : ℝ≥0} (hd : task.gameValue θ < d) {c ε η : ℝ} (hc : 0 < c)
-    (hε : 0 < ε) (hη : 0 < η) (hcd : c * (d + ε) < 1) :
-    ∀ᶠ δ in 𝓝[>] 0, ∀ A : IdentAlg Unit α 𝓨 ℐ, task.IsDeltaCorrectOnStop A δ →
-      histOutputMeasure A (Environment.bandit (task.ν θ))
-        {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ ⌈c * Real.log (1 / δ)⌉₊ ∧ p.2 = i} ≤
-          ENNReal.ofReal η := by
-  -- a mixture `q` of alternatives to `i` at which every arm has divergence less than `d`
-  rw [gameValue_def] at hd
-  obtain ⟨q, hq, hqd⟩ := task.exists_forall_sum_klDiv_lt_of_answerValue_lt
-    ((le_iSup₂ (f := fun i (_ : i ∈ task.correct θ) ↦ task.answerValue θ i) i hi).trans_lt hd)
-  simp only [Finsupp.sum] at hqd
-  have hac (θ' : Θ) (hθ' : θ' ∈ q.weights.support) (a : α) : task.ν θ a ≪ task.ν θ' a :=
-    (klDiv_ne_top_iff.1 (klDiv_ne_top_of_sum_lt (hqd a) hθ')).1
-  -- the horizon `T δ = ⌈c log (1 / δ)⌉` tends to `∞`
-  have hL := Real.tendsto_log_one_div_nhdsGT_zero
-  have hT : Tendsto (fun δ : ℝ ↦ ⌈c * Real.log (1 / δ)⌉₊) (𝓝[>] 0) atTop :=
-    tendsto_nat_ceil_atTop.comp (hL.const_mul_atTop hc)
-  -- `e^{(d + ε) T δ} δ ≤ e^{d + ε} δ^{1 - c (d + ε)}` tends to `0`
-  have h_exp : Tendsto (fun δ : ℝ ↦ Real.exp (d + ε) *
-      Real.exp (-((1 - c * (d + ε)) * Real.log (1 / δ)))) (𝓝[>] 0) (𝓝 0) := by
-    simpa using (Real.tendsto_exp_atBot.comp (tendsto_neg_atTop_atBot.comp
-      (hL.const_mul_atTop (by linarith)))).const_mul (Real.exp (d + ε))
-  filter_upwards [hT.eventually (eventually_measure_exists_le_lt_sum_sum_mul_llr_le hqd
-    hε (half_pos hη)), h_exp.eventually (gt_mem_nhds (half_pos hη)),
-    Ioo_mem_nhdsGT (zero_lt_one' ℝ)] with δ hwl hδe hδ A hAδ
-  set T := ⌈c * Real.log (1 / δ)⌉₊ with hT_def
-  have hLδ : 0 < Real.log (1 / δ) := Real.log_pos (one_lt_one_div hδ.1 hδ.2)
-  have hTle : (T : ℝ) ≤ c * Real.log (1 / δ) + 1 :=
-    (Nat.ceil_lt_add_one (by positivity)).le
-  refine (hAδ.histOutputMeasure_le_add hq hac T ((d + ε) * T)).trans ?_
-  rw [show η = η / 2 + η / 2 by ring, ENNReal.ofReal_add (half_pos hη).le (half_pos hη).le]
-  refine add_le_add ?_ ?_
-  · -- the error at the alternatives, inflated by `e^γ`
-    rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]
-    refine ENNReal.ofReal_le_ofReal (le_trans ?_ hδe.le)
-    have hδ_eq : δ = Real.exp (-Real.log (1 / δ)) := by
-      rw [one_div, Real.log_inv, neg_neg, Real.exp_log hδ.1]
-    calc Real.exp ((d + ε) * T) * δ = Real.exp ((d + ε) * T - Real.log (1 / δ)) := by
-          conv_lhs => rw [hδ_eq]
-          rw [← Real.exp_add, sub_eq_add_neg]
-    _ ≤ Real.exp ((d + ε) * (c * Real.log (1 / δ) + 1) - Real.log (1 / δ)) := by
-          gcongr
-    _ = _ := by
-          rw [← Real.exp_add]
-          congr 1
-          ring
-  · -- the deviation of the log-likelihood ratio, controlled by the weak law
-    exact hwl (IT.isAlgEnvSeq_trajMeasure A.alg (Environment.bandit (task.ν θ)))
-
-omit [MeasurableSingletonClass α] [MeasurableSingletonClass ℐ] in
-/-- For `0 < c < T*(θ)`, there are `d > D(θ)` and `ε > 0` with `c (d + ε) < 1`. -/
-private lemma exists_gameValue_lt_and_mul_add_lt_one {c : ℝ≥0} (hc : c < task.charTime θ)
-    (hc0 : (0 : ℝ) < c) :
-    ∃ d : ℝ≥0, task.gameValue θ < d ∧ ∃ ε : ℝ, 0 < ε ∧ (c : ℝ) * (d + ε) < 1 := by
-  have hgame : task.gameValue θ < (c : ℝ≥0∞)⁻¹ := by
-    rw [ENNReal.lt_inv_iff_lt_inv, ← charTime_def]
-    exact hc
-  obtain ⟨d, hd, hdc⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hgame
-  have hcd : (c : ℝ) * d < 1 := by
-    rw [← ENNReal.coe_inv (by exact_mod_cast hc0.ne'), ENNReal.coe_lt_coe] at hdc
-    have : (d : ℝ) < (c : ℝ)⁻¹ := by exact_mod_cast hdc
-    calc (c : ℝ) * d < c * (c : ℝ)⁻¹ := mul_lt_mul_of_pos_left this hc0
-    _ = 1 := mul_inv_cancel₀ hc0.ne'
-  refine ⟨d, hd, (1 - c * d) / (2 * c), div_pos (by linarith) (by positivity), ?_⟩
-  rw [mul_add, mul_div_assoc', mul_comm (2 : ℝ), ← div_div, mul_div_cancel_left₀ _ hc0.ne']
-  linarith
-
 /-- **A `δ`-correct algorithm does not stop early** [DK19, proof of Theorem 1]. Let `θ` be an
 admissible model with finitely many correct answers and let `c < T*(θ)`. The probability at `θ` of
 stopping after at most `⌈c log (1 / δ)⌉` rounds tends to `0` as `δ → 0`, uniformly over the
 algorithms that are `δ`-correct when they stop: for every `η ≠ 0`, it is at most `η` for all these
 algorithms when `δ` is small enough. The arms may have any laws on any measurable space. -/
-theorem eventually_forall_histOutputMeasure_stop_le_le_of_finite [Nonempty α] (hθ : θ ∈ task.M)
+theorem eventually_forall_histOutputMeasure_stop_le_le_of_finite (hθ : θ ∈ task.M)
     (hfin : (task.correct θ).Finite) {c : ℝ≥0} (hc : c < task.charTime θ) {η : ℝ≥0∞} (hη : η ≠ 0) :
     ∀ᶠ δ in 𝓝[>] 0, ∀ A : IdentAlg Unit α 𝓨 ℐ, task.IsDeltaCorrectOnStop A δ →
       histOutputMeasure A (Environment.bandit (task.ν θ))
         {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ ⌈c * Real.log (1 / δ)⌉₊} ≤ η := by
-  -- choose `c < c' < T*(θ)`, then `D(θ) < d` and `ε > 0` with `c' (d + ε) < 1`
-  obtain ⟨c', hcc', hc'⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hc
-  have hcc'_real : (c : ℝ) < c' := mod_cast ENNReal.coe_lt_coe.1 hcc'
-  have hc'0 : (0 : ℝ) < c' := c.coe_nonneg.trans_lt hcc'_real
-  obtain ⟨d, hd, ε, hε, hc'dε⟩ := exists_gameValue_lt_and_mul_add_lt_one hc' hc'0
-  -- the bound `δ + N κ`, with `N` the number of correct answers, is at most `η` for a small `κ`
-  set N := hfin.toFinset.card
-  obtain ⟨κ, hκ, hκ0 : 0 < κ⟩ : ∃ κ : ℝ, ENNReal.ofReal (κ + N * κ) < η ∧ 0 < κ := by
-    have hlim : Tendsto (fun κ : ℝ ↦ ENNReal.ofReal (κ + N * κ)) (𝓝[>] 0) (𝓝 0) := by
-      simpa using (ENNReal.tendsto_ofReal ((by fun_prop : Continuous fun κ : ℝ ↦ κ + N * κ).tendsto
-        0)).mono_left nhdsWithin_le_nhds
-    exact ((hlim.eventually_lt_const hη.bot_lt).and self_mem_nhdsWithin).exists
-  filter_upwards [(Filter.eventually_all_finset hfin.toFinset).2 fun i hi ↦
-      eventually_histOutputMeasure_le_of_mem_correct (hfin.mem_toFinset.1 hi) hd hc'0 hε hκ0 hc'dε,
-    Ioo_mem_nhdsGT (lt_min one_pos hκ0)] with δ hδi hδ A hAδ
-  have hLδ : 0 < Real.log (1 / δ) :=
-    Real.log_pos (one_lt_one_div hδ.1 (hδ.2.trans_le (min_le_left _ _)))
-  calc histOutputMeasure A (Environment.bandit (task.ν θ))
-        {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ ⌈c * Real.log (1 / δ)⌉₊}
-  _ ≤ histOutputMeasure A (Environment.bandit (task.ν θ))
-        {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ ⌈c' * Real.log (1 / δ)⌉₊} := by
-      refine measure_mono fun p hp ↦ ⟨hp.1, hp.2.trans ?_⟩
-      gcongr
-  _ ≤ ENNReal.ofReal δ + ∑ i ∈ hfin.toFinset, histOutputMeasure A (Environment.bandit (task.ν θ))
-        {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ ⌈c' * Real.log (1 / δ)⌉₊ ∧ p.2 = i} :=
-      hAδ.histOutputMeasure_le_add_sum hθ hfin _
-  _ ≤ ENNReal.ofReal κ + ∑ i ∈ hfin.toFinset, ENNReal.ofReal κ := by
-      gcongr with i hi
-      · exact (hδ.2.trans_le (min_le_right _ _)).le
-      · exact hδi i hi A hAδ
-  _ = ENNReal.ofReal (κ + N * κ) := by
-      rw [sum_const, nsmul_eq_mul, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity),
-        ← ENNReal.ofReal_add hκ0.le (by positivity)]
-  _ ≤ η := hκ.le
+  have hcr := hc.trans_le (charTime_le_inv_randRate_of_finite_correct hθ hfin)
+  simpa only [isSeededDeltaCorrectOnStop_unit_iff, Environment.seededBandit_unit] using
+    (eventually_forall_histOutputMeasure_stop_le_le hcr hη).mono fun _ h ↦ h Unit (.dirac ())
 
 /-- **The lower bound with several correct answers** [DK19, Theorem 1]. Let `A δ` be `δ`-correct
 when it stops for all small enough `δ`, and let `θ` be an admissible model with finitely many
 correct answers. Then for every `c < T*(θ)`, `c log (1 / δ) ≤ E_θ[τ_δ]` for all small enough `δ`:
 `liminf_{δ → 0} E_θ[τ_δ] / log (1 / δ) ≥ T*(θ)`, where `T*(θ)⁻¹ = max_{i ∈ i*(θ)} D(θ, ¬i)`. The
 arms may have any laws on any measurable space. -/
-theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite [Nonempty α]
+theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite
     {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)
     (hθ : θ ∈ task.M) (hfin : (task.correct θ).Finite) {c : ℝ≥0} (hc : c < task.charTime θ) :
     ∀ᶠ δ in 𝓝[>] 0, c * ENNReal.ofReal (Real.log (1 / δ)) ≤
       expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) := by
-  -- choose `c < c' < T*(θ)`; the target probability of stopping early is `κ = 1 - c / c'`
-  obtain ⟨c', hcc', hc'⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hc
-  have hcc'_real : (c : ℝ) < c' := mod_cast ENNReal.coe_lt_coe.1 hcc'
-  have hc'0 : (0 : ℝ) < c' := c.coe_nonneg.trans_lt hcc'_real
-  set κ : ℝ := 1 - c / c' with hκ
-  have hκ0 : 0 < κ := by
-    rw [hκ, sub_pos, div_lt_one hc'0]
-    exact hcc'_real
-  filter_upwards [eventually_forall_histOutputMeasure_stop_le_le_of_finite hθ hfin hc'
-    (ENNReal.ofReal_pos.2 hκ0).ne', hA, Ioo_mem_nhdsGT (zero_lt_one' ℝ)] with δ h_stop hAδ hδ
-  replace h_stop := h_stop (A δ) hAδ
-  set T := ⌈(c' : ℝ) * Real.log (1 / δ)⌉₊ with hT_def
-  have hLδ : 0 < Real.log (1 / δ) := Real.log_pos (one_lt_one_div hδ.1 hδ.2)
-  -- hence `E_θ[τ_δ] ≥ (T + 1) (1 - κ) ≥ c' log (1 / δ) · c / c'`
-  calc (c : ℝ≥0∞) * ENNReal.ofReal (Real.log (1 / δ))
-  _ = ENNReal.ofReal ((c' : ℝ) * Real.log (1 / δ)) * ENNReal.ofReal (c / c') := by
-      rw [← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_coe_nnreal,
-        ← ENNReal.ofReal_mul c.coe_nonneg]
-      congr 1
-      field_simp
-  _ ≤ ((T : ℝ≥0∞) + 1) * (1 - ENNReal.ofReal κ) := by
-      gcongr
-      · rw [← ENNReal.ofReal_natCast]
-        exact (ENNReal.ofReal_le_ofReal (Nat.le_ceil _)).trans le_self_add
-      · rw [hκ, ← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ (by positivity)]
-        exact ENNReal.ofReal_le_ofReal (by linarith)
-  _ ≤ ((T : ℝ≥0∞) + 1) * (1 - histOutputMeasure (A δ) (Environment.bandit (task.ν θ))
-        {p | p.1 ∈ (A δ).stopSet ∧ p.1.1 ≤ T}) := by
-      gcongr
-  _ ≤ _ := mul_one_sub_le_expectedStoppingTime _ _ T
+  have hcr := hc.trans_le (charTime_le_inv_randRate_of_finite_correct hθ hfin)
+  filter_upwards [eventually_forall_mul_ofReal_log_le_sampleComplexity hcr, hA] with δ hδ hAδ
+  exact (hδ Unit (.dirac ())).trans (sampleComplexity_le_expectedStoppingTime _ hAδ θ)
 
 /-- **Asymptotic optimality from a matching upper bound, with several correct answers.** Let
 `A δ` be `δ`-correct when it stops for all small enough `δ` and let `θ` be an admissible model with
@@ -505,7 +386,7 @@ finitely many correct answers. If for every `c > T*(θ)`, `E_θ[τ_δ] ≤ c log
 enough `δ`, then `E_θ[τ_δ] / log (1 / δ) → T*(θ)` as `δ → 0`: by the lower bound
 `eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite`, the family `A` has the optimal sample
 complexity. -/
-theorem tendsto_expectedStoppingTime_div_log_of_finite [Nonempty α]
+theorem tendsto_expectedStoppingTime_div_log_of_finite
     {A : ℝ → IdentAlg Unit α 𝓨 ℐ} (hA : ∀ᶠ δ in 𝓝[>] 0, task.IsDeltaCorrectOnStop (A δ) δ)
     (hθ : θ ∈ task.M) (hfin : (task.correct θ).Finite)
     (h_upper : ∀ c : ℝ≥0, task.charTime θ < c → ∀ᶠ δ in 𝓝[>] 0,
@@ -521,7 +402,7 @@ admissible model with finitely many correct answers and `T*(θ) < ∞`. Along a 
 and let `A i` be, eventually, `δ i`-correct when it stops. If for every `c > T*(θ)`, eventually
 `E_θ[τ_i] ≤ c log (1 / δ i)`, then `τ_i / log (1 / δ i)` converges to `T*(θ)` in mean along any runs
 of the sampling rules at `θ`: `E_θ|τ_i / log (1 / δ i) - T*(θ)| → 0`. -/
-theorem tendsto_integral_abs_stoppingTime_div_log_sub_of_finite [Nonempty α] {I : Type*}
+theorem tendsto_integral_abs_stoppingTime_div_log_sub_of_finite {I : Type*}
     {l : Filter I} {δ : I → ℝ} (hδ : Tendsto δ l (𝓝[>] 0)) {A : I → IdentAlg Unit α 𝓨 ℐ}
     (hA : ∀ᶠ i in l, task.IsDeltaCorrectOnStop (A i) (δ i)) (hθ : θ ∈ task.M)
     (hfin : (task.correct θ).Finite) (hT : task.charTime θ ≠ ∞)

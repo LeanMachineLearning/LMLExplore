@@ -9,6 +9,7 @@ public import LMLExplore.Identification.Correctness.Basic
 public import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 public import LMLExplore.SequentialLearning.Wald
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
+import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.SequentialLearning.StoppedHistory
 import TauCeti.Data.ENat.ENNReal
@@ -57,7 +58,9 @@ time of an identification algorithm.
   `𝔼[τ] ≤ T₀ + ∑_{T ≥ T₀} P((E T)ᶜ)` [DKM19, Lemma 1].
 * `LMLExplore.Identification.mul_one_sub_le_expectedStoppingTime`: Markov's inequality
   `(T + 1) (1 - P(τ ≤ T)) ≤ 𝔼[τ]`, with `P(τ ≤ T)` the probability that the algorithm stops after
-  at most `T` rounds.
+  at most `T` rounds. `LMLExplore.Identification.mul_ofReal_le_expectedStoppingTime`: if `c < c'`
+  and the algorithm stops after at most `⌈c' L⌉` rounds with probability at most `1 - c / c'`, then
+  `c L ≤ 𝔼[τ]`.
 * `LMLExplore.Identification.eventually_expectedStoppingTime_le_mul_log`: if, up to a summable
   sequence, the probability that `A δ` has not stopped after `n` rounds vanishes when
   `log (1 / δ) ≤ κ n` and tends to `0` as `δ → 0`, uniformly in `n`, when
@@ -236,6 +239,27 @@ lemma mul_one_sub_le_expectedStoppingTime (A : IdentAlg 𝓞 𝓐 𝓨 𝓓) (en
       rwa [Set.mem_compl_iff, Set.mem_ofPred_eq, not_le] at hω
   _ = expectedStoppingTime A env := (expectedStoppingTime_def A env).symm
 
+/-- **A lower bound on the expected stopping time from the probability to stop early.** Let
+`c < c'`. If the algorithm stops after at most `⌈c' L⌉` rounds with probability at most
+`1 - c / c'`, then `c L ≤ 𝔼[τ]`. -/
+lemma mul_ofReal_le_expectedStoppingTime {c c' : ℝ≥0} (hc : c < c') {L : ℝ}
+    (h : histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ ⌈c' * L⌉₊} ≤ 1 - c / c') :
+    c * ENNReal.ofReal L ≤ expectedStoppingTime A env := by
+  have hc' : (c' : ℝ≥0∞) ≠ 0 := ENNReal.coe_ne_zero.2 (pos_of_gt hc).ne'
+  have hcc' : (c : ℝ≥0∞) / c' ≤ 1 :=
+    ENNReal.div_le_of_le_mul (by simpa using hc.le)
+  calc (c : ℝ≥0∞) * ENNReal.ofReal L
+  _ = ENNReal.ofReal (c' * L) * (c / c') := by
+    rw [ENNReal.ofReal_mul c'.coe_nonneg, ENNReal.ofReal_coe_nnreal, mul_right_comm,
+      ENNReal.mul_div_cancel hc' ENNReal.coe_ne_top]
+  _ ≤ (⌈c' * L⌉₊ + 1) * (1 - (1 - c / c')) := by
+    rw [ENNReal.sub_sub_cancel ENNReal.one_ne_top hcc', ← ENNReal.ofReal_natCast]
+    gcongr
+    exact (ENNReal.ofReal_le_ofReal (Nat.le_ceil _)).trans le_self_add
+  _ ≤ (⌈c' * L⌉₊ + 1) *
+      (1 - histOutputMeasure A env {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ ⌈c' * L⌉₊}) := by gcongr
+  _ ≤ expectedStoppingTime A env := mul_one_sub_le_expectedStoppingTime A env _
+
 end LMLExplore.Identification
 
 /-! ### The asymptotic sample complexity -/
@@ -350,12 +374,8 @@ theorem le_liminf_expectedStoppingTime_div_log
     (h_lower : ∀ c : ℝ≥0, (c : ℝ≥0∞) < x → ∀ᶠ δ in 𝓝[>] 0,
       c * ENNReal.ofReal (Real.log (1 / δ)) ≤ expectedStoppingTime (A δ) env) :
     x ≤ liminf (fun δ ↦ expectedStoppingTime (A δ) env / ENNReal.ofReal (Real.log (1 / δ)))
-      (𝓝[>] 0) := by
-  refine ENNReal.le_of_forall_nnreal_lt fun c hc ↦ le_liminf_of_le (by isBoundedDefault) ?_
-  filter_upwards [h_lower c hc, Ioo_mem_nhdsGT one_pos] with δ hδE hδ
-  have hL : 0 < Real.log (1 / δ) := Real.log_pos (one_lt_one_div hδ.1 hδ.2)
-  exact (ENNReal.le_div_iff_mul_le (.inl (ENNReal.ofReal_pos.2 hL).ne')
-    (.inl ENNReal.ofReal_ne_top)).2 hδE
+      (𝓝[>] 0) :=
+  ENNReal.le_liminf_div_ofReal_log_one_div h_lower
 
 /-- **Asymptotic sample complexity from matching bounds.** If, for every `c < x`,
 `c log (1 / δ) ≤ 𝔼[τ_δ]` for all small enough `δ > 0`, and, for every `c > x`,

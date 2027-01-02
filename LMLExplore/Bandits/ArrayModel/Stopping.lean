@@ -57,6 +57,9 @@ statements about it assume `[Countable α]` and `[MeasurableSingletonClass α]`.
   filtration of the run, the shape and the history of the run stopped at `min τ k`, and, on
   `{τ ≤ k}`, a variable known at the time `τ` with values in a space whose singletons are
   measurable, are determined by the entries below that shape.
+* `LMLExplore.Bandits.SeedRule.dependsOnBelow_of_measurable_runFiltration`: a variable known at the
+  time `n`, with values in a space whose singletons are measurable, is determined by the entries
+  below the shape of the first `n` rounds.
 
 ## Implementation notes
 
@@ -181,6 +184,11 @@ lemma sum_stoppedShape_snd [Fintype α] (R : SeedRule 𝓤 𝓢 α 𝓧)
     ∑ a, (R.stoppedShape τ k ω).2 a = (min (τ ω) k).untopA :=
   sum_pullCount
 
+/-- The first `n` rounds of a run read `n` feedbacks. -/
+lemma sum_stoppedShape_const_snd [Fintype α] (R : SeedRule 𝓤 𝓢 α 𝓧) (n : ℕ)
+    (ω : (ℕ → 𝓤) × (ℕ → α → 𝓧)) : ∑ a, (R.stoppedShape (fun _ ↦ n) n ω).2 a = n := by
+  rw [sum_stoppedShape_snd, min_self, WithTop.untopA_natCast]
+
 lemma measurable_stoppedShape [Countable α] [MeasurableSingletonClass α] (R : SeedRule 𝓤 𝓢 α 𝓧)
     (hτ : Measurable τ) (k : ℕ) :
     Measurable (R.stoppedShape τ k) := by
@@ -264,5 +272,14 @@ lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_indicator [Countable α
       Set.indicator_of_mem (s := {ω | τ ω ≤ k}) (hiff.2 hle), hf hle]
   · rw [Set.indicator_of_notMem (s := {ω | τ ω ≤ k}) hle,
       Set.indicator_of_notMem (s := {ω | τ ω ≤ k}) (mt hiff.1 hle)]
+
+/-- A variable known at the time `n` of the filtration of the run, with values in a space whose
+singletons are measurable, is determined by the entries below the shape of the first `n` rounds. -/
+lemma dependsOnBelow_of_measurable_runFiltration [Countable α] [MeasurableSingletonClass α]
+    [MeasurableSpace β] [MeasurableSingletonClass β] {f : (ℕ → 𝓤) × (ℕ → α → 𝓧) → β} {n : ℕ}
+    (hf : Measurable[R.runFiltration n] f) : DependsOnBelow (R.stoppedShape (fun _ ↦ n) n) f := by
+  have hfn := (isStoppingTime_const R.runFiltration n).isStoppedVar (f := f)
+    (by rwa [IsStoppingTime.measurableSpace_const])
+  exact dependsOnBelow_iff.2 fun ω ω' hag ↦ (hfn.eq_of_agreeBelow hag).2.2.1 le_rfl
 
 end LMLExplore.Bandits.SeedRule

@@ -15,6 +15,8 @@ import LMLExplore.EValues.Null.PrefixBet
 import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Map
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Markov
+import LMLExplore.Order.Filter.AtTopBot.Archimedean
+import Mathlib.Data.Nat.Nth
 import Mathlib.Dynamics.BirkhoffSum.Integrable
 import TauCeti.MeasureTheory.MeasurableSpace.Embedding
 
@@ -41,6 +43,10 @@ with law `Q`. Along all the sample sizes, for one pair `(Q, S)`, the means of th
 * `ProbabilityTheory.exists_forall_exists_forall_isTest_lintegral_lt`: **the strong converse,
   uniform along sparse scales**, for tests with values in `[0, 1]` and nulls of measures of mass at
   most one.
+* `ProbabilityTheory.exists_forall_sum_lintegral_isTest_le`: the same uniform statement for
+  averages: for `s' < s''` and `ε > 0`, along a sparse sequence of sample sizes, the average over
+  the first `T` sizes of the means of tests of level `exp (-s'' m k)` is at most `ε`, for every `T`
+  larger than a number that depends on `s'`, `s''` and `ε` only.
 * `ProbabilityTheory.exists_forall_exists_le_minTestSize`: the same statement for the smallest size
   `minTestSize` of a rejection region of power at least `θ`.
 * `ProbabilityTheory.eventually_forall_isTest_lintegral_le`: for one pair `(Q, S)` with
@@ -63,7 +69,7 @@ mass at most one is completed into a null of probability measures by one more po
 
 The code is adapted from `EValuesResearch/Results/SeveralAnswers/SparseScales.lean` and
 `EValuesResearch/Results/SeveralAnswers/StrongConverse.lean` in `RemyDegenne/evalues_research` at
-commit `6db2ef6`.
+commit `6db2ef6`, and the statement for averages from the second file at commit `d64e10e`.
 
 ## References
 
@@ -464,6 +470,61 @@ theorem exists_forall_exists_forall_isTest_lintegral_lt {s' s'' θ : ℝ} (hs : 
       exact (ENNReal.ofReal_le_ofReal (min_le_left _ _)).trans (hQ k hk)
   exact absurd (hle.trans hd) (not_le.2 (by exact_mod_cast hrate))
 
+/-- **The strong converse, on average along sparse scales.** Let `s' < s''` and `ε > 0`. There are a
+number `N` and a ratio `κ > 0`, which depend on `s'`, `s''` and `ε` only, with the following
+property. Let `Q` be a probability measure on any measurable space, let `S` be any null of measures
+of mass at most one with bipolar rate `bipolarRate Q S ≤ s'`, and let `m 0, m 1, …` be sample sizes
+with `1 ≤ κ m 0` and `m k ≤ κ m (k + 1)`. For every `k`, let `φ k` be a test of level
+`exp (-s'' m k)` for `m k` independent observations with law in `S`. Then, for every `T ≥ N`, the
+average over `k < T` of the means of the tests `φ k` under `m k` independent observations with law
+`Q` is at most `ε`. -/
+theorem exists_forall_sum_lintegral_isTest_le {s' s'' : ℝ} (hs : s' < s'') {ε : ℝ≥0∞}
+    (hε : 0 < ε) :
+    ∃ (N : ℕ) (κ : ℝ), 0 < κ ∧
+      ∀ (𝓧 : Type u) [MeasurableSpace 𝓧] (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+        (S : Set (Measure 𝓧)), (∀ P ∈ S, P Set.univ ≤ 1) → bipolarRate Q S ≤ s' →
+        ∀ m : ℕ → ℕ, 1 ≤ κ * m 0 → (∀ k, (m k : ℝ) ≤ κ * m (k + 1)) →
+          ∀ φ : (k : ℕ) → (Fin (m k) → 𝓧) → ℝ≥0∞,
+            (∀ k, IsTest (φ k) (sampleNull S (m k)) (ENNReal.ofReal (Real.exp (-(s'' * m k))))) →
+            ∀ T ≥ N, ∑ k ∈ range T, ∫⁻ x, φ k x ∂Measure.pi (fun _ : Fin (m k) ↦ Q) ≤ T * ε := by
+  have hε2 : 0 < ε / 2 := ENNReal.half_pos hε.ne'
+  obtain ⟨θ, -, hθ, hθε⟩ := ENNReal.lt_iff_exists_real_btwn.1 hε2
+  obtain ⟨M, κ, hκ, h⟩ :=
+    exists_forall_exists_forall_isTest_lintegral_lt.{u} hs (ENNReal.ofReal_pos.1 hθ)
+  obtain ⟨N, hN⟩ := ENNReal.exists_nat_mul_gt hε2.ne' (ENNReal.natCast_ne_top M)
+  refine ⟨N, min κ 1, lt_min hκ one_pos, fun 𝓧 _ Q _ S hS hd m h0 hm φ hφ T hT ↦ ?_⟩
+  have hmono : Monotone m := monotone_nat_of_le_succ fun k ↦ by
+    exact_mod_cast (hm k).trans (mul_le_of_le_one_left (Nat.cast_nonneg _) (min_le_right _ _))
+  set a : ℕ → ℝ≥0∞ := fun k ↦ ∫⁻ x, φ k x ∂Measure.pi (fun _ : Fin (m k) ↦ Q)
+  have ha (k : ℕ) : a k ≤ 1 := (lintegral_mono (hφ k).le_one).trans_eq (by simp)
+  -- fewer than `M` scales have a mean at least `θ`: otherwise they form a sparse sequence
+  set F := {k ∈ range T | ENNReal.ofReal θ ≤ a k}
+  have hF : #F ≤ M := by
+    by_contra! hcard
+    have hmem (k : ℕ) (hk : k < M) : Nat.nth (· ∈ F) k ∈ F :=
+      Nat.nth_mem_of_lt_card F.finite_toSet (by simpa using hk.trans hcard)
+    obtain ⟨k, hk, hlt⟩ := h 𝓧 Q S hS hd (fun k ↦ m (Nat.nth (· ∈ F) k))
+      (h0.trans (mul_le_mul (min_le_left _ _) (Nat.cast_le.2 (hmono (Nat.zero_le _)))
+        (Nat.cast_nonneg _) hκ.le)) fun k hk ↦ by
+        have hlt : Nat.nth (· ∈ F) k < Nat.nth (· ∈ F) (k + 1) :=
+          Nat.nth_lt_nth_of_lt_card F.finite_toSet k.lt_succ_self (by simpa using hk.trans hcard)
+        exact (hm _).trans (mul_le_mul (min_le_left _ _) (Nat.cast_le.2 (hmono hlt))
+          (Nat.cast_nonneg _) hκ.le)
+    exact (hlt _ (hφ _)).not_ge (mem_filter.1 (hmem k hk)).2
+  calc ∑ k ∈ range T, a k
+  _ = ∑ k ∈ F, a k + ∑ k ∈ range T with ¬ ENNReal.ofReal θ ≤ a k, a k :=
+    (sum_filter_add_sum_filter_not _ _ _).symm
+  _ ≤ #F • 1 + #(range T) • ENNReal.ofReal θ := by
+    refine add_le_add (sum_le_card_nsmul _ _ _ fun k _ ↦ ha k)
+      ((sum_le_card_nsmul _ _ _ fun k hk ↦ (not_le.1 (mem_filter.1 hk).2).le).trans ?_)
+    gcongr
+    exact filter_subset _ _
+  _ ≤ T * (ε / 2) + T * (ε / 2) := by
+    rw [nsmul_eq_mul, mul_one, nsmul_eq_mul, card_range]
+    gcongr
+    exact (Nat.cast_le.2 hF).trans (hN.le.trans (by gcongr))
+  _ = T * ε := by rw [← mul_add, ENNReal.add_halves]
+
 /-- **Stein's strong converse, uniform along sparse scales.** Let `s' < s''` and `θ > 0`. There are
 a number `M` of scales and a ratio `κ > 0`, which depend on `s'`, `s''` and `θ` only, with the
 following property. Let `Q` be a probability measure on any measurable space, let `S` be any null of
@@ -506,15 +567,9 @@ theorem eventually_forall_isTest_lintegral_le (Q : Measure 𝓧) [IsProbabilityM
   obtain ⟨M, κ, hκ, hM⟩ := exists_forall_exists_forall_isTest_lintegral_lt
     (EReal.coe_lt_coe_iff.1 hs2) (ENNReal.ofReal_pos.1 hθ)
   by_contra hcon
-  -- arbitrarily large sample sizes `g N ≥ N` at which some test has a mean larger than `ε`
-  simp only [Filter.eventually_atTop, not_exists, not_forall, not_le] at hcon
-  choose g hg φ hφ hφε using hcon
-  -- a sparse sequence of such sample sizes, `G 1, G (G 1), …`
-  let G : ℕ → ℕ := fun n ↦ g ⌈n / κ⌉₊
-  have hsparse (n : ℕ) : (n : ℝ) ≤ κ * G n :=
-    (div_le_iff₀' hκ).1 ((Nat.le_ceil _).trans (by exact_mod_cast hg _))
-  obtain ⟨k, -, hk⟩ := hM _ Q S hS hs1.le (fun k ↦ G (G^[k] 1)) (by simpa using hsparse 1)
-    fun k _ ↦ by simpa only [Function.iterate_succ_apply'] using hsparse (G (G^[k] 1))
-  exact ((hk _ (hφ _)).trans hθε).not_gt (hφε _)
+  -- a sparse sequence of sample sizes at which some test has a mean larger than `ε`
+  obtain ⟨m, hm, h0, hsparse⟩ := (Filter.not_eventually.1 hcon).exists_seq_natCast_le_mul hκ
+  obtain ⟨k, -, hk⟩ := hM _ Q S hS hs1.le m h0 fun k _ ↦ hsparse k
+  exact hm k fun φ hφ ↦ ((hk φ hφ).trans hθε).le
 
 end ProbabilityTheory
