@@ -58,6 +58,8 @@ adapted from a step of
 
 * `MeasureTheory.eintegral_finsetSum`: the extended integral of a finite sum of functions whose
   extended integrals are not `⊥` is the sum of their extended integrals.
+* `MeasureTheory.EIntegrable.add`: the sum of two functions that have an extended integral has one,
+  if the sum of the two integrals is not of the form `⊥ + ⊤`.
 * `MeasureTheory.eintegral_coe_sub_coe_ennreal`: the extended integral of `f - k`, for an integrable
   real function `f` and an almost everywhere measurable `k` with values in `[0, ∞]`, is
   `∫ f - ∫⁻ k`.
@@ -140,6 +142,25 @@ lemma le_of_forall_le_sub_log_one_sub {x : EReal} {D : ℝ}
 end EReal
 
 namespace MeasureTheory
+
+/-- A sum of two functions that have an extended integral has one, if the sum of the integrals is
+not of the form `⊥ + ⊤` or `⊤ + ⊥`. Under these hypotheses, Statlib's `eintegral_add` gives its
+value. -/
+theorem EIntegrable.add {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} {f g : Ω → EReal}
+    (hf_int : EIntegrable f μ) (hg_int : EIntegrable g μ) (hf : AEMeasurable f μ)
+    (hg : AEMeasurable g μ) (h_bot_top : ∫ᵉ x, f x ∂μ ≠ ⊥ ∨ ∫ᵉ x, g x ∂μ ≠ ⊤)
+    (h_top_bot : ∫ᵉ x, f x ∂μ ≠ ⊤ ∨ ∫ᵉ x, g x ∂μ ≠ ⊥) :
+    EIntegrable (fun x ↦ f x + g x) μ := by
+  by_cases h : ∫ᵉ x, f x ∂μ ≠ ⊥ ∧ ∫ᵉ x, g x ∂μ ≠ ⊥
+  · exact eintegrable_add_of_ne_bot hf hg h.1 h.2
+  -- Otherwise neither integral is `⊤`, and both positive parts have a finite integral.
+  have hf_top : ∫ᵉ x, f x ∂μ ≠ ⊤ := by grind
+  have hg_top : ∫ᵉ x, g x ∂μ ≠ ⊤ := by grind
+  refine .inl (ne_top_of_le_ne_top (ENNReal.add_ne_top.2
+    ⟨lintegral_toENNReal_ne_top_of_eintegral_ne_top hf_int hf_top,
+      lintegral_toENNReal_ne_top_of_eintegral_ne_top hg_int hg_top⟩) ?_)
+  rw [← lintegral_add_left' (by fun_prop)]
+  exact lintegral_mono fun _ ↦ EReal.toENNReal_add_le
 
 /-- **The extended integral of a finite sum** is the sum of the extended integrals, when none of
 them is `⊥`: no sum `⊥ + ⊤` then arises. -/
