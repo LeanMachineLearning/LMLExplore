@@ -273,8 +273,7 @@ theorem minRandSampleSize_le_minSampleSize (Q : Measure 𝓧) (S : Set (Measure 
       (fun μ hμ ↦ ?_) ⊤)).trans_eq ?_
   · have := isFiniteMeasure_of_mem_iidNull S μ hμ
     infer_instance
-  · exact measurePreserving_snd.lintegral_comp (f := fun ω ↦ ENat.toENNReal (τ ω))
-      (Measurable.of_discrete.comp hτ.isStoppingTime.measurable')
+  · exact lintegral_toENNReal_comp_snd _ hτ.isStoppingTime.measurable'
 
 /-- At a level at least one, a test that also reads a uniform variable may reject at once, without
 observations. -/

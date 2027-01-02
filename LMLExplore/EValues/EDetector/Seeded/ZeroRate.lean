@@ -11,6 +11,7 @@ public import Mathlib.MeasureTheory.Constructions.UnitInterval
 import LMLExplore.EValues.BipolarRate.Saturation
 import LMLExplore.EValues.EDetector.AuxiliaryVariables
 import LMLExplore.EValues.EDetector.Seeded.ExponentialTail
+import LMLExplore.Probability.Process.Stopping
 
 /-!
 # The delay of an alarm when the bipolar rate is zero
@@ -34,14 +35,9 @@ Lorden `γ`, whatever the pre-change laws and the post-change law.
   most the mean of the alarm time under `Q`, if the delay of Pollak is finite.
 * `ProbabilityTheory.robustARL_le_seededPollakDelay_of_bipolarRate_eq_zero`: the average run length
   is at most the delay of Pollak.
-* `ProbabilityTheory.seededLordenDelay_comp_fst_le`: a bound on the delay of Lorden of a time that
-  does not read the observations.
-* `ProbabilityTheory.seededLordenDelay_comp_fst_eq` and
-  `ProbabilityTheory.seededPollakDelay_comp_fst_eq`: if the mean time that is left before the alarm
-  is never larger than at the start, these delays are the mean of the alarm time. So is its average
-  run length, by `ProbabilityTheory.robustARL_comp_fst`.
-* `ProbabilityTheory.exists_isAlarm_comp_fst_robustARL_eq_and_seededDelay_eq`: such an alarm for
-  every `γ ≥ 1`.
+* `ProbabilityTheory.exists_isAlarm_comp_fst_robustARL_eq_and_seededPollakDelay_eq`: for
+  every `γ ≥ 1`, an alarm that does not read the observations, with average run length, delay of
+  Pollak and delay of Lorden equal to `γ`.
 
 ## Implementation notes
 
@@ -149,18 +145,8 @@ theorem robustARL_le_lintegral_of_bipolarRate_eq_zero [IsProbabilityMeasure π]
   -- Step 2: the bound on the mean of `(N - T)⁺`, which is known at the time `N`, holds under `Q`
   have h2 (N : ℕ) : b ≤ B * (B / (N + 1)) +
       ∫⁻ ω, ENat.toENNReal (T ω) ∂π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) := by
-    have hmin : Measurable[(⊤ : Filtration ℕ m𝓢).prod Filtration.piLT N]
-        fun ω ↦ (N : ℝ≥0∞) - ENat.toENNReal (T ω) := by
-      have hfun (ω) : (N : ℝ≥0∞) - ENat.toENNReal (T ω) =
-          N - ENat.toENNReal (min (T ω) N : WithTop ℕ) := by
-        rcases le_total (T ω) N with hω | hω
-        · simp [hω]
-        · simpa [hω] using tsub_eq_zero_of_le (ENat.toENNReal_le.2 hω)
-      simp_rw [hfun]
-      exact ((Measurable.of_discrete (f := fun t : WithTop ℕ ↦ (N : ℝ≥0∞) - ENat.toENNReal t)).comp
-        ((hT.min_const N).measurable_of_le fun ω ↦ min_le_right _ _)).mono
-          (Filtration.prod_mono le_top le_rfl N) le_rfl
-    have hQN := lintegral_prod_infinitePi_le_of_bipolarRate_eq_zero hS₁ h₀ hmin
+    have hQN := lintegral_prod_infinitePi_le_of_bipolarRate_eq_zero hS₁ h₀
+      ((hT.measurable_natCast_sub_toENNReal N).mono (Filtration.prod_mono le_top le_rfl N) le_rfl)
       fun P hP ↦ ENNReal.le_sub_of_add_le_right hbtop (h1 N P hP)
     refine (ENNReal.add_le_add_iff_left (ENNReal.natCast_ne_top N)).1 ?_
     calc N + b
@@ -197,87 +183,20 @@ theorem robustARL_le_seededPollakDelay_of_bipolarRate_eq_zero [IsProbabilityMeas
 
 /-! ### Alarms that do not read the observations -/
 
-/-- **The delay of Lorden of a time that does not read the observations.** Let `τ` be a measurable
-time of auxiliary variables, whose law `π` is a finite measure, and let `S₁` be a set of probability
-measures and `Q` a probability measure. If, for every `k` and every event `A` of `𝓖 k`, the integral
-of `(τ - k)⁺` over `A` is at most `c * π A`, then the delay of Lorden of `τ` is at most `c`. -/
-theorem seededLordenDelay_comp_fst_le [IsFiniteMeasure π] [IsProbabilityMeasure Q]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {τ : 𝓢 → WithTop ℕ} (hτ : Measurable τ) {c : ℝ≥0∞}
-    (h : ∀ k : ℕ, ∀ A : Set 𝓢, MeasurableSet[𝓖 k] A →
-      ∫⁻ u in A, (ENat.toENNReal (τ u) - k) ∂π ≤ c * π A) :
-    seededLordenDelay (fun ω : 𝓢 × (ℕ → 𝓧) ↦ τ ω.1) 𝓖 π S₁ Q ≤ c := by
-  refine (seededLordenDelay_le_iff hS₁).2 fun P hP k A hA ↦ ?_
-  have := hS₁ P hP
-  have hAm : MeasurableSet A := Filtration.le _ k _ hA
-  rw [Measure.prod_apply_symm hAm, ← lintegral_const_mul _ (measurable_measure_prodMk_right hAm),
-    ← lintegral_indicator hAm, lintegral_prod_symm _ (by fun_prop)]
-  refine lintegral_mono fun x ↦ ?_
-  -- for fixed observations `x`, the section of `A` is an event of `𝓖 k`
-  rw [Filtration.prod_apply] at hA
-  have hx : MeasurableSet[𝓖 k] ((·, x) ⁻¹' A) :=
-    (measurable_prodMk_right : Measurable[𝓖 k, (𝓖 k).prod (Filtration.piLT k)] (·, x)) hA
-  refine Eq.trans_le ?_ (h k _ hx)
-  rw [← lintegral_indicator (𝓖.le k _ hx)]
-  exact lintegral_congr fun u ↦ (indicator_comp_right (·, x)).symm
-
-/-- **The delay of Lorden of a time that does not read the observations, as a mean.** Let `τ` be a
-measurable time of auxiliary variables, whose law `π` is a probability measure. If, for every `k`
-and every event `A` of `𝓖 k`, the integral of `(τ - k)⁺` over `A` is at most `π A` times the mean of
-`τ`, then the delay of Lorden of `τ` is the mean of `τ`, for every nonempty set `S₁` of probability
-measures and every probability measure `Q`. -/
-theorem seededLordenDelay_comp_fst_eq [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁_ne : S₁.Nonempty) {τ : 𝓢 → WithTop ℕ}
-    (hτ : Measurable τ)
-    (h : ∀ k : ℕ, ∀ A : Set 𝓢, MeasurableSet[𝓖 k] A →
-      ∫⁻ u in A, (ENat.toENNReal (τ u) - k) ∂π ≤ (∫⁻ u, ENat.toENNReal (τ u) ∂π) * π A) :
-    seededLordenDelay (fun ω : 𝓢 × (ℕ → 𝓧) ↦ τ ω.1) 𝓖 π S₁ Q =
-      ∫⁻ u, ENat.toENNReal (τ u) ∂π := by
-  obtain ⟨P, hP⟩ := hS₁_ne
-  refine (seededLordenDelay_comp_fst_le hS₁ hτ h).antisymm
-    (Eq.trans_le ?_ (lintegral_le_seededLordenDelay hP))
-  exact (measurePreserving_fst.lintegral_comp (f := fun u ↦ ENat.toENNReal (τ u))
-    (by fun_prop)).symm
-
-/-- **The delay of Pollak of a stopping time that does not read the observations, as a mean.** Let
-`τ` be a stopping time of a filtration `𝓖` of auxiliary variables, whose law `π` is a probability
-measure. If, for every `k` and every event `A` of `𝓖 k`, the integral of `(τ - k)⁺` over `A` is at
-most `π A` times the mean of `τ`, then the delay of Pollak of `τ` is the mean of `τ`, for every
-nonempty set `S₁` of probability measures and every probability measure `Q`. -/
-theorem seededPollakDelay_comp_fst_eq [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
-    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁_ne : S₁.Nonempty) {τ : 𝓢 → WithTop ℕ}
-    (hτ : IsStoppingTime 𝓖 τ)
-    (h : ∀ k : ℕ, ∀ A : Set 𝓢, MeasurableSet[𝓖 k] A →
-      ∫⁻ u in A, (ENat.toENNReal (τ u) - k) ∂π ≤ (∫⁻ u, ENat.toENNReal (τ u) ∂π) * π A) :
-    seededPollakDelay (fun ω : 𝓢 × (ℕ → 𝓧) ↦ τ ω.1) π S₁ Q = ∫⁻ u, ENat.toENNReal (τ u) ∂π := by
-  refine ((seededPollakDelay_le_seededLordenDelay
-    (hτ.comp (𝓖.measurable_prod_fst Filtration.piLT))).trans_eq
-      (seededLordenDelay_comp_fst_eq hS₁ hS₁_ne hτ.measurable' h)).antisymm ?_
-  obtain ⟨P, hP⟩ := hS₁_ne
-  have := hτ.measurable'
-  refine Eq.trans_le ?_ (lintegral_le_seededPollakDelay hP)
-  exact (measurePreserving_fst.lintegral_comp (f := fun u ↦ ENat.toENNReal (τ u))
-    (by fun_prop)).symm
-
-/-- **Every average run length `γ ≥ 1` is attained with a delay `γ`, without reading the
-observations.** For every real number `γ ≥ 1` there is an alarm that reads only one uniform
-variable, revealed along a filtration `𝓖`, and whose robust average run length, delay of Pollak and
-delay of Lorden are equal to `γ`, for every nonempty set `S₁` of probability measures and every
-probability measure `Q`. -/
-theorem exists_isAlarm_comp_fst_robustARL_eq_and_seededDelay_eq (𝓧 : Type*)
-    [MeasurableSpace 𝓧] {γ : ℝ} (hγ : 1 ≤ γ) :
+/-- For every real number `γ ≥ 1` there are a filtration `𝓖` of `[0, 1]` and a stopping time
+`τ ≥ 1` of `𝓖` such that, under the uniform law, `τ` has mean `γ` and, for every `k`, the integral
+of `(τ - k)⁺` over an event of `𝓖 k` is at most `γ` times the probability of the event. -/
+private theorem exists_isStoppingTime_lintegral_eq_and_setLIntegral_le {γ : ℝ} (hγ : 1 ≤ γ) :
     ∃ (𝓖 : Filtration ℕ (inferInstance : MeasurableSpace unitInterval))
-      (τ : unitInterval → WithTop ℕ),
-      IsAlarm (fun ω : unitInterval × (ℕ → 𝓧) ↦ τ ω.1) (𝓖.prod Filtration.piLT) ∧
-      ∀ S₁ : Set (Measure 𝓧), S₁.Nonempty → (∀ P ∈ S₁, IsProbabilityMeasure P) →
-        ∀ Q : Measure 𝓧, IsProbabilityMeasure Q →
-          robustARL (fun ω : unitInterval × (ℕ → 𝓧) ↦ τ ω.1)
-            (image2 Measure.prod {volume} (iidNull S₁)) = ENNReal.ofReal γ ∧
-          seededPollakDelay (fun ω ↦ τ ω.1) volume S₁ Q = ENNReal.ofReal γ ∧
-          seededLordenDelay (fun ω ↦ τ ω.1) 𝓖 volume S₁ Q = ENNReal.ofReal γ := by
+      (τ : unitInterval → WithTop ℕ), IsStoppingTime 𝓖 τ ∧ (∀ u, 1 ≤ τ u) ∧
+      ∫⁻ u, ENat.toENNReal (τ u) = ENNReal.ofReal γ ∧
+      ∀ k : ℕ, ∀ A : Set unitInterval, MeasurableSet[𝓖 k] A →
+        ∫⁻ u in A, (ENat.toENNReal (τ u) - k) ≤ ENNReal.ofReal γ * volume A := by
   classical
+  -- Step 1: `τ` is `N + 1` with probability `γ - N`, and `N` otherwise, where `N = ⌊γ⌋`; this is
+  -- decided at the time `N`
   set N := ⌊γ⌋₊
   have hNγ : (N : ℝ) ≤ γ := Nat.floor_le (zero_le_one.trans hγ)
-  -- `τ` is `N + 1` with probability `γ - N`, and `N` otherwise; this is decided at the time `N`
   let x : unitInterval := ⟨γ - N, sub_nonneg.2 hNγ, by linarith [Nat.lt_floor_add_one γ]⟩
   let τ : unitInterval → WithTop ℕ := fun u ↦ ((if u < x then N + 1 else N : ℕ) : WithTop ℕ)
   let 𝓖 : Filtration ℕ (inferInstance : MeasurableSpace unitInterval) :=
@@ -287,13 +206,10 @@ theorem exists_isAlarm_comp_fst_robustARL_eq_and_seededDelay_eq (𝓧 : Type*)
         · simp [hi]
         · simp [hi.not_gt, (hi.trans hij).not_gt]
       le' k := by split_ifs <;> simp }
-  have h𝓖 {k : ℕ} (hk : k < N) : 𝓖 k = ⊥ := ite_eq_left hk
-  have h𝓖' {k : ℕ} (hk : N ≤ k) : 𝓖 k = (inferInstance : MeasurableSpace unitInterval) :=
-    ite_eq_right hk.not_gt
-  have hτ : Measurable τ := Measurable.of_discrete.comp
-    (Measurable.ite measurableSet_Iio measurable_const measurable_const)
+  -- the field `seq` of `𝓖` at `k`, by definition of `𝓖`
+  have h𝓖 (k : ℕ) :
+      𝓖 k = if k < N then ⊥ else (inferInstance : MeasurableSpace unitInterval) := rfl
   have hτN (u) : (N : WithTop ℕ) ≤ τ u := by simp only [τ]; split_ifs <;> simp
-  have hτN' (u) : ENat.toENNReal (τ u) ≤ N + 1 := by simp only [τ]; split_ifs <;> simp
   have hmean : ∫⁻ u, ENat.toENNReal (τ u) = ENNReal.ofReal γ := by
     have h1 (u) : ENat.toENNReal (τ u) = N + (Iio x).indicator 1 u := by
       by_cases hu : u < x <;> simp [τ, hu]
@@ -304,37 +220,58 @@ theorem exists_isAlarm_comp_fst_robustARL_eq_and_seededDelay_eq (𝓧 : Type*)
     rw [lintegral_add_left measurable_const, lintegral_indicator_one measurableSet_Iio,
       unitInterval.volume_Iio, h2]
     simp [x]
-  have hstop : IsStoppingTime 𝓖 τ := by
-    intro n
+  refine ⟨𝓖, τ, fun n ↦ ?_, fun u ↦ (Nat.cast_one.symm.trans_le
+    (Nat.cast_le.2 ((Nat.one_le_floor_iff _).2 hγ))).trans (hτN u), hmean, fun k A hA ↦ ?_⟩
+  · -- Step 2: `τ` is a stopping time
     rcases lt_or_ge n N with hn | hn
     · refine MeasurableSet.congr (MeasurableSpace.measurableSet_empty _) (Eq.symm ?_)
       exact eq_empty_of_forall_notMem fun ω hω ↦ (Nat.cast_lt.2 hn).not_ge ((hτN _).trans hω)
-    · rw [h𝓖' hn]
+    · have hτ : Measurable τ := Measurable.of_discrete.comp
+        (Measurable.ite measurableSet_Iio measurable_const measurable_const)
+      rw [h𝓖, ite_eq_right hn.not_gt]
       exact hτ measurableSet_Iic
-  refine ⟨𝓖, τ, ⟨hstop.comp (𝓖.measurable_prod_fst Filtration.piLT), fun ω ↦
-    (Nat.cast_one.symm.trans_le (Nat.cast_le.2 ((Nat.one_le_floor_iff _).2 hγ))).trans (hτN _)⟩,
-    fun S₁ hS₁_ne hS₁ Q _ ↦ ?_⟩
-  rw [← hmean]
-  suffices h : ∀ k : ℕ, ∀ A : Set unitInterval, MeasurableSet[𝓖 k] A →
-      ∫⁻ u in A, (ENat.toENNReal (τ u) - k) ≤ (∫⁻ u, ENat.toENNReal (τ u)) * volume A by
-    refine ⟨?_, seededPollakDelay_comp_fst_eq hS₁ hS₁_ne hstop h,
-      seededLordenDelay_comp_fst_eq hS₁ hS₁_ne hτ h⟩
-    have hS₀ : ∀ π ∈ ({volume} : Set (Measure unitInterval)), SFinite π := by
-      rintro _ rfl
-      infer_instance
-    rw [robustARL_comp_fst hS₀ (isProbabilityMeasure_of_mem_iidNull hS₁)
-      (iidNull_nonempty_iff.2 hS₁_ne) hτ]
-    simp [robustARL_def]
-  intro k A hA
+  -- Step 3: the bound on the mean of `(τ - k)⁺` over an event of the time `k`
   rcases lt_or_ge k N with hk | hk
   · -- nothing is known of `u` at the time `k`
-    rw [h𝓖 hk] at hA
+    rw [h𝓖, ite_eq_left hk] at hA
     rcases MeasurableSpace.measurableSet_bot_iff.1 hA with rfl | rfl
     · simp
-    · simpa using lintegral_mono fun u ↦ tsub_le_self
+    · simpa [← hmean] using lintegral_mono fun u ↦ tsub_le_self
   · -- `τ - k` is at most `1`
-    refine setLIntegral_const A _ ▸ lintegral_mono fun u ↦ ?_
-    grw [hmean, hτN' u, hk, ENNReal.add_sub_cancel_left (ENNReal.natCast_ne_top k), ← hγ]
-    simp
+    have hle (u) : ENat.toENNReal (τ u) - k ≤ ENNReal.ofReal γ := by
+      have hτN' : ENat.toENNReal (τ u) ≤ N + 1 := by simp only [τ]; split_ifs <;> simp
+      grw [hτN', hk, ENNReal.add_sub_cancel_left (ENNReal.natCast_ne_top k), ← hγ]
+      simp
+    calc ∫⁻ u in A, (ENat.toENNReal (τ u) - k)
+    _ ≤ ∫⁻ _ in A, ENNReal.ofReal γ := lintegral_mono hle
+    _ = ENNReal.ofReal γ * volume A := setLIntegral_const A _
+
+/-- **Every average run length `γ ≥ 1` is attained with a delay `γ`, without reading the
+observations.** For every real number `γ ≥ 1` there is an alarm that reads only one uniform
+variable, revealed along a filtration `𝓖`, and whose robust average run length, delay of Pollak and
+delay of Lorden are equal to `γ`, for every nonempty set `S₁` of probability measures and every
+probability measure `Q`. -/
+theorem exists_isAlarm_comp_fst_robustARL_eq_and_seededPollakDelay_eq (𝓧 : Type*)
+    [MeasurableSpace 𝓧] {γ : ℝ} (hγ : 1 ≤ γ) :
+    ∃ (𝓖 : Filtration ℕ (inferInstance : MeasurableSpace unitInterval))
+      (τ : unitInterval → WithTop ℕ),
+      IsAlarm (fun ω : unitInterval × (ℕ → 𝓧) ↦ τ ω.1) (𝓖.prod Filtration.piLT) ∧
+      ∀ S₁ : Set (Measure 𝓧), S₁.Nonempty → (∀ P ∈ S₁, IsProbabilityMeasure P) →
+        ∀ Q : Measure 𝓧, IsProbabilityMeasure Q →
+          robustARL (fun ω : unitInterval × (ℕ → 𝓧) ↦ τ ω.1)
+            (image2 Measure.prod {volume} (iidNull S₁)) = ENNReal.ofReal γ ∧
+          seededPollakDelay (fun ω ↦ τ ω.1) volume S₁ Q = ENNReal.ofReal γ ∧
+          seededLordenDelay (fun ω ↦ τ ω.1) 𝓖 volume S₁ Q = ENNReal.ofReal γ := by
+  obtain ⟨𝓖, τ, hstop, hτ1, hmean, h⟩ :=
+    exists_isStoppingTime_lintegral_eq_and_setLIntegral_le hγ
+  have hτ : Measurable τ := hstop.measurable'
+  refine ⟨𝓖, τ, ⟨hstop.comp (𝓖.measurable_prod_fst Filtration.piLT), fun ω ↦ hτ1 ω.1⟩,
+    fun S₁ hS₁_ne hS₁ Q _ ↦ ?_⟩
+  rw [← hmean] at h ⊢
+  refine ⟨?_, seededPollakDelay_comp_fst_eq hS₁ hS₁_ne hτ fun k ↦ h k _ (hstop.measurableSet_gt k),
+    seededLordenDelay_comp_fst_eq hS₁ hS₁_ne hτ h⟩
+  rw [robustARL_comp_fst (isProbabilityMeasure_of_mem_iidNull hS₁)
+    (iidNull_nonempty_iff.2 hS₁_ne) hτ]
+  simp [robustARL_def]
 
 end ProbabilityTheory

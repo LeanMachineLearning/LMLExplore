@@ -40,6 +40,8 @@ which the process dominates its lift.
   the inverse image of the other one by the map, so is the σ-algebra of the composed stopping time.
 * `MeasureTheory.IsStoppingTime.measurable_toNat`: the natural number `ENat.toNat (τ ω)` is
   measurable.
+* `MeasureTheory.IsStoppingTime.measurable_natCast_sub_toENNReal`: the time `(N - τ)⁺` that is left
+  until `N` after a stopping time `τ` is known at the time `N`.
 * `MeasureTheory.iUnion_setOf_le_natCast`: a time `τ : Ω → WithTop ℕ` is finite exactly on the
   union of the sets `{τ ≤ n}` over `n : ℕ`.
 * `MeasureTheory.IsStoppingTime.measurableSet_le_and_lt_top`: for stopping times `τ` and `σ`, the
@@ -173,6 +175,19 @@ is `τ ω` when it is finite, is measurable. -/
 theorem IsStoppingTime.measurable_toNat (hτ : IsStoppingTime ℱ τ) :
     Measurable fun ω ↦ ENat.toNat (τ ω) :=
   (measurable_of_countable fun n : WithTop ℕ ↦ ENat.toNat n).comp hτ.measurable'
+
+/-- For a stopping time `τ` with values in `WithTop ℕ` and a natural number `N`, the difference
+`(N - τ)⁺` is measurable at the time `N`. -/
+theorem IsStoppingTime.measurable_natCast_sub_toENNReal (hτ : IsStoppingTime ℱ τ) (N : ℕ) :
+    Measurable[ℱ N] fun ω ↦ (N : ℝ≥0∞) - ENat.toENNReal (τ ω) := by
+  have h (ω) : (N : ℝ≥0∞) - ENat.toENNReal (τ ω) =
+      N - ENat.toENNReal (min (τ ω) N : WithTop ℕ) := by
+    rcases le_total (τ ω) N with hω | hω
+    · simp [hω]
+    · simpa [hω] using tsub_eq_zero_of_le (ENat.toENNReal_le.2 hω)
+  simp_rw [h]
+  exact (Measurable.of_discrete (f := fun t : WithTop ℕ ↦ (N : ℝ≥0∞) - ENat.toENNReal t)).comp
+    ((hτ.min_const N).measurable_of_le fun ω ↦ min_le_right _ _)
 
 /-- A time with values in `WithTop ℕ` is finite exactly where it is at most some `n : ℕ`. -/
 theorem iUnion_setOf_le_natCast (τ : Ω → WithTop ℕ) :

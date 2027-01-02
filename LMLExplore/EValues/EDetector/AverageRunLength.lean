@@ -335,7 +335,7 @@ theorem robustARL_comp_snd (hS₀ : ∀ π ∈ S₀, IsProbabilityMeasure π) (h
       ∫⁻ ω, ENat.toENNReal (T ω.2) ∂π.prod P = ∫⁻ ω, ENat.toENNReal (T ω) ∂P := by
     have := hS₀ π hπ
     have := hS P hP
-    exact measurePreserving_snd.lintegral_comp (f := fun ω ↦ ENat.toENNReal (T ω)) (by fun_prop)
+    exact lintegral_toENNReal_comp_snd π hT
   obtain ⟨π, hπ⟩ := hS₀_ne
   refine le_antisymm (le_robustARL_iff.2 fun P hP ↦ ?_) (le_robustARL_iff.2 ?_)
   · exact (robustARL_le (mem_image2_of_mem hπ hP)).trans_eq (h hπ hP)
@@ -343,21 +343,19 @@ theorem robustARL_comp_snd (hS₀ : ∀ π ∈ S₀, IsProbabilityMeasure π) (h
     exact (robustARL_le hP).trans_eq (h hπ' hP).symm
 
 /-- The robust average run length of a measurable time that reads only the auxiliary variables is
-the one of this time under their laws, for a nonempty null `S` of probability measures and a set
-`S₀` of s-finite measures. -/
-theorem robustARL_comp_fst (hS₀ : ∀ π ∈ S₀, SFinite π) (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hS_ne : S.Nonempty) {τ : 𝓢 → WithTop ℕ} (hτ : Measurable τ) :
+the one of this time under their laws, for a nonempty null `S` of probability measures. -/
+theorem robustARL_comp_fst (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hS_ne : S.Nonempty)
+    {τ : 𝓢 → WithTop ℕ} (hτ : Measurable τ) :
     robustARL (fun ω : 𝓢 × Ω ↦ τ ω.1) (image2 Measure.prod S₀ S) = robustARL τ S₀ := by
-  have h {π : Measure 𝓢} (hπ : π ∈ S₀) {P : Measure Ω} (hP : P ∈ S) :
+  have h (π : Measure 𝓢) {P : Measure Ω} (hP : P ∈ S) :
       ∫⁻ ω, ENat.toENNReal (τ ω.1) ∂π.prod P = ∫⁻ u, ENat.toENNReal (τ u) ∂π := by
-    have := hS₀ π hπ
     have := hS P hP
-    exact measurePreserving_fst.lintegral_comp (f := fun u ↦ ENat.toENNReal (τ u)) (by fun_prop)
+    exact lintegral_toENNReal_comp_fst P hτ
   obtain ⟨P, hP⟩ := hS_ne
   refine le_antisymm (le_robustARL_iff.2 fun π hπ ↦ ?_) (le_robustARL_iff.2 ?_)
-  · exact (robustARL_le (mem_image2_of_mem hπ hP)).trans_eq (h hπ hP)
+  · exact (robustARL_le (mem_image2_of_mem hπ hP)).trans_eq (h π hP)
   · rintro _ ⟨π, hπ, P', hP', rfl⟩
-    exact (robustARL_le hπ).trans_eq (h hπ hP').symm
+    exact (robustARL_le hπ).trans_eq (h π hP').symm
 
 /-- **The average run length depends only on the law of what the time reads.** If a measurable time
 `T` reads the image `q u` of the auxiliary variables `u` by a measurable map `q`, its robust average

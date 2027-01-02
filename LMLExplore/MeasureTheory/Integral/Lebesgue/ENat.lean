@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.WithTop
+public import Mathlib.MeasureTheory.Measure.Prod
 public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Topology.Algebra.InfiniteSum.NatInt
@@ -55,6 +56,9 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
 
 * `MeasureTheory.lintegral_toENNReal_eq_tsum_measure_lt`: `∫⁻ f ∂μ = ∑' n, μ {n < f}` for
   a.e.-measurable `f`.
+* `MeasureTheory.lintegral_toENNReal_comp_fst`, `MeasureTheory.lintegral_toENNReal_comp_snd`: under
+  a product measure whose other factor is a probability measure, the integral of a measurable `f`
+  that reads only one of the two coordinates is its integral under the law of this coordinate.
 * `MeasureTheory.natCast_mul_measure_univ_le_sum_measure_le_add`:
   `n * μ univ ≤ ∑ t < n, μ {f ≤ t} + ∫⁻ f ∂μ` for a.e.-measurable `f`.
 * `MeasureTheory.sq_measure_univ_div_le_lintegral_toENNReal_add_tsum`: if
@@ -160,6 +164,20 @@ lemma lintegral_toENNReal_eq_tsum_measure_lt (hf : AEMeasurable f μ) :
     lintegral_enat_eq_tsum μ fun n ↦
       hf.measurable_mk (.of_discrete (s := Set.Ioi (n : WithTop ℕ)))]
   exact tsum_congr fun n ↦ measure_congr (hf.ae_eq_mk.preimage (Set.Ioi (n : WithTop ℕ))).symm
+
+/-- The integral of a measurable function of the first coordinate, with values in `WithTop ℕ`, under
+the product of a measure `μ` and a probability measure is its integral under `μ`. -/
+lemma lintegral_toENNReal_comp_fst {Ω' : Type*} {mΩ' : MeasurableSpace Ω'}
+    (ν : Measure Ω') [IsProbabilityMeasure ν] (hf : Measurable f) :
+    ∫⁻ ω, ENat.toENNReal (f ω.1) ∂μ.prod ν = ∫⁻ ω, ENat.toENNReal (f ω) ∂μ :=
+  measurePreserving_fst.lintegral_comp (f := fun ω ↦ ENat.toENNReal (f ω)) (by fun_prop)
+
+/-- The integral of a measurable function of the second coordinate, with values in `WithTop ℕ`,
+under the product of a probability measure and an s-finite measure `μ` is its integral under `μ`. -/
+lemma lintegral_toENNReal_comp_snd {Ω' : Type*} {mΩ' : MeasurableSpace Ω'} [SFinite μ]
+    (ν : Measure Ω') [IsProbabilityMeasure ν] (hf : Measurable f) :
+    ∫⁻ ω, ENat.toENNReal (f ω.2) ∂ν.prod μ = ∫⁻ ω, ENat.toENNReal (f ω) ∂μ :=
+  measurePreserving_snd.lintegral_comp (f := fun ω ↦ ENat.toENNReal (f ω)) (by fun_prop)
 
 /-- For an a.e.-measurable function `f` with values in `WithTop ℕ` and a natural number `n`,
 `n * μ univ ≤ ∑ t < n, μ {f ≤ t} + ∫⁻ f ∂μ`. For a random time with a small expectation, the
