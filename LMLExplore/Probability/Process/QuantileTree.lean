@@ -32,6 +32,11 @@ the first `n` observations are, and a union bound over the values `v` is a union
 indices. The level `j` has at most `2 ^ j` nonempty cells and at most `2 ^ (j - 1)` nonempty links.
 The index `quantileIndex x n j v` gives the link and the cell of a value `v`.
 
+The deviations are bounded for the next `N` terms, of index `s ∈ [n, n + N)`. The tree is *balanced*
+for these terms if each cell of a level `j ≤ J` contains at most `c N / 2 ^ j` of them, for a
+constant `c`. If `2 ^ (j + 1)` divides `n`, the link of a value `v` of a level `j + 1 ≤ J + 1` then
+contains at most `c N / 2 ^ j` of them.
+
 ## Main definitions
 
 * `ProbabilityTheory.quantilePoint x n j i`: the point of index `i` of the level `j`, in the linear
@@ -46,6 +51,8 @@ The index `quantileIndex x n j v` gives the link and the cell of a value `v`.
   interval between the points of indices `i` and `i + 1`.
 * `ProbabilityTheory.quantileRemainder x n j v`: the interval `(v_j, v]`, which is what the links of
   `v` of the levels `1, …, j` do not cover of the half-line below `v`.
+* `ProbabilityTheory.IsBalancedQuantileTree x n J N c`: each cell of each level `j ≤ J` contains at
+  most `c N / 2 ^ j` of the terms of index `s ∈ [n, n + N)`.
 
 ## Main statements
 
@@ -77,6 +84,16 @@ The index `quantileIndex x n j v` gives the link and the cell of a value `v`.
 * `ProbabilityTheory.measureReal_quantileRemainder_eq_sum_add`: in a space with a closed order, if
   `2 ^ J` divides `n` and `r ≤ J`, the measure of `(v_r, v]` for a finite measure is the sum of
   those of the links of `v` of the levels `r + 1, …, J` and of `(v_J, v]`.
+* `ProbabilityTheory.isBalancedQuantileTree_add_one_iff`: the tree with the levels `j ≤ J + 1` is
+  balanced if and only if the tree with the levels `j ≤ J` is, and the cells of the level `J + 1`
+  contain at most `c N / 2 ^ (J + 1)` of the next `N` terms.
+* `ProbabilityTheory.IsBalancedQuantileTree.sum_indicator_quantileLink_le`: if the tree is balanced,
+  `j ≤ J`, `2 ^ (j + 1)` divides `n` and `t ≤ n + N`, then the link of `v` of the level `j + 1`
+  contains at most `c N / 2 ^ j` of the terms of index `s ∈ [n, t)`.
+* `ProbabilityTheory.isBalancedQuantileTree_congr`: whether a tree is balanced only depends on the
+  order of the first `n + N` terms.
+* `ProbabilityTheory.measurableSet_isBalancedQuantileTree`: for random variables with values in a
+  second countable space with a closed order, the event that the tree is balanced is measurable.
 
 ## Implementation notes
 
@@ -89,6 +106,13 @@ This file is adapted from `EValuesResearch/Results/DistributionBands/Tree.lean` 
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the sequence is real and the links and the
 cells are defined by the value `v`. The lemma on the measure of the partition is adapted from
 `EValuesResearch/Results/DistributionBands/Chaining.lean` there.
+
+The definition and the lemmas on balanced trees are adapted from `Balanced.lean`,
+`BalancedWidth.lean` and `Width.lean` in `EValuesResearch/Results/DistributionBands/`, in the same
+repository at commit `d64e10e`. There the number of terms in the links is a part of the definition.
+Here it is a consequence for the links of the values `v`, since the link of a value is contained in
+the cell of this value at the previous level. If some of the first `n` terms are equal, this can be
+false for a link that is not the link of a value.
 
 ## References
 
@@ -388,9 +412,9 @@ lemma quantileLink_quantileIndex_subset_quantileRemainder (hn : 2 ^ (j + 1) ∣ 
   rw [mem_quantileLink_quantileIndex_iff hn] at hy
   exact ⟨hy.1, WithBotTop.coe_le_coe.1 (hy.2.trans (quantileFloor_le x n _ v))⟩
 
-/-- **A link is contained in a cell of the previous level** [EVR26, Note 66, Lemma 2 (ii)]: if
-`2 ^ (j + 1)` divides `n`, the link of the value `v` of the level `j + 1` is contained in the cell
-of `v` of the level `j`. -/
+/-- **The link of a value is contained in its cell of the previous level** [EVR26, Note 66,
+Lemma 2 (ii)]: if `2 ^ (j + 1)` divides `n`, the link of the value `v` of the level `j + 1` is
+contained in the cell of `v` of the level `j`. -/
 lemma quantileLink_quantileIndex_subset_quantileCell (hn : 2 ^ (j + 1) ∣ n) (v : α) :
     quantileLink x n (j + 1) (quantileIndex x n (j + 1) v) ⊆
       quantileCell x n j (quantileIndex x n j v) :=
@@ -596,5 +620,96 @@ lemma measureReal_quantileRemainder_eq_sum_add [TopologicalSpace α] [OrderClose
     measureReal_union hdisj (ordConnected_quantileRemainder x n J v).measurableSet
       (measure_ne_top ν _),
     measureReal_biUnion_finset hpair fun j _ ↦ (ordConnected_quantileLink x n _ _).measurableSet]
+
+/-! ### Balanced trees -/
+
+section Balanced
+
+variable {y : ℕ → β} {N t : ℕ} {c c' : ℝ}
+
+/-- The tree of the quantiles of the first `n` terms of `x`, with the levels `j ≤ J`, is
+**balanced** for the next `N` terms, with the constant `c`, if each cell of each level `j ≤ J`
+contains at most `c N / 2 ^ j` of the terms of index `s ∈ [n, n + N)`. -/
+def IsBalancedQuantileTree (x : ℕ → α) (n J N : ℕ) (c : ℝ) : Prop :=
+  ∀ j ≤ J, ∀ i, ∑ s ∈ Finset.Ico n (n + N), (quantileCell x n j i).indicator 1 (x s) ≤
+    c * N / 2 ^ j
+
+/-- The definition of a balanced tree: each cell of each level `j ≤ J` contains at most
+`c N / 2 ^ j` of the terms of index `s ∈ [n, n + N)`. -/
+lemma isBalancedQuantileTree_iff : IsBalancedQuantileTree x n J N c ↔ ∀ j ≤ J, ∀ i,
+    ∑ s ∈ Finset.Ico n (n + N), (quantileCell x n j i).indicator 1 (x s) ≤ c * N / 2 ^ j :=
+  Iff.rfl
+
+/-- The tree with one more level is balanced if and only if the tree is balanced and the cells of
+the new level `J + 1` contain at most `c N / 2 ^ (J + 1)` of the next `N` terms. -/
+lemma isBalancedQuantileTree_add_one_iff : IsBalancedQuantileTree x n (J + 1) N c ↔
+    IsBalancedQuantileTree x n J N c ∧ ∀ i, ∑ s ∈ Finset.Ico n (n + N),
+      (quantileCell x n (J + 1) i).indicator 1 (x s) ≤ c * N / 2 ^ (J + 1) := by
+  simp only [isBalancedQuantileTree_iff, Nat.le_succ_iff, or_imp, forall_and, forall_eq]
+
+namespace IsBalancedQuantileTree
+
+/-- A tree that is balanced with a constant `c` is balanced with every larger constant. -/
+lemma mono (h : IsBalancedQuantileTree x n J N c) (hc : c ≤ c') :
+    IsBalancedQuantileTree x n J N c' := fun j hj i ↦ (h j hj i).trans (by gcongr)
+
+/-- If the tree is balanced, a cell of a level `j ≤ J` contains at most `c N / 2 ^ j` of the terms
+of index `s ∈ [n, t)`, for every `t ≤ n + N`. -/
+lemma sum_indicator_quantileCell_le (h : IsBalancedQuantileTree x n J N c) (hj : j ≤ J)
+    (ht : t ≤ n + N) (i : ℕ) :
+    ∑ s ∈ Finset.Ico n t, (quantileCell x n j i).indicator 1 (x s) ≤ c * N / 2 ^ j :=
+  (Finset.sum_le_sum_of_subset_of_nonneg (Finset.Ico_subset_Ico_right ht)
+    fun _ _ _ ↦ Set.indicator_nonneg (fun _ _ ↦ zero_le_one) _).trans (h j hj i)
+
+/-- If the tree is balanced and `2 ^ (j + 1)` divides `n`, the link of a value `v` of the level
+`j + 1 ≤ J + 1` contains at most `c N / 2 ^ j` of the terms of index `s ∈ [n, t)`, for every
+`t ≤ n + N`. -/
+lemma sum_indicator_quantileLink_le (h : IsBalancedQuantileTree x n J N c) (hj : j ≤ J)
+    (hn : 2 ^ (j + 1) ∣ n) (ht : t ≤ n + N) (v : α) :
+    ∑ s ∈ Finset.Ico n t, (quantileLink x n (j + 1) (quantileIndex x n (j + 1) v)).indicator 1
+      (x s) ≤ c * N / 2 ^ j :=
+  (Finset.sum_le_sum fun s _ ↦ Set.indicator_le_indicator_of_subset
+    (quantileLink_quantileIndex_subset_quantileCell hn v) (fun _ ↦ zero_le_one) (x s)).trans
+      (h.sum_indicator_quantileCell_le hj ht _)
+
+/-- If a tree is balanced for the next `N ≠ 0` terms, its constant is at least `1`. -/
+lemma one_le (h : IsBalancedQuantileTree x n J N c) (hN : N ≠ 0) : 1 ≤ c := by
+  -- the cell of the level `0` contains all the terms
+  have h0 : ∑ s ∈ Finset.Ico n (n + N), (quantileCell x n 0 0).indicator (1 : α → ℝ) (x s) = N := by
+    simp [quantilePoint_of_le, bot_lt_iff_ne_bot, lt_top_iff_ne_top]
+  have h1 := h 0 J.zero_le 0
+  rw [h0, pow_zero, div_one] at h1
+  exact le_of_mul_le_mul_right (by rwa [one_mul]) (by positivity : (0 : ℝ) < N)
+
+end IsBalancedQuantileTree
+
+/-- Whether a tree is balanced for the next `N` terms only depends on the order of the first `n + N`
+terms: it is the same for two sequences, possibly in two different linear orders, whose first
+`n + N` terms are in the same order. -/
+lemma isBalancedQuantileTree_congr
+    (hxy : ∀ i < n + N, ∀ k < n + N, x i ≤ x k ↔ y i ≤ y k) :
+    IsBalancedQuantileTree x n J N c ↔ IsBalancedQuantileTree y n J N c := by
+  have hsum (j i : ℕ) : ∑ s ∈ Finset.Ico n (n + N), (quantileCell x n j i).indicator 1 (x s) =
+      ∑ s ∈ Finset.Ico n (n + N), (quantileCell y n j i).indicator (1 : β → ℝ) (y s) := by
+    -- the two indicators have the same value `1`, by definition of the constant functions `1`
+    refine Finset.sum_congr rfl fun s hs ↦ Set.indicator_eq_indicator ?_ rfl
+    have hs' := (Finset.mem_Ico.1 hs).2
+    exact mem_quantileCell_congr (fun i hi ↦ lt_iff_lt_of_le_iff_le (hxy s hs' i (by lia)))
+      (fun i hi ↦ hxy i (by lia) s hs') j i
+  simp only [isBalancedQuantileTree_iff, hsum]
+
+/-- The event that the tree of `n` random variables is balanced for the next `N` ones is
+measurable. -/
+lemma measurableSet_isBalancedQuantileTree {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    [TopologicalSpace α] [OrderClosedTopology α] [SecondCountableTopology α] [MeasurableSpace α]
+    [OpensMeasurableSpace α] {X : ℕ → Ω → α} (hX : ∀ s < n + N, Measurable (X s)) (J : ℕ) (c : ℝ) :
+    MeasurableSet {ω | IsBalancedQuantileTree (X · ω) n J N c} := by
+  simp only [isBalancedQuantileTree_iff, Set.ofPred_forall]
+  refine .iInter fun j ↦ .iInter fun _ ↦ .iInter fun i ↦ measurableSet_le
+    (Finset.measurable_fun_sum _ fun s hs ↦ ?_) measurable_const
+  exact measurable_const.indicator (measurableSet_mem_quantileCell
+    (fun s hs ↦ hX s (by omega)) (hX s (Finset.mem_Ico.1 hs).2) j i)
+
+end Balanced
 
 end ProbabilityTheory

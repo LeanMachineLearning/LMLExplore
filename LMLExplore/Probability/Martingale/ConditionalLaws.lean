@@ -32,7 +32,10 @@ For functions `f k` with `f k (X k) ∈ [0, 1]` and conditional means `p k`, the
 inequality for `N - A`, where `A = ∑ k ∈ [m, n), p k`: one with the sum of the conditional Bernoulli
 variances `p k (1 - p k)`, and one with the *observed variance* `N (1 - N / T)`, where `T = n - m`
 is the number of observations. It also implies the inequality of the Poisson laws, for
-`t N - (exp t - 1) A`, and with it a bound on `|N - A|` that depends on the *observed sum* `N` only.
+`t N - (exp t - 1) A`, and with it a bound on `|N - A|` that depends on the *observed sum* `N` only,
+and the two tail bounds of the Poisson laws: for `a > 0` and `x > 0`, the probability that `N ≥ x`
+and `A ≤ a`, if `a ≤ x`, or that `N ≤ x` and `A ≥ a`, if `x ≤ a`, is at most
+`exp (-(x log (x / a) - x + a))`.
 The case of the indicator functions of random sets `B k`, known at the time `k`, is stated
 separately: `N` is the number of observations with `X k ∈ B k`, and `p k = G k (B k)`. A random set
 known at the time `m` is the case of a constant sequence `B`.
@@ -57,13 +60,18 @@ In the namespace `ProbabilityTheory.HasCondLaws`:
   `c k = (exp t - 1) p k`.
 * `measure_inter_exists_mul_sum_add_le_mul_add_abs_sub_le`: the two-sided bound on `|N - A|` in
   terms of `N`, at a parameter `lam ≥ 0`.
+* `measure_inter_exists_le_sum_and_sum_le_le`, `measure_inter_exists_sum_le_and_le_sum_le`: the
+  upper tail bound of the Poisson laws, for `0 < a ≤ x`, and the lower one, for `0 < x ≤ a`.
 * `measure_inter_exists_le_sum_mul_indicator_sub_log_le`,
   `measure_inter_exists_add_mul_sum_le_mul_indicator_sub_le`,
   `measure_inter_exists_mul_mul_one_sub_div_add_le_mul_abs_indicator_sub_le`,
   `measure_inter_exists_add_mul_sum_le_mul_sum_indicator_le`,
-  `measure_inter_exists_mul_sum_indicator_add_le_mul_add_abs_sub_le`: the exponential inequality at
-  a parameter `t`, the two forms of Freedman's inequality, the inequality of the Poisson laws and
-  the two-sided bound, for the number of observations in predictable random sets.
+  `measure_inter_exists_mul_sum_indicator_add_le_mul_add_abs_sub_le`,
+  `measure_inter_exists_le_sum_indicator_and_sum_le_le`,
+  `measure_inter_exists_sum_indicator_le_and_le_sum_le`: the exponential inequality at a parameter
+  `t`, the two forms of Freedman's inequality, the inequality of the Poisson laws, the two-sided
+  bound and the two tail bounds of the Poisson laws, for the number of observations in predictable
+  random sets.
 
 ## Implementation notes
 
@@ -79,7 +87,9 @@ In the namespace `ProbabilityTheory.HasCondLaws`:
   `EValuesResearch/ForLMLExplore/Probability/Process/ConditionalVille.lean`,
   `EValuesResearch/ForLMLExplore/Probability/Process/ConditionalFreedman.lean` and
   `EValuesResearch/Results/DistributionBands/Chaining.lean` in `RemyDegenne/evalues_research` at
-  commit `6db2ef6`.
+  commit `6db2ef6`. The two tail bounds of the Poisson laws replace, in a general form, two
+  exponential inequalities of `EValuesResearch/Results/DistributionBands/Balanced.lean`, in the same
+  repository at commit `d64e10e`.
 
 ## References
 
@@ -370,6 +380,65 @@ theorem HasCondLaws.measure_inter_exists_mul_sum_add_le_mul_add_abs_sub_le
     rw [habs] at hle
     linarith
 
+/-- The common proof of the two tail bounds of the Poisson laws: the sum `N` of the `f k (X k)` and
+the sum `A` of their conditional means are on the two sides of the numbers `x` and `a`, in the same
+order as `x` and `a`. -/
+private theorem HasCondLaws.measure_inter_exists_or_le (h : HasCondLaws X G ℱ P)
+    (hf : ∀ k ≥ m, Measurable[(ℱ k).prod m𝓧] (Function.uncurry (f k)))
+    (hf01 : ∀ k ≥ m, ∀ᵐ ω ∂P, f k ω (X k ω) ∈ Icc 0 1)
+    (hp : ∀ k ≥ m, ∀ᵐ ω ∂P, ∫ x, f k ω x ∂(G k ω) = p k ω) (hs : MeasurableSet[ℱ m] s) {a x : ℝ}
+    (ha : 0 < a) (hx : 0 < x) :
+    P (s ∩ {ω | ∃ n ≥ m,
+      (a ≤ x ∧ x ≤ ∑ k ∈ Finset.Ico m n, f k ω (X k ω) ∧ ∑ k ∈ Finset.Ico m n, p k ω ≤ a) ∨
+      (x ≤ a ∧ ∑ k ∈ Finset.Ico m n, f k ω (X k ω) ≤ x ∧ a ≤ ∑ k ∈ Finset.Ico m n, p k ω)}) ≤
+      ENNReal.ofReal (exp (-(x * log (x / a) - x + a))) * P s := by
+  have key := h.measure_inter_exists_add_mul_sum_le_mul_sum_le hf hf01 hp
+    (ℓ := fun _ ↦ x * log (x / a) - x + a) measurable_const hs (log (x / a))
+  rw [setLIntegral_const, exp_log (by positivity)] at key
+  refine (measure_mono ?_).trans key
+  rintro ω ⟨hωs, n, hn, hor⟩
+  refine ⟨hωs, n, hn, ?_⟩
+  have hxa : x / a * a = x := div_mul_cancel₀ x ha.ne'
+  rcases hor with ⟨hax, hN, hA⟩ | ⟨hax, hN, hA⟩
+  · have h1 : 0 ≤ log (x / a) := log_nonneg ((one_le_div ha).2 hax)
+    have h2 : 0 ≤ x / a - 1 := sub_nonneg.2 ((one_le_div ha).2 hax)
+    linarith [mul_le_mul_of_nonneg_left hN h1, mul_le_mul_of_nonneg_left hA h2]
+  · have h1 : log (x / a) ≤ 0 := log_nonpos (by positivity) ((div_le_one ha).2 hax)
+    have h2 : x / a - 1 ≤ 0 := sub_nonpos.2 ((div_le_one ha).2 hax)
+    linarith [mul_le_mul_of_nonpos_left hN h1, mul_le_mul_of_nonpos_left hA h2]
+
+/-- **The upper tail bound of the Poisson laws.** For `k ≥ m`, let `f k` be a function of the past
+`ℱ k` and of an observation, with `f k (X k) ∈ [0, 1]` almost surely, and let `p k` be almost surely
+equal to its conditional mean `∫ x, f k ω x ∂(G k ω)`. For `0 < a ≤ x` and every event `s` of the
+past `ℱ m`, the probability of `s` and of `x ≤ ∑ k ∈ [m, n), f k (X k)` and
+`∑ k ∈ [m, n), p k ≤ a` for some `n ≥ m` is at most `exp (-(x log (x / a) - x + a)) P s`. -/
+theorem HasCondLaws.measure_inter_exists_le_sum_and_sum_le_le (h : HasCondLaws X G ℱ P)
+    (hf : ∀ k ≥ m, Measurable[(ℱ k).prod m𝓧] (Function.uncurry (f k)))
+    (hf01 : ∀ k ≥ m, ∀ᵐ ω ∂P, f k ω (X k ω) ∈ Icc 0 1)
+    (hp : ∀ k ≥ m, ∀ᵐ ω ∂P, ∫ x, f k ω x ∂(G k ω) = p k ω) (hs : MeasurableSet[ℱ m] s) {a x : ℝ}
+    (ha : 0 < a) (hax : a ≤ x) :
+    P (s ∩ {ω | ∃ n ≥ m,
+      x ≤ ∑ k ∈ Finset.Ico m n, f k ω (X k ω) ∧ ∑ k ∈ Finset.Ico m n, p k ω ≤ a}) ≤
+      ENNReal.ofReal (exp (-(x * log (x / a) - x + a))) * P s :=
+  (h.measure_inter_exists_or_le hf hf01 hp hs ha (ha.trans_le hax)).trans' <| measure_mono
+    fun _ ⟨hωs, n, hn, hω⟩ ↦ ⟨hωs, n, hn, .inl ⟨hax, hω⟩⟩
+
+/-- **The lower tail bound of the Poisson laws.** For `k ≥ m`, let `f k` be a function of the past
+`ℱ k` and of an observation, with `f k (X k) ∈ [0, 1]` almost surely, and let `p k` be almost surely
+equal to its conditional mean `∫ x, f k ω x ∂(G k ω)`. For `0 < x ≤ a` and every event `s` of the
+past `ℱ m`, the probability of `s` and of `∑ k ∈ [m, n), f k (X k) ≤ x` and
+`a ≤ ∑ k ∈ [m, n), p k` for some `n ≥ m` is at most `exp (-(x log (x / a) - x + a)) P s`. -/
+theorem HasCondLaws.measure_inter_exists_sum_le_and_le_sum_le (h : HasCondLaws X G ℱ P)
+    (hf : ∀ k ≥ m, Measurable[(ℱ k).prod m𝓧] (Function.uncurry (f k)))
+    (hf01 : ∀ k ≥ m, ∀ᵐ ω ∂P, f k ω (X k ω) ∈ Icc 0 1)
+    (hp : ∀ k ≥ m, ∀ᵐ ω ∂P, ∫ x, f k ω x ∂(G k ω) = p k ω) (hs : MeasurableSet[ℱ m] s) {a x : ℝ}
+    (hx : 0 < x) (hxa : x ≤ a) :
+    P (s ∩ {ω | ∃ n ≥ m,
+      ∑ k ∈ Finset.Ico m n, f k ω (X k ω) ≤ x ∧ a ≤ ∑ k ∈ Finset.Ico m n, p k ω}) ≤
+      ENNReal.ofReal (exp (-(x * log (x / a) - x + a))) * P s :=
+  (h.measure_inter_exists_or_le hf hf01 hp hs (hx.trans_le hxa) hx).trans' <| measure_mono
+    fun _ ⟨hωs, n, hn, hω⟩ ↦ ⟨hωs, n, hn, .inr ⟨hxa, hω⟩⟩
+
 end Sum
 
 /-! ### Numbers of observations in predictable random sets -/
@@ -491,6 +560,38 @@ theorem HasCondLaws.measure_inter_exists_mul_sum_indicator_add_le_mul_add_abs_su
   h.measure_inter_exists_mul_sum_add_le_mul_add_abs_sub_le (measurable_uncurry_indicator_one hB)
     (fun _ _ ↦ ae_of_all _ fun _ ↦ indicator_one_mem_Icc _ _)
     (ae_integral_indicator_one_eq_measureReal hB) hℓ hs hlam
+
+/-- **The upper tail bound of the Poisson laws for the number of observations in predictable random
+sets.** For `k ≥ m`, let `B k` be a random set that is known at the time `k`, for example a set
+known at the time `m`. Let `N` be the number of the `k ∈ [m, n)` with `X k ∈ B k`, and let
+`A = ∑ k ∈ [m, n), G k (B k)` be the sum of the conditional probabilities. For `0 < a ≤ x` and every
+event `s` of the past `ℱ m`, the probability of `s` and of `x ≤ N` and `A ≤ a` for some `n ≥ m` is
+at most `exp (-(x log (x / a) - x + a)) P s`. -/
+theorem HasCondLaws.measure_inter_exists_le_sum_indicator_and_sum_le_le (h : HasCondLaws X G ℱ P)
+    (hB : ∀ k ≥ m, MeasurableSet[(ℱ k).prod m𝓧] {q : Ω × 𝓧 | q.2 ∈ B k q.1})
+    (hs : MeasurableSet[ℱ m] s) {a x : ℝ} (ha : 0 < a) (hax : a ≤ x) :
+    P (s ∩ {ω | ∃ n ≥ m, x ≤ ∑ k ∈ Finset.Ico m n, (B k ω).indicator 1 (X k ω) ∧
+      ∑ k ∈ Finset.Ico m n, (G k ω).real (B k ω) ≤ a}) ≤
+      ENNReal.ofReal (exp (-(x * log (x / a) - x + a))) * P s :=
+  h.measure_inter_exists_le_sum_and_sum_le_le (measurable_uncurry_indicator_one hB)
+    (fun _ _ ↦ ae_of_all _ fun _ ↦ indicator_one_mem_Icc _ _)
+    (ae_integral_indicator_one_eq_measureReal hB) hs ha hax
+
+/-- **The lower tail bound of the Poisson laws for the number of observations in predictable random
+sets.** For `k ≥ m`, let `B k` be a random set that is known at the time `k`, for example a set
+known at the time `m`. Let `N` be the number of the `k ∈ [m, n)` with `X k ∈ B k`, and let
+`A = ∑ k ∈ [m, n), G k (B k)` be the sum of the conditional probabilities. For `0 < x ≤ a` and every
+event `s` of the past `ℱ m`, the probability of `s` and of `N ≤ x` and `a ≤ A` for some `n ≥ m` is
+at most `exp (-(x log (x / a) - x + a)) P s`. -/
+theorem HasCondLaws.measure_inter_exists_sum_indicator_le_and_le_sum_le (h : HasCondLaws X G ℱ P)
+    (hB : ∀ k ≥ m, MeasurableSet[(ℱ k).prod m𝓧] {q : Ω × 𝓧 | q.2 ∈ B k q.1})
+    (hs : MeasurableSet[ℱ m] s) {a x : ℝ} (hx : 0 < x) (hxa : x ≤ a) :
+    P (s ∩ {ω | ∃ n ≥ m, ∑ k ∈ Finset.Ico m n, (B k ω).indicator 1 (X k ω) ≤ x ∧
+      a ≤ ∑ k ∈ Finset.Ico m n, (G k ω).real (B k ω)}) ≤
+      ENNReal.ofReal (exp (-(x * log (x / a) - x + a))) * P s :=
+  h.measure_inter_exists_sum_le_and_le_sum_le (measurable_uncurry_indicator_one hB)
+    (fun _ _ ↦ ae_of_all _ fun _ ↦ indicator_one_mem_Icc _ _)
+    (ae_integral_indicator_one_eq_measureReal hB) hs hx hxa
 
 end Indicator
 
