@@ -77,6 +77,14 @@ observations before the change.
   auxiliary variables.
 * `ProbabilityTheory.seededLordenDelay_comp_snd`: for an alarm that does not read the auxiliary
   variables, the delay of Lorden is `ProbabilityTheory.lordenDelay`.
+* `ProbabilityTheory.seededLordenDelay_comp_fst_le`: a bound on the delay of Lorden of a time that
+  does not read the observations.
+* `ProbabilityTheory.seededLordenDelay_comp_fst_eq`,
+  `ProbabilityTheory.seededPollakDelay_comp_fst_eq`: for a time that does not read the observations,
+  if the mean time that is left before the alarm is never larger than at the start, given an event
+  of the time of the change for the delay of Lorden, and given that there is no alarm yet for that
+  of Pollak, then the delay is the mean of the alarm time. So is its average run length, by
+  `ProbabilityTheory.robustARL_comp_fst`.
 
 ## Implementation notes
 
@@ -93,7 +101,9 @@ commit `6db2ef6`, and `ProbabilityTheory.seededPollakDelay_comp_prodMap` from a 
 `SeedReduction.lean` in the same folder. `ProbabilityTheory.prod_changeLaw_inter_le` is adapted from
 a step of a proof of
 `EValuesResearch/Results/DetectionDelay/AverageRunLengthLowerBound/ExponentialTail.lean` in the same
-repository, at the same commit.
+repository, at the same commit. `ProbabilityTheory.seededLordenDelay_comp_fst_le` and
+`ProbabilityTheory.seededLordenDelay_comp_fst_eq` are adapted from `GeometricTime.lean` in that
+folder at commit `d64e10e`, where the time is a geometric time.
 
 ## References
 
@@ -514,5 +524,70 @@ theorem seededLordenDelay_comp_snd {A : (ℕ → 𝓧) → WithTop ℕ} (hA : Me
   rw [measurePreserving_snd.map_eq] at h
   exact h.symm.trans ⟨essSup_le_of_ae_le c, fun hc ↦
     (ENNReal.ae_le_essSup _).mono fun x hx ↦ hx.trans hc⟩
+
+/-- **The delay of Lorden of a time that does not read the observations.** Let `τ` be a measurable
+time of auxiliary variables, whose law `π` is a finite measure, and let `S₁` be a set of probability
+measures and `Q` a probability measure. If, for every `k` and every event `A` of `𝓖 k`, the integral
+of `(τ - k)⁺` over `A` is at most `c * π A`, then the delay of Lorden of `τ` is at most `c`. -/
+theorem seededLordenDelay_comp_fst_le [IsFiniteMeasure π] [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) {τ : 𝓢 → WithTop ℕ} (hτ : Measurable τ) {c : ℝ≥0∞}
+    (h : ∀ k : ℕ, ∀ A : Set 𝓢, MeasurableSet[𝓖 k] A →
+      ∫⁻ u in A, (ENat.toENNReal (τ u) - k) ∂π ≤ c * π A) :
+    seededLordenDelay (fun ω : 𝓢 × (ℕ → 𝓧) ↦ τ ω.1) 𝓖 π S₁ Q ≤ c := by
+  refine (seededLordenDelay_le_iff hS₁).2 fun P hP k A hA ↦ ?_
+  have := hS₁ P hP
+  have hAm : MeasurableSet A := Filtration.le _ k _ hA
+  rw [Measure.prod_apply_symm hAm, ← lintegral_const_mul _ (measurable_measure_prodMk_right hAm),
+    ← lintegral_indicator hAm, lintegral_prod_symm _ (by fun_prop)]
+  refine lintegral_mono fun x ↦ ?_
+  -- for fixed observations `x`, the section of `A` is an event of `𝓖 k`
+  rw [Filtration.prod_apply] at hA
+  have hx : MeasurableSet[𝓖 k] ((·, x) ⁻¹' A) :=
+    (measurable_prodMk_right : Measurable[𝓖 k, (𝓖 k).prod (Filtration.piLT k)] (·, x)) hA
+  refine Eq.trans_le ?_ (h k _ hx)
+  rw [← lintegral_indicator (𝓖.le k _ hx)]
+  exact lintegral_congr fun u ↦ (indicator_comp_right (·, x)).symm
+
+/-- **The delay of Lorden of a time that does not read the observations, as a mean.** Let `τ` be a
+measurable time of auxiliary variables, whose law `π` is a probability measure. If, for every `k`
+and every event `A` of `𝓖 k`, the integral of `(τ - k)⁺` over `A` is at most `π A` times the mean of
+`τ`, then the delay of Lorden of `τ` is the mean of `τ`, for every nonempty set `S₁` of probability
+measures and every probability measure `Q`. -/
+theorem seededLordenDelay_comp_fst_eq [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁_ne : S₁.Nonempty) {τ : 𝓢 → WithTop ℕ}
+    (hτ : Measurable τ)
+    (h : ∀ k : ℕ, ∀ A : Set 𝓢, MeasurableSet[𝓖 k] A →
+      ∫⁻ u in A, (ENat.toENNReal (τ u) - k) ∂π ≤ (∫⁻ u, ENat.toENNReal (τ u) ∂π) * π A) :
+    seededLordenDelay (fun ω : 𝓢 × (ℕ → 𝓧) ↦ τ ω.1) 𝓖 π S₁ Q =
+      ∫⁻ u, ENat.toENNReal (τ u) ∂π := by
+  obtain ⟨P, hP⟩ := hS₁_ne
+  refine (seededLordenDelay_comp_fst_le hS₁ hτ h).antisymm
+    (Eq.trans_le ?_ (lintegral_le_seededLordenDelay hP))
+  exact (lintegral_toENNReal_comp_fst _ hτ).symm
+
+/-- **The delay of Pollak of a time that does not read the observations, as a mean.** Let `τ` be a
+measurable time of auxiliary variables, whose law `π` is a probability measure. If, for every `k`,
+the integral of `τ - k` over the event `{k < τ}` is at most the probability of this event times the
+mean of `τ`, then the delay of Pollak of `τ` is the mean of `τ`, for every nonempty set `S₁` of
+probability measures and every probability measure `Q`. -/
+theorem seededPollakDelay_comp_fst_eq [IsProbabilityMeasure π] [IsProbabilityMeasure Q]
+    (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hS₁_ne : S₁.Nonempty) {τ : 𝓢 → WithTop ℕ}
+    (hτ : Measurable τ)
+    (h : ∀ k : ℕ, ∫⁻ u in {u | (k : WithTop ℕ) < τ u}, (ENat.toENNReal (τ u) - k) ∂π ≤
+      (∫⁻ u, ENat.toENNReal (τ u) ∂π) * π {u | (k : WithTop ℕ) < τ u}) :
+    seededPollakDelay (fun ω : 𝓢 × (ℕ → 𝓧) ↦ τ ω.1) π S₁ Q = ∫⁻ u, ENat.toENNReal (τ u) ∂π := by
+  refine le_antisymm ((seededPollakDelay_le_iff hS₁).2 fun P hP k ↦ ?_) ?_
+  · have := hS₁ P hP
+    have hs : MeasurableSet {u | (k : WithTop ℕ) < τ u} := measurableSet_lt measurable_const hτ
+    -- the event `{k < τ}` of the product is the inverse image of the one of the auxiliary variables
+    have hmp := measurePreserving_fst (μ := π) (ν := changeLaw P Q k)
+    have hint := hmp.setLIntegral_comp_preimage hs (f := fun u ↦ ENat.toENNReal (τ u) - k)
+      (by fun_prop)
+    have hmeas := hmp.measure_preimage hs.nullMeasurableSet
+    rw [preimage_ofPred_eq] at hint hmeas
+    rw [hint, hmeas]
+    exact h k
+  · obtain ⟨P, hP⟩ := hS₁_ne
+    exact (lintegral_toENNReal_comp_fst _ hτ).symm.trans_le (lintegral_le_seededPollakDelay hP)
 
 end ProbabilityTheory
