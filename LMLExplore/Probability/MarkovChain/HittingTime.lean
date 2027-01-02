@@ -11,10 +11,12 @@ public import TauCeti.Probability.MarkovChain.MeanHittingTime.Basic
 public import TauCeti.Probability.Process.Occupation.Measure
 
 import LMLExplore.Data.ENat.Basic
+import LMLExplore.MeasureTheory.Integral.BoundedMeasurable
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.MeasureTheory.Measure.Singletons
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Topology.Instances.ENNReal.Lemmas
+import TauCeti.MeasureTheory.Integral.Bochner.Basic
 import TauCeti.Probability.MarkovChain.Filtered.StrongMarkov
 import TauCeti.Probability.MarkovChain.MeanHittingTime.LinearSystem
 
@@ -31,6 +33,11 @@ return time to `x` (Tau Ceti's `ProbabilityTheory.Kernel.meanReturnTime`), the t
 equation, `m {x} y + 𝟙{y = x} r x = 1 + ∫ m {x} dκ y`. If the chain is irreducible with an invariant
 probability measure `π`, then `r x = 1 / π {x}` by Kac's formula: `m {x}` solves a Poisson equation.
 On a finite space, the mean hitting times of an irreducible chain are finite.
+
+The mean hitting times bound the variations of the functions with bounded drift: if a bounded
+measurable `v` is at least `K` on `A` and satisfies `∫ v dκ y ≤ v y + c` for `y ∉ A`, with `c ≥ 0`,
+then `K - v x ≤ c * m A x` at every state `x` with `m A x < ∞`. In `[0, ∞]`, this is a comparison
+principle: `c * m A` is above every bounded subsolution of the first-step equation.
 
 Let `X` be a Markov chain with kernel `κ` for a filtration `ℱ`
 (`TauCeti.Probability.IsMarkovChain ℱ X κ μ`), with any initial law, and let `τ` be a stopping time
@@ -56,6 +63,13 @@ filtration `Filtration.piLE` of the coordinates, is a Markov chain in this sense
 
 ## Main statements
 
+* `ProbabilityTheory.Kernel.exists_pow_apply_pos_of_meanHittingTime_ne_top`: if the mean hitting
+  time of `A` from `x` is finite, the chain started at `x` is in `A` at some time with positive
+  probability.
+* `ProbabilityTheory.Kernel.le_mul_meanHittingTime_of_le_add_lintegral`: where the mean hitting
+  times are finite, they are above the bounded subsolutions of the first-step equation.
+* `ProbabilityTheory.Kernel.sub_le_mul_toReal_meanHittingTime`: the bound `K - v x ≤ c * m A x` for
+  a function `v` with bounded drift.
 * `ProbabilityTheory.Kernel.meanHittingTime_singleton_add_indicator`: the equation of `m {x}` at
   every state, with the mean return time.
 * `ProbabilityTheory.Kernel.Invariant.meanHittingTime_singleton_add_indicator`: the equation
@@ -98,8 +112,8 @@ times and the upper bound on a finite space. The largest mean hitting time is ad
 
 public section
 
-open MeasureTheory TauCeti.Probability
-open scoped ENNReal
+open Filter MeasureTheory TauCeti.Probability Topology
+open scoped ENNReal NNReal
 
 namespace ProbabilityTheory.Kernel
 
@@ -150,6 +164,110 @@ theorem lintegral_hittingAfter_one_markovChainLaw (ν : Measure α) (hA : Measur
   rw [lintegral_add_left measurable_const, ← MeasureTheory.lintegral_map hm measurable_shift, hs,
     ← meanHittingTime_def, meanHittingTime_eq_lintegral hA]
   simp
+
+/-! ### Reachability, and comparison with bounded functions -/
+
+section Comparison
+
+variable {κ}
+
+/-- If the mean hitting time of a measurable set `A` from `x` is finite, then the chain started at
+`x` is in `A` at some time with positive probability. On a finite space, there is a converse: if `A`
+is reached in this sense from every state, then its mean hitting times are finite
+(`ProbabilityTheory.Kernel.meanHittingTime_dirac_ne_top`). -/
+theorem exists_pow_apply_pos_of_meanHittingTime_ne_top (hA : MeasurableSet A)
+    (hx : κ.meanHittingTime (.dirac x) A ≠ ∞) : ∃ n : ℕ, 0 < (κ ^ n) x A := by
+  contrapose! hx
+  refine meanHittingTime_eq_top_of_measure_ne_zero hA fun h0 ↦ ?_
+  have hae : ∀ᵐ ω ∂markovChainLaw (.dirac x) κ, Function.hittingAfter ω A 0 = ⊤ := by
+    simp only [Function.hittingAfter_eq_top_iff, zero_le, true_imp_iff]
+    refine ae_all_iff.2 fun n ↦ ?_
+    have h : (κ ^ n) x A = 0 := nonpos_iff_eq_zero.1 (hx n)
+    rw [← Measure.dirac_bind (Kernel.measurable _) x, ← Measure.markovChainLaw_map_eval,
+      Measure.map_apply (measurable_pi_apply n) hA] at h
+    exact measure_eq_zero_iff_ae_notMem.1 h
+  have : ∀ᵐ ω ∂markovChainLaw (.dirac x) κ, False := by
+    filter_upwards [hae, measure_eq_zero_iff_ae_notMem.1 h0] with ω h1 h2 using h2 h1
+  simp [NeZero.ne] at this
+
+/-- **Bounded subsolutions are below the mean hitting times.** If a bounded function `f` vanishes on
+the measurable set `A` and satisfies `f y ≤ c + ∫ f dκ y` for every `y ∉ A`, then `f x ≤ c * m A x`
+at every state `x` from which the mean hitting time `m A x` of `A` is finite. For the comparison of
+the mean hitting times with supersolutions, see
+`ProbabilityTheory.Kernel.meanHittingTime_dirac_le`. -/
+theorem le_mul_meanHittingTime_of_le_add_lintegral (hA : MeasurableSet A) {f : α → ℝ≥0∞}
+    {B c : ℝ≥0∞} (hB : B ≠ ∞) (hfB : ∀ y, f y ≤ B) (hfA : ∀ y ∈ A, f y = 0)
+    (hf : ∀ y ∉ A, f y ≤ c + ∫⁻ z, f z ∂κ y) (hx : κ.meanHittingTime (.dirac x) A ≠ ∞) :
+    f x ≤ c * κ.meanHittingTime (.dirac x) A := by
+  set m : α → ℝ≥0∞ := fun y ↦ κ.meanHittingTime (.dirac y) A with hm
+  have hmeas : Measurable m := measurable_meanHittingTime_dirac hA
+  -- Step 1: for `ρ + δ = 1`, `f` is a subsolution with the constant `c + δ * B` and the kernel
+  -- `ρ • κ`, whose iterates contract at the rate `ρ`.
+  have hstep {ρ δ : ℝ≥0} (hρδ : ρ + δ = 1) (n : ℕ) (y : α) :
+      f y ≤ (c + δ * B) * m y + (ρ : ℝ≥0∞) ^ n * B := by
+    induction n generalizing y with
+    | zero => simpa using (hfB y).trans le_add_self
+    | succ n ih =>
+      by_cases hy : y ∈ A
+      · simp [hfA y hy]
+      have hI : ∫⁻ z, f z ∂κ y ≤ (c + δ * B) * ∫⁻ z, m z ∂κ y + (ρ : ℝ≥0∞) ^ n * B := by
+        refine (lintegral_mono ih).trans_eq ?_
+        rw [lintegral_add_right _ measurable_const, lintegral_const_mul _ hmeas]
+        simp
+      have hIB : ∫⁻ z, f z ∂κ y ≤ B := (lintegral_mono hfB).trans_eq (by simp)
+      have hρ : (ρ : ℝ≥0∞) ≤ 1 := mod_cast hρδ ▸ le_self_add
+      calc f y ≤ c + ((ρ : ℝ≥0∞) + δ) * ∫⁻ z, f z ∂κ y := by
+            rw [← ENNReal.coe_add, hρδ, ENNReal.coe_one, one_mul]
+            exact hf y hy
+        _ ≤ c + (ρ * ((c + δ * B) * ∫⁻ z, m z ∂κ y + (ρ : ℝ≥0∞) ^ n * B) + δ * B) := by
+            rw [add_mul]
+            gcongr
+        _ = c + δ * B + ρ * ((c + δ * B) * ∫⁻ z, m z ∂κ y) + (ρ : ℝ≥0∞) ^ (n + 1) * B := by ring
+        _ ≤ c + δ * B + 1 * ((c + δ * B) * ∫⁻ z, m z ∂κ y) + (ρ : ℝ≥0∞) ^ (n + 1) * B := by
+            gcongr
+        _ = (c + δ * B) * m y + (ρ : ℝ≥0∞) ^ (n + 1) * B := by
+            simp only [hm, meanHittingTime_dirac_of_notMem hA hy]
+            ring
+  -- Step 2: let `n → ∞`, then `δ → 0`.
+  have hlim {δ : ℝ≥0} (hδ0 : 0 < δ) (hδ : δ ≤ 1) : f x ≤ (c + δ * B) * m x := by
+    have hpow : Tendsto (fun n : ℕ ↦ ((1 - δ : ℝ≥0) : ℝ≥0∞) ^ n) atTop (𝓝 0) :=
+      ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (mod_cast tsub_lt_self zero_lt_one hδ0)
+    have := (ENNReal.Tendsto.mul_const hpow (.inr hB)).const_add ((c + δ * B) * m x)
+    rw [zero_mul, add_zero] at this
+    exact ge_of_tendsto' this fun n ↦ hstep (tsub_add_cancel_of_le hδ) n x
+  have hδ : Tendsto (fun δ : ℝ≥0 ↦ (c + δ * B) * m x) (𝓝[>] 0) (𝓝 (c * m x)) := by
+    have h0 : Tendsto (fun δ : ℝ≥0 ↦ (δ : ℝ≥0∞)) (𝓝[>] 0) (𝓝 0) :=
+      (ENNReal.continuous_coe.tendsto' 0 0 ENNReal.coe_zero).mono_left nhdsWithin_le_nhds
+    simpa using ENNReal.Tendsto.mul_const
+      ((ENNReal.Tendsto.mul_const h0 (.inr hB)).const_add c) (.inr hx)
+  refine ge_of_tendsto hδ ?_
+  filter_upwards [Ioc_mem_nhdsGT (zero_lt_one' ℝ≥0)] with δ hδ using hlim hδ.1 hδ.2
+
+/-- **A function with bounded drift, before the chain hits a set.** Let `v` be a bounded measurable
+function with `v ≥ K` on the measurable set `A` and `∫ v dκ y ≤ v y + c` for every `y ∉ A`, where
+`c ≥ 0`. Then `K - v x ≤ c * m A x` at every state `x` from which the mean hitting time `m A x` of
+`A` is finite. -/
+theorem sub_le_mul_toReal_meanHittingTime (hA : MeasurableSet A) {v : α → ℝ} {B c K : ℝ}
+    (hv : Measurable v) (hvB : ∀ y, |v y| ≤ B) (hc : 0 ≤ c) (hK : ∀ y ∈ A, K ≤ v y)
+    (hstep : ∀ y ∉ A, ∫ z, v z ∂κ y ≤ v y + c) (hx : κ.meanHittingTime (.dirac x) A ≠ ∞) :
+    K - v x ≤ c * (κ.meanHittingTime (.dirac x) A).toReal := by
+  have hle := le_mul_meanHittingTime_of_le_add_lintegral (f := fun y ↦ ENNReal.ofReal (K - v y))
+    (B := ENNReal.ofReal (K + B)) (c := ENNReal.ofReal c) hA ENNReal.ofReal_ne_top
+    (fun y ↦ ENNReal.ofReal_le_ofReal (by linarith [neg_le_of_abs_le (hvB y)]))
+    (fun y hy ↦ ENNReal.ofReal_of_nonpos (sub_nonpos.2 (hK y hy))) (fun y hy ↦ ?_) hx
+  · refine ((ENNReal.ofReal_le_iff_le_toReal
+      (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hx)).1 hle).trans_eq ?_
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal hc]
+  · have hsub : ∫ z, (K - v z) ∂κ y = K - ∫ z, v z ∂κ y := by
+      simp [integral_sub (integrable_const K) (LMLExplore.integrable_of_abs_le hv hvB (κ y))]
+    calc ENNReal.ofReal (K - v y) ≤ ENNReal.ofReal (c + ∫ z, (K - v z) ∂κ y) :=
+          ENNReal.ofReal_le_ofReal (by linarith [hstep y hy])
+      _ ≤ ENNReal.ofReal c + ENNReal.ofReal (∫ z, (K - v z) ∂κ y) := ENNReal.ofReal_add_le
+      _ ≤ ENNReal.ofReal c + ∫⁻ z, ENNReal.ofReal (K - v z) ∂κ y := by
+          gcongr
+          exact TauCeti.MeasureTheory.ofReal_integral_le_lintegral_ofReal
+
+end Comparison
 
 variable [MeasurableSingletonClass α]
 

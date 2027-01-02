@@ -290,11 +290,8 @@ theorem measurable_qValue (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| �
 by `C / (1 - γ)`. -/
 theorem abs_qValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (p : 𝓢 × 𝓐) :
     |M.qValue γ π p| ≤ C / (1 - γ) := by
-  have hγ' : 0 < 1 - (γ : ℝ) := sub_pos.2 hγ
   rw [qValue_eq_lookahead]
-  refine (abs_lookahead_le hR (abs_value_le hγ hR) p).trans_eq ?_
-  field_simp
-  ring
+  exact (abs_lookahead_le hR (abs_value_le hγ hR) p).trans_eq (div_one_sub_coe_eq_add hγ C).symm
 
 /-- With bounded rewards and `γ < 1`, the action value of a stationary policy is integrable for
 every finite measure on state-action pairs. -/

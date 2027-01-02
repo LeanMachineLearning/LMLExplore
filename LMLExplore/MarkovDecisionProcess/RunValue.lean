@@ -394,10 +394,8 @@ theorem abs_optValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤
 theorem abs_optQValue_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (p : 𝓢 × 𝓐) :
     |M.optQValue γ p| ≤ C / (1 - γ) := by
   rw [optQValue_eq_lookahead]
-  refine (abs_lookahead_le hR (abs_optValue_le hγ hR) p).trans_eq ?_
-  have : (1 - γ : ℝ) ≠ 0 := sub_ne_zero.2 (by exact_mod_cast hγ.ne')
-  field_simp
-  ring
+  exact (abs_lookahead_le hR (abs_optValue_le hγ hR) p).trans_eq
+    (div_one_sub_coe_eq_add hγ C).symm
 
 /-- With rewards bounded by `C` and `γ < 1`, `Q* (s, a) - γ v* s` is bounded by
 `(1 + γ) C / (1 - γ)` in absolute value. -/

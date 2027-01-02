@@ -365,9 +365,7 @@ theorem qValue_absorbing_self [IsMarkovKernel π] (hγ : γ < 1)
     (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (a : 𝓐) :
     (M.absorbing s c).qValue γ π (s, a) = c / (1 - γ) := by
   rw [qValue_eq_lookahead, lookahead_absorbing_self, value_absorbing_self hγ hR]
-  have : (1 - γ : ℝ) ≠ 0 := (sub_pos.2 (NNReal.coe_lt_one.2 hγ)).ne'
-  field_simp
-  ring
+  exact (div_one_sub_coe_eq_add hγ c).symm
 
 /-! ### The modification at the value of `M` -/
 
@@ -448,9 +446,7 @@ theorem optValue_absorbing_self (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p),
 theorem optQValue_absorbing_self (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (a : 𝓐) :
     (M.absorbing s c).optQValue γ (s, a) = c / (1 - γ) := by
   rw [optQValue_eq_lookahead, lookahead_absorbing_self, optValue_absorbing_self hγ hR]
-  have : (1 - γ : ℝ) ≠ 0 := (sub_pos.2 (NNReal.coe_lt_one.2 hγ)).ne'
-  field_simp
-  ring
+  exact (div_one_sub_coe_eq_add hγ c).symm
 
 /-- **The modification at the optimal value** [AKY20, Lemma 7]: with countably many actions,
 bounded rewards and `γ < 1`, the `s`-absorbing modification of `M` with reward `(1 - γ) v* s`

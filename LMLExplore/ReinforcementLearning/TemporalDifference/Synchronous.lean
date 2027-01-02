@@ -569,7 +569,7 @@ theorem measure_three_mul_sqrt_add_lt_mul_tdNoise_le [Nonempty 𝓐]
   have := Fintype.ofFinite 𝓐
   have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
   have hr (q : 𝓢 × 𝓐) := meanReward_mem_Icc_of_ae_mem_Icc (hR q)
-  have hB := add_mul_div_one_sub_le (C := C) hγ
+  have hB := (div_one_sub_coe_eq_add hγ C).ge
   have hηk (k : ℕ) : ∀ i ∈ Ioc (k + 1) t, η i ∈ Set.Icc (0 : ℝ) 1 := fun i hi ↦
     learningRate_mem_Icc_of_mem_Ioc hη hi
   have hc (k : ℕ) : |σ * (η (k + 1) * γ)| = η (k + 1) * γ := by
@@ -746,7 +746,7 @@ theorem tdNoiseVarBound_le (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂(M.R p), x �
   have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
   have hRabs (q : 𝓢 × 𝓐) := ae_abs_le_of_ae_mem_Icc (hR q)
   have hr (q : 𝓢 × 𝓐) := meanReward_mem_Icc_of_ae_mem_Icc (hR q)
-  have hB := add_mul_div_one_sub_le (C := C) hγ
+  have hB := (div_one_sub_coe_eq_add hγ C).ge
   set B := C / (1 - γ)
   -- the value estimates and the optimal value lie in `[-B, B]`
   have hV (k : ℕ) (s : 𝓢) : |⨆ a, syncQLearning (meanReward M.R) γ η Q₀ k ω (s, a)| ≤ B := by

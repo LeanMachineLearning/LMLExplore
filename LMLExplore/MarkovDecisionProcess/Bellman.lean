@@ -67,12 +67,15 @@ actions give both, and so do bounded rewards and a bounded measurable value func
 
 ## Main statements
 
-* `Learning.MDP.one_sub_coe_pos`: a discount factor `γ < 1` gives `0 < 1 - γ` in `ℝ`.
+* `Learning.MDP.one_sub_coe_pos`: a discount factor `γ < 1` gives `0 < 1 - γ` in `ℝ`;
+  `Learning.MDP.div_one_sub_coe_eq_add`: then `c / (1 - γ) = c + γ * (c / (1 - γ))`.
 * `Learning.MDP.bellman_sub_add_le_bellman_sub`: the support inequality: `u ↦ T u - u` lies
   above its affine minorant at `v` given by a greedy action [P, Proposition 6.4.3].
 * `Learning.MDP.bellman_mono`, `Learning.MDP.bellman_add_const`,
   `Learning.MDP.bellmanEval_mono`, `Learning.MDP.bellmanEval_add_const`: monotonicity and
   `T (v + c) = T v + γ * c`.
+* `Learning.MDP.bellman_one_smul`: the optimality operator at the discount factor `γ` is
+  `v ↦ T (γ • v)`, for `T` the undiscounted one.
 * `Learning.MDP.const_le_bellman_const`: if `c` bounds the mean rewards from below, the constant
   `c / (1 - γ)` is below its image by `T` [P, (6.5.8)].
 * `Learning.MDP.measurable_bellman`, `Learning.MDP.abs_bellman_le`,
@@ -96,7 +99,8 @@ actions give both, and so do bounded rewards and a bounded measurable value func
 * `Learning.MDP.isBlackwell_bellman`, `Learning.MDP.contractingWith_bellman`,
   `Learning.MDP.isBlackwell_bellmanEval`, `Learning.MDP.contractingWith_bellmanEval`: on a finite
   state space, the operators satisfy Blackwell's conditions and are `γ`-contractions of `𝓢 → ℝ`
-  with the sup norm.
+  with the sup norm; `Learning.MDP.isTopical_bellman_one`: with bounded rewards, the undiscounted
+  optimality operator is topical.
 * `Learning.MDP.integral_add_mul_prod`: the lookahead `M.lookahead γ v p` is the mean of the
   one-step target `x + γ * v s`, for a reward `x` and an independent next state `s` drawn at `p`.
 * `Learning.MDP.condExp_add_mul_ae_eq_lookahead`: for a transition `((s, a), r, s')` of law
@@ -129,6 +133,15 @@ variable {γ} in
 lemma one_sub_coe_pos (hγ : γ < 1) : (0 : ℝ) < 1 - γ :=
   sub_pos.2 (NNReal.coe_lt_one.2 hγ)
 
+variable {γ} in
+/-- For a discount factor `γ < 1`, the constant `c / (1 - γ)` is the fixed point of
+`x ↦ c + γ * x`. -/
+lemma div_one_sub_coe_eq_add (hγ : γ < 1) (c : ℝ) :
+    c / (1 - γ) = c + γ * (c / (1 - γ)) := by
+  have := (one_sub_coe_pos hγ).ne'
+  field_simp
+  ring
+
 /-! ### The one-step lookahead -/
 
 /-- The one-step lookahead `r (s, a) + γ * ∫ v dP (s, a)` of a value function `v`: the expected
@@ -154,6 +167,12 @@ lemma lookahead_add_const {p : 𝓢 × 𝓐} (hv : Integrable v (M.P p)) (c : �
   rw [integral_add hv (integrable_const c)]
   simp only [integral_const, probReal_univ, smul_eq_mul, one_mul]
   ring
+
+variable (M γ) in
+/-- The lookahead at the discount factor `γ` is the undiscounted lookahead of `γ • v`. -/
+lemma lookahead_one_smul (v : 𝓢 → ℝ) : M.lookahead 1 ((γ : ℝ) • v) = M.lookahead γ v := by
+  ext p
+  simp [lookahead_def, integral_const_mul]
 
 lemma measurable_lookahead (hv : Measurable v) : Measurable (M.lookahead γ v) :=
   (measurable_meanReward M.R).add <| measurable_const.mul
@@ -222,6 +241,12 @@ lemma bellman_le_iff [Nonempty 𝓐] {s : 𝓢} {c : ℝ}
   rw [bellman_def]
   exact ciSup_le_iff hv
 
+variable (M γ) in
+/-- The optimality operator at the discount factor `γ` is the undiscounted one at `γ • v`. -/
+lemma bellman_one_smul (v : 𝓢 → ℝ) : M.bellman 1 ((γ : ℝ) • v) = M.bellman γ v := by
+  ext s
+  rw [bellman_def, bellman_def, lookahead_one_smul]
+
 /-- With rewards bounded by `C` and `|v| ≤ B`, a bound `T v ≤ w` on the optimality operator `T`
 bounds the lookahead at every action: `r (s, a) + γ * ∫ v dP (s, a) ≤ w s`. -/
 lemma lookahead_le_of_bellman_le (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hvB : ∀ s, |v s| ≤ B)
@@ -277,13 +302,8 @@ theorem const_le_bellman_const [Nonempty 𝓐] {c : ℝ} (hγ : γ < 1)
     (fun _ ↦ c / (1 - γ)) ≤ M.bellman γ (fun _ : 𝓢 ↦ c / (1 - γ)) := fun s ↦ by
   obtain ⟨a⟩ := ‹Nonempty 𝓐›
   refine le_trans ?_ (lookahead_le_bellman (hbdd s) a)
-  -- `c / (1 - γ) = c + γ * (c / (1 - γ))`, and `c ≤ r (s, a)`
-  have h1γ : (1 - γ : ℝ) ≠ 0 := (one_sub_coe_pos hγ).ne'
-  have hfix : c / (1 - γ) = c + γ * (c / (1 - γ)) := by
-    field_simp
-    ring
   rw [lookahead_def, integral_const, probReal_univ, one_smul]
-  linarith [hc (s, a)]
+  linarith [hc (s, a), div_one_sub_coe_eq_add hγ c]
 
 /-- The optimality operator maps measurable functions to measurable functions, for countably many
 actions. -/
@@ -558,6 +578,18 @@ theorem isBlackwell_bellman [Finite 𝓐] [Nonempty 𝓐] : IsBlackwell 1 γ (M.
   map_add_smul_le v c _ := by
     rw [Pi.smul_one_eq_const, Pi.smul_one_eq_const,
       bellman_add_const (fun _ ↦ .of_finite) (fun _ ↦ Finite.bddAbove_range _)]
+
+/-- On a finite state space and with bounded rewards, the undiscounted optimality operator is
+topical: it is monotone and commutes with the addition of constants. The action space need not be
+finite. -/
+theorem isTopical_bellman_one [Nonempty 𝓐] (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) :
+    IsTopical 1 (M.bellman 1) := by
+  have hbdd (v : 𝓢 → ℝ) (s : 𝓢) : BddAbove (range fun a ↦ M.lookahead 1 v (s, a)) :=
+    have ⟨_, hB⟩ := Finite.exists_le fun s ↦ |v s|
+    bddAbove_range_lookahead hR hB s
+  refine isTopical_one_iff.2 ⟨fun v w ↦
+    bellman_mono (fun _ ↦ .of_finite) (fun _ ↦ .of_finite) (hbdd w), fun v c ↦ ?_⟩
+  simpa using bellman_add_const (fun _ ↦ .of_finite) (hbdd v) c
 
 /-- On a finite state space, the optimality operator is `γ`-Lipschitz for the sup norm. -/
 theorem lipschitzWith_bellman [Fintype 𝓢] [Finite 𝓐] [Nonempty 𝓐] :
