@@ -67,6 +67,9 @@ by Wald's bound along the blocks of the offset `0`.
   `ProbabilityTheory.isEProcess_restartBlockProd`, `ProbabilityTheory.isEProcess_offsetBlockBet`:
   the products over the blocks of an offset, their restarted versions and the offset block bets
   are test supermartingales and e-processes.
+* `ProbabilityTheory.adapted_restartBlockProd_prod`: for bets that are jointly measurable in a
+  parameter and in the observations, the restarted products are adapted to the filtration that
+  knows the parameter from the start and observes the sequence.
 * `ProbabilityTheory.isCashHedged_cashBlockMixture`,
   `ProbabilityTheory.isCashHedged_expBlockMixture`: the mixtures of offset block bets with a cash
   reserve are cash-hedged e-processes.
@@ -153,6 +156,24 @@ lemma restartBlockProd_add_mul {m : ℕ} (hm : m ≠ 0) (G : (Fin m → 𝓧) �
 lemma restartBlockProd_eq_zero {m : ℕ} (G : (Fin m → 𝓧) → ℝ≥0∞) {j n : ℕ}
     (hn : ¬∃ k, j + k * m = n) : restartBlockProd m G j n = 0 := by
   rw [restartBlockProd_def, Function.extend_apply' _ _ _ hn, Pi.zero_apply]
+
+/-- **The restarted products of bets that depend on a parameter are adapted.** If the bets `E h` on
+`m` observations are jointly measurable in the parameter `h` and in the observations, the restarted
+product of the bet `E h` over the blocks of `m` observations after the first `j` is adapted to the
+filtration that knows `h` from the start and observes the sequence. -/
+theorem adapted_restartBlockProd_prod {𝓗 : Type*} {m𝓗 : MeasurableSpace 𝓗} {m : ℕ}
+    {E : 𝓗 → (Fin m → 𝓧) → ℝ≥0∞} (hE : Measurable (Function.uncurry E)) (j : ℕ) :
+    Adapted ((⊤ : Filtration ℕ m𝓗).prod Filtration.piLT)
+      fun n (p : 𝓗 × (ℕ → 𝓧)) ↦ restartBlockProd m (E p.1) j n p.2 := fun n ↦ by
+  classical
+  rw [Filtration.prod_apply, Filtration.top_apply]
+  by_cases hn : ∃ k, j + k * m = n
+  · -- at a block end, a product over blocks of the first `n` observations
+    simp only [restartBlockProd_def, Function.extend_def, dite_eq_left hn]
+    exact (measurable_prod_piLT_seqBlockProd hE le_rfl).comp (measurable_fst.prodMk
+      ((measurable_piLT_shift_iterate hn.choose_spec.le).comp measurable_snd))
+  · simp only [restartBlockProd_eq_zero _ hn, Pi.zero_apply]
+    exact measurable_const
 
 /-- **The restarted product of a bet over the blocks is an e-process.** For a bet `G` on `m ≥ 1`
 observations, an e-variable for the `m`-sample null of a null `S₁`, the restarted product of `G`

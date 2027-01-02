@@ -66,7 +66,9 @@ grows in expectation at least at the mean of the function per term.
   known at time `n + 1` of a filtration is known at time `(j + 1) * m`.
 * `MeasureTheory.measurable_piLT_seqBlock`, `MeasureTheory.measurable_piLT_seqBlockProd`: the block
   `j` is measurable at time `(j + 1) * m` of `Filtration.piLT`, and the product of a measurable
-  function over the first `k` blocks at every time `n ≥ k * m`.
+  function over the first `k` blocks at every time `n ≥ k * m`;
+  `MeasureTheory.measurable_prod_piLT_seqBlockProd`: this product is jointly measurable in a
+  parameter of the function and in the terms known at time `n`.
 * `MeasureTheory.measurePreserving_seqBlock_infinitePi`: the blocks of `m` terms of an independent
   sequence form an independent sequence, of the `m`-fold products of the laws of their terms.
 * `MeasureTheory.measurePreserving_seqBlock`: the law of one block;
@@ -217,14 +219,26 @@ lemma measurable_seqBlockProd [MeasurableSpace 𝓧] [MeasurableSpace M] [Measur
     (hV : Measurable V) (k : ℕ) : Measurable (seqBlockProd m V k) :=
   Finset.measurable_prod _ fun j _ ↦ hV.comp (measurable_seqBlock m j)
 
+/-- For functions `E h` of `m` terms that are jointly measurable in a parameter `h` and in the
+terms, the product of `E h` over the first `k` blocks is jointly measurable in `h` and in the first
+`n` terms, those known at time `n` of `Filtration.piLT`, for every `n ≥ k * m`. -/
+lemma measurable_prod_piLT_seqBlockProd [MeasurableSpace 𝓧] [MeasurableSpace M] [MeasurableMul₂ M]
+    {𝓗 : Type*} [m𝓗 : MeasurableSpace 𝓗] {E : 𝓗 → (Fin m → 𝓧) → M}
+    (hE : Measurable (Function.uncurry E)) {k n : ℕ} (hn : k * m ≤ n) :
+    Measurable[m𝓗.prod (Filtration.piLT n)]
+      fun p : 𝓗 × (ℕ → 𝓧) ↦ seqBlockProd m (E p.1) k p.2 := by
+  simp only [seqBlockProd_def]
+  refine Finset.measurable_prod _ fun j hj ↦ hE.comp (measurable_fst.prodMk ?_)
+  exact ((measurable_piLT_seqBlock m j).mono (Filtration.mono _
+    ((Nat.mul_le_mul_right m (Finset.mem_range.1 hj)).trans hn)) le_rfl).comp measurable_snd
+
 /-- The product of a measurable function over the first `k` blocks of `m` terms is a function of the
 first `n` terms, measurable at time `n` of `Filtration.piLT`, for every `n ≥ k * m`. -/
 lemma measurable_piLT_seqBlockProd [MeasurableSpace 𝓧] [MeasurableSpace M] [MeasurableMul₂ M]
     (hV : Measurable V) {k n : ℕ} (hn : k * m ≤ n) :
-    Measurable[Filtration.piLT n] (seqBlockProd m V k) := by
-  refine Finset.measurable_prod _ fun j hj ↦ hV.comp ?_
-  exact (measurable_piLT_seqBlock m j).mono (Filtration.mono _
-    ((Nat.mul_le_mul_right m (Finset.mem_range.1 hj)).trans hn)) le_rfl
+    Measurable[Filtration.piLT n] (seqBlockProd m V k) :=
+  (measurable_prod_piLT_seqBlockProd (E := fun _ : Unit ↦ V) (hV.comp measurable_snd) hn).comp
+    (measurable_prodMk_left (x := ()))
 
 end Prod
 

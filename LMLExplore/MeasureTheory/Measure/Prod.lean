@@ -18,6 +18,8 @@ import TauCeti.MeasureTheory.Measure.Prod
   `x ∈ A y` are jointly measurable, then `∫⁻ y in {y | x ∈ A y}, f y x ∂ν` is measurable in `x`.
 * `MeasureTheory.ae_map_apply_eq_zero`: a null set has mass `0` for almost every image of an
   s-finite measure by a jointly measurable random map with absolutely continuous laws.
+* `MeasureTheory.MeasurePreserving.id_prod_comp_prodAssoc`: if `f` maps `μ.prod ν` to `ρ`, then
+  `((z, x), y) ↦ (z, f (x, y))` maps `(π.prod μ).prod ν` to `π.prod ρ`, for s-finite `π`, `μ`, `ν`.
 * `MeasureTheory.Measure.ae_map_prodMk_right_snd_eq`: under the image of `μ` by `a ↦ (a, b)`,
   the second coordinate is almost surely `b`.
 * `MeasureTheory.Measure.apply_prod_le_card_mul`: on `α × β` with `β` countable, a measure that
@@ -104,6 +106,16 @@ theorem MeasureTheory.ae_map_apply_eq_zero {Ω Z X : Type*} [MeasurableSpace Ω]
   refine measure_mono_null (subset_toMeasurable μ B) ?_
   rw [Measure.map_apply hF.of_uncurry_left hT]
   exact measure_eq_zero_iff_ae_notMem.2 hω
+
+/-- If `f` maps the product `μ.prod ν` to `ρ`, then `((z, x), y) ↦ (z, f (x, y))` maps
+`(π.prod μ).prod ν` to `π.prod ρ`, for s-finite measures `π`, `μ` and `ν`. -/
+theorem MeasureTheory.MeasurePreserving.id_prod_comp_prodAssoc {α β γ δ : Type*}
+    {mα : MeasurableSpace α} {mβ : MeasurableSpace β} {mγ : MeasurableSpace γ}
+    {mδ : MeasurableSpace δ} {μ : Measure α} {ν : Measure β} {ρ : Measure γ} [SFinite μ] [SFinite ν]
+    {f : α × β → γ} (hf : MeasurePreserving f (μ.prod ν) ρ) (π : Measure δ) [SFinite π] :
+    MeasurePreserving (fun p : (δ × α) × β ↦ (p.1.1, f (p.1.2, p.2)))
+      ((π.prod μ).prod ν) (π.prod ρ) :=
+  ((MeasurePreserving.id π).prod hf).comp (measurePreserving_prodAssoc π μ ν)
 
 namespace MeasureTheory.Measure
 
