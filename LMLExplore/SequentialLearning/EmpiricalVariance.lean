@@ -73,7 +73,7 @@ lemma empVar'_eq_sub_sq (n : ℕ) (h : Hist 𝓞 α ℝ n) (a : α) :
   · simp [empVar'_of_pullCount'_eq_zero, empMean', ha]
   have hN : (pullCount' n h a : ℝ) ≠ 0 := Nat.cast_ne_zero.2 ha
   have hm : ∑ s, (if (h s).action = a then (h s).feedback else 0) =
-      pullCount' n h a * empMean' n h a := (mul_div_cancel₀ _ hN).symm
+      pullCount' n h a * empMean' n h a := (pullCount'_mul_empMean' n h a).symm
   have hsq (s : Fin n) : (if (h s).action = a then ((h s).feedback - empMean' n h a) ^ 2 else 0) =
       (if (h s).action = a then (h s).feedback ^ 2 else 0) -
         2 * empMean' n h a * (if (h s).action = a then (h s).feedback else 0) +

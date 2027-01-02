@@ -41,6 +41,8 @@ nonemptiness, for a mixing measure of mass at most one.
 
 * `ProbabilityTheory.pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure`: the products of a
   member of the pointwise closure are in the effective null of the sample null.
+* `ProbabilityTheory.effectiveSet_sampleNull_pointwiseClosure`: a null and its pointwise closure
+  have sample nulls with the same effective null, hence with the same e-variables.
 * `ProbabilityTheory.mem_effectiveSet_sampleNull_of_le_lintegral_pi`: a measure below a mixture of
   products of members of the pointwise closure, over a measure of mass at most one, is in the
   effective null of the sample null.
@@ -90,6 +92,16 @@ theorem pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure (hS₁ : ∀ P �
     (fun s _ ↦ measure_le_liminf_of_tendsto_measure_singleton hPR s) n
   have : IsFiniteMeasure P := ⟨(hS₁ P hP).trans_lt ENNReal.one_lt_top⟩
   infer_instance
+
+/-- On a countable space with measurable singletons, for a null `S₁` of measures of mass at most
+one, the `n`-sample nulls of `S₁` and of its pointwise closure have the same effective null, for
+every `n`. -/
+theorem effectiveSet_sampleNull_pointwiseClosure (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (n : ℕ) :
+    effectiveSet (sampleNull (pointwiseClosure S₁) n) = effectiveSet (sampleNull S₁ n) := by
+  refine effectiveSet_eq_of_subset_of_subset_effectiveSet
+    (sampleNull_mono subset_pointwiseClosure n) fun _ hP ↦ ?_
+  obtain ⟨R, hR, rfl⟩ := mem_sampleNull.1 hP
+  exact pi_mem_effectiveSet_sampleNull_of_mem_pointwiseClosure hS₁ hR
 
 /-- **Mixtures of products of the pointwise closure are in the effective null**, one direction of
 [DS26, Theorem 4.14]. On a countable space with measurable singletons, let `S₁` be a null

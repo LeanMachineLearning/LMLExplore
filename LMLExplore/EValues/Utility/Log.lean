@@ -45,7 +45,9 @@ to the almost everywhere limits of convex combinations of the tails of a sequenc
 * `ProbabilityTheory.eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le`:
   `∫⁻ f * exp (-g) ∂Q ≤ exp c` implies `∫ log f ∂Q ≤ ∫ g ∂Q + c`.
 * `ProbabilityTheory.eintegral_log_le_eintegral_log_of_lintegral_mul_inv_le_one`:
-  `∫⁻ f * g⁻¹ ∂Q ≤ 1` implies `∫ log f ∂Q ≤ ∫ log g ∂Q`.
+  `∫⁻ f * g⁻¹ ∂Q ≤ 1` implies `∫ log f ∂Q ≤ ∫ log g ∂Q`. More generally,
+  `ProbabilityTheory.eintegral_log_le_eintegral_log_add_log_of_lintegral_div_le`:
+  `∫⁻ f / g ∂Q ≤ C` with `C ≠ 0, ∞` implies `∫ log f ∂Q ≤ ∫ log g ∂Q + log C`.
 * `ProbabilityTheory.ae_ne_top_of_eintegral_log_one_sub_add_mul_nonpos`: under a finite measure,
   a function with `∫ log (1 - t + t f) ∂Q ≤ 0` for one `t ∈ (0, 1)` is almost surely finite.
 * `ProbabilityTheory.lintegral_le_one_iff_forall_eintegral_log_one_sub_add_mul_nonpos`:
@@ -175,6 +177,24 @@ lemma eintegral_log_le_eintegral_log_of_lintegral_mul_inv_le_one [IsProbabilityM
     filter_upwards [hlog] with ω hω
     rw [← ENNReal.log_eq_iff, ENNReal.log_mul_add, ENNReal.log_mul_add, ENNReal.log_ofReal_exp,
       ENNReal.log_inv, EReal.coe_neg, hω]
+
+/-- **Comparison of expected logarithms, up to a constant.** For a probability measure `Q` and a
+constant `C ≠ 0, ∞`, if the mean of `f / g` is at most `C`, then the expected logarithm of `f` is at
+most that of `g` plus `log C`. -/
+lemma eintegral_log_le_eintegral_log_add_log_of_lintegral_div_le [IsProbabilityMeasure Q]
+    (hf : AEMeasurable f Q) {g : Ω → ℝ≥0∞} (hg : AEMeasurable g Q) {C : ℝ≥0∞} (hC0 : C ≠ 0)
+    (hC : C ≠ ∞) (h : ∫⁻ ω, f ω / g ω ∂Q ≤ C) :
+    ∫ᵉ ω, ENNReal.log (f ω) ∂Q ≤ ∫ᵉ ω, ENNReal.log (g ω) ∂Q + ENNReal.log C := by
+  rw [← eintegral_log_const_mul hC0 hC hg]
+  refine eintegral_log_le_eintegral_log_of_lintegral_mul_inv_le_one hf (hg.const_mul C) ?_
+  calc ∫⁻ ω, f ω * (C * g ω)⁻¹ ∂Q
+  _ = C⁻¹ * ∫⁻ ω, f ω / g ω ∂Q := by
+    rw [← lintegral_const_mul' _ _ (ENNReal.inv_ne_top.2 hC0)]
+    refine lintegral_congr fun ω ↦ ?_
+    rw [ENNReal.mul_inv (.inl hC0) (.inl hC), div_eq_mul_inv]
+    ring
+  _ ≤ C⁻¹ * C := by gcongr
+  _ = 1 := ENNReal.inv_mul_cancel hC0 hC
 
 /-- Under a finite measure, a function `f` with `∫ log (1 - t + t f) ∂Q ≤ 0` for some
 `t ∈ (0, 1)` is almost everywhere finite. -/

@@ -17,6 +17,7 @@ import TauCeti.MeasureTheory.Integral.Lebesgue.Encard
 /-!
 # Markov's inequality for counts, negative powers, changing measures and nonincreasing functions
 
+Markov's inequality for the set `{ω | c < f ω}` holds for every level `c`, `0` and `∞` included.
 If each event of a finite family has probability at most `η`, then by Markov's inequality for the
 number of events that occur (`MeasureTheory.measure_lt_card_filter_le` of Tau Ceti), at least `m` of
 them occur with probability at most `#S * η / m`. In the same way, a count `U` whose integral,
@@ -35,6 +36,8 @@ If `f ≥ 1` almost everywhere under a finite measure, the infimum over `s ≥ 0
 
 ## Main statements
 
+* `MeasureTheory.meas_gt_le_lintegral_div`: Markov's inequality `P {ω | c < f ω} ≤ (∫⁻ f ∂P) / c`
+  for every `c` in `[0, ∞]`.
 * `MeasureTheory.measure_le_card_filter_le`: if each of the events `E b`, `b ∈ S`, has probability
   at most `η` and `#S ≤ m c` with `m ≠ 0`, then at least `m` of these events occur with probability
   at most `c η`.
@@ -67,6 +70,23 @@ open scoped ENNReal NNReal Topology
 namespace MeasureTheory
 
 variable {ι Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+
+/-- **Markov's inequality for a strict superlevel set**: `P {ω | c < f ω} ≤ (∫⁻ f ∂P) / c` for an
+almost everywhere measurable `f` and every level `c`, `0` and `∞` included. Mathlib's
+`MeasureTheory.meas_ge_le_lintegral_div` is for the larger set `{ω | c ≤ f ω}` and for
+`c ∉ {0, ∞}`. -/
+lemma meas_gt_le_lintegral_div {f : Ω → ℝ≥0∞} (hf : AEMeasurable f P) (c : ℝ≥0∞) :
+    P {ω | c < f ω} ≤ (∫⁻ ω, f ω ∂P) / c := by
+  rcases eq_or_ne c ∞ with rfl | hc
+  · simp
+  rcases eq_or_ne c 0 with rfl | hc0
+  · rcases eq_or_ne (∫⁻ ω, f ω ∂P) 0 with h | h
+    · -- `f` is almost everywhere `0`
+      have h0 := (lintegral_eq_zero_iff' hf).1 h
+      simpa [h, pos_iff_ne_zero] using ae_iff.1 h0
+    · simp [ENNReal.div_zero h]
+  · exact (measure_mono fun ω hω ↦ (Set.mem_ofPred_eq.mp hω).le).trans
+      (meas_ge_le_lintegral_div hf hc0 hc)
 
 /-- **Markov's inequality for a number of events.** If each of the events `E b`, `b ∈ S`, has
 probability at most `η` and `#S ≤ m c` with `m ≠ 0`, then at least `m` of these events occur with

@@ -54,14 +54,20 @@ The measures are σ-finite in all the statements.
   `MeasureTheory.mul_lintegral_le_of_le_likelihoodRatio`: a bound `c` on the likelihood ratio where
   `f ≠ 0`, finite and `Q`-almost everywhere for the upper bound, `P`-almost everywhere for the lower
   bound, bounds `∫⁻ f ∂Q` by `c * ∫⁻ f ∂P`.
+* `MeasureTheory.tendsto_iSup_measure_lt_likelihoodRatio_iff`: for a finite measure `Q`, the sets of
+  small `P`-measure have a small `Q`-measure, uniformly over `P ∈ S`, if and only if
+  `⨆ P ∈ S, Q {q / p > c}` tends to `0` as `c → ∞`.
 * `MeasureTheory.likelihoodRatio_eq_div_of_measure_singleton_ne_zero`: at an atom of `Q + P`, it is
   the quotient of the masses.
+* `MeasureTheory.inv_prod_likelihoodRatio_mul_prod_measure_singleton_le`: at points `x i`, the
+  product of the masses under measures `Q i`, divided by the product of the likelihood ratios of
+  `Q i` against `P i`, is at most the product of the masses under the `P i`.
 
 ## Implementation notes
 
 Adapted from `EValuesResearch/ForLMLExplore/MeasureTheory/Measure/LikelihoodRatio.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the measures are finite in most
-statements.
+statements. `MeasureTheory.tendsto_iSup_measure_lt_likelihoodRatio_iff` is not in that file.
 
 ## Tags
 
@@ -70,7 +76,8 @@ likelihood ratio, Radon–Nikodym derivative, change of measure
 
 public section
 
-open scoped ENNReal
+open Filter
+open scoped ENNReal NNReal Topology
 
 namespace MeasureTheory
 
@@ -261,6 +268,51 @@ theorem absolutelyContinuous_iff_ae_likelihoodRatio_ne_top [SigmaFinite Q] [Sigm
   rw [← hQ, ← withDensity_likelihoodRatio]
   exact withDensity_absolutelyContinuous _ _
 
+/-- **Absolute continuity, uniform over the dominating measure.** For a finite measure `Q` and a set
+`S` of σ-finite measures, the sets of small `P`-measure have a small `Q`-measure, uniformly over
+`P ∈ S`, exactly when `⨆ P ∈ S, Q {q / p > c}` tends to `0` as `c → ∞`. -/
+theorem tendsto_iSup_measure_lt_likelihoodRatio_iff [IsFiniteMeasure Q] {S : Set (Measure Ω)}
+    (hS : ∀ P ∈ S, SigmaFinite P) :
+    Tendsto (fun c : ℝ≥0 ↦ ⨆ P ∈ S, Q {ω | c < likelihoodRatio Q P ω}) atTop (𝓝 0) ↔
+      ∀ ε > 0, ∃ δ > 0, ∀ P ∈ S, ∀ s, MeasurableSet s → P s ≤ δ → Q s ≤ ε := by
+  rw [ENNReal.tendsto_nhds_zero]
+  refine ⟨fun h ε hε ↦ ?_, fun h ε hε ↦ ?_⟩
+  · obtain ⟨c, hc, hc₀⟩ :=
+      ((h (ε / 2) (ENNReal.half_pos hε.ne')).and (eventually_gt_atTop 0)).exists
+    refine ⟨ε / 2 / c, ENNReal.div_pos (ENNReal.half_pos hε.ne').ne' ENNReal.coe_ne_top,
+      fun P hP s hs hPs ↦ ?_⟩
+    have := hS P hP
+    have hsc : MeasurableSet (s \ {ω | c < likelihoodRatio Q P ω}) :=
+      hs.diff (measurable_likelihoodRatio Q P measurableSet_Ioi)
+    have h1 : Q (s \ {ω | c < likelihoodRatio Q P ω}) ≤
+        c * P (s \ {ω | c < likelihoodRatio Q P ω}) := by
+      simp only [← lintegral_indicator_one hsc]
+      exact lintegral_le_mul_of_likelihoodRatio_le ENNReal.coe_ne_top
+        (ae_of_all _ fun ω hω ↦ not_lt.1 (Set.mem_of_indicator_ne_zero hω).2)
+    calc Q s
+    _ ≤ Q (s \ {ω | c < likelihoodRatio Q P ω}) + Q {ω | c < likelihoodRatio Q P ω} :=
+      (measure_mono (Set.subset_sdiff_union _ _)).trans (measure_union_le _ _)
+    _ ≤ c * (ε / 2 / c) + ε / 2 := by
+      grw [h1, measure_mono Set.sdiff_subset, hPs]
+      gcongr
+      exact (iSup₂_le_iff.1 hc) P hP
+    _ ≤ ε := by grw [ENNReal.mul_div_le, ENNReal.add_halves]
+  · obtain ⟨δ, hδ, h⟩ := h ε hε
+    have hlim : Tendsto (fun c : ℝ≥0 ↦ Q Set.univ / c) atTop (𝓝 0) := by
+      simpa using ENNReal.Tendsto.const_div (ENNReal.tendsto_coe_nhds_top.2 tendsto_id)
+        (.inr (measure_ne_top Q Set.univ))
+    filter_upwards [ENNReal.tendsto_nhds_zero.1 hlim δ hδ, eventually_gt_atTop 0] with c hc hc₀
+    refine iSup₂_le fun P hP ↦ ?_
+    have := hS P hP
+    have hm : MeasurableSet {ω | c < likelihoodRatio Q P ω} :=
+      measurable_likelihoodRatio Q P measurableSet_Ioi
+    refine h P hP _ hm (le_trans ?_ hc)
+    rw [ENNReal.le_div_iff_mul_le (.inl (by simpa using hc₀.ne')) (.inl ENNReal.coe_ne_top),
+      mul_comm, ← lintegral_indicator_one hm]
+    exact (mul_lintegral_le_of_le_likelihoodRatio (ae_of_all _ fun ω hω ↦
+      (Set.mem_ofPred_eq.mp (Set.mem_of_indicator_ne_zero hω)).le)).trans
+        ((lintegral_indicator_one hm).trans_le (measure_mono (Set.subset_univ _)))
+
 /-- When `Q ≪ P`, the likelihood ratio is almost everywhere under `Q` the exponential of the
 log-likelihood ratio. -/
 theorem likelihoodRatio_ae_eq_ofReal_exp_llr [SigmaFinite Q] [SigmaFinite P] (hQP : Q ≪ P) :
@@ -276,5 +328,25 @@ theorem likelihoodRatio_eq_div_of_measure_singleton_ne_zero [SigmaFinite Q] [Sig
   dsimp only
   rw [← ENNReal.mul_div_mul_right _ _ hω (measure_singleton_lt_top).ne,
     Measure.rnDeriv_mul_measure_singleton hω, Measure.rnDeriv_mul_measure_singleton hω]
+
+/-- **Change of measure at a point of a product**: at finitely many points `x i`, the product of the
+masses under the measures `Q i`, divided by the product of the likelihood ratios of `Q i` against
+`P i`, is at most the product of the masses under the `P i`. It can be smaller when some `x i` has
+mass zero under `Q i`. -/
+theorem inv_prod_likelihoodRatio_mul_prod_measure_singleton_le {ι : Type*} {Ω : ι → Type*}
+    [∀ i, MeasurableSpace (Ω i)] (s : Finset ι) (Q P : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (Q i)]
+    [∀ i, SigmaFinite (P i)] (x : ∀ i, Ω i) :
+    (∏ i ∈ s, likelihoodRatio (Q i) (P i) (x i))⁻¹ * ∏ i ∈ s, Q i {x i} ≤ ∏ i ∈ s, P i {x i} := by
+  by_cases h0 : ∏ i ∈ s, Q i {x i} = 0
+  · simp [h0]
+  have hQ (i) (hi : i ∈ s) : Q i {x i} ≠ 0 := Finset.prod_ne_zero_iff.1 h0 i hi
+  have hLR (i) (hi : i ∈ s) : likelihoodRatio (Q i) (P i) (x i) = Q i {x i} / P i {x i} :=
+    likelihoodRatio_eq_div_of_measure_singleton_ne_zero (by simp [hQ i hi])
+  rw [ENNReal.prod_inv_distrib fun i hi _ _ _ ↦ .inl ?_, ← Finset.prod_mul_distrib]
+  · refine Finset.prod_le_prod fun i hi ↦ ?_
+    rw [hLR i hi, ENNReal.inv_div (.inl measure_singleton_lt_top.ne) (.inr (hQ i hi))]
+    exact ENNReal.mul_le_of_le_div le_rfl
+  · rw [hLR i hi]
+    exact (ENNReal.div_pos (hQ i hi) measure_singleton_lt_top.ne).ne'
 
 end MeasureTheory

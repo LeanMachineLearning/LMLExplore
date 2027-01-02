@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.MeasurableSpace.EventuallyMeasurable
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Function.StronglyMeasurable.Completion
 import Mathlib.MeasureTheory.Measure.Count
+import TauCeti.InformationTheory.KullbackLeibler.Projection
 
 /-!
 # The smallest relative entropy and the largest e-power along a map
@@ -17,7 +18,8 @@ import Mathlib.MeasureTheory.Measure.Count
 Replacing an observation by a measurable function `φ` of it loses information: the smallest relative
 entropy `klInf` from the image of `Q` to the image `mapNull φ S` of a null is at most the one from
 `Q` to `S`, for finite measures. So is the largest e-power, for all measures
-(`ProbabilityTheory.maxEPower_map_le`).
+(`ProbabilityTheory.maxEPower_map_le`). The smallest relative entropy between the images is the
+infimum of `klInf R S` over the measures `R` with the same image as `Q`.
 
 Nothing is lost if `φ` generates the σ-algebra, that is, if every measurable set is the preimage by
 `φ` of a measurable set. More generally, it is enough that every measurable set is equal to such a
@@ -30,6 +32,9 @@ an example is the map to `ℕ → Prop` given by a sequence of sets that generat
 
 * `ProbabilityTheory.klInf_map_le`: data processing for the smallest relative entropy, for finite
   measures.
+* `ProbabilityTheory.klInf_map_eq_iInf_klInf`: for finite measures and a measurable `φ`,
+  `klInf (Q.map φ) (mapNull φ S)` is the infimum of `klInf R S` over the measures `R` with
+  `R.map φ = Q.map φ`.
 * `ProbabilityTheory.klInf_map_of_le_eventuallyMeasurableSpace`,
   `ProbabilityTheory.maxEPower_map_of_le_eventuallyMeasurableSpace`: a measurable map that generates
   the σ-algebra up to the null sets of a measure that dominates `Q` and the members of the null
@@ -51,6 +56,15 @@ e-power hold for all measures. The equalities for the smallest relative entropy 
 Adapted from `EValuesResearch/ForLMLExplore/EValues/KLInf/Map.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the map generates the σ-algebra exactly
 and the measures are finite in the statements about the smallest relative entropy.
+`ProbabilityTheory.klInf_map_eq_iInf_klInf` is adapted from
+`EValuesResearch/Results/ExplicitEProcesses/Refining.lean` in the same project at commit `d64e10e`,
+where `φ` is a finite partition and the measures are probability measures.
+
+## References
+
+* [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
+  library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
+  by AI agents: Note 71, *Explicit e-processes at the bipolar rate: finite partitions*, Section 5.
 -/
 
 public section
@@ -73,6 +87,29 @@ theorem klInf_map_le [IsFiniteMeasure Q] (hS : ∀ P ∈ S, IsFiniteMeasure P) (
   refine le_klInf_iff.2 fun P hP ↦ ?_
   have := hS P hP
   exact (klInf_le_klIntegral (map_mem_mapNull hP)).trans (klIntegral_map_le hφ)
+
+/-- **The smallest relative entropy between images** is the smallest one over the measures with the
+same image [EVR26, Note 71, proof of Theorem 7 (2)]: for a finite measure `Q`, a null `S` of finite
+measures and a measurable map `φ`, `klInf (Q.map φ) (mapNull φ S)` is the infimum of `klInf R S`
+over the measures `R` with `R.map φ = Q.map φ`. -/
+theorem klInf_map_eq_iInf_klInf [IsFiniteMeasure Q] (hS : ∀ P ∈ S, IsFiniteMeasure P)
+    (hφ : Measurable φ) :
+    klInf (Q.map φ) (mapNull φ S) = ⨅ (R : Measure Ω) (_ : R.map φ = Q.map φ), klInf R S := by
+  refine le_antisymm (le_iInf₂ fun R hR ↦ ?_) (le_klInf_iff.2 fun _ hμ ↦ ?_)
+  · have : IsFiniteMeasure (R.map φ) := by rw [hR]; infer_instance
+    have := Measure.isFiniteMeasure_of_map hφ.aemeasurable (μ := R)
+    rw [← hR]
+    exact klInf_map_le hS hφ
+  obtain ⟨P, hP, rfl⟩ := mem_mapNull.1 hμ
+  have := hS P hP
+  by_cases hac : Q.map φ ≪ P.map φ
+  · -- reweight `P` along `φ` by the density of the image of `Q` with respect to the image of `P`
+    have hmap := Measure.map_fitLaw_of_absolutelyContinuous hφ hac
+    refine (iInf₂_le (P.fitLaw φ (Q.map φ)) hmap).trans ((klInf_le_klIntegral hP).trans_eq ?_)
+    rw [← klIntegral_map_of_eq_withDensity_comp (Measure.measurable_rnDeriv _ _) hφ
+      (Measure.fitLaw_def P φ (Q.map φ)), hmap]
+  · rw [klIntegral_of_not_ac hac]
+    exact le_top
 
 /-- A map that preserves the relative entropy from `Q` to each member of the null preserves the
 smallest one. -/

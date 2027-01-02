@@ -9,9 +9,9 @@ public import LMLExplore.InformationTheory.Laplace.Mixture
 public import LMLExplore.Probability.MarkovChain.TransitionEstimate
 public import LMLExplore.Probability.Process.WordProb
 public import TauCeti.Probability.Process.PathLaw.Shift
-import LMLExplore.Algebra.Order.Antidiag.FinsuppEquiv
 import LMLExplore.MeasureTheory.Measure.Weighted
 import LMLExplore.Probability.Kernel.Basic
+import TauCeti.Data.Nat.Choose.Bounds
 
 /-!
 # Laplace's rule for Markov chains of any order
@@ -175,11 +175,11 @@ theorem prod_le_pow_mul_prod_condLaplacePredictor {p : γ → α → ℝ} (hp0 :
   have hN_sum (c : γ) : ∑ a, N c a = pullCount C c n ω := sum_pullCount_prodMk C ξ c n ω
   have h_choose (c : γ) :
       ((Fintype.card α + pullCount C c n ω - 1).choose (pullCount C c n ω) : ℝ) ≤
-        (n + 1) ^ (Fintype.card α - 1) := by
-    have h := card_piAntidiag_nat_le_pow (univ : Finset α) (pullCount C c n ω)
-    rw [card_piAntidiag_nat_eq_choose, card_univ] at h
+        (n + 1) ^ (Fintype.card α - 1) :=
     calc ((Fintype.card α + pullCount C c n ω - 1).choose (pullCount C c n ω) : ℝ)
-        ≤ (pullCount C c n ω + 1) ^ (Fintype.card α - 1) := by exact_mod_cast h
+        ≤ (pullCount C c n ω + 1) ^ (Fintype.card α - 1) := by
+          rw [← Nat.multichoose_eq]
+          exact_mod_cast Nat.multichoose_le_add_one_pow _ _
       _ ≤ (n + 1) ^ (Fintype.card α - 1) := by
           gcongr
           exact pullCount_le _ _ _

@@ -69,7 +69,10 @@ Unless stated otherwise, the measures `μ` and `ν` below are finite.
 * `ProbabilityTheory.mul_klIntegral_le_klIntegral_add_of_mul_klDiv_le`: for
   `ξ univ ≤ μ univ ≤ ν univ`, `0 ≤ t ≤ 1` and `0 ≤ δ`, the inequality
   `t * klDiv μ ξ ≤ klDiv ν ξ + δ` implies `t * klIntegral μ ξ ≤ klIntegral ν ξ + δ`.
-* `ProbabilityTheory.klIntegral_map_le`: data processing for `klIntegral` along a measurable map.
+* `ProbabilityTheory.klIntegral_map_le`: data processing for `klIntegral` along a measurable map,
+  and `ProbabilityTheory.klIntegral_map_le_klIntegral_map_of_factorsThrough`: the divergence between
+  the images by a function of `g` is at most the one between the images by `g`, for a measurable
+  map `g` to a countable space with measurable singletons.
 * `ProbabilityTheory.klIntegral_eq_iSup_integral_sub_integral_exp_add`: the variational formula for
   `klIntegral`.
 * `ProbabilityTheory.klIntegral_anti_right`: for an s-finite `μ` and a finite `ν'` with `ν ≤ ν'`,
@@ -303,6 +306,22 @@ theorem klIntegral_map_le {g : Ω → Ω'} (hg : Measurable g) :
   rw [klIntegral_eq_klDiv_add_sub, klIntegral_eq_klDiv_add_sub, hreal, hreal]
   exact EReal.sub_le_sub (add_le_add_left (EReal.coe_ennreal_le_coe_ennreal_iff.2
     (klDiv_map_le μ ν hg)) _) le_rfl
+
+/-- **Data processing between two functions of an observation.** Let `g` be a measurable map to a
+countable space with measurable singletons, and `f` a function of `g`: `f x = f y` whenever
+`g x = g y`. For finite measures `μ` and `ν`, the divergence between the images by `f` is at most
+the one between the images by `g`. -/
+theorem klIntegral_map_le_klIntegral_map_of_factorsThrough {Ω'' : Type*} [MeasurableSpace Ω'']
+    [Countable Ω'] [MeasurableSingletonClass Ω'] {f : Ω → Ω''} {g : Ω → Ω'} (hg : Measurable g)
+    (hfg : f.FactorsThrough g) :
+    klIntegral (μ.map f) (ν.map f) ≤ klIntegral (μ.map g) (ν.map g) := by
+  rcases isEmpty_or_nonempty Ω with hΩ | ⟨⟨x⟩⟩
+  · simp [μ.eq_zero_of_isEmpty, ν.eq_zero_of_isEmpty, klIntegral_self]
+  have : Nonempty Ω'' := ⟨f x⟩
+  obtain ⟨h, rfl⟩ := (Function.factorsThrough_iff f).1 hfg
+  have hh : Measurable h := measurable_of_countable h
+  rw [← Measure.map_map hh hg, ← Measure.map_map hh hg]
+  exact klIntegral_map_le hh
 
 /-- **The variational lower bound for `klIntegral`**: for finite measures `μ` and `ν` and a
 function `f` integrable under `μ` with `exp ∘ f` integrable under `ν`,

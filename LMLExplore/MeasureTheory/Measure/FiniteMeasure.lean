@@ -16,10 +16,11 @@ import Mathlib.Topology.TietzeExtension
 The total mass `MeasureTheory.FiniteMeasure.mass` is the real measure of the whole space. It is
 additive and commutes with scalar multiplication. For the topology of weak convergence, the integral
 of a continuous function with values in `ℝ≥0∞` and a finite upper bound is a continuous function of
-the finite measure, and the integral of a function that is continuous and bounded on a closed set
-`s` of a normal space is continuous on the set of the finite measures carried by `s`, although the
-function need not be continuous outside of `s`. On a compact pseudo-metrizable space, the finite
-Borel measures inject continuously into `ℕ → ℝ≥0`, so that their compact sets are metrizable.
+the finite measure, and so is the mass of a clopen set. The integral of a function that is
+continuous and bounded on a closed set `s` of a normal space is continuous on the set of the finite
+measures carried by `s`, although the function need not be continuous outside of `s`. On a compact
+pseudo-metrizable space, the finite Borel measures inject continuously into `ℕ → ℝ≥0`, so that their
+compact sets are metrizable.
 
 ## Main statements
 
@@ -29,6 +30,8 @@ Borel measures inject continuously into `ℕ → ℝ≥0`, so that their compact
 * `MeasureTheory.FiniteMeasure.mass_smul`: the mass of `c • μ` is `c • μ.mass`.
 * `MeasureTheory.FiniteMeasure.continuous_lintegral_of_le`: for a continuous `f : Ω → ℝ≥0∞` with a
   finite upper bound, `μ ↦ ∫⁻ x, f x ∂μ` is continuous.
+* `MeasureTheory.FiniteMeasure.continuous_measure_of_isClopen`: the mass of a clopen set is
+  continuous in the finite measure.
 * `MeasureTheory.FiniteMeasure.continuousOn_integral_of_continuousOn`: for `f` continuous and
   bounded on a closed set `s`, `μ ↦ ∫ x, f x ∂μ` is continuous on the set of the finite measures
   carried by `s`.
@@ -111,6 +114,15 @@ theorem continuous_lintegral_of_le [TopologicalSpace Ω] [OpensMeasurableSpace �
       exact abs_sub_le_of_nonneg_of_le NNReal.zero_le_coe (h x) NNReal.zero_le_coe (h y)
   have hg (x : Ω) : (g x : ℝ≥0∞) = f x := ENNReal.coe_toNNReal (hft x)
   simpa only [hg] using continuous_lintegral_boundedContinuousFunction g
+
+/-- The mass of a clopen set is a continuous function of the finite measure, for the topology of
+weak convergence. -/
+theorem continuous_measure_of_isClopen [TopologicalSpace Ω] [OpensMeasurableSpace Ω] {E : Set Ω}
+    (hE : IsClopen E) : Continuous fun μ : FiniteMeasure Ω ↦ (μ : Measure Ω) E := by
+  simpa only [lintegral_indicator_one hE.isOpen.measurableSet] using
+    continuous_lintegral_of_le (f := E.indicator 1)
+      (continuous_one.indicator (by simp [hE.frontier_eq])) ENNReal.one_ne_top
+      fun x ↦ Set.indicator_le_self' (fun _ _ ↦ zero_le_one) x
 
 /-- On a compact pseudo-metrizable space with its Borel σ-algebra, there is a continuous injective
 map from the finite measures, with the topology of weak convergence, to `ℕ → ℝ≥0`. In particular,

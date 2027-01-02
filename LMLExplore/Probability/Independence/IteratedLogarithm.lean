@@ -15,30 +15,44 @@ import LMLExplore.Probability.Independence.DisjointBlocks
 import LMLExplore.Probability.StrongLaw
 import Mathlib.Analysis.PSeries
 import Mathlib.Order.SuccPred.IntervalSucc
+import TauCeti.Probability.LawOfTheIteratedLogarithm.UpperHalf
 
 /-!
-# The law of the iterated logarithm: the lower half
+# The law of the iterated logarithm
 
 Let `X 0, X 1, …` be independent and identically distributed square integrable real random
 variables of standard deviation `σ`. The law of the iterated logarithm of Hartman and Wintner
 [HW41] states that, almost surely, the upper limit of
-`(∑ i < n, (X i - E[X 0])) / √(2 n log log n)` is `σ`. This file has the lower half: the upper
-limit is at least `σ`.
+`(∑ i < n, (X i - E[X 0])) / √(2 n log log n)` is `σ`. Equivalently, the sums
+`∑ i < n, (X i - E[X 0])` exceed `c √(2 n log log n)` for infinitely many `n` if `c < σ`, and for
+finitely many `n` only if `c > σ`. By symmetry, the lower limit is `-σ`.
 
 ## Main statements
 
-* `ProbabilityTheory.iIndepFun.ae_frequently_mul_sqrt_log_log_lt_sum_sub`: for every real `c < σ`,
-  almost surely, `c √(2 n log log n) < ∑ i < n, (X i - E[X 0])` for infinitely many `n`.
-* `ProbabilityTheory.iIndepFun.ae_sqrt_variance_le_limsup_sum_div_sqrt`: almost surely, `σ` is at
-  most the upper limit of `(∑ i < n, (X i - E[X 0])) / √(2 n log log n)` in `EReal`.
+For independent, identically distributed and square integrable `X i`:
+
+* `ProbabilityTheory.iIndepFun.ae_frequently_mul_sqrt_log_log_lt_sum_sub`: the lower half. For every
+  real `c < σ`, almost surely, `c √(2 n log log n) < ∑ i < n, (X i - E[X 0])` for infinitely
+  many `n`.
+* `ProbabilityTheory.iIndepFun.ae_limsup_sum_div_sqrt_eq`: **the law of the iterated logarithm**.
+  Almost surely, the upper limit of `(∑ i < n, (X i - E[X 0])) / √(2 n log log n)` in `EReal`
+  is `σ`.
+* `ProbabilityTheory.iIndepFun.ae_liminf_sum_div_sqrt_eq`: almost surely, the lower limit of the
+  same ratios in `EReal` is `-σ`.
+* `ProbabilityTheory.iIndepFun.ae_eventually_sum_sub_lt_mul_sqrt_log_log`: the upper half. For every
+  real `c > σ`, almost surely, `∑ i < n, (X i - E[X 0]) < c √(2 n log log n)` for all large `n`.
 
 ## Implementation notes
 
-The proof uses the central limit theorem and no estimate of large deviations, so that it needs only
-two moments. Let `0 < c < c₂ < σ` and let the variables be centered. The stage `k` consists of
-`blockNum D k` consecutive blocks of `blockLen k = (k + 1) ^ (3 (k + 1))` terms, after the first
-`stageStart k = k ^ (3 k) (k + 1)` terms; the number of blocks is of the order of `D log (k + 1)`,
-with `D = 2 c₂² / u²` for a large `u`.
+The upper half of the law is Tau Ceti's
+`TauCeti.Probability.ae_limsup_sum_div_sqrt_two_mul_log_log_le_of_identDistrib`, for centered
+variables. This file proves the lower half, and combines the two.
+
+The proof of the lower half uses the central limit theorem and no estimate of large deviations, so
+that it needs only two moments. Let `0 < c < c₂ < σ` and let the variables be centered. The stage
+`k` consists of `blockNum D k` consecutive blocks of `blockLen k = (k + 1) ^ (3 (k + 1))` terms,
+after the first `stageStart k = k ^ (3 k) (k + 1)` terms; the number of blocks is of the order of
+`D log (k + 1)`, with `D = 2 c₂² / u²` for a large `u`.
 * By the central limit theorem and the lower bound on the Gaussian tail, the sum over one block
   exceeds `u √(blockLen k)` with a probability at least `exp (-u² / (2 c₂²))` for a large `k`. So
   the sum over the stage exceeds `blockNum D k * u √(blockLen k)` with a probability at least of the
@@ -47,7 +61,8 @@ with `D = 2 c₂² / u²` for a large `u`.
 * The sum of the terms before the stage `k` is negligible with respect to `√(blockLen k)`: the
   variances of the ratios are summable.
 
-Adapted from `EValuesResearch/ForLMLExplore/Probability/Independence/IteratedLogarithm.lean` in
+The lower half is adapted from
+`EValuesResearch/ForLMLExplore/Probability/Independence/IteratedLogarithm.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
 
 ## References
@@ -315,7 +330,7 @@ private lemma ae_frequently_lt_sum_stage (hX : iIndepFun X P)
   rw [← Finset.sum_range_add_sum_Ico _ (Nat.le_add_right (N k) (M k * L k))]
   linarith
 
-/-! ### The lower half of the law of the iterated logarithm -/
+/-! ### The lower half -/
 
 /-- The lower half of the law of the iterated logarithm for centered variables of nonzero variance
 and a positive constant `c`. -/
@@ -387,24 +402,66 @@ theorem iIndepFun.ae_frequently_mul_sqrt_log_log_lt_sum_sub (hX : iIndepFun X P)
     gcongr
     exact (le_max_left _ _).trans hc'.le
 
-/-- **The law of the iterated logarithm, lower half** [HW41], for the upper limit. Let the real
-random variables `X i` be independent, identically distributed and square integrable, of standard
-deviation `σ`. Almost surely, `σ` is at most the upper limit in `EReal` of
-`(∑ i < n, (X i - E[X 0])) / √(2 n log log n)`. -/
-theorem iIndepFun.ae_sqrt_variance_le_limsup_sum_div_sqrt (hX : iIndepFun X P)
+/-! ### The law of the iterated logarithm -/
+
+/-- **The law of the iterated logarithm** of Hartman and Wintner [HW41]. Let the real random
+variables `X i` be independent, identically distributed and square integrable, of standard deviation
+`σ`. Almost surely, the upper limit in `EReal` of `(∑ i < n, (X i - E[X 0])) / √(2 n log log n)` is
+`σ`. -/
+theorem iIndepFun.ae_limsup_sum_div_sqrt_eq (hX : iIndepFun X P)
     (hid : ∀ i, IdentDistrib (X i) (X 0) P P) (hL2 : MemLp (X 0) 2 P) :
-    ∀ᵐ ω ∂P, ((√Var[X 0; P] : ℝ) : EReal) ≤ limsup (fun n : ℕ ↦
-      (((∑ i ∈ Finset.range n, (X i ω - P[X 0])) / √(2 * n * log (log n)) : ℝ) : EReal)) atTop := by
-  have h : ∀ᵐ ω ∂P, ∀ c : ℚ, (c : ℝ) < √Var[X 0; P] → ∃ᶠ n : ℕ in atTop,
+    ∀ᵐ ω ∂P, limsup (fun n : ℕ ↦
+      (((∑ i ∈ Finset.range n, (X i ω - P[X 0])) / √(2 * n * log (log n)) : ℝ) : EReal)) atTop =
+        (√Var[X 0; P] : ℝ) := by
+  have := hX.isProbabilityMeasure
+  -- the upper half, for the centered variables
+  have hsub : Measurable fun x : ℝ ↦ x - P[X 0] := by fun_prop
+  have hupper := TauCeti.Probability.ae_limsup_sum_div_sqrt_two_mul_log_log_le_of_identDistrib
+    (fun i ↦ (hid i).comp hsub) (hL2.sub (memLp_const _))
+    (by simp [integral_sub (hL2.integrable one_le_two)]) (hX.comp (fun _ x ↦ x - P[X 0])
+      fun _ ↦ hsub)
+  simp only [Function.comp_apply, ← variance_eq_integral (hid 0).aemeasurable_fst] at hupper
+  -- the lower half, for all the rational constants at once
+  have hlower : ∀ᵐ ω ∂P, ∀ c : ℚ, (c : ℝ) < √Var[X 0; P] → ∃ᶠ n : ℕ in atTop,
       c * √(2 * n * log (log n)) < ∑ i ∈ Finset.range n, (X i ω - P[X 0]) :=
     ae_all_iff.2 fun c ↦ eventually_imp_distrib_left.2 fun hc ↦
       hX.ae_frequently_mul_sqrt_log_log_lt_sum_sub hid hL2 hc
-  filter_upwards [h] with ω hω
-  refine le_of_forall_lt_imp_le_of_dense fun b hb ↦ ?_
+  filter_upwards [hupper, hlower] with ω hω hω'
+  refine le_antisymm hω (le_of_forall_lt_imp_le_of_dense fun b hb ↦ ?_)
   obtain ⟨c, hbc, hc⟩ := EReal.lt_iff_exists_rat_btwn.1 hb
   refine hbc.le.trans (le_limsup_of_frequently_le ?_)
-  refine ((hω c (EReal.coe_lt_coe_iff.1 hc)).and_eventually eventually_sqrt_log_log_pos).mono ?_
+  refine ((hω' c (EReal.coe_lt_coe_iff.1 hc)).and_eventually eventually_sqrt_log_log_pos).mono ?_
   rintro n ⟨hn, hn0⟩
   exact EReal.coe_le_coe_iff.2 ((le_div_iff₀ hn0).2 hn.le)
+
+/-- **The law of the iterated logarithm** [HW41], for the lower limit. Let the real random variables
+`X i` be independent, identically distributed and square integrable, of standard deviation `σ`.
+Almost surely, the lower limit in `EReal` of `(∑ i < n, (X i - E[X 0])) / √(2 n log log n)` is
+`-σ`. -/
+theorem iIndepFun.ae_liminf_sum_div_sqrt_eq (hX : iIndepFun X P)
+    (hid : ∀ i, IdentDistrib (X i) (X 0) P P) (hL2 : MemLp (X 0) 2 P) :
+    ∀ᵐ ω ∂P, liminf (fun n : ℕ ↦
+      (((∑ i ∈ Finset.range n, (X i ω - P[X 0])) / √(2 * n * log (log n)) : ℝ) : EReal)) atTop =
+        (-√Var[X 0; P] : ℝ) := by
+  filter_upwards [(hX.comp (fun _ ↦ Neg.neg) fun _ ↦ measurable_neg).ae_limsup_sum_div_sqrt_eq
+    (fun i ↦ (hid i).comp measurable_neg) hL2.neg] with ω hω
+  have h (n : ℕ) : ∑ i ∈ Finset.range n, (-X i ω - ∫ ω, -X 0 ω ∂P) =
+      -∑ i ∈ Finset.range n, (X i ω - P[X 0]) := by
+    simp [integral_neg, neg_add_eq_sub]
+  rw [EReal.coe_neg, ← neg_eq_iff_eq_neg, ← EReal.limsup_neg]
+  simpa only [Function.comp_def, h, neg_div, EReal.coe_neg, variance_fun_neg, Pi.neg_def] using hω
+
+/-- **The law of the iterated logarithm, upper half** [HW41]. Let the real random variables `X i` be
+independent, identically distributed and square integrable, of standard deviation `σ`. For every
+real `c > σ`, almost surely, `∑ i < n, (X i - E[X 0]) < c √(2 n log log n)` for all large `n`. -/
+theorem iIndepFun.ae_eventually_sum_sub_lt_mul_sqrt_log_log (hX : iIndepFun X P)
+    (hid : ∀ i, IdentDistrib (X i) (X 0) P P) (hL2 : MemLp (X 0) 2 P) {c : ℝ}
+    (hc : √Var[X 0; P] < c) :
+    ∀ᵐ ω ∂P, ∀ᶠ n : ℕ in atTop,
+      ∑ i ∈ Finset.range n, (X i ω - P[X 0]) < c * √(2 * n * log (log n)) := by
+  filter_upwards [hX.ae_limsup_sum_div_sqrt_eq hid hL2] with ω hω
+  filter_upwards [eventually_lt_of_limsup_lt (hω.trans_lt (EReal.coe_lt_coe_iff.2 hc)),
+    eventually_sqrt_log_log_pos] with n hn hn0
+  exact (div_lt_iff₀ hn0).1 (EReal.coe_lt_coe_iff.1 hn)
 
 end ProbabilityTheory
