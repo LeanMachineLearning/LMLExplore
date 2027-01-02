@@ -117,6 +117,12 @@ lemma glrProcess_apply (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : ℕ) (ω
     glrProcess Q S n ω = ⨅ P ∈ S, ∏ k ∈ Finset.range n, likelihoodRatio Q P (ω k) :=
   (rfl)
 
+/-- The generalized likelihood ratio statistic of the first `n` observations, as a function of the
+initial segment of length `n` of the sequence. -/
+lemma glrProcess_eq_iInf_prod_initSeg (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : ℕ) (ω : ℕ → 𝓧) :
+    glrProcess Q S n ω = ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (initSeg n ω i) := by
+  simp [glrProcess_apply, Finset.prod_range]
+
 /-- The generalized likelihood ratio is at least `c` exactly when all the likelihood ratios against
 the members of the null are. -/
 lemma le_glrProcess_iff {c : ℝ≥0∞} :
@@ -189,11 +195,10 @@ lemma aemeasurable_glrProcess_of_countable_of_ae_mem [MeasurableSingletonClass �
     AEMeasurable (glrProcess Q S n) (Measure.infinitePi fun _ : ℕ ↦ Q) := by
   have h : ∀ᵐ x ∂Measure.pi fun _ : Fin n ↦ Q, x ∈ univ.pi fun _ ↦ A := by
     simpa only [mem_univ_pi] using Measure.ae_pi_of_ae fun _ ↦ hQA
-  have hF := aemeasurable_of_countable_of_ae_mem (countable_univ_pi fun _ ↦ hA) h
-    fun x ↦ ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i)
-  refine (hF.comp_quasiMeasurePreserving
-    (measurePreserving_initSeg (fun _ ↦ Q) n).quasiMeasurePreserving).congr (.of_forall fun ω ↦ ?_)
-  simp [glrProcess_apply, Finset.prod_range]
+  rw [funext (glrProcess_eq_iInf_prod_initSeg Q S n)]
+  exact (aemeasurable_comp_initSeg_infinitePi_iff (fun _ ↦ Q)
+    (f := fun x ↦ ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i))).2
+      (aemeasurable_of_countable_of_ae_mem (countable_univ_pi fun _ ↦ hA) h _)
 
 /-- **The generalized likelihood ratio is an e-process** for the i.i.d. null of every set `S` of
 measures, for an alternative `Q` of mass at most one, if it is adapted. This is universal inference
@@ -384,18 +389,17 @@ theorem lintegral_comp_initSeg_div_glrProcess_le [MeasurableSingletonClass 𝓧]
   set B : Finset (Fin n → 𝓧) := Fintype.piFinset fun _ ↦ A
   have hB : ∀ᵐ x ∂Measure.pi fun _ : Fin n ↦ Q, x ∈ B := by
     simpa only [B, Fintype.mem_piFinset] using Measure.ae_pi_of_ae fun _ ↦ hA
-  have hmp := measurePreserving_initSeg (fun _ ↦ Q) n
-  have hFm : AEMeasurable F ((Measure.infinitePi fun _ : ℕ ↦ Q).map (initSeg n)) :=
-    hmp.map_eq ▸ aemeasurable_of_countable_of_ae_mem B.countable_toSet hB F
   calc ∫⁻ ω, E (initSeg n ω) / glrProcess Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
   _ = ∫⁻ ω, F (initSeg n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
-    simp [hF, glrProcess_apply, prod_range]
-  _ = ∫⁻ x, F x ∂Measure.pi fun _ ↦ Q := by rw [← lintegral_map' hFm hmp.aemeasurable, hmp.map_eq]
+    simp only [hF, glrProcess_eq_iInf_prod_initSeg]
+  _ = ∫⁻ x, F x ∂Measure.pi fun _ ↦ Q :=
+    (measurePreserving_initSeg (fun _ ↦ Q) n).hasLaw.lintegral_comp
+      (aemeasurable_of_countable_of_ae_mem B.countable_toSet hB F)
   _ = ∑ x ∈ B, F x * Measure.pi (fun _ ↦ Q) {x} :=
     lintegral_eq_sum_of_measure_compl_eq_zero (mem_ae_iff.1 hB) F
   _ = ∑ N ∈ piAntidiag A n, ∑ x ∈ B with typeCount x = N, F x * Measure.pi (fun _ ↦ Q) {x} :=
     (sum_fiberwise_of_maps_to
-      (fun x hx ↦ typeCount_mem_piAntidiag_iff.2 (Fintype.mem_piFinset.1 hx)) _).symm
+      (fun x hx ↦ by simpa using typeCount_mem_piAntidiag_iff.2 (Fintype.mem_piFinset.1 hx)) _).symm
   _ ≤ ∑ N ∈ piAntidiag A n, c := sum_le_sum fun N _ ↦
     sum_div_biInf_prod_likelihoodRatio_mul_pi_singleton_le hS hE fun x hx ↦ (mem_filter.1 hx).2
   _ = (#A + n - 1).choose n * c := by

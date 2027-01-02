@@ -34,8 +34,9 @@ Let `X : Fin n → Ω → α` be independent with law `ν`, and `p̂ₙ` be the 
 
 * `LMLExplore.prod_comp_eq_of_typeCount_eq`: a product `∏ k, f (x k)` over the terms of a finite
   family only depends on its type, for an alphabet of any cardinality.
-* `LMLExplore.typeCount_mem_piAntidiag_iff`: the type of a sequence of length `n` is a function
-  supported in a finite set `s` with sum `n` exactly when the letters of the sequence are in `s`.
+* `LMLExplore.typeCount_mem_piAntidiag_iff`: the type of a family indexed by `κ` is a function
+  supported in a finite set `s` with sum the cardinality of `κ` exactly when the terms of the family
+  are in `s`.
 * `LMLExplore.prod_apply_le_prod_typeCount_div_pow`: the probability `∏ k, u (x k)` of a sequence
   under the independent draws from `u` is at most its probability under its type, the case of counts
   of [Ora, Lemma 10.3].
@@ -131,6 +132,17 @@ lemma prod_comp_eq_of_typeCount_eq {κ' : Type*} [Fintype κ'] {x : κ → α} {
   rw [prod_comp, prod_comp, himage]
   simp [← typeCount_def, h]
 
+/-- The type of a family indexed by `κ` is a function supported in the finite set `s` with sum the
+cardinality of `κ` exactly when the terms of the family are in `s`. -/
+lemma typeCount_mem_piAntidiag_iff {s : Finset α} {x : κ → α} :
+    typeCount x ∈ piAntidiag s (Fintype.card κ) ↔ ∀ k, x k ∈ s := by
+  rw [mem_piAntidiag]
+  refine ⟨fun h k ↦ h.2 (x k) (typeCount_pos_iff.2 ⟨k, rfl⟩).ne', fun h ↦ ⟨?_, fun a ha ↦ ?_⟩⟩
+  · simp_rw [typeCount_def]
+    rw [← card_eq_sum_card_fiberwise fun k _ ↦ h k, card_univ]
+  · obtain ⟨k, rfl⟩ := typeCount_pos_iff.1 (Nat.pos_of_ne_zero ha)
+    exact h k
+
 /-- The type of a random family with measurable letters is measurable. -/
 lemma measurable_typeCount {Ω : Type*} {m : MeasurableSpace Ω} [MeasurableSpace α]
     [MeasurableSingletonClass α] {X : κ → Ω → α} (hX : ∀ k, Measurable (X k)) :
@@ -141,17 +153,6 @@ lemma measurable_typeCount {Ω : Type*} {m : MeasurableSpace Ω} [MeasurableSpac
     Measurable.ite (hX k (measurableSet_singleton a)) measurable_const measurable_const
 
 end FiniteIndex
-
-/-- The type of a sequence of length `n` is a function supported in the finite set `s` with sum `n`
-exactly when the letters of the sequence are in `s`. -/
-lemma typeCount_mem_piAntidiag_iff {s : Finset α} {x : Fin n → α} :
-    typeCount x ∈ piAntidiag s n ↔ ∀ k, x k ∈ s := by
-  rw [mem_piAntidiag]
-  refine ⟨fun h k ↦ h.2 (x k) (typeCount_pos_iff.2 ⟨k, rfl⟩).ne', fun h ↦ ⟨?_, fun a ha ↦ ?_⟩⟩
-  · simp_rw [typeCount_def]
-    rw [← card_eq_sum_card_fiberwise fun k _ ↦ h k, card_univ, Fintype.card_fin]
-  · obtain ⟨k, rfl⟩ := typeCount_pos_iff.1 (Nat.pos_of_ne_zero ha)
-    exact h k
 
 /-- **The probability of a sequence is at most that under its type**, the case of counts of
 [Ora, Lemma 10.3]: for
@@ -170,9 +171,7 @@ lemma prod_apply_le_prod_typeCount_div_pow [Fintype α] {u : α → ℝ} (hu : �
 elements have at most `(n + 1) ^ (m - 1)` types. -/
 theorem card_image_typeCount_le [Fintype α] :
     #(univ.image (typeCount : (Fin n → α) → α → ℕ)) ≤ (n + 1) ^ (Fintype.card α - 1) :=
-  (card_le_card (image_subset_iff.2 fun _ _ ↦
-    typeCount_mem_piAntidiag_iff.2 fun _ ↦ mem_univ _)).trans
-    (card_piAntidiag_nat_le_pow univ n)
+  (card_le_card (image_subset_iff.2 fun _ _ ↦ by simp)).trans (card_piAntidiag_nat_le_pow univ n)
 
 variable [MeasurableSpace α]
 

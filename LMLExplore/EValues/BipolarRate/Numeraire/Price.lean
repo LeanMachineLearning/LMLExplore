@@ -17,6 +17,7 @@ import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.Data.Nat.Choose.Bounds
+import TauCeti.MeasureTheory.Measure.AEMeasurable
 
 /-!
 # The price of validity at every stopping time
@@ -71,17 +72,17 @@ binomial coefficient is the number of types of sequences of `n` letters.
 * `ProbabilityTheory.numeraireLoss_glrProcess_le`,
   `ProbabilityTheory.anytimePrice_le_log_encard`: for `k` null laws, the bound `log k` on the loss
   of universal inference and on the price.
-* `ProbabilityTheory.eintegral_log_glrProcess_le_maxLogGrowth`,
-  `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add`: the expected logarithm
-  of the smallest likelihood ratio of `n` observations is at most `maxLogGrowth Q S n` if this
-  statistic is adapted, for instance for a countable null, and for a finite nonempty null of `k`
-  laws, it is at least `maxLogGrowth Q S n - log k`.
-* `ProbabilityTheory.eintegral_log_glrProcess_le_maxLogGrowth_of_countable_of_ae_mem`,
-  `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add_log_choose`,
+* `ProbabilityTheory.eintegral_log_glrProcess_le_maxLogGrowth`: for every null of measures of mass
+  at most one, the expected logarithm of the smallest likelihood ratio of `n` observations is at
+  most `maxLogGrowth Q S n` if this statistic is almost everywhere measurable, for instance for a
+  countable null, or for an alternative carried by a countable set on a space with measurable
+  singletons.
+* `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add`: for a finite nonempty null of
+  `k` laws, this expected logarithm is at least `maxLogGrowth Q S n - log k`.
+* `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add_log_choose`,
   `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add_mul_log`: on a space with
-  measurable singletons, for every null of measures of mass at most one, this expected logarithm is
-  at most `maxLogGrowth Q S n` if `Q` is carried by a countable set. If `Q` is carried by a finite
-  set of `k` points, `maxLogGrowth Q S n` is at most this expected logarithm plus
+  measurable singletons, for every null of measures of mass at most one, if `Q` is carried by a
+  finite set of `k` points, `maxLogGrowth Q S n` is at most this expected logarithm plus
   `log ((k + n - 1).choose n)`, and plus `(k - 1) * log (n + 1)`.
 
 ## Implementation notes
@@ -390,15 +391,42 @@ theorem maxLogGrowth_le_eintegral_log_glrProcess_add [IsProbabilityMeasure Q] (h
     (by simpa using hfin)
     ((isEVar_seqNumeraire Q hS1 n).lintegral_div_glrProcess_le hS (adapted_seqNumeraire Q S n))
 
-/-- The expected logarithm of the generalized likelihood ratio of `n` observations is at most
-`maxLogGrowth Q S n`, for a null of probability measures against which the generalized likelihood
-ratio is adapted. -/
-theorem eintegral_log_glrProcess_le_maxLogGrowth [IsProbabilityMeasure Q]
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hG : Adapted (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)) (glrProcess Q S)) (n : ℕ) :
+/-- For every null of measures of mass at most one, the expected logarithm of the generalized
+likelihood ratio of `n` observations is at most `maxLogGrowth Q S n`, if the generalized likelihood
+ratio is almost everywhere measurable under the i.i.d. law of `Q`. It is so for a countable null
+(`measurable_glrProcess`), and for every null if `𝓧` has measurable singletons and `Q` is carried by
+a countable set (`aemeasurable_glrProcess_of_countable_of_ae_mem`). -/
+theorem eintegral_log_glrProcess_le_maxLogGrowth [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hG : AEMeasurable (glrProcess Q S n) (Measure.infinitePi fun _ : ℕ ↦ Q)) :
     ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
-      maxLogGrowth Q S n :=
-  ((isEProcess_glrProcess prob_le_one hG).isEVar n).eintegral_log_le_maxLogGrowth Q hS (hG n)
+      maxLogGrowth Q S n := by
+  -- the statistic as a function of `n` observations
+  set F : (Fin n → 𝓧) → ℝ≥0∞ := fun x ↦ ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i)
+  have hGF (ω : ℕ → 𝓧) : glrProcess Q S n ω = F (initSeg n ω) :=
+    glrProcess_eq_iInf_prod_initSeg Q S n ω
+  simp_rw [funext hGF] at hG
+  have hFm := (aemeasurable_comp_initSeg_infinitePi_iff fun _ ↦ Q).1 hG
+  -- a measurable minorant of `F` that is almost everywhere equal to `F`: this is the lemma for
+  -- majorants, in the order dual of `ℝ≥0∞`
+  obtain ⟨Y, hYm, hYF, hFY⟩ : ∃ Y : (Fin n → 𝓧) → ℝ≥0∞, Measurable Y ∧ Y ≤ F ∧
+      F =ᵐ[Measure.pi fun _ ↦ Q] Y :=
+    hFm.exists_measurable_ge_ae_eq_of_ae_le (β := ℝ≥0∞ᵒᵈ) .rfl (measurable_const (a := ⊤))
+      fun _ ↦ le_top
+  have hY : IsEVar Y (sampleNull S n) := by
+    refine ⟨hYm, forall_mem_sampleNull.2 fun P hP ↦ ?_⟩
+    have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
+    have hE := (isEVar_likelihoodRatio (P := P) (Q := Q) prob_le_one).prod_sampleNull
+      (by simpa using inferInstanceAs (SigmaFinite P)) n
+    exact (lintegral_mono fun x ↦ (hYF x).trans (iInf₂_le P hP)).trans
+      (hE.lintegral_le_one (by simp))
+  calc ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+  _ = ∫ᵉ x, ENNReal.log (F x) ∂Measure.pi fun _ : Fin n ↦ Q := by
+    simp_rw [hGF]
+    exact (measurePreserving_initSeg (fun _ ↦ Q) n).hasLaw.eintegral_comp
+      (ENNReal.measurable_log.comp_aemeasurable hFm)
+  _ = ∫ᵉ x, ENNReal.log (Y x) ∂Measure.pi fun _ : Fin n ↦ Q :=
+    eintegral_congr_ae (hFY.fun_comp ENNReal.log)
+  _ ≤ maxLogGrowth Q S n := (hY.eintegral_log_le_maxEPower _).trans_eq (maxLogGrowth_def ..).symm
 
 /-- **The price for a finite null** of `k` probability measures is at most `log k`, at every
 horizon. The statement is trivial for an infinite null. -/
@@ -409,40 +437,7 @@ theorem anytimePrice_le_log_encard [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, I
       fun t _ ↦ numeraireLoss_glrProcess_le hS t
   · simp [hinf.encard_eq]
 
-/-! ### Alternatives with countable or finite support -/
-
-/-- On a space with measurable singletons, for a probability measure `Q` carried by a countable set
-and any null of measures of mass at most one, the expected logarithm of the generalized likelihood
-ratio of `n` observations is at most `maxLogGrowth Q S n`. The generalized likelihood ratio need not
-be measurable. -/
-theorem eintegral_log_glrProcess_le_maxLogGrowth_of_countable_of_ae_mem
-    [MeasurableSingletonClass 𝓧] [IsProbabilityMeasure Q] {A : Set 𝓧} (hA : A.Countable)
-    (hQA : ∀ᵐ x ∂Q, x ∈ A) (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :
-    ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
-      maxLogGrowth Q S n := by
-  -- the statistic as a function of `n` observations, set to `0` outside of the countable `A ^ n`
-  set B : Set (Fin n → 𝓧) := univ.pi fun _ ↦ A
-  set Y : (Fin n → 𝓧) → ℝ≥0∞ := B.indicator fun x ↦ ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i)
-    with hY
-  have hYm : Measurable Y := (measurable_const (a := 0)).measurable_of_countable_ne
-    ((countable_univ_pi fun _ ↦ hA).mono fun _ hx ↦ mem_of_indicator_ne_zero hx.symm)
-  have hYE : IsEVar Y (sampleNull S n) := by
-    refine ⟨hYm, forall_mem_sampleNull.2 fun P hP ↦ ?_⟩
-    have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
-    have hE := (isEVar_likelihoodRatio (P := P) (Q := Q) prob_le_one).prod_sampleNull
-      (by simpa using inferInstanceAs (SigmaFinite P)) n
-    exact (lintegral_mono fun x ↦ (indicator_le_self _ _ x).trans (iInf₂_le P hP)).trans
-      (hE.lintegral_le_one (by simp))
-  calc ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
-  _ = ∫ᵉ ω, ENNReal.log (Y (initSeg n ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
-    refine eintegral_congr_ae ?_
-    filter_upwards [Measure.ae_forall_apply_infinitePi _ fun _ : ℕ ↦ hQA] with ω hω
-    have hB : initSeg n ω ∈ B := by simp [B, hω]
-    simp [hY, hB, glrProcess_apply, Finset.prod_range]
-  _ = ∫ᵉ x, ENNReal.log (Y x) ∂Measure.pi fun _ : Fin n ↦ Q :=
-    (measurePreserving_initSeg (fun _ ↦ Q) n).hasLaw.eintegral_comp hYm.ennreal_log.aemeasurable
-  _ ≤ maxLogGrowth Q S n :=
-    (hYE.eintegral_log_le_maxEPower _).trans_eq (maxLogGrowth_def ..).symm
+/-! ### Alternatives with finite support -/
 
 /-- **The growth of the e-variables and the generalized likelihood ratio, for an alternative with
 finite support** [EVR26, Note 60, proof of Theorem 8]. Let `𝓧` have measurable singletons, let the
