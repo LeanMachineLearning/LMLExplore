@@ -28,6 +28,8 @@ vectors `x` control `exp (R ‖l‖)`.
 * `OrthonormalBasis.pi_norm_le_sqrt_card_mul_norm_inner`: the maximum of the norms of finitely many
   vectors is at most `√d` times the largest norm of their coordinates, with `d` the number of
   coordinates in total.
+* `OrthonormalBasis.exists_div_sqrt_card_lt_norm_inner`: a vector of norm larger than `r ≥ 0` has a
+  coordinate of norm larger than `r / √n`, for `n` coordinates.
 * `OrthonormalBasis.exp_mul_norm_le`: for `c : ℝ`, with `n` the cardinality of the index type,
   `exp (c ‖y‖) ≤ 1 + ∑ i, (exp (c √n ⟪b i, y⟫) + exp (-(c √n ⟪b i, y⟫)))`.
 * `LMLExplore.tendsto_mul_norm_sub_atBot`: in finite dimension, if `⟪l, x⟫ - ψ l → -∞` along a
@@ -59,6 +61,21 @@ lemma pi_norm_le_sqrt_card_mul_norm_inner {𝕜 α : Type*} [RCLike 𝕜] [Finty
       (Finset.mem_univ a)
   · exact Real.iSup_le (fun i ↦ norm_le_pi_norm
       (fun j : (a : α) × ι a ↦ inner 𝕜 (b j.1 j.2) (x j.1)) ⟨a, i⟩) (norm_nonneg _)
+
+/-- If the norm of a vector `x` is larger than `r ≥ 0`, then one of its `n` coordinates `⟪b i, x⟫`
+in an orthonormal basis `b` has a norm larger than `r / √n`. -/
+lemma exists_div_sqrt_card_lt_norm_inner {𝕜 ι E : Type*} [RCLike 𝕜] [Fintype ι]
+    [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] (b : OrthonormalBasis ι 𝕜 E) {x : E} {r : ℝ}
+    (hr : 0 ≤ r) (hx : r < ‖x‖) : ∃ i, r / √(Fintype.card ι) < ‖inner 𝕜 (b i) x‖ := by
+  by_contra! h
+  refine hx.not_ge ((b.norm_le_card_mul_iSup_norm_inner x).trans ?_)
+  calc √(Fintype.card ι) * ⨆ i, ‖inner 𝕜 (b i) x‖
+  _ ≤ √(Fintype.card ι) * (r / √(Fintype.card ι)) := by
+    gcongr
+    exact Real.iSup_le h (by positivity)
+  _ ≤ r := by
+    rw [mul_div_left_comm]
+    exact mul_le_of_le_one_right hr (div_self_le_one _)
 
 variable {ι E : Type*} [Fintype ι] [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 
