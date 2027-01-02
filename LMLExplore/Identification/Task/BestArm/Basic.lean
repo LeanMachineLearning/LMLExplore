@@ -111,7 +111,8 @@ models are the vectors of means in `S`, and the allocations are nonnegative.
   unique best arm `a`, `D(·, ¬a)` and `T*` are continuous and the optimal allocations `w*(·, ¬a)`
   are upper hemicontinuous [DK19, Lemmas 28–29].
 * `LMLExplore.Identification.answerValue_baiTask_restrict_pos`: the value `D(μ, ¬a)` of the unique
-  best arm `a` of `μ` is positive.
+  best arm `a` of `μ` is positive; `LMLExplore.Identification.charTime_baiTask_restrict_ne_top`: the
+  characteristic time `T*(μ)` is finite.
 * `LMLExplore.Identification.pos_of_mem_optAlloc_baiTask_restrict`: at a vector of means with a
   unique best arm, the optimal allocations have positive entries.
 
@@ -626,6 +627,18 @@ theorem answerValue_baiTask_restrict_pos
   intro b hb
   exact ENNReal.ofReal_pos.2 ((hd a).pairCost_pos (hd b) hS (hμ a) (hμ b)
     (ha b (Finset.mem_filter.1 hb).2).ne' (inv_pos.2 hK) (inv_pos.2 hK))
+
+/-- In best arm identification with arms with divergences `d c` on the interval `S` of means (as in
+`altCost_baiTask_restrict_eq_iInf_pairCost`), the characteristic time `T*(μ)` is finite at every
+vector of means `μ` in `S` with a unique best arm `a`. -/
+theorem charTime_baiTask_restrict_ne_top
+    (hd : ∀ c, IsDivergenceOn (d c) S) (hS : S.OrdConnected) (hμ : ∀ c, μ c ∈ S)
+    (hν : ∀ μ' : α → ℝ, (∀ c, μ' c ∈ S) →
+      ∀ c, klDiv (ν μ c) (ν μ' c) = ENNReal.ofReal (d c (μ c) (μ' c)))
+    (ha : ∀ b ≠ a, μ b < μ a) :
+    ((baiTask ν id).restrict {μ' | ∀ c, μ' c ∈ S}).charTime μ ≠ ∞ := by
+  rw [charTime_baiTask_restrict_eq_inv_answerValue ν id _ ha]
+  exact ENNReal.inv_ne_top.2 (answerValue_baiTask_restrict_pos ν hd hS hμ hν ha).ne'
 
 /-- **The optimal allocations of best arm identification have positive entries.** For arms with
 divergences `d c` on the interval `S` of means (as in `altCost_baiTask_restrict_eq_iInf_pairCost`)

@@ -44,7 +44,8 @@ means in `(0, 1)` with the divergence of the exponential family of a Bernoulli l
 real means); for bandits indexed by real means, it is at most the extended divergence of that
 family at every real level (`LMLExplore.Bandits.klDiv_bernoulliBandit_projIcc_le_expFamilyRate`),
 and its arms of means in `(0, 1)` are members of that family
-(`LMLExplore.Bandits.bernoulliBandit_projIcc_eq_expFamily_natParam`).
+(`LMLExplore.Bandits.bernoulliBandit_projIcc_eq_expFamily_natParam`,
+`LMLExplore.Bandits.mgfDominatedOn_bernoulliBandit_projIcc`).
 For the Gaussian bandit with unknown variances we compute the mean and the variance of each arm,
 and identify `gaussianBandit μ σ2` with `gaussianMeanVarBandit fun a ↦ (μ a, σ2)`
 (`LMLExplore.Bandits.gaussianBandit_eq_gaussianMeanVarBandit`).
@@ -280,6 +281,19 @@ lemma bernoulliBandit_projIcc_eq_expFamily_natParam (η₀ : ℝ) (μ : α → �
   rw [expFamilyMeans_bernoulliMeasure_sigmoid] at ha
   rw [bernoulliBandit_apply, expFamily_natParam_bernoulliMeasure_sigmoid η₀ ha,
     Set.projIcc_of_mem _ (Set.Ioo_subset_Icc_self ha)]
+
+/-- For Bernoulli bandits indexed by real means `μ`, with arm `c` of mean `projIcc 0 1 (μ c)`, an
+arm `a` with `μ a ∈ (0, 1)` is dominated, in moment generating function and on every parameter, by
+the member of mean `μ a` of the exponential family of `Ber((1 : ℝ), 0, sigmoid η₀)` with the
+identity statistic: both have the law `Ber((1 : ℝ), 0, μ a)`. -/
+lemma mgfDominatedOn_bernoulliBandit_projIcc (η₀ : ℝ) {μ : α → ℝ} {a : α}
+    (hμ : μ a ∈ Set.Ioo 0 1) :
+    MGFDominatedOn id (bernoulliBandit (fun c ↦ Set.projIcc 0 1 zero_le_one (μ c)) a) id
+      (Ber((1 : ℝ), 0, unitInterval.sigmoid η₀).expFamily id
+        (Ber((1 : ℝ), 0, unitInterval.sigmoid η₀).natParam id (μ a))) Set.univ := by
+  rw [bernoulliBandit_projIcc_eq_expFamily_natParam η₀ μ a
+    (by rwa [expFamilyMeans_bernoulliMeasure_sigmoid])]
+  exact (IdentDistrib.refl aemeasurable_id).mgfDominatedOn
 
 end Bernoulli
 

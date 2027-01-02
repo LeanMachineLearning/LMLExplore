@@ -345,19 +345,6 @@ private lemma mem_expFamilyMeans_bernoulliMeasure_sigmoid_zero {x : ℝ} (hx : x
     x ∈ Ber((1 : ℝ), 0, unitInterval.sigmoid 0).expFamilyMeans id :=
   (expFamilyMeans_bernoulliMeasure_sigmoid 0).symm ▸ hx
 
-/-- For Bernoulli arms indexed by real means, the arm `a` of a model `θ` with means in `(0, 1)` is
-dominated, in moment generating function and on every parameter, by the member of mean `θ a` of
-the exponential family of `Ber((1 : ℝ), 0, 1 / 2)`: both are `Ber((1 : ℝ), 0, θ a)`. -/
-private lemma mgfDominatedOn_bernoulliBandit {α ℐ : Type*} {mα : MeasurableSpace α} [Countable α]
-    [MeasurableSingletonClass α] {task : IdentTask α (α → ℝ) ℐ ℝ}
-    (hνt : task.ν = fun μ ↦ Bandits.bernoulliBandit fun a ↦ Set.projIcc 0 1 zero_le_one (μ a))
-    {θ : α → ℝ} (hθ : ∀ a, θ a ∈ Set.Ioo 0 1) (a : α) :
-    MGFDominatedOn id (task.ν θ a) id (Ber((1 : ℝ), 0, unitInterval.sigmoid 0).expFamily id
-      (Ber((1 : ℝ), 0, unitInterval.sigmoid 0).natParam id (θ a))) Set.univ := by
-  rw [hνt, Bandits.bernoulliBandit_projIcc_eq_expFamily_natParam 0 θ a
-    (mem_expFamilyMeans_bernoulliMeasure_sigmoid_zero (hθ a))]
-  exact (IdentDistrib.refl aemeasurable_id).mgfDominatedOn
-
 /-- For Bernoulli arms indexed by real means, the relative entropy between the arms `a` of a model
 `μ'` and of a model `θ` with means in `(0, 1)` is at most the extended divergence of the
 exponential family of `Ber((1 : ℝ), 0, 1 / 2)`: they are equal when `μ' a ∈ [0, 1]`, and the
@@ -393,7 +380,7 @@ theorem isDeltaPAC_trackAndStop_unionBoundThreshold_of_mem_optAlloc_bernoulliBan
   isDeltaPAC_trackAndStop_unionBoundThreshold_of_mem_optAlloc_of_klDiv_le
     (fun _ ↦ not_ae_eq_const_bernoulliMeasure_sigmoid 0)
     (fun θ hθ a ↦ mem_expFamilyMeans_bernoulliMeasure_sigmoid_zero (hM θ hθ a))
-    (fun θ hθ ↦ mgfDominatedOn_bernoulliBandit hνt (hM θ hθ))
+    (fun θ hθ a ↦ hνt ▸ Bandits.mgfDominatedOn_bernoulliBandit_projIcc 0 (hM θ hθ a))
     (fun θ hθ ↦ klDiv_le_expFamilyRate_bernoulliBandit hνt (hM θ hθ))
     hcorrect hw_opt hw_cont hrec_eq h_lsc h_charTime hδ hδ1
 
@@ -420,7 +407,7 @@ theorem tendsto_expectedStoppingTime_trackAndStop_unionBoundThreshold_div_log_be
   tendsto_expectedStoppingTime_trackAndStop_unionBoundThreshold_div_log_of_klDiv_le
     (fun _ ↦ not_ae_eq_const_bernoulliMeasure_sigmoid 0)
     (fun θ hθ a ↦ mem_expFamilyMeans_bernoulliMeasure_sigmoid_zero (hM θ hθ a))
-    (fun θ hθ ↦ mgfDominatedOn_bernoulliBandit hνt (hM θ hθ))
+    (fun θ hθ a ↦ hνt ▸ Bandits.mgfDominatedOn_bernoulliBandit_projIcc 0 (hM θ hθ a))
     (fun θ hθ ↦ klDiv_le_expFamilyRate_bernoulliBandit hνt (hM θ hθ))
     hcorrect hw_opt hw_cont hrec_eq h_lsc h_charTime hμ
 
@@ -447,7 +434,7 @@ theorem isDeltaPAC_cTrackAndStop_unionBoundThreshold_of_mem_optAlloc_bernoulliBa
   isDeltaPAC_cTrackAndStop_unionBoundThreshold_of_mem_optAlloc_of_klDiv_le
     (fun _ ↦ not_ae_eq_const_bernoulliMeasure_sigmoid 0)
     (fun θ hθ a ↦ mem_expFamilyMeans_bernoulliMeasure_sigmoid_zero (hM θ hθ a))
-    (fun θ hθ ↦ mgfDominatedOn_bernoulliBandit hνt (hM θ hθ))
+    (fun θ hθ a ↦ hνt ▸ Bandits.mgfDominatedOn_bernoulliBandit_projIcc 0 (hM θ hθ a))
     (fun θ hθ ↦ klDiv_le_expFamilyRate_bernoulliBandit hνt (hM θ hθ))
     hcorrect hw_mem hw_opt hrec_eq h_cont h_charTime hδ hδ1
 
@@ -474,7 +461,7 @@ theorem tendsto_expectedStoppingTime_cTrackAndStop_unionBoundThreshold_div_log_b
   tendsto_expectedStoppingTime_cTrackAndStop_unionBoundThreshold_div_log_of_klDiv_le
     (fun _ ↦ not_ae_eq_const_bernoulliMeasure_sigmoid 0)
     (fun θ hθ a ↦ mem_expFamilyMeans_bernoulliMeasure_sigmoid_zero (hM θ hθ a))
-    (fun θ hθ ↦ mgfDominatedOn_bernoulliBandit hνt (hM θ hθ))
+    (fun θ hθ a ↦ hνt ▸ Bandits.mgfDominatedOn_bernoulliBandit_projIcc 0 (hM θ hθ a))
     (fun θ hθ ↦ klDiv_le_expFamilyRate_bernoulliBandit hνt (hM θ hθ))
     hcorrect hw_mem hw_opt hrec_eq h_cont h_charTime hμ
 
