@@ -34,8 +34,8 @@ The index `quantileIndex x n j v` gives the link and the cell of a value `v`.
 
 The deviations are bounded for the next `N` terms, of index `s ∈ [n, n + N)`. The tree is *balanced*
 for these terms if each cell of a level `j ≤ J` contains at most `c N / 2 ^ j` of them, for a
-constant `c`. A link of a level `j + 1 ≤ J + 1` then contains at most `c N / 2 ^ j` of them, if
-`2 ^ (j + 1)` divides `n`.
+constant `c`. If `2 ^ (j + 1)` divides `n`, the link of a value `v` of a level `j + 1 ≤ J + 1` then
+contains at most `c N / 2 ^ j` of them.
 
 ## Main definitions
 
@@ -110,7 +110,9 @@ cells are defined by the value `v`. The lemma on the measure of the partition is
 The definition and the lemmas on balanced trees are adapted from `Balanced.lean`,
 `BalancedWidth.lean` and `Width.lean` in `EValuesResearch/Results/DistributionBands/`, in the same
 repository at commit `d64e10e`. There the number of terms in the links is a part of the definition.
-Here it is a consequence, since a link is contained in a cell of the previous level.
+Here it is a consequence for the links of the values `v`, since the link of a value is contained in
+the cell of this value at the previous level. If some of the first `n` terms are equal, this can be
+false for a link that is not the link of a value.
 
 ## References
 
@@ -410,9 +412,9 @@ lemma quantileLink_quantileIndex_subset_quantileRemainder (hn : 2 ^ (j + 1) ∣ 
   rw [mem_quantileLink_quantileIndex_iff hn] at hy
   exact ⟨hy.1, WithBotTop.coe_le_coe.1 (hy.2.trans (quantileFloor_le x n _ v))⟩
 
-/-- **A link is contained in a cell of the previous level** [EVR26, Note 66, Lemma 2 (ii)]: if
-`2 ^ (j + 1)` divides `n`, the link of the value `v` of the level `j + 1` is contained in the cell
-of `v` of the level `j`. -/
+/-- **The link of a value is contained in its cell of the previous level** [EVR26, Note 66,
+Lemma 2 (ii)]: if `2 ^ (j + 1)` divides `n`, the link of the value `v` of the level `j + 1` is
+contained in the cell of `v` of the level `j`. -/
 lemma quantileLink_quantileIndex_subset_quantileCell (hn : 2 ^ (j + 1) ∣ n) (v : α) :
     quantileLink x n (j + 1) (quantileIndex x n (j + 1) v) ⊆
       quantileCell x n j (quantileIndex x n j v) :=
@@ -670,9 +672,9 @@ lemma sum_indicator_quantileLink_le (h : IsBalancedQuantileTree x n J N c) (hj :
     (quantileLink_quantileIndex_subset_quantileCell hn v) (fun _ ↦ zero_le_one) (x s)).trans
       (h.sum_indicator_quantileCell_le hj ht _)
 
-/-- If a tree is balanced for the next `N ≠ 0` terms, its constant is at least `1`, since the cell
-of the level `0` contains all the terms. -/
+/-- If a tree is balanced for the next `N ≠ 0` terms, its constant is at least `1`. -/
 lemma one_le (h : IsBalancedQuantileTree x n J N c) (hN : N ≠ 0) : 1 ≤ c := by
+  -- the cell of the level `0` contains all the terms
   have h0 : ∑ s ∈ Finset.Ico n (n + N), (quantileCell x n 0 0).indicator (1 : α → ℝ) (x s) = N := by
     simp [quantilePoint_of_le, bot_lt_iff_ne_bot, lt_top_iff_ne_top]
   have h1 := h 0 J.zero_le 0

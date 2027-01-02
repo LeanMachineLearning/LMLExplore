@@ -20,25 +20,27 @@ import TauCeti.Probability.Exchangeability.PathSpace.Law.Bridge
 
 The tree of the quantiles of the first `n` observations
 (`LMLExplore/Probability/Process/QuantileTree.lean`) has at most `2 ^ j` nonempty cells at the level
-`j`, and each of them contains at most `n / 2 ^ j` of these observations. The tree is *balanced* for
-the next `N` observations if each cell of a level `j ≤ J` also contains at most `c N / 2 ^ j` of
-them (`ProbabilityTheory.IsBalancedQuantileTree`). This is the property of the observations on which
-the size of the chaining bound of `LMLExplore/Probability/Martingale/QuantileChaining.lean` depends:
-this bound holds for all observations, and it is increasing in the numbers of the next observations
-in the links and in the cells.
+`j` and, if `2 ^ j` divides `n`, each of them contains at most `n / 2 ^ j` of these observations.
+The tree is *balanced* for the next `N` observations if each cell of a level `j ≤ J` contains at
+most `c N / 2 ^ j` of them (`ProbabilityTheory.IsBalancedQuantileTree`). This is the property of the
+observations on which the size of the chaining bound of
+`LMLExplore/Probability/Martingale/QuantileChaining.lean` depends: this bound holds for all
+observations, and it is increasing in the numbers of the next observations in the links and in the
+cells.
 
 This file proves that the tree is balanced with a large probability in three cases: if the
 conditional laws of the observations are comparable to a fixed law `ν`, if the observations are
-exchangeable, and if their ranks are uniformly random. Let `G s` be the conditional law of the
-observation of index `s`. If `κ ν ≤ G s` for the first `n` observations, then with a large
-probability each cell of the level `j` has a `ν`-mass of at most `4 / (κ 2 ^ j)`, since an interval
-of larger mass contains more than `n / 2 ^ j` of them. If moreover `G s ≤ K ν` for the next `N`
-observations, the conditional probabilities of such a cell sum to at most `4 (K / κ) N / 2 ^ j`, and
-with a large probability the cell contains at most twice as many of these observations. Each of the
-two properties fails with a probability of the order of `2 ^ j exp (-n / 2 ^ j)`. I.i.d.
-observations are the case `κ = K = 1`. By de Finetti's theorem the bound for them holds for
-exchangeable observations, and it holds for uniformly random ranks since a balanced tree is a
-property of the order of the observations.
+exchangeable, and if their ranks are uniformly random. In the three cases `2 ^ J` is assumed to
+divide `n`, and `n ≤ N`. Let `G s` be the conditional law of the observation of index `s`, and let
+`j ≤ J`. If `κ ν ≤ G s` for the first `n` observations, then with a large probability each cell of
+the level `j` has a `ν`-mass of at most `4 / (κ 2 ^ j)`, since an interval of larger mass contains
+more than `n / 2 ^ j` of them. If moreover `G s ≤ K ν` for the next `N` observations, the
+conditional probabilities of such a cell sum to at most `4 (K / κ) N / 2 ^ j`, and with a large
+probability the cell contains at most twice as many of these observations. Each of the two
+properties fails with a probability of the order of `2 ^ j exp (-n / 2 ^ j)`. I.i.d. observations
+are the case `κ = K = 1`. By de Finetti's theorem the bound for them holds for exchangeable
+observations, and it holds for uniformly random ranks since a balanced tree is a property of the
+order of the observations.
 
 ## Main statements
 
