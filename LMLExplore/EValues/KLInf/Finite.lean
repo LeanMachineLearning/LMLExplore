@@ -52,6 +52,8 @@ masses of the letters is at the same smallest relative entropy as `T`.
   at most one.
 * `ProbabilityTheory.eventually_lt_klInf_of_tendsto_measure_singleton`: on a finite type, the
   smallest relative entropy to a set of measures of mass at most one is lower semicontinuous.
+* `ProbabilityTheory.klInf_ne_top_of_finite`: on a finite type, the smallest relative entropy from a
+  finite measure `U` to a set that contains a measure dominating `U` is not `⊤`.
 * `ProbabilityTheory.klInf_pointwiseClosure_of_finite`: on a finite type, for a finite measure `U`
   and a set `T` of measures of mass at most `c < ∞`, `klInf U (pointwiseClosure T) = klInf U T`.
 
@@ -61,7 +63,8 @@ This file is adapted from
 `EValuesResearch/ForLMLExplore/InformationTheory/MaxLikelihood.lean`,
 `EValuesResearch/Results/ExplicitEProcesses/Basic.lean` and
 `EValuesResearch/Results/SecondOrderRate/AlphabetLetters.lean` in `RemyDegenne/evalues_research` at
-commit `6db2ef6`.
+commit `6db2ef6`. `ProbabilityTheory.klInf_ne_top_of_finite` is adapted from
+`EValuesResearch/Results/Atlas/FinitePairs.lean` in the same repository at commit `d64e10e`.
 -/
 
 public section
@@ -184,6 +187,14 @@ theorem eventually_lt_klInf_of_tendsto_measure_singleton [Finite ι] (hT : ∀ P
   by_cases ha : U.real {a} = 0
   · simp [hw, ha]
   · simp [hw, ha]
+
+/-- On a finite type with measurable singletons, the smallest relative entropy from a finite measure
+`U` to a set of measures that contains some `P` with `U ≪ P` is not `⊤`. -/
+theorem klInf_ne_top_of_finite [Finite ι] {U P : Measure ι} [IsFiniteMeasure U] (hP : P ∈ T)
+    (hUP : U ≪ P) : klInf U T ≠ ⊤ := by
+  refine ne_top_of_le_ne_top ?_ (klInf_le_klIntegral hP)
+  rw [klIntegral_of_ac_of_integrable hUP .of_finite]
+  exact EReal.coe_ne_top _
 
 /-- **On a finite alphabet, the closure of a set of laws is at the same relative entropy.** On a
 finite type with measurable singletons, let `U` be a finite measure and `T` a set of measures of

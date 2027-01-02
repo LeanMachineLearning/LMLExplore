@@ -83,6 +83,8 @@ functions so that the bounds give `μ ≤ P` for the measure `P` of parameter `t
   probability measures that is compact in total variation, if the law of two independent
   observations of law `m` is in the effective null of the two-sample null and an e-variable `N` has
   mean `1` under `m`, then `m` agrees with a member of the null where `N` does not vanish.
+* `ProbabilityTheory.effectiveSet_pointwiseClosure`: on a countable space with measurable
+  singletons, a null and its pointwise closure have the same effective null.
 * `ProbabilityTheory.mem_effectiveSet_iff_exists_mem_pointwiseClosure_convexHull`,
   `ProbabilityTheory.mem_effectiveSet_iff_mem_pointwiseClosure_convexHull`: on a countable space
   with measurable singletons, the effective null of a nonempty null of bounded masses is the set of
@@ -355,6 +357,13 @@ theorem pointwiseClosure_subset_effectiveSet : pointwiseClosure S ⊆ effectiveS
   obtain ⟨P, hPS, hPR⟩ := mem_pointwiseClosure_iff_exists_seq.1 hR
   exact mem_effectiveSet_of_measure_le_liminf (.of_forall fun k ↦ subset_effectiveSet (hPS k))
     fun s _ ↦ measure_le_liminf_of_tendsto_measure_singleton hPR s
+
+/-- On a countable space with measurable singletons, a null and its pointwise closure have the same
+effective null. -/
+@[simp]
+theorem effectiveSet_pointwiseClosure : effectiveSet (pointwiseClosure S) = effectiveSet S :=
+  effectiveSet_eq_of_subset_of_subset_effectiveSet subset_pointwiseClosure
+    pointwiseClosure_subset_effectiveSet
 
 /-- On a countable space with measurable singletons, the pointwise closure of the convex hull of a
 null is contained in the effective null. -/

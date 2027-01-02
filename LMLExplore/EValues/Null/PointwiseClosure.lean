@@ -5,10 +5,12 @@ Authors: LMLExplore contributors
 -/
 module
 
+public import LMLExplore.MeasureTheory.Measure.TotalVariation.Compact
 public import Mathlib.MeasureTheory.Measure.Basic
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.Topology.Instances.ENNReal.Lemmas
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
+import LMLExplore.MeasureTheory.Measure.TotalVariation.Countable
 import LMLExplore.Topology.Separation.Hausdorff
 import Mathlib.MeasureTheory.Measure.Dirac.Basic
 import Mathlib.Topology.Sequences
@@ -43,6 +45,7 @@ where the masses of all the sources converge along the same sequence.
   closure is the set of the measures whose masses of points are the limits of those of a sequence
   of members of `S`.
 * `ProbabilityTheory.pointwiseClosure_pointwiseClosure`: the pointwise closure is idempotent.
+* `Set.Finite.pointwiseClosure_eq`: on a countable space, a finite set is its own pointwise closure.
 * `ProbabilityTheory.isCompact_image_pointwiseClosure`: on a space with measurable singletons, the
   masses of the points of the members of the pointwise closure form a compact subset of
   `𝓧 → ℝ≥0∞`.
@@ -58,6 +61,9 @@ where the masses of all the sources converge along the same sequence.
   `ProbabilityTheory.isProbabilityMeasure_of_mem_pointwiseClosure`: on a finite space
   with measurable singletons, the pointwise closure of a set of measures of mass `c`, or of
   probability measures, consists of such measures.
+* `ProbabilityTheory.isTVCompact_pointwiseClosure`: on a countable space with measurable
+  singletons, the pointwise closure is compact in total variation when its members have the same
+  finite mass.
 * `ProbabilityTheory.measurableSet_pointwiseClosure`: on a countable space with measurable
   singletons, the pointwise closure is a measurable set of measures.
 * `ProbabilityTheory.pointwiseClosure_range_of_tendsto`: the pointwise closure of a sequence of
@@ -95,8 +101,12 @@ The definition and its first lemmas are adapted from
 LMLExplore. The converging subsequences and the results on finite spaces are adapted from
 `EValuesResearch/ForLMLExplore/EValues/Null/PointwiseClosure.lean` (commit `7eebb86`) in the same
 project, which has them for sets of probability measures on a finite alphabet, the subsequences
-with real masses. The pointwise closure of a set of instances is adapted from
-`EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the same project.
+with real masses. `Set.Finite.pointwiseClosure_eq` and
+`ProbabilityTheory.isTVCompact_pointwiseClosure` are adapted from
+`EValuesResearch/Results/Atlas/FinitePairs.lean` and
+`EValuesResearch/Results/Atlas/FiniteAlphabet.lean` (commit `d64e10e`) in the same project, the
+second one stated there on a finite alphabet. The pointwise closure of a set of instances is adapted
+from `EValuesResearch/Results/DesignConstants.lean` (commit `cb8238f`) in the same project.
 
 ## References
 
@@ -160,6 +170,14 @@ theorem pointwiseClosure_pointwiseClosure :
   refine Subset.antisymm (fun R hR ↦ mem_pointwiseClosure_iff.2 ?_) subset_pointwiseClosure
   exact closure_minimal image_pointwiseClosure_subset isClosed_closure
     (mem_pointwiseClosure_iff.1 hR)
+
+/-- On a countable space, a finite set of measures is its own pointwise closure. -/
+theorem _root_.Set.Finite.pointwiseClosure_eq [Countable 𝓧] (hS : S.Finite) :
+    pointwiseClosure S = S := by
+  refine Subset.antisymm (fun R hR ↦ ?_) subset_pointwiseClosure
+  rw [mem_pointwiseClosure_iff, (hS.image _).isClosed.closure_eq] at hR
+  obtain ⟨P, hP, h⟩ := hR
+  rwa [← Measure.ext_of_singleton fun x ↦ congrFun h x]
 
 /-- On a space with measurable singletons, every point of the closure of the masses of points of the
 members of `S` consists of the masses of the points of a measure, a member of the pointwise
@@ -236,6 +254,21 @@ theorem isProbabilityMeasure_of_mem_pointwiseClosure [Finite 𝓧] [MeasurableSi
     (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hR : R ∈ pointwiseClosure S) :
     IsProbabilityMeasure R :=
   ⟨measure_univ_eq_of_mem_pointwiseClosure (fun P hP ↦ (hS P hP).measure_univ) hR⟩
+
+/-- **Compactness in total variation of the pointwise closure**: on a countable space with
+measurable singletons, if all the members of the pointwise closure of `S` have the same finite mass
+`c`, then this closure is compact in total variation. For a set of probability measures, the
+condition says that no mass escapes along the sequences of members of `S`, and it always holds on a
+finite space. -/
+theorem isTVCompact_pointwiseClosure [Countable 𝓧] [MeasurableSingletonClass 𝓧] {c : ℝ≥0∞}
+    (hc : c ≠ ∞) (hS : ∀ R ∈ pointwiseClosure S, R univ = c) :
+    IsTVCompact (pointwiseClosure S) := by
+  refine isTVCompact_iff.2 fun P hP ↦ ?_
+  obtain ⟨R, hR, φ, hφ, hlim⟩ := exists_mem_pointwiseClosure_tendsto_subseq hP
+  rw [pointwiseClosure_pointwiseClosure] at hR
+  have : IsFiniteMeasure R := ⟨(hS R hR).trans_lt hc.lt_top⟩
+  refine ⟨R, hR, φ, hφ, tendsto_etvDist_of_tendsto_measure_singleton hlim ?_⟩
+  simp only [hS _ (hP _), hS R hR, tendsto_const_nhds]
 
 /-- On a countable space with measurable singletons, the pointwise closure is a measurable set for
 the σ-algebra of the measures. -/
