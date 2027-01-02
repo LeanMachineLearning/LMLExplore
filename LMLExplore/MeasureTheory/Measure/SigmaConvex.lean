@@ -33,7 +33,8 @@ hypothesis is σ-convex.
 * `MeasureTheory.IsSigmaConvex.convex`: a σ-convex set is convex.
 * `MeasureTheory.isSigmaConvex_sigmaConvexHull`,
   `MeasureTheory.IsSigmaConvex.sigmaConvexHull_subset`: the countable mixtures of members of `𝒞`
-  form the smallest σ-convex set that contains `𝒞`.
+  form the smallest σ-convex set that contains `𝒞`, which is `𝒞` if `𝒞` is σ-convex
+  (`MeasureTheory.IsSigmaConvex.sigmaConvexHull_eq`).
 * `MeasureTheory.convexHull_subset_sigmaConvexHull`: the finite mixtures are countable mixtures.
 * `MeasureTheory.isProbabilityMeasure_of_mem_sigmaConvexHull`: the countable mixtures of
   probability measures are probability measures.
@@ -145,6 +146,11 @@ theorem IsSigmaConvex.sigmaConvexHull_subset {𝒞 𝒟 : Set (Measure Ω)} (h�
     (h : 𝒞 ⊆ 𝒟) : sigmaConvexHull 𝒞 ⊆ 𝒟 := by
   rintro _ ⟨w, Qs, hw, hQs, rfl⟩
   exact h𝒟.sum_smul_mem hw fun n ↦ h (hQs n)
+
+/-- A σ-convex set is its own σ-convex hull. -/
+theorem IsSigmaConvex.sigmaConvexHull_eq {𝒞 : Set (Measure Ω)} (h𝒞 : IsSigmaConvex 𝒞) :
+    sigmaConvexHull 𝒞 = 𝒞 :=
+  (h𝒞.sigmaConvexHull_subset subset_rfl).antisymm subset_sigmaConvexHull
 
 /-- The finite mixtures of members of `𝒞`, its convex hull, are countable mixtures. -/
 theorem convexHull_subset_sigmaConvexHull {𝒞 : Set (Measure Ω)} :

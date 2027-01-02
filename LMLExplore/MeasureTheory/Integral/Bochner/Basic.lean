@@ -11,6 +11,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Algebra.Order.Field.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Basic.ENNReal.Real
+import LMLExplore.MeasureTheory.Function.L1Space.Integrable
 import Mathlib.Data.Fintype.Order
 import Mathlib.MeasureTheory.Integral.Bochner.Set
 import TauCeti.MeasureTheory.Integral.Bochner.Finset
@@ -54,6 +55,9 @@ that are close outside a small set, under combinations of measures and under Dir
   measure, for an almost everywhere strongly measurable real function `f` with `f + c ≥ 0` almost
   surely and `a + c ≥ 0`, `f` is integrable with expectation at most `a` if and only if
   `∫⁻ (f + c) ≤ a + c`.
+* `MeasureTheory.integrable_and_integral_nonpos_iff_lintegral_ofReal_le`: an almost everywhere
+  strongly measurable real function is integrable with a nonpositive integral if and only if its
+  negative part has a finite integral, at least that of its positive part.
 * `MeasureTheory.ae_eq_const_of_ae_le_of_le_integral`: under a probability measure, an integrable
   real function that is almost surely at most `c` and has expectation at least `c` is almost surely
   equal to `c`.
@@ -282,6 +286,21 @@ lemma lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos {r : α → ℝ} {Z X :
   simp [ENNReal.toReal_mul, ENNReal.toReal_ofReal hx, mul_sub]
 
 end WeightedComparison
+
+/-- An almost everywhere strongly measurable real function `f` is integrable with a nonpositive
+integral if and only if its negative part has a finite integral, at least the integral of its
+positive part. -/
+lemma integrable_and_integral_nonpos_iff_lintegral_ofReal_le {Ω : Type*} {mΩ : MeasurableSpace Ω}
+    {μ : Measure Ω} {f : Ω → ℝ} (hf : AEStronglyMeasurable f μ) :
+    Integrable f μ ∧ ∫ ω, f ω ∂μ ≤ 0 ↔ ∫⁻ ω, ENNReal.ofReal (-f ω) ∂μ ≠ ⊤ ∧
+      ∫⁻ ω, ENNReal.ofReal (f ω) ∂μ ≤ ∫⁻ ω, ENNReal.ofReal (-f ω) ∂μ := by
+  have h (hfi : Integrable f μ) : ∫ ω, f ω ∂μ ≤ 0 ↔
+      ∫⁻ ω, ENNReal.ofReal (f ω) ∂μ ≤ ∫⁻ ω, ENNReal.ofReal (-f ω) ∂μ := by
+    rw [integral_eq_lintegral_pos_part_sub_lintegral_neg_part hfi, sub_nonpos]
+    exact ENNReal.toReal_le_toReal hfi.lintegral_lt_top.ne hfi.neg.lintegral_lt_top.ne
+  refine ⟨fun ⟨hfi, hf0⟩ ↦ ⟨hfi.neg.lintegral_lt_top.ne, (h hfi).1 hf0⟩, fun ⟨hneg, hle⟩ ↦ ?_⟩
+  have hfi := integrable_of_lintegral_ofReal_ne_top hf (ne_top_of_le_ne_top hneg hle) hneg
+  exact ⟨hfi, (h hfi).2 hle⟩
 
 variable {Ω ι : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsProbabilityMeasure P]
   {s : Finset ι}
