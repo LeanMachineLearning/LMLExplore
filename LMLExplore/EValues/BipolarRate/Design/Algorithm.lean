@@ -13,6 +13,7 @@ import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.HasLaw
+import LMLExplore.SequentialLearning.FiniteActions
 import LMLExplore.SequentialLearning.StoppedHistory
 import TauCeti.Probability.Process.StoppedValue
 
@@ -51,6 +52,9 @@ same growth, which do not depend on `π`. The inequalities without seeds are the
   `LMLExplore.Bandits.SeedRule.eintegral_log_le_designGrowth`: the Wald inequality with a design in
   the array model of a seed rule, with the rate and with the growth of the designs, for a stopping
   time that may use the seeds, a stopping time of `LMLExplore.Bandits.SeedRule.runFiltration`.
+* `LMLExplore.Bandits.SeedRule.eintegral_log_le_of_forall_designGrowth_le`: in the array model, a
+  common bound on the growth of the designs at the expected numbers of observations by the times
+  `min τ k`, for every `k`, bounds `𝔼_μ[log Y]` for an almost surely finite `τ`.
 * `Learning.IsAlgEnvSeq.eintegral_log_le_designRate_mul_lintegral_seededBandit`,
   `Learning.IsAlgEnvSeq.eintegral_log_le_designGrowth_seededBandit`: the Wald inequality with a
   design, with the rate and with the growth of the designs, for any algorithm–environment sequence
@@ -184,9 +188,13 @@ private lemma eintegral_log_le_of_forall_integral_truncLog_mix_le (μ : α → M
     exact_mod_cast hk
   rw [Set.indicator_of_mem (s := {ω | τ ω ≤ k}) hle]
 
-/-- The Wald inequality with a design in the array model, for any bound `B` on the growth of the
-designs at the expected numbers of observations of each source by the times `min τ k`. -/
-private lemma eintegral_log_le_of_forall_designGrowth_le [Fintype α]
+/-- **The Wald inequality with a design, from bounds at bounded times**, in the array model. Let `R`
+be a seed rule on finitely many sources, with seeds of law `ρ`, `κ` an instance and `Λ` a set of
+instances. Let `τ` be a stopping time of the filtration of the run, almost surely finite under `κ`,
+and `Y` a variable known at that time which is an e-variable at `τ` for `Λ`: `𝔼_ν[Y 𝟙{τ < ⊤}] ≤ 1`
+for every `ν ∈ Λ`. If for every `k` the growth of the designs proportional to the expected numbers
+of observations of each source by the time `min τ k` is at most `B`, then `𝔼_κ[log Y] ≤ B`. -/
+theorem eintegral_log_le_of_forall_designGrowth_le [Fintype α]
     [MeasurableSingletonClass α] (κ : Kernel α 𝓧) [IsMarkovKernel κ] {Λ : Set (Kernel α 𝓧)}
     (hΛ : ∀ ν ∈ Λ, IsMarkovKernel ν)
     (hτ : IsStoppingTime R.runFiltration τ) (hY : Measurable[hτ.measurableSpace] Y)
@@ -282,9 +290,7 @@ theorem eintegral_log_le_designGrowth [Fintype α] [MeasurableSingletonClass α]
   -- the run stopped at `min τ k` observes each source at most as often as the run stopped at `τ`
   refine ENNReal.toNNReal_mono (ne_top_of_le_ne_top hτκ (lintegral_mono fun ω ↦
     (Nat.cast_le.2 (pullCount_le a _ ω)).trans (WithTop.natCast_untopA_le_toENNReal (τ ω))))
-    (lintegral_mono_ae ?_)
-  filter_upwards [hτμ] with ω hω
-  exact_mod_cast pullCount_mono a (WithTop.untopA_mono hω (min_le_left _ _)) ω
+    (lintegral_pullCount_untopA_mono a (.of_forall fun ω ↦ min_le_left _ _) hτμ)
 
 /-- Let `R` represent the algorithm `alg` with observations of law `π`. In the array model, a
 function `G` of the history stopped at the hitting time of a stopping rule `S` which is an

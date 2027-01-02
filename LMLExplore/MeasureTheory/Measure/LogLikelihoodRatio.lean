@@ -62,6 +62,8 @@ log-likelihood ratio of two finite products is the sum of those of the factors.
   and an almost everywhere measurable `f`.
 * `MeasureTheory.restrict_setOf_llr_le_le_smul`: the restriction of `μ` to `{x | llr μ ν x ≤ a}` is
   at most `exp a • ν`, when `μ ≪ ν`.
+* `MeasureTheory.withDensity_exp_neg_llr_le`: the measure with density `exp (-llr μ ν)` with respect
+  to `μ` is at most `ν`, when `μ ≪ ν`, for σ-finite measures.
 * `MeasureTheory.llr_pi_ae_eq`: `llr (Measure.pi μ) (Measure.pi ν) x = ∑ i, llr (μ i) (ν i) (x i)`
   for `Measure.pi μ`-almost every `x`, when `μ i ≪ ν i` for every `i`.
 
@@ -195,6 +197,14 @@ theorem restrict_setOf_llr_le_le_smul [SigmaFinite μ] [μ.HaveLebesgueDecomposi
   filter_upwards [hμν.ae_le (Measure.rnDeriv_ne_top μ ν)] with x hx hxs
   rw [← ENNReal.ofReal_toReal hx]
   exact ENNReal.ofReal_le_ofReal ((le_exp_log _).trans (exp_le_exp.2 hxs))
+
+/-- For σ-finite measures `μ ≪ ν`, the measure with density `exp (-llr μ ν)` with respect to `μ` is
+at most `ν`. -/
+theorem withDensity_exp_neg_llr_le [SigmaFinite μ] [SigmaFinite ν] (hμν : μ ≪ ν) :
+    μ.withDensity (fun x ↦ ENNReal.ofReal (exp (-llr μ ν x))) ≤ ν := by
+  refine (withDensity_congr_ae ?_).trans_le (Measure.withDensity_rnDeriv_le ν μ)
+  filter_upwards [exp_neg_llr hμν, Measure.rnDeriv_ne_top ν μ] with x hx hx_top
+  rw [hx, ENNReal.ofReal_toReal hx_top]
 
 /-- **The log-likelihood ratio of two products is the sum of the log-likelihood ratios of the
 factors**: for σ-finite measures `μ i ≪ ν i` indexed by a finite type,

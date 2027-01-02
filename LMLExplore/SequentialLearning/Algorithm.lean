@@ -61,6 +61,8 @@ the whole trajectory.
   a run against the stochastic bandit `Environment.bandit ν` when the actions have the conditional
   laws of the policies and the feedback of round `n` has conditional law `ν (A n)` given the
   history and the action of round `n`.
+* `Learning.isAlgEnvSeq_bandit_const_of_iIndepFun`: independent variables with the same law are the
+  feedbacks of a run against the bandit with one arm.
 * `Learning.exists_isAlgEnvSeq_bandit_of_hasCondDistrib`: for actions in a standard Borel space, the
   second of these conditions is enough for some algorithm.
 * `Learning.IsAlgEnvSeq.exists_comp_feedback_bandit`: a run against `Environment.bandit ν` in which
@@ -193,6 +195,30 @@ lemma isAlgEnvSeq_bandit_of_hasCondDistrib [SFinite P] {alg : Algorithm Unit �
     rw [← h_ker] at h
     rw [feedback_bandit, ← h_cond]
     exact h.comp_right
+
+/-- **An i.i.d. sequence is a run against the bandit with one arm.** Independent random variables
+`Y n` with the same law `Q`, a probability measure, are the feedbacks of a run of every algorithm on
+the single arm `()` against the stochastic bandit whose arm has the law `Q`. -/
+lemma isAlgEnvSeq_bandit_const_of_iIndepFun (alg : Algorithm Unit Unit 𝓨) {Q : Measure 𝓨}
+    [IsProbabilityMeasure Q] {Y : ℕ → Ω → 𝓨} (hY : ∀ n, Measurable (Y n))
+    (hYQ : ∀ n, HasLaw (Y n) Q P) (h_indep : iIndepFun Y P) :
+    IsAlgEnvSeq (noObs Ω) (noObs Ω) Y alg (Environment.bandit (Kernel.const Unit Q)) P := by
+  have := h_indep.isProbabilityMeasure
+  have hO (n : ℕ) : Measurable (noObs Ω n) := measurable_const
+  have hm (n : ℕ) : Measurable fun ω ↦ (history (noObs Ω) (noObs Ω) Y n ω, noObs Ω n ω) :=
+    (measurable_history hO hO hY n).prodMk (hO n)
+  refine isAlgEnvSeq_bandit_of_hasCondDistrib hO hY
+    (fun n ↦ hasCondDistrib_unit (hm n).aemeasurable _ _) fun n ↦
+      (indepFun_iff_hasCondDistrib_const_of_hasLaw (hm n).aemeasurable (hYQ n)).1 ?_
+  -- the feedback of round `n` is independent of the previous ones
+  have h_past : IndepFun (fun ω (i : Fin n) ↦ Y i ω) (Y n) P := by
+    have h := (Filtration.indep_naturalLT hY h_indep n).symm
+    rw [Filtration.naturalLT_eq_comap_initSeg] at h
+    simpa only [initSeg_def] using (IndepFun_iff_Indep _ _ _).2 h
+  have hg : Measurable fun y : Fin n → 𝓨 ↦ ((fun i ↦ ((), (), y i) : Hist Unit Unit 𝓨 n), ()) := by
+    fun_prop
+  -- by definition, the history is the sequence of the rounds `((), (), Y i)`
+  exact h_past.comp hg measurable_id
 
 /-- **Every process with the feedback laws of a stochastic bandit is a run against it.** Let the
 actions `A` have values in a nonempty standard Borel space. If the feedback of round `n` has
