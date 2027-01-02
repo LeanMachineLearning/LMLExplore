@@ -9,6 +9,7 @@ public import Statlib.EValues.RIPr
 import LMLExplore.Basic.ENNReal.Real
 import LMLExplore.EValues.EffectiveSet.Density
 import LMLExplore.EValues.EVariable
+import LMLExplore.EValues.Utility.Certificate
 import LMLExplore.MeasureTheory.Function.L2Selector
 import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
@@ -33,6 +34,11 @@ correspond to level-`α` randomized tests via `X ↦ α X`.
   multiplier exist.
 
 ## Implementation notes
+
+Under the threshold condition and the complementary slackness, `P` and `λ` form a certificate
+(`ProbabilityTheory.IsNeymanPearsonCertificate`) of `X` for the utility `z ↦ min z c` and the class
+of the e-variables bounded by `c`, so the first statement is a case of the sufficiency of
+certificates.
 
 The converse direction perturbs a maximizer `X` towards each bounded e-variable, which by
 dominated convergence gives a directional inequality, and selects one slope serving all of these
@@ -59,35 +65,32 @@ namespace ProbabilityTheory
 variable {Ω : Type*} [MeasurableSpace Ω] {S : Set (Measure Ω)}
   {Q P : Measure Ω} {X Y : Ω → ℝ≥0∞}
 
-private lemma add_mul_le_add_mul_of_threshold {c d x y : ℝ≥0∞} (hc : c ≠ ⊤) (hd : d ≠ ⊤)
-    (hx : x ≤ c) (hy : y ≤ c) (h_lt : d < 1 → x = c) (h_gt : 1 < d → x = 0) :
-    y + d * x ≤ x + d * y := by
-  have hx_fin := ne_top_of_le_ne_top hc hx
-  have hy_fin := ne_top_of_le_ne_top hc hy
-  have hdx_fin := ENNReal.mul_ne_top hd hx_fin
-  have hdy_fin := ENNReal.mul_ne_top hd hy_fin
-  apply (ENNReal.toReal_le_toReal
-    (ENNReal.add_ne_top.mpr ⟨hy_fin, hdx_fin⟩) (ENNReal.add_ne_top.mpr ⟨hx_fin, hdy_fin⟩)).mp
-  rw [ENNReal.toReal_add hy_fin hdx_fin, ENNReal.toReal_add hx_fin hdy_fin]
-  simp only [ENNReal.toReal_mul]
-  rcases lt_trichotomy d 1 with h | rfl | h
-  · have h_d : d.toReal ≤ 1 := by simpa using ENNReal.toReal_mono ENNReal.one_ne_top h.le
-    rw [h_lt h]
-    nlinarith only [mul_nonneg (sub_nonneg.mpr h_d)
-      (sub_nonneg.mpr (ENNReal.toReal_mono hc hy))]
-  · simp [add_comm]
-  · have h_d : 1 ≤ d.toReal := by simpa using ENNReal.toReal_mono hd h.le
-    rw [h_gt h]
-    simp only [ENNReal.toReal_zero, mul_zero, add_zero, zero_add]
-    nlinarith only [mul_nonneg (sub_nonneg.mpr h_d) (ENNReal.toReal_nonneg (a := y))]
-
-private lemma lintegral_mul_rnDeriv [P.HaveLebesgueDecomposition Q]
-    (hPQ : P ≪ Q) (hY : Measurable Y) (lam : ℝ≥0) :
-    (∫⁻ ω, ((lam : ℝ≥0∞) * P.rnDeriv Q ω) * Y ω ∂Q) = lam * ∫⁻ ω, Y ω ∂P := by
-  simp_rw [mul_assoc]
-  have hm : Measurable (fun ω ↦ P.rnDeriv Q ω * Y ω) :=
-    (P.measurable_rnDeriv Q).mul hY
-  rw [lintegral_const_mul _ hm, lintegral_rnDeriv_mul hPQ hY.aemeasurable]
+/-- At the price `d` per unit, a stake `x ≤ c` that is `c` if `d < 1` and `0` if `1 < d` is a best
+finite stake for the capped utility `z ↦ min z c`. -/
+private lemma isMaxOn_min_sub_mul_of_threshold {c d x : ℝ≥0∞} (hc : c ≠ ⊤) (hd : d ≠ ⊤)
+    (hx : x ≤ c) (h_lt : d < 1 → x = c) (h_gt : 1 < d → x = 0) :
+    IsMaxOn (fun z : ℝ≥0∞ ↦ ((min z c : ℝ≥0∞) : EReal) - (d * z : ℝ≥0∞)) {z | z ≠ ⊤} x := by
+  refine isMaxOn_iff.2 fun z (hz : z ≠ ⊤) ↦ ?_
+  lift c to ℝ≥0 using hc
+  lift d to ℝ≥0 using hd
+  lift x to ℝ≥0 using ne_top_of_le_ne_top ENNReal.coe_ne_top hx
+  lift z to ℝ≥0 using hz
+  norm_cast at hx h_lt h_gt ⊢
+  rw [min_eq_left hx]
+  simp only [EReal.coe_nnreal_eq_coe_real]
+  norm_cast
+  push_cast
+  have hzc : min (z : ℝ) c ≤ z := min_le_left _ _
+  have hcz : min (z : ℝ) c ≤ c := min_le_right _ _
+  rcases lt_trichotomy d 1 with hd | rfl | hd
+  · rw [h_lt hd]
+    have hd : (d : ℝ) < 1 := mod_cast hd
+    nlinarith only [hzc, hcz, hd, d.coe_nonneg]
+  · simp
+  · rw [h_gt hd]
+    have hd : (1 : ℝ) < d := mod_cast hd
+    simp only [NNReal.coe_zero, mul_zero, sub_zero]
+    nlinarith only [hzc, hd, z.coe_nonneg]
 
 /-- Let the null measures in `S` have mass at most one, `Q` be σ-finite and `X` be an e-variable
 bounded by a finite cap `c`. Let `P ≪ Q` be an effective null measure and `λ` a nonnegative
@@ -102,29 +105,31 @@ theorem IsEVar.lintegral_min_le_of_threshold [SigmaFinite Q]
       ((lam : ℝ≥0∞) * P.rnDeriv Q ω < 1 → X ω = c) ∧
         (1 < (lam : ℝ≥0∞) * P.rnDeriv Q ω → X ω = 0)) :
     (∫⁻ ω, min (Y ω) c ∂Q) ≤ ∫⁻ ω, X ω ∂Q := by
-  let := isFiniteMeasure_of_mem_effectiveSet hS hP
-  let d (ω : Ω) : ℝ≥0∞ := (lam : ℝ≥0∞) * P.rnDeriv Q ω
-  let Z (ω : Ω) : ℝ≥0∞ := min (Y ω) c
-  have hZ : IsEVar Z S := hY.min_const c
-  have hZbudget := mem_effectiveSet_iff.mp hP _ hZ
-  have hXbudget := mem_effectiveSet_iff.mp hP _ hX
-  have hcost : (∫⁻ ω, d ω * Z ω ∂Q) ≤ ∫⁻ ω, d ω * X ω ∂Q := by
-    rw [lintegral_mul_rnDeriv hPQ hZ.measurable, lintegral_mul_rnDeriv hPQ hX.measurable]
-    rcases hslack with rfl | h
-    · simp
-    · rw [h]
-      gcongr
-  have hcost_fin : (∫⁻ ω, d ω * X ω ∂Q) ≠ ⊤ := by
-    rw [lintegral_mul_rnDeriv hPQ hX.measurable]
-    exact ENNReal.mul_ne_top ENNReal.coe_ne_top (ne_top_of_le_ne_top ENNReal.one_ne_top hXbudget)
-  have hpoint : (fun ω ↦ Z ω + d ω * X ω) ≤ᵐ[Q] fun ω ↦ X ω + d ω * Z ω := by
-    filter_upwards [hthreshold, P.rnDeriv_ne_top Q] with ω hω hdω
-    exact add_mul_le_add_mul_of_threshold hc (ENNReal.mul_ne_top ENNReal.coe_ne_top hdω)
-      (hcap ω) (min_le_right _ _) hω.1 hω.2
-  have hint := lintegral_mono_ae hpoint
-  rw [lintegral_add_left hZ.measurable, lintegral_add_left hX.measurable] at hint
-  exact (ENNReal.add_le_add_iff_right hcost_fin).mp
-    (hint.trans (add_le_add_right hcost _))
+  have := isFiniteMeasure_of_mem_effectiveSet hS hP
+  -- The pair `(P, lam)` certifies `X` among the e-variables bounded by `c`, for the capped utility.
+  have h_cert : IsNeymanPearsonCertificate (fun z ↦ (min z c : ℝ≥0∞)) X
+      {Z | IsEVar Z S ∧ ∀ ω, Z ω ≤ c} Q P lam :=
+    { isFiniteMeasure := this
+      mem_polarNull := mem_polarNull_iff.2 fun Z hZ ↦ mem_effectiveSet_iff.mp hP Z hZ.1
+      absolutelyContinuous := hPQ
+      eq_zero_or_lintegral_eq_one := hslack
+      ae_ne_top := ae_of_all _ fun ω ↦ ne_top_of_le_ne_top hc (hcap ω)
+      ae_isMaxOn := by
+        filter_upwards [hthreshold, P.rnDeriv_ne_top Q] with ω hω hdω
+        exact isMaxOn_min_sub_mul_of_threshold hc (ENNReal.mul_ne_top ENNReal.coe_ne_top hdω)
+          (hcap ω) hω.1 hω.2 }
+  have h_opt := h_cert.isRelativeUtilityOptimal (fun Z hZ ↦ hZ.1.measurable.aemeasurable)
+    (fun Z hZ ↦ ae_of_all _ fun ω ↦ ne_top_of_le_ne_top hc (hZ.2 ω)) ⟨hX, hcap⟩
+    (ae_of_all _ fun ω ↦ by simp [hc])
+  -- If `∫⁻ X ∂Q` is finite, the comparison with `min Y c` is a difference of integrals.
+  rcases eq_or_ne (∫⁻ ω, X ω ∂Q) ⊤ with h_top | h_top
+  · simp [h_top]
+  have h_cmp := h_opt.eintegral_sub_nonneg (F := fun ω ↦ min (Y ω) c)
+    ⟨hY.min_const c, fun _ ↦ min_le_right _ _⟩
+  simp only [min_eq_left (hcap _), min_assoc, min_self] at h_cmp
+  rwa [eintegral_coe_ennreal_sub hX.measurable.aemeasurable (hY.min_const c).measurable.aemeasurable
+    (.inl h_top), EReal.sub_nonneg (by simp [h_top]) (by simp),
+    EReal.coe_ennreal_le_coe_ennreal_iff] at h_cmp
 
 /-- As `t ↓ 0`, the difference quotient `min (y - x) ((c - x) / t)` of the capped value
 `min (x + t (y - x)) c` tends to `y - x` if `x < c`, and to `min (y - x) 0` if `x = c`. -/
