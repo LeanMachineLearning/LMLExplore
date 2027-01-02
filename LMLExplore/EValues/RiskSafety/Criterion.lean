@@ -75,13 +75,15 @@ Sufficiency: in these two statements, `E` is measurable and satisfies the three 
 `{v < E, LR < r}` to the event `{E < w, r' < LR}`, with `r < r'`.
 
 *Sufficiency.* Let `F` be an e-variable with `∫⁻ min E (L b) ∂Q ≤ ∫⁻ min F (L b) ∂Q` for every `b`.
-By (M) and (G), for each `κ` a limit `t` of losses, or `0`, separates the values of `E` where
-`LR < κ` from its values where `κ ≤ LR`. The comparison at the level `t` then gives
-`∫⁻ E ∂Q ≤ ∫⁻ F ∂Q` over `{LR < κ}`. The integral of this inequality over the levels `1 / κ` is
-`∫⁻ E ∂P ≤ ∫⁻ F ∂P` over `{LR ≠ 0}`, where the left-hand side is `1` by (S) and the right-hand side
-is at most `1`. So there is equality at every `κ`, and `E` and `F` have the same integrals over the
-events of `LR`. The function `E` is a function of `LR`, and the truncation `x ↦ min x (L b)` is
-concave, so that `∫⁻ min F (L b) ∂Q ≤ ∫⁻ min E (L b) ∂Q`.
+By the three conditions, for each `κ` a level `t`, which is a loss, `0` or a limit of losses,
+separates the values of `E` where `LR < κ` from its values where `κ ≤ LR`, up to null sets. The
+comparison at the level `t` then gives `∫⁻ E ∂Q ≤ ∫⁻ F ∂Q` over `{LR < κ}`. The integral of this
+inequality over the levels `1 / κ` is `∫⁻ E ∂P ≤ ∫⁻ F ∂P` over `{LR ≠ 0}`, where the left-hand side
+is `1` by (S) and the right-hand side is at most `1`. So there is equality at every `κ`, and `E` and
+`F` have the same integrals under `Q` over the events `{LR ∈ s}` with `∞ ∉ s`. Where `LR < ∞`, `E`
+is `Q`-almost surely a function of `LR`, so that `{LR < ∞, E ≤ L b}` is such an event, up to a null
+set. There, `min F (L b) ≤ F` and `min E (L b) = E`. Elsewhere, `min F (L b) ≤ L b = min E (L b)`,
+because `E` is at least `M` where `LR = ∞`, by (S). Hence `∫⁻ min F (L b) ∂Q ≤ ∫⁻ min E (L b) ∂Q`.
 
 *Measurability.* The type of the scenarios is arbitrary, and no statement asks for the measurability
 of a supremum over the scenarios. For the family of tests of `E`, this supremum is `min E M`, which
