@@ -53,6 +53,8 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log`: the inequality [LRR25, (4.5)] for
   positive finite `a` and `b`, with `m = (a + b) / 2`,
   `min (|log a - log b|, (log a - log b)²) / 9 ≤ log (m / a) + log (m / b)`.
+* `ENNReal.eNorm_toReal_log_sub_toReal_log_rpow_le`: `|log x - log y| ^ p ≤ p ^ p * (x / y + y / x)`
+  for `p > 0` and all `x` and `y` in `ℝ≥0∞`, with the logarithms in `ℝ`.
 * `ENNReal.le_prod_iff_toReal_log_le_sum`: for positive finite `c` and factors `x i`,
   `c ≤ ∏ i ∈ s, x i` if and only if `log c ≤ ∑ i ∈ s, log (x i)`, in `ℝ`. It turns the first time
   a product reaches a level into the first passage time of a random walk.
@@ -291,6 +293,49 @@ lemma ofReal_min_abs_log_sub_sq_div_nine_le_log_add_log {a b : ℝ≥0∞} (ha0 
     log_ofReal_of_pos (by positivity), EReal.coe_ennreal_ofReal,
     max_eq_left (by positivity)]
   exact_mod_cast Real.min_abs_log_sub_sq_div_nine_le_log_add_log ha' hb'
+
+/-- For `p > 0` and all `x` and `y` in `ℝ≥0∞`,
+`|log x - log y| ^ p ≤ p ^ p * (x / y + y / x)`, with the logarithms in `ℝ`, where those of `0` and
+`∞` are `0`. -/
+lemma eNorm_toReal_log_sub_toReal_log_rpow_le (x y : ℝ≥0∞) {p : ℝ} (hp : 0 < p) :
+    ‖(log x).toReal - (log y).toReal‖ₑ ^ p ≤ ENNReal.ofReal p ^ p * (x / y + y / x) := by
+  have hp0 : ENNReal.ofReal p ^ p ≠ 0 := by simp [hp]
+  by_cases h : x / y + y / x = ∞
+  · rw [h, ENNReal.mul_top hp0]
+    exact le_top
+  obtain ⟨h1, h2⟩ := ENNReal.add_ne_top.1 h
+  rcases eq_or_ne x y with rfl | hxy
+  · simp [hp]
+  -- the ratios of two different numbers are both finite only if the numbers are positive and finite
+  have hx0 : x ≠ 0 := fun hx ↦ h2 (by rw [hx, ENNReal.div_zero (hx ▸ hxy.symm)])
+  have hy0 : y ≠ 0 := fun hy ↦ h1 (by rw [hy, ENNReal.div_zero (hy ▸ hxy)])
+  have hxt : x ≠ ∞ := fun hx ↦ h1 (by rw [hx, ENNReal.top_div_of_ne_top (hx ▸ hxy.symm)])
+  have hyt : y ≠ ∞ := fun hy ↦ h2 (by rw [hy, ENNReal.top_div_of_ne_top (hy ▸ hxy)])
+  set u := (log x).toReal - (log y).toReal
+  have hu {a b : ℝ≥0∞} (ha0 : a ≠ 0) (hat : a ≠ ∞) (hb0 : b ≠ 0) (hbt : b ≠ ∞) :
+      ENNReal.ofReal (Real.exp ((log a).toReal - (log b).toReal)) = a / b := by
+    rw [Real.exp_sub, ENNReal.ofReal_div_of_pos (Real.exp_pos _), ofReal_exp_toReal_log ha0 hat,
+      ofReal_exp_toReal_log hb0 hbt]
+  calc ‖u‖ₑ ^ p
+  _ = ENNReal.ofReal (|u| ^ p) := by
+    rw [Real.eNorm_eq_ofReal_abs, ENNReal.ofReal_rpow_of_nonneg (abs_nonneg u) hp.le]
+  _ ≤ ENNReal.ofReal (p ^ p * (Real.exp u + Real.exp (-u))) := by
+    refine ENNReal.ofReal_le_ofReal ?_
+    -- `|u| / p ≤ exp (|u| / p)`, to the power `p`
+    calc |u| ^ p
+    _ ≤ (p * Real.exp (|u| / p)) ^ p := by
+      gcongr
+      rw [← div_le_iff₀' hp]
+      linarith [Real.add_one_le_exp (|u| / p)]
+    _ = p ^ p * Real.exp |u| := by
+      rw [Real.mul_rpow hp.le (Real.exp_pos _).le, ← Real.exp_mul, div_mul_cancel₀ _ hp.ne']
+    _ ≤ p ^ p * (Real.exp u + Real.exp (-u)) := by
+      gcongr
+      exact Real.exp_abs_le u
+  _ = ENNReal.ofReal p ^ p * (x / y + y / x) := by
+    rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_add (by positivity) (by positivity),
+      ENNReal.ofReal_rpow_of_pos hp]
+    rw [hu hx0 hxt hy0 hyt, neg_sub, hu hy0 hyt hx0 hxt]
 
 /-- For a positive finite `c` and positive finite factors `x i`, `c ≤ ∏ i ∈ s, x i` if and only if
 `log c ≤ ∑ i ∈ s, log (x i)`, with the logarithms taken in `ℝ`. -/

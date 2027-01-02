@@ -36,6 +36,8 @@ outside a set of small mass.
   a family that is eventually almost everywhere strongly measurable converges in measure when
   every sequence of indices tending to the filter has a subsequence along which the family
   converges almost everywhere.
+* `MeasureTheory.tendstoInMeasure_smul_of_eLpNorm_le`: functions bounded in `ℒᵖ`, with `p ≠ 0`,
+  multiplied by scalars that tend to `0`, converge to `0` in measure.
 * `MeasureTheory.tendsto_measure_le_dist_pi`: on spaces that change along a filter, vectors with
   finitely many coordinates converge in measure to a constant if each coordinate does.
 * `MeasureTheory.tendsto_measure_le_dist_comp`: on such spaces, if `X i` converges in measure to
@@ -58,7 +60,7 @@ outside a set of small mass.
 public section
 
 open Filter
-open scoped Topology
+open scoped ENNReal Topology
 
 namespace MeasureTheory
 
@@ -92,6 +94,20 @@ theorem tendstoInMeasure_of_forall_seq_exists_subseq_tendsto_ae [PseudoEMetricSp
       fun ns hns ↦ ?_
     exact h _ ((hu.comp (tendsto_add_atTop_nat N)).comp hns.tendsto_atTop)
   exact fun ε hε ↦ (tendsto_add_atTop_iff_nat N).1 (hv ε hε)
+
+/-- If the functions `f i` are bounded in `ℒᵖ`, with `p ≠ 0`, for indices eventually in a filter,
+and the scalars `c i` tend to `0` along the filter, then `c i • f i` tends to `0` in measure. -/
+theorem tendstoInMeasure_smul_of_eLpNorm_le {𝕜 : Type*} [NormedAddCommGroup E] [NormedRing 𝕜]
+    [MulActionWithZero 𝕜 E] [IsBoundedSMul 𝕜 E] {c : ι → 𝕜} {p C : ℝ≥0∞} (hp : p ≠ 0) (hC : C ≠ ∞)
+    (hf : ∀ᶠ i in l, eLpNorm (f i) p μ ≤ C) (hc : Tendsto c l (𝓝 0)) :
+    TendstoInMeasure μ (fun i ↦ c i • f i) l 0 := by
+  have h : Tendsto (fun i ↦ ‖c i‖ₑ * C) l (𝓝 0) := by
+    simpa using ENNReal.Tendsto.mul_const hc.eNorm (.inr hC)
+  refine tendstoInMeasure_of_tendsto_eLpNorm hp <|
+    tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h (.of_forall fun _ ↦ zero_le)
+      (hf.mono fun i hi ↦ ?_)
+  rw [sub_zero]
+  exact eLpNorm_const_smul_le.trans (by gcongr)
 
 /-- **Convergence in measure to a constant, coordinate by coordinate**, for vectors `X i` with
 finitely many coordinates, defined on spaces that may depend on `i`: if the measure of

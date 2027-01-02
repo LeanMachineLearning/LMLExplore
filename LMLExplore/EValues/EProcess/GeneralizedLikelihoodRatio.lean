@@ -38,6 +38,8 @@ measurable singletons.
 For a null of `m ≤ ∞` probability measures and a probability measure `Q`, the statistic loses at
 most a factor `m` against every e-variable for the i.i.d. null: under the i.i.d. law of `Q`, an
 e-variable of `n` observations divided by the statistic has a mean at most `m` [EVR26, Note 60].
+More generally, for a countable null of finite measures, this holds for every measurable function of
+`n` observations of mean at most one under the product laws of the null.
 
 If `𝓧` has measurable singletons and the probability measure `Q` is carried by a finite set of `k`
 points, for instance if `𝓧` is a finite alphabet with `k` letters, the same holds for every null of
@@ -63,9 +65,18 @@ over the null can be taken after the integration, as if the null had one law.
   null, for `Q` of mass at most one.
 * `ProbabilityTheory.isLevelStoppingTime_glrTime`: under the same hypotheses, the generalized
   likelihood ratio test of level `α` is a level-`α` sequential test.
-* `ProbabilityTheory.IsEVar.lintegral_div_glrProcess_le`: for a null of probability measures, an
-  e-variable of `n` observations divided by the statistic has a mean at most the number of null
-  laws, under the i.i.d. law of a probability measure `Q`.
+* `ProbabilityTheory.lintegral_comp_initSeg_div_glrProcess_le_encard_mul`: for a countable null of
+  finite measures, a measurable function of `n` observations with mean at most `c` under the product
+  laws of the null, divided by the statistic, has a mean at most `c` times the number of null laws,
+  under the i.i.d. law of a probability measure `Q`.
+  `ProbabilityTheory.IsEVar.lintegral_div_glrProcess_le` is the case of an e-variable for the i.i.d.
+  null of a null of probability measures, countable or not.
+* `ProbabilityTheory.ae_forall_glrProcess_ne_zero`: the statistics of a finite null of σ-finite
+  measures are all positive, almost surely under the i.i.d. law of a probability measure `Q`.
+* `ProbabilityTheory.ae_forall_glrProcess_eq_ofReal_exp_iInf_sum_llr`: for a finite nonempty null of
+  σ-finite measures that dominate the probability measure `Q`, the statistic is the exponential of
+  the smallest sum of the log-likelihood ratios of the observations, almost surely under the i.i.d.
+  law of `Q`.
 * `ProbabilityTheory.lintegral_comp_initSeg_div_glrProcess_le`: on a space with measurable
   singletons, for a null of σ-finite measures and a probability measure `Q` carried by a finite set
   of `k` points, a function of `n` observations with mean at most `c` under the null, divided by the
@@ -81,6 +92,8 @@ Adapted from `EValuesResearch/Results/SecondOrderRate/Basic.lean` and
 `EValuesResearch/Results/SecondOrderRate/Lemmas.lean` in `RemyDegenne/evalues_research` at commit
 `6db2ef6`. The bound with the number of types is adapted from
 `EValuesResearch/Results/SecondOrderRate/AlphabetGLR.lean` in the same project at commit `d64e10e`.
+The form of the statistic for log-likelihood ratios is adapted from
+`EValuesResearch/Results/SecondOrderRate/FiniteLimit.lean` at commit `5f516c4`.
 
 ## References
 
@@ -285,6 +298,35 @@ lemma inv_glrProcess_le_tsum (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : �
 
 variable [IsProbabilityMeasure Q]
 
+/-- **The functions of the observations against the generalized likelihood ratio** [EVR26, Note 60,
+Lemma 0]. Let `S` be a countable null of finite measures. If a measurable function `E` of `n`
+observations has mean at most `c` under the product laws of the null, for instance `c = 1` for an
+e-variable, then under the i.i.d. law of the probability measure `Q` its quotient by the generalized
+likelihood ratio has mean at most `c` times the number of members of `S`. -/
+theorem lintegral_comp_initSeg_div_glrProcess_le_encard_mul (hS : S.Countable)
+    (hS' : ∀ P ∈ S, IsFiniteMeasure P) {E : (Fin n → 𝓧) → ℝ≥0∞} (hEm : Measurable E) {c : ℝ≥0∞}
+    (hE : ∀ P ∈ S, ∫⁻ x, E x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ c) :
+    ∫⁻ ω, E (initSeg n ω) / glrProcess Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      S.encard * c := by
+  have := hS.to_subtype
+  have hL (P : Measure 𝓧) : Measurable fun x : Fin n → 𝓧 ↦ ∏ i, likelihoodRatio Q P (x i) := by
+    fun_prop
+  calc ∫⁻ ω, E (initSeg n ω) / glrProcess Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+  _ ≤ ∫⁻ ω, ∑' P : S, E (initSeg n ω) * (∏ i, likelihoodRatio Q P (initSeg n ω i))⁻¹
+        ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := lintegral_mono fun ω ↦ by
+    rw [div_eq_mul_inv, ENNReal.tsum_mul_left]
+    gcongr
+    simpa only [Finset.prod_range, initSeg_apply] using inv_glrProcess_le_tsum Q S n ω
+  _ = ∫⁻ x, ∑' P : S, E x * (∏ i, likelihoodRatio Q P (x i))⁻¹ ∂Measure.pi fun _ ↦ Q :=
+    (measurePreserving_initSeg (fun _ ↦ Q) n).lintegral_comp
+      (Measurable.tsum fun P : S ↦ hEm.mul (hL P).inv)
+  _ = ∑' P : S, ∫⁻ x, E x * (∏ i, likelihoodRatio Q P (x i))⁻¹ ∂Measure.pi fun _ ↦ Q :=
+    lintegral_tsum fun P ↦ (hEm.mul (hL P).inv).aemeasurable
+  _ ≤ ∑' _ : S, c := tsum_le_tsum fun P ↦ by
+    have := hS' P P.property
+    exact (lintegral_mul_inv_prod_likelihoodRatio_pi_le hEm).trans (hE P P.property)
+  _ = S.encard * c := by rw [ENNReal.tsum_const, ENat.card_coe_set_eq]
+
 /-- **The e-variables against the generalized likelihood ratio** [EVR26, Note 60, Lemma 0]. Let `S`
 be a null of probability measures. An e-variable for the i.i.d. null that is a function of the first
 `n` observations, divided by the generalized likelihood ratio of these observations, has a mean at
@@ -296,41 +338,66 @@ theorem IsEVar.lintegral_div_glrProcess_le (hS : ∀ P ∈ S, IsProbabilityMeasu
   obtain hfin | hinf := S.finite_or_infinite
   swap
   · simp [hinf.encard_eq]
-  have := hfin.countable.to_subtype
-  have hL (P : Measure 𝓧) : Measurable fun ω : ℕ → 𝓧 ↦
-      ∏ k ∈ Finset.range n, likelihoodRatio Q P (ω k) := by fun_prop
-  calc ∫⁻ ω, Y ω / glrProcess Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
-  _ ≤ ∫⁻ ω, ∑' P : S, Y ω * (∏ k ∈ Finset.range n, likelihoodRatio Q P (ω k))⁻¹
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := lintegral_mono fun ω ↦ by
-    rw [div_eq_mul_inv, ENNReal.tsum_mul_left]
-    gcongr
-    exact inv_glrProcess_le_tsum Q S n ω
-  _ = ∑' P : S, ∫⁻ ω, Y ω * (∏ k ∈ Finset.range n, likelihoodRatio Q P (ω k))⁻¹
-        ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
-    lintegral_tsum fun P ↦ (hY.measurable.mul (hL P).inv).aemeasurable
-  _ ≤ ∑' _ : S, 1 := tsum_le_tsum fun P ↦ by
-    have := hS P P.property
-    exact (lintegral_mul_inv_prod_likelihoodRatio_le hYn).trans
-      (hY.lintegral_le_one (infinitePi_mem_iidNull P.property))
-  _ = S.encard := ENNReal.tsum_set_one S
+  obtain ⟨G, hG, rfl⟩ := hYn.exists_eq_comp_initSeg_of_piLT
+  refine (lintegral_comp_initSeg_div_glrProcess_le_encard_mul hfin.countable
+    (fun P hP ↦ have := hS P hP; inferInstance) hG (c := 1) fun P hP ↦ ?_).trans_eq (mul_one _)
+  have := hS P hP
+  exact ((measurePreserving_initSeg (fun _ ↦ P) n).lintegral_comp hG).symm.trans_le
+    (hY.lintegral_le_one (infinitePi_mem_iidNull hP))
 
-/-- For a null `S` of probability measures, the inverse of the generalized likelihood ratio of `n`
-observations has a mean at most the number of members of `S` under the i.i.d. law of the probability
-measure `Q`. The statement is trivial for an infinite null. -/
-lemma lintegral_inv_glrProcess_le (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
+/-- For a null `S` of measures of mass at most one, the inverse of the generalized likelihood ratio
+of `n` observations has a mean at most the number of members of `S` under the i.i.d. law of the
+probability measure `Q`. The statement is trivial for an infinite null. -/
+lemma lintegral_inv_glrProcess_le (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :
     ∫⁻ ω, (glrProcess Q S n ω)⁻¹ ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤ S.encard := by
-  have h1 : IsEVar 1 (iidNull S) := isEVar_one_iff.2 (measure_univ_le_one_of_mem_iidNull S)
-  simpa using h1.lintegral_div_glrProcess_le (Q := Q) (n := n) hS measurable_const
+  obtain hfin | hinf := S.finite_or_infinite
+  swap
+  · simp [hinf.encard_eq]
+  have hS' (P : Measure 𝓧) (hP : P ∈ S) : IsFiniteMeasure P :=
+    ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
+  simpa using lintegral_comp_initSeg_div_glrProcess_le_encard_mul (Q := Q) (n := n) (E := 1)
+    (c := 1) hfin.countable hS' measurable_const fun P hP ↦ by
+      have := hS' P hP
+      simpa [Measure.pi_univ] using pow_le_one₀ zero_le (hS P hP)
 
-/-- The generalized likelihood ratios of a finite null of probability measures are all positive,
-almost surely under the i.i.d. law of the probability measure `Q`. -/
-lemma ae_forall_glrProcess_ne_zero (hS_fin : S.Finite) (hS : ∀ P ∈ S, IsProbabilityMeasure P) :
+/-- The generalized likelihood ratios of a finite null of σ-finite measures are all positive, almost
+surely under the i.i.d. law of the probability measure `Q`. -/
+lemma ae_forall_glrProcess_ne_zero (hS_fin : S.Finite) (hS : ∀ P ∈ S, SigmaFinite P) :
     ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ n, glrProcess Q S n ω ≠ 0 := by
-  refine ae_all_iff.2 fun n ↦ ?_
-  have h := ne_top_of_le_ne_top (by simpa using hS_fin)
-    (lintegral_inv_glrProcess_le (Q := Q) hS n)
-  filter_upwards [ae_lt_top (measurable_glrProcess Q hS_fin.countable n).inv h] with ω hω
-  simpa using hω.ne
+  obtain rfl | hne := S.eq_empty_or_nonempty
+  · simp
+  have := hS_fin.to_subtype
+  have := hne.to_subtype
+  have h (P) (hP : P ∈ S) :
+      ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ k, likelihoodRatio Q P (ω k) ≠ 0 :=
+    have := hS P hP
+    Measure.ae_forall_apply_infinitePi (fun _ ↦ Q) fun _ ↦ ae_likelihoodRatio_ne_zero Q P
+  filter_upwards [(ae_ball_iff hS_fin.countable).2 h] with ω hω n
+  rw [glrProcess_apply, iInf_subtype', ← pos_iff_ne_zero, Finite.lt_ciInf_iff]
+  exact fun P ↦ pos_iff_ne_zero.2 (Finset.prod_ne_zero_iff.2 fun k _ ↦ hω P P.property k)
+
+/-- Let `S` be a finite nonempty null of σ-finite measures that dominate the probability measure
+`Q`. Almost surely under the i.i.d. law of `Q`, for every `n`, the generalized likelihood ratio of
+`n` observations is the exponential of the smallest sum of the log-likelihood ratios of the
+observations. -/
+lemma ae_forall_glrProcess_eq_ofReal_exp_iInf_sum_llr (hS_fin : S.Finite) (hne : S.Nonempty)
+    (hS : ∀ P ∈ S, SigmaFinite P) (hQ : ∀ P ∈ S, Q ≪ P) :
+    ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ n, glrProcess Q S n ω =
+      ENNReal.ofReal (Real.exp (⨅ P : S, ∑ k ∈ Finset.range n, llr Q P (ω k))) := by
+  have := hS_fin.to_subtype
+  have := hne.to_subtype
+  have h (P) (hP : P ∈ S) : ∀ᵐ ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q), ∀ k,
+      likelihoodRatio Q P (ω k) = ENNReal.ofReal (Real.exp (llr Q P (ω k))) :=
+    have := hS P hP
+    Measure.ae_forall_apply_infinitePi (fun _ ↦ Q) fun _ ↦
+      likelihoodRatio_ae_eq_ofReal_exp_llr (hQ P hP)
+  filter_upwards [(ae_ball_iff hS_fin.countable).2 h] with ω hω n
+  have hmono : Monotone fun x ↦ ENNReal.ofReal (Real.exp x) :=
+    ENNReal.ofReal_mono.comp Real.exp_monotone
+  rw [glrProcess_apply, iInf_subtype', Finite.map_iInf_of_monotone _ hmono]
+  refine iInf_congr fun P ↦ ?_
+  rw [Real.exp_sum, ENNReal.ofReal_prod_of_nonneg fun _ _ ↦ (Real.exp_pos _).le]
+  exact Finset.prod_congr rfl fun k _ ↦ hω P P.property k
 
 /-! ### The comparison with the e-variables for an alternative with finite support -/
 
