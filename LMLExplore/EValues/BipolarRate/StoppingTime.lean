@@ -8,15 +8,18 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.LevelStoppingTime
 public import Mathlib.Probability.ProductMeasure
+import LeanMachineLearning.SequentialLearning.Algorithms.RandomSampling.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
-import LMLExplore.Bandits.ArrayModel.Basic
+import LMLExplore.Data.ENat.Basic
 import LMLExplore.EValues.BipolarRate.AlmostSure
-import LMLExplore.EValues.BipolarRate.Design.Algorithm
+import LMLExplore.EValues.BipolarRate.Design.Saturation.Algorithm
+import LMLExplore.EValues.BipolarRate.RateFormula
+import LMLExplore.EValues.BipolarRate.Saturation
 import LMLExplore.EValues.EProcess.Closure
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
-import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.Process.Filtration
 import LMLExplore.Probability.Process.Stopping
+import LMLExplore.SequentialLearning.Algorithm
 
 /-!
 # Expected stopping times are governed by the bipolar rate
@@ -71,16 +74,14 @@ relation between the tests at different levels; and nested tests `τ α`, with `
 
 ## Implementation notes
 
-The Wald inequality is the case of one source of the Wald inequality with a design
-(`LMLExplore.Bandits.SeedRule.eintegral_log_le_designRate_mul_lintegral`), whose rate of designs is
-then the bipolar rate (`ProbabilityTheory.designRate_unique`). The transport goes from the
-filtration of the observations to that of the run: in LML's array model with the single source
-`Unit`, the run of an algorithm reads the observations `ω.2 i ()` in order
-(`LMLExplore.Bandits.SeedRule.feedback_unique`), so a stopping time of `Filtration.piLT` and a
-variable known at it, composed with these observations, are a stopping time of the filtration of the
-run (`LMLExplore.Bandits.SeedRule.runFiltration`) and a variable known at it, and the observations
-have the i.i.d. law under the law of the array model of every instance
-(`ProbabilityTheory.hasLaw_row_arrayLaw`).
+The Wald inequality is the case of one source of the Wald inequality with the design saturation
+(`Learning.IsAlgEnvSeq.eintegral_log_le_sum_mul_klIntegral`), for the member of the i.i.d.
+saturation of the null to which the relative entropy from `Q₁` is the bipolar rate
+(`ProbabilityTheory.exists_mem_iidSaturation_klIntegral_eq_bipolarRate`). The observations are a run
+of an algorithm with one arm (`Learning.isAlgEnvSeq_bandit_const_infinitePi`), whose filtration
+contains theirs (`Learning.IsAlgEnvSeq.naturalLT_feedback_le_filtrationAction`), so a stopping time
+of `Filtration.piLT` and a variable known at it are a stopping time of the filtration of the run and
+a variable known at it. The number of pulls of the arm before `τ` is `τ`.
 
 For an e-process, `Y = E_τ` is known at `τ`, and it has expectation at most `1` on `{τ < ∞}`
 (`ProbabilityTheory.IsEProcess.setLIntegral_stoppedValue_le_one`). For a sequential test of level
@@ -117,17 +118,6 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
 
-/-- An algorithm on the single source `Unit`: every round observes it. -/
-private noncomputable def oneSourceAlg : Learning.Algorithm Unit Unit 𝓧 :=
-  ⟨fun _ ↦ Kernel.const _ (Measure.dirac ())⟩
-
-/-- In the array model with one source, the observations of the source are i.i.d. -/
-private lemma hasLaw_oneSource (P : Measure 𝓧) [IsProbabilityMeasure P] :
-    HasLaw (fun ω : Bandits.ArrayModel.ProbSpace Unit 𝓧 ↦ fun i ↦ ω.2 i ())
-      (Measure.infinitePi fun _ : ℕ ↦ P)
-      (arrayLaw volume (Kernel.const Unit P)) := by
-  simpa only [Kernel.const_apply] using hasLaw_row_arrayLaw volume (Kernel.const Unit P) ()
-
 /-! ### The Wald inequality at the bipolar rate -/
 
 /-- **The Wald inequality at the bipolar rate**, for a variable known at a stopping time. Let `τ`
@@ -135,8 +125,8 @@ be a stopping time of `Filtration.piLT`, almost surely finite under the i.i.d. l
 `Y` a variable known at `τ` which is an e-variable at `τ` for the i.i.d. laws of the members of a
 nonempty null `S₁`: `𝔼_P[Y 𝟙{τ < ∞}] ≤ 1` for every `P ∈ S₁`. Then the expected logarithm of `Y`
 under the i.i.d. law of `Q₁` is at most the expected number `τ` of observations times the bipolar
-rate [EVR26, Note 01]. This is the case of one source of the Wald inequality with a design
-(`LMLExplore.Bandits.SeedRule.eintegral_log_le_designRate_mul_lintegral`).
+rate [EVR26, Note 01]. This is the case of one source of the Wald inequality with the design
+saturation (`Learning.IsAlgEnvSeq.eintegral_log_le_sum_mul_klIntegral`).
 
 The expected logarithm is Statlib's extended integral, which is `⊥` when the positive and negative
 parts of the logarithm have infinite integrals. The expected number of observations may be
@@ -151,50 +141,31 @@ theorem eintegral_log_le_lintegral_mul_bipolarRate (Q₁ : Measure 𝓧) [IsProb
     ∫ᵉ ω, ENNReal.log (Y ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) ≤
       ((∫⁻ ω, ENat.toENNReal (τ ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q₁) : ℝ≥0∞) : EReal) *
         bipolarRate Q₁ S₁ := by
-  have hYm : Measurable Y := hY.mono hτ.measurableSpace_le le_rfl
-  have hτm : Measurable τ := hτ.measurable'
-  -- composed with the observations of the source in the array model with one source, they are
-  -- a stopping time of the run and a variable known at it
-  set obs : Bandits.ArrayModel.ProbSpace Unit 𝓧 → ℕ → 𝓧 := fun ω i ↦ ω.2 i ()
-  have hlaw := hasLaw_oneSource Q₁
-  have hobs : Measurable obs := by fun_prop
-  set R : LMLExplore.Bandits.SeedRule unitInterval Unit Unit 𝓧 :=
-    Bandits.ArrayModel.seedRule oneSourceAlg
-  have hobs_run (t : ℕ) : Measurable[R.runFiltration t, Filtration.piLT t] obs := by
-    -- the first `t` observations are those of the history of `t` rounds
-    have h_eq : initSeg t ∘ obs = (fun h : Learning.Hist Unit Unit 𝓧 t ↦ fun i ↦ (h i).feedback) ∘
-        fun ω ↦ R.hist ω t := by
-      funext ω i
-      simp [obs, R.hist_eq_history, Learning.history_apply, R.feedback_unique]
-    rw [Filtration.piLT_eq_comap_initSeg, measurable_comap_iff, h_eq]
-    exact Measurable.comp (by fun_prop) (R.measurable_hist_runFiltration le_rfl)
-  have h := LMLExplore.Bandits.SeedRule.eintegral_log_le_designRate_mul_lintegral
-    (R := R) (ρ := volume) (Kernel.const Unit Q₁) (Λ := Kernel.const Unit '' S₁)
-    (by rintro _ ⟨P, hP, rfl⟩; have := hS₁ P hP; infer_instance) (hS₁ne.image _)
-    (hτ.comp hobs_run) (hY.comp (hτ.measurable_comp hobs_run)) ?_ ?_
-  · -- the rate of the designs with one source is the bipolar rate
-    simp only [Function.comp_apply] at h
-    rw [hlaw.eintegral_comp (f := fun x ↦ ENNReal.log (Y x))
-        (ENNReal.measurable_log.comp hYm).aemeasurable,
-      hlaw.lintegral_comp (f := fun x ↦ ENat.toENNReal (τ x))
-        (Measurable.of_discrete.comp hτ.measurable').aemeasurable,
-      designRate_unique _ ?_] at h
-    · refine h.trans_eq ?_
-      rw [mul_comm]
-      congr 1
-      simp [Set.image_image]
-    · rintro _ ⟨_, ⟨P, hP, rfl⟩, rfl⟩ a
-      have := hS₁ P hP
-      simp
-  · -- `Y` is an e-variable at `τ` in the array model
-    rintro _ ⟨P, hP, rfl⟩
+  -- the observations are a run against the bandit with one arm, whose filtration contains theirs
+  have hrun (P : Measure 𝓧) [IsProbabilityMeasure P] :=
+    Learning.isAlgEnvSeq_bandit_const_infinitePi (Learning.Algorithm.const (Measure.dirac ())) P
+  have hid (n : ℕ) : Measurable[(hrun Q₁).filtrationAction n, Filtration.piLT n] id :=
+    measurable_id'' (Filtration.piLT_eq_naturalLT.trans_le
+      (hrun Q₁).naturalLT_feedback_le_filtrationAction n)
+  have hS₁' (P : Measure 𝓧) (hP : P ∈ S₁) : P Set.univ ≤ 1 := (hS₁ P hP).measure_univ.le
+  obtain ⟨R, hR, hRd⟩ := exists_mem_iidSaturation_klIntegral_eq_bipolarRate Q₁ hS₁'
+  have h := (hrun Q₁).eintegral_log_le_sum_mul_klIntegral (Λ := Kernel.const Unit '' S₁)
+    (S := fun _ ↦ R) ?_ (hS₁ne.image _) ?_ (hτ.comp hid) (hY.comp (hτ.measurable_comp hid)) ?_ hτQ
+  · -- the number of pulls of the single arm before a time `t` is `t`
+    have hcount (t : ℕ) (x : ℕ → 𝓧) : Learning.pullCount (Learning.noObs (ℕ → 𝓧)) () t x = t := by
+      simpa using Learning.sum_pullCount (A := Learning.noObs (ℕ → 𝓧)) (t := t) (ω := x)
+    simp only [Finset.univ_unique, PUnit.default_eq_unit, Finset.sum_singleton, hcount,
+      Kernel.const_apply, hRd, Function.comp_apply, id_eq] at h
+    refine h.trans (mul_le_mul_of_nonneg_right ?_ (bipolarRate_nonneg Q₁ hS₁'))
+    exact EReal.coe_ennreal_le_coe_ennreal_iff.2
+      (lintegral_mono fun x ↦ WithTop.natCast_untopA_le_toENNReal (τ x))
+  · rintro _ ⟨P, hP, rfl⟩
     have := hS₁ P hP
-    have hs : MeasurableSet {ω | τ ω ≠ ⊤} := (measurableSet_singleton ⊤).compl.preimage hτm
-    have h1 := hYS P hP
-    rw [← (hasLaw_oneSource P).map_eq, setLIntegral_map hs hYm hobs] at h1
-    exact h1
-  · rw [← hlaw.map_eq] at hτQ
-    exact ae_of_ae_map hobs.aemeasurable hτQ
+    infer_instance
+  · simpa [Set.image_image] using const_mem_designSaturation_iff.2 hR
+  · rintro _ _ ⟨P, hP, rfl⟩
+    have := hS₁ P hP
+    exact ⟨_, inferInstance, hrun P, hYS P hP⟩
 
 /-- **The Wald inequality at the bipolar rate** for e-processes. For an e-process `E` for the
 i.i.d. laws of the members of a nonempty null `S₁` and the filtration `Filtration.piLT`, and a

@@ -48,7 +48,7 @@ test, bounds the evidence that any method collects against the null [EVR26, Note
 ## Implementation notes
 
 The i.i.d. null is the case of one source of the design saturation: the observations are a run of an
-algorithm with one arm (`Learning.isAlgEnvSeq_bandit_const_of_iIndepFun`), to which
+algorithm with one arm (`Learning.isAlgEnvSeq_bandit_const_infinitePi`), to which
 `Learning.IsAlgEnvSeq.isEProcessLogBound_sumLLR` applies.
 
 The statements are adapted from `EValuesResearch/Results/SingleLetterRate/StoppingTime.lean` in
@@ -81,18 +81,15 @@ theorem isEProcessLogBound_sum_llr_of_mem_iidSaturation (Q₁ : Measure 𝓧) [I
       (iidNull S₁) (Measure.infinitePi fun _ : ℕ ↦ Q₁) := by
   -- the observations are a run against the bandit with one arm
   have hrun (P : Measure 𝓧) [IsProbabilityMeasure P] :=
-    Learning.isAlgEnvSeq_bandit_const_of_iIndepFun (Learning.Algorithm.const (Measure.dirac ()))
-      (Q := P) (fun n ↦ measurable_pi_apply n) (hasLaw_eval_infinitePi fun _ : ℕ ↦ P)
-      (iIndepFun_infinitePi (P := fun _ : ℕ ↦ P) (X := fun _ x ↦ x) fun _ ↦ measurable_id)
+    Learning.isAlgEnvSeq_bandit_const_infinitePi (Learning.Algorithm.const (Measure.dirac ())) P
   have h := (hrun Q₁).isEProcessLogBound_sumLLR (Λ := Kernel.const Unit '' S₁)
     (S := Kernel.const Unit R) (𝒬 := iidNull S₁) ?_ ?_ (fun _ ↦ by simpa using hQR) ?_
   · simp only [funext₂ (Learning.sumLLR_def _ _ _ _), Kernel.const_apply] at h
     -- the filtration of the run contains the one of the observations
-    refine h.anti_filtration (fun n ↦ ?_) fun n ↦ Finset.measurable_fun_sum _ fun i hi ↦
-      (measurable_llr Q₁ R).comp (Filtration.measurable_piLT_apply (Finset.mem_range.1 hi))
-    rw [Filtration.piLT_apply]
-    exact iSup₂_le fun i hi ↦
-      ((hrun Q₁).measurable_feedback_filtrationAction_of_lt hi).comap_le
+    exact h.anti_filtration
+      (Filtration.piLT_eq_naturalLT.trans_le (hrun Q₁).naturalLT_feedback_le_filtrationAction)
+      fun n ↦ Finset.measurable_fun_sum _ fun i hi ↦
+        (measurable_llr Q₁ R).comp (Filtration.measurable_piLT_apply (Finset.mem_range.1 hi))
   · rintro _ ⟨P, hP, rfl⟩
     have := hS₁ P hP
     infer_instance
