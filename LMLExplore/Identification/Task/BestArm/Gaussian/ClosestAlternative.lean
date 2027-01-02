@@ -55,6 +55,10 @@ is either an assumption or a consequence of the presence of a rival `j ≠ a`.
   the allocation `w` is `D*`.
 * `LMLExplore.Identification.lt_gaussianBaiAlt_self`: if `a` is the unique best arm of `μ`, then the
   arms `a` and `j` are better in `l_j` than all the arms `k ≠ a` in `μ`.
+* `LMLExplore.Identification.gaussianLLR_gaussianBaiAlt_sqrt_mul`: for deterministic numbers of
+  pulls `T w c`, if `a` is the unique best arm of `μ`, the noise of the log-likelihood ratio between
+  `μ` and `l_j` is `√(2 D* T) (√ϱ_j g a - √(1 - ϱ_j) g j)`, where `ϱ_j = rivalShare (w / v) a j` and
+  `g` is the vector of the normalized noises of the arms.
 * `LMLExplore.Identification.gaussianBaiDualWeight_of_ne`,
   `LMLExplore.Identification.sum_gaussianBaiDualWeight`: the formula of `q_j`, and
   `∑_{j ≠ a} q_j = 1`.
@@ -81,14 +85,15 @@ Adapted from `EValuesResearch/Results/SecondOrderIdentification/Lemmas.lean` and
 `EValuesResearch/Results/SecondOrderIdentification/FirstOrder.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the arms have variance one. The finite set
 of alternatives is not in that repository, where the proof of the lower bound uses random vectors
-around the closest alternatives.
+around the closest alternatives. The noise of the log-likelihood ratios for deterministic numbers of
+pulls is adapted from `GaussianCounts.lean` in the same directory, at commit `d64e10e`.
 
 ## References
 
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes 01 to 72 and
   the Lean library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and
   refereed by AI agents: Note 67, *The second order of best-arm identification: adaptive proportions
-  beat the optimal proportions*, Section 1.
+  beat the optimal proportions*, Sections 1 and 3.
 -/
 
 public section
@@ -240,6 +245,61 @@ theorem sum_gaussianBaiAlloc_mul_sq_sub_gaussianBaiAlt (hv : ∀ c, v c ≠ 0)
     sq_sub_gaussianBaiAlt_self_div_two (hμ j hj), sq_sub_gaussianBaiAlt_rival_div_two (hμ j hj)]
   rw [gaussianBaiAlloc_self, gaussianBaiAlloc_of_ne hj, he, add_sub_cancel_left]
   field_simp
+
+/-- **The noise of the log-likelihood ratios against the closest alternatives**
+[EVR26, Note 67, Section 3]. Let the variances be `v c ≠ 0`, let `a` be the unique best arm of `μ`
+and let `j ≠ a`. For the noises `√(T w c v c) * g c`, the noises of `T w c` observations of each arm
+`c` if the `g c` are independent standard Gaussian variables, and for any vector `n`, the
+log-likelihood ratio `gaussianLLR` between `μ` and `l_j` is
+`∑ c, n c (μ c - l_j c)² / (2 v c) + √(2 D* T) (√ϱ_j g a - √(1 - ϱ_j) g j)`, where `ϱ_j` is the
+share `rivalShare` of `j` for the ratios `w c / v c`. -/
+theorem gaussianLLR_gaussianBaiAlt_sqrt_mul (hv : ∀ c, v c ≠ 0) (ha : ∀ b ≠ a, μ b < μ a)
+    (hj : j ≠ a) (n g : α → ℝ) (T : ℝ) :
+    gaussianLLR v μ (gaussianBaiAlt v μ a j) n
+        (fun c ↦ √(T * gaussianBaiAlloc v μ a c * v c) * g c) =
+      ∑ c, n c * ((μ c - gaussianBaiAlt v μ a j c) ^ 2 / (2 * v c)) +
+        √(2 * gaussianBaiValue v μ a * T) *
+          (√(rivalShare (fun c ↦ gaussianBaiAlloc v μ a c / v c) a j) * g a -
+            √(1 - rivalShare (fun c ↦ gaussianBaiAlloc v μ a c / v c) a j) * g j) := by
+  have hμ (b : α) (hb : b ≠ a) : μ b ≠ μ a := (ha b hb).ne
+  obtain ⟨hr, hD, s, hs, he⟩ := exists_pos_sq_div_two_eq_add hv hμ hj
+  have hva : (0 : ℝ) < v a := NNReal.coe_pos.2 (pos_iff_ne_zero.2 (hv a))
+  have hvj : (0 : ℝ) < v j := NNReal.coe_pos.2 (pos_iff_ne_zero.2 (hv j))
+  have hΔ := sub_pos.2 (ha j hj)
+  have hΔ2 : (μ a - μ j) ^ 2 = 2 * (gaussianBaiRoot v μ a + s) := by rw [← he]; ring
+  rw [rivalShare_gaussianBaiAlloc_div hv hμ hj, he]
+  have h_share : 1 - gaussianBaiRoot v μ a / (gaussianBaiRoot v μ a + s) =
+      s / (gaussianBaiRoot v μ a + s) := by
+    field_simp
+    ring
+  have h_sqrt {x y z : ℝ} (hx : 0 ≤ x) (hz : 0 ≤ z)
+      (h : x ^ 2 * y = 2 * gaussianBaiValue v μ a * T * z) :
+      x * √y = √(2 * gaussianBaiValue v μ a * T) * √z := by
+    rw [← Real.sqrt_mul' _ hz, ← h, Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hx]
+  -- the coefficients of the noises of `a` and `j`
+  have h_self : (μ a - gaussianBaiAlt v μ a j a) / v a * √(T * gaussianBaiAlloc v μ a a * v a) =
+      √(2 * gaussianBaiValue v μ a * T) *
+        √(gaussianBaiRoot v μ a / (gaussianBaiRoot v μ a + s)) := by
+    refine h_sqrt (div_nonneg (sub_pos.2 (gaussianBaiAlt_self_lt hv ha hj)).le hva.le)
+      (by positivity) ?_
+    rw [gaussianBaiAlt_self, gaussianBaiAlloc_self]
+    field_simp
+    rw [hΔ2]
+    ring
+  have h_rival : (gaussianBaiAlt v μ a j a - μ j) / v j *
+      √(T * gaussianBaiAlloc v μ a j * v j) = √(2 * gaussianBaiValue v μ a * T) *
+        √(1 - gaussianBaiRoot v μ a / (gaussianBaiRoot v μ a + s)) := by
+    rw [h_share]
+    refine h_sqrt (div_nonneg (sub_pos.2 (lt_gaussianBaiAlt_self hv ha hj hj)).le hvj.le)
+      (by positivity) ?_
+    rw [gaussianBaiAlt_self_sub (hμ j hj), gaussianBaiAlloc_of_ne hj, he, add_sub_cancel_left]
+    field_simp
+    rw [hΔ2]
+    ring
+  rw [gaussianLLR_def, Finset.sum_add_distrib, sum_eq_add_of_gaussianBaiAlt v μ hj
+    (f := fun c ↦ (μ c - gaussianBaiAlt v μ a j c) / v c * _) fun c hc ↦ by simp [hc],
+    gaussianBaiAlt_rival]
+  linear_combination g a * h_self - g j * h_rival
 
 /-! ### The dual weights -/
 
@@ -504,7 +564,8 @@ theorem ae_forall_sumLLR_gaussianBaiAlt_eq
         (noiseSum (Environment.bandit (ν μ)) O A Y j n ω / v j) := by
   filter_upwards [h.ae_forall_sumLLR_eq_of_gaussianReal hv (hν μ) (hν (gaussianBaiAlt v μ a j))]
     with ω hω n
-  rw [hω, sum_eq_add_of_gaussianBaiAlt v μ (ne_of_apply_ne μ hj) fun c hc ↦ by simp [hc],
+  rw [hω, gaussianLLR_def, sum_eq_add_of_gaussianBaiAlt v μ (ne_of_apply_ne μ hj)
+      fun c hc ↦ by simp [hc],
     gaussianBaiAlt_rival, ← sq_sub_gaussianBaiAlt_self_div_two hj,
     ← sq_sub_gaussianBaiAlt_rival_div_two hj, ← gaussianBaiAlt_self_sub hj]
   rw [← sub_sub_cancel (μ a) (2 * gaussianBaiRoot v μ a / (μ a - μ j)), ← gaussianBaiAlt_self]
@@ -528,7 +589,7 @@ theorem ae_forall_sum_gaussianBaiDualWeight_mul_sumLLR_eq
             noiseSum (Environment.bandit (ν μ)) O A Y j n ω / gaussianBaiAlloc v μ a j) := by
   filter_upwards [ae_all_iff.2 fun j ↦
     h.ae_forall_sumLLR_eq_of_gaussianReal hv (hν μ) (hν (gaussianBaiAlt v μ a j))] with ω hω n
-  simp only [hω, Finset.sum_add_distrib, mul_add]
+  simp only [hω, gaussianLLR_def, Finset.sum_add_distrib, mul_add]
   congr 1
   · -- the pulls
     rw [← sum_natCast_pullCount (A := A) ω n]
