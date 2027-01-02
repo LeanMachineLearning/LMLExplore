@@ -27,8 +27,10 @@ alternatives to `i` and if the blocks of shape `r` reject it slowly, `d_r(Λ) < 
 dangerous. Then `D_rand(θ)` is the infimum of the speeds `s > 0` with `ω(θ, s) > 0`: below it, some
 random choices of an answer and of a design make every set of alternatives dangerous with an
 arbitrarily small probability only. A deterministic choice shows that `D_max(θ) ≤ D_rand(θ)`. There
-is equality if finitely many sets of alternatives cover the answers, for instance at an admissible
-model with finitely many correct answers.
+is equality if, for every `s > D_max(θ)`, finitely many measurable sets of answers cover the answers
+and each of them has a set of alternatives to all its answers against which the rate of the designs
+is smaller than `s`. This holds for instance at an admissible model with finitely many correct
+answers, if the singletons of the space of answers are measurable.
 
 ## Main definitions
 

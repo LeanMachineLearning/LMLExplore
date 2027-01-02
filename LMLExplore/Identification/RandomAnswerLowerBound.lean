@@ -38,9 +38,10 @@ complexity `C(θ, δ)` satisfies `1 / D_rand(θ) ≤ liminf_{δ → 0} C(θ, δ)
 The algorithms have seeds: they observe a fresh seed of law `π` before every action. They are only
 asked to be `δ`-correct when they stop, and the model `θ` need not be admissible. Under the
 hypotheses of `LMLExplore.Identification.IdentTask.randRate_eq_toENNReal_maxRate`, for instance at
-an admissible model with finitely many correct answers, `D_rand(θ)` is the largest rate `D_max(θ)`
-of an answer. The lower bound with the constant `T*(θ) ≤ 1 / D_max(θ)` of the pure exploration game
-follows in `LMLExplore.Identification.MultipleAnswerLowerBound`.
+an admissible model with finitely many correct answers in a space of answers whose singletons are
+measurable, `D_rand(θ)` is the largest rate `D_max(θ)` of an answer. The lower bound with the
+constant `T*(θ) ≤ 1 / D_max(θ)` of the pure exploration game follows in
+`LMLExplore.Identification.MultipleAnswerLowerBound`.
 
 ## Main statements
 
