@@ -41,7 +41,8 @@ Radon–Nikodym derivatives. Mixing these densities over a parameter `φ` drawn 
 for families `g φ` of densities of probability measures, gives the likelihood ratios of Bayesian
 mixtures, which are e-variables at every stopping time. More generally, for functions `g a ≥ 0` of
 mean at most `1` under the arm laws `ν₀ a`, the product `∏_{t < τ} g(a_t, y_t)` along the history
-at a stopping time `τ` has expectation at most `1` on the event that `τ` is finite.
+at a stopping time `τ` has expectation at most `1` on the event that `τ` is finite, and so do the
+mixtures of such products over a probability measure.
 
 The change of measure compares the probabilities of an event under two bandits in two other ways.
 By Fatou's lemma, if the densities of the arms of `ν` are at most the lower limits of those of
@@ -78,12 +79,13 @@ bounds the cost of the change of measure.
   `histLikelihoodRatio ν ν₀ n` for the likelihood ratios of the arms when `ν a ≪ ν₀ a`.
 * `Learning.setLIntegral_stoppedHistMeasure_bandit_eq`: the likelihood ratio identity at a stopping
   time, `E_ν[f(H_τ); τ < ∞] = E_{ν₀}[∏_{t < τ} g(a_t, y_t) f(H_τ); τ < ∞]`.
-* `Learning.setLIntegral_stoppedHistMeasure_lintegral_prod_le`: for densities `g φ a` of
-  probability measures with respect to `ν₀ a`, the mixture `∫ ∏_{t < τ} g φ (a_t, y_t) dπ(φ)` has
-  expectation at most `π(univ)` against `ν₀` on the event that the stopping rule stops.
 * `Learning.setLIntegral_stoppedHistMeasure_prod_le_one`: for functions `g a ≥ 0` with
   `∫⁻ g a ∂ν₀ a ≤ 1`, the product `∏_{t < τ} g(a_t, y_t)` has expectation at most `1` against `ν₀`
   on the event that the stopping rule stops.
+* `Learning.setLIntegral_stoppedHistMeasure_lintegral_prod_le`: for functions `g φ a ≥ 0` with
+  `∫⁻ g φ a ∂ν₀ a ≤ 1` for `π`-almost every `φ`, such as densities of probability measures, the
+  mixture `∫ ∏_{t < τ} g φ (a_t, y_t) dπ(φ)` has expectation at most `π(univ)` against `ν₀` on the
+  event that the stopping rule stops.
 * `Learning.setLIntegral_stoppedHistMeasure_bandit_le`: the change of measure towards a mixture of
   bandits `κ k` with weights `w k` [DK19, Lemma 19]:
   `E_ν[φ; τ < ∞] ≤ e^γ ∑_k w_k E_{κ k}[φ; τ < ∞] + E_ν[φ; τ < ∞, γ < Λ_τ]`, where `Λ_τ` is the
@@ -372,40 +374,62 @@ theorem setLIntegral_stoppedHistMeasure_bandit_eq {g : α → 𝓨 → ℝ≥0�
       ((measurableSet_notStoppedBeforeSet hS n).inter (measurable_sigmaMk n hS))]
   simp only [Pi.mul_apply]
 
-/-- **Mixtures of likelihood ratios at a stopping time.** Let `g φ a` be, for each parameter `φ`
-outside a `π`-null set, the density with respect to `ν₀ a` of a probability measure on the
-observations of the arm `a`. Run the algorithm `alg` against `ν₀` until the stopping rule `S`
-stops. Then the mixture `∫ ∏_{t < τ} g φ (a_t, y_t) dπ(φ)` of the likelihood ratios of the stopped
-history has expectation at most `π(Φ)` on the event that the rule stops: for a probability measure
-`π`, the mixture is an e-variable for the law of the stopped history against `ν₀`. -/
+/-- **Products along the history at a stopping time.** For each arm `a`, let `g a ≥ 0` be a
+function of the observations with mean at most `1` under the law `ν₀ a`. Run the algorithm `alg`
+against `ν₀` until the stopping rule `S` stops. Then the product `∏_{t < τ} g(a_t, y_t)` over the
+rounds of the stopped history has expectation at most `1` on the event that the rule stops. -/
+theorem setLIntegral_stoppedHistMeasure_prod_le_one {g : α → 𝓨 → ℝ≥0∞}
+    (hg : Measurable (Function.uncurry g)) (hg1 : ∀ a, ∫⁻ y, g a y ∂(ν₀ a) ≤ 1)
+    {S : Set (Σ n : ℕ, Hist Unit α 𝓨 n)} (hS : MeasurableSet S) :
+    ∫⁻ x in S, ∏ t, g (x.2 t).action (x.2 t).feedback
+      ∂stoppedHistMeasure alg (Environment.bandit ν₀) S ≤ 1 := by
+  -- increased by a constant, `g a` is the density of a probability measure
+  set G : α → 𝓨 → ℝ≥0∞ := fun a y ↦ g a y + (1 - ∫⁻ y, g a y ∂(ν₀ a))
+  have hGm : Measurable (Function.uncurry G) :=
+    hg.add ((measurable_const.sub hg.lintegral_kernel_prod_right).comp measurable_fst)
+  have : IsMarkovKernel (ν₀.withDensity G) := by
+    refine ⟨fun a ↦ ⟨?_⟩⟩
+    rw [Kernel.withDensity_apply _ hGm, withDensity_apply _ .univ, setLIntegral_univ,
+      lintegral_add_right _ measurable_const]
+    simp [add_tsub_cancel_of_le (hg1 a)]
+  calc ∫⁻ x in S, ∏ t, g (x.2 t).action (x.2 t).feedback
+        ∂stoppedHistMeasure alg (Environment.bandit ν₀) S
+  _ ≤ ∫⁻ x in S, (∏ t, G (x.2 t).action (x.2 t).feedback) * 1
+        ∂stoppedHistMeasure alg (Environment.bandit ν₀) S := by
+      simp only [mul_one]
+      gcongr
+      exact le_self_add
+  _ = ∫⁻ _ in S, 1 ∂stoppedHistMeasure alg (Environment.bandit (ν₀.withDensity G)) S :=
+      (setLIntegral_stoppedHistMeasure_bandit_eq hGm (Kernel.withDensity_apply _ hGm) hS
+        measurable_const).symm
+  _ ≤ 1 := by
+      rw [setLIntegral_one]
+      exact prob_le_one
+
+/-- **Mixtures of products along the history at a stopping time.** For `π`-almost every parameter
+`φ` and each arm `a`, let `g φ a ≥ 0` be a function of the observations with mean at most `1` under
+the law `ν₀ a`, such as the density with respect to `ν₀ a` of a probability measure. Run the
+algorithm `alg` against `ν₀` until the stopping rule `S` stops. Then the mixture
+`∫ ∏_{t < τ} g φ (a_t, y_t) dπ(φ)` of the products over the rounds of the stopped history has
+expectation at most `π(Φ)` on the event that the rule stops: for a probability measure `π`, the
+mixture is an e-variable for the law of the stopped history against `ν₀`. -/
 theorem setLIntegral_stoppedHistMeasure_lintegral_prod_le {Φ : Type*} {mΦ : MeasurableSpace Φ}
     {π : Measure Φ} [SFinite π] {g : Φ → α → 𝓨 → ℝ≥0∞}
     (hg : Measurable fun p : Φ × α × 𝓨 ↦ g p.1 p.2.1 p.2.2)
-    (hprob : ∀ᵐ φ ∂π, ∀ a, IsProbabilityMeasure ((ν₀ a).withDensity (g φ a)))
+    (hg1 : ∀ᵐ φ ∂π, ∀ a, ∫⁻ y, g φ a y ∂(ν₀ a) ≤ 1)
     {S : Set (Σ n : ℕ, Hist Unit α 𝓨 n)} (hS : MeasurableSet S) :
     ∫⁻ x in S, ∫⁻ φ, ∏ t, g φ (x.2 t).action (x.2 t).feedback ∂π
       ∂stoppedHistMeasure alg (Environment.bandit ν₀) S ≤ π Set.univ := by
   have hseq₀ := IT.isAlgEnvSeq_trajMeasure alg (Environment.bandit ν₀)
   have hgφ (φ : Φ) : Measurable (Function.uncurry (g φ)) :=
     hg.comp (measurable_const.prodMk measurable_id)
-  -- the product of the densities is jointly measurable in the history and the parameter
+  -- the product of the functions is jointly measurable in the history and the parameter
   have hG (n : ℕ) : Measurable fun p : Hist Unit α 𝓨 n × Φ ↦
       ∏ t, g p.2 (p.1 t).action (p.1 t).feedback :=
     measurable_prod_round_param hg n
   have hF : Measurable fun x : Σ n : ℕ, Hist Unit α 𝓨 n ↦
       ∫⁻ φ, ∏ t, g φ (x.2 t).action (x.2 t).feedback ∂π :=
     measurable_sigma fun n ↦ (hG n).lintegral_prod_right'
-  -- for almost every parameter, the likelihood ratio has expectation at most `1`
-  have h_one : ∀ᵐ φ ∂π, ∫⁻ x in S, ∏ t, g φ (x.2 t).action (x.2 t).feedback
-      ∂stoppedHistMeasure alg (Environment.bandit ν₀) S ≤ 1 := by
-    filter_upwards [hprob] with φ hφ
-    have : IsMarkovKernel (ν₀.withDensity (g φ)) :=
-      ⟨fun a ↦ by rw [Kernel.withDensity_apply _ (hgφ φ)]; exact hφ a⟩
-    have h := setLIntegral_stoppedHistMeasure_bandit_eq (alg := alg) (ν := ν₀.withDensity (g φ))
-      (hgφ φ) (fun a ↦ Kernel.withDensity_apply _ (hgφ φ) a) hS (f := 1) measurable_const
-    simp only [Pi.one_apply, mul_one, lintegral_one, Measure.restrict_apply_univ] at h
-    rw [← h]
-    exact prob_le_one
   calc ∫⁻ x in S, ∫⁻ φ, ∏ t, g φ (x.2 t).action (x.2 t).feedback ∂π
         ∂stoppedHistMeasure alg (Environment.bandit ν₀) S
   _ = ∫⁻ φ, ∫⁻ x in S, ∏ t, g φ (x.2 t).action (x.2 t).feedback
@@ -420,36 +444,9 @@ theorem setLIntegral_stoppedHistMeasure_lintegral_prod_le {Φ : Type*} {mΦ : Me
         (f := fun p : Φ × Hist Unit α 𝓨 n ↦ ∏ t, g p.1 (p.2 t).action (p.2 t).feedback)
         ((hG n).comp measurable_swap)).aemeasurable]
       exact tsum_congr fun n ↦ lintegral_lintegral_swap (hG n).aemeasurable
-  _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae h_one
+  _ ≤ ∫⁻ _, 1 ∂π := lintegral_mono_ae <| hg1.mono fun φ hφ ↦
+      setLIntegral_stoppedHistMeasure_prod_le_one (hgφ φ) hφ hS
   _ = π Set.univ := lintegral_one
-
-/-- **Products along the history at a stopping time.** For each arm `a`, let `g a ≥ 0` be a
-function of the observations with mean at most `1` under the law `ν₀ a`. Run the algorithm `alg`
-against `ν₀` until the stopping rule `S` stops. Then the product `∏_{t < τ} g(a_t, y_t)` over the
-rounds of the stopped history has expectation at most `1` on the event that the rule stops. -/
-theorem setLIntegral_stoppedHistMeasure_prod_le_one {g : α → 𝓨 → ℝ≥0∞}
-    (hg : Measurable (Function.uncurry g)) (hg1 : ∀ a, ∫⁻ y, g a y ∂(ν₀ a) ≤ 1)
-    {S : Set (Σ n : ℕ, Hist Unit α 𝓨 n)} (hS : MeasurableSet S) :
-    ∫⁻ x in S, ∏ t, g (x.2 t).action (x.2 t).feedback
-      ∂stoppedHistMeasure alg (Environment.bandit ν₀) S ≤ 1 := by
-  -- increased by a constant, `g a` is the density of a probability measure
-  set G : α → 𝓨 → ℝ≥0∞ := fun a y ↦ g a y + (1 - ∫⁻ y, g a y ∂(ν₀ a))
-  have hGm : Measurable (Function.uncurry G) :=
-    hg.add ((measurable_const.sub hg.lintegral_kernel_prod_right).comp measurable_fst)
-  have hG1 (a : α) : IsProbabilityMeasure ((ν₀ a).withDensity (G a)) := by
-    refine ⟨?_⟩
-    rw [withDensity_apply _ .univ, setLIntegral_univ, lintegral_add_right _ measurable_const]
-    simp [add_tsub_cancel_of_le (hg1 a)]
-  calc ∫⁻ x in S, ∏ t, g (x.2 t).action (x.2 t).feedback
-        ∂stoppedHistMeasure alg (Environment.bandit ν₀) S
-  _ ≤ ∫⁻ x in S, ∫⁻ _, ∏ t, G (x.2 t).action (x.2 t).feedback ∂(Measure.dirac ())
-        ∂stoppedHistMeasure alg (Environment.bandit ν₀) S := by
-      simp only [lintegral_dirac]
-      gcongr
-      exact le_self_add
-  _ ≤ Measure.dirac () Set.univ := setLIntegral_stoppedHistMeasure_lintegral_prod_le
-      (hGm.comp measurable_snd) (ae_of_all _ fun _ ↦ hG1) hS
-  _ = 1 := measure_univ
 
 /-- **Fatou's lemma for stochastic bandits.** Run the algorithm `alg` until the stopping rule `S`
 stops, against the stochastic bandits `κ i`, where the arm law `κ i a` has the density `G i a` with

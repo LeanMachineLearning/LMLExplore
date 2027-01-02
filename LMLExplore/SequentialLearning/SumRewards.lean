@@ -125,6 +125,8 @@ this way.
   number of pulls.
 * `sum_ite_action_eq_mul_sumRewards'_sub_sub`: the sum over the rounds of a history of
   `θ (y - m) - w` at the pulls of an arm is `θ (S - N m) - N w`.
+* `Learning.pullCount'_mul_empMean'`: the number of pulls of an arm in a history times its empirical
+  mean is the sum of its rewards.
 * `Learning.measurable_sigma_sumRewards'`: the sum of the rewards of an arm in a history of variable
   length is measurable.
 * `exists_sumRewards_eq_natCast`: with rewards in `{0, 1}`, the sum of the rewards is a natural
@@ -178,6 +180,9 @@ first rewards are adapted from the stream-model lemmas of the formalization in t
 RemyDegenne/Degenne2023Existence (same author); the laws of the first rewards of the arms are new
 here. The source states `ae_empMean_mem` in LML's array model, for `trajMeasure` and with
 measurable `C a`; here it holds for every `IsAlgEnvSeq` against the bandit.
+The statement of `Learning.pullCount'_mul_empMean'` is adapted from
+`EValuesResearch/ForLMLExplore/SequentialLearning/SumRewards.lean` in `RemyDegenne/evalues_research`
+at commit `d64e10e`.
 
 ## References
 
@@ -285,6 +290,14 @@ lemma sum_ite_action_eq_mul_sumRewards'_sub_sub {𝓞 : Type*} {n : ℕ} (h : Hi
   simp only [sum_mul, ← sum_sub_distrib, mul_sum]
   refine sum_congr rfl fun t _ ↦ ?_
   split_ifs <;> simp
+
+/-- The number of pulls of the arm `a` in a history times its empirical mean is the sum of its
+rewards, also for an arm that has not been pulled. -/
+lemma _root_.Learning.pullCount'_mul_empMean' {𝓞 : Type*} (n : ℕ) (h : Hist 𝓞 α ℝ n)
+    (a : α) : pullCount' n h a * empMean' n h a = sumRewards' n h a := by
+  refine mul_div_cancel_of_imp' fun h0 ↦ sum_eq_zero fun s hs ↦ ite_eq_right ?_
+  rw [Nat.cast_eq_zero, pullCount', card_filter_eq_zero_iff] at h0
+  exact h0 s hs
 
 /-- The sum of the rewards of the arm `c` in a history of variable length is a measurable function
 of the history. -/

@@ -6,7 +6,10 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.Algebra.Order.Field.Basic
+import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-!
 # Bounds in linearly ordered fields
@@ -14,8 +17,9 @@ import Mathlib.Tactic.Linarith
 For nonnegative `x` and `y` in a linearly ordered semifield, `x y / (x + y)` (half the harmonic
 mean of `x` and `y`) is at most `x` and at most `y`. In a linearly ordered field,
 `g / L ∈ [-1, 1]` when `|g| ≤ L`, `u / c ∈ [-1/2, 1/2]` when `2 |u| ≤ c`, and
-`(x - y)² / (2 c)` is positive when `x ≠ y` and `0 < c`. Finally, `min (|u|, u²)` controls `|u|` up
-to any additive constant `η ∈ (0, 1]`.
+`(x - y)² / (2 c)` is positive when `x ≠ y` and `0 < c`. Moreover, `min (|u|, u²)` controls `|u|`
+up to any additive constant `η ∈ (0, 1]`, and the square of a sum of two terms is bounded by a
+weighted sum of their squares.
 
 ## Main statements
 
@@ -25,12 +29,17 @@ to any additive constant `η ∈ (0, 1]`.
 * `LMLExplore.abs_div_le_half_of_two_mul_abs_le`: `|u / c| ≤ 1 / 2` for `2 |u| ≤ c`.
 * `LMLExplore.sub_sq_div_two_mul_pos`: `0 < (x - y)² / (2 c)` for `x ≠ y` and `0 < c`.
 * `LMLExplore.abs_le_add_min_abs_sq_div`: `|u| ≤ η + min (|u|, u²) / η` for `0 < η ≤ 1`.
+* `LMLExplore.mul_mul_add_sq_div_le`: `M N (x + y)² / (u N + v M) ≤ M x² / u + N y² / v` for
+  `0 ≤ M`, `0 ≤ N`, `0 < u` and `0 < v`.
 
 ## Implementation notes
 
 `LMLExplore.abs_le_add_min_abs_sq_div` is adapted from `Real.abs_le_add_min_abs_sq_div` in
 `Larsson2025Numeraire/ForLMLExplore/EValues/Numeraire/EntropyMinimizing.lean` of the paper project
 `RemyDegenne/Larsson2025Numeraire` (commit `d4a60a9b6c32`), stated there over `ℝ`.
+`LMLExplore.mul_mul_add_sq_div_le` is adapted from `mul_mul_sq_div_le` in
+`EValuesResearch/Results/SecondOrderIdentification/ExplicitEvidence.lean` in
+`RemyDegenne/evalues_research` at commit `d64e10e`, stated there over `ℝ` with `u = v = 1`.
 -/
 
 public section
@@ -86,5 +95,21 @@ theorem abs_le_add_min_abs_sq_div {K : Type*} [Field K] [LinearOrder K] [IsStric
   · exact mul_le_of_le_one_right hu hη1
   · rw [← sq_abs]
     nlinarith
+
+/-- The **weighted Cauchy–Schwarz inequality** for two terms, without quotients of the weights: for
+weights `0 ≤ M`, `0 ≤ N` and scales `0 < u`, `0 < v`,
+`M N (x + y)² / (u N + v M) ≤ M x² / u + N y² / v`. For positive weights, the left-hand side is
+`(x + y)² / (u / M + v / N)`. -/
+theorem mul_mul_add_sq_div_le {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+    {M N u v : K} (hM : 0 ≤ M) (hN : 0 ≤ N) (hu : 0 < u) (hv : 0 < v) (x y : K) :
+    M * N * (x + y) ^ 2 / (u * N + v * M) ≤ M * x ^ 2 / u + N * y ^ 2 / v := by
+  refine div_le_of_le_mul₀ (by positivity) (by positivity) ?_
+  -- the difference of the two sides is `(M v x - N u y)² / (u v)`
+  have h : (M * x ^ 2 / u + N * y ^ 2 / v) * (u * N + v * M) =
+      M * N * (x + y) ^ 2 + (M * v * x - N * u * y) ^ 2 / (u * v) := by
+    field_simp
+    ring
+  rw [h]
+  exact le_add_of_nonneg_right (by positivity)
 
 end LMLExplore

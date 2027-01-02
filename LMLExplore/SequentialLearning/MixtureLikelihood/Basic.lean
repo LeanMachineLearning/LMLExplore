@@ -363,11 +363,12 @@ theorem setLIntegral_stoppedHistMeasure_mixLikelihoodRatio_le [Countable α]
     (by rw [hν₀ a, h, exponentialFamilyMeasure_zero_measure])⟩
   -- for `φ` with natural parameters, the likelihood ratio of an observation between `φ` and `η`
   -- is the density of the bandit of `φ` against `ν₀`
-  have hprob : ∀ᵐ φ ∂π, ∀ a,
-      IsProbabilityMeasure ((ν₀ a).withDensity (expFamilyObsLikelihoodRatio ρ T φ η a)) := by
+  have hprob : ∀ᵐ φ ∂π, ∀ a, ∫⁻ y, expFamilyObsLikelihoodRatio ρ T φ η a y ∂(ν₀ a) ≤ 1 := by
     filter_upwards [hπ] with φ hφ a
-    rw [hν₀ a, withDensity_expFamilyObsLikelihoodRatio (hφ a) (hη_mem a)]
-    exact isProbabilityMeasure_exponentialFamilyMeasure (hφ a)
+    have := isProbabilityMeasure_exponentialFamilyMeasure (hφ a)
+    rw [← setLIntegral_univ, ← withDensity_apply _ .univ, hν₀ a,
+      withDensity_expFamilyObsLikelihoodRatio (hφ a) (hη_mem a)]
+    exact prob_le_one
   calc ∫⁻ x in S, mixLikelihoodRatio ρ T π C x ∂stoppedHistMeasure alg (Environment.bandit ν₀) S
   _ ≤ ∫⁻ x in S, ∫⁻ φ, ∏ t, expFamilyObsLikelihoodRatio ρ T φ η (x.2 t).action (x.2 t).feedback ∂π
         ∂stoppedHistMeasure alg (Environment.bandit ν₀) S :=

@@ -62,6 +62,11 @@ Complements to Mathlib's `ProbabilityTheory.gaussianReal`:
 * `LMLExplore.lintegral_ofReal_exp_gaussianReal_self`: the integral of this function under
   `𝒩(μ, v)` is `exp ((μ - m) ^ 2 / v)`; for `v ≠ 0`, it is the second moment of the density under
   `𝒩(m, v)`.
+* `LMLExplore.withDensity_ofReal_exp_mul_sub_sq_mul_gaussianReal`: for `-1 < t`, the measure with
+  density `y ↦ exp (y s - y ^ 2 t / 2)` with respect to `𝒩(0, 1)` is a multiple of
+  `𝒩(s / (1 + t), 1 / (1 + t))`. It is adapted from
+  `EValuesResearch/Results/SecondOrderIdentification/ExplicitEvidence.lean` in
+  `RemyDegenne/evalues_research` at commit `d64e10e`, an identity of densities for natural `t`.
 * `LMLExplore.hasSubgaussianMGF_sub_of_hasLaw_gaussianReal`: a random variable with law `𝒩(μ, v)`
   is `v`-sub-Gaussian around its mean, in the sense of `ProbabilityTheory.HasSubgaussianMGF`.
 * `LMLExplore.gaussianReal_map_sub_sq`: the law of `(X - m) ^ 2` for `X ∼ 𝒩(m, 1)` is the gamma
@@ -400,6 +405,32 @@ lemma lintegral_ofReal_exp_gaussianReal_self (m μ : ℝ) (v : ℝ≥0) :
   ring
 
 end TwoGaussians
+
+/-- For `-1 < t`, the measure with density `y ↦ exp (y s - y ^ 2 t / 2)` with respect to `𝒩(0, 1)`
+is the Gaussian law `𝒩(s / (1 + t), 1 / (1 + t))` with mass `exp (s ^ 2 / (2 (1 + t))) / √(1 + t)`.
+-/
+lemma withDensity_ofReal_exp_mul_sub_sq_mul_gaussianReal {t : ℝ} (ht : -1 < t) (s : ℝ) :
+    (gaussianReal 0 1).withDensity (fun y ↦ ENNReal.ofReal (exp (y * s - y ^ 2 * t / 2))) =
+      ENNReal.ofReal ((√(1 + t))⁻¹ * exp (s ^ 2 / (2 * (1 + t)))) •
+        gaussianReal (s / (1 + t)) (1 + t)⁻¹.toNNReal := by
+  have h : 0 < 1 + t := by linarith
+  rw [gaussianReal_of_var_ne_zero _ one_ne_zero, gaussianReal_of_var_ne_zero _ (by simpa using h),
+    ← withDensity_mul _ (measurable_gaussianPDF _ _) (by fun_prop),
+    ← withDensity_smul _ (measurable_gaussianPDF _ _)]
+  congr 1
+  ext y
+  simp only [Pi.mul_apply, Pi.smul_apply, smul_eq_mul, gaussianPDF_def]
+  rw [← ENNReal.ofReal_mul (gaussianPDFReal_nonneg _ _ _), ← ENNReal.ofReal_mul (by positivity)]
+  congr 1
+  -- complete the square in the exponent
+  simp only [gaussianPDFReal_def, Real.coe_toNNReal _ (inv_pos.2 h).le, NNReal.coe_one]
+  rw [mul_assoc, ← exp_add, mul_mul_mul_comm, ← exp_add]
+  congr 1
+  · rw [mul_one, sqrt_mul (by positivity) (1 + t)⁻¹, sqrt_inv]
+    field_simp
+  · congr 1
+    field_simp
+    ring
 
 /-- A random variable with law `𝒩(μ, v)` is `v`-sub-Gaussian around its mean `μ`. -/
 lemma hasSubgaussianMGF_sub_of_hasLaw_gaussianReal {Ω : Type*} {mΩ : MeasurableSpace Ω}
