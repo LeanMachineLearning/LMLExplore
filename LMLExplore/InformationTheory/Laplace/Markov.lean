@@ -56,8 +56,10 @@ chains of order `k` the context is the word of the last `k` letters. The word of
   `laplaceMarkovMeasure α k` is the product of the predictions of its letters.
 * `LMLExplore.prod_le_mul_wordProb_laplaceMarkovMeasure`: the loss of Laplace's rule of order `k`
   against a transition kernel of order `k` whose measures have mass at most `1`.
-* `LMLExplore.isProbabilityMeasure_universalMarkovMeasure`: for weights of sum `1`, the mixture is a
-  probability measure.
+* `LMLExplore.universalMarkovMeasure_apply_univ`: the total mass of the mixture is the sum of the
+  weights. It is a finite measure for weights of finite sum
+  (`LMLExplore.isFiniteMeasure_universalMarkovMeasure`), and a probability measure for weights of
+  sum `1` (`LMLExplore.isProbabilityMeasure_universalMarkovMeasure`).
 * `LMLExplore.mul_prod_le_mul_wordProb_universalMarkovMeasure`: the loss of the mixture against such
   a kernel of any order.
 
@@ -411,11 +413,21 @@ noncomputable def universalMarkovMeasure (w : ℕ → ℝ≥0∞) : Measure (ℕ
 lemma universalMarkovMeasure_def (w : ℕ → ℝ≥0∞) :
     universalMarkovMeasure α w = Measure.sum fun k ↦ w k • laplaceMarkovMeasure α k := (rfl)
 
+/-- The total mass of the universal law of sequences is the sum of the weights. -/
+@[simp]
+lemma universalMarkovMeasure_apply_univ (w : ℕ → ℝ≥0∞) :
+    universalMarkovMeasure α w Set.univ = ∑' k, w k := by
+  simp [universalMarkovMeasure_def, Measure.sum_apply]
+
+/-- For weights of finite sum, the universal law of sequences is a finite measure. -/
+lemma isFiniteMeasure_universalMarkovMeasure {w : ℕ → ℝ≥0∞} (hw : ∑' k, w k ≠ ∞) :
+    IsFiniteMeasure (universalMarkovMeasure α w) :=
+  ⟨by simpa [lt_top_iff_ne_top] using hw⟩
+
 /-- For weights of sum `1`, the universal law of sequences is a probability measure. -/
 lemma isProbabilityMeasure_universalMarkovMeasure {w : ℕ → ℝ≥0∞} (hw : ∑' k, w k = 1) :
-    IsProbabilityMeasure (universalMarkovMeasure α w) := by
-  refine ⟨?_⟩
-  simp [universalMarkovMeasure_def, Measure.sum_apply, hw]
+    IsProbabilityMeasure (universalMarkovMeasure α w) :=
+  ⟨by simpa using hw⟩
 
 /-- **The probability of a word under the universal law of sequences** is the mixture over the
 orders `k` of the products of the predictions of its letters by Laplace's rule of order `k`. -/

@@ -61,6 +61,8 @@ and the supremum over `𝓑` is not assumed to be measurable: its integral `∫�
   `E - u + v` that keeps an e-variable, with `u ≤ E`, does not increase the power, if each loss is
   `Q`-almost surely at most `E - u` where `u ≠ 0` or at least `E + v` where `v ≠ 0`, with one loss
   of the second kind.
+* `ProbabilityTheory.isGreatest_closure_insert_zero_range`: the supremum of the losses is the
+  greatest element of the closure of the set of the losses and of `0`.
 * `ProbabilityTheory.isGap_insert_zero_range_iff`: the gaps (`Set.IsGap`) of the set of the losses
   and of `0` are the connected components `Ioo l u`, `l < u`, of `Ioo 0 (⨆ b, L b)` deprived of the
   closure of the set of losses.
@@ -436,6 +438,13 @@ theorem IsConstAdmissible.lintegral_le_of_transfer [IsFiniteMeasure Q]
 
 /-! ### The gaps of the set of losses -/
 
+/-- The supremum of the losses is the greatest element of the closure of the set of the losses and
+of `0`. -/
+theorem isGreatest_closure_insert_zero_range (L : 𝓑 → ℝ≥0∞) :
+    IsGreatest (closure (insert 0 (range L))) (⨆ b, L b) := by
+  have h : IsLUB (insert 0 (range L)) (⨆ b, L b) := by simpa using (isLUB_iSup (f := L)).insert 0
+  exact ⟨h.mem_closure (insert_nonempty _ _), (upperBounds_closure _).ge h.1⟩
+
 /-- For `x ∈ Ioo l u`, the interval `Ioo l u` is a gap of the set of the losses and of `0` if and
 only if it is the connected component of `x` in `Ioo 0 (⨆ b, L b)` deprived of the closure of the
 set of losses [EVR26, Note 65, Section 2]. -/
@@ -443,7 +452,8 @@ theorem isGap_insert_zero_range_iff {l u x : ℝ≥0∞} (hx : x ∈ Ioo l u) :
     (insert 0 (range L)).IsGap l u ↔
       connectedComponentIn (Ioo 0 (⨆ b, L b) \ closure (range L)) x = Ioo l u := by
   have hm : IsGLB (insert 0 (range L)) 0 := by simpa using (isGLB_iInf (f := L)).insert 0
-  have hM : IsLUB (insert 0 (range L)) (⨆ b, L b) := by simpa using (isLUB_iSup (f := L)).insert 0
+  have hM : IsLUB (insert 0 (range L)) (⨆ b, L b) :=
+    (isLUB_congr (upperBounds_closure _)).1 (isGreatest_closure_insert_zero_range L).isLUB
   have h : Ioo 0 (⨆ b, L b) \ closure (insert 0 (range L)) =
       Ioo 0 (⨆ b, L b) \ closure (range L) := by
     rw [insert_eq, closure_union, closure_singleton, ← sdiff_sdiff]

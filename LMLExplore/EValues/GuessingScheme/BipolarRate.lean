@@ -13,6 +13,7 @@ import LMLExplore.Data.EReal.Inv
 import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.GuessingScheme.SeveralGuesses
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Basic
+import LMLExplore.MeasureTheory.Measure.Prod
 import LMLExplore.Probability.HasLaw
 import Statlib.ForMathlib.MeasureTheory.Integral.EReal.Prod
 
@@ -151,8 +152,7 @@ theorem mul_le_log_add_mul_bipolarRate [IsProbabilityMeasure π] [IsProbabilityM
   have hΨ (P : Measure 𝓧) [SigmaFinite P] : MeasurePreserving Ψ
       ((π.prod (Measure.pi fun _ ↦ P)).prod (Measure.pi fun _ ↦ P))
       (π.prod (Measure.pi fun _ ↦ P)) :=
-    ((MeasurePreserving.id π).prod (measurePreserving_piFinAppend P t m)).comp
-      (measurePreserving_prodAssoc π _ _)
+    (measurePreserving_piFinAppend P t m).id_prod_comp_prodAssoc π
   set X : 𝓢 × (Fin (t + m) → 𝓧) → ℝ≥0∞ := fun p ↦ Function.uncurry E (Ψ.symm p)
   -- Step 2: its mean under the null
   have hnull : ∀ μ ∈ image2 Measure.prod {π} (sampleNull S₁ (t + m)),

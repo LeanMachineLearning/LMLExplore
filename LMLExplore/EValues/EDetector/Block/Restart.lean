@@ -32,6 +32,10 @@ that grows under a post-change law makes the e-detector large soon after the cha
 
 * `ProbabilityTheory.isEProcessFrom_restartBlockProd`: the product of a block bet over the blocks
   after the first `j` observations, `0` off the block ends, is an e-process from time `j`.
+* `ProbabilityTheory.seqBlockProd_le_shiryaevRoberts_restartBlockProd`: for a bet `G` on `m ≥ 1`
+  observations, at the end of the block `q ≥ 1` after a change time `j`, the Shiryaev–Roberts
+  process of the restarted products is at least the product of `G` over the first `q` blocks after
+  `j`.
 * `ProbabilityTheory.isEDetector_blockRestartDetector`: the restarted block-bet process is an
   e-detector [Ram26, proof of Theorem 4.6].
 * `ProbabilityTheory.le_blockRestartDetector`: for a bet `G i` on `m i ≥ 1` observations, at the
@@ -86,6 +90,19 @@ theorem isEProcessFrom_restartBlockProd {m : ℕ} (hm : m ≠ 0) {G : (Fin m →
     simpa only [zero_mul, add_zero] using h
   · simpa only [seqBlockProd_zero, Pi.one_def] using isCondEVar_one
 
+/-- **The Shiryaev–Roberts process of the restarted products dominates the product after each change
+time.** For a bet `G` on `m ≥ 1` observations, at the end `j + q * m` of the block `q ≥ 1` after the
+change time `j`, the process is at least the product of `G` over the first `q` blocks of `m`
+observations after the first `j`. -/
+lemma seqBlockProd_le_shiryaevRoberts_restartBlockProd {m : ℕ} (hm : m ≠ 0)
+    (G : (Fin m → 𝓧) → ℝ≥0∞) (j : ℕ) {q : ℕ} (hq : q ≠ 0) (ω : ℕ → 𝓧) :
+    seqBlockProd m G q ((shift 𝓧)^[j] ω) ≤
+      shiryaevRoberts (restartBlockProd m G) (j + q * m) ω := by
+  rw [shiryaevRoberts_apply, ← restartBlockProd_add_mul hm G j q ω]
+  exact Finset.single_le_sum (f := fun i ↦ restartBlockProd m G i (j + q * m) ω)
+    (fun _ _ ↦ zero_le) (Finset.mem_range.2 (Nat.lt_add_of_pos_right
+      (Nat.mul_pos (Nat.pos_of_ne_zero hq) (Nat.pos_of_ne_zero hm))))
+
 /-- **The restarted block-bet e-detector** [Ram26, (4.14)]: for bets `G i` on blocks of `m i`
 observations and weights `w i`, the mixture `n ↦ ∑' i, w i * R_i n` of the Shiryaev–Roberts
 processes `R_i n = ∑ j < n, restartBlockProd (m i) (G i) j n` of the restarted products of the
@@ -126,16 +143,9 @@ over the first `q` blocks of `m i` observations after the first `j`. -/
 lemma le_blockRestartDetector {i : ℕ} (hm : m i ≠ 0) (j : ℕ) {q : ℕ} (hq : q ≠ 0) (ω : ℕ → 𝓧) :
     w i * seqBlockProd (m i) (G i) q ((shift 𝓧)^[j] ω) ≤
       blockRestartDetector m G w (j + q * m i) ω := by
-  have hj : j ∈ Finset.range (j + q * m i) := by
-    have := Nat.mul_pos (Nat.pos_of_ne_zero hq) (Nat.pos_of_ne_zero hm)
-    rw [Finset.mem_range]
-    omega
   rw [blockRestartDetector_def]
   refine le_trans ?_ (le_tsum _ i)
-  rw [shiryaevRoberts_apply]
-  -- at the block end `j + q * m i`, the restarted product is the product over `q` blocks
-  refine mul_le_mul_of_nonneg_left (le_of_eq_of_le ?_
-    (Finset.single_le_sum (fun _ _ ↦ zero_le) hj)) zero_le
-  exact (restartBlockProd_add_mul hm (G i) j q ω).symm
+  gcongr
+  exact seqBlockProd_le_shiryaevRoberts_restartBlockProd hm (G i) j hq ω
 
 end ProbabilityTheory

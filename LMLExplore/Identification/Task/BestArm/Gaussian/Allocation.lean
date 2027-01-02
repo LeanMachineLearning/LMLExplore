@@ -57,6 +57,9 @@ family of bandits with arms `ν μ c = 𝒩(μ c, v c)`.
   `LMLExplore.Identification.optAlloc_baiTask_gaussianBandit` and
   `LMLExplore.Identification.gameValue_baiTask_gaussianBandit` express them with the functions for
   variance one.
+* `LMLExplore.Identification.exists_sum_mul_sq_sub_lt_gaussianBaiValue`: if `a` is the unique best
+  arm of `μ`, then every allocation other than `gaussianBaiAlloc v μ a` has an alternative of cost
+  less than `gaussianBaiValue v μ a`.
 * `LMLExplore.Identification.analyticAt_gaussianBaiRoot`,
   `LMLExplore.Identification.analyticAt_gaussianBaiValue`,
   `LMLExplore.Identification.analyticAt_gaussianBaiAlloc`: the root, the value and the allocation
@@ -87,7 +90,9 @@ under this hypothesis.
 Adapted from `EValuesResearch/Results/SecondOrderIdentification/FirstOrder.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, where the arms have variance one and the
 optimality is proved without the characterization. The derivative of the root is adapted from
-`AltChart.lean` in the same directory, where it is computed in one direction.
+`AltChart.lean` in the same directory, where it is computed in one direction. The alternative of
+cost less than `D*` is adapted from `GaussianCounts.lean` in the same directory, at commit
+`d64e10e`, where it is an explicit vector.
 
 ## References
 
@@ -650,6 +655,31 @@ theorem gameValue_baiTask_gaussianReal (hv : ∀ c, v c ≠ 0)
     (baiTask ν id).gameValue μ = ENNReal.ofReal (gaussianBaiValue v μ a) := by
   rw [IdentTask.gameValue_eq_answerValue _ ((correct_baiTask_eq_singleton_iff ν id).2 ha),
     answerValue_baiTask_gaussianReal hv hν ha]
+
+/-- **An allocation that is not optimal has an alternative of cost less than `D*`.** For Gaussian
+arms `𝒩(μ c, v c)` with variances `v c ≠ 0`, at least two of them, and a vector of means `μ` with
+unique best arm `a`, let `w` be an allocation in the simplex other than `gaussianBaiAlloc v μ a`.
+Then there is a vector of means `l` with a unique best arm `b ≠ a` and the cost
+`∑ c, w c (μ c - l c)² / (2 v c) < gaussianBaiValue v μ a`. -/
+theorem exists_sum_mul_sq_sub_lt_gaussianBaiValue (hv : ∀ c, v c ≠ 0) (ha : ∀ b ≠ a, μ b < μ a)
+    {w : α → ℝ} (hw : w ∈ simplex α) (hne : w ≠ gaussianBaiAlloc v μ a) :
+    ∃ l : α → ℝ, (∃ b ≠ a, ∀ c ≠ b, l c < l b) ∧
+      ∑ c, w c * ((μ c - l c) ^ 2 / (2 * v c)) < gaussianBaiValue v μ a := by
+  -- the bandits with these arms, for the discrete σ-algebra on the arms
+  let : MeasurableSpace α := ⊤
+  let ν : (α → ℝ) → Kernel α ℝ := fun μ ↦ Bandits.gaussianMeanVarBandit fun c ↦ (μ c, v c)
+  have hν (μ : α → ℝ) (c : α) : ν μ c = gaussianReal (μ c) (v c) := by simp [ν]
+  have hw_opt : w ∉ (baiTask ν id).optAlloc μ a := by
+    rwa [optAlloc_baiTask_gaussianReal hv hν ha, mem_singleton_iff]
+  have h_lt : (baiTask ν id).altCost μ w a < ENNReal.ofReal (gaussianBaiValue v μ a) := by
+    rw [← answerValue_baiTask_gaussianReal hv hν ha]
+    exact lt_of_le_of_ne (IdentTask.altCost_le_answerValue _ hw)
+      fun h ↦ hw_opt ((IdentTask.mem_optAlloc_iff _).2 ⟨hw, h⟩)
+  simp only [IdentTask.altCost_def, iInf_lt_iff, exists_prop] at h_lt
+  obtain ⟨l, hl, hlt⟩ := h_lt
+  rw [IdentTask.cost_gaussianReal hv (by simpa using hν) (mem_simplex_iff.1 hw).1,
+    ENNReal.ofReal_lt_ofReal_iff (gaussianBaiValue_pos hv fun b hb ↦ (ha b hb).ne)] at hlt
+  exact ⟨l, (mem_alt_baiTask_iff ν id).1 hl, by simpa only [mul_div_assoc] using hlt⟩
 
 /-- For Gaussian arms `𝒩(μ c, v c)` with variances `v c ≠ 0`, at least two of them, and a vector of
 means `μ` with unique best arm `a`, the value `D*` of the game, as a real number, is

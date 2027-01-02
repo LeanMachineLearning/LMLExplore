@@ -12,7 +12,6 @@ public import Mathlib.Algebra.Order.Floor.Div
 import LMLExplore.Algebra.Order.Floor.Div
 import LMLExplore.Bandits.ArrayModel.AlgEnvSeq
 import LMLExplore.Bandits.ArrayModel.Stopping
-import LMLExplore.Data.ENat.Basic
 import LMLExplore.Data.Fintype.BigOperators
 import LMLExplore.EValues.BipolarRate.Design.Round
 import LMLExplore.EValues.BipolarRate.SparseScales
@@ -274,11 +273,10 @@ theorem eventually_forall_isTest_lintegral_arrayLaw_le [∀ a, IsProbabilityMeas
   filter_upwards [ProbabilityTheory.eventually_forall_isTest_lintegral_arrayLaw_le.{u} hΛ0 hΛ hc hε]
     with n hn 𝓤 𝓢 _ _ ρ _ R V hV hVt
   -- the shape of the first `n` rounds
-  have hτ := isStoppingTime_const R.runFiltration n
-  refine hn 𝓤 ρ (R.stoppedShape (fun _ ↦ n) n) V (R.measurable_stoppedShape measurable_const n)
-    (hτ.dependsOnBelow_stoppedShape n) (fun ω ↦ ?_) ?_ hVt
-  · rw [R.sum_stoppedShape_snd, min_self, WithTop.untopA_natCast]
-  · simpa using hτ.dependsOnBelow_indicator (by rwa [IsStoppingTime.measurableSpace_const]) n
+  exact hn 𝓤 ρ (R.stoppedShape (fun _ ↦ n) n) V (R.measurable_stoppedShape measurable_const n)
+    ((isStoppingTime_const R.runFiltration n).dependsOnBelow_stoppedShape n)
+    (fun ω ↦ (R.sum_stoppedShape_const_snd n ω).le)
+    (dependsOnBelow_of_measurable_runFiltration hV) hVt
 
 end LMLExplore.Bandits.SeedRule
 

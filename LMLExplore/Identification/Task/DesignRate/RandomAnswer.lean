@@ -14,7 +14,8 @@ import LMLExplore.Identification.Task.Expert.Basic
 At a model `θ` of an identification task with several correct answers, a `δ`-correct algorithm can
 choose its answer at random, and with infinitely many correct answers this can make the probability
 of each answer small. The constant of the lower bound on the sample complexity of [EVR26, Note 59,
-Theorem 18] is then not the largest rate `D_max(θ) = ⨆ i, D*_i(θ)` of an answer
+Theorem 18] (`LMLExplore.Identification.IdentTask.inv_randRate_le_liminf_sampleComplexity_div_log`)
+is then not the largest rate `D_max(θ) = ⨆ i, D*_i(θ)` of an answer
 (`LMLExplore.Identification.IdentTask.maxRate`) but the constant `D_rand(θ)` defined in this file.
 
 The blocks of shape `r : α → ℕ` are independent tables of the design `r`, and their rate
@@ -25,7 +26,11 @@ alternatives to `i` and if the blocks of shape `r` reject it slowly, `d_r(Λ) < 
 `|r| = ∑ a, r a`. Let `ω(θ, s)` be the infimum over `P` of the largest probability that a set `Λ` is
 dangerous. Then `D_rand(θ)` is the infimum of the speeds `s > 0` with `ω(θ, s) > 0`: below it, some
 random choices of an answer and of a design make every set of alternatives dangerous with an
-arbitrarily small probability only. A deterministic choice shows that `D_max(θ) ≤ D_rand(θ)`.
+arbitrarily small probability only. A deterministic choice shows that `D_max(θ) ≤ D_rand(θ)`. There
+is equality if, for every `s > D_max(θ)`, finitely many measurable sets of answers cover the answers
+and each of them has a set of alternatives to all its answers against which the rate of the designs
+is smaller than `s`. This holds for instance at an admissible model with finitely many correct
+answers, if the singletons of the space of answers are measurable.
 
 ## Main definitions
 
@@ -47,6 +52,16 @@ arbitrarily small probability only. A deterministic choice shows that `D_max(θ)
 * `LMLExplore.Identification.IdentTask.le_randRate_iff`: `c ≤ D_rand(θ)` if and only if
   `ω(θ, s) = 0` for every `s > 0` smaller than `c`.
 * `LMLExplore.Identification.IdentTask.maxRate_le_randRate`: `D_max(θ) ≤ D_rand(θ)`.
+* `LMLExplore.Identification.IdentTask.inv_card_le_dangerProb`: if `m` sets of models, against
+  which the rates of the designs are smaller than `s`, are sets of alternatives to all the answers
+  of `m` measurable sets that cover the answers, then `ω(θ, s) ≥ 1 / m`.
+* `LMLExplore.Identification.IdentTask.randRate_eq_toENNReal_maxRate`: `D_rand(θ) = D_max(θ)` if for
+  every `s > D_max(θ)` there are finitely many such sets.
+* `LMLExplore.Identification.IdentTask.randRate_eq_toENNReal_maxRate_of_finite_correct`: this
+  equality at an admissible model with finitely many correct answers, if the singletons of the
+  space of answers are measurable.
+* `LMLExplore.Identification.IdentTask.charTime_le_inv_randRate_of_finite_correct`:
+  `T*(θ) ≤ 1 / D_rand(θ)` under the same hypotheses.
 * `LMLExplore.Identification.IdentTask.randRate_le_randRate_restrict`,
   `LMLExplore.Identification.IdentTask.randRate_le_randRate_comap`: `D_rand(θ)` can only increase
   when the admissible models are restricted, or when the task is pulled back along a map of models.
@@ -59,7 +74,7 @@ of a set `Λ` and of a measurable set `C` of such answers.
 
 The definitions and results are adapted from `EValuesResearch/Results/SeveralAnswers/Basic.lean` and
 `EValuesResearch/Results/SeveralAnswers/RandomAnswers.lean` in `RemyDegenne/evalues_research` at
-commit `6db2ef6`.
+commit `6db2ef6`, and the equality `D_rand(θ) = D_max(θ)` from the second file at commit `d64e10e`.
 
 ## References
 
@@ -156,6 +171,25 @@ lemma slowDesigns_mono (hs : s ≤ s') (h : Λ ⊆ Λ') :
 
 lemma measurableSet_slowDesigns (θ : Θ) (s : ℝ) (Λ : Set Θ) :
     MeasurableSet (task.slowDesigns θ s Λ) := (Set.to_countable _).measurableSet
+
+/-- If the rate of the designs against the laws of the arms at the models of `Λ` is smaller than
+`s`, every design rejects `Λ` slowly at the speed `s`. -/
+lemma slowDesigns_eq_univ
+    (h : designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' Λ) < s) :
+    task.slowDesigns θ s Λ = Set.univ := by
+  obtain ⟨t, ht, hts⟩ := EReal.lt_iff_exists_real_btwn.1 h
+  refine Set.eq_univ_of_forall fun r ↦ task.mem_slowDesigns_iff.2 ?_
+  have hr : 0 < ∑ a, r.val a := Fintype.sum_pos (pos_iff_ne_zero.2 r.property)
+  calc task.blockRate θ r Λ
+  _ ≤ ((∑ a, r.val a : ℕ) : EReal) *
+      designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' Λ) :=
+    task.blockRate_le_mul_designRate θ r.property Λ
+  _ ≤ ((t * (∑ a, r.val a : ℕ) : ℝ) : EReal) := by
+    rw [mul_comm t, EReal.coe_mul, EReal.coe_natCast]
+    gcongr
+  _ < ((s * (∑ a, r.val a : ℕ) : ℝ) : EReal) :=
+    EReal.coe_lt_coe_iff.2 (mul_lt_mul_of_pos_right (EReal.coe_lt_coe_iff.1 hts)
+      (Nat.cast_pos.2 hr))
 
 @[simp]
 lemma slowDesigns_restrict (S : Set Θ) (θ : Θ) (s : ℝ) (Λ : Set Θ) :
@@ -359,5 +393,84 @@ theorem maxRate_le_randRate (θ : Θ) : (task.maxRate θ).toENNReal ≤ task.ran
   rw [Measure.dirac_apply' _ (hC.prod (task.measurableSet_slowDesigns θ s Λ)),
     Set.indicator_of_notMem]
   exact fun h ↦ (hri.trans_le (task.blockRate_anti (hCΛ i h.1))).not_gt h.2
+
+/-! ### Finitely many sets of alternatives that cover the answers -/
+
+/-- Let `S` be a finite set of pairs `(Λ, C)` of a set `Λ` of models and of a measurable set `C` of
+answers to which all the members of `Λ` are alternatives. If the sets `C` cover the answers and the
+rates of the designs against the sets `Λ` are smaller than `s`, then `ω(θ, s) ≥ 1 / #S`: whatever
+the law of the answer, one of the sets `Λ` is dangerous with probability at least `1 / #S`. -/
+lemma inv_card_le_dangerProb {S : Finset (Set Θ × Set ℐ)} (hSm : ∀ p ∈ S, MeasurableSet p.2)
+    (hSalt : ∀ p ∈ S, ∀ i ∈ p.2, p.1 ⊆ task.alt i) (hScover : ∀ i, ∃ p ∈ S, i ∈ p.2)
+    (hSs : ∀ p ∈ S, designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' p.1) < s) :
+    (S.card : ℝ≥0∞)⁻¹ ≤ task.dangerProb θ s := by
+  refine le_dangerProb fun P hP ↦ ?_
+  -- there are an answer and an arm, since there is a law of an answer and of a design `r ≠ 0`
+  obtain ⟨i, r, hr⟩ := P.nonempty_of_neZero
+  obtain ⟨a, -⟩ := Function.ne_iff.1 hr
+  have : Nonempty α := ⟨a⟩
+  have hne : S.Nonempty := (hScover i).imp fun p hp ↦ hp.1
+  obtain ⟨p, hp, hle⟩ : ∃ p ∈ S, (S.card : ℝ≥0∞)⁻¹ ≤ P (p.2 ×ˢ Set.univ) := by
+    refine ENNReal.exists_le_of_sum_le hne ?_
+    calc ∑ _p ∈ S, (S.card : ℝ≥0∞)⁻¹
+    _ = P Set.univ := by
+      rw [Finset.sum_const, nsmul_eq_mul, measure_univ,
+        ENNReal.mul_inv_cancel (Nat.cast_ne_zero.2 hne.card_ne_zero) (ENNReal.natCast_ne_top _)]
+    _ ≤ P (⋃ p ∈ S, p.2 ×ˢ Set.univ) := measure_mono fun x _ ↦ by
+      simpa using hScover x.1
+    _ ≤ ∑ p ∈ S, P (p.2 ×ˢ Set.univ) := measure_biUnion_finset_le S _
+  exact ⟨p.1, (nonempty_of_designRate_ne_top (ne_top_of_lt (hSs p hp))).of_image, p.2, hSm p hp,
+    hSalt p hp, by rwa [task.slowDesigns_eq_univ (hSs p hp)]⟩
+
+/-- **`D_rand = D_max` under a finite cover of the answers** [EVR26, Note 59, Proposition 19].
+Suppose that for every `s > D_max(θ)` there are finitely many pairs `(Λ, C)` of a set `Λ` of models
+and of a measurable set `C` of answers to which all the members of `Λ` are alternatives, such that
+the sets `C` cover the answers and that the rate of the designs against every `Λ` is smaller than
+`s`. Then drawing the answer at random does not increase the rate: `D_rand(θ) = D_max(θ)`. -/
+theorem randRate_eq_toENNReal_maxRate
+    (h : ∀ s : ℝ, task.maxRate θ < s → ∃ S : Finset (Set Θ × Set ℐ),
+      (∀ p ∈ S, MeasurableSet p.2) ∧ (∀ p ∈ S, ∀ i ∈ p.2, p.1 ⊆ task.alt i) ∧
+      (∀ i, ∃ p ∈ S, i ∈ p.2) ∧
+      ∀ p ∈ S, designRate (fun a ↦ task.ν θ a) ((fun θ' a ↦ task.ν θ' a) '' p.1) < s) :
+    task.randRate θ = (task.maxRate θ).toENNReal := by
+  refine le_antisymm (not_lt.1 fun hlt ↦ ?_) (task.maxRate_le_randRate θ)
+  obtain ⟨s, -, hs, hs'⟩ := ENNReal.lt_iff_exists_real_btwn.1 hlt
+  have hmax : task.maxRate θ < s := by
+    contrapose! hs
+    simpa using EReal.toENNReal_le_toENNReal hs
+  obtain ⟨S, hSm, hSalt, hScover, hSs⟩ := h s hmax
+  refine hs'.not_ge (randRate_le (ENNReal.ofReal_pos.1 (bot_le.trans_lt hs)) ?_)
+  exact (ENNReal.inv_pos.2 (ENNReal.natCast_ne_top _)).trans_le
+    (inv_card_le_dangerProb hSm hSalt hScover hSs)
+
+/-- **`D_rand = D_max` for finitely many correct answers** [EVR26, Note 59, Proposition 19]. At an
+admissible model `θ` with finitely many correct answers, in a space of answers whose singletons are
+measurable, `D_rand(θ) = D_max(θ)`. -/
+theorem randRate_eq_toENNReal_maxRate_of_finite_correct [MeasurableSingletonClass ℐ]
+    (hθ : θ ∈ task.M) (hfin : (task.correct θ).Finite) :
+    task.randRate θ = (task.maxRate θ).toENNReal := by
+  classical
+  refine randRate_eq_toENNReal_maxRate fun s hs ↦ ?_
+  cases isEmpty_or_nonempty ℐ
+  · exact ⟨∅, by simp, by simp, isEmptyElim, by simp⟩
+  -- the set `{θ}` covers the wrong answers, and the alternatives to each correct answer cover it
+  refine ⟨insert ({θ}, (task.correct θ)ᶜ) (hfin.toFinset.image fun i ↦ (task.alt i, {i})),
+    ?_, ?_, fun i ↦ ?_, ?_⟩
+  · simpa using hfin.measurableSet
+  · simp +contextual [task.mem_alt_iff, hθ]
+  · by_cases hi : i ∈ task.correct θ <;> simp [hi]
+  · simp only [Finset.forall_mem_insert, Finset.forall_mem_image, Set.image_singleton,
+      ← answerRate_def, designRate_eq_zero_of_mem (Set.mem_singleton _)]
+    exact ⟨(task.maxRate_nonneg θ).trans_lt hs,
+      fun i _ ↦ (task.answerRate_le_maxRate θ i).trans_lt hs⟩
+
+/-- At an admissible model `θ` with finitely many correct answers, in a space of answers whose
+singletons are measurable, `T*(θ) ≤ 1 / D_rand(θ)`. -/
+lemma charTime_le_inv_randRate_of_finite_correct [MeasurableSingletonClass ℐ]
+    (hθ : θ ∈ task.M) (hfin : (task.correct θ).Finite) :
+    task.charTime θ ≤ (task.randRate θ)⁻¹ := by
+  -- `D_rand(θ) = D_max(θ) ≤ D(θ) = T*(θ)⁻¹`
+  rw [charTime_def, ENNReal.inv_le_inv, randRate_eq_toENNReal_maxRate_of_finite_correct hθ hfin]
+  simpa using EReal.toENNReal_le_toENNReal (task.maxRate_le_gameValue hθ)
 
 end LMLExplore.Identification.IdentTask

@@ -6,7 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.EDetector.AverageRunLength
-public import LMLExplore.EValues.EDetector.BlockRestart
+public import LMLExplore.EValues.EDetector.Block.Restart
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure
 

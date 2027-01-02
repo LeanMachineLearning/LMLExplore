@@ -13,6 +13,7 @@ import LMLExplore.Probability.Moments.Covariance.Basic
 import Mathlib.MeasureTheory.Integral.Pi
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import TauCeti.Probability.Distributions.Gaussian.Pi
+import TauCeti.Probability.Distributions.Gaussian.Symmetry
 
 /-!
 # The noise of the rivals of an arm, and the mean of its maximum
@@ -50,6 +51,8 @@ is arbitrary, and each statement has the sign conditions that it needs.
   and `LMLExplore.Identification.covariance_rivalNoise`: the vector `Y` is Gaussian and centered
   and, for nonnegative proportions, its coordinates have variance one and the covariance of `Y_i`
   and `Y_j` is `√(ϱ_i ϱ_j)` for two distinct rivals.
+* `LMLExplore.Identification.measureReal_forall_rivalNoise_le`: the probability that the noises are
+  at most given thresholds is the same if the sign of `G_a` is changed.
 * `LMLExplore.Identification.expectedMaxRivalNoise_eq_zero`: `κ = 0` for at most two arms.
 * `LMLExplore.Identification.expectedMaxRivalNoise_pos`: `0 < κ` for at least three arms, if the
   proportions are nonnegative and `0 < w a`.
@@ -68,7 +71,8 @@ so no statement needs the sum of the weights to be one.
 
 Adapted from the files `Basic.lean`, `MaxNoise.lean`, `Constants.lean` and `AltChart.lean` of
 `EValuesResearch/Results/SecondOrderIdentification/` in `RemyDegenne/evalues_research` at commit
-`6db2ef6`.
+`6db2ef6`. The change of the sign of `G_a` is a step of a proof of `GaussianCounts.lean` in the same
+directory, at commit `d64e10e`.
 
 ## References
 
@@ -241,6 +245,26 @@ lemma variance_rivalNoise_sub_rivalNoise (ha0 : 0 ≤ w a) (hi0 : 0 ≤ w i) (hj
   rw [variance_sub (h.eval i).memLp_two (h.eval j).memLp_two, variance_rivalNoise ha0 hi0 hi,
     variance_rivalNoise ha0 hj0 hj, covariance_rivalNoise ha0 hi0 hi hj hij]
   ring
+
+/-- For independent standard Gaussian variables, the noises `√ϱ_j g_a + √(1 - ϱ_j) g_j` of the
+rivals of the arm `a` are all at most given thresholds with the same probability as the variables
+`√(1 - ϱ_j) g_j - √ϱ_j g_a`, in which the sign of `g_a` is changed. -/
+lemma measureReal_forall_rivalNoise_le (w : α → ℝ) (a : α) (x : α → ℝ) :
+    (Measure.pi fun _ : α ↦ gaussianReal 0 1).real {g | ∀ j ≠ a, rivalNoise w a j g ≤ x j} =
+      (Measure.pi fun _ : α ↦ gaussianReal 0 1).real
+        {g | ∀ j ≠ a, √(1 - rivalShare w a j) * g j - √(rivalShare w a j) * g a ≤ x j} := by
+  classical
+  have hind : iIndepFun (fun c (g : α → ℝ) ↦ g c) (Measure.pi fun _ : α ↦ gaussianReal 0 1) :=
+    iIndepFun_pi (X := fun _ x ↦ x) fun _ ↦ aemeasurable_id
+  have h_sign := (hind.hasLaw_pi_mul_gaussianReal_of_abs_eq_one (σ := fun _ ↦ 1)
+    (fun c ↦ (measurePreserving_eval (fun _ : α ↦ gaussianReal 0 1) c).hasLaw)
+    (η := Pi.mulSingle a (-1)) fun c ↦ by by_cases hc : c = a <;> simp [hc]).measurePreserving
+      (by fun_prop)
+  rw [← h_sign.measureReal_preimage (MeasurableSet.nullMeasurableSet (by measurability))]
+  congr 1 with g
+  refine forall₂_congr fun j hj ↦ ?_
+  simp only [rivalNoise_def, Pi.mulSingle_eq_same, Pi.mulSingle_eq_of_ne hj]
+  ring_nf
 
 /-! ### The mean of the maximum -/
 

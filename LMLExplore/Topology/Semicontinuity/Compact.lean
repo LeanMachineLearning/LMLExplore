@@ -9,7 +9,7 @@ public import Mathlib.Topology.MetricSpace.Thickening
 public import Mathlib.Topology.Semicontinuity.Basic
 
 /-!
-# Lower semicontinuity and compact sets
+# Semicontinuity and compact sets
 
 **Uniform neighbourhoods.** Let `f : X × Y → β` be lower semicontinuous within `univ ×ˢ s` at every
 point `(x, y)` with `y` in a compact set `C`, and let `c < f (x, y)` for all `y ∈ C`. By compactness
@@ -21,6 +21,10 @@ product neighbourhood `U × ball y η`.
 sequence, that are lower semicontinuous on a compact set `K`. If each of them takes a value at most
 `c` on `K`, then they all do at a common point of `K`.
 
+**Finite subfamilies.** Let `f i`, `i ∈ A`, be functions that are upper semicontinuous on a compact
+set `K`, such that at every point of `K` one of them is less than `c`. Then finitely many of them
+are enough, and they are less than some `b < c` that does not depend on the point.
+
 ## Main statements
 
 * `IsCompact.exists_forall_mem_thickening_lt_of_lowerSemicontinuousWithinAt`: a neighbourhood `U`
@@ -28,6 +32,8 @@ sequence, that are lower semicontinuous on a compact set `K`. If each of them ta
 * `IsCompact.exists_mem_forall_le_of_directed`: for a nonempty directed family of functions `f i`
   with values in a linear order, lower semicontinuous on a compact set `K` and each at most `c` at
   some point of `K`, a point of `K` at which they are all at most `c`.
+* `IsCompact.exists_finset_forall_exists_lt_of_upperSemicontinuousOn`: a finite set `t ⊆ A` and
+  `b < c` such that at every point of `K` some `f i` with `i ∈ t` is less than `b`.
 
 ## Implementation notes
 
@@ -35,6 +41,11 @@ sequence, that are lower semicontinuous on a compact set `K`. If each of them ta
 `exists_mem_cellClosure_klDiv_le` in `EValuesResearch/Results/ExplicitEProcesses/Refining.lean` in
 `RemyDegenne/evalues_research` at commit `d64e10e`, where the functions are relative entropies and
 the point is the limit of a subsequence.
+
+`IsCompact.exists_finset_forall_exists_lt_of_upperSemicontinuousOn` is the compactness step of the
+proof of `exists_finset_forall_far_measureReal_le` in
+`EValuesResearch/Results/SecondOrderIdentification/GaussianCounts.lean` in
+`RemyDegenne/evalues_research` at commit `d64e10e`, where the functions are linear.
 -/
 
 public section
@@ -74,3 +85,31 @@ theorem IsCompact.exists_mem_forall_le_of_directed {ι γ : Type*} [Nonempty ι]
     obtain ⟨x, hx, hxc⟩ := hc j
     exact ⟨x, hx, Set.mem_iInter₂.2 fun i hi ↦ ((hKv i).le ⟨hx, (hj i hi x).trans hxc⟩).2⟩
   exact ⟨x, hxK, fun i ↦ ((hKv i).ge ⟨hxK, Set.mem_iInter.1 hx i⟩).2⟩
+
+/-- Let `f i`, for `i ∈ A`, be functions that are upper semicontinuous on a compact set `K`, with
+values in a dense linear order without minimum. If for every `x ∈ K` there is `i ∈ A` with
+`f i x < c`, then there are a finite set `t ⊆ A` and `b < c` such that for every `x ∈ K` there is
+`i ∈ t` with `f i x < b`. -/
+theorem IsCompact.exists_finset_forall_exists_lt_of_upperSemicontinuousOn {ι X β : Type*}
+    [TopologicalSpace X] [LinearOrder β] [DenselyOrdered β] [NoMinOrder β] {K : Set X}
+    (hK : IsCompact K) {A : Set ι} {f : ι → X → β} (hf : ∀ i ∈ A, UpperSemicontinuousOn (f i) K)
+    {c : β} (h : ∀ x ∈ K, ∃ i ∈ A, f i x < c) :
+    ∃ t : Finset ι, ↑t ⊆ A ∧ ∃ b < c, ∀ x ∈ K, ∃ i ∈ t, f i x < b := by
+  classical
+  refine hK.induction_on
+    (p := fun s ↦ ∃ t : Finset ι, ↑t ⊆ A ∧ ∃ b < c, ∀ x ∈ s, ∃ i ∈ t, f i x < b)
+    ?_ ?_ ?_ fun x hx ↦ ?_
+  · obtain ⟨b, hb⟩ := exists_lt c
+    exact ⟨∅, by simp, b, hb, by simp⟩
+  · rintro s s' hs ⟨t, ht, b, hb, hlt⟩
+    exact ⟨t, ht, b, hb, fun x hx ↦ hlt x (hs hx)⟩
+  · rintro s s' ⟨t, ht, b, hb, hlt⟩ ⟨t', ht', b', hb', hlt'⟩
+    refine ⟨t ∪ t', by simp [ht, ht'], max b b', max_lt hb hb', fun x hx ↦ ?_⟩
+    rcases hx with hx | hx
+    · obtain ⟨i, hi, hix⟩ := hlt x hx
+      exact ⟨i, Finset.mem_union_left _ hi, hix.trans_le (le_max_left _ _)⟩
+    · obtain ⟨i, hi, hix⟩ := hlt' x hx
+      exact ⟨i, Finset.mem_union_right _ hi, hix.trans_le (le_max_right _ _)⟩
+  · obtain ⟨i, hi, hix⟩ := h x hx
+    obtain ⟨b, hib, hbc⟩ := exists_between hix
+    exact ⟨{y | f i y < b}, hf i hi x hx b hib, {i}, by simpa using hi, b, hbc, by simp⟩

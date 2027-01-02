@@ -17,6 +17,7 @@ import LMLExplore.EValues.EVariable
 import LMLExplore.Geometry.Convex.ConvexSpace.Defs
 import LMLExplore.Identification.MultipleAnswerLowerBound
 import LMLExplore.Identification.Task.DesignRate.Basic
+import LMLExplore.Identification.Task.Minimax
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.HasLaw
 import LMLExplore.SequentialLearning.StoppedHistory

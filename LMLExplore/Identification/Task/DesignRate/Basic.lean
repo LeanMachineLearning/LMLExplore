@@ -201,8 +201,7 @@ theorem designRate_le_inv_charTime (hi : i ∈ task.correct θ) :
 
 /-- The rate of an answer vanishes at its alternatives. -/
 lemma answerRate_eq_zero_of_mem_alt (hθ : θ ∈ task.alt i) : task.answerRate θ i = 0 :=
-  ((task.answerRate_le_answerValue θ i).trans_eq
-    (by simp [task.answerValue_eq_zero_of_mem_alt hθ])).antisymm (task.answerRate_nonneg θ i)
+  designRate_eq_zero_of_mem ⟨θ, hθ, rfl⟩
 
 /-- **Only the correct answers contribute to the largest rate.** At an admissible model that has a
 correct answer, `D_max(θ)` is the supremum of the rates of the correct answers. -/

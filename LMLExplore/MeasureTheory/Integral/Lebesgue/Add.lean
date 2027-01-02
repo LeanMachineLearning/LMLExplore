@@ -7,6 +7,7 @@ module
 
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Add
 public import Mathlib.Topology.Semicontinuity.Defs
+import Mathlib.MeasureTheory.Integral.Lebesgue.DominatedConvergence
 import Mathlib.Topology.Semicontinuity.Basic
 import LMLExplore.Topology.Semicontinuity.ENNReal
 
@@ -39,8 +40,14 @@ import LMLExplore.Topology.Semicontinuity.ENNReal
   `g * min f n` over `n : ℕ`, with no measurability assumption on `f`.
 * `MeasureTheory.lintegral_eq_iSup_lintegral_min_natCast`: the lower integral of any `f` is the
   supremum of the lower integrals of its truncations `min f n` over `n : ℕ`.
-* `MeasureTheory.lintegral_min_const_eq_add`: for a measurable `f`, the integral of `min f c` is
-  the integral of `f` on `{f ≤ c}` plus `c * μ {c < f}`.
+* `MeasureTheory.lintegral_min_const_le_add`, `MeasureTheory.lintegral_min_const_eq_add_of_ae`: the
+  integral of `min f c` is at most the integral of `f` on `s` plus `c * μ sᶜ`, for every set `s`,
+  with equality if `s` is null measurable and almost everywhere `f ≤ c` on `s` and `c ≤ f` outside
+  of `s`. `MeasureTheory.lintegral_min_const_eq_add` is the case of `s = {f ≤ c}`, for a measurable
+  `f`.
+* `MeasureTheory.setLIntegral_le_of_lintegral_min_const_le`: in the same case of equality, if
+  `c * μ sᶜ` is finite and `∫⁻ min f c ≤ ∫⁻ min g c`, then the integral of `f` on `s` is at most
+  that of `g`.
 * `MeasureTheory.lintegral_min_const_lt_of_add_eq`: if almost everywhere `g + u = f + v`, and
   `f + v ≤ c` where `v ≠ 0`, with `∫⁻ u < ∫⁻ v` for an almost everywhere measurable `u`, then
   `∫⁻ min f c < ∫⁻ min g c` if the left-hand side is finite.
@@ -49,6 +56,8 @@ import LMLExplore.Topology.Semicontinuity.ENNReal
 * `MeasureTheory.lintegral_min_div_zero`, `MeasureTheory.lowerSemicontinuous_lintegral_min_div`: for
   an almost everywhere measurable `f`, the integral of `min (f / c) 1` is lower semicontinuous in
   `c : ℝ≥0∞`, and is the measure of `{f ≠ 0}` at `c = 0`.
+* `MeasureTheory.continuous_lintegral_min_const`: for a finite measure and an almost everywhere
+  measurable `f`, the integral of `min f c` is continuous in `c : ℝ≥0∞`.
 * `MeasureTheory.lintegral_ofReal_smul_add_smul_ne_top` and
   `MeasureTheory.toReal_lintegral_ofReal_smul_add_smul`: against the mixture
   `ofReal a • μ + ofReal b • ν` of two measures, a function with finite integrals against `μ` and
@@ -181,19 +190,47 @@ lemma lintegral_eq_iSup_lintegral_min_natCast (f : α → ℝ≥0∞) :
   simpa only [one_mul] using lintegral_mul_eq_iSup_lintegral_mul_min_natCast
     (μ := μ) (g := fun _ ↦ 1) aemeasurable_const f
 
+/-- For every set `s`, the integral of the truncation `min f c` is at most the integral of `f` on
+`s`, plus `c` times the measure of the complement of `s`. No measurability assumption is needed. -/
+lemma lintegral_min_const_le_add (f : α → ℝ≥0∞) (c : ℝ≥0∞) (s : Set α) :
+    ∫⁻ x, min (f x) c ∂μ ≤ ∫⁻ x in s, f x ∂μ + c * μ sᶜ := by
+  rw [← setLIntegral_univ, ← Set.union_compl_self s, ← setLIntegral_const]
+  exact (lintegral_union_le _ _ _).trans (add_le_add (lintegral_mono fun x ↦ min_le_left _ _)
+    (lintegral_mono fun x ↦ min_le_right _ _))
+
+/-- If almost everywhere `f ≤ c` on a null measurable set `s` and `c ≤ f` outside of `s`, then the
+integral of the truncation `min f c` is the integral of `f` on `s`, plus `c` times the measure of
+the complement of `s`. The function `f` need not be measurable. -/
+lemma lintegral_min_const_eq_add_of_ae {f : α → ℝ≥0∞} {c : ℝ≥0∞} {s : Set α}
+    (hs : NullMeasurableSet s μ) (hfc : ∀ᵐ x ∂μ, x ∈ s → f x ≤ c)
+    (hcf : ∀ᵐ x ∂μ, x ∉ s → c ≤ f x) :
+    ∫⁻ x, min (f x) c ∂μ = ∫⁻ x in s, f x ∂μ + c * μ sᶜ := by
+  rw [← lintegral_add_compl₀ _ hs, ← setLIntegral_const]
+  congr 1
+  · exact setLIntegral_congr_fun_ae₀ hs (hfc.mono fun x hx hxs ↦ min_eq_left (hx hxs))
+  · exact setLIntegral_congr_fun_ae₀ hs.compl (hcf.mono fun x hx hxs ↦ min_eq_right (hx hxs))
+
+/-- Suppose that almost everywhere `f ≤ c` on a null measurable set `s` and `c ≤ f` outside of `s`,
+where `c * μ sᶜ` is finite. If the integral of `min f c` is at most that of `min g c`, then the
+integral of `f` on `s` is at most that of `g`. The functions need not be measurable. -/
+lemma setLIntegral_le_of_lintegral_min_const_le {f g : α → ℝ≥0∞} {c : ℝ≥0∞} {s : Set α}
+    (hs : NullMeasurableSet s μ) (hfc : ∀ᵐ x ∂μ, x ∈ s → f x ≤ c)
+    (hcf : ∀ᵐ x ∂μ, x ∉ s → c ≤ f x) (hc : c * μ sᶜ ≠ ∞)
+    (h : ∫⁻ x, min (f x) c ∂μ ≤ ∫⁻ x, min (g x) c ∂μ) :
+    ∫⁻ x in s, f x ∂μ ≤ ∫⁻ x in s, g x ∂μ := by
+  rw [lintegral_min_const_eq_add_of_ae hs hfc hcf] at h
+  exact (ENNReal.add_le_add_iff_right hc).1 (h.trans (lintegral_min_const_le_add g c s))
+
 /-- The integral of the truncation `min f c` of a measurable `f` is the integral of `f` on
 `{f ≤ c}`, plus `c` times the measure of `{c < f}`. -/
 lemma lintegral_min_const_eq_add {f : α → ℝ≥0∞} (hf : Measurable f) (c : ℝ≥0∞) :
     ∫⁻ x, min (f x) c ∂μ = ∫⁻ x in {x | f x ≤ c}, f x ∂μ + c * μ {x | c < f x} := by
-  have hs : MeasurableSet {x | f x ≤ c} := measurableSet_le hf measurable_const
   have hc : {x | f x ≤ c}ᶜ = {x | c < f x} := by
     ext x
     simp
-  rw [← lintegral_add_compl _ hs, ← setLIntegral_const, hc]
-  congr 1
-  · exact setLIntegral_congr_fun hs fun x hx ↦ min_eq_left hx
-  · exact setLIntegral_congr_fun (measurableSet_lt measurable_const hf) fun x hx ↦
-      min_eq_right (le_of_lt hx)
+  rw [← hc]
+  exact lintegral_min_const_eq_add_of_ae (measurableSet_le hf measurable_const).nullMeasurableSet
+    (ae_of_all _ fun x hx ↦ hx) (ae_of_all _ fun x hx ↦ (not_le.1 hx).le)
 
 /-- Let `g + u = f + v` almost everywhere, where `u` is almost everywhere measurable and the
 integral of `v` is larger than that of `u`. If the level `c` is almost everywhere at least `f + v`
@@ -292,7 +329,7 @@ theorem SimpleFunc.tendsto_lintegral_of_tendsto_measure (f : SimpleFunc α ℝ�
 
 end Setwise
 
-/-! ### The integral of `min (f / c) 1` as a function of the level `c` -/
+/-! ### The integrals of `min (f / c) 1` and `min f c` as functions of the level `c` -/
 
 section MinDiv
 
@@ -323,6 +360,26 @@ theorem lowerSemicontinuous_lintegral_min_div (hf : AEMeasurable f μ) :
     LowerSemicontinuous fun c ↦ ∫⁻ x, min (f x / c) 1 ∂μ :=
   lowerSemicontinuous_lintegral (fun c ↦ (hf.div_const c).min aemeasurable_const)
     fun x ↦ (ENNReal.lowerSemicontinuous_const_div (f x)).inf lowerSemicontinuous_const
+
+/-- For a finite measure and an almost everywhere measurable `f`, the integral of `min f c` is a
+continuous function of the level `c ∈ [0, ∞]`. -/
+theorem continuous_lintegral_min_const [IsFiniteMeasure μ] (hf : AEMeasurable f μ) :
+    Continuous fun c ↦ ∫⁻ x, min (f x) c ∂μ := by
+  refine continuous_iff_continuousAt.2 fun c ↦ ?_
+  rcases eq_or_ne c ∞ with rfl | hc
+  · have hlsc : LowerSemicontinuous fun c ↦ ∫⁻ x, min (f x) c ∂μ :=
+      lowerSemicontinuous_lintegral (fun c ↦ hf.min aemeasurable_const)
+        fun x ↦ (continuous_const.min continuous_id).lowerSemicontinuous
+    exact tendsto_of_le_liminf_of_limsup_le (lowerSemicontinuous_iff_le_liminf.1 hlsc ∞)
+      (limsup_le_of_le (by isBoundedDefault)
+        (.of_forall fun c ↦ lintegral_mono fun x ↦ min_le_min_left _ le_top))
+  · refine tendsto_lintegral_filter_of_dominated_convergence' (fun _ ↦ c + 1)
+      (.of_forall fun _ ↦ hf.min aemeasurable_const) ?_ ?_
+      (ae_of_all _ fun x ↦ tendsto_const_nhds.min tendsto_id)
+    · filter_upwards [eventually_le_nhds (ENNReal.lt_add_right hc one_ne_zero)] with d hd
+      exact ae_of_all _ fun x ↦ (min_le_right _ _).trans hd
+    · rw [lintegral_const]
+      exact ENNReal.mul_ne_top (by finiteness) (measure_ne_top _ _)
 
 end MinDiv
 

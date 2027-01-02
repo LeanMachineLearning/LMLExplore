@@ -31,7 +31,9 @@ almost surely distinct, and in particular for i.i.d. variables whose law has no 
 The property determines the law of the comparisons `X i < X j` of all the members of the family: two
 families with uniformly random ranks, on any probability spaces and with values in any ordered
 spaces, have comparisons with the same law, and two laws with this property agree on the σ-algebra
-`rankSigma X` of the ranks. A statement on ranks can thus be proved for one i.i.d. sequence.
+`rankSigma X` of the ranks. Two events that are the same function of the order of finitely many
+members, one for each family, have the same probability. A statement on ranks can thus be proved for
+one i.i.d. sequence.
 
 The variables have values in a linear order with a second countable topology for which the order is
 closed, and open sets are measurable: for instance `ℝ` or `[-∞, ∞]`.
@@ -55,6 +57,10 @@ closed, and open sets are measurable: for instance `ℝ` or `[-∞, ∞]`.
   families with uniformly random ranks have the same law.
 * `ProbabilityTheory.HasUniformRanks.measure_eq_of_measurableSet_rankSigma`: two laws under which
   `X` has uniformly random ranks agree on the σ-algebra of the ranks of `X`.
+* `ProbabilityTheory.HasUniformRanks.measure_eq_of_forall_lt_iff`: let `X` and `Y` have uniformly
+  random ranks, on two probability spaces and with values in two ordered spaces. If two events are
+  the same function of the strict order of the same finitely many members, of `X` for the first
+  event and of `Y` for the second one, they have the same probability.
 
 ## Implementation notes
 
@@ -65,7 +71,9 @@ comparisons, which is that of i.i.d. uniform variables on `[0, 1]`.
 
 This file is adapted from
 `EValuesResearch/ForLMLExplore/Probability/Exchangeability/UniformRanks.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`.
+`RemyDegenne/evalues_research` at commit `6db2ef6`. The equality of the probabilities of two events
+is adapted from `EValuesResearch/Results/DistributionBands/Width.lean`, in the same repository at
+commit `d64e10e`.
 -/
 
 public section
@@ -425,6 +433,48 @@ theorem measure_eq_of_measurableSet_rankSigma {Q : Measure Ω} {X : ι → Ω �
   rw [← Measure.map_apply_of_aemeasurable (aemeasurable_comparisons hXP) hB,
     ← Measure.map_apply_of_aemeasurable (aemeasurable_comparisons hXQ) hB,
     hP.map_comparisons_eq hQ hXP hXQ]
+
+/-- **Uniformly random ranks determine the probabilities of the events on the order**: let the
+families `X` and `Y`, with the same indices, have uniformly random ranks, possibly on different
+probability spaces and with values in different ordered spaces. If two events `E` and `E'` are the
+same function of the strict order of the finitely many members of index in `s`, then they have the
+same probability. They are not assumed to be measurable. -/
+theorem measure_eq_of_forall_lt_iff [LinearOrder β] [TopologicalSpace β] [OrderClosedTopology β]
+    [SecondCountableTopology β] [MeasurableSpace β] [OpensMeasurableSpace β]
+    {X : ι → Ω → α} {Y : ι → Ω' → β} (hX : HasUniformRanks X P) (hY : HasUniformRanks Y P')
+    (s : Finset ι) (hXm : ∀ i ∈ s, AEMeasurable (X i) P) (hYm : ∀ i ∈ s, AEMeasurable (Y i) P')
+    {E : Set Ω} {E' : Set Ω'}
+    (hE : ∀ ω ω', (∀ i ∈ s, ∀ j ∈ s, X i ω < X j ω ↔ Y i ω' < Y j ω') → (ω ∈ E ↔ ω' ∈ E')) :
+    P E = P' E' := by
+  -- the comparisons of the members of index in `s`
+  let CX : Ω → s × s → Prop := comparisons fun i : s ↦ X i
+  let CY : Ω' → s × s → Prop := comparisons fun i : s ↦ Y i
+  have hXs : AEMeasurable (fun ω (i : s) ↦ X i ω) P := .of_eval fun i ↦ hXm i i.property
+  have hYs : AEMeasurable (fun ω (i : s) ↦ Y i ω) P' := .of_eval fun i ↦ hYm i i.property
+  have hCX : AEMeasurable CX P := aemeasurable_comparisons hXs
+  have hCY : AEMeasurable CY P' := aemeasurable_comparisons hYs
+  have hlaw : P.map CX = P'.map CY := (hX.comp_injective Subtype.val_injective).map_comparisons_eq
+    (hY.comp_injective Subtype.val_injective) hXs hYs
+  have happly (B : Set (s × s → Prop)) : P (CX ⁻¹' B) = P' (CY ⁻¹' B) := by
+    rw [← Measure.map_apply_of_aemeasurable hCX .of_discrete, hlaw,
+      Measure.map_apply_of_aemeasurable hCY .of_discrete]
+  have hiff {ω : Ω} {ω' : Ω'} (h : CX ω = CY ω') : ω ∈ E ↔ ω' ∈ E' :=
+    hE ω ω' fun i hi j hj ↦ by
+      simpa only [CX, CY, comparisons_apply] using iff_of_eq (congrFun h (⟨i, hi⟩, ⟨j, hj⟩))
+  -- almost surely, the order of each family is one of those of the other family
+  have hrX : ∀ᵐ ω ∂P, CX ω ∈ Set.range CY :=
+    (happly (Set.range CY)ᶜ).trans (by simp [Set.preimage_compl])
+  have hrY : ∀ᵐ ω' ∂P', CY ω' ∈ Set.range CX :=
+    (happly (Set.range CX)ᶜ).symm.trans (by simp [Set.preimage_compl])
+  have hEX : E =ᵐ[P] CX ⁻¹' (CY '' E') := by
+    filter_upwards [hrX] with ω ⟨ω', hω'⟩
+    refine ⟨fun hω ↦ ⟨ω', (hiff hω'.symm).1 hω, hω'⟩, fun ⟨ω'', hω'', h⟩ ↦ ?_⟩
+    exact (hiff h.symm).2 hω''
+  have hEY : E' =ᵐ[P'] CY ⁻¹' (CY '' E') := by
+    filter_upwards [hrY] with ω' ⟨ω, hω⟩
+    refine ⟨fun hω' ↦ ⟨ω', hω', rfl⟩, fun ⟨ω'', hω'', h⟩ ↦ ?_⟩
+    exact (hiff hω).1 ((hiff (hω.trans h.symm)).2 hω'')
+  rw [measure_congr hEX, happly, measure_congr hEY]
 
 end HasUniformRanks
 

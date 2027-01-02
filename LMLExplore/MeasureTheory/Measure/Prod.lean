@@ -18,8 +18,13 @@ import TauCeti.MeasureTheory.Measure.Prod
   `x ∈ A y` are jointly measurable, then `∫⁻ y in {y | x ∈ A y}, f y x ∂ν` is measurable in `x`.
 * `MeasureTheory.ae_map_apply_eq_zero`: a null set has mass `0` for almost every image of an
   s-finite measure by a jointly measurable random map with absolutely continuous laws.
+* `MeasureTheory.MeasurePreserving.id_prod_comp_prodAssoc`: if `f` maps `μ.prod ν` to `ρ`, then
+  `((z, x), y) ↦ (z, f (x, y))` maps `(π.prod μ).prod ν` to `π.prod ρ`, for s-finite `π`, `μ`, `ν`.
 * `MeasureTheory.Measure.ae_map_prodMk_right_snd_eq`: under the image of `μ` by `a ↦ (a, b)`,
   the second coordinate is almost surely `b`.
+* `MeasureTheory.Measure.apply_prod_le_card_mul`: on `α × β` with `β` countable, a measure that
+  gives mass `0` to `C ×ˢ {y}` for `y` outside a finite set `F`, and mass at most `b` for
+  `y ∈ F ∩ D`, gives mass at most `#F * b` to `C ×ˢ D`.
 * `MeasureTheory.Measure.le_prod_apply_of_ae_le`,
   `MeasureTheory.Measure.le_prod_apply_of_ae_le_symm`: if almost every section of a measurable
   set has measure at least `c`, then the set has product measure at least `c` times the mass of
@@ -102,6 +107,16 @@ theorem MeasureTheory.ae_map_apply_eq_zero {Ω Z X : Type*} [MeasurableSpace Ω]
   rw [Measure.map_apply hF.of_uncurry_left hT]
   exact measure_eq_zero_iff_ae_notMem.2 hω
 
+/-- If `f` maps the product `μ.prod ν` to `ρ`, then `((z, x), y) ↦ (z, f (x, y))` maps
+`(π.prod μ).prod ν` to `π.prod ρ`, for s-finite measures `π`, `μ` and `ν`. -/
+theorem MeasureTheory.MeasurePreserving.id_prod_comp_prodAssoc {α β γ δ : Type*}
+    {mα : MeasurableSpace α} {mβ : MeasurableSpace β} {mγ : MeasurableSpace γ}
+    {mδ : MeasurableSpace δ} {μ : Measure α} {ν : Measure β} {ρ : Measure γ} [SFinite μ] [SFinite ν]
+    {f : α × β → γ} (hf : MeasurePreserving f (μ.prod ν) ρ) (π : Measure δ) [SFinite π] :
+    MeasurePreserving (fun p : (δ × α) × β ↦ (p.1.1, f (p.1.2, p.2)))
+      ((π.prod μ).prod ν) (π.prod ρ) :=
+  ((MeasurePreserving.id π).prod hf).comp (measurePreserving_prodAssoc π μ ν)
+
 namespace MeasureTheory.Measure
 
 variable {α β : Type*} {mα : MeasurableSpace α} {mβ : MeasurableSpace β}
@@ -111,6 +126,25 @@ lemma ae_map_prodMk_right_snd_eq [MeasurableSingletonClass β] (μ : Measure α)
     ∀ᵐ p ∂(μ.map fun a ↦ (a, b)), p.2 = b :=
   (ae_map_iff measurable_prodMk_right.aemeasurable
     (measurable_snd (measurableSet_singleton b))).2 (.of_forall fun _ ↦ rfl)
+
+/-- Let `β` be countable and let `F` be a finite set of points of `β`. If a measure on `α × β` gives
+mass `0` to `C ×ˢ {y}` for `y ∉ F`, and mass at most `b` for `y ∈ F ∩ D`, then it gives mass at most
+`#F * b` to `C ×ˢ D`. The sets `C` and `D` need not be measurable. -/
+lemma apply_prod_le_card_mul [Countable β] {ρ : Measure (α × β)} {C : Set α} {D : Set β}
+    {F : Finset β} {b : ℝ≥0∞} (h0 : ∀ y ∉ F, ρ (C ×ˢ {y}) = 0)
+    (h : ∀ y ∈ F, y ∈ D → ρ (C ×ˢ {y}) ≤ b) : ρ (C ×ˢ D) ≤ F.card * b := by
+  calc ρ (C ×ˢ D)
+  _ ≤ ∑' y, ρ (C ×ˢ ({y} ∩ D)) := by
+    refine (measure_mono fun p hp ↦ ?_).trans (measure_iUnion_le _)
+    exact mem_iUnion.2 ⟨p.2, hp.1, rfl, hp.2⟩
+  _ = ∑ y ∈ F, ρ (C ×ˢ ({y} ∩ D)) :=
+    tsum_eq_sum fun y hy ↦ measure_mono_null (prod_mono_right inter_subset_left) (h0 y hy)
+  _ ≤ F.card * b := by
+    rw [← nsmul_eq_mul]
+    refine Finset.sum_le_card_nsmul F _ _ fun y hy ↦ ?_
+    by_cases hyD : y ∈ D
+    · exact (measure_mono (prod_mono_right inter_subset_left)).trans (h y hy hyD)
+    · simp [singleton_inter_eq_empty.2 hyD]
 
 /-- If almost every section `{y | (x, y) ∈ s}` of a measurable set `s` has `ν`-measure at least
 `c`, then `s` has product measure at least `c * μ univ`. -/

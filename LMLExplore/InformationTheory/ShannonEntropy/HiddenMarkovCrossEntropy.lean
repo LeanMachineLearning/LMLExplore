@@ -205,7 +205,7 @@ lemma topLyapunovExponent_hiddenMarkovMatrix_nonpos [Countable A] (Q : Measure (
     have h1 := le_log_wordProb_hiddenMarkovLaw (T := T) (B := B) (μ := Measure.count) (c := 1)
       (fun s ↦ by simp) n ω
     have h2 : wordProb (hiddenMarkovLaw Measure.count T B) n ω ≤ Fintype.card S := by
-      simpa using antitone_wordProb (hiddenMarkovLaw Measure.count T B) ω n.zero_le
+      simpa using wordProb_le_measure_univ (hiddenMarkovLaw Measure.count T B) n ω
     rw [ENNReal.log_one, add_zero] at h1
     refine h1.trans ((ENNReal.log_le_log h2).trans ((ENNReal.log_le_sub_one _).trans ?_))
     simp only [ENNReal.toEReal_natCast, EReal.coe_natCast]
