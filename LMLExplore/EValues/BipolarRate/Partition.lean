@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.KLInf.Basic
 import LMLExplore.EValues.BipolarRate.Finite
+import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.Mixture
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Constructions.Pi
@@ -67,6 +68,8 @@ these rates is less than the bipolar rate.
 
 ## Main statements
 
+* `ProbabilityTheory.cellRate_le_of_factorsThrough`: for finite measures, the rate of a partition is
+  at most that of a finer one, in countably many measurable cells.
 * `ProbabilityTheory.cellRate_le_bipolarRate`, `ProbabilityTheory.blockCellRate_le_bipolarRate`: the
   rate of a finite measurable partition, of the observation space or of the blocks of `m`
   observations, is at most the bipolar rate, for a null of measures of mass at most one.
@@ -168,6 +171,20 @@ theorem cellRate_eq_iInf_klDiv [IsProbabilityMeasure Q] (hS₁ : ∀ P ∈ S₁,
     have := isProbabilityMeasure_of_mem_mapNull hS₁ μ hμ
     simp, mapNull_def]
   exact iInf_image
+
+/-- **The rate of a partition is at most that of a finer one**: for a finite measure `Q`, a null of
+finite measures and a partition `g` in countably many measurable cells, each contained in a cell of
+`f`. -/
+theorem cellRate_le_of_factorsThrough {κ : Type*} [Countable κ] [MeasurableSpace κ]
+    [MeasurableSingletonClass κ] [IsFiniteMeasure Q] (hS₁ : ∀ P ∈ S₁, IsFiniteMeasure P)
+    {g : 𝓧 → κ} (hg : Measurable g) (hfg : f.FactorsThrough g) :
+    cellRate Q S₁ f ≤ cellRate Q S₁ g := by
+  rw [cellRate_def, cellRate_def, le_klInf_iff]
+  intro μ hμ
+  obtain ⟨P, hP, rfl⟩ := mem_mapNull.1 hμ
+  have := hS₁ P hP
+  exact (klInf_le_klIntegral (map_mem_mapNull hP)).trans
+    (klIntegral_map_le_klIntegral_map_of_factorsThrough hg hfg)
 
 /-- **The rate of a finite measurable partition is at most the bipolar rate** [DS26, Theorem 4.16;
 EVR26, Note 71]: for a probability measure `Q`, a null `S₁` of measures of mass at most one and a

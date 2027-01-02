@@ -9,18 +9,32 @@ public import Mathlib.Topology.MetricSpace.Thickening
 public import Mathlib.Topology.Semicontinuity.Basic
 
 /-!
-# Uniform neighbourhoods for lower semicontinuity along a compact set
+# Lower semicontinuity and compact sets
 
-Let `f : X × Y → β` be lower semicontinuous within `univ ×ˢ s` at every point `(x, y)` with `y` in
-a compact set `C`, and let `c < f (x, y)` for all `y ∈ C`. By compactness of `C`, the inequality
-`c < f (x', y)` holds uniformly for `x'` near `x` and `y ∈ s` in a thickening of `C`. For a
-singleton `C = {y}`, this is the lower semicontinuity of `f` at `(x, y)` with a product
-neighbourhood `U × ball y η`.
+**Uniform neighbourhoods.** Let `f : X × Y → β` be lower semicontinuous within `univ ×ˢ s` at every
+point `(x, y)` with `y` in a compact set `C`, and let `c < f (x, y)` for all `y ∈ C`. By compactness
+of `C`, the inequality `c < f (x', y)` holds uniformly for `x'` near `x` and `y ∈ s` in a thickening
+of `C`. For a singleton `C = {y}`, this is the lower semicontinuity of `f` at `(x, y)` with a
+product neighbourhood `U × ball y η`.
+
+**Common points of sublevel sets.** Let `f i` be a directed family of functions, such as a monotone
+sequence, that are lower semicontinuous on a compact set `K`. If each of them takes a value at most
+`c` on `K`, then they all do at a common point of `K`.
 
 ## Main statements
 
 * `IsCompact.exists_forall_mem_thickening_lt_of_lowerSemicontinuousWithinAt`: a neighbourhood `U`
   of `x` and `η > 0` such that `c < f (x', y)` for all `x' ∈ U` and `y ∈ s ∩ thickening η C`.
+* `IsCompact.exists_mem_forall_le_of_directed`: for a nonempty directed family of functions `f i`
+  with values in a linear order, lower semicontinuous on a compact set `K` and each at most `c` at
+  some point of `K`, a point of `K` at which they are all at most `c`.
+
+## Implementation notes
+
+`IsCompact.exists_mem_forall_le_of_directed` is the compactness step of the proof of
+`exists_mem_cellClosure_klDiv_le` in `EValuesResearch/Results/ExplicitEProcesses/Refining.lean` in
+`RemyDegenne/evalues_research` at commit `d64e10e`, where the functions are relative entropies and
+the point is the limit of a subsequence.
 -/
 
 public section
@@ -46,3 +60,17 @@ theorem IsCompact.exists_forall_mem_thickening_lt_of_lowerSemicontinuousWithinAt
   obtain ⟨U, hU, V, hV, hUV⟩ := mem_prod_iff.1 h_mem
   obtain ⟨η, hη, hηV⟩ := (hasBasis_nhdsSet_thickening hC).mem_iff.1 hV
   exact ⟨U, hU, η, hη, fun x' hx' y hy hyC ↦ hUV (Set.mk_mem_prod hx' (hηV hyC)) hy⟩
+
+/-- **A common point of sublevel sets on a compact set.** Let `f i` be a nonempty directed family of
+functions that are lower semicontinuous on a compact set `K`. If each of them takes a value at most
+`c` on `K`, then they all do at a common point of `K`. -/
+theorem IsCompact.exists_mem_forall_le_of_directed {ι γ : Type*} [Nonempty ι] [LinearOrder γ]
+    {K : Set X} (hK : IsCompact K) {f : ι → X → γ} (hf : ∀ i, LowerSemicontinuousOn (f i) K)
+    (hd : Directed (· ≤ ·) f) {c : γ} (hc : ∀ i, ∃ x ∈ K, f i x ≤ c) :
+    ∃ x ∈ K, ∀ i, f i x ≤ c := by
+  choose v hv hKv using fun i ↦ lowerSemicontinuousOn_iff_preimage_Iic.1 (hf i) c
+  obtain ⟨x, hxK, hx⟩ := hK.inter_iInter_nonempty v hv fun u ↦ by
+    obtain ⟨j, hj⟩ := hd.finset_le u
+    obtain ⟨x, hx, hxc⟩ := hc j
+    exact ⟨x, hx, Set.mem_iInter₂.2 fun i hi ↦ ((hKv i).le ⟨hx, (hj i hi x).trans hxc⟩).2⟩
+  exact ⟨x, hxK, fun i ↦ ((hKv i).ge ⟨hxK, Set.mem_iInter.1 hx i⟩).2⟩
