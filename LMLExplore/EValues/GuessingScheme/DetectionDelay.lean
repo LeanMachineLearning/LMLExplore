@@ -5,7 +5,7 @@ Authors: LMLExplore contributors
 -/
 module
 
-public import LMLExplore.EValues.EDetector.BlockBetAlarm
+public import LMLExplore.EValues.EDetector.Block.BetAlarm
 public import LMLExplore.EValues.EDetector.Seeded.GuessedAlarm
 public import LMLExplore.EValues.GuessingScheme.Basic
 

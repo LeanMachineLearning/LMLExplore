@@ -8,7 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.OffsetBlockBet
 public import LMLExplore.EValues.EDetector.AverageRunLength
 
-import LMLExplore.EValues.EDetector.BlockRestart
+import LMLExplore.EValues.EDetector.Block.Restart
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.Process.LevelCrossing
@@ -51,9 +51,13 @@ does not use `Q`.
 
 ## Implementation notes
 
-`ProbabilityTheory.blockRestartDetector` is the mixture of these Shiryaev–Roberts processes for
-countably many bets, and `ProbabilityTheory.blockShiryaevRoberts` only restarts at the ends of the
-blocks of one sequence: a change inside a block then costs up to `m` more observations.
+The Shiryaev–Roberts process of the products restarted after every observation is the case of one
+bet, of weight `1`, of the e-detector of [Ram26, (4.14)], and the delay bounds follow
+[Ram26, (4.17), (4.18)], without the mixture with the deterministic clock.
+`ProbabilityTheory.blockRestartDetector` is the e-detector of [Ram26, (4.14)], the mixture of these
+Shiryaev–Roberts processes for countably many bets. `ProbabilityTheory.blockShiryaevRoberts` only
+restarts at the ends of the blocks of one sequence: a change inside a block then costs up to `m`
+more observations.
 
 The alarm is adapted from `EValuesResearch/Results/DetectionDelay/GuessedAlarm.lean` in
 `RemyDegenne/evalues_research` at commit `d64e10e`, where the products only restart at the ends of
@@ -64,12 +68,13 @@ the blocks of one sequence, and where the bets are bounded above.
 * [EVR26] *Answers to open questions in e-values and anytime-valid inference*, notes and the Lean
   library `EValuesResearch` of github.com/RemyDegenne/evalues_research, 2026; written and refereed
   by AI agents: Note 61, `results/61-change-detection-rate.md`.
+* [Ram26] A. Ramdas, *A complete characterization of sequential testability and change
+  detectability in i.i.d. models*, arXiv:2609.05752v2, §4.
 -/
 
 public section
 
 open MeasureTheory Set
-open TauCeti.Probability (shift)
 open scoped ENNReal
 
 namespace ProbabilityTheory
@@ -79,7 +84,8 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧
 
 /-- **The alarm of a block bet** `G` on `m` observations, at the level `b`: the first time from `1`
 on at which the Shiryaev–Roberts process `n ↦ ∑ j < n, restartBlockProd m G j n` of the products of
-`G` over the blocks of `m` observations restarted after every time `j` is at least `b`. -/
+`G` over the blocks of `m` observations restarted after every time `j` is at least `b`. This process
+is the one-bet case of the e-detector of [Ram26, (4.14)]. -/
 noncomputable def blockBetAlarm (m : ℕ) (G : (Fin m → 𝓧) → ℝ≥0∞) (b : ℝ≥0∞) (ω : ℕ → 𝓧) :
     WithTop ℕ :=
   Function.hittingAfter (shiryaevRoberts (restartBlockProd m G) · ω) (Ici b) 1
@@ -112,34 +118,13 @@ theorem isAlarm_blockBetAlarm_prod {𝓗 : Type*} {m𝓗 : MeasurableSpace 𝓗}
     {E : 𝓗 → (Fin m → 𝓧) → ℝ≥0∞} (hE : Measurable (Function.uncurry E)) (b : ℝ≥0∞) :
     IsAlarm (fun p : 𝓗 × (ℕ → 𝓧) ↦ blockBetAlarm m (E p.1) b p.2)
       ((⊤ : Filtration ℕ m𝓗).prod Filtration.piLT) := by
-  classical
-  have h (j : ℕ) : Adapted ((⊤ : Filtration ℕ m𝓗).prod (Filtration.piLT (X := fun _ : ℕ ↦ 𝓧)))
-      fun n p ↦ restartBlockProd m (E p.1) j n p.2 := fun n ↦ by
-    rw [Filtration.prod_apply, Filtration.top_apply]
-    by_cases hn : ∃ k, j + k * m = n
-    · -- at a block end, a product over blocks of the first `n` observations
-      have h_eq : (fun p : 𝓗 × (ℕ → 𝓧) ↦ restartBlockProd m (E p.1) j n p.2) =
-          fun p ↦ ∏ i ∈ Finset.range hn.choose, E p.1 (seqBlock m i ((shift 𝓧)^[j] p.2)) := by
-        ext p
-        rw [restartBlockProd_def, Function.extend_def, dite_eq_left hn, seqBlockProd_def]
-      simp only [h_eq]
-      refine Finset.measurable_prod _ fun i hi ↦ hE.comp (measurable_fst.prodMk ?_)
-      refine ((measurable_piLT_seqBlock m i).comp
-        (measurable_piLT_shift_iterate ?_)).comp measurable_snd
-      calc j + (i + 1) * m
-      _ ≤ j + hn.choose * m := by
-        gcongr
-        exact Finset.mem_range.1 hi
-      _ = n := hn.choose_spec
-    · simp only [restartBlockProd_eq_zero _ hn, Pi.zero_apply]
-      exact measurable_const
-  simpa only [blockBetAlarm_apply, shiryaevRoberts_apply] using
-    isAlarm_hittingAfter (adapted_shiryaevRoberts h) (measurableSet_Ici (a := b))
+  simpa only [blockBetAlarm_apply, shiryaevRoberts_apply] using isAlarm_hittingAfter
+    (adapted_shiryaevRoberts (adapted_restartBlockProd_prod hE)) (measurableSet_Ici (a := b))
 
-/-- **The delay of the alarm of a block bet, pathwise.** After any `k` observations `x`, the alarm
-of a bet `G` on `m ≠ 0` observations at the level `b` is raised at most `m * N` observations later,
-where `N ≥ 1` is the first number of blocks of the next observations `y` over which the product of
-`G` is at least `b`. -/
+/-- **The delay of the alarm of a block bet, pathwise**, a one-bet variant of
+[Ram26, (4.17)]. After any `k` observations `x`, the alarm of a bet `G` on `m ≠ 0` observations at
+the level `b` is raised at most `m * N` observations later, where `N ≥ 1` is the first number of
+blocks of the next observations `y` over which the product of `G` is at least `b`. -/
 theorem toENNReal_blockBetAlarm_appendSeq_sub_le (hm : m ≠ 0) (G : (Fin m → 𝓧) → ℝ≥0∞)
     (b : ℝ≥0∞) {k : ℕ} (x : Fin k → 𝓧) (y : ℕ → 𝓧) :
     ENat.toENNReal (blockBetAlarm m G b (appendSeq x y)) - k ≤
@@ -156,11 +141,11 @@ theorem toENNReal_blockBetAlarm_appendSeq_sub_le (hm : m ≠ 0) (G : (Fin m → 
   rw [blockBetAlarm_apply]
   exact (Function.hittingAfter_le_of_mem hqm (mem_Ici.2 hb)).trans_eq (Nat.cast_add _ _)
 
-/-- **The delay of the alarm of a block bet.** Let `G` be a measurable bet on `m ≠ 0` observations
-whose logarithm, truncated at a level `C`, has mean at least `a > 0` under `Q ^ m`, for a
-probability measure `Q`. Then the alarm at the level `b ≥ 1` has a robust Lorden delay at most
-`m (log b + C) / a` under `Q`, for any set of laws before the change. For a bet at most `exp C`, the
-truncated logarithm is the logarithm. -/
+/-- **The delay of the alarm of a block bet**, a one-bet variant of [Ram26, (4.18)]. Let
+`G` be a measurable bet on `m ≠ 0` observations whose logarithm, truncated at a level `C`, has mean
+at least `a > 0` under `Q ^ m`, for a probability measure `Q`. Then the alarm at the level `b ≥ 1`
+has a robust Lorden delay at most `m (log b + C) / a` under `Q`, for any set of laws before the
+change. For a bet at most `exp C`, the truncated logarithm is the logarithm. -/
 theorem lordenDelay_blockBetAlarm_le (hm : m ≠ 0) (hG : Measurable G) (S₁ : Set (Measure 𝓧))
     [IsProbabilityMeasure Q] {a C : ℝ} (ha : 0 < a)
     (haG : (a : EReal) ≤ ∫ᵉ x, min (ENNReal.log (G x)) C ∂Measure.pi fun _ : Fin m ↦ Q) {b : ℝ}

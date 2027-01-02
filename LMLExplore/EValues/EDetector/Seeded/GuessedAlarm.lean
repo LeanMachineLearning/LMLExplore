@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.EDetector.Seeded.Delay
 
 import TauCeti.MeasureTheory.Constructions.Pi.Append
+import TauCeti.Probability.Process.Stopping
 
 /-!
 # An alarm chosen after a guess
@@ -112,24 +113,17 @@ lemma measurable_guessedAlarm (hT : Measurable T) : Measurable (guessedAlarm t T
 the chosen alarm is one when the guess is known at its start. -/
 theorem IsAlarm.guessedAlarm (hT : IsAlarm T ((⊤ : Filtration ℕ inferInstance).prod .piLT)) :
     IsAlarm (guessedAlarm t T) ((⊤ : Filtration ℕ m𝓢).prod .piLT) := by
-  refine ⟨fun n ↦ ?_, fun p ↦ ?_⟩
-  · rcases lt_or_ge n t with hn | hn
-    · -- no alarm is raised before the guess
-      convert MeasurableSet.empty using 1
-      refine eq_empty_of_forall_notMem fun p hp ↦ hn.not_ge (Nat.cast_le (α := WithTop ℕ).1 ?_)
-      rw [mem_ofPred_eq, guessedAlarm_apply] at hp
-      exact le_self_add.trans hp
-    · obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hn
-      have h : Measurable[(⊤ : Filtration ℕ m𝓢).prod .piLT (t + n),
-          (⊤ : Filtration ℕ inferInstance).prod .piLT n]
-          fun p : 𝓢 × (ℕ → 𝓧) ↦ ((p.1, initSeg t p.2), (shift 𝓧)^[t] p.2) := by
-        rw [Filtration.prod_apply, Filtration.prod_apply, Filtration.top_apply,
-          Filtration.top_apply]
-        exact (measurable_fst.prodMk ((Filtration.measurable_piLT_initSeg hn).comp
-          measurable_snd)).prodMk ((measurable_piLT_shift_iterate le_rfl).comp measurable_snd)
-      convert h (hT.isStoppingTime n) using 1
-      ext p
-      simp [guessedAlarm_apply]
+  refine ⟨?_, fun p ↦ ?_⟩
+  · rw [funext (guessedAlarm_apply T)]
+    refine isStoppingTime_natCast_add_comp (mα := inferInstance) (𝒢 := .piLT)
+      (σ := fun h y ↦ T (h, y)) (fun k ↦ ?_) ?_ fun k ↦ ?_
+    · rw [Filtration.prod_apply]
+      exact (measurable_piLT_shift_iterate (Nat.add_comm t k).le).comp measurable_snd
+    · rw [Filtration.prod_apply, Filtration.top_apply]
+      exact measurable_fst.prodMk
+        ((Filtration.measurable_piLT_initSeg le_rfl).comp measurable_snd)
+    · have h := IsStoppingTime.measurableSet_le_natCast hT.isStoppingTime k
+      rwa [Filtration.prod_apply, Filtration.top_apply] at h
   · rw [guessedAlarm_apply]
     exact (hT.one_le _).trans le_add_self
 
