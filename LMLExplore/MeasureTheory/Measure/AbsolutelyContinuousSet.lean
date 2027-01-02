@@ -149,6 +149,7 @@ lemma mem_dominatingLaws_iff : P ∈ dominatingLaws Q S ↔ P ∈ S ∧ Q ≪ P 
 
 lemma dominatingLaws_subset : dominatingLaws Q S ⊆ S := fun _ hP ↦ hP.1
 
+@[simp]
 lemma dominatingLaws_eq_self_iff : dominatingLaws Q S = S ↔ ∀ P ∈ S, Q ≪ P :=
   sep_eq_self_iff_mem_true
 
