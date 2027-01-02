@@ -23,6 +23,7 @@ import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivProd
 import Statlib.ForMathlib.MeasureTheory.Measure.Decomposition.RNDerivTrim
 import Statlib.ForMathlib.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Measure.PiWithDensity
+import TauCeti.MeasureTheory.Measure.Prod
 import TauCeti.MeasureTheory.Measure.ProductKernel
 import TauCeti.Probability.Independence.InfinitePi
 import TauCeti.Probability.Independence.Map
@@ -109,6 +110,9 @@ the polarization step of [EVR26, Note 03, Theorem 1], adapted from
 * `MeasureTheory.measurePreserving_appendSeq`: a tuple of independent terms of laws `μ i`, `i < n`,
   followed by an independent sequence of independent terms of laws `μ (n + i)`, is a sequence of
   independent terms of laws `μ i`.
+* `MeasureTheory.aemeasurable_comp_initSeg_infinitePi_iff`: a function of the first `n` terms of a
+  sequence of independent observations is almost everywhere measurable exactly when it is so for the
+  product of the laws of these terms.
 * `MeasureTheory.shift_iterate_eqOn`: two sequences that agree on the first `t` terms have shifts
   by `s` that agree on the first `t - s` terms.
 * `MeasureTheory.measurable_piLT_shift_iterate`: the first `L` terms of the sequence shifted by
@@ -380,6 +384,21 @@ lemma measurePreserving_appendSeq (μ : ℕ → Measure 𝓧) [∀ i, IsProbabil
       (Set.disjoint_left.2 (by rintro _ ⟨i, rfl⟩ ⟨j, hj⟩; omega))
   rw [← h, Measure.map_map (measurable_appendSeq n) (by fun_prop)]
   simp [Function.comp_def]
+
+/-- For a sequence of independent terms of laws `μ i`, a function of the first `n` terms is almost
+everywhere measurable exactly when it is almost everywhere measurable, as a function on
+`Fin n → 𝓧`, for the product of the laws of these terms. -/
+lemma aemeasurable_comp_initSeg_infinitePi_iff {β : Type*} [MeasurableSpace β]
+    (μ : ℕ → Measure 𝓧) [∀ k, IsProbabilityMeasure (μ k)] {n : ℕ} {f : (Fin n → 𝓧) → β} :
+    AEMeasurable (fun ω ↦ f (initSeg n ω)) (Measure.infinitePi μ) ↔
+      AEMeasurable f (Measure.pi fun i : Fin n ↦ μ i) := by
+  refine ⟨fun h ↦ ?_, fun h ↦
+    h.comp_quasiMeasurePreserving (measurePreserving_initSeg μ n).quasiMeasurePreserving⟩
+  -- as a function of the first `n` terms and of the next ones, it is constant in the next ones
+  have hp := h.comp_quasiMeasurePreserving (measurePreserving_appendSeq μ n).quasiMeasurePreserving
+  simp only [Function.comp_def, initSeg_appendSeq] at hp
+  obtain ⟨y, hy⟩ := hp.prod_swap.prodMk_left.exists
+  exact hy
 
 /-- If two sequences agree on the first `t` terms, their shifts by `s` agree on the first `t - s`
 terms. -/

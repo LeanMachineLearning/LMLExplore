@@ -56,6 +56,9 @@ The measures are σ-finite in all the statements.
   bound, bounds `∫⁻ f ∂Q` by `c * ∫⁻ f ∂P`.
 * `MeasureTheory.likelihoodRatio_eq_div_of_measure_singleton_ne_zero`: at an atom of `Q + P`, it is
   the quotient of the masses.
+* `MeasureTheory.inv_prod_likelihoodRatio_mul_prod_measure_singleton_le`: at points `x i`, the
+  product of the masses under measures `Q i`, divided by the product of the likelihood ratios of
+  `Q i` against `P i`, is at most the product of the masses under the `P i`.
 
 ## Implementation notes
 
@@ -276,5 +279,25 @@ theorem likelihoodRatio_eq_div_of_measure_singleton_ne_zero [SigmaFinite Q] [Sig
   dsimp only
   rw [← ENNReal.mul_div_mul_right _ _ hω (measure_singleton_lt_top).ne,
     Measure.rnDeriv_mul_measure_singleton hω, Measure.rnDeriv_mul_measure_singleton hω]
+
+/-- **Change of measure at a point of a product**: at finitely many points `x i`, the product of the
+masses under the measures `Q i`, divided by the product of the likelihood ratios of `Q i` against
+`P i`, is at most the product of the masses under the `P i`. It can be smaller when some `x i` has
+mass zero under `Q i`. -/
+theorem inv_prod_likelihoodRatio_mul_prod_measure_singleton_le {ι : Type*} {Ω : ι → Type*}
+    [∀ i, MeasurableSpace (Ω i)] (s : Finset ι) (Q P : ∀ i, Measure (Ω i)) [∀ i, SigmaFinite (Q i)]
+    [∀ i, SigmaFinite (P i)] (x : ∀ i, Ω i) :
+    (∏ i ∈ s, likelihoodRatio (Q i) (P i) (x i))⁻¹ * ∏ i ∈ s, Q i {x i} ≤ ∏ i ∈ s, P i {x i} := by
+  by_cases h0 : ∏ i ∈ s, Q i {x i} = 0
+  · simp [h0]
+  have hQ (i) (hi : i ∈ s) : Q i {x i} ≠ 0 := Finset.prod_ne_zero_iff.1 h0 i hi
+  have hLR (i) (hi : i ∈ s) : likelihoodRatio (Q i) (P i) (x i) = Q i {x i} / P i {x i} :=
+    likelihoodRatio_eq_div_of_measure_singleton_ne_zero (by simp [hQ i hi])
+  rw [ENNReal.prod_inv_distrib fun i hi _ _ _ ↦ .inl ?_, ← Finset.prod_mul_distrib]
+  · refine Finset.prod_le_prod fun i hi ↦ ?_
+    rw [hLR i hi, ENNReal.inv_div (.inl measure_singleton_lt_top.ne) (.inr (hQ i hi))]
+    exact ENNReal.mul_le_of_le_div le_rfl
+  · rw [hLR i hi]
+    exact (ENNReal.div_pos (hQ i hi) measure_singleton_lt_top.ne).ne'
 
 end MeasureTheory

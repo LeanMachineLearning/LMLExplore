@@ -10,9 +10,13 @@ public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
 public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.EValues.Numeraire.LikelihoodRatio
 import LMLExplore.EValues.TestSupermartingale.IID
+import LMLExplore.InformationTheory.MethodOfTypes
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
+import LMLExplore.MeasureTheory.Measure.AEMeasurable
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure.LikelihoodRatio
 import LeanMachineLearning.ForMathlib.Probability.Process.HittingTime
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # The generalized likelihood ratio test of an i.i.d. null
@@ -35,6 +39,13 @@ For a null of `m ≤ ∞` probability measures and a probability measure `Q`, th
 most a factor `m` against every e-variable for the i.i.d. null: under the i.i.d. law of `Q`, an
 e-variable of `n` observations divided by the statistic has a mean at most `m` [EVR26, Note 60].
 
+If `𝓧` has measurable singletons and the probability measure `Q` is carried by a finite set of `k`
+points, for instance if `𝓧` is a finite alphabet with `k` letters, the same holds for every null of
+σ-finite measures, with the number `(k + n - 1).choose n` of types of sequences of length `n` in
+place of `m`. All the likelihood ratios of `n` observations, hence their infimum, only depend on the
+type of the observations, the numbers of occurrences of the `k` points. So on each type the infimum
+over the null can be taken after the integration, as if the null had one law.
+
 ## Main definitions
 
 * `ProbabilityTheory.glrProcess Q S`: the smallest likelihood ratio of `Q` against the members of
@@ -55,6 +66,10 @@ e-variable of `n` observations divided by the statistic has a mean at most `m` [
 * `ProbabilityTheory.IsEVar.lintegral_div_glrProcess_le`: for a null of probability measures, an
   e-variable of `n` observations divided by the statistic has a mean at most the number of null
   laws, under the i.i.d. law of a probability measure `Q`.
+* `ProbabilityTheory.lintegral_comp_initSeg_div_glrProcess_le`: on a space with measurable
+  singletons, for a null of σ-finite measures and a probability measure `Q` carried by a finite set
+  of `k` points, a function of `n` observations with mean at most `c` under the null, divided by the
+  statistic, has a mean at most `(k + n - 1).choose n * c` under the i.i.d. law of `Q`.
 
 ## Implementation notes
 
@@ -64,7 +79,8 @@ without absolute continuity of `Q` with respect to the members of the null.
 
 Adapted from `EValuesResearch/Results/SecondOrderRate/Basic.lean` and
 `EValuesResearch/Results/SecondOrderRate/Lemmas.lean` in `RemyDegenne/evalues_research` at commit
-`6db2ef6`.
+`6db2ef6`. The bound with the number of types is adapted from
+`EValuesResearch/Results/SecondOrderRate/AlphabetGLR.lean` in the same project at commit `d64e10e`.
 
 ## References
 
@@ -79,6 +95,7 @@ Adapted from `EValuesResearch/Results/SecondOrderRate/Basic.lean` and
 public section
 
 open MeasureTheory Set
+open LMLExplore (prod_comp_eq_of_typeCount_eq typeCount typeCount_mem_piAntidiag_iff)
 open TauCeti.Probability (shift shift_iterate_apply)
 open scoped ENNReal
 
@@ -99,6 +116,12 @@ noncomputable def glrProcess (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : �
 lemma glrProcess_apply (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : ℕ) (ω : ℕ → 𝓧) :
     glrProcess Q S n ω = ⨅ P ∈ S, ∏ k ∈ Finset.range n, likelihoodRatio Q P (ω k) :=
   (rfl)
+
+/-- The generalized likelihood ratio statistic of the first `n` observations, as a function of the
+initial segment of length `n` of the sequence. -/
+lemma glrProcess_eq_iInf_prod_initSeg (Q : Measure 𝓧) (S : Set (Measure 𝓧)) (n : ℕ) (ω : ℕ → 𝓧) :
+    glrProcess Q S n ω = ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (initSeg n ω i) := by
+  simp [glrProcess_apply, Finset.prod_range]
 
 /-- The generalized likelihood ratio is at least `c` exactly when all the likelihood ratios against
 the members of the null are. -/
@@ -162,6 +185,20 @@ lemma adapted_glrProcess_of_countable [Countable 𝓧] [MeasurableSingletonClass
     simp only [glrProcess_apply]
     refine iInf_congr fun P ↦ iInf_congr fun _ ↦ Finset.prod_congr rfl fun k hk ↦ ?_
     rw [h k (Finset.mem_range.1 hk)]
+
+/-- If `𝓧` has measurable singletons and the probability measure `Q` is carried by a countable set,
+the generalized likelihood ratio of `n` observations against every null is almost everywhere
+measurable under the i.i.d. law of `Q`. -/
+lemma aemeasurable_glrProcess_of_countable_of_ae_mem [MeasurableSingletonClass 𝓧]
+    [IsProbabilityMeasure Q] {A : Set 𝓧} (hA : A.Countable) (hQA : ∀ᵐ x ∂Q, x ∈ A)
+    (S : Set (Measure 𝓧)) (n : ℕ) :
+    AEMeasurable (glrProcess Q S n) (Measure.infinitePi fun _ : ℕ ↦ Q) := by
+  have h : ∀ᵐ x ∂Measure.pi fun _ : Fin n ↦ Q, x ∈ univ.pi fun _ ↦ A := by
+    simpa only [mem_univ_pi] using Measure.ae_pi_of_ae fun _ ↦ hQA
+  rw [funext (glrProcess_eq_iInf_prod_initSeg Q S n)]
+  exact (aemeasurable_comp_initSeg_infinitePi_iff (fun _ ↦ Q)
+    (f := fun x ↦ ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i))).2
+      (aemeasurable_of_countable_of_ae_mem (countable_univ_pi fun _ ↦ hA) h _)
 
 /-- **The generalized likelihood ratio is an e-process** for the i.i.d. null of every set `S` of
 measures, for an alternative `Q` of mass at most one, if it is adapted. This is universal inference
@@ -236,7 +273,7 @@ theorem isLevelStoppingTime_glrTime (hQ : Q univ ≤ 1)
     IsLevelStoppingTime (glrTime Q S α) Filtration.piLT (iidNull S) α :=
   (isEProcess_glrProcess hQ hG).isLevelStoppingTime_hittingAfter α
 
-/-! ### The comparison with the e-variables -/
+/-! ### The comparison with the e-variables of a finite null -/
 
 /-- The inverse of the generalized likelihood ratio is at most the sum over the null of the inverses
 of the likelihood ratios. -/
@@ -294,5 +331,78 @@ lemma ae_forall_glrProcess_ne_zero (hS_fin : S.Finite) (hS : ∀ P ∈ S, IsProb
     (lintegral_inv_glrProcess_le (Q := Q) hS n)
   filter_upwards [ae_lt_top (measurable_glrProcess Q hS_fin.countable n).inv h] with ω hω
   simpa using hω.ne
+
+/-! ### The comparison with the e-variables for an alternative with finite support -/
+
+omit [IsProbabilityMeasure Q] in
+/-- **The mean on one type.** Let `T` be a finite set of sequences of length `n` of the same type.
+If a function `E` of `n` observations has mean at most `c` under the null, its quotient by the
+generalized likelihood ratio has an integral on `T` at most `c` under the product of `n` copies of
+`Q`. -/
+private lemma sum_div_biInf_prod_likelihoodRatio_mul_pi_singleton_le [DecidableEq 𝓧]
+    [MeasurableSingletonClass 𝓧] [SigmaFinite Q] (hS : ∀ P ∈ S, SigmaFinite P)
+    {E : (Fin n → 𝓧) → ℝ≥0∞} {c : ℝ≥0∞}
+    (hE : ∀ P ∈ S, ∫⁻ x, E x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ c) {T : Finset (Fin n → 𝓧)}
+    {N : 𝓧 → ℕ} (hT : ∀ x ∈ T, typeCount x = N) :
+    ∑ x ∈ T, E x / (⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i)) * Measure.pi (fun _ ↦ Q) {x} ≤ c := by
+  obtain rfl | ⟨y, hy⟩ := T.eq_empty_or_nonempty
+  · simp
+  have hprod {x : Fin n → 𝓧} (hx : x ∈ T) (f : 𝓧 → ℝ≥0∞) : ∏ i, f (x i) = ∏ i, f (y i) :=
+    prod_comp_eq_of_typeCount_eq ((hT x hx).trans (hT y hy).symm) f
+  calc ∑ x ∈ T, E x / (⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i)) * Measure.pi (fun _ ↦ Q) {x}
+  _ = ∑ x ∈ T, E x * ((⨅ P ∈ S, ∏ i, likelihoodRatio Q P (y i))⁻¹ * ∏ i, Q {y i}) := by
+    refine Finset.sum_congr rfl fun x hx ↦ ?_
+    simp_rw [Measure.pi_singleton, hprod hx fun a ↦ Q {a}, hprod hx, div_eq_mul_inv, mul_assoc]
+  -- the infimum over the null becomes a supremum outside of the sum
+  _ = ⨆ P ∈ S, (∑ x ∈ T, E x) * ((∏ i, likelihoodRatio Q P (y i))⁻¹ * ∏ i, Q {y i}) := by
+    simp_rw [← Finset.sum_mul, ENNReal.inv_iInf, ENNReal.iSup_mul, ENNReal.mul_iSup]
+  _ ≤ ⨆ P ∈ S, ∫⁻ x, E x ∂Measure.pi (fun _ : Fin n ↦ P) := iSup₂_mono fun P hP ↦ by
+    have := hS P hP
+    calc (∑ x ∈ T, E x) * ((∏ i, likelihoodRatio Q P (y i))⁻¹ * ∏ i, Q {y i})
+    _ ≤ (∑ x ∈ T, E x) * ∏ i, P {y i} := by
+      gcongr
+      exact inv_prod_likelihoodRatio_mul_prod_measure_singleton_le _ (fun _ ↦ Q) (fun _ ↦ P) y
+    _ = ∑ x ∈ T, E x * Measure.pi (fun _ ↦ P) {x} := by
+      rw [Finset.sum_mul]
+      refine Finset.sum_congr rfl fun x hx ↦ ?_
+      rw [Measure.pi_singleton, hprod hx fun a ↦ P {a}]
+    _ = ∫⁻ x in T, E x ∂Measure.pi fun _ ↦ P := (lintegral_finset T E).symm
+    _ ≤ ∫⁻ x, E x ∂Measure.pi fun _ ↦ P := setLIntegral_le_lintegral _ _
+  _ ≤ c := iSup₂_le hE
+
+open Finset in
+/-- **The e-variables against the generalized likelihood ratio, for a known alternative with finite
+support** [EVR26, Note 60, proof of Theorem 8]. Let `𝓧` have measurable singletons, let the
+probability measure `Q` be carried by a finite set `A` of `k` points, and let `S` be any null of
+σ-finite measures. If a function `E` of `n` observations has mean at most `c` under the product laws
+of the null, for instance `c = 1` for an e-variable, then under the i.i.d. law of `Q` its quotient
+by the generalized likelihood ratio has mean at most `(k + n - 1).choose n * c`. The factor is the
+number of types of sequences of length `n` with letters in `A`. The function `E` need not be
+measurable. -/
+theorem lintegral_comp_initSeg_div_glrProcess_le [MeasurableSingletonClass 𝓧] {A : Finset 𝓧}
+    (hA : ∀ᵐ x ∂Q, x ∈ A) (hS : ∀ P ∈ S, SigmaFinite P) {E : (Fin n → 𝓧) → ℝ≥0∞} {c : ℝ≥0∞}
+    (hE : ∀ P ∈ S, ∫⁻ x, E x ∂Measure.pi (fun _ : Fin n ↦ P) ≤ c) :
+    ∫⁻ ω, E (initSeg n ω) / glrProcess Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      (#A + n - 1).choose n * c := by
+  classical
+  set F : (Fin n → 𝓧) → ℝ≥0∞ := fun x ↦ E x / ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i) with hF
+  set B : Finset (Fin n → 𝓧) := Fintype.piFinset fun _ ↦ A
+  have hB : ∀ᵐ x ∂Measure.pi fun _ : Fin n ↦ Q, x ∈ B := by
+    simpa only [B, Fintype.mem_piFinset] using Measure.ae_pi_of_ae fun _ ↦ hA
+  calc ∫⁻ ω, E (initSeg n ω) / glrProcess Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+  _ = ∫⁻ ω, F (initSeg n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) := by
+    simp only [hF, glrProcess_eq_iInf_prod_initSeg]
+  _ = ∫⁻ x, F x ∂Measure.pi fun _ ↦ Q :=
+    (measurePreserving_initSeg (fun _ ↦ Q) n).hasLaw.lintegral_comp
+      (aemeasurable_of_countable_of_ae_mem B.countable_toSet hB F)
+  _ = ∑ x ∈ B, F x * Measure.pi (fun _ ↦ Q) {x} :=
+    lintegral_eq_sum_of_measure_compl_eq_zero (mem_ae_iff.1 hB) F
+  _ = ∑ N ∈ piAntidiag A n, ∑ x ∈ B with typeCount x = N, F x * Measure.pi (fun _ ↦ Q) {x} :=
+    (sum_fiberwise_of_maps_to
+      (fun x hx ↦ by simpa using typeCount_mem_piAntidiag_iff.2 (Fintype.mem_piFinset.1 hx)) _).symm
+  _ ≤ ∑ N ∈ piAntidiag A n, c := sum_le_sum fun N _ ↦
+    sum_div_biInf_prod_likelihoodRatio_mul_pi_singleton_le hS hE fun x hx ↦ (mem_filter.1 hx).2
+  _ = (#A + n - 1).choose n * c := by
+    rw [sum_const, card_piAntidiag_nat_eq_choose, nsmul_eq_mul]
 
 end ProbabilityTheory
