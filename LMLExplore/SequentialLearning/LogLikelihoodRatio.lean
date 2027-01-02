@@ -12,6 +12,7 @@ public import Mathlib.Probability.Distributions.Gaussian.Real
 import LMLExplore.InformationTheory.KullbackLeibler.Gaussian
 import LMLExplore.LinearAlgebra.Matrix.DotProduct
 import LMLExplore.Probability.HasCondDistrib
+import LMLExplore.SequentialLearning.Algorithm
 import LMLExplore.SequentialLearning.FeedbackMartingale
 
 /-!
@@ -42,6 +43,8 @@ formula is defined for all real vectors.
 * `Learning.sumLLR_eq_sum_history`: it is a function of the history of the first `n` rounds.
 * `Learning.log_toReal_histLikelihoodRatio_history_eq_sumLLR`: it is the logarithm of the likelihood
   ratio `LMLExplore.histLikelihoodRatio` of this history, if that ratio is not zero.
+* `Learning.IsAlgEnvSeq.adapted_sumLLR`: along a run, for countably many arms, it is adapted to the
+  filtration `IsAlgEnvSeq.filtrationAction`.
 * `Learning.measurable_sumLLR`: it is measurable, for countably many arms.
 * `Learning.abs_gaussianLLR_sub_gaussianLLR_le`: two vectors of noises at distance at most `ρ` at
   every arm give values of `gaussianLLR` at distance at most `(∑ a, |(μ a - l a) / v a|) ρ`.
@@ -118,15 +121,28 @@ lemma log_toReal_histLikelihoodRatio_history_eq_sumLLR {O : ℕ → Ω → Unit}
       sumLLR ν κ A Y n ω := by
   rw [LMLExplore.log_toReal_histLikelihoodRatio h0, sumLLR_eq_sum_history O]
 
-/-- The log-likelihood ratio of the first `n` rounds is measurable, for countably many arms. -/
+/-- The log-likelihood ratio of the first `n` rounds is measurable, for countably many arms, if the
+actions and the observations of these rounds are. -/
 @[fun_prop]
-lemma measurable_sumLLR [Countable α] [MeasurableSingletonClass α] {mΩ : MeasurableSpace Ω}
-    (hA : ∀ n, Measurable (A n)) (hY : ∀ n, Measurable (Y n)) (n : ℕ) :
+lemma measurable_sumLLR [Countable α] [MeasurableSingletonClass α] {mΩ : MeasurableSpace Ω} {n : ℕ}
+    (hA : ∀ t < n, Measurable (A t)) (hY : ∀ t < n, Measurable (Y t)) :
     Measurable (sumLLR ν κ A Y n) := by
   have h : Measurable fun p : α × 𝓨 ↦ llr (ν p.1) (κ p.1) p.2 :=
     measurable_from_prod_countable_right fun a ↦ measurable_llr (ν a) (κ a)
   simp only [funext (sumLLR_def ν κ A Y n)]
-  exact Finset.measurable_fun_sum _ fun t _ ↦ h.comp ((hA t).prodMk (hY t))
+  exact Finset.measurable_fun_sum _ fun t ht ↦
+    h.comp ((hA t (mem_range.1 ht)).prodMk (hY t (mem_range.1 ht)))
+
+/-- Along a run of an algorithm, for countably many arms, the log-likelihood ratios of the first
+rounds are adapted to the filtration `h.filtrationAction`, which contains at time `n` the history of
+the first `n` rounds. -/
+lemma IsAlgEnvSeq.adapted_sumLLR [Countable α] [MeasurableSingletonClass α]
+    {mΩ : MeasurableSpace Ω} {𝓞 : Type*} {m𝓞 : MeasurableSpace 𝓞} {O : ℕ → Ω → 𝓞}
+    {alg : Algorithm 𝓞 α 𝓨} {env : Environment 𝓞 α 𝓨} {P : Measure Ω}
+    (h : IsAlgEnvSeq O A Y alg env P) : Adapted h.filtrationAction (sumLLR ν κ A Y) := fun _ ↦
+  measurable_sumLLR
+    (fun _ ht ↦ (h.measurable_action_feedback_filtrationAction_of_lt ht).fst)
+    (fun _ ht ↦ h.measurable_feedback_filtrationAction_of_lt ht)
 
 /-! ### Gaussian arms -/
 

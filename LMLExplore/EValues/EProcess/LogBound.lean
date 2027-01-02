@@ -53,10 +53,15 @@ The form of these results at one time is about the expected logarithm of an e-va
 * `ProbabilityTheory.isEProcessLogBound_iff_forall_isEProcess`: an adapted process `Ξ` is a
   log-bound exactly when `W n * exp (-Ξ n)` is an e-process for `{P}` for every e-process `W` for
   `S`.
+* `ProbabilityTheory.IsEProcessLogBound.setLIntegral_mul_exp_neg_le_one`: the inequality of the
+  definition holds for the variables `Y` known at `τ` with `∫⁻ ω in {τ ≠ ⊤}, Y ω ∂Q ≤ 1` for every
+  `Q ∈ S`, the e-variables at `τ`.
 * `ProbabilityTheory.IsEProcessLogBound.mono_ae`, `ProbabilityTheory.IsEProcessLogBound.mono_set`,
   `ProbabilityTheory.isEProcessLogBound_effectiveSet_iff`: an adapted process that is almost surely
   above a log-bound is one, a log-bound for a null is one for every larger null, and a null and its
   effective null have the same log-bounds.
+* `ProbabilityTheory.IsEProcessLogBound.anti_filtration`: a log-bound for a filtration is one for
+  every coarser filtration to which it is adapted.
 * `ProbabilityTheory.IsEProcessLogBound.measure_exists_add_log_inv_le_log_le`: with probability at
   most `η`, the logarithm of an e-process for `S` reaches `Ξ + log (1 / η)` at some time.
 * `ProbabilityTheory.IsEProcessLogBound.measure_exists_le_log_div_le`,
@@ -110,6 +115,26 @@ structure IsEProcessLogBound (Ξ : ℕ → Ω → ℝ) (ℱ : Filtration ℕ mΩ
     (hY : IsEVar Y S) (hYτ : Measurable[hτ.measurableSpace] Y) :
     ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω * ENNReal.ofReal (Real.exp (-stoppedValue Ξ τ ω)) ∂P ≤ 1
 
+/-- Let `Ξ` be a log-bound of the e-processes for `S` under `P`, `τ` a stopping time and `Y` a
+variable known at `τ` that is an e-variable at `τ` for `S`: `∫⁻ ω in {τ ≠ ⊤}, Y ω ∂Q ≤ 1` for every
+`Q ∈ S`, with no condition on `Y` where `τ` is infinite. Then
+`∫⁻ ω in {τ ≠ ⊤}, Y ω * exp (-Ξ (τ ω) ω) ∂P ≤ 1`. -/
+theorem IsEProcessLogBound.setLIntegral_mul_exp_neg_le_one (hΞ : IsEProcessLogBound Ξ ℱ S P)
+    (hτ : IsStoppingTime ℱ τ) {Y : Ω → ℝ≥0∞} (hYτ : Measurable[hτ.measurableSpace] Y)
+    (hY : ∀ Q ∈ S, ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω ∂Q ≤ 1) :
+    ∫⁻ ω in {ω | τ ω ≠ ⊤}, Y ω * ENNReal.ofReal (Real.exp (-stoppedValue Ξ τ ω)) ∂P ≤ 1 := by
+  have hs : MeasurableSet {ω | τ ω ≠ ⊤} := hτ.measurableSet_eq_top.compl
+  have hsτ : MeasurableSet[hτ.measurableSpace] {ω | τ ω ≠ ⊤} :=
+    hτ.measurable (measurableSet_singleton ⊤).compl
+  -- the restriction of `Y` to the event `{τ ≠ ⊤}` is an e-variable
+  have hYs := hYτ.indicator hsτ
+  refine le_of_eq_of_le (setLIntegral_congr_fun hs fun ω hω ↦ ?_)
+    (hΞ.setLIntegral_le_one hτ (isEVar_iff_lintegral_le_one.2
+      ⟨hYs.mono hτ.measurableSpace_le le_rfl, fun Q hQ ↦ ?_⟩) hYs)
+  · rw [indicator_of_mem hω]
+  · rw [lintegral_indicator hs]
+    exact hY Q hQ
+
 /-- For a log-bound `Ξ` of the e-processes for `S` under `P` and an e-process `W` for `S`, the
 process `W n * exp (-Ξ n)` is an e-process for the simple null `{P}`. -/
 theorem IsEProcessLogBound.isEProcess_mul_exp_neg (hΞ : IsEProcessLogBound Ξ ℱ S P)
@@ -156,6 +181,15 @@ e-processes. -/
 theorem IsEProcessLogBound.mono_set (hΞ : IsEProcessLogBound Ξ ℱ S P) (hST : S ⊆ T) :
     IsEProcessLogBound Ξ ℱ T P :=
   ⟨hΞ.adapted, fun _ hτ _ hY hYτ ↦ hΞ.setLIntegral_le_one hτ (hY.anti_set hST) hYτ⟩
+
+/-- A log-bound of the e-processes for a filtration `ℱ` is one for every coarser filtration `𝒢` to
+which it is adapted. -/
+theorem IsEProcessLogBound.anti_filtration {𝒢 : Filtration ℕ mΩ} (hΞ : IsEProcessLogBound Ξ ℱ S P)
+    (h𝒢ℱ : 𝒢 ≤ ℱ) (hΞ𝒢 : Adapted 𝒢 Ξ) : IsEProcessLogBound Ξ 𝒢 S P := by
+  refine ⟨hΞ𝒢, fun τ hτ Y hY hYτ ↦ ?_⟩
+  -- a stopping time of `𝒢` is one of `ℱ`, and a variable known at this time for `𝒢` is for `ℱ`
+  have hid (n : ℕ) : Measurable[ℱ n, 𝒢 n] id := measurable_id'' (h𝒢ℱ n)
+  exact hΞ.setLIntegral_le_one (hτ.comp hid) hY (hYτ.comp (hτ.measurable_comp hid))
 
 /-- A null and its effective null have the same log-bounds, as they have the same e-variables
 (Statlib's `isEVar_effectiveSet_iff`). -/

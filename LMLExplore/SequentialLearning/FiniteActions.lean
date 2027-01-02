@@ -91,6 +91,8 @@ Facts about LML's `pullCount` that hold for any sequence of actions `A : ℕ →
 * `lintegral_pullCount_eq_ofReal_integral`: the expected number of pulls is the same whether
   computed as a lower Lebesgue integral in `ℝ≥0∞` or as a Bochner integral in `ℝ`;
   `integral_pullCount_le_toReal`: a finite bound on the first gives a bound on the second.
+* `lintegral_pullCount_untopA_mono`: the expected number of pulls before a random time is monotone
+  in the random time, below an almost surely finite one.
 * `integrable_pullCount_of_le`: the number of pulls before a bounded random time is integrable.
 * `measureReal_two_mul_pullCount_le_le`, `measureReal_lt_two_mul_pullCount_le`: Markov's
   inequality for the event `2 T_a(n) ≤ n`, whose probability is at most `δ` if
@@ -541,6 +543,17 @@ theorem integral_pullCount_le_toReal [IsFiniteMeasure P] (hA : ∀ t, Measurable
     ∫ ω, (pullCount A a n ω : ℝ) ∂P ≤ r.toReal := by
   rw [lintegral_pullCount_eq_ofReal_integral hA] at h
   exact (ENNReal.ofReal_le_iff_le_toReal hr).1 h
+
+omit [MeasurableSpace α] [MeasurableSingletonClass α] in
+/-- If `σ ≤ τ` almost surely, for random times in `WithTop ℕ` with `τ` almost surely finite, then
+the expected number of pulls of an arm before `σ` is at most that before `τ`. -/
+theorem lintegral_pullCount_untopA_mono (a : α) {σ τ : Ω → WithTop ℕ} (hστ : σ ≤ᵐ[P] τ)
+    (hτ : ∀ᵐ ω ∂P, τ ω ≠ ⊤) :
+    ∫⁻ ω, (pullCount A a (σ ω).untopA ω : ℝ≥0∞) ∂P ≤
+      ∫⁻ ω, (pullCount A a (τ ω).untopA ω : ℝ≥0∞) ∂P := by
+  refine lintegral_mono_ae ?_
+  filter_upwards [hστ, hτ] with ω hσω hω
+  exact_mod_cast pullCount_mono a (WithTop.untopA_mono hω hσω) ω
 
 /-- The number of pulls of an arm before a measurable random time `τ ≤ n` is integrable. -/
 theorem integrable_pullCount_of_le [IsFiniteMeasure P] (hA : ∀ t, Measurable (A t)) (a : α)

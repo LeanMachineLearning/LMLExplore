@@ -61,6 +61,9 @@ the whole trajectory.
   a run against the stochastic bandit `Environment.bandit ν` when the actions have the conditional
   laws of the policies and the feedback of round `n` has conditional law `ν (A n)` given the
   history and the action of round `n`.
+* `Learning.isAlgEnvSeq_bandit_const_of_iIndepFun`: independent variables with the same law are the
+  feedbacks of a run against the bandit with one arm.
+  `Learning.isAlgEnvSeq_bandit_const_infinitePi`: so are the coordinates under an i.i.d. law.
 * `Learning.exists_isAlgEnvSeq_bandit_of_hasCondDistrib`: for actions in a standard Borel space, the
   second of these conditions is enough for some algorithm.
 * `Learning.IsAlgEnvSeq.exists_comp_feedback_bandit`: a run against `Environment.bandit ν` in which
@@ -90,6 +93,8 @@ the whole trajectory.
   measurable with respect to the past `h.filtrationObs n` of round `n`.
 * `Learning.IsAlgEnvSeq.measurable_action_feedback_filtrationAction_of_lt`: the action and the
   feedback of a round `m < n` are measurable with respect to `h.filtrationAction n`.
+* `Learning.IsAlgEnvSeq.naturalLT_feedback_le_filtrationAction`: the filtration of the strict past
+  of the feedbacks is coarser than `h.filtrationAction`.
 * `Learning.IsAlgEnvSeq.measurable_comp_feedback_filtrationAction`: a measurable function of the
   feedbacks that depends on the feedbacks before round `n` only is measurable with respect to
   `h.filtrationAction n`.
@@ -193,6 +198,41 @@ lemma isAlgEnvSeq_bandit_of_hasCondDistrib [SFinite P] {alg : Algorithm Unit �
     rw [← h_ker] at h
     rw [feedback_bandit, ← h_cond]
     exact h.comp_right
+
+/-- **An i.i.d. sequence is a run against the bandit with one arm.** Independent random variables
+`Y n` with the same law `Q`, a probability measure, are the feedbacks of a run of every algorithm on
+the single arm `()` against the stochastic bandit whose arm has the law `Q`. -/
+lemma isAlgEnvSeq_bandit_const_of_iIndepFun (alg : Algorithm Unit Unit 𝓨) {Q : Measure 𝓨}
+    [IsProbabilityMeasure Q] {Y : ℕ → Ω → 𝓨} (hY : ∀ n, Measurable (Y n))
+    (hYQ : ∀ n, HasLaw (Y n) Q P) (h_indep : iIndepFun Y P) :
+    IsAlgEnvSeq (noObs Ω) (noObs Ω) Y alg (Environment.bandit (Kernel.const Unit Q)) P := by
+  have := h_indep.isProbabilityMeasure
+  have hO (n : ℕ) : Measurable (noObs Ω n) := measurable_const
+  have hm (n : ℕ) : Measurable fun ω ↦ (history (noObs Ω) (noObs Ω) Y n ω, noObs Ω n ω) :=
+    (measurable_history hO hO hY n).prodMk (hO n)
+  refine isAlgEnvSeq_bandit_of_hasCondDistrib hO hY
+    (fun n ↦ hasCondDistrib_unit (hm n).aemeasurable _ _) fun n ↦
+      (indepFun_iff_hasCondDistrib_const_of_hasLaw (hm n).aemeasurable (hYQ n)).1 ?_
+  -- the feedback of round `n` is independent of the previous ones
+  have h_past : IndepFun (fun ω (i : Fin n) ↦ Y i ω) (Y n) P := by
+    have h := (Filtration.indep_naturalLT hY h_indep n).symm
+    rw [Filtration.naturalLT_eq_comap_initSeg] at h
+    simpa only [initSeg_def] using (IndepFun_iff_Indep _ _ _).2 h
+  have hg : Measurable fun y : Fin n → 𝓨 ↦ ((fun i ↦ ((), (), y i) : Hist Unit Unit 𝓨 n), ()) := by
+    fun_prop
+  -- by definition, the history is the sequence of the rounds `((), (), Y i)`
+  exact h_past.comp hg measurable_id
+
+/-- Under the i.i.d. law of a probability measure `Q`, the coordinates of a sequence are the
+feedbacks of a run of every algorithm on the single arm `()` against the stochastic bandit whose arm
+has the law `Q`. -/
+lemma isAlgEnvSeq_bandit_const_infinitePi (alg : Algorithm Unit Unit 𝓨) (Q : Measure 𝓨)
+    [IsProbabilityMeasure Q] :
+    IsAlgEnvSeq (noObs (ℕ → 𝓨)) (noObs (ℕ → 𝓨)) (fun n x ↦ x n) alg
+      (Environment.bandit (Kernel.const Unit Q)) (Measure.infinitePi fun _ : ℕ ↦ Q) :=
+  isAlgEnvSeq_bandit_const_of_iIndepFun alg (fun n ↦ measurable_pi_apply n)
+    (hasLaw_eval_infinitePi fun _ : ℕ ↦ Q)
+    (iIndepFun_infinitePi (P := fun _ : ℕ ↦ Q) (X := fun _ x ↦ x) fun _ ↦ measurable_id)
 
 /-- **Every process with the feedback laws of a stochastic bandit is a run against it.** Let the
 actions `A` have values in a nonempty standard Borel space. If the feedback of round `n` has
@@ -398,6 +438,14 @@ lemma IsAlgEnvSeq.measurable_action_feedback_filtrationAction_of_lt
   ((h.adapted_action m).prodMk (h.adapted_feedback m)).mono
     ((h.filtration_le_filtrationAction_succ m).trans (h.filtrationAction.mono hmn)) le_rfl
 
+/-- Along a run of an algorithm, the filtration `Filtration.naturalLT` of the strict past of the
+feedbacks is coarser than the filtration `h.filtrationAction`, which contains at time `n` the
+history of the first `n` rounds. -/
+lemma IsAlgEnvSeq.naturalLT_feedback_le_filtrationAction (h : IsAlgEnvSeq O X Y alg env P') :
+    Filtration.naturalLT Y h.measurable_feedback ≤ h.filtrationAction := fun n ↦ by
+  rw [Filtration.naturalLT_apply]
+  exact iSup₂_le fun _ hi ↦ (h.measurable_feedback_filtrationAction_of_lt hi).comap_le
+
 /-- Along a run of an algorithm, a measurable function of the feedbacks before round `n`, that is a
 function of their sequence measurable at time `n` of `Filtration.piLT`, is measurable with respect
 to the information `h.filtrationAction n` available when the action of round `n` is chosen. -/
@@ -405,11 +453,9 @@ lemma IsAlgEnvSeq.measurable_comp_feedback_filtrationAction {β : Type*} [Measur
     (h : IsAlgEnvSeq O X Y alg env P') {n : ℕ} {Z : (ℕ → 𝓨) → β}
     (hZ : Measurable[Filtration.piLT n] Z) :
     Measurable[h.filtrationAction n] fun ω ↦ Z fun k ↦ Y k ω := by
-  refine hZ.comp ?_
-  rw [measurable_iff_comap_le, Filtration.piLT_eq_comap_initSeg, MeasurableSpace.comap_comp]
-  refine Measurable.comap_le (@Measurable.of_eval _ _ _ (h.filtrationAction n) _ _ fun k ↦ ?_)
-  simp only [Function.comp_apply, initSeg_apply]
-  exact h.measurable_feedback_filtrationAction_of_lt k.isLt
+  refine Measurable.mono ?_ (h.naturalLT_feedback_le_filtrationAction n) le_rfl
+  rw [Filtration.naturalLT_eq_comap_piLT]
+  exact hZ.comp (comap_measurable _)
 
 /-- The filtration `h.filtrationAction` of a run is the inverse image, by the sequence of the rounds
 of the run, of the filtration `IT.filtrationAction` of the space of the sequences of rounds. -/
