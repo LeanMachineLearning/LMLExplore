@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.EDetector.Seeded.Delay
 
+import LMLExplore.MeasureTheory.Measure.Prod
 import TauCeti.MeasureTheory.Constructions.Pi.Append
 import TauCeti.Probability.Process.Stopping
 
@@ -139,8 +140,7 @@ theorem lintegral_guessedAlarm [SFinite π] [IsProbabilityMeasure P] (hT : Measu
       (fun p : (𝓢 × (Fin t → 𝓧)) × (ℕ → 𝓧) ↦ (p.1.1, appendSeq p.1.2 p.2))
       ((π.prod (Measure.pi fun _ : Fin t ↦ P)).prod (Measure.infinitePi fun _ : ℕ ↦ P))
       (π.prod (Measure.infinitePi fun _ : ℕ ↦ P)) :=
-    ((MeasurePreserving.id π).prod (measurePreserving_appendSeq (fun _ ↦ P) t)).comp
-      (measurePreserving_prodAssoc _ _ _)
+    (measurePreserving_appendSeq (fun _ ↦ P) t).id_prod_comp_prodAssoc π
   rw [← hmp.lintegral_comp (by fun_prop), lintegral_prod _ (by fun_prop)]
   refine lintegral_congr fun h ↦ ?_
   simp [lintegral_add_left measurable_const]
@@ -210,8 +210,7 @@ theorem seededLordenDelay_guessedAlarm_le [IsFiniteMeasure π]
         (fun p : (𝓢 × (Fin t → 𝓧)) × (Fin l → 𝓧) ↦ (p.1.1, Fin.append p.1.2 p.2))
         ((π.prod (Measure.pi fun _ : Fin t ↦ P)).prod (Measure.pi fun _ : Fin l ↦ P))
         (π.prod (Measure.pi fun _ : Fin (t + l) ↦ P)) :=
-      ((MeasurePreserving.id π).prod (measurePreserving_finAppend fun _ : Fin (t + l) ↦ P)).comp
-        (measurePreserving_prodAssoc _ _ _)
+      (measurePreserving_finAppend fun _ : Fin (t + l) ↦ P).id_prod_comp_prodAssoc π
     have hmeas : Measurable fun p : 𝓢 × (Fin (t + l) → 𝓧) ↦
         ∫⁻ y, (ENat.toENNReal (guessedAlarm t T (p.1, appendSeq p.2 y)) - (t + l : ℕ))
           ∂Measure.infinitePi fun _ : ℕ ↦ Q := by fun_prop

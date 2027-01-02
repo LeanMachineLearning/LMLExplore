@@ -7,6 +7,7 @@ module
 
 public import LMLExplore.EValues.EDetector.AverageRunLength
 public import Mathlib.Probability.ConditionalProbability
+import LMLExplore.MeasureTheory.Measure.Prod
 import LMLExplore.Probability.ConditionalProbability
 import LMLExplore.Probability.ProductMeasure
 
@@ -167,9 +168,8 @@ theorem measurePreserving_appendSeq_initSeg_changeLaw (π : Measure 𝓢) [SFini
       (fun p : (𝓢 × (ℕ → 𝓧)) × (ℕ → 𝓧) ↦ (p.1.1, appendSeq (initSeg k p.1.2) p.2))
       ((π.prod (Measure.infinitePi fun _ : ℕ ↦ P)).prod (Measure.infinitePi fun _ : ℕ ↦ Q))
       (π.prod (changeLaw P Q k)) :=
-  ((MeasurePreserving.id π).prod ((measurePreserving_appendSeq_changeLaw P Q k).comp
-    ((measurePreserving_initSeg (fun _ ↦ P) k).prod (.id _)))).comp
-    (measurePreserving_prodAssoc _ _ _)
+  ((measurePreserving_appendSeq_changeLaw P Q k).comp
+    ((measurePreserving_initSeg (fun _ ↦ P) k).prod (.id _))).id_prod_comp_prodAssoc π
 
 /-- **Integrals over an event of time `k`, with a change after `k` observations.** For an event `A`
 of the auxiliary variables of `𝓖 k` and of the first `k` observations, the integral of `f` over `A`
