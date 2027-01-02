@@ -13,8 +13,12 @@ import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Data.EReal.Basic
 import LMLExplore.Data.EReal.Inv
+import LMLExplore.Data.Fintype.Lattice
 import LMLExplore.InformationTheory.KullbackLeibler.CondKL
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
+import LMLExplore.Probability.HasLaw
+import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
+import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.MarkovChain.RecurrentClass
 import TauCeti.Data.EReal.Operations
 import TauCeti.Topology.Order.CountableSup
@@ -36,7 +40,9 @@ the family. If `Q` is a probability measure, the probabilities that this likelih
 than `exp (n * c)` have a finite sum over `n`, for a `c` smaller than the rate by a constant. One
 countable mixture of the laws of the family is enough to bound the growth from above by the rate.
 The chain `Q` can have any communicating classes and any period, and no compactness or closedness of
-the family is assumed.
+the family is assumed. If `η` is irreducible, with invariant probability measure `π`, and if all the
+initial measures of the family charge the initial states of `Q`, the rate is almost surely the
+constant `⨅ i, ∑ y, π {y} * KL(η y ‖ κ i y)`.
 
 ## Main definitions
 
@@ -44,13 +50,20 @@ the family is assumed.
 
 ## Main statements
 
-All these statements are for a finite space.
+* `ProbabilityTheory.Kernel.Invariant.ae_markovPathRate_eq`: the rate along almost every path of an
+  irreducible chain, on a countable space.
+
+The other statements are for a finite space.
 
 * `ProbabilityTheory.Kernel.finite_range_markovPathRate`,
   `ProbabilityTheory.Kernel.measurable_markovPathRate`: the rate takes finitely many values, and it
   is a measurable function of the path.
 * `ProbabilityTheory.Kernel.exists_countable_markovPathRate_eq`: a countable part of the family has
   the same rate along every sequence.
+* `ProbabilityTheory.exists_forall_le_log_wordProb_div_maxWordProb`: a lower bound on the likelihood
+  ratio of the first `n + 1` letters of one path, for a finite initial measure of `Q`. It is linear
+  in a bound on the distances from the numbers of the transitions to `n` times their masses under
+  `π ⊗ₘ η`, for a probability measure `π`.
 * `ProbabilityTheory.ae_tendsto_log_wordProb_div_maxWordProb_markovChainLaw`: the almost sure growth
   of the likelihood ratio, for `μ i` of mass at most `1` and a finite initial measure of `Q`.
 * `ProbabilityTheory.tsum_measure_log_wordProb_div_maxWordProb_lt_ne_top`: for `μ i` of mass at most
@@ -132,6 +145,47 @@ lemma markovPathRate_le_comp {ι' : Type*} (e : ι' → ι) (x : ℕ → α) :
 @[simp]
 lemma markovPathRate_of_isEmpty [IsEmpty ι] (x : ℕ → α) : η.markovPathRate μ κ x = ∞ := by
   simp [markovPathRate_def]
+
+/-! ### Irreducible kernels -/
+
+section Irreducible
+
+variable {η μ κ} {π : Measure α} [MeasurableSingletonClass α] [IsIrreducible Measure.count η]
+  [IsProbabilityMeasure π]
+
+/-- **The rate along the paths of an irreducible chain is a constant.** Let `η` be an irreducible
+Markov kernel, on a space that is then countable, with an invariant probability measure `π`. Take a
+family of laws, with initial measures `μ i` and s-finite transition kernels `κ i`, such that, for
+every `i` with a finite `condKL η (κ i) π` and every state `y` charged by `ν`, some law `j` of the
+family charges `y` at the time `0` and has `condKL η (κ j) π ≤ condKL η (κ i) π`. Then the rate
+along almost every path of the chain with initial measure `ν` is `⨅ i, condKL η (κ i) π`. -/
+theorem Invariant.ae_markovPathRate_eq [∀ i, IsSFiniteKernel (κ i)] (hπ : η.Invariant π)
+    (ν : Measure α)
+    (hκ : ∀ i, condKL η (κ i) π ≠ ∞ → ∀ y, ν {y} ≠ 0 →
+      ∃ j, μ j {y} ≠ 0 ∧ condKL η (κ j) π ≤ condKL η (κ i) π) :
+    ∀ᵐ x ∂markovChainLaw ν η, η.markovPathRate μ κ x = ⨅ i, condKL η (κ i) π := by
+  have := countable_of_isIrreducible_count (κ := η)
+  filter_upwards [hπ.ae_limitLaw_eq ν,
+    (Measure.hasLaw_eval_zero_markovChainLaw ν η).ae_apply_singleton_ne_zero,
+    Measure.ae_forall_singleton_ne_zero_markovChainLaw ν η] with x hx hx0 hstep
+  refine le_antisymm (le_iInf fun i ↦ ?_) ((η.le_markovPathRate_iff μ κ).2 fun i _ _ ↦ ?_)
+  · by_cases hi : condKL η (κ i) π = ∞
+    · simp [hi]
+    obtain ⟨j, hj0, hj⟩ := hκ i hi (x 0) hx0
+    -- at a finite relative entropy, `κ j` charges the transitions that `η` charges
+    have hac : π ⊗ₘ η ≪ π ⊗ₘ κ j := by
+      by_contra h
+      exact ne_top_of_le_ne_top hi hj (klDiv_of_not_ac h)
+    refine (η.markovPathRate_le hj0 fun t h ↦ ?_).trans (by rwa [hx])
+    have h1 : (π ⊗ₘ κ j) {(x t, x (t + 1))} = 0 := by
+      rw [Measure.compProd_apply_singleton, h, mul_zero]
+    have h2 := hac h1
+    rw [Measure.compProd_apply_singleton, mul_eq_zero] at h2
+    exact h2.elim (hπ.apply_singleton_pos _).ne' (hstep t)
+  · rw [hx]
+    exact iInf_le _ i
+
+end Irreducible
 
 /-- The type of a sequence: its first letter, the set of its transitions and the set of the states
 that it visits infinitely often. -/
@@ -256,6 +310,17 @@ private lemma mul_measureReal_compProd_le_visitCount {π : Measure α} {x : ℕ 
   rw [mul_assoc, ← le_div_iff₀' (by positivity)]
   linarith [(abs_le.1 hf).1]
 
+omit [Finite α] [MeasurableSingletonClass α] [IsMarkovKernel η] in
+/-- If the frequency of a transition among the first `n` is at a distance less than `q` from a limit
+which is at least `q`, this transition occurs. -/
+private lemma exists_lt_transition_eq {π : Measure α} {x : ℕ → α} {n : ℕ} {q : ℝ} {p : α × α}
+    (hq : q ≤ (π ⊗ₘ η).real {p})
+    (hf : |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) / n - (π ⊗ₘ η).real {p}| < q) :
+    ∃ t < n, (x t, x (t + 1)) = p := by
+  refine visitCount_pos_iff.1 (Nat.pos_of_ne_zero fun h ↦ ?_)
+  rw [h, Nat.cast_zero, zero_div, zero_sub, abs_neg, abs_of_nonneg measureReal_nonneg] at hf
+  exact hf.not_ge hq
+
 omit [Finite α] in
 /-- The logarithm of the likelihood ratio against a family, if the frequencies of the transitions
 are at a distance at most `δ` from their limits, which are at least `q` when they are positive. -/
@@ -351,11 +416,8 @@ private lemma mul_le_log_wordProb_div_maxWordProb [Fintype α] [IsFiniteMeasure 
       ENNReal.log (wordProb (markovChainLaw ν η) (n + 1) x /
         maxWordProb (Set.range fun i ↦ markovChainLaw (μ i) (κ i)) (n + 1) x) := by
   -- a transition with a positive limit frequency is one of the first `n` transitions
-  have hused (p : α × α) (hp : (η.limitLaw x ⊗ₘ η) {p} ≠ 0) : ∃ t < n, (x t, x (t + 1)) = p := by
-    refine visitCount_pos_iff.1 (Nat.pos_of_ne_zero fun h ↦ ?_)
-    have h1 : (η.limitLaw x ⊗ₘ η).real {p} < δ := by
-      simpa [h, abs_of_nonneg measureReal_nonneg] using hf p
-    linarith [hqf p hp]
+  have hused (p : α × α) (hp : (η.limitLaw x ⊗ₘ η) {p} ≠ 0) : ∃ t < n, (x t, x (t + 1)) = p :=
+    exists_lt_transition_eq η (hqf p hp) ((hf p).trans hδ)
   refine le_trans ?_ (le_log_wordProb_div_maxWordProb ν η (b := c + ε) hμ hn hq hδ.le hQ hqf
     (fun p ↦ (hf p).le) fun i hi ↦ ?_)
   · set T := ∑ p : α × α, -Real.log ((η p.1).real {p.2})
@@ -412,6 +474,97 @@ private lemma exists_forall_mul_le_log_wordProb_div_maxWordProb [IsFiniteMeasure
   · exact ENNReal.toReal_mono (measure_ne_top _ _) ((min_le_left _ _).trans (hq x p hp))
   · rw [← div_le_iff₀ (half_pos hε)]
     exact (Nat.le_ceil _).trans (by exact_mod_cast (Nat.le_succ _).trans hn)
+
+omit [Finite α] in
+/-- The logarithm of the likelihood ratio against any family, from the numbers of the
+transitions. -/
+private lemma neg_mul_le_log_wordProb_div_maxWordProb [Fintype α] [IsFiniteMeasure ν]
+    {μ : ι → Measure α} {κ : ι → Kernel α α} [∀ i, IsMarkovKernel (κ i)] {x : ℕ → α} {n : ℕ}
+    (hμ : ∀ i, μ i {x 0} ≤ 1) (hQ : wordProb (markovChainLaw ν η) (n + 1) x ≠ 0) :
+    ((Real.log (ν.real {x 0}) - n * ∑ p : α × α, -Real.log ((η p.1).real {p.2}) : ℝ) : EReal) ≤
+      ENNReal.log (wordProb (markovChainLaw ν η) (n + 1) x /
+        maxWordProb (Set.range fun i ↦ markovChainLaw (μ i) (κ i)) (n + 1) x) := by
+  have hmax : maxWordProb (Set.range fun i ↦ markovChainLaw (μ i) (κ i)) (n + 1) x ≤ 1 := by
+    refine maxWordProb_le_iff.2 (Set.forall_mem_range.2 fun i ↦ ?_)
+    rw [wordProb_markovChainLaw_add_one]
+    exact mul_le_one (hμ i) (Finset.prod_le_one fun t _ ↦ prob_le_one)
+  refine le_trans ?_ (ENNReal.log_le_log
+    ((div_one _).symm.trans_le (ENNReal.div_le_div_left hmax _)))
+  rw [ENNReal.log_pos_real hQ (wordProb_ne_top _ _ _), EReal.coe_le_coe_iff,
+    log_toReal_wordProb_markovChainLaw_add_one hQ (measure_ne_top _ _), sub_eq_add_neg,
+    Finset.mul_sum, ← Finset.sum_neg_distrib]
+  gcongr with p
+  have h1 : (visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) ≤ n :=
+    Nat.cast_le.2 (visitCount_le _ _ _)
+  have h2 := Real.log_nonpos (measureReal_nonneg (μ := η p.1) (s := {p.2})) measureReal_le_one
+  nlinarith
+
+/-- **A lower bound on the likelihood ratio along one path, from the numbers of the transitions.**
+Let `η` be a Markov kernel and `π` a probability measure on a finite space. There is a constant
+`c ≥ 0` with the following property. Let `Q` be the law of a chain with transition kernel `η` and
+any finite initial measure `ν`, and take any family of Markov laws whose transition kernels `κ i`
+all have `d ≤ condKL η (κ i) π`, for a finite `d ≥ 0`. Let `x` be a path such that the `μ i {x 0}`
+are at most `1` and `Q` charges its first `n + 1` letters, and let `D` bound the distances from the
+number of the transitions `p` among the first `n` to `n * (π ⊗ₘ η).real {p}`, for all `p`. Then the
+logarithm of the ratio of the probability of the first `n + 1` letters under `Q` to the supremum of
+their probabilities under the laws of the family is at least
+`log (ν {x 0}) + n * d - c * (1 + d) * D`. -/
+theorem exists_forall_le_log_wordProb_div_maxWordProb (π : Measure α) [IsProbabilityMeasure π] :
+    ∃ c : ℝ, 0 ≤ c ∧ ∀ (ν : Measure α) [IsFiniteMeasure ν] {ι : Type*} (μ : ι → Measure α)
+      (κ : ι → Kernel α α) [∀ i, IsMarkovKernel (κ i)] (d : ℝ≥0), (∀ i, d ≤ condKL η (κ i) π) →
+      ∀ (x : ℕ → α) (n : ℕ) (D : ℝ), (∀ i, μ i {x 0} ≤ 1) →
+        wordProb (markovChainLaw ν η) (n + 1) x ≠ 0 →
+        (∀ p : α × α, |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) -
+          n * (π ⊗ₘ η).real {p}| ≤ D) →
+        ((Real.log (ν.real {x 0}) + n * d - c * (1 + d) * D : ℝ) : EReal) ≤
+          ENNReal.log (wordProb (markovChainLaw ν η) (n + 1) x /
+            maxWordProb (Set.range fun i ↦ markovChainLaw (μ i) (κ i)) (n + 1) x) := by
+  classical
+  have := Fintype.ofFinite α
+  -- a lower bound `q` of the positive masses of the transitions
+  obtain ⟨q', hq0', hq'⟩ := Finite.exists_ne_forall_ne_le (fun p : α × α ↦ (π ⊗ₘ η) {p}) 0
+  set q := (min q' 1).toReal
+  have hq0 : 0 < q := ENNReal.toReal_pos (by simp [hq0']) (by simp)
+  have hqf (p : α × α) (hp : (π ⊗ₘ η) {p} ≠ 0) : q ≤ (π ⊗ₘ η).real {p} :=
+    ENNReal.toReal_mono (measure_ne_top _ _) ((min_le_left _ _).trans (hq' p hp))
+  set T := ∑ p : α × α, -Real.log ((η p.1).real {p.2})
+  have hT : 0 ≤ T := Finset.sum_nonneg fun p _ ↦
+    neg_nonneg.2 (Real.log_nonpos measureReal_nonneg measureReal_le_one)
+  refine ⟨(1 + T) / q + T, by positivity, fun ν _ ι μ κ _ d hd x n D hμ hQ hD ↦ ?_⟩
+  have hD0 : 0 ≤ D := (abs_nonneg _).trans (hD (x 0, x 1))
+  have hc : D * ((d + T) / q + T) ≤ ((1 + T) / q + T) * (1 + d) * D := by
+    have h1 : (d + T) / q ≤ (1 + T) / q * (1 + d) := by
+      rw [div_mul_eq_mul_div]
+      gcongr
+      nlinarith [d.coe_nonneg, mul_nonneg hT d.coe_nonneg]
+    nlinarith [mul_le_mul_of_nonneg_left h1 hD0, mul_nonneg (mul_nonneg hT d.coe_nonneg) hD0]
+  rcases le_or_gt (n * q) D with hnD | hnD
+  · -- large deviations: the likelihoods of the family are at most `1`
+    refine le_trans (EReal.coe_le_coe_iff.2 ?_) (neg_mul_le_log_wordProb_div_maxWordProb ν η hμ hQ)
+    have h1 : n * (d + T) ≤ D * ((d + T) / q) := by
+      rw [mul_div_assoc', le_div_iff₀ hq0]
+      nlinarith [mul_le_mul_of_nonneg_right hnD (add_nonneg d.coe_nonneg hT)]
+    nlinarith [mul_nonneg hD0 hT]
+  -- small deviations: every transition with a positive mass occurs before the time `n`
+  have hn : 0 < n := Nat.pos_of_ne_zero fun h ↦ by
+    simp only [h, Nat.cast_zero, zero_mul] at hnD
+    linarith
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have hf (p : α × α) : |(visitCount (fun k ↦ (x k, x (k + 1))) p n : ℝ) / n -
+      (π ⊗ₘ η).real {p}| ≤ D / n := by
+    rw [le_div_iff₀ hn0, ← abs_of_pos hn0, ← abs_mul, abs_of_pos hn0, sub_mul,
+      div_mul_cancel₀ _ hn0.ne', mul_comm _ (n : ℝ)]
+    exact hD p
+  have hDq : D / n < q := (div_lt_iff₀' hn0).2 hnD
+  refine le_trans (EReal.coe_le_coe_iff.2 ?_) (le_log_wordProb_div_maxWordProb ν η (b := d)
+    (δ := D / n) hμ hn hq0 hDq.le hQ hqf hf fun i hi ↦ ?_)
+  · have h1 : n * (D / n * ((d + T) / q + T)) = D * ((d + T) / q + T) := by field_simp
+    linarith
+  · rw [wordProb_markovChainLaw_add_one] at hi
+    have h1 (p : α × α) (hp : (π ⊗ₘ η) {p} ≠ 0) : κ i p.1 {p.2} ≠ 0 := by
+      obtain ⟨t, ht, rfl⟩ := exists_lt_transition_eq η (hqf p hp) ((hf p).trans_lt hDq)
+      exact Finset.prod_ne_zero_iff.1 (right_ne_zero_of_mul hi) t (Finset.mem_range.2 ht)
+    exact ⟨h1, ENNReal.toReal_mono (condKL_ne_top_of_forall_singleton h1) (hd i)⟩
 
 /-! ### The growth of the likelihood ratio -/
 

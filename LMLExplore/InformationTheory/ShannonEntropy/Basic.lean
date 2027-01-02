@@ -54,7 +54,9 @@ Countable and finite spaces are assumed to have measurable singletons.
 * `InformationTheory.shannonEntropy_le_crossEntropy`: Gibbs' inequality, for a probability measure
   `μ` and a measure `ν` of mass at most `1` on a countable space.
 * `InformationTheory.shannonEntropy_le_log_card`: the entropy of a probability measure on a finite
-  space is at most the logarithm of the number of points.
+  space is at most the logarithm of the number of points;
+  `InformationTheory.neg_log_card_le_integral_log_measureReal_singleton`: the same bound for the
+  mean of `log (μ {x})`, a real integral.
 * `InformationTheory.shannonEntropy_le_liminf_of_tendsto_measure_singleton`: on a countable space,
   the entropy is lower semicontinuous for the convergence of the masses of the points;
   `InformationTheory.tendsto_shannonEntropy_of_tendsto_measure_singleton`: on a finite space, it is
@@ -316,6 +318,18 @@ theorem shannonEntropy_le_log_card [Finite α] [MeasurableSingletonClass α] (μ
   simp only [crossEntropy_def, h, inv_inv, lintegral_const, measure_univ, mul_one]
   rw [← ENNReal.ofReal_natCast, ENNReal.log_ofReal_of_pos (by exact_mod_cast Nat.card_pos),
     EReal.real_coe_toENNReal]
+
+/-- **The mean of the logarithm of the mass of the observed point is at least `-log |A|`**, for a
+probability measure on a finite space `A` with measurable singletons: this mean is the opposite of
+the entropy. -/
+theorem neg_log_card_le_integral_log_measureReal_singleton [Finite α] [MeasurableSingletonClass α]
+    (μ : Measure α) [IsProbabilityMeasure μ] :
+    -log (Nat.card α) ≤ ∫ x, log (μ.real {x}) ∂μ := by
+  have := Fintype.ofFinite α
+  have h := ENNReal.toReal_le_of_le_ofReal (log_natCast_nonneg _) (shannonEntropy_le_log_card μ)
+  rw [toReal_shannonEntropy_eq_sum_negMulLog] at h
+  rw [integral_fintype .of_finite, neg_le, ← Finset.sum_neg_distrib]
+  simpa [negMulLog_def] using h
 
 /-! ### Semicontinuity -/
 

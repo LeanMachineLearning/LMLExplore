@@ -12,6 +12,7 @@ import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import Mathlib.MeasureTheory.Function.Floor
 import TauCeti.Analysis.SpecialFunctions.Pow.Integral
+import TauCeti.MeasureTheory.Integral.Bochner.Basic
 
 /-!
 # Layer cake formula: Fatou's lemma from the tails, power tails and finitely many levels
@@ -55,6 +56,8 @@ of the sets `{n < ‖f‖}`.
   `∫⁻ x in Ioi 0, P {ω | x < f ω} ≤ ofReal (b - c b ^ (p + 1) / (p + 1))`.
 * `MeasureTheory.lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le`: if
   `P(x < f) ≤ a / x ^ 2` for every `x > 0`, then `∫⁻ ω, ofReal (f ω) ∂P ≤ ofReal (2 √a)`.
+* `MeasureTheory.integral_le_add_two_mul_sqrt_of_measure_lt_sub_le`: if `a, b ≥ 0`
+  and `P(x < f - b) ≤ a / x ^ 2` for every `x > 0`, then `∫ ω, f ω ∂P ≤ b + 2 √a`.
 * `MeasureTheory.sum_measure_lt_eq_lintegral`: for an almost everywhere measurable `g`,
   `∑ j < k, μ {j < k g} = ∫⁻ #{j < k | j < k g} ∂μ`.
 * `MeasureTheory.mul_lintegral_le_sum_measure_lt`,
@@ -197,6 +200,25 @@ theorem lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le (hf : AEMeasurable f P
     field_simp
     rw [sq_sqrt ha.le]
     ring
+
+/-- **Expectation from a quadratic tail above a level.** Let `a, b ≥ 0` and let `f` be any real
+function. If `P(x < f - b) ≤ a / x ^ 2` for every `x > 0`, then `E[f] ≤ b + 2 √a`. The Bochner
+integral of a function that is not integrable is `0`, so no measurability or integrability of `f` is
+needed. -/
+theorem integral_le_add_two_mul_sqrt_of_measure_lt_sub_le {b : ℝ} (hb : 0 ≤ b) (ha : 0 ≤ a)
+    (h : ∀ x > 0, P {ω | x < f ω - b} ≤ ENNReal.ofReal (a / x ^ 2)) :
+    ∫ ω, f ω ∂P ≤ b + 2 * √a := by
+  by_cases hf : Integrable f P
+  · rw [← sub_le_iff_le_add', ← ENNReal.ofReal_le_ofReal_iff (by positivity)]
+    calc ENNReal.ofReal (∫ ω, f ω ∂P - b)
+    _ = ENNReal.ofReal (∫ ω, (f ω - b) ∂P) := by
+      rw [integral_sub hf (integrable_const b), integral_const, probReal_univ, one_smul]
+    _ ≤ ∫⁻ ω, ENNReal.ofReal (f ω - b) ∂P :=
+      TauCeti.MeasureTheory.ofReal_integral_le_lintegral_ofReal
+    _ ≤ ENNReal.ofReal (2 * √a) :=
+      lintegral_ofReal_le_two_mul_sqrt_of_measure_lt_le (hf.aemeasurable.sub_const b) ha h
+  · rw [integral_undef hf]
+    positivity
 
 /-! ### A discrete layer cake formula -/
 

@@ -9,6 +9,7 @@ public import LMLExplore.EValues.EProcess.SequentialTest
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.MeasureTheory.Constructions.UnitInterval
+public import Mathlib.Order.LiminfLimsup
 public import TauCeti.Probability.Process.Filtration.Comp
 public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.MeasureTheory.Measure.Prod
@@ -76,6 +77,9 @@ other restrictions are stated with the results.
 * `ProbabilityTheory.isLevelStoppingTime_top`, `ProbabilityTheory.isLevelStoppingTime_zero`: the
   test that never rejects has every level, and the test that rejects at the time `0` has the level
   `α` for a null of measures of mass at most `α`.
+* `ProbabilityTheory.le_liminf_iInf_lintegral_div_of_forall_isLevelStoppingTime`: an asymptotic
+  lower bound on the expected numbers of observations of every family of tests of level `α`, in
+  the scale `L α`, holds for their infimum at each level.
 * `ProbabilityTheory.IsLevelStoppingTime.min`, `ProbabilityTheory.IsLevelStoppingTime.iInf`:
   the first rejection of two sequential tests of levels `α` and `β` has level `α + β`, and that of
   countably many sequential tests has the sum of their levels.
@@ -144,7 +148,7 @@ the first one is for the numeraires, with several times `n`, and the second one 
 
 public section
 
-open MeasureTheory Set
+open Filter MeasureTheory Set
 open TauCeti.Probability (shift)
 open scoped ENNReal
 
@@ -196,6 +200,38 @@ theorem IsTimeUniform.isLevelStoppingTime_hittingAfter {A : ℕ → Set Ω}
 theorem isLevelStoppingTime_top (ℱ : Filtration ℕ mΩ) (S : Set (Measure Ω)) (α : ℝ≥0∞) :
     IsLevelStoppingTime (fun _ ↦ ⊤) ℱ S α :=
   ⟨fun _ ↦ by simp, fun _ _ ↦ by simp⟩
+
+/-- **From families of tests to the best test of each level.** Let `L` be a scale that is not `0`
+for the levels along a filter `l`, for instance `log (1/α)` as `α → 0`. If every family `τ` of
+sequential tests `τ α` of level `α` has `r ≤ liminf E_Q[τ α] / L α` along `l`, then `r` is also at
+most the `liminf` of `m α / L α`, for the infimum `m α` of the `E_Q[τ]` over the tests of level
+`α`. -/
+theorem le_liminf_iInf_lintegral_div_of_forall_isLevelStoppingTime {Q : Measure Ω}
+    {l : Filter ℝ≥0∞} {L : ℝ≥0∞ → ℝ≥0∞} (hL : ∀ᶠ α in l, L α ≠ 0) {r : ℝ≥0∞}
+    (h : ∀ τ : ℝ≥0∞ → Ω → WithTop ℕ, (∀ α, IsLevelStoppingTime (τ α) ℱ S α) →
+      r ≤ liminf (fun α ↦ (∫⁻ ω, ENat.toENNReal (τ α ω) ∂Q) / L α) l) :
+    r ≤ liminf (fun α ↦ (⨅ (τ : Ω → WithTop ℕ) (_ : IsLevelStoppingTime τ ℱ S α),
+      ∫⁻ ω, ENat.toENNReal (τ ω) ∂Q) / L α) l := by
+  by_contra! hlt
+  obtain ⟨c, hc, hcr⟩ := exists_between hlt
+  -- a test of each level has a ratio below `c` if the infimum has one
+  have hτ (α : ℝ≥0∞) : ∃ τ : Ω → WithTop ℕ, IsLevelStoppingTime τ ℱ S α ∧ (L α ≠ 0 →
+      (⨅ (τ : Ω → WithTop ℕ) (_ : IsLevelStoppingTime τ ℱ S α),
+        ∫⁻ ω, ENat.toENNReal (τ ω) ∂Q) / L α < c →
+      (∫⁻ ω, ENat.toENNReal (τ ω) ∂Q) / L α < c) := by
+    have hne : Nonempty {τ : Ω → WithTop ℕ // IsLevelStoppingTime τ ℱ S α} :=
+      ⟨_, isLevelStoppingTime_top ℱ S α⟩
+    by_cases hα : ∃ τ, IsLevelStoppingTime τ ℱ S α ∧ (∫⁻ ω, ENat.toENNReal (τ ω) ∂Q) / L α < c
+    · obtain ⟨τ, hτ, hτc⟩ := hα
+      exact ⟨τ, hτ, fun _ _ ↦ hτc⟩
+    · refine ⟨_, isLevelStoppingTime_top ℱ S α, fun hL0 hlt ↦ absurd ?_ hα⟩
+      rw [iInf_subtype', div_eq_mul_inv, ENNReal.iInf_mul (by simp [hL0]), iInf_lt_iff] at hlt
+      obtain ⟨τ, hτc⟩ := hlt
+      exact ⟨τ, τ.property, by rwa [div_eq_mul_inv]⟩
+  choose τ hτ hτc using hτ
+  obtain ⟨α, hα, hrα, hL0⟩ := ((frequently_lt_of_liminf_lt (by isBoundedDefault) hc).and_eventually
+    ((eventually_lt_of_lt_liminf (hcr.trans_le (h τ hτ))).and hL)).exists
+  exact (hrα.trans (hτc α hL0 hα)).false
 
 /-- The test that rejects at the time `0` is a sequential test of level `α` for a null of measures
 of mass at most `α`. -/

@@ -14,6 +14,7 @@ import LMLExplore.EValues.DependentNulls.StoppingTime
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.EValues.SequenceNull.LikelihoodRatio
 import LMLExplore.EValues.SequenceNull.Rate
+import LMLExplore.Probability.MarkovChain.MarkovProperty
 import LMLExplore.Probability.Process.LevelCrossing
 
 /-!
@@ -54,6 +55,9 @@ bound.
 * `ProbabilityTheory.tendsto_lintegral_hittingAfter_wordProb_div_maxWordProb_div_log`: for a
   probability measure `ν` and `μ i` of mass at most `1`, the first time `τ α` at which the
   likelihood ratio reaches `1/α` has `E_Q[τ α] / log (1/α) → E_Q[1 / 𝐝]`.
+* `ProbabilityTheory.tendsto_log_inv_div_iInf_lintegral_markovChainLaw`: for a probability measure
+  `ν` and `μ i` of mass at most `1`, the infimum of the expected numbers of letters `E_Q[τ]` of the
+  tests of level `α` has `log (1/α) / inf E_Q[τ] → 1 / E_Q[1 / 𝐝]` when `α` tends to `0`.
 
 ## Implementation notes
 
@@ -166,11 +170,8 @@ private lemma lintegral_markovPathRate_le_linearGrowthInf_seqLogGrowth [IsProbab
     filter_upwards [ae_forall_wordProb_ne_zero (markovChainLaw ν η)] with ω hω
     -- the largest probability under the null is at most `1`
     refine ENNReal.log_inv_le_natCast_mul_of_pow_le ((hc m ω (hω _)).trans ?_)
-    have hmass (i : _) : markovChainLaw (μ i) (κ i) Set.univ ≤ 1 := by
-      rw [Measure.markovChainLaw_eq_comp, Measure.comp_apply_univ]
-      exact hμ i
     simpa using ENNReal.div_le_div_left
-      (maxWordProb_le_one (Set.forall_mem_range.2 hmass) (m + 1) ω)
+      (maxWordProb_le_one (Set.forall_mem_range.2 fun i ↦ by simpa using hμ i) (m + 1) ω)
       (wordProb (markovChainLaw ν η) (m + 1) ω)
 
 /-- **The expected evidence per letter against a null of Markov laws tends to the mean rate.** Let
@@ -240,5 +241,36 @@ theorem tendsto_lintegral_hittingAfter_wordProb_div_maxWordProb_div_log [IsProba
     (L := fun ω ↦ (η.markovPathRate μ κ ω : EReal)) (by fun_prop) fun c _ hc K hK ↦ by
       rw [lintegral_encard_setOf_eq_tsum _ fun k ↦ measurableSet_lt (by fun_prop) (by fun_prop)]
       exact tsum_measure_log_wordProb_div_maxWordProb_lt_mul_min_ne_top ν η hμ hrate hc hK
+
+/-- **The smallest expected number of observations of a test of a null of Markov laws.** Let `Q` be
+the law of a Markov chain on a finite set, with an initial probability measure `ν` and transition
+kernel `η`, and let the null be any set of Markov laws, with initial measures `μ i` of mass at most
+`1` and transition kernels `κ i`. The ratio of `log (1/α)` to the infimum of the expected numbers of
+letters `E_Q[τ]` of the sequential tests `τ` of level `α` tends to `1 / E_Q[1 / 𝐝]` as `α → 0`, for
+the random rate `𝐝 = η.markovPathRate μ κ`. The limit is `0` if `𝐝 = 0` with a positive
+probability. -/
+theorem tendsto_log_inv_div_iInf_lintegral_markovChainLaw [IsProbabilityMeasure ν]
+    (hμ : ∀ i, μ i Set.univ ≤ 1) :
+    Tendsto (fun α ↦ (ENNReal.log α⁻¹).toENNReal /
+        ⨅ (τ : (ℕ → A) → WithTop ℕ) (_ : IsLevelStoppingTime τ Filtration.piLT
+          (Set.range fun i ↦ markovChainLaw (μ i) (κ i)) α),
+          ∫⁻ ω, ENat.toENNReal (τ ω) ∂markovChainLaw ν η)
+      (𝓝[>] 0) (𝓝 (∫⁻ ω, (η.markovPathRate μ κ ω)⁻¹ ∂markovChainLaw ν η)⁻¹) := by
+  have hfin (i : ι) : IsFiniteMeasure (μ i) := ⟨(hμ i).trans_lt ENNReal.one_lt_top⟩
+  have hL := ENNReal.eventually_toENNReal_log_inv_ne_zero_and_ne_top
+  have hE := isEProcess_wordProb_div_maxWordProb (Q := markovChainLaw ν η) (by simp)
+    (Set.range fun i ↦ markovChainLaw (μ i) (κ i))
+  -- no family of tests does better than `E_Q[1 / 𝐝]`, and the likelihood ratio tests attain it
+  have hlow := le_liminf_iInf_lintegral_div_of_forall_isLevelStoppingTime (hL.mono fun _ h ↦ h.1)
+    fun τ hτ ↦ lintegral_inv_markovPathRate_le_liminf_lintegral_div_log ν η (μ := μ) (κ := κ)
+      (.of_forall hτ)
+  have hup := tendsto_lintegral_hittingAfter_wordProb_div_maxWordProb_div_log ν η (κ := κ) hμ
+  refine (tendsto_inv_iff.2 (tendsto_of_le_liminf_of_limsup_le hlow
+    (le_of_le_of_eq ?_ hup.limsup_eq))).congr' ?_
+  · refine limsup_le_limsup (.of_forall fun α ↦ ENNReal.div_le_div_right ?_ _)
+    exact iInf₂_le (f := fun (τ : (ℕ → A) → WithTop ℕ) _ ↦ ∫⁻ ω, ENat.toENNReal (τ ω) ∂_) _
+      (hE.isLevelStoppingTime_hittingAfter α)
+  filter_upwards [hL] with α hα
+  exact ENNReal.inv_div (.inl hα.2) (.inl hα.1)
 
 end ProbabilityTheory

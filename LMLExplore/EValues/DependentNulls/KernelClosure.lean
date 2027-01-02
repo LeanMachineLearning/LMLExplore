@@ -7,7 +7,9 @@ module
 
 public import LMLExplore.EValues.Null.PointwiseClosure
 public import LMLExplore.InformationTheory.DivergenceRate.Basic
+public import Statlib.Divergence.KullbackLeibler.CondKL
 import LMLExplore.InformationTheory.DivergenceRate.Countable
+import LMLExplore.InformationTheory.KullbackLeibler.CondKL
 import LMLExplore.Probability.Kernel.Basic
 
 /-!
@@ -43,6 +45,9 @@ and the rate is lower semicontinuous.
 * `ProbabilityTheory.exists_mem_pointwiseClosure_klRate_eq_iInf`: for a finite measure `Q` on the
   sequences of letters of a countable alphabet with measurable singletons, and a nonempty set `K` of
   kernels with rows of bounded mass, the infimum of `klRate Q` over the closure of `K` is attained.
+* `ProbabilityTheory.isLeast_condKL_image_pointwiseClosure`: between finite spaces with measurable
+  singletons, for a finite measure `μ`, a finite kernel `η` and a nonempty set `K` of kernels with
+  rows of bounded mass, the infimum of `condKL η κ μ` over `κ ∈ K` is its minimum over the closure.
 
 ## Implementation notes
 
@@ -219,5 +224,43 @@ theorem exists_mem_pointwiseClosure_klRate_eq_iInf {A : Type*} [MeasurableSpace 
   obtain ⟨κ, hκ, hmin⟩ := hlsc.exists_isMinOn (hK.mono Kernel.subset_pointwiseClosure)
     (hind.isCompact_iff.2 Kernel.isCompact_image_pointwiseClosure)
   exact ⟨κ, hκ, le_antisymm (le_iInf₂ fun η hη ↦ isMinOn_iff.1 hmin η hη) (iInf₂_le κ hκ)⟩
+
+/-- **The infimum of the conditional relative entropy over a set of kernels is its minimum over the
+pointwise closure.** Let `μ` be a finite measure, `η` a finite kernel between finite spaces with
+measurable singletons, and `K` a nonempty set of kernels whose rows have mass at most a finite
+constant `c`. Then `⨅ κ ∈ K, condKL η κ μ` is the smallest value of `condKL η κ μ` for `κ` in the
+pointwise closure of `K`, and it is attained there. -/
+theorem isLeast_condKL_image_pointwiseClosure {α β : Type*} [MeasurableSpace α]
+    [MeasurableSpace β] [Finite α] [Finite β] [MeasurableSingletonClass α]
+    [MeasurableSingletonClass β] {μ : Measure α} [IsFiniteMeasure μ] {η : Kernel α β}
+    [IsFiniteKernel η] {K : Set (Kernel α β)} (hK : K.Nonempty) {c : ℝ≥0∞} (hc : c ≠ ∞)
+    (hKc : ∀ κ ∈ K, ∀ x, κ x univ ≤ c) :
+    IsLeast ((fun κ ↦ condKL η κ μ) '' Kernel.pointwiseClosure K) (⨅ κ ∈ K, condKL η κ μ) := by
+  have hfin (κ : Kernel α β) (hκ : κ ∈ Kernel.pointwiseClosure K) : IsFiniteKernel κ :=
+    Kernel.isFiniteKernel_of_mem_pointwiseClosure hKc hc hκ
+  have hKfin (κs : ℕ → Kernel α β) (hκs : ∀ n, κs n ∈ K) (n : ℕ) : IsFiniteKernel (κs n) :=
+    hfin _ (Kernel.subset_pointwiseClosure (hκs n))
+  constructor
+  · -- a minimizing sequence has a subsequence whose matrices converge
+    obtain ⟨κs, hκs, hlim⟩ : ∃ κs : ℕ → Kernel α β, (∀ n, κs n ∈ K) ∧
+        Tendsto (fun n ↦ condKL η (κs n) μ) atTop (𝓝 (⨅ κ ∈ K, condKL η κ μ)) := by
+      obtain ⟨u, -, hu, huK⟩ := exists_seq_tendsto_sInf (hK.image fun κ ↦ condKL η κ μ)
+        (OrderBot.bddBelow _)
+      choose κs hκs h using huK
+      rw [sInf_image] at hu
+      exact ⟨κs, hκs, by simpa only [h] using hu⟩
+    obtain ⟨_, ⟨κ, hκ, rfl⟩, φ, hφ, hκφ⟩ := Kernel.isCompact_image_pointwiseClosure.tendsto_subseq
+      fun n ↦ mem_image_of_mem _ (Kernel.subset_pointwiseClosure (hκs n))
+    have := hfin κ hκ
+    have := hKfin κs hκs
+    refine ⟨κ, hκ, tendsto_nhds_unique (tendsto_condKL_of_tendsto_measure_singleton
+      (ηs := fun n ↦ κs (φ n)) fun a b ↦ ?_) (hlim.comp hφ.tendsto_atTop)⟩
+    exact tendsto_pi_nhds.1 (tendsto_pi_nhds.1 hκφ a) b
+  · rintro _ ⟨κ, hκ, rfl⟩
+    have := hfin κ hκ
+    obtain ⟨κs, hκs, hlim⟩ := Kernel.mem_pointwiseClosure_iff_exists_seq.1 hκ
+    have := hKfin κs hκs
+    exact ge_of_tendsto' (tendsto_condKL_of_tendsto_measure_singleton hlim)
+      fun n ↦ iInf₂_le (κs n) (hκs n)
 
 end ProbabilityTheory
