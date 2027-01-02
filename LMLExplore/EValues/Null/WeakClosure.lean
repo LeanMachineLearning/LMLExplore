@@ -7,7 +7,10 @@ module
 
 public import LMLExplore.EValues.Null.Basic
 public import LMLExplore.EValues.Null.PointwiseClosure
+public import LMLExplore.MeasureTheory.Measure.UniformlyAC
 public import Mathlib.MeasureTheory.Measure.FiniteMeasure
+public import Mathlib.MeasureTheory.Measure.HasOuterApproxClosed
+public import Mathlib.MeasureTheory.Measure.Regular
 import LMLExplore.MeasureTheory.Measure.FiniteMeasure
 import Mathlib.MeasureTheory.Measure.Prokhorov
 import TauCeti.MeasureTheory.Measure.LevyProkhorovMetric
@@ -20,7 +23,9 @@ measures on `𝓨` is the closure of the set of its finite members in the space 
 with the topology of weak convergence: the convergence of the integrals of the bounded continuous
 functions. The total mass is weakly continuous, so the members of the weak closure of a set of
 probability measures are probability measures. On a compact Hausdorff space with its Borel
-σ-algebra, the weak closure of a set of measures of bounded mass is compact.
+σ-algebra, the weak closure of a set of measures of bounded mass is compact. The weak closure of a
+set of measures that is uniformly absolutely continuous with respect to an outer regular measure has
+the same property, for instance on a pseudo-metrizable space with its Borel σ-algebra.
 
 The pointwise closure of `LMLExplore.EValues.Null.PointwiseClosure` is for countable spaces, and
 asks only for the convergence of the masses of the points: mass can escape to infinity. Along a
@@ -44,6 +49,9 @@ of the members of the weak closure of `S` are in the pointwise closure of the im
   set of measures of mass at most `c`, of mass `c`, or of probability measures, are such measures.
 * `ProbabilityTheory.isCompact_setOfPred_mem_weakClosure`: on a compact Hausdorff space with its
   Borel σ-algebra, the weak closure of a set of measures of mass at most `c < ∞` is compact.
+* `MeasureTheory.UniformlyAC.weakClosure`: on a space with Mathlib's property
+  `HasOuterApproxClosed`, the weak closure of a set of measures that is uniformly absolutely
+  continuous with respect to an outer regular measure has the same property.
 * `ProbabilityTheory.map_mem_pointwiseClosure_of_mem_weakClosure`: along a continuous map to a
   discrete space with measurable singletons, the images of the members of the weak closure of `S`
   are in the pointwise closure of the image of `S`.
@@ -162,6 +170,25 @@ theorem isCompact_setOfPred_mem_weakClosure [CompactSpace 𝓨] [T2Space 𝓨] [
       (isClosed_le FiniteMeasure.continuous_mass continuous_const))
   rw [mem_ofPred_eq, ← ENNReal.coe_le_coe, FiniteMeasure.ennreal_mass, ENNReal.coe_toNNReal hc]
   exact hS P hP
+
+/-- **Uniform absolute continuity passes to the weak closure.** Let `m` be an outer regular measure
+on a space with the property `HasOuterApproxClosed`, for instance a finite measure on a
+pseudo-metrizable space with its Borel σ-algebra. If a set of measures is uniformly absolutely
+continuous with respect to `m`, then so is its weak closure. -/
+theorem _root_.MeasureTheory.UniformlyAC.weakClosure [HasOuterApproxClosed 𝓨] {m : Measure 𝓨}
+    [m.OuterRegular] (h : UniformlyAC S {m}) : UniformlyAC (weakClosure S) {m} := by
+  rw [uniformlyAC_iff] at h ⊢
+  intro ε hε
+  obtain ⟨δ, hδ, h⟩ := h ε hε
+  obtain ⟨δ', hδ', hδδ'⟩ := exists_between hδ
+  refine ⟨δ', hδ', fun s _ hms R hR ↦ ?_⟩
+  -- an open set of small measure that contains `s`, whose mass under `R` is at most `ε`
+  obtain ⟨U, hsU, hU, hmU⟩ := s.exists_isOpen_lt_of_lt δ ((hms m rfl).trans_lt hδδ')
+  refine (measure_mono hsU).trans (forall_mem_weakClosure_of_isClosed (p := fun R ↦ R U ≤ ε)
+    ((FiniteMeasure.lowerSemicontinuous_apply_of_isOpen hU).isClosed_preimage ε)
+    (h U hU.measurableSet ?_) R hR)
+  rintro _ rfl
+  exact hmU.le
 
 /-- Let `g` be a continuous map to a discrete space. The image by `g` of a member of the weak
 closure of `S` is in the pointwise closure of the image of `S`. -/
