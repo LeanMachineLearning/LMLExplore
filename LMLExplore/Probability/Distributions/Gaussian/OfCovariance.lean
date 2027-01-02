@@ -35,6 +35,7 @@ letters, with the covariance matrix `diag(q) - q qᵀ`
   integrable functions.
 * `ProbabilityTheory.HasGaussianLaw.hasLaw_gaussianOfCov`: a centered Gaussian vector with the
   covariances of the functions has the law `gaussianOfCov Q f`.
+* `ProbabilityTheory.isNegInvariant_gaussianOfCov`: the Gaussian vector is symmetric.
 * `ProbabilityTheory.eval_ae_eq_eval_gaussianOfCov_iff`: two coordinates are almost surely equal if
   and only if the difference of the functions is almost surely constant, for square integrable
   functions under a probability measure.
@@ -148,6 +149,20 @@ lemma integral_eval_gaussianOfCov (Q : Measure 𝓧) (f : ι → 𝓧 → ℝ) (
   rw [gaussianOfCov_eq_map, integral_map (f := fun z : ι → ℝ ↦ z i) (by fun_prop)
     (measurable_pi_apply i).aestronglyMeasurable]
   simp
+
+/-- The Gaussian vector is symmetric: `Z` and `-Z` have the same law. -/
+instance isNegInvariant_gaussianOfCov (Q : Measure 𝓧) (f : ι → 𝓧 → ℝ) :
+    (gaussianOfCov Q f).IsNegInvariant := by
+  have := Fintype.ofFinite ι
+  have h := hasGaussianLaw_id_gaussianOfCov Q f
+  have hneg : HasGaussianLaw (fun z : ι → ℝ ↦ -z) (gaussianOfCov Q f) := h.fun_neg
+  -- a vector of law `gaussianOfCov Q f` and its opposite are centered Gaussian vectors with the
+  -- same covariances
+  have h1 := (h.hasLaw_gaussianOfCov (Q := gaussianOfCov Q f) (f := fun i z ↦ z i)
+    (integral_eval_gaussianOfCov Q f) fun _ _ ↦ rfl).map_eq
+  have h2 := (hneg.hasLaw_gaussianOfCov (Q := gaussianOfCov Q f) (f := fun i z ↦ z i)
+    (by simp [integral_neg]) (by simp)).map_eq
+  exact ⟨h2.trans (h1.symm.trans Measure.map_id')⟩
 
 section SquareIntegrable
 

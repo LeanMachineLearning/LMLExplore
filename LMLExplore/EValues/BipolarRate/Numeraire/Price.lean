@@ -13,6 +13,7 @@ import LMLExplore.EValues.BipolarRate.Numeraire.Basic
 import LMLExplore.EValues.Numeraire.LikelihoodRatio
 import LMLExplore.EValues.Utility.Log
 import LMLExplore.InformationTheory.KullbackLeibler.Variational
+import LMLExplore.MeasureTheory.Function.LpSeminorm.Log
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.ProductMeasure
@@ -39,7 +40,9 @@ e-process `M` at the time `t` is `a t - E_Q[log (M t)]`, and it is nonnegative. 
 numeraires form an e-process. For a finite null of `k` laws, the price is at most `log k` at every
 horizon: this bounds the loss of universal inference [WRB20], the smallest of the `k` likelihood
 ratios (`ProbabilityTheory.glrProcess`). For `k ≥ 1`, the expected logarithm of this smallest
-likelihood ratio at the time `n` is then between `a n - log k` and `a n`.
+likelihood ratio at the time `n` is then between `a n - log k` and `a n`. The logarithms of this
+likelihood ratio and of `E* n` are also close as random variables: their difference is bounded in
+`ℒᵖ` for every `p < ∞`, independently of `n`.
 
 If `𝓧` has measurable singletons and `Q` is carried by a finite set of `k` points, for instance the
 letters charged by `Q` in a finite alphabet, the same comparison holds for every null, finite or
@@ -69,16 +72,25 @@ binomial coefficient is the number of types of sequences of `n` letters.
   `ProbabilityTheory.IsEProcess.numeraireLoss_nonneg`: the same for the loss of an e-process.
 * `ProbabilityTheory.anytimePrice_nonneg`, `ProbabilityTheory.anytimePrice_eq_zero`: for a nonempty
   null, the price is nonnegative, and `0` when versions of the numeraires form an e-process.
+* `ProbabilityTheory.lintegral_seqNumeraire_div_glrProcess_le`,
+  `ProbabilityTheory.lintegral_glrProcess_div_seqNumeraire_le_one`: for a null of measures of mass
+  at most one, the numeraire of `n` observations divided by their smallest likelihood ratio has a
+  mean at most the number of null laws, and the inverse quotient has a mean at most one if the
+  smallest likelihood ratio is almost everywhere measurable.
+* `ProbabilityTheory.eLpNorm_toReal_log_seqNumeraire_sub_toReal_log_glrProcess_le`: for a finite
+  null of `k` measures of mass at most one and `0 < p < ∞`, the logarithms of the numeraire and of
+  the smallest likelihood ratio of `n` observations differ by at most `p (k + 1) ^ (1 / p)` in `ℒᵖ`.
 * `ProbabilityTheory.numeraireLoss_glrProcess_le`,
-  `ProbabilityTheory.anytimePrice_le_log_encard`: for `k` null laws, the bound `log k` on the loss
-  of universal inference and on the price.
+  `ProbabilityTheory.anytimePrice_le_log_encard`: for `k` null laws of mass at most one, the bound
+  `log k` on the loss of universal inference and on the price.
 * `ProbabilityTheory.eintegral_log_glrProcess_le_maxLogGrowth`: for every null of measures of mass
   at most one, the expected logarithm of the smallest likelihood ratio of `n` observations is at
   most `maxLogGrowth Q S n` if this statistic is almost everywhere measurable, for instance for a
   countable null, or for an alternative carried by a countable set on a space with measurable
   singletons.
 * `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add`: for a finite nonempty null of
-  `k` laws, this expected logarithm is at least `maxLogGrowth Q S n - log k`.
+  `k` measures of mass at most one, this expected logarithm is at least
+  `maxLogGrowth Q S n - log k`.
 * `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add_log_choose`,
   `ProbabilityTheory.maxLogGrowth_le_eintegral_log_glrProcess_add_mul_log`: on a space with
   measurable singletons, for every null of measures of mass at most one, if `Q` is carried by a
@@ -99,7 +111,10 @@ and `FiniteNull.lean` in the paper project `RemyDegenne/evalues_research`, with 
 an alternative with finite support, it is adapted from
 `EValuesResearch/Results/SecondOrderRate/Alphabet.lean` at commit `d64e10e`, stated there for a
 finite alphabet, a null of probability measures with `klInf Q S ≠ ⊤`, and the bound
-`(k - 1) * log (n + 1)`.
+`(k - 1) * log (n + 1)`. The bound in `ℒᵖ` on the difference of the logarithms is adapted from
+`eLpNorm_logSampleNumeraire_sub_le` in `EValuesResearch/Results/SecondOrderRate/FiniteLimit.lean` at
+commit `5f516c4`, stated there for `p = 2` and the minimum of the walks of truncated log-likelihood
+ratios.
 
 ## References
 
@@ -113,7 +128,7 @@ finite alphabet, a null of probability measures with `klInf Q S ≠ ⊤`, and th
 public section
 
 open MeasureTheory Set
-open scoped ENNReal Finset
+open scoped ENNReal Finset NNReal
 
 namespace ProbabilityTheory
 
@@ -357,49 +372,28 @@ theorem anytimePrice_eq_zero [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProba
 
 /-! ### Finite nulls -/
 
-/-- **The loss of universal inference** [WRB20]: for a null of `k` probability measures, the loss of
-the generalized likelihood ratio, the smallest likelihood ratio of the observations against the
-null laws, is at most `log k` at every time. The statement is trivial for an infinite null. -/
-theorem numeraireLoss_glrProcess_le [IsProbabilityMeasure Q]
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
-    numeraireLoss Q S (glrProcess Q S) n ≤ ENNReal.log S.encard := by
+/-- For a null of measures of mass at most one, the numeraire of `n` observations divided by their
+generalized likelihood ratio has a mean at most the number of null laws, under the i.i.d. law of
+`Q`. The statement is trivial for an infinite null. -/
+theorem lintegral_seqNumeraire_div_glrProcess_le [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :
+    ∫⁻ ω, seqNumeraire Q S n ω / glrProcess Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      S.encard := by
   obtain hfin | hinf := S.finite_or_infinite
   swap
   · simp [hinf.encard_eq]
-  -- by Jensen's inequality, it is enough to bound the mean of the ratio
-  have hJ := InformationTheory.eintegral_log_le_log_lintegral_add_klDiv
-    (μ := Measure.infinitePi fun _ : ℕ ↦ Q) (ν := Measure.infinitePi fun _ : ℕ ↦ Q) .rfl
-    ((measurable_seqNumeraire Q S n).div (measurable_glrProcess Q hfin.countable n)).aemeasurable
-  rw [InformationTheory.klDiv_self, EReal.coe_ennreal_zero, add_zero] at hJ
-  exact hJ.trans <| ENNReal.log_le_log <|
-    (isEVar_seqNumeraire Q (fun P hP ↦ (hS P hP).measure_univ.le) n).lintegral_div_glrProcess_le
-      hS (adapted_seqNumeraire Q S n)
+  have hE := isEVar_numeraire_sampleNull Q hS n
+  simpa [seqNumeraire_apply] using lintegral_comp_initSeg_div_glrProcess_le_encard_mul (c := 1)
+    (Q := Q) hfin.countable (fun P hP ↦ ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩) hE.measurable
+    (forall_mem_sampleNull.1 hE.lintegral_le_one)
 
-/-- **The growth of the e-variables and the generalized likelihood ratio** [EVR26, Note 60]: for a
-finite nonempty null of `k` probability measures, the largest expected logarithm of an e-variable of
-`n` observations is at most the expected logarithm of the generalized likelihood ratio plus
-`log k`. -/
-theorem maxLogGrowth_le_eintegral_log_glrProcess_add [IsProbabilityMeasure Q] (hfin : S.Finite)
-    (hne : S.Nonempty) (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) :
-    maxLogGrowth Q S n ≤ ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω)
-      ∂Measure.infinitePi (fun _ : ℕ ↦ Q) + ENNReal.log S.encard := by
-  have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
-  rw [← eintegral_log_seqNumeraire hS1 n]
-  exact eintegral_log_le_eintegral_log_add_log_of_lintegral_div_le
-    (measurable_seqNumeraire Q S n).aemeasurable
-    (measurable_glrProcess Q hfin.countable n).aemeasurable (by simpa using hne.ne_empty)
-    (by simpa using hfin)
-    ((isEVar_seqNumeraire Q hS1 n).lintegral_div_glrProcess_le hS (adapted_seqNumeraire Q S n))
-
-/-- For every null of measures of mass at most one, the expected logarithm of the generalized
-likelihood ratio of `n` observations is at most `maxLogGrowth Q S n`, if the generalized likelihood
-ratio is almost everywhere measurable under the i.i.d. law of `Q`. It is so for a countable null
-(`measurable_glrProcess`), and for every null if `𝓧` has measurable singletons and `Q` is carried by
-a countable set (`aemeasurable_glrProcess_of_countable_of_ae_mem`). -/
-theorem eintegral_log_glrProcess_le_maxLogGrowth [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+/-- For a null of measures of mass at most one, if the generalized likelihood ratio of `n`
+observations is almost everywhere measurable under the i.i.d. law of `Q`, it is almost surely equal
+to an e-variable for the `n`-sample null. -/
+lemma exists_isEVar_sampleNull_ae_glrProcess_eq [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
     (hG : AEMeasurable (glrProcess Q S n) (Measure.infinitePi fun _ : ℕ ↦ Q)) :
-    ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
-      maxLogGrowth Q S n := by
+    ∃ Y : (Fin n → 𝓧) → ℝ≥0∞, IsEVar Y (sampleNull S n) ∧
+      ∀ᵐ ω ∂Measure.infinitePi fun _ : ℕ ↦ Q, glrProcess Q S n ω = Y (initSeg n ω) := by
   -- the statistic as a function of `n` observations
   set F : (Fin n → 𝓧) → ℝ≥0∞ := fun x ↦ ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i)
   have hGF (ω : ℕ → 𝓧) : glrProcess Q S n ω = F (initSeg n ω) :=
@@ -412,26 +406,100 @@ theorem eintegral_log_glrProcess_le_maxLogGrowth [IsProbabilityMeasure Q] (hS : 
       F =ᵐ[Measure.pi fun _ ↦ Q] Y :=
     hFm.exists_measurable_ge_ae_eq_of_ae_le (β := ℝ≥0∞ᵒᵈ) .rfl (measurable_const (a := ⊤))
       fun _ ↦ le_top
-  have hY : IsEVar Y (sampleNull S n) := by
-    refine ⟨hYm, forall_mem_sampleNull.2 fun P hP ↦ ?_⟩
-    have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
+  refine ⟨Y, ⟨hYm, forall_mem_sampleNull.2 fun P hP ↦ ?_⟩, ?_⟩
+  · have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt ENNReal.one_lt_top⟩
     have hE := (isEVar_likelihoodRatio (P := P) (Q := Q) prob_le_one).prod_sampleNull
       (by simpa using inferInstanceAs (SigmaFinite P)) n
     exact (lintegral_mono fun x ↦ (hYF x).trans (iInf₂_le P hP)).trans
       (hE.lintegral_le_one (by simp))
+  · simp_rw [hGF]
+    exact (measurePreserving_initSeg (fun _ ↦ Q) n).quasiMeasurePreserving.ae hFY
+
+/-- For a null of measures of mass at most one, if the generalized likelihood ratio of `n`
+observations is almost everywhere measurable under the i.i.d. law of `Q`, its quotient by the
+numeraire of these observations has a mean at most one. -/
+theorem lintegral_glrProcess_div_seqNumeraire_le_one [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hG : AEMeasurable (glrProcess Q S n) (Measure.infinitePi fun _ : ℕ ↦ Q)) :
+    ∫⁻ ω, glrProcess Q S n ω / seqNumeraire Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤ 1 := by
+  obtain ⟨Y, hY, hYG⟩ := exists_isEVar_sampleNull_ae_glrProcess_eq hS hG
+  calc ∫⁻ ω, glrProcess Q S n ω / seqNumeraire Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
+  _ = ∫⁻ ω, Y (initSeg n ω) / seqNumeraire Q S n ω ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
+    lintegral_congr_ae (hYG.mono fun ω hω ↦ by dsimp only; rw [hω])
+  _ = ∫⁻ x, Y x / numeraire (Measure.pi fun _ : Fin n ↦ Q) (sampleNull S n) x
+      ∂Measure.pi fun _ : Fin n ↦ Q :=
+    (measurePreserving_initSeg (fun _ ↦ Q) n).lintegral_comp
+      (hY.measurable.div (measurable_numeraire _ _))
+  _ ≤ 1 := lintegral_div_numeraire_le_one _ (measure_univ_le_one_of_mem_sampleNull hS n) hY
+
+/-- **The numeraire and the generalized likelihood ratio of a finite null are close in every `ℒᵖ`**
+[EVR26, Note 60]. For a finite null of `m` measures of mass at most one and `0 < p < ∞`, the
+logarithms of the numeraire and of the generalized likelihood ratio of `n` observations differ by at
+most `p (m + 1) ^ (1 / p)` in `ℒᵖ` under the i.i.d. law of `Q`. The bound does not depend on `n`. -/
+theorem eLpNorm_toReal_log_seqNumeraire_sub_toReal_log_glrProcess_le [IsProbabilityMeasure Q]
+    (hfin : S.Finite) (hS : ∀ P ∈ S, P univ ≤ 1) {p : ℝ≥0} (hp : p ≠ 0) (n : ℕ) :
+    eLpNorm (fun ω ↦ (ENNReal.log (seqNumeraire Q S n ω)).toReal -
+      (ENNReal.log (glrProcess Q S n ω)).toReal) p (Measure.infinitePi fun _ : ℕ ↦ Q) ≤
+      p * (S.encard + 1) ^ (1 / (p : ℝ)) := by
+  have hG := (measurable_glrProcess Q hfin.countable n).aemeasurable
+    (μ := Measure.infinitePi fun _ : ℕ ↦ Q)
+  refine (eLpNorm_toReal_log_sub_toReal_log_le (measurable_seqNumeraire Q S n).aemeasurable hG
+    hp).trans ?_
+  gcongr
+  exacts [lintegral_seqNumeraire_div_glrProcess_le hS n,
+    lintegral_glrProcess_div_seqNumeraire_le_one hS hG]
+
+/-- **The loss of universal inference** [WRB20]: for a null of `k` measures of mass at most one, the
+loss of the generalized likelihood ratio, the smallest likelihood ratio of the observations against
+the null laws, is at most `log k` at every time. The statement is trivial for an infinite null. -/
+theorem numeraireLoss_glrProcess_le [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :
+    numeraireLoss Q S (glrProcess Q S) n ≤ ENNReal.log S.encard := by
+  obtain hfin | hinf := S.finite_or_infinite
+  swap
+  · simp [hinf.encard_eq]
+  -- by Jensen's inequality, it is enough to bound the mean of the ratio
+  have hJ := InformationTheory.eintegral_log_le_log_lintegral_add_klDiv
+    (μ := Measure.infinitePi fun _ : ℕ ↦ Q) (ν := Measure.infinitePi fun _ : ℕ ↦ Q) .rfl
+    ((measurable_seqNumeraire Q S n).div (measurable_glrProcess Q hfin.countable n)).aemeasurable
+  rw [InformationTheory.klDiv_self, EReal.coe_ennreal_zero, add_zero] at hJ
+  exact hJ.trans (ENNReal.log_le_log (lintegral_seqNumeraire_div_glrProcess_le hS n))
+
+/-- **The growth of the e-variables and the generalized likelihood ratio** [EVR26, Note 60]: for a
+finite nonempty null of `k` measures of mass at most one, the largest expected logarithm of an
+e-variable of `n` observations is at most the expected logarithm of the generalized likelihood ratio
+plus `log k`. -/
+theorem maxLogGrowth_le_eintegral_log_glrProcess_add [IsProbabilityMeasure Q] (hfin : S.Finite)
+    (hne : S.Nonempty) (hS : ∀ P ∈ S, P univ ≤ 1) (n : ℕ) :
+    maxLogGrowth Q S n ≤ ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω)
+      ∂Measure.infinitePi (fun _ : ℕ ↦ Q) + ENNReal.log S.encard := by
+  rw [← eintegral_log_seqNumeraire hS n]
+  exact eintegral_log_le_eintegral_log_add_log_of_lintegral_div_le
+    (measurable_seqNumeraire Q S n).aemeasurable
+    (measurable_glrProcess Q hfin.countable n).aemeasurable (by simpa using hne.ne_empty)
+    (by simpa using hfin) (lintegral_seqNumeraire_div_glrProcess_le hS n)
+
+/-- For every null of measures of mass at most one, the expected logarithm of the generalized
+likelihood ratio of `n` observations is at most `maxLogGrowth Q S n`, if the generalized likelihood
+ratio is almost everywhere measurable under the i.i.d. law of `Q`. It is so for a countable null
+(`measurable_glrProcess`), and for every null if `𝓧` has measurable singletons and `Q` is carried by
+a countable set (`aemeasurable_glrProcess_of_countable_of_ae_mem`). -/
+theorem eintegral_log_glrProcess_le_maxLogGrowth [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hG : AEMeasurable (glrProcess Q S n) (Measure.infinitePi fun _ : ℕ ↦ Q)) :
+    ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) ≤
+      maxLogGrowth Q S n := by
+  obtain ⟨Y, hY, hYG⟩ := exists_isEVar_sampleNull_ae_glrProcess_eq hS hG
   calc ∫ᵉ ω, ENNReal.log (glrProcess Q S n ω) ∂Measure.infinitePi (fun _ : ℕ ↦ Q)
-  _ = ∫ᵉ x, ENNReal.log (F x) ∂Measure.pi fun _ : Fin n ↦ Q := by
-    simp_rw [hGF]
-    exact (measurePreserving_initSeg (fun _ ↦ Q) n).hasLaw.eintegral_comp
-      (ENNReal.measurable_log.comp_aemeasurable hFm)
+  _ = ∫ᵉ ω, ENNReal.log (Y (initSeg n ω)) ∂Measure.infinitePi (fun _ : ℕ ↦ Q) :=
+    eintegral_congr_ae (hYG.mono fun ω hω ↦ by rw [hω])
   _ = ∫ᵉ x, ENNReal.log (Y x) ∂Measure.pi fun _ : Fin n ↦ Q :=
-    eintegral_congr_ae (hFY.fun_comp ENNReal.log)
+    (measurePreserving_initSeg (fun _ ↦ Q) n).hasLaw.eintegral_comp
+      (f := fun x ↦ ENNReal.log (Y x)) hY.measurable.ennreal_log.aemeasurable
   _ ≤ maxLogGrowth Q S n := (hY.eintegral_log_le_maxEPower _).trans_eq (maxLogGrowth_def ..).symm
 
-/-- **The price for a finite null** of `k` probability measures is at most `log k`, at every
+/-- **The price for a finite null** of `k` measures of mass at most one is at most `log k`, at every
 horizon. The statement is trivial for an infinite null. -/
-theorem anytimePrice_le_log_encard [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (T : ℕ) : anytimePrice Q S T ≤ ENNReal.log S.encard := by
+theorem anytimePrice_le_log_encard [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1) (T : ℕ) :
+    anytimePrice Q S T ≤ ENNReal.log S.encard := by
   obtain hfin | hinf := S.finite_or_infinite
   · exact (isEProcess_glrProcess prob_le_one (adapted_glrProcess Q hfin.countable)).anytimePrice_le
       fun t _ ↦ numeraireLoss_glrProcess_le hS t

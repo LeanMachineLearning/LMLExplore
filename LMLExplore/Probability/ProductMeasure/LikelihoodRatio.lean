@@ -8,6 +8,7 @@ module
 public import LMLExplore.MeasureTheory.Measure.LikelihoodRatio
 public import LMLExplore.Probability.Process.Filtration
 public import Mathlib.Probability.ProductMeasure
+import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Measure.WithDensity
 import LMLExplore.Probability.Process.Adapted
 import LMLExplore.Probability.Process.ChangeOfMeasure
@@ -43,6 +44,8 @@ with respect to the σ-algebra of the events before `τ`.
 * `ProbabilityTheory.lintegral_mul_prod_likelihoodRatio_le`,
   `ProbabilityTheory.lintegral_mul_inv_prod_likelihoodRatio_le`: the case of the likelihood ratios,
   multiplied or divided by their product.
+* `ProbabilityTheory.lintegral_mul_inv_prod_likelihoodRatio_pi_le`: the same with the inverse of the
+  product on a finite product of spaces, for σ-finite `Q i` and finite `P i`.
 * `ProbabilityTheory.setLIntegral_mul_stoppedValue_prod_likelihoodRatio_le`,
   `ProbabilityTheory.setLIntegral_mul_inv_stoppedValue_prod_likelihoodRatio_le`: the same at a
   stopping time. `ProbabilityTheory.setLIntegral_inv_stoppedValue_prod_likelihoodRatio_le` is the
@@ -291,5 +294,35 @@ theorem mul_measure_ne_top_le_of_le_stoppedValue_prod_likelihoodRatio
     (measurable_const (a := (1 : ℝ≥0∞)))
 
 end LikelihoodRatio
+
+section Pi
+
+/-- **Change of measure on a finite product without absolute continuity.** Let `Q i` be σ-finite
+measures and `P i` finite measures, for `i` in a finite type. For every measurable function `f` of
+the vector `x`, the integral under the product of the `Q i` of `f x` divided by the product of the
+likelihood ratios of `Q i` against `P i` at `x i` is at most the integral of `f` under the product
+of the `P i`. -/
+theorem lintegral_mul_inv_prod_likelihoodRatio_pi_le {ι : Type*} [Fintype ι] {Ω : ι → Type*}
+    {mΩ : ∀ i, MeasurableSpace (Ω i)} {Q P : ∀ i, Measure (Ω i)} [∀ i, SigmaFinite (Q i)]
+    [∀ i, IsFiniteMeasure (P i)] {f : (∀ i, Ω i) → ℝ≥0∞} (hf : Measurable f) :
+    ∫⁻ x, f x * (∏ i, likelihoodRatio (Q i) (P i) (x i))⁻¹ ∂Measure.pi Q ≤
+      ∫⁻ x, f x ∂Measure.pi P := by
+  have hm (i : ι) : Measurable fun ω ↦ (likelihoodRatio (Q i) (P i) ω)⁻¹ :=
+    (measurable_likelihoodRatio (Q i) (P i)).inv
+  calc ∫⁻ x, f x * (∏ i, likelihoodRatio (Q i) (P i) (x i))⁻¹ ∂Measure.pi Q
+  _ = ∫⁻ x, (∏ i, (likelihoodRatio (Q i) (P i) (x i))⁻¹) * f x ∂Measure.pi Q := by
+    have h : ∀ᵐ x ∂Measure.pi Q, ∀ i, likelihoodRatio (Q i) (P i) (x i) ≠ 0 :=
+      Measure.ae_pi_of_ae fun i ↦ ae_likelihoodRatio_ne_zero (Q i) (P i)
+    refine lintegral_congr_ae (h.mono fun x hx ↦ ?_)
+    dsimp only
+    rw [ENNReal.prod_inv_distrib fun i _ _ _ _ ↦ .inl (hx i), mul_comm]
+  _ = ∫⁻ x, f x ∂(Measure.pi Q).withDensity
+      fun x ↦ ∏ i, (likelihoodRatio (Q i) (P i) (x i))⁻¹ :=
+    (lintegral_withDensity_eq_lintegral_mul _ (by fun_prop) hf).symm
+  _ ≤ ∫⁻ x, f x ∂Measure.pi P :=
+    lintegral_mono' (Measure.withDensity_prod_le_pi hm fun i ↦
+      withDensity_inv_likelihoodRatio_le (Q i) (P i)) le_rfl
+
+end Pi
 
 end ProbabilityTheory

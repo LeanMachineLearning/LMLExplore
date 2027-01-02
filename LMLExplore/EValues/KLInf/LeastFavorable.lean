@@ -45,7 +45,8 @@ to the closure is the smallest relative entropy to the null
   space with measurable singletons, each of them is at most `(klInf Q S + 2 P(univ)) / Q {x}` in
   absolute value.
 * `ProbabilityTheory.nonempty_leastFavorable_of_finite`: a nonempty finite null has a least
-  favorable law.
+  favorable law. It is so for a finite null with `klInf Q S < ∞`
+  (`ProbabilityTheory.nonempty_leastFavorable_of_klInf_ne_top`).
 * `ProbabilityTheory.nonempty_leastFavorable_pointwiseClosure`: on a countable space with measurable
   singletons, for a finite measure `Q` and a nonempty null `S` whose members have masses at most
   `c < ∞`, the pointwise closure of `S` has a least favorable law.
@@ -65,7 +66,9 @@ less than one if the space is infinite. The log-likelihood ratios are close at f
 on an infinite space, the masses converge at each point, with no uniformity over the points.
 
 This file is adapted from `EValuesResearch/Results/SecondOrderRate/AlphabetLetters.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`, where the space is finite.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the space is finite. The finiteness of the
+set of the least favorable laws of a finite null is adapted from
+`EValuesResearch/Results/SecondOrderRate/Basic.lean` in the same project at commit `5f516c4`.
 
 ## References
 
@@ -102,8 +105,16 @@ lemma mem_leastFavorable_iff :
   exact fun hP ↦ ⟨fun h ↦ le_antisymm (le_klInf_iff.2 (isMinOn_iff.1 h)) (klInf_le_klIntegral hP),
     fun h ↦ isMinOn_iff.2 fun P' hP' ↦ h.trans_le (klInf_le_klIntegral hP')⟩
 
+/-- A member of `S` that is not least favorable is at relative entropy more than `klInf Q S`. -/
+lemma klInf_lt_klIntegral_of_notMem_leastFavorable (hP : P ∈ S) (h : P ∉ leastFavorable Q S) :
+    klInf Q S < klIntegral Q P :=
+  (klInf_le_klIntegral hP).lt_of_ne fun hPQ ↦ h (mem_leastFavorable_iff.2 ⟨hP, hPQ.symm⟩)
+
 /-- The least favorable laws of `S` belong to `S`. -/
 lemma leastFavorable_subset : leastFavorable Q S ⊆ S := sep_subset _ _
+
+/-- A finite null has finitely many least favorable laws. -/
+instance [Finite S] : Finite (leastFavorable Q S) := Finite.Set.subset S leastFavorable_subset
 
 /-- The empty null has no least favorable law. -/
 @[simp]
@@ -127,6 +138,11 @@ lemma nonempty_leastFavorable_of_finite (hS : S.Finite) (hne : S.Nonempty) :
     (leastFavorable Q S).Nonempty :=
   let ⟨P, hP, h⟩ := S.exists_min_image (klIntegral Q) hS hne
   ⟨P, hP, isMinOn_iff.2 h⟩
+
+/-- A finite null `S` with `klInf Q S ≠ ⊤` has a least favorable law against `Q`. -/
+lemma nonempty_leastFavorable_of_klInf_ne_top (hS : S.Finite) (hd : klInf Q S ≠ ⊤) :
+    (leastFavorable Q S).Nonempty :=
+  nonempty_leastFavorable_of_finite hS (ne_empty_iff_nonempty.1 fun h ↦ hd (by simp [h]))
 
 /-- If `klInf Q S` is finite, the log-likelihood ratio of `Q` against a least favorable law of `S`
 is integrable under `Q`. -/
