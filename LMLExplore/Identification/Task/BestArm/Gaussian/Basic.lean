@@ -224,16 +224,15 @@ theorem restrict_baiTask_gaussianBandit [Finite α] (hσ2 : σ2 ≠ 0) :
   rw [setOf_forall_mem_expFamilyMeans_gaussianReal 0 (fun _ ↦ hσ2), IdentTask.restrict_univ]
 
 /-- For Gaussian arms with a common variance `σ2 ≠ 0` and a unique best arm `a` of `μ`, the
-characteristic time `T*(μ) = D(μ, ¬a)⁻¹` is finite, since the value of the game is positive. -/
+characteristic time `T*(μ) = D(μ, ¬a)⁻¹` is finite. -/
 theorem charTime_baiTask_gaussianBandit_ne_top (hσ2 : σ2 ≠ 0) (ha : ∀ b ≠ a, μ b < μ a) :
     (baiTask (Bandits.gaussianBandit · σ2) id).charTime μ ≠ ∞ := by
-  rw [charTime_baiTask_eq_inv_answerValue _ id ha, ne_eq, ENNReal.inv_eq_top,
-    ← restrict_baiTask_gaussianBandit hσ2]
-  exact (answerValue_baiTask_restrict_pos _
+  rw [← restrict_baiTask_gaussianBandit hσ2]
+  exact charTime_baiTask_restrict_ne_top _
     (fun _ ↦ isDivergenceOn_expFamilyDiv (not_ae_eq_const_gaussianReal 0 hσ2))
     Measure.convex_expFamilyMeans.ordConnected
     (fun c ↦ mem_expFamilyMeans_gaussianReal 0 hσ2 (μ c))
-    (fun μ' _ ↦ Bandits.klDiv_gaussianBandit_eq_ofReal_expFamilyDiv hσ2 μ μ') ha).ne'
+    (fun μ' _ ↦ Bandits.klDiv_gaussianBandit_eq_ofReal_expFamilyDiv hσ2 μ μ') ha
 
 /-- **The cost of the alternatives in Gaussian best arm identification** [GK16, Section 2.2]. For
 Gaussian arms with a common variance `σ2 ≠ 0`, a best arm `a` of `μ` and a nonnegative allocation
