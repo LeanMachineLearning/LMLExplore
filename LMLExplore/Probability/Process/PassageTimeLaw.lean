@@ -10,14 +10,15 @@ import LMLExplore.Data.EReal.ENat
 import LMLExplore.MeasureTheory.Function.ConvergenceInDistribution
 
 /-!
-# The limit law of the time at which a statistic with a drift passes a level
+# Tail bounds for a statistic with a drift at the time scale of a level
 
-Let `Φ n` be a statistic of the first `n` observations, with values in `[-∞, ∞]`, that is equal to
+Let `Φ n` be a statistic of the first `n` observations, with values in `[-∞, ∞]`, such as
 `n * d - r n * V n` with a drift `d > 0`, a normalizing sequence `r`
 (`Asymptotics.IsNormalizingSequence`) and variables `V n` that converge in law to a real variable
-`V`. For a large level `b` the statistic passes `b` near the time `b / d + ϱ b * V`, with the scale
-`ϱ b = Asymptotics.passageScale r d b`. This file proves the two bounds of the tails from which this
-follows, each from the bound of one tail of `V n`:
+`V`. Let `ϱ b = Asymptotics.passageScale r d b`. For a large level `b`, this file bounds both tails
+of `Φ` at deterministic times of the form `b / d + y * ϱ b`, up to a negligible multiple of `ϱ b`,
+and the upper tail of random times at which `Φ` passes `b`. Each bound follows from the bound of one
+tail of `Φ n`:
 - `limsup P(n * d - y * r n ≤ Φ n) ≤ P(V ≤ y)` for every `y`, which states that `Φ n` is not too
   large;
 - `limsup P(Φ n ≤ n * d - y * r n) ≤ P(y ≤ V)` for every `y`, which states that `Φ n` is not too
@@ -35,6 +36,11 @@ is needed only at countably many times, `⌊b i / d + q * ϱ (b i)⌋₊` for `q
 them `Φ n` may exceed the level by a constant that depends on `q`. Hence the bound holds for the
 first time at which `Φ n` passes the level, and also for a test that looks at the data at these
 times only and divides its error probability between them.
+
+The file does not bound the lower tail of random times. The bounds above concern `Φ` at one time,
+and `Φ` may pass the level before the time `n` and be below it at the time `n`. A bound of
+`P(τ i ≤ n)` needs a further argument that controls `Φ` before the time `n`. For sequential tests
+it is the constraint on their level, in `LMLExplore/EValues/BipolarRate/SecondOrder/LimitLaw.lean`.
 
 ## Main statements
 

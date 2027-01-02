@@ -484,16 +484,6 @@ theorem limsup_measure_le_of_antitone_of_tendsto [IsFiniteMeasure μ'] {A : ∀ 
     (tendsto_neg_nhdsLT.frequently (by simpa using h)) hu hz.neg
   simpa using h1
 
-/-- The upper tail `P(x ≤ V)` of a real variable tends to `0` as `x → ∞`. -/
-private lemma tendsto_measure_setOf_le_atTop [IsFiniteMeasure μ'] (hV : AEMeasurable V μ') :
-    Tendsto (fun x : ℝ ↦ μ' {ω | x ≤ V ω}) atTop (𝓝 0) := by
-  have h := (tendsto_measure_Ioi_atTop (μ'.map V)).comp (tendsto_atTop_add_const_right _ (-1)
-    tendsto_id)
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h (fun _ ↦ zero_le)
-    fun x ↦ ?_
-  simp only [Function.comp_apply, Measure.map_apply_of_aemeasurable hV measurableSet_Ioi, id_eq]
-  exact measure_mono fun ω hω ↦ (by linarith : x + -1 < x).trans_le hω
-
 /-- Real variables `X i` converge in distribution to `V`, along a countably generated filter, if
 `limsup P(X i ≤ y) ≤ P(V ≤ y)` and `limsup P(y ≤ X i) ≤ P(y ≤ V)` for every real `y`. The variables
 may be defined on different probability spaces. -/
@@ -562,8 +552,9 @@ theorem TendstoInDistribution.tendsto_measure_coe_toReal_ne [∀ i, IsProbabilit
     (ha : Tendsto (fun i ↦ a i / r i) l atTop) :
     Tendsto (fun i ↦ μ i {ω | ((T i ω).toReal : EReal) ≠ T i ω}) l (𝓝 0) := by
   refine tendsto_of_le_liminf_of_limsup_le bot_le (ge_of_tendsto'
-    (tendsto_measure_setOf_le_atTop h.aemeasurable_limit) fun x ↦ (limsup_le_limsup ?_).trans
-      (h.limsup_measure_preimage_le_of_isClosed isClosed_Ici))
+    (tendsto_measure_Ici_atTop (μ'.map V)) fun x ↦ ?_)
+  rw [Measure.map_apply_of_aemeasurable h.aemeasurable_limit measurableSet_Ici]
+  refine (limsup_le_limsup ?_).trans (h.limsup_measure_preimage_le_of_isClosed isClosed_Ici)
   filter_upwards [ha.eventually_ge_atTop x] with i hi
   refine measure_mono fun ω hω ↦ ?_
   have h0 : (T i ω).toReal = 0 := by
@@ -581,8 +572,9 @@ private lemma limsup_measure_toReal_sub_div_le_le [IsFiniteMeasure μ'] {T : ∀
     limsup (fun i ↦ μ i {ω | ((T i ω).toReal - c i) / s i ≤ y}) l ≤ μ' {ω | V ω ≤ y} := by
   -- Step 1: the probability that `T i = ⊤` tends to `0`, since `V` is finite.
   have htop : limsup (fun i ↦ μ i {ω | T i ω = ⊤}) l ≤ 0 := by
-    refine ge_of_tendsto' (tendsto_measure_setOf_le_atTop hV) fun x ↦
-      (limsup_le_limsup (.of_forall fun i ↦ ?_)).trans (h2 x)
+    refine ge_of_tendsto' (tendsto_measure_Ici_atTop (μ'.map V)) fun x ↦ ?_
+    rw [Measure.map_apply_of_aemeasurable hV measurableSet_Ici]
+    refine (limsup_le_limsup (.of_forall fun i ↦ ?_)).trans (h2 x)
     exact measure_mono fun ω hω ↦ le_top.trans_eq (mem_ofPred_eq.mp hω).symm
   -- Step 2: if `T i ≠ ⊤`, then `T i` is at most its real value.
   calc limsup (fun i ↦ μ i {ω | ((T i ω).toReal - c i) / s i ≤ y}) l
