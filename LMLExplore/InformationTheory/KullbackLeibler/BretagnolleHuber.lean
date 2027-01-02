@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.InformationTheory.KullbackLeibler.Basic
+import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import TauCeti.InformationTheory.KullbackLeibler.BretagnolleHuber
 
 /-!
@@ -65,11 +66,10 @@ variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {μ ν : Measure Ω}
 `μ.rnDeriv ν` and `1`. -/
 lemma lintegral_min_rnDeriv_one_le (A : Set Ω) :
     ∫⁻ x, min (μ.rnDeriv ν x) 1 ∂ν ≤ μ A + ν Aᶜ := by
-  rw [← setLIntegral_univ, ← union_compl_self A]
-  refine (lintegral_union_le _ _ _).trans ?_
+  refine (lintegral_min_const_le_add _ 1 A).trans ?_
+  rw [one_mul]
   gcongr
-  · exact (lintegral_mono fun x ↦ min_le_left _ _).trans (Measure.setLIntegral_rnDeriv_le A)
-  · exact (lintegral_mono fun x ↦ min_le_right _ _).trans (setLIntegral_one _).le
+  exact Measure.setLIntegral_rnDeriv_le A
 
 /-- The stronger form of the Bretagnolle–Huber inequality [LS, (14.8)]: for probability measures
 `μ` and `ν` at finite relative entropy, the integral of the minimum of the two densities,

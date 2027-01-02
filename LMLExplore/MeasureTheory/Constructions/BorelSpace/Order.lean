@@ -141,13 +141,7 @@ theorem Measure.restrict_Ioi_eq_of_forall_measure_Ioi_eq {α : Type*} [Topologic
     μ.restrict (Set.Ioi a) = ν.restrict (Set.Ioi a) := by
   -- the ray `Ioi a` is the union of countably many rays `Ioi x`, `x > a`, of finite mass
   obtain ⟨D, hD, hDd⟩ := TopologicalSpace.exists_countable_dense α
-  have hU : Set.Ioi a = ⋃ x ∈ D ∩ Set.Ioi a, Set.Ioi x := by
-    ext y
-    simp only [Set.mem_Ioi, Set.mem_iUnion, Set.mem_inter_iff, exists_prop]
-    refine ⟨fun hy ↦ ?_, fun ⟨x, hx, hxy⟩ ↦ hx.2.trans hxy⟩
-    obtain ⟨x, hx, hax, hxy⟩ := hDd.exists_between hy
-    exact ⟨x, ⟨hx, hax⟩, hxy⟩
-  rw [hU, restrict_biUnion_congr (hD.mono Set.inter_subset_left)]
+  rw [hDd.Ioi_eq_biUnion a, restrict_biUnion_congr (hD.mono Set.inter_subset_left)]
   intro x hx
   have : IsFiniteMeasure (μ.restrict (Set.Ioi x)) := isFiniteMeasure_restrict.2 (hμ x hx.2)
   refine ext_of_generate_finite (Set.range Set.Ioi)
