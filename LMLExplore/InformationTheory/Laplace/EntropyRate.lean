@@ -113,9 +113,8 @@ theorem ae_tendsto_neg_log_wordProb_universalMarkovMeasure_div {Q : Measure (ℕ
       -ENNReal.log (wordProb (universalMarkovMeasure α w) n ω) / (n : EReal)) atTop
         (𝓝 (entropyRate Q : EReal)) := by
   have hQ0 := shannonEntropy_ne_top (Q.map fun ω ↦ ω 0)
-  have : IsFiniteMeasure (universalMarkovMeasure α w) := by
-    refine ⟨?_⟩
-    simpa [universalMarkovMeasure_def, Measure.sum_apply, lt_top_iff_ne_top] using hw_sum
+  have : IsFiniteMeasure (universalMarkovMeasure α w) :=
+    isFiniteMeasure_universalMarkovMeasure hw_sum
   -- the Markov law of order `k` with the conditional laws of `Q`
   choose P hP _ using fun k : ℕ ↦ existsUnique_isMarkovLaw
     (condDistrib (fun ω : ℕ → α ↦ ω k) (initSeg k) Q) (Q.map (initSeg k))

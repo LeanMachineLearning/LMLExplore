@@ -46,6 +46,8 @@ A constant in `(0, ∞)` has rate `0`: this is Mathlib's
 * `ExpGrowth.tendsto_log_mul_div`: the rate of a product is the sum of the rates, when this is not
   the sum of `⊥` and `⊤`, and `ExpGrowth.tendsto_log_div_div`: the rate of a quotient is the
   difference of the rates, when they are neither both `⊤` nor both `⊥`.
+* `ExpGrowth.tendsto_log_div_div_of_tendsto_neg_log`: if `-log (u n) / n` and `-log (v n) / n` tend
+  to `h` and `d + h` in `[0, ∞]`, with `h` finite, then the rate of `u n / v n` is `d`.
 * `ExpGrowth.expGrowthInf_mul_of_tendsto_zero`, `ExpGrowth.expGrowthSup_mul_of_tendsto_zero`: a
   factor of rate `0` does not change the lower and the upper exponential growth.
 * `ExpGrowth.tendsto_log_mul_div_iff`: a factor of rate `0` does not change the rate `a`, finite or
@@ -217,6 +219,20 @@ lemma tendsto_log_div_div (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (�
   simp only [div_eq_mul_inv (u _), sub_eq_add_neg]
   refine tendsto_log_mul_div hu ?_ (by simpa using h) (by simpa using h')
   simpa only [log_inv, EReal.neg_div] using hv.neg
+
+/-- If `-log (u n) / n` and `-log (v n) / n` tend to `h` and `d + h` in `[0, ∞]`, with `h` finite,
+then the exponential rate of the quotient `u n / v n` is `d`. -/
+lemma tendsto_log_div_div_of_tendsto_neg_log {d h : ℝ≥0∞} (hh : h ≠ ∞)
+    (hu : Tendsto (fun n : ℕ ↦ -log (u n) / n) atTop (𝓝 (h : EReal)))
+    (hv : Tendsto (fun n : ℕ ↦ -log (v n) / n) atTop (𝓝 ((d + h : ℝ≥0∞) : EReal))) :
+    Tendsto (fun n : ℕ ↦ log (u n / v n) / n) atTop (𝓝 (d : EReal)) := by
+  have h1 := tendsto_log_div_div (by simpa only [EReal.neg_div, neg_neg] using hu.neg)
+    (by simpa only [EReal.neg_div, neg_neg] using hv.neg) (.inl (by simp)) (.inl (by simpa))
+  have h2 : ((d + h : ℝ≥0∞) : EReal) - h = d := by
+    simpa using EReal.coe_ennreal_sub_eq_of_add_eq (a := d + h) (b := d) (d := 0) (by ring) hh
+      ENNReal.zero_ne_top
+  convert h1 using 2
+  rw [sub_eq_add_neg, neg_neg, add_comm (-(h : EReal)), ← sub_eq_add_neg, h2]
 
 /-- A factor of exponential rate `0` does not change the lower exponential growth. -/
 lemma expGrowthInf_mul_of_tendsto_zero (hu : Tendsto (fun n : ℕ ↦ log (u n) / n) atTop (𝓝 0)) :

@@ -21,11 +21,15 @@ The observations are the letters of a sequence in a countable set `A`, with the 
 The largest rate of the evidence is `𝐝 = InformationTheory.markovPathDivRate Q P κ`, a function of
 the first `k` letters: the infimum of the cross-entropies of the kernels `κ i` under `Q`, minus the
 entropy rate of `Q`, over the laws of the null that charge the first `k` letters. This file proves
-that no sequence of e-variables grows faster. On a finite alphabet, this rate is attained, almost
-surely under `Q`, by the universal likelihood ratio, which does not depend on `Q`, if the `P i` have
-mass at most `1`
-(`InformationTheory.ae_tendsto_log_wordProb_universalMarkovMeasure_div_maxWordProb`). The universal
-likelihood ratio is an e-process for the null if the weights of the orders have a sum at most `1`
+that no sequence of e-variables grows faster.
+
+The universal likelihood ratio has the numerator `LMLExplore.universalMarkovMeasure A w`, the
+mixture over the orders `j`, with weights `w j`, of the laws of sequences of Laplace's rule for
+Markov chains of order `j`, and does not depend on `Q`. On a finite alphabet, it attains the rate
+`𝐝`, almost surely under `Q`, if the `P i` have mass at most `1` and the weights `w` have a finite
+sum, infinitely many of them not zero
+(`InformationTheory.ae_tendsto_log_wordProb_universalMarkovMeasure_div_maxWordProb`). It is an
+e-process for the null if the weights have a sum at most `1`
 (`ProbabilityTheory.isEProcess_wordProb_div_maxWordProb`).
 
 ## Main statements

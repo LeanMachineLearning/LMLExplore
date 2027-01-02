@@ -26,11 +26,13 @@ Let `Q` be a stationary law on the sequences `X_0, X_1, …` of letters of an al
 Let the measures `P i`, for `i` in any type, be Markov laws of order `k` with kernels `κ i`. The
 rate of `Q` against this family along a sequence `ω` is the infimum `𝐝(ω)` of the divergence rates
 of `Q` from the `κ i`, over the `i` such that `P i` gives a positive probability to the first `k`
-letters of `ω`. On a finite alphabet, if the shift is ergodic for `Q` and the `P i` have mass at
-most `1`, then `𝐝` is the exponential rate of the universal likelihood ratio, almost surely under
-`Q`: this is the ratio of the probability of the first `n` letters under the universal law of
-sequences `LMLExplore.universalMarkovMeasure A w`, which depends neither on `Q` nor on the family,
-to the largest one under the laws `P i`.
+letters of `ω`. The universal likelihood ratio is the ratio of the probability of the first `n`
+letters under the universal law of sequences `LMLExplore.universalMarkovMeasure A w` to the largest
+one under the laws `P i`. Here `w j` is the weight of the order `j` in the universal law, which
+depends neither on `Q` nor on the family. On a finite alphabet, if the shift is ergodic for `Q`, the
+`P i` have mass at most `1`, and the weights `w` have a finite sum and infinitely many of them are
+not zero, then `𝐝` is the exponential rate of the universal likelihood ratio, almost surely under
+`Q`.
 
 ## Main definitions
 
@@ -117,21 +119,6 @@ theorem markovDivRate_add_entropyRate (hQ : MeasurePreserving (shift A) Q Q)
     markovDivRate Q κ + entropyRate Q = markovCrossEntropy Q κ := by
   rw [markovDivRate_def, tsub_add_cancel_of_le (entropyRate_le_markovCrossEntropy hQ hQ0 κ)]
 
-/-- If the exponents of `u` and `v` are `h` and `d + h` in `[0, ∞]`, with `h` finite, then the
-exponential rate of the quotient `u n / v n` is `d`. -/
-private lemma tendsto_log_div_div_of_add {u v : ℕ → ℝ≥0∞} {d h : ℝ≥0∞} (hh : h ≠ ∞)
-    (hu : Tendsto (fun n : ℕ ↦ -ENNReal.log (u n) / (n : EReal)) atTop (𝓝 (h : EReal)))
-    (hv : Tendsto (fun n : ℕ ↦ -ENNReal.log (v n) / (n : EReal)) atTop
-      (𝓝 ((d + h : ℝ≥0∞) : EReal))) :
-    Tendsto (fun n : ℕ ↦ ENNReal.log (u n / v n) / (n : EReal)) atTop (𝓝 (d : EReal)) := by
-  have h1 := tendsto_log_div_div (by simpa only [EReal.neg_div, neg_neg] using hu.neg)
-    (by simpa only [EReal.neg_div, neg_neg] using hv.neg) (.inl (by simp)) (.inl (by simpa))
-  have h2 : ((d + h : ℝ≥0∞) : EReal) - h = d := by
-    simpa using EReal.coe_ennreal_sub_eq_of_add_eq (a := d + h) (b := d) (d := 0) (by ring) hh
-      ENNReal.zero_ne_top
-  convert h1 using 2
-  rw [sub_eq_add_neg, neg_neg, add_comm (-(h : EReal)), ← sub_eq_add_neg, h2]
-
 /-- **The divergence rate is the exponent of the likelihood ratios.** Let `Q` be a stationary
 ergodic law of sequences `X_0, X_1, …` of letters of a countable alphabet, that is, a probability
 measure for which the shift is ergodic, with `H(X_0) < ∞`, and let `κ` be a Markov kernel of order
@@ -149,7 +136,8 @@ theorem ae_forall_tendsto_log_wordProb_div_wordProb (hQ : Ergodic (shift A) Q)
     ae_forall_tendsto_neg_log_wordProb_div hQ κ] with ω hωQ hωP P _ hP hPω
   have h := hωP P hP hPω
   rw [← markovDivRate_add_entropyRate hQ.toMeasurePreserving hQ0 κ] at h
-  exact tendsto_log_div_div_of_add ((entropyRate_eq_top_iff hQ.toMeasurePreserving).not.2 hQ0) hωQ h
+  exact tendsto_log_div_div_of_tendsto_neg_log
+    ((entropyRate_eq_top_iff hQ.toMeasurePreserving).not.2 hQ0) hωQ h
 
 end Entropy
 
@@ -248,7 +236,7 @@ theorem ae_tendsto_log_wordProb_universalMarkovMeasure_div_maxWordProb [Fintype 
   filter_upwards [ae_tendsto_neg_log_wordProb_universalMarkovMeasure_div hQ hw hw_sum,
     ae_tendsto_neg_log_maxWordProb_div hQ hP1 hP] with ω hU hmax
   rw [← markovPathDivRate_add_entropyRate hQ.toMeasurePreserving hQ0] at hmax
-  exact tendsto_log_div_div_of_add ((entropyRate_eq_top_iff hQ.toMeasurePreserving).not.2 hQ0)
-    hU hmax
+  exact tendsto_log_div_div_of_tendsto_neg_log
+    ((entropyRate_eq_top_iff hQ.toMeasurePreserving).not.2 hQ0) hU hmax
 
 end InformationTheory
