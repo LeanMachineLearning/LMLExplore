@@ -14,7 +14,10 @@ import LMLExplore.Probability.Distributions.Gaussian.Tail
 import Mathlib.Analysis.Real.Pi.Bounds
 import TauCeti.Analysis.SpecialFunctions.Exp.QuadraticBound
 import TauCeti.Probability.Distributions.Gaussian.Basic
+import TauCeti.Probability.Distributions.Gaussian.Cdf
+import TauCeti.Probability.Distributions.Gaussian.PDF
 import TauCeti.Probability.Distributions.Gaussian.Smooth
+import TauCeti.Probability.Distributions.Gaussian.Symmetry
 
 /-!
 # A unimodal prior on a Gaussian mean with an extended Ville set that is not an interval
@@ -447,7 +450,7 @@ private lemma le_integral_calibrationIntegrand_left :
     calc 1 / 2 - (√(2 * Real.pi))⁻¹ * 0.8584
         ≤ (gaussianReal 5.6 1).real (Iic 4.6) := le_measureReal_Iic
       _ = ∫ x in Iic (4.6 : ℝ), gaussianPDFReal 5.6 1 x :=
-          measureReal_Iic_gaussianReal _ one_ne_zero _
+          TauCeti.Probability.measureReal_gaussianReal_eq_setIntegral _ one_ne_zero _
       _ ≤ _ := by
           refine setIntegral_mono_on (integrable_gaussianPDFReal _ _).integrableOn
             hint.integrableOn measurableSet_Iic fun x hx ↦ ?_
@@ -469,9 +472,11 @@ private lemma le_integral_calibrationIntegrand_left :
           gcongr
       _ = Real.exp 10.08 * (4.6 / (1 + 4.6 ^ 2) * gaussianPDFReal 0 1 4.6) := by ring
       _ ≤ Real.exp 10.08 * ∫ x in Ioi (4.6 : ℝ), gaussianPDFReal 0 1 x := by
-          rw [← measureReal_Ici_gaussianReal 0 one_ne_zero]
+          rw [← TauCeti.Probability.measureReal_gaussianReal_eq_setIntegral 0 one_ne_zero,
+            Measure.measureReal_Ioi_eq_one_sub_cdf, div_mul_eq_mul_div]
           gcongr
-          exact div_mul_gaussianPDFReal_le_measureReal_Ici_gaussianReal_zero_one (by norm_num)
+          rw [div_le_iff₀' (by norm_num)]
+          exact TauCeti.Probability.mul_gaussianPDFReal_le_one_add_sq_mul_one_sub_cdf 4.6
       _ = ∫ x in Ioi (4.6 : ℝ), gaussianPDFReal 5.6 1 x * Real.exp (5.6 * (4.6 - x)) := by
           simp_rw [hf, integral_const_mul]
       _ ≤ _ := by
@@ -508,13 +513,15 @@ private lemma setIntegral_marginal_le :
     linarith
   -- the second component
   have h5 : (gaussianReal 0 (100 + 1)).real (Ici 5.8) ≤ 1 / 2 := by
-    rw [← measureReal_Ici_gaussianReal_self 0 (by positivity : (100 + 1 : ℝ≥0) ≠ 0)]
-    exact measureReal_mono (Ici_subset_Ici.2 (by norm_num))
+    refine (measureReal_mono (Ici_subset_Ici.2 (by norm_num : (0 : ℝ) ≤ 5.8))).trans_eq ?_
+    simp [measureReal_def]
   simp_rw [gaussianConvPDFReal_twoGaussiansPrior one_ne_zero]
-  rw [integral_add ((integrable_gaussianPDFReal _ _).const_mul _).integrableOn
+  rw [← integral_Ici_eq_integral_Ioi, integral_add
+    ((integrable_gaussianPDFReal _ _).const_mul _).integrableOn
     ((integrable_gaussianPDFReal _ _).const_mul _).integrableOn, integral_const_mul,
-    integral_const_mul, ← measureReal_Ici_gaussianReal 0 (by positivity),
-    ← measureReal_Ici_gaussianReal 0 (by positivity)]
+    integral_const_mul,
+    ← TauCeti.Probability.measureReal_gaussianReal_eq_setIntegral 0 (by positivity),
+    ← TauCeti.Probability.measureReal_gaussianReal_eq_setIntegral 0 (by positivity)]
   linarith [measureReal_nonneg (μ := gaussianReal 0 (1 / 10 ^ 4 + 1)) (s := Ici (5.8 : ℝ))]
 
 /-- The mass of `𝒩(7, 1)` below `5.8`. -/
@@ -566,7 +573,7 @@ private lemma integral_calibrationIntegrand_middle_lt :
   have h1 : ∫ x in Iic (5.8 : ℝ), calibrationIntegrand 7 x ≤ 0.117 := by
     refine (setIntegral_mono_on hint.integrableOn (integrable_gaussianPDFReal 7 1).integrableOn
       measurableSet_Iic fun x _ ↦ calibrationIntegrand_le_gaussianPDFReal 7 x).trans ?_
-    rw [← measureReal_Iic_gaussianReal _ one_ne_zero]
+    rw [← TauCeti.Probability.measureReal_gaussianReal_eq_setIntegral _ one_ne_zero]
     exact measureReal_Iic_le
   -- the half-line on the right
   have h6 : ∫ x in Ioi (5.8 : ℝ), calibrationIntegrand 7 x ≤ 8e6 * 9.1e-9 := by

@@ -8,6 +8,7 @@ module
 public import LMLExplore.EValues.BipolarRate.Saturation
 public import LMLExplore.EValues.Null.PointwiseClosure
 import LMLExplore.EValues.BipolarRate.Design.Saturation.PointwiseClosure
+import LMLExplore.EValues.EffectiveSet.CountableSample
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 
 /-!
@@ -43,6 +44,8 @@ is the bipolar rate `log 2` and `klDiv Q` is `log 2 - 1 / 2` [EVR26, Note 43, Se
   divergence from the alternative to the pointwise closure of the null [DS26, Theorem 4.14].
 * `ProbabilityTheory.exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral`: for a nonempty null,
   the smallest divergence is attained [DS26, Theorem 4.14].
+* `ProbabilityTheory.maxLogGrowth_pointwiseClosure`: a null and its pointwise closure have the same
+  largest expected logarithm of an e-variable of `n` observations, for every `n`.
 * `ProbabilityTheory.mem_iidSaturation_iff_mem_pointwiseClosure`: a probability measure is in the
   i.i.d. saturation of the null exactly when it is in its pointwise closure.
 
@@ -59,6 +62,8 @@ statements are adapted from `EValuesResearch/Results/CountableAlphabetRate.lean`
 LMLExplore, with the upper bound through the i.i.d. saturation. The statement of the last section is
 the general form of a step of the proof of the example of the weakly closed null on `ℕ` in
 `EValuesResearch/Results/Saturation.lean` (commit `83205cb`) of the same paper project.
+`ProbabilityTheory.maxLogGrowth_pointwiseClosure` is adapted from
+`EValuesResearch/Results/Atlas/FiniteAlphabet.lean` (commit `d64e10e`) of the same paper project.
 
 ## References
 
@@ -80,6 +85,13 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} [Countable 𝓧] [Measura
   {S₁ : Set (Measure 𝓧)}
 
 /-! ### The bipolar rate on a countable alphabet -/
+
+/-- On a countable space with measurable singletons, a null of measures of mass at most one and its
+pointwise closure have the same largest expected logarithm of an e-variable of `n` observations. -/
+theorem maxLogGrowth_pointwiseClosure (Q₁ : Measure 𝓧) (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (n : ℕ) :
+    maxLogGrowth Q₁ (pointwiseClosure S₁) n = maxLogGrowth Q₁ S₁ n := by
+  rw [maxLogGrowth_def, maxLogGrowth_def, ← maxEPower_effectiveSet,
+    effectiveSet_sampleNull_pointwiseClosure hS₁, maxEPower_effectiveSet]
 
 /-- **The smallest divergence to the pointwise closure is attained at the bipolar rate**
 [DS26, Theorem 4.14]. On a countable space with measurable singletons, for a probability

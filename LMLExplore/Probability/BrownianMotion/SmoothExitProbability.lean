@@ -10,7 +10,6 @@ public import Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension
 public import Mathlib.Analysis.Calculus.BumpFunction.Normed
 public import Mathlib.Analysis.Calculus.IteratedDeriv.Defs
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Basic
-import LMLExplore.Probability.Distributions.Gaussian.Real
 import LMLExplore.Probability.HasCondDistrib
 import TauCeti.Analysis.Calculus.BumpFunction.Convolution
 import TauCeti.Analysis.Calculus.ContDiff.Convolution
@@ -290,9 +289,10 @@ theorem abs_integral_smoothExitProb_add_sub_le (ρ : ContDiffBump (0 : ℝ)) (hK
     rw [← h2, ← integral_const_mul]
     exact integral_mono_ae (hint 3) (hν2.const_mul c) h3
   have hG3 : ∫ y, |y| ^ 3 ∂gaussianReal 0 s ≤ 2 * (c * s) := by
-    have h := LMLExplore.integral_abs_sub_pow_three_gaussianReal_le 0 s
-    simp only [sub_zero] at h
-    nlinarith [mul_le_mul_of_nonneg_left hs s.coe_nonneg]
+    have h : √(2 * s / Real.pi) ≤ c := (Real.sqrt_le_sqrt (div_le_of_le_mul₀ Real.pi_pos.le
+      s.coe_nonneg (by nlinarith [Real.two_le_pi, s.coe_nonneg]))).trans hs
+    rw [TauCeti.Probability.integral_abs_pow_three_gaussianReal]
+    nlinarith [mul_le_mul_of_nonneg_left h s.coe_nonneg]
   -- the replacement step of Lindeberg
   have hstep := TauCeti.Probability.abs_integral_sub_integral_le (μ := ν) (ν := gaussianReal 0 s)
     (g := fun y ↦ smoothExitProb ρ K T (m + y)) (r := 2) (M := I)

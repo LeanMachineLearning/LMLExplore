@@ -43,8 +43,9 @@ the same e-variables and the same effective null.
   mass at most `1` that vanish off `Θ₀`.
 * `ProbabilityTheory.convex_effectiveSet`, `ProbabilityTheory.convexHull_subset_effectiveSet`: the
   effective null is convex and contains the convex hull of `S`.
-* `ProbabilityTheory.effectiveSet_convexHull`: a null and its convex hull have the same effective
-  null.
+* `ProbabilityTheory.effectiveSet_eq_of_subset_of_subset_effectiveSet`,
+  `ProbabilityTheory.effectiveSet_convexHull`: a set of measures between a null and its effective
+  null, for instance the convex hull of the null, has the same effective null.
 * `ProbabilityTheory.isSigmaConvex_effectiveSet`: the effective null contains the countable
   mixtures of its members.
 * `ProbabilityTheory.isLowerSet_effectiveSet`: the effective null is solid.
@@ -189,11 +190,17 @@ theorem isSigmaConvex_effectiveSet : IsSigmaConvex (effectiveSet S) := by
 theorem convexHull_subset_effectiveSet : convexHull ℝ≥0∞ S ⊆ effectiveSet S :=
   convexHull_min subset_effectiveSet convex_effectiveSet
 
+/-- A set `T` of measures between a null `S` and its effective null has the same effective null as
+`S`, hence the same e-variables. -/
+theorem effectiveSet_eq_of_subset_of_subset_effectiveSet (hST : S ⊆ T) (hT : T ⊆ effectiveSet S) :
+    effectiveSet T = effectiveSet S :=
+  ((effectiveSet_mono hT).trans_eq effectiveSet_effectiveSet).antisymm (effectiveSet_mono hST)
+
 /-- A null and its convex hull have the same effective null. -/
 @[simp]
 theorem effectiveSet_convexHull : effectiveSet (convexHull ℝ≥0∞ S) = effectiveSet S :=
-  ((effectiveSet_mono convexHull_subset_effectiveSet).trans_eq effectiveSet_effectiveSet).antisymm
-    (effectiveSet_mono (subset_convexHull _ _))
+  effectiveSet_eq_of_subset_of_subset_effectiveSet (subset_convexHull _ _)
+    convexHull_subset_effectiveSet
 
 /-- The effective null is solid, as every polar is: a measure below a member of the effective
 null is a member. -/

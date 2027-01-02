@@ -10,6 +10,7 @@ public import LMLExplore.EValues.BipolarRate.LowerRate
 public import LMLExplore.EValues.BipolarRate.Numeraire.Price
 public import LMLExplore.EValues.EProcess.NumeraireAt
 public import LMLExplore.EValues.Null.PointwiseClosure
+import LMLExplore.EValues.BipolarRate.Convex
 import LMLExplore.EValues.BipolarRate.Countable
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.Numeraire.Product
@@ -50,9 +51,9 @@ On every measurable space and for a finite bipolar rate, each of the first four 
 the next one, the second one implies the last one, and the third one holds exactly when `a 1 = d`
 and implies that a test supermartingale attains the rate. Some of these implications need less, and
 the statements have the hypotheses that they need. In particular, the first property implies the
-third one for an infinite rate too. The first property also says that the reverse information
-projection `ripr Q S` is the part, absolutely continuous with respect to `Q`, of a null law that
-dominates `Q`.
+third one for an infinite rate too, and so does the convexity of a nonempty null. The first property
+also says that the reverse information projection `ripr Q S` is the part, absolutely continuous with
+respect to `Q`, of a null law that dominates `Q`.
 
 On a countable alphabet, the first two properties are equivalent when `klInf Q S` is finite and the
 null contains all the pointwise limits of its members, those of mass less than one included. As the
@@ -61,7 +62,12 @@ its sequences. On a finite alphabet this is closedness; on an infinite one, clos
 probability measures is not enough.
 
 For a null that is compact in total variation, two observations decide whether the numeraires are
-products (`LMLExplore/EValues/BipolarRate/Numeraire/TwoObservations.lean`).
+products (`LMLExplore/EValues/BipolarRate/Numeraire/TwoObservations.lean`). On a countable alphabet,
+`LMLExplore/EValues/BipolarRate/Numeraire/PointwiseClosure.lean` has versions of this result with
+the closure of the null. For a finite null, and on a space with finitely many measurable sets, a
+test supermartingale attains the rate exactly when `bipolarRate Q S` is the smallest relative
+entropy to the convex hull of the null laws that dominate `Q`
+(`LMLExplore/EValues/BipolarRate/Numeraire/TestSupermartingaleRate.lean`).
 
 ## Main statements
 
@@ -76,6 +82,8 @@ products (`LMLExplore/EValues/BipolarRate/Numeraire/TwoObservations.lean`).
   `Q`-almost surely finite.
 * `ProbabilityTheory.NumeraireEqRnDeriv.numeraireEqProd`: if the numeraire of one observation is a
   likelihood ratio to a null law, the numeraires are products.
+* `ProbabilityTheory.numeraireEqProd_of_convex`: for a nonempty convex null, the numeraires are
+  products.
 * `ProbabilityTheory.numeraireEqRnDeriv_iff_maxLogGrowth_one_eq_klInf`: on a countable alphabet, for
   a null that contains all the pointwise limits of its members, those of mass less than one
   included, the first two properties are equivalent when `klInf Q S` is finite.
@@ -108,7 +116,8 @@ The statements and proofs are adapted from `EValuesResearch/Results/Atlas/Basic.
 in `numeraireEqRnDeriv_iff_maxLogGrowth_one_eq_klInf`, which keeps it. Those on the projection and
 `NumeraireEqRnDeriv.numeraireEqProd` are adapted from `CompactNull.lean` and `TwoObservations.lean`
 in the same directory at commit `6db2ef6`, the former without the hypothesis that the null laws
-dominate `Q`.
+dominate `Q`. `ProbabilityTheory.numeraireEqProd_of_convex` is adapted from `ConvexNull.lean` in the
+same directory at commit `d64e10e`, without the hypothesis that the numeraire is finite.
 
 ## References
 
@@ -300,6 +309,14 @@ theorem NumeraireEqRnDeriv.numeraireEqProd [IsProbabilityMeasure Q] (hS : ∀ P 
     Measure.ae_eq_pi fun _ : Fin n ↦ hN] with x hx hx'
   rw [hx]
   exact Finset.prod_congr rfl fun k _ ↦ congrFun hx' k
+
+/-- **For a convex null, the numeraires are products**, on any measurable space and for any nonempty
+convex null of measures of mass at most one, even if the numeraire of one observation is infinite
+with positive probability under the finite measure `Q`. -/
+theorem numeraireEqProd_of_convex [IsFiniteMeasure Q] (hS : ∀ P ∈ S, P univ ≤ 1)
+    (hne : S.Nonempty) (hconv : Convex ℝ≥0∞ S) : NumeraireEqProd Q S := fun n ↦
+  (((isNumeraire_numeraire Q hS).prod_sampleNull_of_convex hS hconv (.inr hne)).ae_eq_numeraire
+    (measure_univ_le_one_of_mem_sampleNull hS n)).symm
 
 /-- If the numeraires are products, the numeraire of the first `n` observations of a sequence is
 almost surely the product of the values of the numeraire of one observation. -/

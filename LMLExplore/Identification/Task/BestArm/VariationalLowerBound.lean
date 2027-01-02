@@ -9,8 +9,8 @@ public import LMLExplore.Identification.Task.BestArm.Basic
 public import LMLExplore.Identification.Task.CorrectnessOnStop
 public import LMLExplore.Identification.VariationalLowerBound
 import LMLExplore.Identification.Task.AlternativesLimit
-import LMLExplore.InformationTheory.KullbackLeibler.Gaussian
 import LMLExplore.Probability.Distributions.Gaussian.Real
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # The variational lower bound for Gaussian best arm identification
@@ -202,7 +202,7 @@ theorem ofReal_le_sum_mul_add_lintegral_exp_of_gaussianReal [Fintype α] [Nontri
     ((correct_baiTask_eq_singleton_iff ν id).2 ha) (by simpa only [ν_baiTask])
   simp only [ν_baiTask] at hP
   have hkl (c : α) : klDiv (ν μ c) (ν l c) = ENNReal.ofReal ((μ c - l c) ^ 2 / (2 * v c)) := by
-    rw [hν, hν, klDiv_gaussianReal_gaussianReal_same_var (hv c)]
+    rw [hν, hν, Real.klDiv_gaussianReal _ _ (hv c)]
   simp_rw [← hkl]
   exact ofReal_le_sum_mul_add_lintegral_exp_estimationTest
     (fun c ↦ by rw [hν]; exact hasSubgaussianMGF_sub_of_hasLaw_gaussianReal .id) hA hb

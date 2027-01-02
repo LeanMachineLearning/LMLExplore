@@ -12,6 +12,7 @@ import LMLExplore.Identification.Task.BestArm.Recommendation
 import LMLExplore.Identification.Task.ProductModel
 import LMLExplore.MeasureTheory.OuterMeasure.BorelCantelli
 import LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian
+import TauCeti.Probability.Distributions.Gaussian.Moments
 
 /-!
 # Track-and-Stop for Gaussian arms with unknown variances
@@ -108,9 +109,7 @@ theorem exists_tsum_measure_compl_ne_top_forall_mul_le_empMeanVar_mem [Finite α
   have h_mean : F (fun a ↦ ∫ x, id x ∂(Bandits.gaussianMeanVarBandit θ a),
       fun a ↦ ∫ x, x ^ 2 ∂(Bandits.gaussianMeanVarBandit θ a)) = θ := by
     ext a : 1
-    have h_sq := integral_sub_sq_gaussianReal (μ := (θ a).1) (v := (θ a).2) 0
-    simp only [sub_zero] at h_sq
-    simp [F, Bandits.gaussianMeanVarBandit_apply, h_sq]
+    simp [F, Bandits.gaussianMeanVarBandit_apply, TauCeti.Probability.integral_sq_gaussianReal]
   have h_est (t : ℕ) (ω : Ω) : empMeanVar t (history O A R t ω) =
       F (empMean' t (history O A R t ω), empMean' t (history O A (fun n ω ↦ R n ω ^ 2) t ω)) := by
     ext a : 1
