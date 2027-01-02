@@ -20,25 +20,26 @@ import TauCeti.MeasureTheory.Measure.TotalVariation.Basic
 
 The effective null `effectiveSet S` of a null `S` is closed under setwise convergence
 (`ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`), hence in total variation. So every
-limit in total variation of members of a null of probability measures belongs to its effective
-null, and no e-variable for `S` has expectation above `1` under it. A null that is dense in
-total variation among the probability measures therefore has the e-variables of the null of all
-laws: e-variables cannot tell it apart from the null of all laws, and they have no power.
+limit in total variation of members of `S` belongs to `effectiveSet S`, and no e-variable for `S`
+has expectation above `1` under it. A null of probability measures that is dense in total variation
+among the probability measures therefore has the e-variables of the null of all laws: e-variables
+cannot tell it apart from the null of all laws, and they have no power.
 
 * **One observation.** If every point mass `Measure.dirac x` is a limit in total variation of
   members of `S`, the e-variables for `S` are the measurable functions bounded by `1`
   everywhere. This applies to the laws of independent sequences, indexed by a countable type,
   with marginals in such a null, on a space with measurable singletons: on a given sequence, the
   marginals can be chosen to miss masses of arbitrarily small sum.
-* **Finitely many i.i.d. observations.** Total variation is subadditive over products
-  (`MeasureTheory.etvDist_pi_le_sum`), so if a probability measure `Q` is a limit in total
-  variation of members of `S`, then `Q ^ n` is a limit of members of `S ^ n` for every `n`, and
-  lies in the effective null of the null `sampleNull S n` of `n` i.i.d. observations. If this
-  holds for every `Q`, an `n`-sample function is an e-variable for the i.i.d. laws of `S` exactly
-  when it is one for the i.i.d. laws of all probability measures. Under the i.i.d. law of such a
-  `Q`, the maximal expected logarithm `maxLogGrowth Q S n` of an `n`-sample e-variable and the
-  bipolar rate `bipolarRate Q S` vanish, and a test of level `α` for the i.i.d. laws of `S` has
-  power at most `α`.
+* **Finitely many i.i.d. observations.** The product `P ^ n` is continuous in `P` for total
+  variation on the measures of bounded mass (`MeasureTheory.etvDist_pi_const_le_pow_mul_card_mul`),
+  so if `Q` is a limit in total variation of members of `S`, then `Q ^ n` is a limit of products
+  `P ^ n` of members of `S` for every `n`, and lies in the effective null of the null
+  `sampleNull S n` of `n` i.i.d. observations. So a test of level `α` for the i.i.d. laws of `S` has
+  power at most `α` against `Q`. If `Q` is a probability measure and the members of `S` have mass at
+  most `1`, the maximal expected logarithm `maxLogGrowth Q S n` of an `n`-sample e-variable and the
+  bipolar rate `bipolarRate Q S` vanish. If `S` is a null of probability measures and every
+  probability measure is such a limit, an `n`-sample function is an e-variable for the i.i.d. laws
+  of `S` exactly when it is one for the i.i.d. laws of all probability measures.
 
 The null on `ℝ` of the laws with mean `0` and a finite, positive variance
 (`ProbabilityTheory.meanZeroPosVarNull`) is the motivating instance; this is the form for
@@ -63,16 +64,16 @@ e-variables of the theorem of Bahadur and Savage [BS56].
   `ProbabilityTheory.measure_pi_le_iSup_of_forall_exists_etvDist_lt`,
   `ProbabilityTheory.maxLogGrowth_eq_zero_of_forall_exists_etvDist_lt`,
   `ProbabilityTheory.bipolarRate_eq_zero_of_forall_exists_etvDist_lt`: against such a `Q`, tests
-  have no power, no event separates `Q ^ ι` from the products of the null, and evidence does not
-  grow.
+  have no power, no event separates `Q ^ ι` from the products of the null, and, when `Q` is a
+  probability measure and the members of the null have mass at most `1`, evidence does not grow.
 
 ## Implementation notes
 
 Membership in the effective null is derived from its closure under setwise convergence, in the
 form `ProbabilityTheory.mem_effectiveSet_of_measure_le_liminf`, which handles unbounded
 e-variables by monotone convergence. Total variation enters only through the eventwise bound
-`μ s ≤ ν s + etvDist μ ν` (`MeasureTheory.measure_le_add_etvDist`) and its subadditivity over
-products.
+`μ s ≤ ν s + etvDist μ ν` (`MeasureTheory.measure_le_add_etvDist`) and the bound on the
+distance between products.
 
 The results are those of [EVR26, Note 22]. The proofs are rewritten from the Lean proofs in
 `EValuesResearch/Results/PowerlessNulls.lean` (commit `dd4072f`) of the paper project
@@ -199,39 +200,37 @@ theorem isEVar_infinitePi_iff_of_forall_exists_etvDist_dirac_lt {ι : Type*} [Co
 
 variable {ι : Type*} [Fintype ι] {Q : Measure 𝓧}
 
-/-- If `Q` is a limit in total variation of members of a null `S` of probability measures, then
-`Q ^ ι` is a limit in total variation of the products `P ^ ι` of members of `S`. -/
-private lemma exists_etvDist_pi_lt (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    [IsProbabilityMeasure Q] (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) {ε : ℝ≥0∞} (hε : 0 < ε) :
-    ∃ P ∈ S, etvDist (Measure.pi fun _ : ι ↦ P) (Measure.pi fun _ : ι ↦ Q) < ε := by
-  obtain ⟨P, hP, hPQ⟩ := hQ (ε / Fintype.card ι)
-    (ENNReal.div_pos hε.ne' (ENNReal.natCast_ne_top _))
-  have := hS P hP
-  refine ⟨P, hP, (etvDist_pi_const_le_card_mul P Q).trans_lt ?_⟩
-  rw [mul_comm]
-  exact (ENNReal.lt_div_iff_mul_lt (.inr (etvDist_ne_top _ _))
-    (.inl (ENNReal.natCast_ne_top _))).1 hPQ
-
-/-- **I.i.d. observations of a limit in total variation.** If a probability measure `Q` is a limit
-in total variation of members of a null `S` of probability measures, then for every finite `ι` the
-product `Q ^ ι` belongs to the effective null of the i.i.d. null `{P ^ ι | P ∈ S}`: no e-variable
-for the i.i.d. laws of `S` has expectation above `1` under the i.i.d. law of `Q`. -/
-theorem pi_mem_effectiveSet_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+/-- **I.i.d. observations of a limit in total variation.** If a measure `Q` is a limit in total
+variation of members of a null `S`, then for every finite `ι` the product `Q ^ ι` belongs to the
+effective null of the i.i.d. null `{P ^ ι | P ∈ S}`: no e-variable for the i.i.d. laws of `S` has
+expectation above `1` under the i.i.d. law of `Q`. -/
+theorem pi_mem_effectiveSet_of_forall_exists_etvDist_lt
     (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) :
     Measure.pi (fun _ : ι ↦ Q) ∈ effectiveSet ((fun P ↦ Measure.pi fun _ : ι ↦ P) '' S) := by
-  have := isProbabilityMeasure_of_forall_exists_etvDist_lt hS hQ
+  have : IsFiniteMeasure Q := by
+    obtain ⟨P, -, hPQ⟩ := hQ 1 one_pos
+    exact (etvDist_lt_top_iff.1 (hPQ.trans ENNReal.one_lt_top)).2
   refine mem_effectiveSet_of_forall_exists_mem_etvDist_lt fun ε hε ↦ ?_
-  obtain ⟨P, hP, hPQ⟩ := exists_etvDist_pi_lt (ι := ι) hS hQ hε
-  exact ⟨_, ⟨P, hP, rfl⟩, hPQ⟩
+  -- the members of `S` at distance at most `1` of `Q` have mass at most `Q univ + 1`
+  have hK : (Q univ + 1) ^ (Fintype.card ι - 1) * Fintype.card ι ≠ ∞ := by finiteness
+  obtain ⟨P, hP, hPQ⟩ := hQ (min 1 (ε / ((Q univ + 1) ^ (Fintype.card ι - 1) * Fintype.card ι)))
+    (lt_min one_pos (ENNReal.div_pos hε.ne' hK))
+  have hPQ1 : etvDist P Q ≤ 1 := hPQ.le.trans (min_le_left _ _)
+  have hP1 : P univ ≤ Q univ + 1 :=
+    measure_le_add_of_etvDist_le .univ ((etvDist_comm Q P).trans_le hPQ1)
+  refine ⟨_, ⟨P, hP, rfl⟩, (etvDist_pi_const_le_pow_mul_card_mul hP1 le_self_add).trans_lt ?_⟩
+  rw [mul_comm]
+  exact (ENNReal.lt_div_iff_mul_lt (.inr (hPQ1.trans_lt ENNReal.one_lt_top).ne) (.inl hK)).1
+    (hPQ.trans_le (min_le_right _ _))
 
-/-- **`n` i.i.d. observations of a limit in total variation.** If a probability measure `Q` is a
-limit in total variation of members of a null `S` of probability measures, then for every `n` the
-product `Q ^ n` belongs to the effective null of the null `sampleNull S n` of `n` i.i.d.
-observations. This is `pi_mem_effectiveSet_of_forall_exists_etvDist_lt` for `ι = Fin n`. -/
+/-- **`n` i.i.d. observations of a limit in total variation.** If a measure `Q` is a limit in total
+variation of members of a null `S`, then for every `n` the product `Q ^ n` belongs to the effective
+null of the null `sampleNull S n` of `n` i.i.d. observations. This is
+`pi_mem_effectiveSet_of_forall_exists_etvDist_lt` for `ι = Fin n`. -/
 theorem pi_mem_effectiveSet_sampleNull_of_forall_exists_etvDist_lt
-    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) (n : ℕ) :
+    (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) (n : ℕ) :
     Measure.pi (fun _ : Fin n ↦ Q) ∈ effectiveSet (sampleNull S n) :=
-  sampleNull_def S n ▸ pi_mem_effectiveSet_of_forall_exists_etvDist_lt hS hQ
+  sampleNull_def S n ▸ pi_mem_effectiveSet_of_forall_exists_etvDist_lt hQ
 
 /-- **A null dense in total variation has the e-variables of all laws.** If every probability
 measure is a limit in total variation of members of a null `S` of probability measures, then for
@@ -245,45 +244,42 @@ theorem isEVar_pi_iff_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabili
   refine ⟨fun hX ↦ ⟨hX.measurable, ?_⟩, fun hX ↦ hX.anti_set (image_mono fun P hP ↦ hS P hP)⟩
   rintro _ ⟨Q, hQ, rfl⟩
   have : IsProbabilityMeasure Q := hQ
-  exact pi_mem_effectiveSet_of_forall_exists_etvDist_lt hS (hdense Q hQ) X hX
+  exact pi_mem_effectiveSet_of_forall_exists_etvDist_lt (hdense Q hQ) X hX
 
-/-- **No power against a limit in total variation.** If a probability measure `Q` is a limit in
-total variation of members of a null `S` of probability measures, a test of level `α` for the
-i.i.d. laws `P ^ ι` of the members of `S` has power at most `α` against the i.i.d. law of `Q`. -/
-theorem lintegral_pi_le_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+/-- **No power against a limit in total variation.** If a measure `Q` is a limit in total variation
+of members of a null `S`, a test of level `α` for the i.i.d. laws `P ^ ι` of the members of `S` has
+power at most `α` against the i.i.d. law of `Q`. -/
+theorem lintegral_pi_le_of_forall_exists_etvDist_lt
     (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) {φ : (ι → 𝓧) → ℝ≥0∞} {α : ℝ≥0∞}
     (hφ : IsTest φ ((fun P ↦ Measure.pi fun _ : ι ↦ P) '' S) α) :
     ∫⁻ x, φ x ∂(Measure.pi fun _ : ι ↦ Q) ≤ α :=
   (isTest_effectiveSet_iff.2 hφ).lintegral_le _
-    (pi_mem_effectiveSet_of_forall_exists_etvDist_lt hS hQ)
+    (pi_mem_effectiveSet_of_forall_exists_etvDist_lt hQ)
 
-/-- **No event separates a limit in total variation.** If a probability measure `Q` is a limit in
-total variation of members of a null `S` of probability measures, every measurable event of i.i.d.
-observations has probability under `Q ^ ι` at most the supremum of its probabilities under the
-products `P ^ ι`, `P ∈ S`. -/
-theorem measure_pi_le_iSup_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+/-- **No event separates a limit in total variation.** If a measure `Q` is a limit in total
+variation of members of a null `S`, every measurable event of i.i.d. observations has mass under
+`Q ^ ι` at most the supremum of its masses under the products `P ^ ι`, `P ∈ S`. -/
+theorem measure_pi_le_iSup_of_forall_exists_etvDist_lt
     (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) {B : Set (ι → 𝓧)} (hB : MeasurableSet B) :
     Measure.pi (fun _ : ι ↦ Q) B ≤ ⨆ P ∈ S, Measure.pi (fun _ : ι ↦ P) B :=
-  (measure_le_iSup_of_mem_effectiveSet (pi_mem_effectiveSet_of_forall_exists_etvDist_lt hS hQ)
+  (measure_le_iSup_of_mem_effectiveSet (pi_mem_effectiveSet_of_forall_exists_etvDist_lt hQ)
     hB).trans_eq iSup_image
 
 /-- **No growth against a limit in total variation.** If a probability measure `Q` is a limit in
-total variation of members of a null `S` of probability measures, the maximal expected logarithm
-under `Q ^ n` of an `n`-sample e-variable for the i.i.d. laws of `S` is `0`. -/
-theorem maxLogGrowth_eq_zero_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) (n : ℕ) :
+total variation of members of a null `S` of measures of mass at most `1`, the maximal expected
+logarithm under `Q ^ n` of an `n`-sample e-variable for the i.i.d. laws of `S` is `0`. -/
+theorem maxLogGrowth_eq_zero_of_forall_exists_etvDist_lt [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) (n : ℕ) :
     maxLogGrowth Q S n = 0 :=
-  have := isProbabilityMeasure_of_forall_exists_etvDist_lt hS hQ
-  (maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull Q
-    (fun P hP ↦ (hS P hP).measure_univ.le) n).2
-    (pi_mem_effectiveSet_sampleNull_of_forall_exists_etvDist_lt hS hQ n)
+  (maxLogGrowth_eq_zero_iff_pi_mem_effectiveSet_sampleNull Q hS n).2
+    (pi_mem_effectiveSet_sampleNull_of_forall_exists_etvDist_lt hQ n)
 
 /-- **The bipolar rate against a limit in total variation is zero.** If a probability measure `Q`
-is a limit in total variation of members of a null `S` of probability measures, the optimal growth
-rate `bipolarRate Q S` of the evidence against the i.i.d. laws of `S` under the i.i.d. law of `Q`
-is `0`. -/
-theorem bipolarRate_eq_zero_of_forall_exists_etvDist_lt (hS : ∀ P ∈ S, IsProbabilityMeasure P)
-    (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) :
+is a limit in total variation of members of a null `S` of measures of mass at most `1`, the optimal
+growth rate `bipolarRate Q S` of the evidence against the i.i.d. laws of `S` under the i.i.d. law of
+`Q` is `0`. -/
+theorem bipolarRate_eq_zero_of_forall_exists_etvDist_lt [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, P univ ≤ 1) (hQ : ∀ ε > 0, ∃ P ∈ S, etvDist P Q < ε) :
     bipolarRate Q S = 0 := by
   simp [bipolarRate_def, maxLogGrowth_eq_zero_of_forall_exists_etvDist_lt hS hQ]
 

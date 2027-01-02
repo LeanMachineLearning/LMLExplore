@@ -18,8 +18,8 @@ import TauCeti.MeasureTheory.Constructions.Pi
 /-!
 # Two observations decide whether the numeraires are products
 
-Let `S` be a set of probability measures on `𝓧` (the null) and `Q` a probability measure (the
-alternative). The observations are i.i.d. The file
+Let `S` be a set of measures on `𝓧` of mass at most `1` (the null, whose members are called null
+laws) and `Q` a probability measure (the alternative). The observations are i.i.d. The file
 `LMLExplore/EValues/BipolarRate/Numeraire/AnytimeOptimality.lean` compares several properties of `Q`
 and `S` that say that one observation decides, or that one process is optimal at all times. This
 file shows that two observations are enough to test them, when `S` is compact in total variation and
@@ -35,9 +35,9 @@ observations have versions that are valid together, at the stopping times with v
 ## Main statements
 
 * `MeasureTheory.IsTVCompact.numeraireEqRnDeriv_of_numeraire_sampleNull_two_ae_eq_prod`: for a null
-  of probability measures that is compact in total variation, and a numeraire of one observation
-  that is `Q`-almost surely finite, if the numeraire of two observations is a product, then that of
-  one observation is the likelihood ratio of `Q` to a null law that dominates it.
+  of measures of mass at most `1` that is compact in total variation, and a numeraire of one
+  observation that is `Q`-almost surely finite, if the numeraire of two observations is a product,
+  then that of one observation is the likelihood ratio of `Q` to a null law that dominates it.
 * `MeasureTheory.IsTVCompact.numeraireEqRnDeriv_tfae`: **two observations decide**. For a nonempty
   null of probability measures that is compact in total variation and whose members dominate `Q`,
   seven properties are equivalent: the numeraires have versions that form an e-process; those of one
@@ -45,8 +45,8 @@ observations have versions that are valid together, at the stopping times with v
   numeraire of two observations is a product; all the numeraires are products; the numeraire of one
   observation is the likelihood ratio of `Q` to a null law; the projection of `Q` is the absolutely
   continuous part of a null law; one e-process is optimal at every bounded stopping time.
-* `MeasureTheory.IsTVCompact.numeraireEqRnDeriv_maxLogGrowth_tfae`: for a null of probability
-  measures that is compact in total variation, with `klInf Q S` finite, the numeraire of one
+* `MeasureTheory.IsTVCompact.numeraireEqRnDeriv_maxLogGrowth_tfae`: for a null of measures of
+  mass at most `1` that is compact in total variation, with `klInf Q S` finite, the numeraire of one
   observation is the likelihood ratio of `Q` to a null law if and only if
   `maxLogGrowth Q S 1 = klInf Q S`, and if and only if
   `maxLogGrowth Q S 2 = 2 * maxLogGrowth Q S 1`.
@@ -96,28 +96,27 @@ variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {Q : Measure 𝓧} {S : S
 /-! ### The numeraire of two observations -/
 
 /-- **If the numeraire of two observations is a product, that of one observation is a likelihood
-ratio to a null law**, for a probability measure `Q`, a null `S` of probability measures that is
-compact in total variation, and a numeraire of one observation that is `Q`-almost surely finite:
-some `P ∈ S` dominates `Q` and the numeraire is `Q`-almost surely `dQ / dP`. By
+ratio to a null law**, for a probability measure `Q`, a null `S` of measures of mass at most `1`
+that is compact in total variation, and a numeraire of one observation that is `Q`-almost surely
+finite: some `P ∈ S` dominates `Q` and the numeraire is `Q`-almost surely `dQ / dP`. By
 `ProbabilityTheory.numeraireEqRnDeriv_iff_exists_ripr_eq`, the projection `ripr Q S` is then the
 part of `P` that is absolutely continuous with respect to `Q`. -/
 theorem _root_.MeasureTheory.IsTVCompact.numeraireEqRnDeriv_of_numeraire_sampleNull_two_ae_eq_prod
-    [IsProbabilityMeasure Q] (hSc : IsTVCompact S) (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    [IsProbabilityMeasure Q] (hSc : IsTVCompact S) (hS : ∀ P ∈ S, P univ ≤ 1)
     (hQ : ∀ᵐ x ∂Q, numeraire Q S x ≠ ∞)
     (h : numeraire (Measure.pi fun _ : Fin 2 ↦ Q) (sampleNull S 2)
       =ᵐ[Measure.pi fun _ : Fin 2 ↦ Q] fun x ↦ ∏ k, numeraire Q S (x k)) :
     NumeraireEqRnDeriv Q S := by
-  have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
-  have hN := isNumeraire_numeraire Q hS1
-  have hNQ : ∀ᵐ x ∂Q, x ∈ support (numeraire Q S) := hN.ae_ne_zero hS1
+  have hN := isNumeraire_numeraire Q hS
+  have hNQ : ∀ᵐ x ∂Q, x ∈ support (numeraire Q S) := hN.ae_ne_zero hS
   have hmQ : ripr Q S ≪ Q := ripr_absolutelyContinuous Q S
   -- some null law agrees with the projection where the numeraire does not vanish
-  obtain ⟨P, hPS, hP⟩ := hSc.exists_restrict_support_eq_of_pi_mem_effectiveSet hS hN.isEVar
-    (hN.lintegral_ripr_eq_one hS1 hQ) ((ripr_pi_sampleNull_eq_pi_iff hS1).2 h ▸
-      ripr_mem_effectiveSet _ (measure_univ_le_one_of_mem_sampleNull hS1 2))
+  obtain ⟨P, hPS, hP⟩ := hSc.exists_restrict_support_eq_of_pi_mem_effectiveSet hN.isEVar
+    (hN.lintegral_ripr_eq_one hS hQ) ((ripr_pi_sampleNull_eq_pi_iff hS).2 h ▸
+      ripr_mem_effectiveSet _ (measure_univ_le_one_of_mem_sampleNull hS 2))
   rw [Measure.restrict_eq_self_of_ae_mem (hmQ.ae_le hNQ)] at hP
-  have := hS P hPS
-  refine (numeraireEqRnDeriv_iff_exists_ripr_eq hS1).2 ⟨P, hPS,
+  have := hSc.isFiniteMeasure hPS
+  refine (numeraireEqRnDeriv_iff_exists_ripr_eq hS).2 ⟨P, hPS,
     (absolutelyContinuous_ripr_of_ae_ne_top hQ).trans
       (hP ▸ Measure.absolutelyContinuous_of_le Measure.restrict_le_self), ?_⟩
   -- that set has full measure under `Q`, so the two densities with respect to `Q` are equal
@@ -172,26 +171,25 @@ private lemma lintegral_max_le_one (hS : ∀ P ∈ S, IsProbabilityMeasure P)
   · simpa [G, hx] using not_lt.1 hx
 
 /-- Let `f₁` be a version of the numeraire of one observation, and `F₂` a function of two
-observations such that, under every null law `P`, the larger of `f₁ x` and of the mean of
+observations such that, under every member `P` of the null, the larger of `f₁ x` and of the mean of
 `F₂ (x, y)` given `x` has mean at most `1`. If the null is compact in total variation and its
 members dominate `Q`, then `F₂` has mean at most `1` under two observations of law `ripr Q S`. -/
 private lemma lintegral_pi_ripr_le_one [IsProbabilityMeasure Q]
-    (hSc : IsTVCompact S) (hS : ∀ P ∈ S, IsProbabilityMeasure P) (hQS : ∀ P ∈ S, Q ≪ P)
+    (hSc : IsTVCompact S) (hS : ∀ P ∈ S, P univ ≤ 1) (hQS : ∀ P ∈ S, Q ≪ P)
     (hQ : ∀ᵐ x ∂Q, numeraire Q S x ≠ ∞) {f₁ : 𝓧 → ℝ≥0∞} {F₂ : (Fin 2 → 𝓧) → ℝ≥0∞}
     (hf₁ : Measurable f₁) (hF₂ : Measurable F₂) (hf₁N : f₁ =ᵐ[Q] numeraire Q S)
     (h : ∀ P ∈ S, ∫⁻ x, max (f₁ x) (∫⁻ y, F₂ ![x, y] ∂P) ∂P ≤ 1) :
     ∫⁻ z, F₂ z ∂(Measure.pi fun _ : Fin 2 ↦ ripr Q S) ≤ 1 := by
-  have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
-  have hN := isNumeraire_numeraire Q hS1
+  have hN := isNumeraire_numeraire Q hS
   have hmQ : ripr Q S ≪ Q := ripr_absolutelyContinuous Q S
   have hf₁m : ∫⁻ x, f₁ x ∂ripr Q S = 1 :=
-    (lintegral_congr_ae (hmQ.ae_le hf₁N)).trans (hN.lintegral_ripr_eq_one hS1 hQ)
+    (lintegral_congr_ae (hmQ.ae_le hf₁N)).trans (hN.lintegral_ripr_eq_one hS hQ)
   set m := ripr Q S
   have hF : Measurable fun p : 𝓧 × 𝓧 ↦ F₂ ![p.1, p.2] :=
     hF₂.comp MeasurableEquiv.finTwoArrow.symm.measurable
   -- the projection is below a mixture of null laws
   obtain ⟨π, hπ⟩ := (hSc.mem_effectiveSet_iff_exists_le_bind
-    (hN.nonempty_of_ae_ne_top hQ)).1 (ripr_mem_effectiveSet Q hS1)
+    (hN.nonempty_of_ae_ne_top hQ)).1 (ripr_mem_effectiveSet Q hS)
   have hbind {f : 𝓧 → ℝ≥0∞} (hf : Measurable f) :
       ∫⁻ x, f x ∂m ≤ ∫⁻ P : S, ∫⁻ x, f x ∂(P : Measure 𝓧) ∂(π : Measure S) :=
     (lintegral_mono' hπ le_rfl).trans_eq
@@ -206,7 +204,7 @@ private lemma lintegral_pi_ripr_le_one [IsProbabilityMeasure Q]
   -- and there `F₂` does not exceed it on average
   have h2 : ∀ᵐ P : S ∂(π : Measure S), ∫⁻ y, ∫⁻ x, F₂ ![x, y] ∂m ∂(P : Measure 𝓧) ≤ 1 := by
     filter_upwards [h1] with ⟨P, hP⟩ hP1
-    have := hS P hP
+    have := hSc.isFiniteMeasure hP
     have hmax : f₁ =ᵐ[P] fun x ↦ max (f₁ x) (∫⁻ y, F₂ ![x, y] ∂P) :=
       ae_eq_of_ae_le_of_lintegral_le (ae_of_all _ fun x ↦ le_max_left _ _)
         (hP1.trans_ne ENNReal.one_ne_top)
@@ -257,7 +255,7 @@ private lemma numeraire_sampleNull_two_ae_eq_prod_of_isEVar_stoppedValue
       (measurableSet_setOfPred.1 (measurableSet_eq_fun hF₂ hN2.measurable))).1 ?_
     filter_upwards [h2] with ω hω
     rw [← seqNumeraire_apply, ← hω, hE₂, Function.comp_apply]
-  have hmean := lintegral_pi_ripr_le_one hSc hS hQS hQ hf₁ hF₂ hf₁N fun P hP ↦
+  have hmean := lintegral_pi_ripr_le_one hSc hS1 hQS hQ hf₁ hF₂ hf₁N fun P hP ↦
     lintegral_max_le_one hS hE hf₁ hF₂ hEf₁ (fun ω ↦ by rw [hE₂, Function.comp_apply]) hP
   -- so the ratio of the numeraire to the product has mean at most one
   have hprod := hN.isEVar.prod_sampleNull (fun P hP ↦ have := hS P hP; inferInstance) 2
@@ -316,7 +314,7 @@ theorem _root_.MeasureTheory.IsTVCompact.numeraireEqRnDeriv_tfae [IsProbabilityM
     rcases hτ' ω with h | h <;> rw [h] <;> norm_num
   tfae_have 2 → 3 := fun ⟨E, hEa, h1, h2, hE⟩ ↦
     numeraire_sampleNull_two_ae_eq_prod_of_isEVar_stoppedValue hSc hS hQS hQ hEa h1 h2 hE
-  tfae_have 3 → 5 := hSc.numeraireEqRnDeriv_of_numeraire_sampleNull_two_ae_eq_prod hS hQ
+  tfae_have 3 → 5 := hSc.numeraireEqRnDeriv_of_numeraire_sampleNull_two_ae_eq_prod hS1 hQ
   tfae_have 5 → 4 := fun h ↦ h.numeraireEqProd hS1
   tfae_have 4 → 7 := fun h ↦
     hasAnytimeNumeraire_iff.2 ⟨_, fun τ hτ ⟨_, hτN⟩ ↦ h.isNumeraireAt hS hQ hτ hτN⟩
@@ -326,33 +324,32 @@ theorem _root_.MeasureTheory.IsTVCompact.numeraireEqRnDeriv_tfae [IsProbabilityM
   tfae_finish
 
 /-- **Two observations decide, on the expected logarithms** [EVR26, e-values atlas]. Let `Q` be a
-probability measure and `S` a null of probability measures that is compact in total variation, with
-`klInf Q S` finite. The numeraire of one observation is the likelihood ratio of `Q` to a null law if
-and only if one observation attains the smallest relative entropy to the null, and if and only if
-the largest expected logarithm of two observations is twice that of one. -/
+probability measure and `S` a null of measures of mass at most `1` that is compact in total
+variation, with `klInf Q S` finite. The numeraire of one observation is the likelihood ratio of `Q`
+to a null law if and only if one observation attains the smallest relative entropy to the null, and
+if and only if the largest expected logarithm of two observations is twice that of one. -/
 theorem _root_.MeasureTheory.IsTVCompact.numeraireEqRnDeriv_maxLogGrowth_tfae
-    [IsProbabilityMeasure Q] (hSc : IsTVCompact S) (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    [IsProbabilityMeasure Q] (hSc : IsTVCompact S) (hS : ∀ P ∈ S, P univ ≤ 1)
     (hd : klInf Q S ≠ ⊤) :
     [NumeraireEqRnDeriv Q S,
       maxLogGrowth Q S 1 = klInf Q S,
       maxLogGrowth Q S 2 = 2 * maxLogGrowth Q S 1].TFAE := by
-  have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
-  have hN := isEVar_numeraire Q hS1
+  have hN := isEVar_numeraire Q hS
   have hb : bipolarRate Q S ≠ ⊤ := ne_top_of_le_ne_top hd (bipolarRate_le_klInf Q
-    fun P hP ↦ have := hS P hP; inferInstance)
-  tfae_have 1 → 2 := fun h ↦ h.maxLogGrowth_one_eq_klInf hS1
+    fun P hP ↦ have := hSc.isFiniteMeasure hP; inferInstance)
+  tfae_have 1 → 2 := fun h ↦ h.maxLogGrowth_one_eq_klInf hS
   tfae_have 2 → 1 := fun h ↦ by
     have hne : S.Nonempty := ne_empty_iff_nonempty.1 fun h ↦ hd (by rw [h, klInf_empty])
     obtain ⟨P, hP, hPd⟩ := hSc.exists_klIntegral_eq_klInf (Q := Q) hne
-    exact (numeraireEqRnDeriv_iff_exists_klIntegral_le hS1 (h ▸ hd)).2
+    exact (numeraireEqRnDeriv_iff_exists_klIntegral_le hS (h ▸ hd)).2
       ⟨P, hP, (hPd.trans h.symm).le⟩
-  tfae_have 1 → 3 := fun h ↦ (h.numeraireEqProd hS1).maxLogGrowth_eq_mul hS1 2
+  tfae_have 1 → 3 := fun h ↦ (h.numeraireEqProd hS).maxLogGrowth_eq_mul hS 2
   tfae_have 3 → 1 := fun h ↦ by
     refine hSc.numeraireEqRnDeriv_of_numeraire_sampleNull_two_ae_eq_prod hS
       ((absolutelyContinuousSet_of_klInf_ne_top hd).ae_ne_top hN)
-      (numeraire_sampleNull_ae_eq_prod_of_maxLogGrowth_le Q hS1 hN ?_
-        (maxLogGrowth_ne_top_of_bipolarRate_ne_top hS1 hb 2))
-    rw [h, maxLogGrowth_one, maxEPower_eq_eintegral_numeraire hS1, Nat.cast_ofNat]
+      (numeraire_sampleNull_ae_eq_prod_of_maxLogGrowth_le Q hS hN ?_
+        (maxLogGrowth_ne_top_of_bipolarRate_ne_top hS hb 2))
+    rw [h, maxLogGrowth_one, maxEPower_eq_eintegral_numeraire hS, Nat.cast_ofNat]
   tfae_finish
 
 end ProbabilityTheory

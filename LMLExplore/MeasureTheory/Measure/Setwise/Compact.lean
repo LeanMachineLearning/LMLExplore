@@ -31,6 +31,8 @@ functions are continuous, and compactness in total variation is stronger.
 * `MeasureTheory.IsSetwiseCompact.exists_topologicalSpace`: a setwise compact set is compact for a
   topology on the measures for which the mass `Q s` of every measurable set `s` is a continuous
   function of `Q`.
+* `MeasureTheory.IsSetwiseCompact.exists_forall_measure_univ_le`: the masses of a setwise compact
+  set of finite measures are bounded by a finite constant.
 * `MeasureTheory.isSetwiseCompact_iff_isCompact_image_integral`: a set of finite measures is setwise
   compact if and only if its image in the functions on the bounded measurable functions, by the map
   that sends a measure to its integrals, is compact for the product topology.
@@ -92,6 +94,16 @@ theorem IsSetwiseCompact.exists_topologicalSpace (h : IsSetwiseCompact 𝒬) :
   exact ⟨this, (IsInducing.isCompact_iff ⟨rfl⟩).2 (isSetwiseCompact_iff.1 h), fun s hs ↦
     (continuous_apply (⟨s, hs⟩ : {s : Set X // MeasurableSet s})).comp
       (continuous_induced_dom (f := F))⟩
+
+/-- The masses of a setwise compact set of finite measures are bounded by a finite constant. -/
+theorem IsSetwiseCompact.exists_forall_measure_univ_le (h : IsSetwiseCompact 𝒬)
+    (h𝒬 : ∀ Q ∈ 𝒬, IsFiniteMeasure Q) : ∃ C ≠ ∞, ∀ Q ∈ 𝒬, Q univ ≤ C := by
+  rcases 𝒬.eq_empty_or_nonempty with rfl | hne
+  · exact ⟨0, ENNReal.zero_ne_top, by simp⟩
+  obtain ⟨_, h𝒬c, hmass⟩ := h.exists_topologicalSpace
+  obtain ⟨R, hR, hmax⟩ := h𝒬c.exists_isMaxOn hne (hmass univ .univ).continuousOn
+  have := h𝒬 R hR
+  exact ⟨R univ, measure_ne_top R univ, fun Q hQ ↦ hmax hQ⟩
 
 /-- **Setwise compactness and integrals.** A set of finite measures is setwise compact if and only
 if it is compact for the coarsest topology for which the integrals of the bounded measurable

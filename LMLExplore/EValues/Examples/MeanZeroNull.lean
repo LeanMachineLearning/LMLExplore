@@ -244,7 +244,7 @@ null is `0`. -/
 theorem maxLogGrowth_meanZeroPosVarNull (Q : Measure ℝ) [IsProbabilityMeasure Q] (n : ℕ) :
     maxLogGrowth Q meanZeroPosVarNull n = 0 :=
   maxLogGrowth_eq_zero_of_forall_exists_etvDist_lt
-    (fun _ ↦ isProbabilityMeasure_of_mem_meanZeroPosVarNull)
+    (fun _ hP ↦ (isProbabilityMeasure_of_mem_meanZeroPosVarNull hP).measure_univ.le)
     (fun _ hε ↦ exists_mem_meanZeroPosVarNull_etvDist_lt Q hε) n
 
 /-- **The bipolar rate is zero.** For every law `Q` on `ℝ`, the optimal growth rate of the
@@ -252,7 +252,7 @@ evidence against the i.i.d. laws of the mean-zero null under the i.i.d. law of `
 theorem bipolarRate_meanZeroPosVarNull (Q : Measure ℝ) [IsProbabilityMeasure Q] :
     bipolarRate Q meanZeroPosVarNull = 0 :=
   bipolarRate_eq_zero_of_forall_exists_etvDist_lt
-    (fun _ ↦ isProbabilityMeasure_of_mem_meanZeroPosVarNull)
+    (fun _ hP ↦ (isProbabilityMeasure_of_mem_meanZeroPosVarNull hP).measure_univ.le)
     fun _ hε ↦ exists_mem_meanZeroPosVarNull_etvDist_lt Q hε
 
 /-- **No power.** A test of level `α` for the i.i.d. laws of `ι` real observations with
@@ -264,7 +264,6 @@ theorem lintegral_pi_le_of_isTest_meanZeroPosVarNull {ι : Type*} [Fintype ι]
     [IsProbabilityMeasure Q] :
     ∫⁻ x, φ x ∂(Measure.pi fun _ : ι ↦ Q) ≤ α :=
   lintegral_pi_le_of_forall_exists_etvDist_lt
-    (fun _ ↦ isProbabilityMeasure_of_mem_meanZeroPosVarNull)
     (fun _ hε ↦ exists_mem_meanZeroPosVarNull_etvDist_lt Q hε) hφ
 
 /-- **Independent sequences.** Every e-process, for any filtration, for the laws of the
