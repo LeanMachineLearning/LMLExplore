@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.Analysis.Convex.Simplex
+public import LMLExplore.MeasureTheory.Measure.SigmaConvex
 public import LMLExplore.MeasureTheory.Measure.Weighted
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Statlib.EValues.EVariable
@@ -43,8 +44,16 @@ almost surely under every member of the null.
   the set of all probability measures without constraints, and does not change when the zero
   constraint is removed.
 * `ProbabilityTheory.convex_constraintNull`: the null is convex.
-* `ProbabilityTheory.bind_mem_constraintNull`: for measurable constraints bounded below, the null
-  is closed under the mixtures of measurable families of measures.
+* `ProbabilityTheory.bind_mem_constraintNull_of_lintegral_ne_top`: for measurable constraints, the
+  null contains the mixtures of measurable families of its members under which the negative parts
+  of the constraints have finite means; `ProbabilityTheory.bind_mem_constraintNull`: all the
+  mixtures, for measurable constraints bounded below.
+* `ProbabilityTheory.isSigmaConvex_constraintNull`: the null is closed under countable mixtures when
+  the means of the negative part of each constraint are bounded over the null, for instance when
+  each constraint is bounded below
+  (`ProbabilityTheory.exists_lintegral_ofReal_neg_le_of_bddBelow`).
+* `ProbabilityTheory.measurableSet_constraintNull`: the null of countably many measurable
+  constraints is a measurable set of measures.
 * `ProbabilityTheory.sum_smul_dirac_mem_constraintNull_iff`,
   `ProbabilityTheory.dirac_mem_constraintNull_iff`: the finitely supported members of the null,
   for measurable constraints.
@@ -67,7 +76,8 @@ almost surely under every member of the null.
 
 `ProbabilityTheory.convex_constraintNull` is adapted from
 `EValuesResearch/ForLMLExplore/EValues/ConstraintNull/Convex.lean` in `RemyDegenne/evalues_research`
-at commit `6db2ef6`.
+at commit `6db2ef6`. `ProbabilityTheory.isSigmaConvex_constraintNull` is adapted from
+`EValuesResearch/Results/InfiniteConstraints/Countable.lean` there, at commit `5f516c4`.
 
 ## References
 
@@ -152,27 +162,88 @@ theorem convex_constraintNull (Φ : Set (𝓧 → ℝ)) :
     exact add_nonpos (mul_nonpos_of_nonneg_of_nonpos ENNReal.toReal_nonneg (hμΦ f hf).2)
       (mul_nonpos_of_nonneg_of_nonpos ENNReal.toReal_nonneg (hνΦ f hf).2)
 
-/-- **The null is closed under mixtures**: for measurable constraints that are bounded below, the
-mixture of a measurable family of measures, almost all of them in the null, is in the null. The
-family need not be the identity of a measurable set of measures: the null of uncountably many
-constraints need not be measurable. -/
-theorem bind_mem_constraintNull {T : Type*} {mT : MeasurableSpace T} {κ : T → Measure 𝓧}
-    {π : Measure T} [IsProbabilityMeasure π] (hκ : AEMeasurable κ π)
-    (hΦ : ∀ f ∈ Φ, Measurable f) (hΦb : ∀ f ∈ Φ, BddBelow (range f))
+/-- **The null is closed under mixtures**: for measurable constraints, the mixture of a measurable
+family of measures, almost all of them in the null, is in the null as soon as the mean under it of
+the negative part of each constraint is finite. The family need not be the identity of a measurable
+set of measures: the null of uncountably many constraints need not be measurable. -/
+theorem bind_mem_constraintNull_of_lintegral_ne_top {T : Type*} {mT : MeasurableSpace T}
+    {κ : T → Measure 𝓧} {π : Measure T} [IsProbabilityMeasure π] (hκ : AEMeasurable κ π)
+    (hΦ : ∀ f ∈ Φ, Measurable f)
+    (hneg : ∀ f ∈ Φ, ∫⁻ t, ∫⁻ x, ENNReal.ofReal (-f x) ∂κ t ∂π ≠ ∞)
     (hκΦ : ∀ᵐ t ∂π, κ t ∈ constraintNull Φ) : π.bind κ ∈ constraintNull Φ := by
   have hprob : IsProbabilityMeasure (π.bind κ) := isProbabilityMeasure_bind hκ
     (hκΦ.mono fun _ ht ↦ isProbabilityMeasure_of_mem_constraintNull ht)
   refine mem_constraintNull_iff.2 ⟨hprob, fun f hf ↦ ?_⟩
-  obtain ⟨b, hb⟩ := hΦb f hf
-  have hfb (x : 𝓧) : 0 ≤ f x + |b| := by linarith [hb (mem_range_self x), neg_abs_le b]
-  have hiff (μ : Measure 𝓧) [IsProbabilityMeasure μ] :=
-    integrable_and_integral_le_iff_lintegral_ofReal_add_le (P := μ) (a := 0)
-      (hΦ f hf).aestronglyMeasurable (ae_of_all _ hfb) (by simp)
-  rw [hiff, Measure.lintegral_bind hκ ((hΦ f hf).add_const _).ennreal_ofReal.aemeasurable]
-  refine (lintegral_mono_ae (g := fun _ ↦ ENNReal.ofReal (0 + |b|)) ?_).trans (by simp)
+  have hfm := hΦ f hf
+  rw [integrable_and_integral_nonpos_iff_lintegral_ofReal_le hfm.aestronglyMeasurable,
+    Measure.lintegral_bind hκ (by fun_prop), Measure.lintegral_bind hκ (by fun_prop)]
+  refine ⟨hneg f hf, lintegral_mono_ae ?_⟩
   filter_upwards [hκΦ] with t ht
-  have := isProbabilityMeasure_of_mem_constraintNull ht
-  exact (hiff (κ t)).1 ((mem_constraintNull_iff.1 ht).2 f hf)
+  exact ((integrable_and_integral_nonpos_iff_lintegral_ofReal_le hfm.aestronglyMeasurable).1
+    ((mem_constraintNull_iff.1 ht).2 f hf)).2
+
+/-- The means of the negative part of a function that is bounded below are bounded over the null. -/
+theorem exists_lintegral_ofReal_neg_le_of_bddBelow (hf : BddBelow (range f)) :
+    ∃ B : ℝ≥0, ∀ μ ∈ constraintNull Φ, ∫⁻ x, ENNReal.ofReal (-f x) ∂μ ≤ B := by
+  obtain ⟨b, hb⟩ := hf
+  refine ⟨(-b).toNNReal, fun μ hμ ↦ ?_⟩
+  have := isProbabilityMeasure_of_mem_constraintNull hμ
+  exact lintegral_le_const (ae_of_all _ fun x ↦ ENNReal.ofReal_le_ofReal
+    (neg_le_neg (hb (mem_range_self x))))
+
+/-- **The null of constraints bounded below is closed under mixtures**: for measurable constraints
+that are bounded below, the mixture of a measurable family of measures, almost all of them in the
+null, is in the null. -/
+theorem bind_mem_constraintNull {T : Type*} {mT : MeasurableSpace T} {κ : T → Measure 𝓧}
+    {π : Measure T} [IsProbabilityMeasure π] (hκ : AEMeasurable κ π)
+    (hΦ : ∀ f ∈ Φ, Measurable f) (hΦb : ∀ f ∈ Φ, BddBelow (range f))
+    (hκΦ : ∀ᵐ t ∂π, κ t ∈ constraintNull Φ) : π.bind κ ∈ constraintNull Φ := by
+  refine bind_mem_constraintNull_of_lintegral_ne_top hκ hΦ (fun f hf ↦ ?_) hκΦ
+  obtain ⟨B, hB⟩ := exists_lintegral_ofReal_neg_le_of_bddBelow (Φ := Φ) (hΦb f hf)
+  exact ne_top_of_le_ne_top ENNReal.coe_ne_top (lintegral_le_const (hκΦ.mono fun t ↦ hB (κ t)))
+
+/-- **The null is closed under countable mixtures** when the means of the negative part of each
+constraint are bounded over the null. The constraints need not be measurable. -/
+theorem isSigmaConvex_constraintNull
+    (hneg : ∀ f ∈ Φ, ∃ B : ℝ≥0, ∀ μ ∈ constraintNull Φ, ∫⁻ x, ENNReal.ofReal (-f x) ∂μ ≤ B) :
+    IsSigmaConvex (constraintNull Φ) := by
+  refine isSigmaConvex_iff.2 fun w R hw hR ↦ mem_constraintNull_iff.2
+    ⟨isProbabilityMeasure_of_mem_sigmaConvexHull
+      (fun _ ↦ isProbabilityMeasure_of_mem_constraintNull)
+      (mem_sigmaConvexHull_iff.2 ⟨w, R, hw, hR, rfl⟩), fun f hf ↦ ?_⟩
+  obtain ⟨B, hB⟩ := hneg f hf
+  have hm (n : ℕ) : AEStronglyMeasurable f (R n) :=
+    (integrable_of_mem_constraintNull (hR n) hf).aestronglyMeasurable
+  have hle (n : ℕ) :=
+    ((integrable_and_integral_nonpos_iff_lintegral_ofReal_le (hm n)).1 ((hR n).2 f hf)).2
+  rw [integrable_and_integral_nonpos_iff_lintegral_ofReal_le
+    (.sum_measure fun n ↦ (hm n).smul_measure _)]
+  simp only [lintegral_sum_measure, lintegral_smul_measure, smul_eq_mul]
+  refine ⟨ne_top_of_le_ne_top (b := ∑' n, w n * B) ?_ ?_,
+    tsum_le_tsum fun n ↦ mul_le_mul_right (hle n) _⟩
+  · simp [ENNReal.tsum_mul_right, hw]
+  · gcongr with n
+    exact hB _ (hR n)
+
+/-- The null of countably many measurable constraints is a measurable set of measures. -/
+theorem measurableSet_constraintNull (hΦ : Φ.Countable) (hΦm : ∀ f ∈ Φ, Measurable f) :
+    MeasurableSet (constraintNull Φ) := by
+  have h : constraintNull Φ = {μ | IsProbabilityMeasure μ} ∩ ⋂ f ∈ Φ,
+      {μ | ∫⁻ x, ENNReal.ofReal (-f x) ∂μ ≠ ∞ ∧
+        ∫⁻ x, ENNReal.ofReal (f x) ∂μ ≤ ∫⁻ x, ENNReal.ofReal (-f x) ∂μ} := by
+    ext μ
+    simp only [mem_constraintNull_iff, mem_inter_iff, mem_iInter, mem_ofPred_eq]
+    exact and_congr_right fun _ ↦ forall₂_congr fun f hf ↦
+      integrable_and_integral_nonpos_iff_lintegral_ofReal_le (hΦm f hf).aestronglyMeasurable
+  rw [h]
+  refine ProbabilityMeasure.measurableSet_isProbabilityMeasure.inter
+    (.biInter hΦ fun f hf ↦ ?_)
+  have hfm := hΦm f hf
+  have hpos : Measurable fun μ : Measure 𝓧 ↦ ∫⁻ x, ENNReal.ofReal (f x) ∂μ :=
+    Measure.measurable_lintegral (by fun_prop)
+  have hneg : Measurable fun μ : Measure 𝓧 ↦ ∫⁻ x, ENNReal.ofReal (-f x) ∂μ :=
+    Measure.measurable_lintegral (by fun_prop)
+  exact (hneg (measurableSet_singleton ∞).compl).inter (measurableSet_le hpos hneg)
 
 /-- Removing the zero constraint does not change the null. -/
 @[simp]

@@ -68,6 +68,7 @@ import Statlib.ForMathlib.EReal
 * `ENNReal.mul_toENNReal_log_inv`: `x (log (1/x))⁺` is the positive part of `negMulLog x`, and
   `ENNReal.continuous_mul_toENNReal_log_inv`: it is a continuous function of `x : ℝ≥0∞`.
 * `ENNReal.toENNReal_log_inv_mul_add_mul_le`: `(log (1/x))⁺` is a convex function of `x : ℝ≥0∞`.
+* `ENNReal.tendsto_log_inv_one_sub_nhds_zero`: `log (1/(1 - x))` tends to `0` as `x → 0`.
 * `ENNReal.tendsto_toReal_log_inv_nhdsGT_zero`: the level `log (1/α)` tends to `∞` as `α → 0`.
 * `ENNReal.tendsto_toENNReal_log_inv_nhdsGT_zero`: the same for the level in `ℝ≥0∞`.
 * `ENNReal.limsup_div_toENNReal_log_inv_le`: a function bounded by `K + log (1/α) * r`, with `K`
@@ -348,6 +349,12 @@ lemma ofReal_add_sum_add_one_le_sum_add_div_prod {ι : Type*} {s : Finset ι} {x
   have := Real.add_one_le_exp (c - ∑ i ∈ s, l i)
   rw [hL] at this ⊢
   linarith
+
+/-- `log (1/(1 - x))` tends to `0` as `x → 0` in `ℝ≥0∞`. -/
+lemma tendsto_log_inv_one_sub_nhds_zero :
+    Tendsto (fun x : ℝ≥0∞ ↦ log (1 - x)⁻¹) (𝓝 0) (𝓝 0) :=
+  (continuous_log.comp (continuous_inv.comp (continuous_sub_left one_ne_top))).tendsto' 0 0
+    (by simp)
 
 /-- The positive part `(log (1/x))⁺` is a continuous function of `x : ℝ≥0∞`. -/
 lemma continuous_toENNReal_log_inv : Continuous fun x : ℝ≥0∞ ↦ (log x⁻¹).toENNReal :=
