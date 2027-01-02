@@ -41,7 +41,8 @@ block, the block is a sample from the product of the laws of its arms.
 
 **Conditional means.** Given the past and the action `A k` of round `k`, the feedback has
 conditional law `ν (A k)`, and a function `g (A k, Y k)` of the action and the feedback, integrable
-or with values in `[0, ∞]`, has conditional mean `∫ y, g (A k, y) ∂(ν (A k))`.
+or with values in `[0, ∞]`, has conditional mean `∫ y, g (A k, y) ∂(ν (A k))`. If these means are
+`0` for all the arms, then the sums of the `g (A k, Y k)` are a martingale.
 
 **Concentration around the conditional means.** For bounded functions `g k (A k, Y k)`, the
 deviations from their conditional means are martingale differences, and the Azuma–Hoeffding
@@ -86,6 +87,11 @@ noise `w (A k) (Y k - m (A k))` of real feedbacks with means `m a` is the case
   the conditional expectation of `g (A n, Y n)` is `∫⁻ y, g (A n, y) ∂(ν (A n))`.
 * `Learning.IsAlgEnvSeq.lintegral_comp_action_feedback_bandit`: for `g ≥ 0`, the expectation of
   `g (A n, Y n)` is that of `∫⁻ y, g (A n, y) ∂(ν (A n))`.
+* `Learning.IsAlgEnvSeq.integrable_comp_action_feedback_bandit`: for finitely many arms,
+  `g (A n, Y n)` is integrable if `g (a, ·)` is integrable under `ν a` for every arm `a`.
+* `Learning.IsAlgEnvSeq.martingale_sum_comp_action_feedback_bandit`: for finitely many arms, if
+  moreover `g (a, ·)` has mean `0` under `ν a` for every `a`, then the sums
+  `∑ k < n, g (A k, Y k)`, with values in a Banach space, are a martingale.
 * `Learning.IsAlgEnvSeq.measureReal_le_abs_sum_integral_sub_le_bandit`: for `g k` with values in
   `[a k, b k]`, the Azuma–Hoeffding bound
   `P(ε ≤ |∑ k < n, (∫ y, g k (A k, y) ∂(ν (A k)) - g k (A k, Y k))|)
@@ -366,6 +372,44 @@ theorem IsAlgEnvSeq.lintegral_comp_action_feedback_bandit [SFinite P]
   rw [(h.hasCondDistrib_feedback_bandit n).lintegral_comp hg.aemeasurable,
     Measure.lintegral_compProd hg, lintegral_map (hg.lintegral_kernel_prod_right' (κ := ν))
       (h.measurable_action n)]
+
+/-- **Integrability of a function of the action and the feedback.** Along a run against the
+stochastic bandit `Environment.bandit ν` with finitely many arms, under a finite measure, let `g` be
+strongly measurable such that `g (a, ·)` is integrable under `ν a` for every arm `a`. Then
+`g (A n, Y n)` is integrable. -/
+theorem IsAlgEnvSeq.integrable_comp_action_feedback_bandit [Finite 𝓐] [IsFiniteMeasure P]
+    {E : Type*} [NormedAddCommGroup E] (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) (n : ℕ)
+    {g : 𝓐 × 𝓨 → E} (hg : StronglyMeasurable g)
+    (hint : ∀ a, Integrable (fun y ↦ g (a, y)) (ν a)) :
+    Integrable (fun ω ↦ g (A n ω, Y n ω)) P := by
+  have := Fintype.ofFinite 𝓐
+  refine ⟨(hg.comp_measurable
+    ((h.measurable_action n).prodMk (h.measurable_feedback n))).aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_eNorm, h.lintegral_comp_action_feedback_bandit n hg.eNorm]
+  calc ∫⁻ ω, ∫⁻ y, ‖g (A n ω, y)‖ₑ ∂(ν (A n ω)) ∂P
+  _ ≤ ∫⁻ _, ∑ a, ∫⁻ y, ‖g (a, y)‖ₑ ∂(ν a) ∂P := lintegral_mono fun ω ↦
+    single_le_sum (f := fun a ↦ ∫⁻ y, ‖g (a, y)‖ₑ ∂(ν a)) (fun _ _ ↦ zero_le) (mem_univ (A n ω))
+  _ < ∞ := by
+    rw [lintegral_const]
+    exact ENNReal.mul_lt_top (ENNReal.sum_lt_top.2 fun a _ ↦ (hint a).2) (measure_lt_top P _)
+
+/-- **The sums of centered functions of the action and the feedback are martingales.** Along a run
+against the stochastic bandit `Environment.bandit ν` with finitely many arms, under a finite
+measure, let `g`, with values in a Banach space, be strongly measurable such that `g (a, ·)` is
+integrable with mean `0` under `ν a` for every arm `a`. Then the sums `∑ k < n, g (A k, Y k)` are a
+martingale for the filtration of the past and the action of the current round. -/
+theorem IsAlgEnvSeq.martingale_sum_comp_action_feedback_bandit [Finite 𝓐] [IsFiniteMeasure P]
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    (h : IsAlgEnvSeq O A Y alg (Environment.bandit ν) P) {g : 𝓐 × 𝓨 → E} (hg : StronglyMeasurable g)
+    (hint : ∀ a, Integrable (fun y ↦ g (a, y)) (ν a)) (hg0 : ∀ a, ∫ y, g (a, y) ∂(ν a) = 0) :
+    Martingale (fun n ω ↦ ∑ k ∈ range n, g (A k ω, Y k ω)) h.filtrationAction P :=
+  martingale_sum_range_of_condExp_eq_zero
+    (fun n ↦ hg.comp_measurable
+      (h.measurable_action_feedback_filtrationAction_of_lt n.lt_succ_self))
+    (fun n ↦ h.integrable_comp_action_feedback_bandit n hg hint) fun n ↦
+      (h.condExp_comp_action_feedback_bandit n hg
+        (h.integrable_comp_action_feedback_bandit n hg hint)).trans
+          (ae_of_all _ fun ω ↦ hg0 (A n ω))
 
 /-! ### Concentration around the conditional means -/
 

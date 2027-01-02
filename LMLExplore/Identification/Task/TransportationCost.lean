@@ -45,6 +45,10 @@ treatment, and a negative entry of `w` counts as `0`.
 
 * `IdentTask.concaveOn_altCost`, `IdentTask.altCost_smul`, `IdentTask.monotone_altCost`: on
   nonnegative allocations, `w ↦ D(θ, w, ¬i)` is concave, positively homogeneous and monotone.
+* `IdentTask.ofReal_mul_altCost_le_altCost`: `c D(θ, w, ¬i) ≤ D(θ, v, ¬i)` if `c w ≤ v`.
+* `IdentTask.ofReal_sub_div_mul_answerValue_le_altCost`: if `w` is an optimal allocation with
+  entries at least `c > 0` and `t w a - R ≤ v a` for every arm `a`, for `R ≥ 0`, then
+  `(t - R / c) D(θ, ¬i) ≤ D(θ, v, ¬i)`.
 * `IdentTask.altCost_le_altCost_of_alt_subset`: `D(θ, w, ¬i)` is antitone in the set of
   alternatives.
 * `IdentTask.cost_le_iSup_klDiv`: for an allocation, the transportation cost is at most the
@@ -296,6 +300,19 @@ lemma altCost_smul {c : ℝ≥0} (hc : c ≠ 0) (θ : Θ) (w : α → ℝ) (i : 
   simp_rw [altCost_def, cost_smul, ENNReal.smul_def, smul_eq_mul,
     ENNReal.mul_iInf_of_ne h0 ENNReal.coe_ne_top]
 
+/-- If `c w ≤ v` for a real number `c`, for instance if `v` is a vector of numbers of pulls that is
+close to a multiple of the allocation `w`, then `c D(θ, w, ¬i) ≤ D(θ, v, ¬i)`. -/
+lemma ofReal_mul_altCost_le_altCost {c : ℝ} {w v : α → ℝ} (h : ∀ a, c * w a ≤ v a) (θ : Θ) (i : ℐ) :
+    ENNReal.ofReal c * task.altCost θ w i ≤ task.altCost θ v i := by
+  rcases le_or_gt c 0 with hc | hc
+  · simp [ENNReal.ofReal_of_nonpos hc]
+  calc ENNReal.ofReal c * task.altCost θ w i
+  _ = task.altCost θ (c.toNNReal • w) i := by
+    rw [task.altCost_smul (Real.toNNReal_pos.2 hc).ne', ENNReal.smul_def, smul_eq_mul,
+      ENNReal.ofReal]
+  _ ≤ _ := task.monotone_altCost θ i fun a ↦ by
+    simpa [NNReal.smul_def, Real.coe_toNNReal c hc.le] using h a
+
 /-- The cost of the alternatives is concave in the allocation on the nonnegative allocations:
 it is an infimum of costs, which are additive and positively homogeneous there. -/
 theorem concaveOn_altCost (θ : Θ) (i : ℐ) :
@@ -337,6 +354,19 @@ end Topology
 
 lemma altCost_le_answerValue (hw : w ∈ simplex α) : task.altCost θ w i ≤ task.answerValue θ i :=
   le_iSup₂ (f := fun w (_ : w ∈ simplex α) ↦ task.altCost θ w i) w hw
+
+/-- **The cost of the alternatives at numbers of pulls close to the optimal ones.** Let `w` be an
+optimal allocation of the answer `i`, with entries at least `c > 0`. If the entries of `v` are at
+least `t w a - R`, with `R ≥ 0`, then `(t - R / c) D(θ, ¬i) ≤ D(θ, v, ¬i)`. -/
+lemma ofReal_sub_div_mul_answerValue_le_altCost {c R t : ℝ} {v : α → ℝ} (hw : w ∈ task.optAlloc θ i)
+    (hc : 0 < c) (hcw : ∀ a, c ≤ w a) (hR : 0 ≤ R) (hv : ∀ a, t * w a - R ≤ v a) :
+    ENNReal.ofReal (t - R / c) * task.answerValue θ i ≤ task.altCost θ v i := by
+  rw [← (task.mem_optAlloc_iff.1 hw).2]
+  refine task.ofReal_mul_altCost_le_altCost (fun a ↦ le_trans ?_ (hv a)) θ i
+  have : R ≤ R / c * w a := by
+    calc R = R / c * c := (div_mul_cancel₀ R hc.ne').symm
+    _ ≤ R / c * w a := by gcongr; exact hcw a
+  linarith [sub_mul t (R / c) (w a)]
 
 lemma answerValue_le_gameValue (hi : i ∈ task.correct θ) :
     task.answerValue θ i ≤ task.gameValue θ :=
