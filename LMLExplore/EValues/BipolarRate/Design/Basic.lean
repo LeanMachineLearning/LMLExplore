@@ -17,6 +17,7 @@ import LMLExplore.EValues.KLInf.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import Statlib.Divergence.KullbackLeibler.CondKL
 import TauCeti.Data.EReal.Operations
+import TauCeti.MeasureTheory.MeasurableSpace.Embedding
 
 /-!
 # The value and the rate of designs with several sources
@@ -48,7 +49,11 @@ rate of the designs is the bipolar rate of `ProbabilityTheory.bipolarRate`.
 
 ## Main statements
 
-* `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design.
+* `MeasurableEmbedding.designValue_map_left`: for a measurable embedding `φ`, the value of a design
+  for the instance of the images `(μ a).map φ` is that for `μ` against the restrictions
+  `(ν a).comap φ` of the instances.
+* `ProbabilityTheory.designValue_mono`: the value of a design is monotone in the design, for `μ` of
+  probability measures and instances of measures of mass at most `1`.
 * `ProbabilityTheory.designValue_eq_zero_iff_designLaw_mem_effectiveSet`: the value of a design is
   zero exactly when the law of its table is in the effective null of its laws under the instances,
   for `μ` of probability measures and instances of measures of mass at most `1`.
@@ -176,15 +181,32 @@ lemma designValue_empty (μ : α → Measure 𝓧) [∀ a, IsProbabilityMeasure 
     designValue μ ∅ n = ⊤ := by
   rw [designValue_def, Set.image_empty, maxEPower_empty]
 
-/-- The value of a design is monotone in the design: an e-variable of the table of a design is an
+/-- **The value of a design for an instance carried by the range of a measurable embedding** `φ` is
+that against the restrictions of the instances of `Λ` to this range. -/
+theorem _root_.MeasurableEmbedding.designValue_map_left {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    {φ : 𝓧 → 𝓨} (hφ : MeasurableEmbedding φ) (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓨))
+    (n : α → ℕ) :
+    designValue (fun a ↦ (μ a).map φ) Λ n =
+      designValue μ ((fun ν a ↦ (ν a).comap φ) '' Λ) n := by
+  have hpi : MeasurableEmbedding (Pi.map fun _ : Σ a, Fin (n a) ↦ φ) :=
+    .piMap (fun _ ↦ hφ) (Set.to_countable _)
+  rw [designValue_def, designValue_def, ← hφ.map_designLaw, hpi.maxEPower_map_left]
+  simp_rw [Set.image_image, hφ.comap_designLaw]
+
+/-- The value of a design is monotone in the design, for an instance `μ` of probability measures
+against instances of measures of mass at most `1`: an e-variable of the table of a design is an
 e-variable of the table of every larger design, which contains it. -/
 lemma designValue_mono [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (h : n ≤ n') :
+    (hΛ : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1) (h : n ≤ n') :
     designValue μ Λ n ≤ designValue μ Λ n' := by
-  rw [designValue_def, designValue_def, ← map_designLaw_comp_sigmaMap (ν := μ) h]
+  -- complete the masses of the instances with one more point
+  obtain ⟨T, hT, rfl⟩ := exists_isProbabilityMeasure_image_pi_comap_some_eq hΛ
+  have hsome := Option.measurableEmbedding_some (X := 𝓧)
+  rw [← hsome.designValue_map_left, ← hsome.designValue_map_left, designValue_def, designValue_def,
+    ← map_designLaw_comp_sigmaMap (ν := fun a ↦ (μ a).map some) h]
   refine (maxEPower_anti fun P hP ↦ ?_).trans (maxEPower_map_le _ (by fun_prop))
   obtain ⟨_, ⟨ν, hν, rfl⟩, rfl⟩ := mem_mapNull.1 hP
-  have := hΛ ν hν
+  have := hT ν hν
   exact ⟨ν, hν, (map_designLaw_comp_sigmaMap h).symm⟩
 
 /-- The value of the empty design is `0` when the set of instances is not empty: an e-variable of

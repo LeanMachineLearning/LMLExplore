@@ -275,7 +275,7 @@ theorem numeraireEqRnDeriv_iff_maxLogGrowth_one_eq_klInf [Countable 𝓧] [Measu
   have hS1 : ∀ P ∈ S, P univ ≤ 1 := fun P hP ↦ (hS P hP).measure_univ.le
   refine ⟨fun h ↦ h.maxLogGrowth_one_eq_klInf hS1, fun h ↦ ?_⟩
   have hne : S.Nonempty := ne_empty_iff_nonempty.1 fun h ↦ hd (by rw [h, klInf_empty])
-  obtain ⟨P, hP, hPd⟩ := exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral Q hS hne
+  obtain ⟨P, hP, hPd⟩ := exists_mem_pointwiseClosure_bipolarRate_eq_klIntegral Q hS1 hne
   refine (numeraireEqRnDeriv_iff_exists_klIntegral_le hS1 (h ▸ hd)).2 ⟨P, hcl hP, ?_⟩
   rw [← hPd, h]
   exact bipolarRate_le_klInf Q fun P hP ↦ have := hS P hP; inferInstance

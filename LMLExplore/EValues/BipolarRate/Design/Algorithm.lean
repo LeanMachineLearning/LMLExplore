@@ -278,7 +278,8 @@ theorem eintegral_log_le_designGrowth [Fintype α] [MeasurableSingletonClass α]
   -- a time of finite mean is almost surely finite
   have hτμ := ae_ne_top_of_lintegral_toENNReal_ne_top hτ.measurable'.aemeasurable hτκ
   refine eintegral_log_le_of_forall_designGrowth_le κ hΛ hτ hY hYΛ hτμ fun k ↦
-    designGrowth_mono (Kernel.isProbabilityMeasure_of_mem_image hΛ) fun a ↦ ?_
+    designGrowth_mono (fun ν hν a ↦
+      (Kernel.isProbabilityMeasure_of_mem_image hΛ ν hν a).measure_univ.le) fun a ↦ ?_
   -- the run stopped at `min τ k` observes each source at most as often as the run stopped at `τ`
   refine ENNReal.toNNReal_mono (ne_top_of_le_ne_top hτκ (lintegral_mono fun ω ↦
     (Nat.cast_le.2 (pullCount_le a _ ω)).trans (WithTop.natCast_untopA_le_toENNReal (τ ω))))

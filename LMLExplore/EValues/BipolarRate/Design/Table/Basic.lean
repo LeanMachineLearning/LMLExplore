@@ -56,6 +56,9 @@ measures, `m` independent tables of `r` have the law of the table of `m • r`.
 * `ProbabilityTheory.designLaw_smul`: finite factors `c a` of the measures of the sources give the
   factor `∏ a, c a ^ n a`; `ProbabilityTheory.designLaw_const_smul` is the case of one factor `c`,
   which gives `c ^ (∑ a, n a)`.
+* `MeasurableEmbedding.map_designLaw` and `MeasurableEmbedding.comap_designLaw`: the image and the
+  restriction of the law of the table along a measurable embedding of the observations are the laws
+  of the tables for the images and for the restrictions of the measures of the sources.
 * `ProbabilityTheory.measurePreserving_designLaw_perm`: the invariance under the permutations of the
   observations of each source.
 * `ProbabilityTheory.measurePreserving_designLaw_single`: the law of a table of one observation,
@@ -207,6 +210,22 @@ law of the table of the design `n`. -/
 lemma designLaw_const_smul {c : ℝ≥0∞} (hc : c ≠ ∞) (μ : α → Measure 𝓧) (n : α → ℕ) :
     designLaw (fun a ↦ c • μ a) n = c ^ (∑ a, n a) • designLaw μ n := by
   rw [designLaw_smul (fun _ ↦ hc), Finset.prod_pow_eq_pow_sum]
+
+/-- The image of the law of a table by a measurable embedding of the observations is the law of the
+table for the images of the measures of the sources. -/
+lemma _root_.MeasurableEmbedding.map_designLaw {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} {φ : 𝓧 → 𝓨}
+    (hφ : MeasurableEmbedding φ) (μ : α → Measure 𝓧) (n : α → ℕ) :
+    (designLaw μ n).map (Pi.map fun _ ↦ φ) = designLaw (fun a ↦ (μ a).map φ) n := by
+  rw [designLaw_def, designLaw_def]
+  exact Measure.pi_map_piMap _ fun _ ↦ hφ
+
+/-- The restriction of the law of a table along a measurable embedding of the observations is the
+law of the table for the restrictions of the measures of the sources. -/
+lemma _root_.MeasurableEmbedding.comap_designLaw {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨} {φ : 𝓧 → 𝓨}
+    (hφ : MeasurableEmbedding φ) (μ : α → Measure 𝓨) (n : α → ℕ) :
+    (designLaw μ n).comap (Pi.map fun _ ↦ φ) = designLaw (fun a ↦ (μ a).comap φ) n := by
+  rw [designLaw_def, designLaw_def]
+  exact Measure.pi_comap_piMap _ fun _ ↦ hφ
 
 /-- **The observations of a source are exchangeable.** The law of the table of a design is invariant
 under the permutations of the observations of each source. -/

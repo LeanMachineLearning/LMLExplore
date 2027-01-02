@@ -133,7 +133,8 @@ theorem bipolarRate_cond_dirac_mixtures_eq_klIntegral [IsProbabilityMeasure Q]
   -- the smallest divergence to the pointwise closure, whose members other than `Q / 2` are at
   -- infinite divergence
   rw [bipolarRate_eq_klInf_pointwiseClosure Q (forall_mem_range.2 fun j ↦
-      isProbabilityMeasure_cond_dirac_mixture (measure_compl_singleton_ne_zero hQ j)),
+      (isProbabilityMeasure_cond_dirac_mixture
+        (measure_compl_singleton_ne_zero hQ j)).measure_univ.le),
     pointwiseClosure_cond_dirac_mixtures, insert_eq, klInf_union]
   simp [klInf_cond_dirac_mixtures hQ]
 

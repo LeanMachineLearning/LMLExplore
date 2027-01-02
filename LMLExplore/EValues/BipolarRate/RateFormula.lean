@@ -11,9 +11,6 @@ import LMLExplore.EValues.BipolarRate.Design.Growth
 import LMLExplore.EValues.BipolarRate.Design.Saturation.Attainment
 import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
-import LMLExplore.MeasureTheory.Constructions.Pi
-import TauCeti.MeasureTheory.MeasurableSpace.Embedding
-import TauCeti.MeasureTheory.MeasurableSpace.Option
 
 /-!
 # The bipolar rate is a relative entropy to the i.i.d. saturation
@@ -40,11 +37,9 @@ no member of the saturation is closer to `Q₁` than the null.
 
 ## Implementation notes
 
-For a null of probability measures, the minimizer comes from the growth of the designs with one
-source (`ProbabilityTheory.exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le`), which at the
-weight `1` is at most the bipolar rate. A null of measures of mass at most one is the set of the
-restrictions of a null of probability measures on a space with one more point
-(`ProbabilityTheory.exists_isProbabilityMeasure_image_comap_some_eq`).
+The minimizer comes from the growth of the designs with one source
+(`ProbabilityTheory.exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le`), which at the weight
+`1` is at most the bipolar rate.
 
 The statements are adapted from `EValuesResearch/Results/SingleLetterRate/Attainment.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`.
@@ -65,37 +60,6 @@ namespace ProbabilityTheory
 
 variable {𝓧 : Type*} {m𝓧 : MeasurableSpace 𝓧} {S₁ : Set (Measure 𝓧)}
 
-/-- For a null of probability measures, the ultrafilter and the measure of
-`ProbabilityTheory.exists_ultrafilter_pi_le_and_klIntegral_le_bipolarRate`. -/
-private lemma exists_ultrafilter_pi_le_and_klIntegral_le_of_isProbabilityMeasure (Q₁ : Measure 𝓧)
-    [IsProbabilityMeasure Q₁] (hS₁ : ∀ P ∈ S₁, IsProbabilityMeasure P) (hne : S₁.Nonempty) :
-    ∃ (𝓥 : Ultrafilter (Measure 𝓧)) (R : Measure 𝓧), S₁ ∈ 𝓥 ∧ R univ ≤ 1 ∧
-      (∀ n s, MeasurableSet s → Measure.pi (fun _ : Fin n ↦ R) s ≤
-        ultrafilterContent 𝓥 (fun P ↦ Measure.pi fun _ : Fin n ↦ P) s) ∧
-      klIntegral Q₁ R ≤ bipolarRate Q₁ S₁ := by
-  rcases eq_or_ne (bipolarRate Q₁ S₁) ⊤ with hd | hd
-  · -- an infinite rate: the limit along the principal ultrafilter of a member of the null
-    obtain ⟨P, hP⟩ := hne
-    exact ⟨pure P, P, Ultrafilter.mem_pure.2 hP, (hS₁ P hP).measure_univ.le, fun n s _ ↦ by simp,
-      hd ▸ le_top⟩
-  -- the growth of the designs with one source, of weight `1`, is at most the bipolar rate
-  have hΛ : ∀ ν ∈ (fun P (_ : Unit) ↦ P) '' S₁, ∀ a, IsProbabilityMeasure (ν a) :=
-    forall_mem_image.2 fun P hP _ ↦ hS₁ P hP
-  have hle : designGrowth (fun _ : Unit ↦ Q₁) ((fun P _ ↦ P) '' S₁) 1 ≤ bipolarRate Q₁ S₁ := by
-    simpa [image_image] using designGrowth_le_mul_bipolarRate_of_forall_ne
-      (μ := fun _ : Unit ↦ Q₁) (a := ()) (fun ν hν ↦ (hΛ ν hν ()).measure_univ.le)
-      (hne.image _) (by simp) 1
-  obtain ⟨𝓥, S, h𝓥, hS1, hSn, hS⟩ := exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le
-    (fun _ : Unit ↦ Q₁) hΛ (ne_top_of_le_ne_top hd hle)
-  refine ⟨𝓥.map fun ν ↦ ν (), S (), ?_, hS1 (), fun n s hs ↦ ?_, by simpa using hS.trans hle⟩
-  · exact Ultrafilter.mem_map.2 (mem_of_superset h𝓥 (image_subset_iff.2 fun P hP ↦ hP))
-  -- the tables of a design with one source are the samples of its observations
-  have h (ν : Unit → Measure 𝓧) :=
-    (measurePreserving_designLaw_unique ν fun _ ↦ n).measure_preimage hs.nullMeasurableSet
-  rw [← h S, ultrafilterContent_map]
-  refine (hSn _ _ ((MeasurableEquiv.measurable _) hs)).trans_eq ?_
-  simp_rw [ultrafilterContent_apply, h]
-
 /-- **The bipolar rate in the limit of one ultrafilter** [EVR26, Note 58, Section 5]. For a
 probability measure `Q₁` and a nonempty null `S₁` of measures of mass at most one, there are an
 ultrafilter on the measures that contains `S₁`, and a measure `R` of mass at most one with
@@ -107,32 +71,27 @@ theorem exists_ultrafilter_pi_le_and_klIntegral_le_bipolarRate (Q₁ : Measure �
       (∀ n s, MeasurableSet s → Measure.pi (fun _ : Fin n ↦ R) s ≤
         ultrafilterContent 𝓥 (fun P ↦ Measure.pi fun _ : Fin n ↦ P) s) ∧
       klIntegral Q₁ R ≤ bipolarRate Q₁ S₁ := by
-  -- complete the masses of the null with one more point
-  obtain ⟨T, hT, rfl⟩ := exists_isProbabilityMeasure_image_comap_some_eq hS₁
-  have hsome := Option.measurableEmbedding_some (X := 𝓧)
-  obtain ⟨𝓥, R, h𝓥, hR1, hRn, hR⟩ :=
-    exists_ultrafilter_pi_le_and_klIntegral_le_of_isProbabilityMeasure (Q₁.map some) hT hne.of_image
-  have hR1' : R.comap some univ ≤ 1 := by
-    rw [hsome.comap_apply]
-    exact (measure_mono (subset_univ _)).trans hR1
-  refine ⟨𝓥.map (Measure.comap some), R.comap some,
-    Ultrafilter.mem_map.2 (mem_of_superset h𝓥 (subset_preimage_image _ _)), hR1',
-    fun n s hs ↦ ?_, ?_⟩
-  · -- a sample of the restrictions is a sample without the additional point
-    have hpi : MeasurableEmbedding (Pi.map fun _ : Fin n ↦ (some : 𝓧 → Option 𝓧)) :=
-      .piMap (fun _ ↦ hsome) (Set.to_countable _)
-    have h (P : Measure (Option 𝓧)) : Measure.pi (fun _ : Fin n ↦ P.comap some) s =
-        Measure.pi (fun _ : Fin n ↦ P) (Pi.map (fun _ ↦ some) '' s) := by
-      rw [← Measure.pi_comap_piMap _ fun _ ↦ hsome, hpi.comap_apply]
-    rw [h, ultrafilterContent_map]
-    refine (hRn n _ (hpi.measurableSet_image.2 hs)).trans_eq ?_
-    simp_rw [ultrafilterContent_apply, h]
-  · have : IsFiniteMeasure R := ⟨hR1.trans_lt ENNReal.one_lt_top⟩
-    have : IsFiniteMeasure (R.comap some) := ⟨hR1'.trans_lt ENNReal.one_lt_top⟩
-    rw [← hsome.bipolarRate_map_left]
-    refine le_of_eq_of_le ?_ hR
-    rw [← klIntegral_map_of_le_comap hsome.measurable hsome.comap_eq.ge, hsome.map_comap]
-    exact klIntegral_restrict_right (by rw [hsome.map_apply]; simp [preimage_eq_empty])
+  rcases eq_or_ne (bipolarRate Q₁ S₁) ⊤ with hd | hd
+  · -- an infinite rate: the limit along the principal ultrafilter of a member of the null
+    obtain ⟨P, hP⟩ := hne
+    exact ⟨pure P, P, Ultrafilter.mem_pure.2 hP, hS₁ P hP, fun n s _ ↦ by simp, hd ▸ le_top⟩
+  -- the growth of the designs with one source, of weight `1`, is at most the bipolar rate
+  have hΛ : ∀ ν ∈ (fun P (_ : Unit) ↦ P) '' S₁, ∀ a, ν a univ ≤ 1 :=
+    forall_mem_image.2 fun P hP _ ↦ hS₁ P hP
+  have hle : designGrowth (fun _ : Unit ↦ Q₁) ((fun P _ ↦ P) '' S₁) 1 ≤ bipolarRate Q₁ S₁ := by
+    simpa [image_image] using designGrowth_le_mul_bipolarRate_of_forall_ne
+      (μ := fun _ : Unit ↦ Q₁) (a := ()) (fun ν hν ↦ hΛ ν hν ())
+      (hne.image _) (by simp) 1
+  obtain ⟨𝓥, S, h𝓥, hS1, hSn, hS⟩ := exists_ultrafilter_designLaw_le_and_sum_mul_klIntegral_le
+    (fun _ : Unit ↦ Q₁) hΛ (ne_top_of_le_ne_top hd hle)
+  refine ⟨𝓥.map fun ν ↦ ν (), S (), ?_, hS1 (), fun n s hs ↦ ?_, by simpa using hS.trans hle⟩
+  · exact Ultrafilter.mem_map.2 (mem_of_superset h𝓥 (image_subset_iff.2 fun P hP ↦ hP))
+  -- the tables of a design with one source are the samples of its observations
+  have h (ν : Unit → Measure 𝓧) :=
+    (measurePreserving_designLaw_unique ν fun _ ↦ n).measure_preimage hs.nullMeasurableSet
+  rw [← h S, ultrafilterContent_map]
+  refine (hSn _ _ ((MeasurableEquiv.measurable _) hs)).trans_eq ?_
+  simp_rw [ultrafilterContent_apply, h]
 
 /-- **The bipolar rate is attained in the i.i.d. saturation** [EVR26, Note 58, Theorem 1]. For a
 probability measure `Q₁` on an arbitrary measurable space and a null `S₁` of measures of mass at

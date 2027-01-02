@@ -58,9 +58,12 @@ the designs from below by the bipolar rates of the tables.
   `G x ≤ Ψ_x(μ) = ⨅ ν ∈ Λ, ∑ a, x a * klDiv (μ a) (ν a)`.
 * `ProbabilityTheory.designGrowth_toNNReal_le_iInf_sum_mul_klDiv`: the entropy bound at the
   `ℝ≥0`-truncation of a vector `x` of `ℝ≥0∞`, with the weights `x a` themselves on the right.
-* `ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw`: for instances of
-  probability measures, `L ≤ G x` as soon as, for every large `q`, the bipolar rate of the tables
-  of the design `⌈q x⌉` is at least `q L`.
+* `MeasurableEmbedding.designGrowth_map_left`: for a measurable embedding `φ`, the growth for the
+  instance of the images `(μ a).map φ` is that for `μ` against the restrictions `(ν a).comap φ` of
+  the instances.
+* `ProbabilityTheory.le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw`: for `μ` of
+  probability measures and instances of measures of mass at most one, `L ≤ G x` as soon as, for
+  every large `q`, the bipolar rate of the tables of the design `⌈q x⌉` is at least `q L`.
 * `ProbabilityTheory.designGrowth_le_mul_bipolarRate_of_forall_ne`: if the instances of `Λ`
   differ from `μ` at the source `a` only, `G x ≤ x a * d`, with `d` the bipolar rate of `μ a`
   against the laws of the source `a` in `Λ`. This is the bound that turns the Wald inequality
@@ -370,9 +373,10 @@ lemma designGrowth_zero (μ : α → Measure 𝓧) (hΛ : Λ.Nonempty) :
   simp only [designGrowth_def, h]
   exact le_antisymm (iInf₂_le 1 one_pos) (le_iInf₂ fun _ _ ↦ le_rfl)
 
-/-- The growth of the designs proportional to `x` is monotone in `x`. -/
+/-- The growth of the designs proportional to `x` is monotone in `x`, for an instance `μ` of
+probability measures against instances of measures of mass at most `1`. -/
 lemma designGrowth_mono [∀ a, IsProbabilityMeasure (μ a)]
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (h : x ≤ y) :
+    (hΛ : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1) (h : x ≤ y) :
     designGrowth μ Λ x ≤ designGrowth μ Λ y :=
   iInf₂_mono fun _ _ ↦ liminf_le_liminf (.of_forall fun _ ↦ EReal.div_le_div_right_of_nonneg
     (by positivity) (designValue_mono hΛ (proportionalDesign_mono h)))
@@ -393,21 +397,29 @@ lemma designGrowth_anti {Λ' : Set (α → Measure 𝓧)} (h : Λ ⊆ Λ') :
   iInf₂_mono fun _ _ ↦ liminf_le_liminf (.of_forall fun _ ↦ EReal.div_le_div_right_of_nonneg
     (by positivity) (designValue_anti h))
 
-/-- **The growth of the designs from the bipolar rates of the tables.** Let `μ` and the instances
-of `Λ` be instances of probability measures. If, for every large `q`, the bipolar rate of the
-tables of the design `⌈q x⌉` proportional to `x` against the tables of the instances of `Λ` is at
-least `q L`, then `L ≤ designGrowth μ Λ x`. -/
+/-- **The growth of the designs for an instance carried by the range of a measurable embedding**
+`φ` is that against the restrictions of the instances of `Λ` to this range. -/
+theorem _root_.MeasurableEmbedding.designGrowth_map_left {𝓨 : Type*} {m𝓨 : MeasurableSpace 𝓨}
+    {φ : 𝓧 → 𝓨} (hφ : MeasurableEmbedding φ) (μ : α → Measure 𝓧) (Λ : Set (α → Measure 𝓨))
+    (x : α → ℝ≥0) :
+    designGrowth (fun a ↦ (μ a).map φ) Λ x =
+      designGrowth μ ((fun ν a ↦ (ν a).comap φ) '' Λ) x := by
+  simp_rw [designGrowth_def, hφ.designValue_map_left]
+
+/-- **The growth of the designs from the bipolar rates of the tables.** Let `μ` be an instance of
+probability measures, and let the instances of `Λ` be of measures of mass at most one. If, for every
+large `q`, the bipolar rate of the tables of the design `⌈q x⌉` proportional to `x` against the
+tables of the instances of `Λ` is at least `q L`, then `L ≤ designGrowth μ Λ x`. -/
 theorem le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw
-    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) {L : ℝ≥0∞}
+    [∀ a, IsProbabilityMeasure (μ a)] (hΛ : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1) {L : ℝ≥0∞}
     (h : ∀ᶠ q : ℕ in atTop, ((q * L : ℝ≥0∞) : EReal) ≤
       bipolarRate (designLaw μ (proportionalDesign x 0 q))
         ((fun ν ↦ designLaw ν (proportionalDesign x 0 q)) '' Λ)) :
     (L : EReal) ≤ designGrowth μ Λ x := by
-  have hΛ1 : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1 := fun ν hν a ↦ (hΛ ν hν a).measure_univ.le
   refine EReal.ge_of_forall_gt_iff_ge.1 fun ℓ hℓ ↦ ?_
   -- Step 1: a nonpositive `ℓ` is below the growth, which is nonnegative
   rcases le_or_gt ℓ 0 with hℓ0 | hℓ0
-  · exact (EReal.coe_le_coe_iff.2 hℓ0).trans (designGrowth_nonneg μ hΛ1 x)
+  · exact (EReal.coe_le_coe_iff.2 hℓ0).trans (designGrowth_nonneg μ hΛ x)
   refine le_designGrowth_of_forall_sub_le fun ε hε ↦ ?_
   -- Step 2: a denominator `q` with `1 / q < ε` at which the bipolar rate of the tables of the
   -- design `r = ⌈q x⌉` is at least `q L`, so exceeds `q ℓ`
@@ -431,13 +443,13 @@ theorem le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw
   -- Step 3: eventually `a_k ≥ k q ℓ` for the `k`-sample values `a_k` of the tables of `r`
   have hΛr : ∀ P ∈ (fun ν ↦ designLaw ν r) '' Λ, P Set.univ ≤ 1 := by
     rintro _ ⟨ν, hν, rfl⟩
-    exact designLaw_univ_le_one (hΛ1 ν hν) r
+    exact designLaw_univ_le_one (hΛ ν hν) r
   obtain ⟨k₀, hk₀⟩ := eventually_atTop.1 ((tendsto_maxLogGrowth_div_bipolarRate (designLaw μ r)
     hΛr).eventually (eventually_gt_nhds hbr))
   refine ⟨q * (k₀ + 1) * ℓ, fun m hm ↦ ?_⟩
   rcases lt_or_ge m (q * (k₀ + 1)) with hmk | hmk
   · -- Step 4: few observations: the value is nonnegative
-    refine le_trans ?_ (designValue_nonneg μ hΛ1 _)
+    refine le_trans ?_ (designValue_nonneg μ hΛ _)
     have : (m : ℝ) ≤ q * (k₀ + 1) := by exact_mod_cast hmk.le
     exact EReal.coe_nonpos.2 (by nlinarith)
   -- Step 5: many observations: the design `⌈m (x + ε 𝟙_{supp x})⌉` contains `k = ⌊m / q⌋`
@@ -456,7 +468,9 @@ theorem le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw
   _ ≤ maxLogGrowth (designLaw μ r) ((fun ν ↦ designLaw ν r) '' Λ) k :=
         ((EReal.coe_lt_div_natCast_iff hk0).1 (hk₀ k (by omega))).le
   _ = designValue μ Λ (k • r) :=
-        maxLogGrowth_designLaw μ (fun ν hν a ↦ have := hΛ ν hν a; inferInstance) r k
+        maxLogGrowth_designLaw μ (fun ν hν a ↦
+          have : IsFiniteMeasure (ν a) := ⟨(hΛ ν hν a).trans_lt ENNReal.one_lt_top⟩
+          inferInstance) r k
   _ ≤ designValue μ Λ (proportionalDesign x ε m) := designValue_mono hΛ hdesign
 
 /-- **One informative source.** If the instances of `Λ` give every source other than `a` the law

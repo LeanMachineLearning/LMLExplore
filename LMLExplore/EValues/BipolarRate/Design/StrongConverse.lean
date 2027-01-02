@@ -37,9 +37,11 @@ algorithms of LML, which draw the actions with Markov kernels, in the environmen
 observed at each round.
 
 Throughout, the laws of the observations are probability measures, under `μ` and under every
-instance of `Λ`. Only the choice of the block size, `exists_forall_bipolarRate_designLaw_lt`, is for
-σ-finite measures. The statements on the table that involve the rate `D*` also assume that `Λ` is
-nonempty; those for seed rules and for algorithms do not.
+instance of `Λ`, except in two statements on independent tables: the choice of the block size,
+`exists_forall_bipolarRate_designLaw_lt`, is for σ-finite measures, and the strong converse on
+blocks, `exists_forall_eventually_isTest_lintegral_pi_designLaw_le`, is for instances of `Λ` of
+measures of mass at most one. The statements on the table that involve the rate `D*` also assume
+that `Λ` is nonempty; those for seed rules and for algorithms do not.
 
 ## Main statements
 
@@ -168,14 +170,14 @@ theorem exists_forall_bipolarRate_designLaw_lt [∀ a, SigmaFinite (μ a)] (hΛ0
   exact_mod_cast hr
 
 /-- **The strong converse on blocks, uniform over the designs of bounded size.** Let `μ` be an
-instance of probability measures, let `Λ` be a nonempty set of instances of probability measures,
-and let `c` be a real number larger than the rate of the designs. There is a number `q > 0` such
-that for every `ε > 0` and all large `n`, every test of level `exp (-c n)` on `n ⌈/⌉ q` independent
-tables of a design with at most `q + |α|` observations, for the laws of the tables under the
-instances of `Λ`, has mean at most `ε` under `μ`. -/
+instance of probability measures, let `Λ` be a nonempty set of instances of measures of mass at most
+one, and let `c` be a real number larger than the rate of the designs. There is a number `q > 0`
+such that for every `ε > 0` and all large `n`, every test of level `exp (-c n)` on `n ⌈/⌉ q`
+independent tables of a design with at most `q + |α|` observations, for the laws of the tables under
+the instances of `Λ`, has mean at most `ε` under `μ`. -/
 theorem exists_forall_eventually_isTest_lintegral_pi_designLaw_le
     [∀ a, IsProbabilityMeasure (μ a)] (hΛ0 : Λ.Nonempty)
-    (hΛ : ∀ ν ∈ Λ, ∀ a, IsProbabilityMeasure (ν a)) (hc : designRate μ Λ < c) :
+    (hΛ : ∀ ν ∈ Λ, ∀ a, ν a Set.univ ≤ 1) (hc : designRate μ Λ < c) :
     ∃ q : ℕ, 0 < q ∧ ∀ ε : ℝ≥0∞, 0 < ε → ∀ᶠ n : ℕ in atTop,
       ∀ r : α → ℕ, ∑ a, r a ≤ q + Fintype.card α →
         ∀ φ : (Fin (n ⌈/⌉ q) → (Σ a, Fin (r a)) → 𝓧) → ℝ≥0∞,
@@ -183,7 +185,9 @@ theorem exists_forall_eventually_isTest_lintegral_pi_designLaw_le
             (ENNReal.ofReal (Real.exp (-(c * n)))) →
           ∫⁻ y, φ y ∂Measure.pi (fun _ : Fin (n ⌈/⌉ q) ↦ designLaw μ r) ≤ ε := by
   obtain ⟨q, s, hq, hs, hlevel⟩ := exists_forall_bipolarRate_designLaw_lt hΛ0
-    (fun ν hν a ↦ have := hΛ ν hν a; inferInstance) hc
+    (fun ν hν a ↦
+      have : IsFiniteMeasure (ν a) := ⟨(hΛ ν hν a).trans_lt ENNReal.one_lt_top⟩
+      inferInstance) hc
   refine ⟨q, hq, fun ε hε ↦ ?_⟩
   have h : ∀ᶠ n : ℕ in atTop, ∀ r ∈ {r : α → ℕ | ∑ a, r a ≤ q + Fintype.card α},
       ∀ φ : (Fin (n ⌈/⌉ q) → (Σ a, Fin (r a)) → 𝓧) → ℝ≥0∞,
@@ -195,7 +199,7 @@ theorem exists_forall_eventually_isTest_lintegral_pi_designLaw_le
       (Nat.tendsto_ceilDiv_atTop hq).eventually
         (eventually_forall_isTest_lintegral_le (designLaw μ r) ?_ (hs r hr) hε)
     rintro _ ⟨ν, hν, rfl⟩
-    exact designLaw_univ_le_one (fun a ↦ (hΛ ν hν a).measure_univ.le) r
+    exact designLaw_univ_le_one (hΛ ν hν) r
   filter_upwards [h, hlevel] with n hn hle r hr φ hφ
   exact hn r hr φ (hφ.mono_level (by gcongr))
 
@@ -214,7 +218,8 @@ theorem eventually_forall_isTest_lintegral_arrayLaw_le [∀ a, IsProbabilityMeas
       Measurable σ → DependsOnBelow σ σ → (∀ ω, ∑ a, (σ ω).2 a ≤ n) → DependsOnBelow σ V →
       IsTest V (arrayLaw ρ '' Λ) (ENNReal.ofReal (Real.exp (-(c * n)))) →
         ∫⁻ ω, V ω ∂arrayLaw ρ μ ≤ ε := by
-  obtain ⟨q, hq, hblocks⟩ := exists_forall_eventually_isTest_lintegral_pi_designLaw_le hΛ0 hΛ hc
+  obtain ⟨q, hq, hblocks⟩ := exists_forall_eventually_isTest_lintegral_pi_designLaw_le hΛ0
+    (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) hc
   -- the finite set `T` of the classes of designs
   set T : Finset (α → ℕ) := (Fintype.finite_setOf_sum_le (q + Fintype.card α)).toFinset
   have hT {r : α → ℕ} : r ∈ T ↔ ∑ a, r a ≤ q + Fintype.card α := by simp [T]

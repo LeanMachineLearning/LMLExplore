@@ -568,7 +568,8 @@ private lemma iInf_weightedKLInf_le_designGrowth
   have := hV.isProbabilityMeasure
   -- `q` times the cost of the box at `x` is at most its cost at the design `⌈q x⌉`, hence at most
   -- the bipolar rate of the tables of `⌈q x⌉`
-  exact le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw hΛ (.of_forall fun q ↦
+  exact le_designGrowth_of_eventually_mul_le_bipolarRate_designLaw
+    (fun ν hν a ↦ (hΛ ν hν a).measure_univ.le) (.of_forall fun q ↦
     (EReal.coe_ennreal_le_coe_ennreal_iff.2
       (natCast_mul_iInf_weightedKLInf_le_proportionalDesign _ Λ x 0 q)).trans
     (iInf_weightedKLInf_le_bipolarRate_designLaw hΛ hFm hFΛ hV _))

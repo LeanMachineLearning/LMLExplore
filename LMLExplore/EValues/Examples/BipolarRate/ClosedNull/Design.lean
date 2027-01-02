@@ -222,8 +222,9 @@ theorem designRate_closedNullTwoSources [IsProbabilityMeasure Q] [IsProbabilityM
     designRate ![Q, R₁] (closedNullTwoSources Q R₁ R₂) =
       (((ENNReal.ofReal (Real.log 2))⁻¹ + (klDiv R₁ R₂)⁻¹)⁻¹ : ℝ≥0∞) := by
   have := isProbabilityMeasure_pair Q R₁
-  rw [designRate_eq_iSup_iInf_sum_mul_klIntegral_of_countable _ fun _ ↦
-      isProbabilityMeasure_of_mem_closedNullTwoSources (measure_compl_singleton_ne_zero hQ),
+  rw [designRate_eq_iSup_iInf_sum_mul_klIntegral_of_countable _ fun _ hν a ↦
+      (isProbabilityMeasure_of_mem_closedNullTwoSources
+        (measure_compl_singleton_ne_zero hQ) hν a).measure_univ.le,
     iSup_congr fun w ↦ iSup_congr fun hw ↦
       iInf_sum_mul_klIntegral_closedNullTwoSources hQ (LMLExplore.mem_simplex_iff.1 hw).1,
     ← EReal.coe_ennreal_biSup (LMLExplore.simplex_nonempty _), iSup_simplex_min_ofReal_mul]
