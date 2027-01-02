@@ -31,6 +31,9 @@ the relative entropy, and it is continuous in the mass of the point under `ν`.
   `llr μ ν`, for a σ-finite `ν` and `μ ≪ ν`.
 * `MeasureTheory.singletonLLR_eq_singletonLLR_iff`: for σ-finite measures, the log-likelihood
   ratios of a point charged by `μ`, `ν` and `ν'` are equal if and only if `ν {x} = ν' {x}`.
+* `MeasureTheory.llr_ae_eq_llr_iff`: on a countable space, for σ-finite measures with `μ ≪ ν` and
+  `μ ≪ ν'`, the functions `llr μ ν` and `llr μ ν'` are `μ`-almost everywhere equal if and only if
+  `ν` and `ν'` give the same mass to every point charged by `μ`.
 * `MeasureTheory.abs_singletonLLR_le`: for a σ-finite `μ` and a finite `ν` with `μ ≪ ν` and an
   integrable log-likelihood ratio, on a space with measurable singletons,
   `|singletonLLR μ ν x| ≤ (∫ llr μ ν dμ + 2 ν(univ)) / μ {x}`.
@@ -86,6 +89,16 @@ lemma singletonLLR_eq_singletonLLR_iff [SigmaFinite μ] [SigmaFinite ν] [SigmaF
     (mem_Ioi.2 (div_pos (hpos hμ) (hpos hν')))).trans ?_
   rw [div_eq_div_iff_comm, div_left_inj₀ (hpos hμ).ne', measureReal_def, measureReal_def,
     ENNReal.toReal_eq_toReal_iff' measure_singleton_lt_top.ne measure_singleton_lt_top.ne]
+
+/-- On a countable space, let `μ`, `ν` and `ν'` be σ-finite measures with `μ ≪ ν` and `μ ≪ ν'`. The
+log-likelihood ratios of `μ` against `ν` and against `ν'` are `μ`-almost everywhere equal if and
+only if `ν` and `ν'` give the same mass to every point charged by `μ`. -/
+lemma llr_ae_eq_llr_iff [Countable α] [SigmaFinite μ] [SigmaFinite ν] [SigmaFinite ν']
+    (hμν : μ ≪ ν) (hμν' : μ ≪ ν') :
+    llr μ ν =ᵐ[μ] llr μ ν' ↔ ∀ x, μ {x} ≠ 0 → ν {x} = ν' {x} := by
+  rw [(llr_ae_eq_singletonLLR hμν).congr_left, (llr_ae_eq_singletonLLR hμν').congr_right]
+  exact ae_iff_of_countable.trans (forall₂_congr fun x hx ↦
+    singletonLLR_eq_singletonLLR_iff hx (mt (@hμν {x}) hx) (mt (@hμν' {x}) hx))
 
 /-- **The log-likelihood ratios of the points are bounded by the relative entropy**: for a
 σ-finite measure `μ` and a finite measure `ν` with `μ ≪ ν` and an integrable log-likelihood ratio,
