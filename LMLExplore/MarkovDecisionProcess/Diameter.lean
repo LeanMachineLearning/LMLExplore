@@ -33,10 +33,10 @@ probability from every state from which some stationary policy, deterministic or
 in a communicating MDP, for every state `s'` a single policy reaches `s'` from every state, and on
 a finite state space its mean hitting times of `s'` are finite.
 
-The diameter controls the functions of the states whose expected increase in one step is at most
-`c ≥ 0` at every state-action pair: such a bounded measurable `v` satisfies `v s' - v s ≤ c * D(M)`
-for all `s` and `s'`. The optimal values of discounted MDPs and the solutions of the average-reward
-optimality equation are such functions.
+A finite diameter controls the functions of the states whose expected increase in one step is at
+most `c ≥ 0` at every state-action pair: such a bounded measurable `v` satisfies
+`v s' - v s ≤ c * D(M)` for all `s` and `s'`. The optimal values of discounted MDPs and the
+solutions of the average-reward optimality equation are such functions.
 
 ## Main definitions
 
@@ -45,6 +45,10 @@ optimality equation are such functions.
 * `Learning.MDP.diameter M`: the diameter of `M`, in `[0, ∞]`.
 
 ## Main statements
+
+Except for `Learning.MDP.exists_deterministic_forall_exists_pow_apply_pos` and
+`Learning.MDP.exists_meanHittingTime_le_diameter`, these statements assume that the singletons of
+states are measurable.
 
 * `Learning.MDP.exists_deterministic_forall_exists_pow_apply_pos`: for finitely many actions, one
   deterministic stationary policy reaches a measurable set of states from every state from which
@@ -60,8 +64,9 @@ optimality equation are such functions.
 * `Learning.MDP.exists_meanHittingTime_le_diameter`: for finitely many states and actions, every
   state is reached from every state in mean time at most the diameter, by some deterministic
   stationary policy.
-* `Learning.MDP.sub_le_mul_toReal_diameter`: the bound `v s' - v s ≤ c * D(M)` on the functions with
-  expected increase at most `c` in one step.
+* `Learning.MDP.sub_le_mul_toReal_diameter`: if the diameter is finite, the bound
+  `v s' - v s ≤ c * D(M)` on the bounded measurable functions with expected increase at most `c ≥ 0`
+  in one step.
 
 ## Implementation notes
 

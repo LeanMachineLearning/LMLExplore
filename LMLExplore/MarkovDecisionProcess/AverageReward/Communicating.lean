@@ -22,14 +22,16 @@ function `h`, a relative value function, with `T h = g + h`. This file proves th
 a solution when `M` has finitely many states, countably many actions and a finite diameter `D(M)`
 (`Learning.MDP.diameter`): for finitely many actions, when `M` is communicating
 (`Learning.MDP.diameter_ne_top_iff`). The best long-run average reward is then `g` from every state.
+Singletons of states are assumed to be measurable throughout.
 
-The diameter bounds the span `sup h - inf h` of every relative value function. To collect from `s`
-what can be collected from `s'`, it suffices to go first from `s` to `s'`, which takes a mean time
-at most `D(M)`, up to an arbitrarily small error, and costs at most `g - inf r` per step compared
-with the gain. Hence, for every bounded measurable solution `h`,
+A finite diameter bounds the span `sup h - inf h` of every bounded measurable relative value
+function. To collect from `s` what can be collected from `s'`, it suffices to go first from `s` to
+`s'`, which takes a mean time at most `D(M)`, up to an arbitrarily small error, and costs at most
+`g - inf r` per step compared with the gain. Hence, for every bounded measurable solution `h`,
 `h s' - h s ≤ (g - inf r) * D(M) ≤ (sup r - inf r) * D(M)`. In the same way, the optimal discounted
 values satisfy `v*_γ s' - v*_γ s ≤ (sup r - inf r) * D(M)`, for every discount factor `γ < 1`. For
-rewards in `[0, 1]`, these bounds are at most `D(M)`. Both hold on a general measurable state space.
+rewards in `[0, 1]`, these bounds are at most `D(M)`. Both hold on every measurable state space with
+measurable singletons, the second for countably many actions.
 
 As the bound on the optimal discounted values does not depend on `γ`, a solution of the
 average-reward equation is obtained from them by letting `γ ↑ 1`, with the vanishing discount
@@ -37,12 +39,15 @@ theorem for topical maps (`LMLExplore.IsTopical.exists_map_eq_add_smul_of_orderU
 
 ## Main statements
 
+In the first three statements, the diameter is assumed to be finite, and `h` is bounded and
+measurable.
+
 * `Learning.MDP.sub_le_sub_mul_toReal_diameter_of_bellman_le`: if `T h ≤ g + h` and the mean rewards
   are at least `a`, then `h s' - h s ≤ (g - a) * D(M)`.
 * `Learning.MDP.sub_le_mul_toReal_diameter_of_bellman_eq`: if `T h = g + h` and the mean rewards are
   in `[a, b]`, then `h s' - h s ≤ (b - a) * D(M)`.
 * `Learning.MDP.optValue_sub_optValue_le_mul_toReal_diameter`: if the mean rewards are in `[a, b]`,
-  then `v*_γ s' - v*_γ s ≤ (b - a) * D(M)` for every `γ < 1`.
+  then `v*_γ s' - v*_γ s ≤ (b - a) * D(M)` for every `γ < 1`, for countably many actions.
 * `Learning.MDP.exists_bellman_one_eq_add_of_diameter_ne_top`: the average-reward optimality
   equation has a solution, for finitely many states, countably many actions and a finite diameter.
 * `Learning.MDP.exists_forall_optLowerGain_eq_and_optUpperGain_eq`: under the same conditions, the

@@ -37,7 +37,9 @@ On a finite space, the mean hitting times of an irreducible chain are finite.
 The mean hitting times bound the variations of the functions with bounded drift: if a bounded
 measurable `v` is at least `K` on `A` and satisfies `∫ v dκ y ≤ v y + c` for `y ∉ A`, with `c ≥ 0`,
 then `K - v x ≤ c * m A x` at every state `x` with `m A x < ∞`. In `[0, ∞]`, this is a comparison
-principle: `c * m A` is above every bounded subsolution of the first-step equation.
+principle: if a bounded `f` vanishes on `A` and satisfies `f y ≤ c + ∫ f dκ y` for `y ∉ A`, then
+`f x ≤ c * m A x` at every state `x` with `m A x < ∞`. The finiteness of `m A x` cannot be dropped:
+for `c = 0`, the function `f` may be positive at the states from which `A` is never reached.
 
 Let `X` be a Markov chain with kernel `κ` for a filtration `ℱ`
 (`TauCeti.Probability.IsMarkovChain ℱ X κ μ`), with any initial law, and let `τ` be a stopping time
@@ -66,10 +68,11 @@ filtration `Filtration.piLE` of the coordinates, is a Markov chain in this sense
 * `ProbabilityTheory.Kernel.exists_pow_apply_pos_of_meanHittingTime_ne_top`: if the mean hitting
   time of `A` from `x` is finite, the chain started at `x` is in `A` at some time with positive
   probability.
-* `ProbabilityTheory.Kernel.le_mul_meanHittingTime_of_le_add_lintegral`: where the mean hitting
-  times are finite, they are above the bounded subsolutions of the first-step equation.
-* `ProbabilityTheory.Kernel.sub_le_mul_toReal_meanHittingTime`: the bound `K - v x ≤ c * m A x` for
-  a function `v` with bounded drift.
+* `ProbabilityTheory.Kernel.le_mul_meanHittingTime_of_le_add_lintegral`: the comparison principle
+  `f x ≤ c * m A x`, at the states `x` with `m A x < ∞`, for the bounded functions `f` that vanish
+  on `A` and satisfy `f y ≤ c + ∫ f dκ y` for `y ∉ A`.
+* `ProbabilityTheory.Kernel.sub_le_mul_toReal_meanHittingTime`: the bound `K - v x ≤ c * m A x`, at
+  the states `x` with `m A x < ∞`, for a bounded measurable function `v` with bounded drift.
 * `ProbabilityTheory.Kernel.meanHittingTime_singleton_add_indicator`: the equation of `m {x}` at
   every state, with the mean return time.
 * `ProbabilityTheory.Kernel.Invariant.meanHittingTime_singleton_add_indicator`: the equation
@@ -172,9 +175,9 @@ section Comparison
 variable {κ}
 
 /-- If the mean hitting time of a measurable set `A` from `x` is finite, then the chain started at
-`x` is in `A` at some time with positive probability. On a finite space, there is a converse: if `A`
-is reached in this sense from every state, then its mean hitting times are finite
-(`ProbabilityTheory.Kernel.meanHittingTime_dirac_ne_top`). -/
+`x` is in `A` at some time with positive probability. On a finite space with measurable singletons,
+there is a converse: if `A` is reached in this sense from every state, then its mean hitting times
+are finite (`ProbabilityTheory.Kernel.meanHittingTime_dirac_ne_top`). -/
 theorem exists_pow_apply_pos_of_meanHittingTime_ne_top (hA : MeasurableSet A)
     (hx : κ.meanHittingTime (.dirac x) A ≠ ∞) : ∃ n : ℕ, 0 < (κ ^ n) x A := by
   contrapose! hx
