@@ -39,6 +39,8 @@ the time-uniform deviation bounds of [LS, Lemma 33.8], thus spends at most `δ` 
   `n ≠ 0`, is that of the terms `f i` minus `c`.
 * `LMLExplore.sum_range_sum_Ico_sub_le_nsmul`: summing the windows `[t - τ, t)` of a nonnegative
   sequence over `t < T` counts each term at most `τ` times.
+* `LMLExplore.sum_range_sum_Ico_add_mul`: the sum over `T` consecutive blocks of `d` indices, from
+  the index `a` on, is the sum over `a ≤ s < a + d * T`.
 * `LMLExplore.sum_range_eq_add_sum_Ico_pow`: for `b > 1` and `t ≠ 0`, the sum over the indices
   `s < t` is the term of index `0` plus the sums over the blocks `b ^ m ≤ s < min t (b ^ (m + 1))`,
   for `m < Nat.clog b t`.
@@ -155,6 +157,15 @@ theorem inv_mul_sum_range_sub_const [Field α] [CharZero α] {n : ℕ} (hn : n �
   have hn' : (n : α) ≠ 0 := Nat.cast_ne_zero.2 hn
   rw [sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
   field_simp
+
+/-- **Sum over consecutive blocks of indices**: the sum over `r < T` of the sums of `f` over the
+blocks `[a + d * r, a + d * r + d)` is the sum of `f` over `[a, a + d * T)`. -/
+theorem sum_range_sum_Ico_add_mul {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a d T : ℕ) :
+    ∑ r ∈ range T, ∑ s ∈ Ico (a + d * r) (a + d * r + d), f s = ∑ s ∈ Ico a (a + d * T), f s := by
+  induction T with
+  | zero => simp
+  | succ T ih =>
+    rw [sum_range_succ, ih, sum_Ico_consecutive _ (by omega) (by omega), mul_add_one, add_assoc]
 
 /-- **Sliding windows count each index at most `τ` times**: for a nonnegative sequence `f`,
 `∑_{t < T} ∑_{t - τ ≤ i < t} f i ≤ τ • ∑_{i < T} f i`. -/

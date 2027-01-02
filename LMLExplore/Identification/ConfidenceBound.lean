@@ -24,6 +24,8 @@ In the namespace `LMLExplore.Identification`:
 
 ## Main statements
 
+* `lowerBound_history`, `upperBound_history`: along a run, the confidence bounds in terms of the
+  empirical means and the numbers of pulls.
 * `measurable_lowerBound`, `measurable_upperBound`: the confidence bounds are measurable functions
   of the history.
 
@@ -60,6 +62,20 @@ noncomputable def upperBound (β : ℕ → ℕ → ℝ) (n : ℕ) (h : Hist Unit
 
 lemma upperBound_def (β : ℕ → ℕ → ℝ) (n : ℕ) (h : Hist Unit α ℝ n) (a : α) :
     upperBound β n h a = empMean' n h a + β (pullCount' n h a) n := (rfl)
+
+/-- The lower confidence bound of an arm for the history of the first `n` rounds of a run, in terms
+of its empirical mean and its number of pulls after `n` rounds. -/
+lemma lowerBound_history {Ω : Type*} (β : ℕ → ℕ → ℝ) (n : ℕ) (O : ℕ → Ω → Unit) (X : ℕ → Ω → α)
+    (Y : ℕ → Ω → ℝ) (ω : Ω) (a : α) :
+    lowerBound β n (history O X Y n ω) a = empMean X Y a n ω - β (pullCount X a n ω) n := by
+  rw [lowerBound_def, ← empMean_eq_empMean', ← pullCount_eq_pullCount']
+
+/-- The upper confidence bound of an arm for the history of the first `n` rounds of a run, in terms
+of its empirical mean and its number of pulls after `n` rounds. -/
+lemma upperBound_history {Ω : Type*} (β : ℕ → ℕ → ℝ) (n : ℕ) (O : ℕ → Ω → Unit) (X : ℕ → Ω → α)
+    (Y : ℕ → Ω → ℝ) (ω : Ω) (a : α) :
+    upperBound β n (history O X Y n ω) a = empMean X Y a n ω + β (pullCount X a n ω) n := by
+  rw [upperBound_def, ← empMean_eq_empMean', ← pullCount_eq_pullCount']
 
 variable [MeasurableSpace α] [MeasurableSingletonClass α]
 

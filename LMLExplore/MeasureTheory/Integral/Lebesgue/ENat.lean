@@ -15,6 +15,7 @@ import LMLExplore.Analysis.SpecificLimits.Normed
 import LMLExplore.Basic.ENNReal.Floor
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.Probability.ConditionalProbability
+import LMLExplore.Topology.Algebra.InfiniteSum.NatInt
 
 /-!
 # Lebesgue integral of a `WithTop ℕ`-valued function
@@ -67,6 +68,9 @@ every `t`, such as an alarm time with false-alarm bounds at the scale `γ`, ther
 * `MeasureTheory.lintegral_toENNReal_le_sum_measure_lt_add_mul_div`: if
   `μ {s + (k + 1) m < f} ≤ q μ {s + k m < f}` for every `k`, then
   `∫⁻ f ∂μ ≤ ∑ t < s, μ {t < f} + m μ {s < f} / (1 - q)`.
+* `MeasureTheory.lintegral_toENNReal_le_add_mul_tsum_measure_lt`: for `m ≠ 0`,
+  `∫⁻ f ∂μ ≤ s + m * ∑' k, μ {s + m * k < f}` for a probability measure `μ`, and its real-valued
+  form `MeasureTheory.lintegral_toENNReal_le_ofReal_add_mul`.
 * `MeasureTheory.exists_measure_lt_ne_zero_and_cond_le`: if `n / ε * μ univ < ∫⁻ f ∂μ`, then
   there is `k` with `μ {k < f} ≠ 0` and `μ[{f ≤ k + n} | {k < f}] ≤ ε`.
 * `MeasureTheory.measure_natCast_lt_le_lintegral_toENNReal_div`,
@@ -193,21 +197,54 @@ lemma sq_measure_univ_div_le_lintegral_toENNReal_add_tsum (hf : AEMeasurable f �
     gcongr
     exact sum_le_tsum _
 
+/-- **A random time that is checked periodically.** Let `f` be a.e.-measurable with values in
+`WithTop ℕ` and `m ≠ 0`. Under a probability measure, the integral of `f` is at most
+`s + m * ∑' k, μ {s + m * k < f}`. For a sequential algorithm that goes by phases of `m` rounds
+after `s` rounds, this bounds the expected stopping time by the probabilities that the algorithm has
+not stopped at the start of the phases. -/
+lemma lintegral_toENNReal_le_add_mul_tsum_measure_lt [IsZeroOrProbabilityMeasure μ]
+    (hf : AEMeasurable f μ) (s : ℕ) {m : ℕ} (hm : m ≠ 0) :
+    ∫⁻ ω, ENat.toENNReal (f ω) ∂μ ≤
+      s + m * ∑' k : ℕ, μ {ω | ((s + m * k : ℕ) : WithTop ℕ) < f ω} := by
+  rw [lintegral_toENNReal_eq_tsum_measure_lt hf,
+    ← Summable.sum_add_tsum_nat_add' (k := s) CompleteLattice.summable]
+  refine add_le_add ?_ ?_
+  · -- The first `s` tail probabilities are at most `1`.
+    exact (Finset.sum_le_card_nsmul _ _ 1 fun _ _ ↦ prob_le_one).trans_eq (by simp)
+  · -- The probability at the start of each phase bounds the `m` probabilities of the phase.
+    have h := (CompleteLattice.summable
+      (f := fun k : ℕ ↦ μ {ω | ((s + m * k : ℕ) : WithTop ℕ) < f ω})).hasSum.comp_nat_div hm
+    rw [← nsmul_eq_mul, ← h.tsum_eq]
+    refine tsum_le_tsum fun n ↦ measure_mono (Set.ofPred_subset_ofPred.2 fun ω ↦ ?_)
+    exact (Nat.cast_le.2 (by have := Nat.mul_div_le n m; omega)).trans_lt
+
+/-- Real-valued form of `lintegral_toENNReal_le_add_mul_tsum_measure_lt`: if `B` bounds the partial
+sums of the probabilities `μ {s + m * k < f}`, then the integral of `f` is at most `s + m * B`. -/
+lemma lintegral_toENNReal_le_ofReal_add_mul [IsZeroOrProbabilityMeasure μ] (hf : AEMeasurable f μ)
+    (s : ℕ) {m : ℕ} (hm : m ≠ 0) {B : ℝ}
+    (hB : ∀ n, ∑ k ∈ Finset.range n, μ.real {ω | ((s + m * k : ℕ) : WithTop ℕ) < f ω} ≤ B) :
+    ∫⁻ ω, ENat.toENNReal (f ω) ∂μ ≤ ENNReal.ofReal (s + m * B) := by
+  have hB0 : 0 ≤ B := by simpa using hB 0
+  rw [ENNReal.ofReal_add s.cast_nonneg (by positivity), ENNReal.ofReal_mul m.cast_nonneg,
+    ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
+  refine (lintegral_toENNReal_le_add_mul_tsum_measure_lt hf s hm).trans ?_
+  gcongr
+  refine ENNReal.tsum_le_of_sum_range_le fun n ↦ ?_
+  rw [Finset.sum_congr rfl fun k _ ↦ (ofReal_measureReal (measure_ne_top _ _)).symm,
+    ← ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ measureReal_nonneg]
+  exact ENNReal.ofReal_le_ofReal (hB n)
+
 /-- If a function with values in `WithTop ℕ` is at most `T` on a set `E T` for every `T ≥ T₀`, then
 its integral under a probability measure is at most `T₀ + ∑_{T ≥ T₀} μ (E T)ᶜ`. For a random time,
 `E T` is an event on which it is at most `T`. -/
 lemma lintegral_toENNReal_le_add_tsum_measure_compl [IsZeroOrProbabilityMeasure μ]
     (hf : AEMeasurable f μ) {E : ℕ → Set Ω} {T₀ : ℕ} (hE : ∀ T ≥ T₀, ∀ ω ∈ E T, f ω ≤ T) :
     ∫⁻ ω, ENat.toENNReal (f ω) ∂μ ≤ T₀ + ∑' T, μ (E (T + T₀))ᶜ := by
-  rw [lintegral_toENNReal_eq_tsum_measure_lt hf,
-    ← Summable.sum_add_tsum_nat_add' (k := T₀) CompleteLattice.summable]
-  gcongr with T
-  · -- The first `T₀` tail probabilities are at most `1`.
-    calc ∑ n ∈ Finset.range T₀, μ {ω | (n : WithTop ℕ) < f ω}
-    _ ≤ ∑ n ∈ Finset.range T₀, 1 := Finset.sum_le_sum fun _ _ ↦ prob_le_one
-    _ = T₀ := by simp
-  · -- From `T₀` on, `f` exceeds `T` only outside `E T`.
-    exact fun ω hω hωE ↦ (hE (T + T₀) (Nat.le_add_left _ _) ω hωE).not_gt hω
+  refine (lintegral_toENNReal_le_add_mul_tsum_measure_lt hf T₀ one_ne_zero).trans ?_
+  rw [Nat.cast_one, one_mul]
+  refine add_le_add_right (tsum_le_tsum fun T ↦ measure_mono fun ω hω ↦ ?_) _
+  rw [Set.mem_ofPred_eq, one_mul, add_comm T₀] at hω
+  exact fun hωE ↦ (hE (T + T₀) (Nat.le_add_left _ _) ω hωE).not_gt hω
 
 /-- **A random time that is checked finitely many times.** Let `f` have values in `WithTop ℕ`, and
 let `N 0, …, N J` be natural numbers and `E 0, …, E J` sets. If `f ≤ N j` on `E j` for every

@@ -68,6 +68,10 @@ probability that the arm leaves its interval on one side at some round.
   side at some round `n` is at most `∑_n ∑_{u = 1}^n exp (-u β(u, n)² / (2 σ²))`, for any
   exploration rate `β ≥ 0` depending on the number of pulls `N_a` and the round `n`. These are the
   deviation bounds of the stopping rule of LUCB [KTAS12, Theorem 1].
+* `LMLExplore.measureReal_exists_empMean_add_sqrt_le_or_le_empMean_sub_sqrt_le`: along a run of any
+  algorithm, the probability that after `n` rounds the confidence interval `μ̂_a ∓ √(2 σ² L / N_a)`
+  of some pulled arm is on the wrong side of its mean, one side being chosen for each of the `K`
+  arms, is at most `K n exp (-L)`.
 * `LMLExplore.measureReal_exists_subgaussianRate_lt_abs_empMean_sub_le`: [LS, Lemma 33.8] along a
   run of any algorithm: a σ²-sub-Gaussian arm leaves the confidence interval
   `μ̂_a ∓ √(2 σ² (log (2 N_a (N_a + 1)) + y) / N_a)` (`subgaussianRate`) at some round with
@@ -246,6 +250,42 @@ theorem measureReal_exists_empMean_add_lt_le_tsum
     linarith
   · congr 2
     field_simp
+
+/-- **One-sided deviations of all arms at one round.** In a run of any algorithm against
+`Environment.bandit ν` with finitely many arms, σ²-sub-Gaussian with means `μ_a` and `σ² ≠ 0`, let
+`t` be a set of arms and `L` a real number. The probability that after `n` rounds some arm `a` that
+has been pulled satisfies `μ̂_a + √(2 σ² L / N_a) ≤ μ_a` if `a ∈ t`, or
+`μ_a ≤ μ̂_a - √(2 σ² L / N_a)` if `a ∉ t`, is at most `K n exp (-L)`, with `K` the number of
+arms. -/
+theorem measureReal_exists_empMean_add_sqrt_le_or_le_empMean_sub_sqrt_le [Fintype α]
+    (h : IsAlgEnvSeq O A R alg (Environment.bandit ν) P) {σ2 : ℝ≥0}
+    (hν : ∀ a, HasSubgaussianMGF (fun x ↦ x - (ν a)[id]) σ2 (ν a)) (hσ2 : σ2 ≠ 0)
+    (t : Finset α) (L : ℝ) (n : ℕ) :
+    P.real {ω | ∃ a, pullCount A a n ω ≠ 0 ∧
+        (a ∈ t ∧ empMean A R a n ω + √(2 * σ2 * L / pullCount A a n ω) ≤ (ν a)[id] ∨
+          a ∉ t ∧ (ν a)[id] ≤ empMean A R a n ω - √(2 * σ2 * L / pullCount A a n ω))} ≤
+      Fintype.card α * (n * exp (-L)) := by
+  have h_arm (a : α) : P.real {ω | pullCount A a n ω ≠ 0 ∧
+      (a ∈ t ∧ empMean A R a n ω + √(2 * σ2 * L / pullCount A a n ω) ≤ (ν a)[id] ∨
+        a ∉ t ∧ (ν a)[id] ≤ empMean A R a n ω - √(2 * σ2 * L / pullCount A a n ω))} ≤
+      n * exp (-L) := by
+    have : Nonempty α := ⟨a⟩
+    refine ENNReal.toReal_le_of_le_ofReal (by positivity) ?_
+    have h_cast : ((n + 1 : ℕ) - 1 : ℝ) = n := by push_cast; ring
+    by_cases ha : a ∈ t
+    · refine (measure_mono fun ω hω ↦ ?_).trans
+        ((prob_exists_empMean_sub_le_neg_sqrt_le h (hν a) hσ2 L (n + 1)).trans_eq (by rw [h_cast]))
+      obtain ⟨h0, ⟨-, hle⟩ | ⟨ha', -⟩⟩ := hω
+      · exact ⟨n, n.lt_succ_self, h0, by linarith⟩
+      · exact absurd ha ha'
+    · refine (measure_mono fun ω hω ↦ ?_).trans
+        ((prob_exists_sqrt_le_empMean_sub_le h (hν a) hσ2 L (n + 1)).trans_eq (by rw [h_cast]))
+      obtain ⟨h0, ⟨ha', -⟩ | ⟨-, hle⟩⟩ := hω
+      · exact absurd ha' ha
+      · exact ⟨n, n.lt_succ_self, h0, by linarith⟩
+  rw [Set.ofPred_exists]
+  refine (measureReal_iUnion_fintype_le _).trans ((sum_le_sum fun a _ ↦ h_arm a).trans_eq ?_)
+  rw [sum_const, card_univ, nsmul_eq_mul]
 
 /-- **Time-uniform overestimation of a sub-Gaussian arm, with an exploration rate.** In a run of
 any algorithm against `Environment.bandit ν`, if the arm `a` is σ²-sub-Gaussian with mean `μ_a` and
