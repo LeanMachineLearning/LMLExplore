@@ -168,7 +168,7 @@ private lemma sum_sq_mul_variance_iSup_syncQLearning_le (hγ : γ < 1)
   have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
   have hRabs (q : 𝓢 × 𝓐) := ae_abs_le_of_ae_mem_Icc (hR q)
   have hr (q : 𝓢 × 𝓐) := meanReward_mem_Icc_of_ae_mem_Icc (hR q)
-  have hB := add_mul_div_one_sub_le (C := C) hγ
+  have hB := (div_one_sub_coe_eq_add hγ C).ge
   have hB₀ : 0 ≤ C / (1 - γ) := div_nonneg ((hr p).1.trans (hr p).2) h1γ.le
   have hX : 0 ≤ γ ^ 2 * β * (Var[M.optValue γ; M.P p] + 4 * (C / (1 - γ)) * D) :=
     mul_nonneg (mul_nonneg (sq_nonneg _) hβ₀) (add_nonneg (variance_nonneg _ _)
@@ -329,7 +329,7 @@ private lemma syncQLearning_sub_optQValue_le_of_noise_le (hγ : γ < 1)
   have hRabs (q : 𝓢 × 𝓐) := ae_abs_le_of_ae_mem_Icc (hR q)
   have hr (q : 𝓢 × 𝓐) := meanReward_mem_Icc_of_ae_mem_Icc (hR q)
   have hC : 0 ≤ C := (hr p).1.trans (hr p).2
-  have hB := add_mul_div_one_sub_le (C := C) hγ
+  have hB := (div_one_sub_coe_eq_add hγ C).ge
   rcases lt_or_ge t (m + L) with hmt | hmt
   · -- no window fits before `t`: then `J = 0`, and the bound is the range of the errors
     obtain rfl : J = 0 := by
@@ -431,7 +431,7 @@ private lemma measure_lt_sum_mul_iSup_syncQLearning_sub_integral_le (hγ : γ < 
   have := Fintype.ofFinite 𝓐
   have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
   have hr (q : 𝓢 × 𝓐) := meanReward_mem_Icc_of_ae_mem_Icc (hR q)
-  have hB := add_mul_div_one_sub_le (C := C) hγ
+  have hB := (div_one_sub_coe_eq_add hγ C).ge
   have hB₀ : 0 ≤ C / (1 - γ) := div_nonneg ((hr p).1.trans (hr p).2) h1γ.le
   -- the weight of the noise of iteration `i` at the pair `p`
   obtain ⟨c, hc⟩ : ∃ c : ℕ → ℝ, ∀ i,

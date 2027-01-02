@@ -11,6 +11,7 @@ public import Mathlib.Analysis.Normed.Group.Constructions
 public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Basic.Real.Pointwise
 public import Mathlib.Topology.MetricSpace.Lipschitz
+import LMLExplore.Order.ConditionallyCompleteLattice.Group
 
 /-!
 # Order units, Blackwell's conditions and topical maps
@@ -67,7 +68,8 @@ weighted sup norm `⨆ i, |x i| / w i`, and the oscillation for `1` is `max x - 
   weighted sup norm, and `LMLExplore.iSup_abs_sub_div_le_of_monotone_of_add_smul_le` is
   Blackwell's bound for it.
 * `LMLExplore.orderUnitOsc_one_eq_sup'_sub_inf'`: on `ι → ℝ`, the oscillation of `1` is
-  `max x - min x`.
+  `max x - min x`; `LMLExplore.orderUnitOsc_one_le_of_forall_sub_le`: it is at most `c ≥ 0` if the
+  values of `x` differ by at most `c`.
 * `LMLExplore.isTopical_one_iff`: topical maps for `1` commute with adding constant functions.
 * `LMLExplore.isTopical_one_sup'_add`: max-plus maps are topical.
 
@@ -538,6 +540,14 @@ theorem lipschitzWith_of_monotone_of_add_const_le [Fintype ι] {T : (ι → ℝ)
     LipschitzWith γ T :=
   IsBlackwell.lipschitzWith (u := (1 : ι → ℝ)) orderUnitNorm_one_eq_norm
     ⟨hT, fun x c hc ↦ by rw [Pi.smul_one_eq_const, Pi.smul_one_eq_const]; exact h x c hc⟩
+
+/-- If the values of `x : ι → ℝ` differ by at most `c ≥ 0`, its oscillation for the constant
+function `1` is at most `c`. The index type need not be finite. -/
+theorem orderUnitOsc_one_le_of_forall_sub_le {x : ι → ℝ} (hc : 0 ≤ c)
+    (h : ∀ i j, x i - x j ≤ c) : orderUnitOsc 1 x ≤ c :=
+  orderUnitOsc_le (a := ⨅ i, x i) hc
+    ⟨fun i ↦ by simpa using (mem_Icc_ciInf_of_forall_sub_le h i).1,
+      fun i ↦ by simpa using (mem_Icc_ciInf_of_forall_sub_le h i).2⟩
 
 /-- On `ι → ℝ` with `ι` finite and nonempty, the oscillation of `1` is `max x - min x`. -/
 theorem orderUnitOsc_one_eq_sup'_sub_inf' [Fintype ι] [Nonempty ι] (x : ι → ℝ) :

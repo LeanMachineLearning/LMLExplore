@@ -153,8 +153,7 @@ private lemma measureReal_exists_lt_integral_sq_sub_lookahead_le [Nonempty ι] [
     ⟨Real.iSup_nonneg fun a ↦ (hfB j (s, a)).1, ciSup_le fun a ↦ (hfB j (s, a)).2⟩
   -- the targets `r + γ v(s')` lie in `[0, B]`
   have h_target (t : τ) : ∀ᵐ ω ∂P, (D t ω).2.1 + γ * v (D t ω).2.2 ∈ Set.Icc 0 B := by
-    have h1γ : (0 : ℝ) < 1 - γ := MDP.one_sub_coe_pos hγ
-    have hB : 1 + γ * B = B := by simp only [B]; field_simp; ring
+    have hB : 1 + γ * B = B := (MDP.div_one_sub_coe_eq_add hγ 1).symm
     simpa only [mul_zero, add_zero, hB] using
       MDP.ae_add_mul_mem_Icc (γ := γ) hR (hD_law t) hv hvB
   have hv_int (t : τ) : Integrable (fun ω ↦ v (D t ω).2.2) P :=

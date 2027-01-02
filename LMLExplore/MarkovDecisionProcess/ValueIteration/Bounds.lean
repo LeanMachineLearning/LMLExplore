@@ -72,14 +72,6 @@ namespace Learning.MDP
 variable {𝓢 𝓐 : Type*} {m𝓢 : MeasurableSpace 𝓢} {m𝓐 : MeasurableSpace 𝓐}
   {M : MDP 𝓢 𝓐 ℝ} {γ : ℝ≥0} {v : 𝓢 → ℝ} {B C a b ε : ℝ}
 
-/-- `x + c` with `c = γ ^ n * a / (1 - γ)` equals `x + γ ^ n * a + γ * c`: the constant shifts
-of the bounds are the fixed points of `c ↦ γ ^ n * a + γ * c`. -/
-private lemma add_div_one_sub_eq (hγ : γ < 1) (x : ℝ) (n : ℕ) :
-    x + (γ : ℝ) ^ n * a / (1 - γ) = x + (γ : ℝ) ^ n * a + γ * ((γ : ℝ) ^ n * a / (1 - γ)) := by
-  have h1γ : (1 - γ : ℝ) ≠ 0 := (sub_pos.2 (NNReal.coe_lt_one.2 hγ)).ne'
-  field_simp
-  ring
-
 /-! ### Lower bound on the value -/
 
 section Evaluation
@@ -161,9 +153,8 @@ theorem optValue_le_bellman_iterate_add (hγ : γ < 1) (hR : ∀ p, ∀ᵐ x ∂
     have h := bellman_iterate_succ_le hR (measurable_bellman_iterate hv) hvB hb n s
     rw [iterate_succ_apply'] at h
     rw [bellman_add_const (fun _ ↦ integrable_of_abs_le hm hB' _) (bddAbove_range_lookahead hR hB'),
-      Pi.add_apply, Pi.add_apply,
-      add_div_one_sub_eq hγ (u s) n]
-    linarith
+      Pi.add_apply, Pi.add_apply]
+    linarith [div_one_sub_coe_eq_add hγ ((γ : ℝ) ^ n * b)]
   exact optValue_le_of_bellman_le hγ hR (hm.add measurable_const)
     (fun s ↦ (abs_add_le _ _).trans (add_le_add (hB' s) le_rfl)) hle s
 

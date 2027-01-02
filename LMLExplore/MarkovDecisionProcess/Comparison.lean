@@ -55,7 +55,8 @@ Here `T` is the Bellman optimality operator `M.bellman γ` and `v*` the optimal 
   stationary policy `π`, in terms of the evaluation operator of `π` and the laws of the states.
 * `Learning.MDP.runValue_le_integral_of_lookahead_le`, `Learning.MDP.optValue_le_of_lookahead_le`,
   `Learning.MDP.optValue_le_of_bellman_le`: a supersolution bounds the value of every algorithm
-  and the optimal value [P, Theorem 6.2.2 (a)].
+  and the optimal value [P, Theorem 6.2.2 (a)]; `Learning.MDP.optValue_le_div_one_sub`: if the mean
+  rewards are at most `b`, then `v* ≤ b / (1 - γ)`.
 * `Learning.MDP.runValue_markov_const`: the value of the runs of a stationary policy `π` from `μ`
   is `∫ v^π dμ`, and `Learning.MDP.runValue_markov_const_dirac`: from the state `s`, it is `v^π s`;
   `Learning.MDP.value_le_optValue`: `v^π ≤ v*`.
@@ -256,6 +257,16 @@ theorem optValue_le_of_bellman_le [Nonempty 𝓐] (hγ : γ < 1)
     M.optValue γ ≤ v :=
   optValue_le_of_lookahead_le hγ hR hv hvB (lookahead_le_of_bellman_le hR hvB hle)
 
+/-- With bounded rewards and `γ < 1`, if the mean rewards are at most `b`, then the optimal value is
+at most `b / (1 - γ)`. -/
+theorem optValue_le_div_one_sub [Nonempty 𝓐] {b : ℝ} (hγ : γ < 1)
+    (hR : ∀ p, ∀ᵐ x ∂(M.R p), |x| ≤ C) (hb : ∀ p, meanReward M.R p ≤ b) (s : 𝓢) :
+    M.optValue γ s ≤ b / (1 - γ) := by
+  refine optValue_le_of_lookahead_le hγ hR (measurable_const (a := b / (1 - γ))) (fun _ ↦ le_rfl)
+    (fun p ↦ ?_) s
+  rw [lookahead_def, integral_const, probReal_univ, one_smul]
+  linarith [hb p, div_one_sub_coe_eq_add hγ b]
+
 end Supersolution
 
 /-! ### Stationary policies and subsolutions -/
@@ -415,9 +426,8 @@ theorem sub_div_le_value_of_sub_le_bellmanEval (hγ : γ < 1) (hR : ∀ p, ∀�
     (hv : Measurable v) (hvB : ∀ s, |v s| ≤ B) {ε : ℝ}
     (hle : ∀ s, v s - ε ≤ M.bellmanEval γ π v s) (s : 𝓢) :
     v s - ε / (1 - γ) ≤ M.value γ π s := by
-  have h1γ : (1 - γ : ℝ) ≠ 0 := (sub_pos.2 (NNReal.coe_lt_one.2 hγ)).ne'
   set c := ε / (1 - γ)
-  have hc : ε + γ * c = c := by simp only [c]; field_simp; ring
+  have hc : c = ε + γ * c := div_one_sub_coe_eq_add hγ ε
   -- `v - c` is a subsolution: `T_π (v - c) = T_π v - γ * c ≥ v - ε - γ * c = v - c`
   have h := le_value_of_le_bellmanEval (π := π) hγ hR (hv.add measurable_const)
     (B := B + |-c|) (fun s ↦ (abs_add_le _ _).trans (add_le_add_left (hvB s) _)) (fun s ↦ by

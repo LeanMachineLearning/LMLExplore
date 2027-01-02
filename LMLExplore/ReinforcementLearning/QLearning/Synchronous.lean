@@ -65,9 +65,8 @@ rests. Write `V t s = ⨆ a, Q t (s, a)` for the value estimates, `Δ t = Q t - 
   the σ-algebra of the first `t` samples.
 * `LMLExplore.ReinforcementLearning.syncQLearning_mem_Icc`,
   `LMLExplore.ReinforcementLearning.abs_syncQLearning_sub_optQValue_le`: the ranges of the
-  iterates and of their errors [LCCWC24, Lemma 4];
-  `LMLExplore.ReinforcementLearning.add_mul_div_one_sub_le`: for `γ < 1`, the range bound
-  `B = C / (1 - γ)` satisfies `C + γ * B ≤ B`.
+  iterates and of their errors [LCCWC24, Lemma 4], for a range bound `B` with `C + γ * B ≤ B`, such
+  as `B = C / (1 - γ)` for `γ < 1` (`Learning.MDP.div_one_sub_coe_eq_add`).
 * `LMLExplore.ReinforcementLearning.syncQLearning_succ_sub_optQValue`: the error recursion
   [LCCWC24, (32)]; `LMLExplore.ReinforcementLearning.syncQLearning_succ_sub_optQValue_le`,
   `LMLExplore.ReinforcementLearning.le_syncQLearning_succ_sub_optQValue`: its upper and lower
@@ -230,14 +229,6 @@ theorem iSup_syncQLearning_mem_Icc [Nonempty 𝓐] {B C : ℝ}
     (⨆ a, syncQLearning r γ η Q₀ t ω (s, a)) ∈ Set.Icc 0 B :=
   ciSup_mem_Icc fun a ↦ syncQLearning_mem_Icc hη hr hQ₀ hB t ω (s, a)
 
-/-- For `γ < 1`, `C + γ (C / (1 - γ)) ≤ C / (1 - γ)` (with equality): `B = C / (1 - γ)` satisfies
-the hypothesis `C + γ * B ≤ B` of `syncQLearning_mem_Icc` and `iSup_syncQLearning_mem_Icc`. -/
-theorem add_mul_div_one_sub_le {C : ℝ} (hγ : γ < 1) : C + γ * (C / (1 - γ)) ≤ C / (1 - γ) := by
-  have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
-  refine le_of_eq ?_
-  field_simp
-  ring
-
 /-! ### The error recursion -/
 
 section MDP
@@ -256,7 +247,7 @@ theorem abs_syncQLearning_sub_optQValue_le [Countable 𝓐] [Nonempty 𝓐] (hγ
   have h1γ : (0 : ℝ) < 1 - γ := sub_pos.2 (NNReal.coe_lt_one.2 hγ)
   have hRabs (q : 𝓢 × 𝓐) := ae_abs_le_of_ae_mem_Icc (hR q)
   have hr (q : 𝓢 × 𝓐) := meanReward_mem_Icc_of_ae_mem_Icc (hR q)
-  have hB := add_mul_div_one_sub_le (C := C) hγ
+  have hB := (div_one_sub_coe_eq_add hγ C).ge
   have hQ := syncQLearning_mem_Icc hη hr hQ₀ hB t ω p
   have hQs := optQValue_nonneg hγ hRabs (fun q ↦ (hr q).1) p
   have hQs' := (le_abs_self _).trans (abs_optQValue_le hγ hRabs p)
