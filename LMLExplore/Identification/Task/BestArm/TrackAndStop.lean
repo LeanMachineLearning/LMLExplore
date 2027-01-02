@@ -20,12 +20,15 @@ the alternatives `(μ', w') ↦ D(μ', w', ¬i)` is lower semicontinuous (for D-
 the characteristic time `T*(μ)` is finite. This file discharges all of them on best arm
 identification [GK16, Theorem 14, Proposition 6], so that its statements assume none of them.
 
-The models are vectors of means `μ : α → ℝ`. The arm `c` is in an exponential family `(ρ c, T c)`
-with divergence `d_c`, the families have the same set `S` of means, the task is
-`(baiTask ν id).restrict {μ | ∀ c, μ c ∈ S}`, and the admissible models are those with a unique
-best arm `a`. One family for all the arms is the case in which `ρ` and `T` are constant, as in
-[GK16]; Gaussian arms with known variances that depend on the arm are an example with several
-families.
+The models are vectors of means `μ : α → ℝ` of finitely many arms. The arm `c` is in a nondegenerate
+exponential family `(ρ c, T c)` with divergence `d_c`, the families have the same set `S` of means,
+the task is `(baiTask ν id).restrict {μ | ∀ c, μ c ∈ S}`, and the admissible models are those with a
+unique best arm `a`. One family for all the arms is the case in which `ρ` and `T` are constant, as
+in [GK16]; Gaussian arms with known variances that depend on the arm are an example with several
+families. That the arms are in the families means that, for all vectors of means `μ`, `μ'` in `S`,
+`KL(ν_c(μ), ν_c(μ')) = d_c(μ c, μ' c)` and the rewards of the arm `c` of `μ` are dominated, in
+moment generating function, by the member of mean `μ c` of its family. The targets, the
+recommendation and the stopping rule are assumed to be measurable functions of the history.
 
 * The recommendation `rec` of a best arm of every admissible model, typically the empirical best
   arm `rec(μ̂)`, is `a` near `μ`, since the models with unique best arm `a` form an open set
@@ -38,14 +41,22 @@ families.
   (`continuousWithinAt_altCost_baiTask_restrict`).
 * The characteristic time `T*(μ) = D(μ, ¬a)⁻¹` is finite (`charTime_baiTask_restrict_ne_top`).
 
-With these, Track-and-Stop with D-tracking or with C-tracking, the empirical means as estimator and
-thresholds `β δ n h ≤ log (r n / δ)` for `n ≥ n₀`, with `r n = O(n ^ p)`, satisfies
-`limsup_{δ → 0} 𝔼_μ[τ_δ] / log (1 / δ) ≤ T*(μ)` at every admissible `μ`.
+With these, Track-and-Stop with D-tracking or with C-tracking, the empirical means as estimator,
+such a recommendation, targets that are optimal allocations near `μ` and thresholds
+`β δ n h ≤ log (r n / δ)` for `n ≥ n₀` and small `δ`, with `r n = O(n ^ p)`, satisfies
+`limsup_{δ → 0} 𝔼_μ[τ_δ] / log (1 / δ) ≤ T*(μ)` at every admissible `μ`. With C-tracking, the
+targets `w(μ')` are moreover assumed to be allocations (points of the simplex) at every
+`μ' : α → ℝ`.
 
-When the targets are optimal allocations at every admissible model, Track-and-Stop with the
-thresholds `K log (2 n (n + 1)) + x_δ` (`unionBoundThreshold`, `unionBoundLevel`) is `δ`-PAC for
-every `δ ∈ (0, 1]` and `𝔼_μ[τ_δ] / log (1 / δ) → T*(μ)` at every admissible `μ`, with D-tracking
-[GK16, Theorem 14] and with C-tracking [DK19, Theorem 7]. Two cases are stated separately.
+The `δ`-PAC property and the limit need one more assumption on the arms, since the empirical means
+may be outside of `S`: for every vector of means `θ` in `S` and every `μ' : α → ℝ`, in `S` or not,
+the relative entropy `KL(ν_c(μ'), ν_c(θ))` is at most the extended divergence `expFamilyRate` of the
+family of the arm `c` at `(μ' c, θ c)`. Under this assumption, when the targets are optimal
+allocations at every admissible model and, with C-tracking, allocations at every `μ' : α → ℝ`,
+Track-and-Stop with the thresholds `K log (2 n (n + 1)) + x_δ` (`unionBoundThreshold`,
+`unionBoundLevel`) is `δ`-PAC for every `δ ∈ (0, 1]` and `𝔼_μ[τ_δ] / log (1 / δ) → T*(μ)` at every
+admissible `μ`, with D-tracking [GK16, Theorem 14] and with C-tracking [DK19, Theorem 7]. Two cases,
+in which all the assumptions on the arms hold, are stated separately.
 
 * For Gaussian arms with a common variance `σ2 ≠ 0`, every vector of means is a vector of means of
   the family of `𝒩(0, σ2)`, and the task is `baiTask (Bandits.gaussianBandit · σ2) id`. For two
@@ -55,17 +66,21 @@ every `δ ∈ (0, 1]` and `𝔼_μ[τ_δ] / log (1 / δ) → T*(μ)` at every ad
 
 ## Main statements
 
+The assumptions on the arms, the targets and the recommendation are those described above.
+
 * `limsup_expectedStoppingTime_trackAndStop_baiTask_restrict_div_log_le`,
   `limsup_expectedStoppingTime_cTrackAndStop_baiTask_restrict_div_log_le`:
   for arms in exponential families, `limsup_{δ → 0} 𝔼_μ[τ_δ] / log (1 / δ) ≤ T*(μ)` for
   Track-and-Stop with D-tracking [GK16, Theorem 14] and with C-tracking [DK19, Theorem 7].
 * `isDeltaPAC_trackAndStop_baiTask_restrict`,
   `tendsto_expectedStoppingTime_trackAndStop_baiTask_restrict_div_log`:
-  for arms in exponential families, Track-and-Stop with the union-bound thresholds is `δ`-PAC and
+  for arms in exponential families, with relative entropies from the models outside of `S` at most
+  the extended divergences, Track-and-Stop with the union-bound thresholds is `δ`-PAC and
   `𝔼_μ[τ_δ] / log (1 / δ) → T*(μ)` [GK16, Theorem 14].
 * `isDeltaPAC_cTrackAndStop_baiTask_restrict`,
   `tendsto_expectedStoppingTime_cTrackAndStop_baiTask_restrict_div_log`:
-  the same for Track-and-Stop with C-tracking [DK19, Theorem 7].
+  the same for Track-and-Stop with C-tracking, for targets that are also allocations at every
+  `μ' : α → ℝ` [DK19, Theorem 7].
 * `isDeltaPAC_trackAndStop_baiTask_gaussianBandit`,
   `tendsto_expectedStoppingTime_trackAndStop_baiTask_gaussianBandit_div_log`,
   `isDeltaPAC_cTrackAndStop_baiTask_gaussianBandit`,
