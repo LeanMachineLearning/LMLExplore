@@ -12,6 +12,7 @@ public import Mathlib.MeasureTheory.Constructions.UnitInterval
 public import Mathlib.Probability.ProductMeasure
 import LMLExplore.EValues.BipolarRate.SequentialTest
 import LMLExplore.EValues.EDetector.Seeded.LowerBound
+import LMLExplore.EValues.EffectiveSet.Basic
 import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
 import LMLExplore.Probability.ProductMeasure.MarkovProperty
 import Mathlib.Algebra.Order.Floor.Extended
@@ -39,6 +40,12 @@ For a set `S` of probability measures and a probability measure `Q`, let `d` be 
 on `α`. They are finite at the levels `α ≠ 0` if `d > 0`. If the generalized likelihood ratio
 statistic is adapted, for instance for a countable `S`, the first infimum is at most the expected
 number of observations of the generalized likelihood ratio test (`ProbabilityTheory.glrTime`).
+
+A member of the effective null of `n` observations that is large compared with `Q^n` gives a lower
+bound. If `Q^n` is at most `c • R` on a set `B` of samples, for such a member `R`, then a test of
+level `α` stops by the time `n` with probability at most `c * α + Q^n Bᶜ`. The expected number of
+observations is the sum over `n` of the probabilities that the test has not stopped by the time `n`,
+so these bounds for all `n` give a lower bound on both infima.
 
 E-variables that are known at finitely many times `N 0, …, N J`, the checkpoints, give other upper
 bounds on the first infimum. A test may stop at the first checkpoint `N j` at which the e-variable
@@ -69,6 +76,12 @@ checkpoint, only the probabilities `Q^ℕ (X j < 1 / α j)` matter
 * `ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_minRandSampleSize`,
   `ProbabilityTheory.toENNReal_log_inv_div_bipolarRate_le_minSampleSize`: both are at least
   `log (1/α) / d`, for probability measures.
+* `ProbabilityTheory.IsLevelStoppingTime.measure_le_natCast_le_mul_add_measure_compl`: if `Q^n` is
+  at most `c • R` on a measurable set `B`, for a member `R` of the effective null of `n`
+  observations, then a test of level `α` stops by the time `n` with probability at most
+  `c * α + Q^n Bᶜ`, for probability measures.
+* `ProbabilityTheory.tsum_one_sub_le_minRandSampleSize_of_restrict_le`: the lower bound on the
+  second infimum that these bounds for all the times `n` give, for probability measures.
 * `ProbabilityTheory.exists_forall_minSampleSize_le`, `ProbabilityTheory.minSampleSize_ne_top`,
   `ProbabilityTheory.minRandSampleSize_ne_top`: the upper bound and the finiteness, for probability
   measures and a positive bipolar rate.
@@ -89,6 +102,10 @@ Adapted from `EValuesResearch/Results/SecondOrderRate/Basic.lean`,
 `6db2ef6`. There the bound by e-variables at checkpoints is for the numeraires and for ordered
 checkpoints, it assumes that the bipolar rate is positive and finite, and its last term is linear in
 the logarithm of the numeraire.
+
+The two bounds from domination are adapted from
+`EValuesResearch/Results/SecondOrderRate/General.lean` in the same project at commit `5f516c4`,
+where the member of the effective null is an average of products of laws of the null.
 
 ## References
 
@@ -310,6 +327,55 @@ theorem toENNReal_log_inv_div_bipolarRate_le_minSampleSize (Q : Measure 𝓧)
     (ENNReal.log α⁻¹).toENNReal / (bipolarRate Q S).toENNReal ≤ minSampleSize Q S α :=
   (toENNReal_log_inv_div_bipolarRate_le_minRandSampleSize Q hS α).trans
     (minRandSampleSize_le_minSampleSize Q S α)
+
+/-- **Domination bounds the probability that a sequential test has stopped.** Let `τ` be a
+sequential test of level `α` of the i.i.d. null of a set `S` of probability measures, that reads
+auxiliary variables with a probability law `π`, independent of the observations and revealed along a
+filtration `𝒢`. Let `Q` be a probability measure, `R` a member of the effective null of `n`
+observations, and `B` a measurable set of samples on which `Q^n` is at most `c • R`. Under `π` and
+the i.i.d. law of `Q`, the test stops by the time `n` with probability at most
+`c * α + Q^n Bᶜ`. -/
+theorem IsLevelStoppingTime.measure_le_natCast_le_mul_add_measure_compl {𝓢 : Type*}
+    {m𝓢 : MeasurableSpace 𝓢} [IsProbabilityMeasure Q] (hS : ∀ P ∈ S, IsProbabilityMeasure P)
+    {𝒢 : Filtration ℕ m𝓢} {π : Measure 𝓢} [IsProbabilityMeasure π]
+    {τ : 𝓢 × (ℕ → 𝓧) → WithTop ℕ}
+    (hτ : IsLevelStoppingTime τ (𝒢.prod Filtration.piLT) (image2 Measure.prod {π} (iidNull S)) α)
+    {n : ℕ} {B : Set (Fin n → 𝓧)} (hB : MeasurableSet B) {R : Measure (Fin n → 𝓧)}
+    (hR : R ∈ effectiveSet (sampleNull S n)) {c : ℝ≥0∞}
+    (h : (Measure.pi fun _ ↦ Q).restrict B ≤ c • R) :
+    π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) {ω | τ ω ≤ n} ≤
+      c * α + Measure.pi (fun _ ↦ Q) Bᶜ := by
+  obtain ⟨φ, hφ, -, hφμ⟩ := hτ.exists_isTest hS n
+  rw [← hφμ fun _ ↦ Q, ← lintegral_add_compl _ hB]
+  refine add_le_add ?_ ((lintegral_mono hφ.le_one).trans_eq (by simp))
+  calc ∫⁻ x in B, φ x ∂Measure.pi (fun _ ↦ Q)
+  _ ≤ ∫⁻ x, φ x ∂c • R := lintegral_mono' h le_rfl
+  _ = c * ∫⁻ x, φ x ∂R := lintegral_smul_measure _ _
+  _ ≤ c * α := by gcongr; exact (isTest_effectiveSet_iff.2 hφ).lintegral_le R hR
+
+/-- **Domination bounds the smallest expected number of observations from below**, also for the
+tests that read a uniform variable known at the start. Let `S` be a set of probability measures and
+`Q` a probability measure. For every `n`, let `R n` be a member of the effective null of `n`
+observations and `B n` a measurable set of samples on which `Q^n` is at most `c n • R n`. Then the
+expected number of observations of a test of level `α` is at least the sum over the times `n` of
+`1 - (c n * α + Q^n (B n)ᶜ)`, where the negative terms are replaced by `0`. -/
+theorem tsum_one_sub_le_minRandSampleSize_of_restrict_le [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (α : ℝ≥0∞) {B : ∀ n, Set (Fin n → 𝓧)}
+    (hB : ∀ n, MeasurableSet (B n)) {R : ∀ n, Measure (Fin n → 𝓧)}
+    (hR : ∀ n, R n ∈ effectiveSet (sampleNull S n)) {c : ℕ → ℝ≥0∞}
+    (h : ∀ n, (Measure.pi fun _ ↦ Q).restrict (B n) ≤ c n • R n) :
+    ∑' n, (1 - (c n * α + Measure.pi (fun _ ↦ Q) (B n)ᶜ)) ≤ minRandSampleSize Q S α := by
+  refine le_minRandSampleSize_iff.2 fun τ hτ ↦ ?_
+  rw [lintegral_toENNReal_eq_tsum_measure_lt hτ.isStoppingTime.measurable'.aemeasurable]
+  refine tsum_le_tsum fun n ↦ tsub_le_iff_right.2 ?_
+  set μ := (volume : Measure I).prod (Measure.infinitePi fun _ : ℕ ↦ Q)
+  calc 1
+  _ = μ univ := measure_univ.symm
+  _ ≤ μ {ω | (n : WithTop ℕ) < τ ω} + μ {ω | τ ω ≤ n} :=
+    (measure_mono fun ω _ ↦ lt_or_ge (n : WithTop ℕ) (τ ω)).trans (measure_union_le _ _)
+  _ ≤ _ := by
+    gcongr
+    exact hτ.measure_le_natCast_le_mul_add_measure_compl hS (hB n) (hR n) (h n)
 
 /-- **The upper bound at every rate below the bipolar rate.** For a real `d' > 0` below the bipolar
 rate of the probability measure `Q` against the set `S` of probability measures, the smallest

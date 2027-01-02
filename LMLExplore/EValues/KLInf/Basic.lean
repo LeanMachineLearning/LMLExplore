@@ -88,7 +88,10 @@ project `RemyDegenne/evalues_research`, which formalizes the corollary of [EVR26
 The bound `ProbabilityTheory.maxEPower_le_eintegral_add` is adapted from
 `maxEPower_le_integral_add` in `EValuesResearch/ForLMLExplore/EValues/KLInf/Bounds.lean` (commit
 `6db2ef6`) of the same project, without its assumptions that `f` is integrable and that the members
-of the null have mass at most one.
+of the null have mass at most one. The bound `ProbabilityTheory.maxEPower_le_of_restrict_le` is
+adapted from `maxLogGrowth_le_of_avgProd` in `EValuesResearch/Results/SecondOrderRate/General.lean`
+(commit `5f516c4`) of the same project, where the member of the effective null is an average of
+products.
 
 ## Main definitions
 
@@ -141,6 +144,10 @@ of the null have mass at most one.
   finite, then the largest e-power of `{m}` exceeds that of `{ν}` by at most that expected value.
 * `ProbabilityTheory.maxEPower_le_eintegral_add`: if `∫⁻ X * exp (-f) ∂Q ≤ exp c` for every
   e-variable `X`, for a real function `f`, then the largest e-power is at most `∫ f ∂Q + c`.
+* `ProbabilityTheory.maxEPower_le_of_restrict_le`: for a probability measure `Q`, if the restriction
+  of `Q` to a measurable set `A` is at most `exp a • R` and its restriction to `Aᶜ` is at most
+  `exp b • R'`, for two members `R` and `R'` of the effective null, then
+  `maxEPower Q S ≤ a * Q A + b * Q Aᶜ + log 2`.
 * `ProbabilityTheory.klInf_le_klIntegral_add_eintegral_log_inv`: for a probability measure `Q` and
   a measure `ν` of mass at most one, if `ν.withDensity c`, for a measurable density `c ≤ 1`, is at
   most a member of `S` of mass at most one, then `klInf Q S ≤ klIntegral Q ν + ∫ᵉ log c⁻¹ ∂Q`.
@@ -583,6 +590,42 @@ theorem maxEPower_le_eintegral_add [IsProbabilityMeasure Q] {f : Ω → ℝ} (hf
     maxEPower Q S ≤ ∫ᵉ ω, (f ω : EReal) ∂Q + c :=
   maxEPower_le_iff.2 fun X hX ↦ eintegral_log_le_eintegral_add_of_lintegral_mul_exp_neg_le
     hX.measurable.aemeasurable hf (h X hX)
+
+/-- **Two members of the effective null dominate `Q`, each on one side of an event.** Let `Q` be a
+probability measure, `A` a measurable set and `R`, `R'` two members of the effective null of `S`. If
+the restriction of `Q` to `A` is at most `exp a • R` and the restriction of `Q` to `Aᶜ` is at most
+`exp b • R'`, then the largest e-power is at most `a * Q A + b * Q Aᶜ + log 2`. -/
+theorem maxEPower_le_of_restrict_le [IsProbabilityMeasure Q] {A : Set Ω} (hA : MeasurableSet A)
+    {R R' : Measure Ω} (hR : R ∈ effectiveSet S) (hR' : R' ∈ effectiveSet S) {a b : ℝ}
+    (h : Q.restrict A ≤ ENNReal.ofReal (Real.exp a) • R)
+    (h' : Q.restrict Aᶜ ≤ ENNReal.ofReal (Real.exp b) • R') :
+    maxEPower Q S ≤ ((a * Q.real A + b * Q.real Aᶜ + Real.log 2 : ℝ) : EReal) := by
+  classical
+  have hf : Measurable (A.piecewise (fun _ ↦ a) fun _ ↦ b) := by fun_prop (disch := exact hA)
+  have hfi : Integrable (A.piecewise (fun _ ↦ a) fun _ ↦ b) Q :=
+    Integrable.piecewise hA.nullMeasurableSet integrableOn_const integrableOn_const
+  -- on each side, the mean of an e-variable weighted by `exp (-a)` or `exp (-b)` is at most `1`
+  have key {B : Set Ω} {T : Measure Ω} {t : ℝ} (hT : T ∈ effectiveSet S)
+      (hB : Q.restrict B ≤ ENNReal.ofReal (Real.exp t) • T) {X : Ω → ℝ≥0∞} (hX : IsEVar X S) :
+      ∫⁻ ω in B, X ω * ENNReal.ofReal (Real.exp (-t)) ∂Q ≤ 1 := by
+    calc ∫⁻ ω in B, X ω * ENNReal.ofReal (Real.exp (-t)) ∂Q
+    _ ≤ ∫⁻ ω, X ω * ENNReal.ofReal (Real.exp (-t)) ∂ENNReal.ofReal (Real.exp t) • T :=
+      lintegral_mono' hB le_rfl
+    _ = ∫⁻ ω, X ω ∂T := by
+      rw [lintegral_smul_measure, lintegral_mul_const _ hX.measurable, smul_eq_mul, mul_left_comm,
+        ← ENNReal.ofReal_mul (Real.exp_nonneg _), ← Real.exp_add]
+      simp
+    _ ≤ 1 := hT X hX
+  refine (maxEPower_le_eintegral_add (c := Real.log 2) hf.aemeasurable fun X hX ↦ ?_).trans ?_
+  · rw [Real.exp_log two_pos, ENNReal.ofReal_ofNat, ← lintegral_add_compl _ hA,
+      ← one_add_one_eq_two]
+    refine add_le_add ((setLIntegral_congr_fun hA fun ω hω ↦ ?_).trans_le (key hR h hX))
+      ((setLIntegral_congr_fun hA.compl fun ω hω ↦ ?_).trans_le (key hR' h' hX))
+    · simp only [piecewise_eq_of_mem _ _ _ hω]
+    · simp only [piecewise_eq_of_notMem _ _ _ hω]
+  · rw [eintegral_eq_integral hfi, ← EReal.coe_add, integral_piecewise hA integrableOn_const
+      integrableOn_const]
+    simp [mul_comm]
 
 /-- If the measure of density `c ≤ 1` with respect to `ν` is at most a member of `S`, the smallest
 relative entropy from a probability measure `Q` to `S` is at most the relative entropy to `ν` plus
