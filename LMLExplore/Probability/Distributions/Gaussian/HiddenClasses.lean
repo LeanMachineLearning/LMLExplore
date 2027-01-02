@@ -11,6 +11,7 @@ import LMLExplore.Probability.Distributions.Gaussian.Polar
 import LMLExplore.Probability.Independence.LinearIndependent
 import LMLExplore.Probability.Process.EmpiricalMeasure
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Convex
+import TauCeti.Probability.Distributions.Gaussian.NullSets
 
 /-!
 # Laws with two hidden classes
@@ -155,7 +156,7 @@ theorem hiddenClassLaw_mutuallySingular_stdGaussian {b : ι → V} (hb : b ≠ 0
     exact fun h ↦ hi (h _ (mem_range_self i))
   have h0 : stdGaussian V (range b ∪ (Submodule.span ℝ (range b))ᗮ) = 0 :=
     measure_union_null ((finite_range b).measure_zero _)
-      (LMLExplore.stdGaussian_absolutelyContinuous_volume V (Measure.addHaar_submodule volume _ hW))
+      (stdGaussian_absolutelyContinuous_volume (Measure.addHaar_submodule volume _ hW))
   exact .mk (ae_mem_range_or_mem_orthogonal_hiddenClassLaw b) h0 fun x _ ↦ (em _).symm
 
 end Vector
@@ -256,7 +257,7 @@ lemma ae_exists_mem_orthogonal_padSeq_ne_zero_pi_stdGaussian (hn : Fintype.card 
     (.of_subsingleton () he) (iIndepFun_pi (X := fun _ ↦ id) fun _ ↦ aemeasurable_id)
     (fun i ↦ (measurable_pi_apply i).aemeasurable) fun i W _ hW ↦
       (measurePreserving_eval _ i).quasiMeasurePreserving.ae <| measure_eq_zero_iff_ae_notMem.1 <|
-        LMLExplore.stdGaussian_absolutelyContinuous_volume _ <|
+        stdGaussian_absolutelyContinuous_volume <|
           Measure.addHaar_submodule volume W
             (Submodule.lt_top_of_finrank_lt_finrank (hW.trans_le (by simp; lia))).ne
   filter_upwards [h] with b hb

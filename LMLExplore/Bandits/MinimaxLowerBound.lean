@@ -8,12 +8,12 @@ module
 public import LMLExplore.Bandits.Instances
 public import LMLExplore.Bandits.Regret
 public import LMLExplore.InformationTheory.KullbackLeibler.Bernoulli
-public import LMLExplore.InformationTheory.KullbackLeibler.Gaussian
 public import LMLExplore.Probability.Kernel.Basic
 public import LMLExplore.SequentialLearning.BretagnolleHuber
 public import LMLExplore.SequentialLearning.DivergenceDecomposition
 public import LeanMachineLearning.Online.Bandit.Regret
 public import LeanMachineLearning.SequentialLearning.IonescuTulceaSpace
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # The minimax lower bound for stochastic bandits
@@ -246,7 +246,7 @@ theorem exists_sqrt_le_integral_regret_gaussianBandit [Fintype α] (alg : Algori
       by simpa using integral_nonneg fun _ ↦ regret_nonneg⟩
   obtain ⟨μ, hμ, hR⟩ := exists_le_integral_regret_of_klDiv_le alg (fun x ↦ gaussianReal x σ2)
     (b := 0) zero_le_one (σ2 := σ2) (fun x _ ↦ by simp)
-    (fun x _ y _ ↦ (klDiv_gaussianReal_gaussianReal_same_var hσ).le) n hk (by simpa using hn)
+    (fun x _ y _ ↦ (Real.klDiv_gaussianReal x y hσ).le) n hk (by simpa using hn)
   have hν : gaussianBandit μ σ2 = Kernel.ofFunOfCountable fun a ↦ gaussianReal (μ a) σ2 :=
     Kernel.ext fun a ↦ by rw [gaussianBandit_apply, Kernel.ofFunOfCountable_apply]
   refine ⟨μ, fun a ↦ by simpa using hμ a, ?_⟩

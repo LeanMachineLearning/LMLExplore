@@ -17,6 +17,7 @@ import LMLExplore.Probability.Distributions.Gaussian.Polar
 import Mathlib.InformationTheory.KullbackLeibler.DataProcessing
 import Mathlib.Probability.Distributions.Gaussian.Fernique
 import TauCeti.Analysis.Normed.Module.Normalize.Measurable
+import TauCeti.Probability.Distributions.Gaussian.NullSets
 
 /-!
 # The Bayesian t-test is GROW
@@ -795,7 +796,7 @@ theorem tTestBayesFactor_ae_eq_rnDeriv_normalize [Nontrivial E] (W : Measure ℝ
         G W (NormedSpace.normalize y) / G (Measure.dirac 0) (NormedSpace.normalize y) := by
     have h := (withDensity_absolutelyContinuous ν (G (Measure.dirac 0))).ae_le hrn
     rw [← hdir0] at h
-    exact (LMLExplore.volume_absolutelyContinuous_stdGaussian E).ae_le
+    exact TauCeti.Probability.volume_absolutelyContinuous_stdGaussian.ae_le
       (ae_of_ae_map measurable_normalize.aemeasurable h)
   -- Step 4: the integrals over the scale are `‖y‖^(-d)` times the densities of the direction
   filter_upwards [hrn', measure_eq_zero_iff_ae_notMem.mp (measure_singleton (0 : E))]

@@ -8,9 +8,9 @@ module
 public import LMLExplore.Probability.ProductMeasure.NeverOrthogonal
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 import LMLExplore.MeasureTheory.Measure.Haar.Disintegration
-import LMLExplore.Probability.Distributions.Gaussian.Polar
 import LMLExplore.Probability.ProductMeasure
 import TauCeti.MeasureTheory.Constructions.Pi
+import TauCeti.Probability.Distributions.Gaussian.NullSets
 
 /-!
 # Random vectors continued by independent standard Gaussian variables
@@ -194,7 +194,7 @@ theorem ae_ae_neverOrthogonal_padSeq_stdGaussian {F : Type*} [NormedAddCommGroup
     ∀ᵐ w ∂stdGaussian F, ∀ᵐ v ∂stdGaussian F,
       NeverOrthogonal (padSeq 0 (T v).ofLp) (padSeq 0 (T w).ofLp) := by
   obtain ⟨u, hu⟩ := hT
-  have hac := LMLExplore.stdGaussian_absolutelyContinuous_volume F
+  have hac := TauCeti.Probability.stdGaussian_absolutelyContinuous_volume (E := F)
   have hadd (v w : F) (l : ℕ) :
       padSeq 0 (T (v + w)).ofLp l = padSeq 0 (T v).ofLp l + padSeq 0 (T w).ofLp l := by
     obtain hl | hl := lt_or_ge l n <;> simp [padSeq_of_lt, padSeq_of_le, hl]

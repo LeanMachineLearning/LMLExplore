@@ -6,13 +6,14 @@ Authors: LMLExplore contributors
 module
 
 public import LeanMachineLearning.Online.Bandit.ArrayProbSpace
-public import LMLExplore.InformationTheory.KullbackLeibler.Gaussian
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Bernoulli
 public import LMLExplore.Probability.Distributions.ExponentialFamily.Gaussian
 public import LMLExplore.Probability.Distributions.Bernoulli
 public import LMLExplore.Probability.Kernel.Basic
 public import LMLExplore.Probability.Moments.SubGaussian.Bounded
+public import Mathlib.InformationTheory.KullbackLeibler.Basic
 public import TauCeti.Probability.Distributions.Bernoulli.Basic
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # Gaussian and Bernoulli bandits
@@ -98,7 +99,7 @@ lemma hasSubgaussianMGF_gaussianBandit (μ : α → ℝ) (σ2 : ℝ≥0) (a : α
 lemma klDiv_gaussianBandit (μ μ' : α → ℝ) (hσ2 : σ2 ≠ 0) (a : α) :
     klDiv (gaussianBandit μ σ2 a) (gaussianBandit μ' σ2 a) =
       ENNReal.ofReal ((μ a - μ' a) ^ 2 / (2 * σ2)) := by
-  rw [gaussianBandit_apply, gaussianBandit_apply, klDiv_gaussianReal_gaussianReal_same_var hσ2]
+  rw [gaussianBandit_apply, gaussianBandit_apply, Real.klDiv_gaussianReal _ _ hσ2]
 
 /-- The arm laws of a Gaussian bandit with variance `σ2 ≠ 0` are members of the exponential family
 of `𝒩(0, σ2)`: the relative entropy between arm `a` of two Gaussian bandits is the divergence
@@ -136,7 +137,7 @@ lemma klDiv_eq_ofReal_expFamilyDiv_gaussianReal {α : Type*} {mα : MeasurableSp
     (hν : ∀ μ c, ν μ c = gaussianReal (μ c) (v c)) (μ μ' : α → ℝ) (c : α) :
     klDiv (ν μ c) (ν μ' c) =
       ENNReal.ofReal ((gaussianReal 0 (v c)).expFamilyDiv id (μ c) (μ' c)) := by
-  rw [hν, hν, klDiv_gaussianReal_gaussianReal_same_var (hv c), expFamilyDiv_gaussianReal 0 (hv c)]
+  rw [hν, hν, Real.klDiv_gaussianReal _ _ (hv c), expFamilyDiv_gaussianReal 0 (hv c)]
 
 end Gaussian
 

@@ -8,7 +8,8 @@ module
 public import LMLExplore.Analysis.InnerProductSpace.InvNormSq
 public import LMLExplore.Analysis.InnerProductSpace.OptimalDesign
 public import LMLExplore.Identification.Task.TransportationCost
-public import LMLExplore.InformationTheory.KullbackLeibler.Gaussian
+public import Mathlib.Probability.Distributions.Gaussian.Real
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # Transportation costs of linear models with Gaussian observations
@@ -77,7 +78,7 @@ lemma cost_gaussianReal_inner (hv : ∀ a, v a ≠ 0)
   rw [cost_def, inner_sum_smul_rankOne_apply_self, Finset.sum_div, ENNReal.ofReal_sum_of_nonneg]
   · refine Finset.sum_congr rfl fun a _ ↦ ?_
     have hva : (v a : ℝ) ≠ 0 := NNReal.coe_ne_zero.2 (hv a)
-    rw [hν, hν, klDiv_gaussianReal_gaussianReal_same_var (hv a), ← ENNReal.ofReal_mul (hw a),
+    rw [hν, hν, Real.klDiv_gaussianReal _ _ (hv a), ← ENNReal.ofReal_mul (hw a),
       inner_sub_right]
     congr 1
     field_simp

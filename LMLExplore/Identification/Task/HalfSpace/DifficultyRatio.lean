@@ -9,6 +9,7 @@ public import LMLExplore.Identification.StaticProportions
 public import LMLExplore.Identification.Task.HalfSpace.Basic
 public import LMLExplore.LinearAlgebra.Matrix.DotProduct
 import Mathlib.Algebra.Order.Star.Real
+import TauCeti.InformationTheory.KullbackLeibler.Gaussian
 
 /-!
 # Difficulty ratios of tasks with a flat boundary
@@ -100,7 +101,7 @@ theorem staticDifficulty_halfSpaceTask_gaussianReal {ν : (α → ℝ) → Kerne
       ENNReal.ofReal (2 * (∑ a, |u a| * √(v a : ℝ)) ^ 2 / (u ⬝ᵥ μ) ^ 2) := by
   rw [IdentTask.staticDifficulty_eq_charTime _ (correct_halfSpaceTask_eq_singleton _ _)
       fun _ _ a ↦ by
-        simp only [ν_halfSpaceTask, hν, klDiv_gaussianReal_gaussianReal_same_var (hv a),
+        simp only [ν_halfSpaceTask, hν, Real.klDiv_gaussianReal _ _ (hv a),
           sub_sq_comm],
     charTime_halfSpaceTask_gaussianReal hv hν hμ]
 
@@ -434,7 +435,7 @@ private lemma inv_maxRatio_staticDifficulty_le_of_hyperplane {task : IdentTask �
     (fun μ' h ↦ (task.mem_alternatives_iff.1 h.1).2)
     (fun μ' h ↦ task.staticDifficulty_ne_zero_of_mem_alternatives
       (task.mem_alternatives_iff.2 ⟨hμM, (task.mem_alternatives_iff.1 h.1).2.symm⟩)
-      fun a ↦ by simp [hν, klDiv_gaussianReal_gaussianReal_same_var (hv a)])
+      fun a ↦ by simp [hν, Real.klDiv_gaussianReal _ _ (hv a)])
     (fun μ' h ↦ hHtop μ' h.2 (((hball μ' (hball_of μ' h.2)).1).1
       (task.alternatives_subset_M μ h.1)))
   refine (ENNReal.inv_le_inv.2 (IdentTask.iSup_asymptoticRatio_le_maxRatio (D := D) fun μ' h ↦

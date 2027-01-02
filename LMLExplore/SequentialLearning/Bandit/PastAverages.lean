@@ -16,8 +16,8 @@ import LMLExplore.Analysis.SpecialFunctions.Pow.Asymptotics
 import LMLExplore.Data.ENat.Basic
 import LMLExplore.MeasureTheory.Function.ConvergenceInMeasure
 import LMLExplore.MeasureTheory.Function.LpSpace.TendstoInMeasure
-import LMLExplore.Probability.Distributions.Gaussian.HasGaussianLaw.Pi
 import LMLExplore.SequentialLearning.Bandit.CentralLimit
+import TauCeti.Probability.Distributions.Gaussian.Affine
 
 /-!
 # The joint limit of the noise of a bandit run and of the averages of its past
@@ -230,16 +230,18 @@ theorem tendstoInDistribution_inv_sqrt_mul_sumRewards_prodMk_sum_div_sub_bandit 
   -- the limit, as a Gaussian vector of a Euclidean space
   set v : 𝓐 ⊕ 𝓐 → NNReal := Sum.elim (fun a ↦ (w a * Var[f a; ν a]).toNNReal)
     fun a ↦ (w a * Var[f a; ν a]).toNNReal with hv
-  have hZ' : HasLaw (fun ω ↦ (MeasurableEquiv.sumPiEquivProdPi fun _ ↦ ℝ).symm (Z ω))
-      (Measure.pi fun i ↦ gaussianReal 0 (v i)) P' :=
-    (measurePreserving_sumPiEquivProdPi_symm fun i ↦ gaussianReal 0 (v i)).fun_comp_hasLaw hZ
+  have hZ' : HasLaw (fun ω ↦ toLp 2 ((MeasurableEquiv.sumPiEquivProdPi fun _ ↦ ℝ).symm (Z ω)))
+      (multivariateGaussian 0 (Matrix.diagonal fun i ↦ (v i : ℝ))) P' := by
+    rw [TauCeti.Probability.multivariateGaussian_diagonal_eq_map_pi]
+    exact HasLaw.fun_comp ⟨by fun_prop, rfl⟩
+      ((measurePreserving_sumPiEquivProdPi_symm fun i ↦ gaussianReal 0 (v i)).fun_comp_hasLaw hZ)
   -- the weighted noise
   let θ (t r : ℕ) (ω : Ω) : EuclideanSpace ℝ (𝓐 ⊕ 𝓐) :=
     (√(t : ℝ))⁻¹ • armPair 1 (harmonicWeight t r - 1) (A r ω)
   have hlim := tendstoInDistribution_sum_range_smul_bandit (fun _ ↦ h)
     (τ := fun t _ ↦ (t : WithTop ℕ)) (fun t ↦ isStoppingTime_const _ _) (by simp) (θ := θ)
     (fun t r ↦ ?_) (fun ε hε ↦ ?_) (f := fun p ↦ f p.1 p.2) ?_ hf2 h0
-    hZ'.hasGaussianLaw_toLp_pi_gaussianReal hZ'.integral_toLp_pi_gaussianReal fun u δ hδ ↦ ?_
+    hZ'.hasGaussianLaw (hZ'.integral_eq.trans integral_id_multivariateGaussian) fun u δ hδ ↦ ?_
   · -- the coordinates of the weighted noise
     convert! hlim.continuous_comp (g := fun x : EuclideanSpace ℝ (𝓐 ⊕ 𝓐) ↦
       (fun a ↦ x (.inl a), fun a ↦ x (.inr a))) (by fun_prop) using 1
@@ -260,7 +262,11 @@ theorem tendstoInDistribution_inv_sqrt_mul_sumRewards_prodMk_sum_div_sub_bandit 
   · -- the variances
     have hvar : Var[fun ω ↦ ⟪u, toLp 2 ((MeasurableEquiv.sumPiEquivProdPi fun _ ↦ ℝ).symm (Z ω))⟫;
         P'] = ∑ a, (u (.inl a) ^ 2 + u (.inr a) ^ 2) * (w a * Var[f a; ν a]) := by
-      rw [hZ'.variance_inner_toLp_pi_gaussianReal, Fintype.sum_sum_type, ← sum_add_distrib]
+      have hS : (Matrix.diagonal fun i ↦ (v i : ℝ)).PosSemidef := .diagonal fun i ↦ (v i).coe_nonneg
+      rw [(hZ'.inner_multivariateGaussian hS u).variance_eq, variance_id_gaussianReal,
+        Real.coe_toNNReal _ (by simpa using hS.dotProduct_mulVec_nonneg u)]
+      simp only [dotProduct, Matrix.mulVec_diagonal]
+      rw [Fintype.sum_sum_type, ← sum_add_distrib]
       refine sum_congr rfl fun a _ ↦ ?_
       have hwa : 0 ≤ w a := isClosed_Ici.mem_of_tendsto_measure_le_dist (P := fun _ ↦ P)
         (X := fun (t : ℕ) ω ↦ (pullCount A a t ω : ℝ) / t)
