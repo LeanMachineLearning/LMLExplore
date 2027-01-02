@@ -11,6 +11,7 @@ public import LMLExplore.EValues.Null.Polar
 public import Mathlib.MeasureTheory.Constructions.Polish.Basic
 import LMLExplore.EValues.ConstraintNull.Polar
 import LMLExplore.EValues.EffectiveSet.AnalyticNull
+import LMLExplore.EValues.EffectiveSet.SmoothedNull
 import LMLExplore.EValues.KLInf.Convex
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Add
 import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.StandardBorel

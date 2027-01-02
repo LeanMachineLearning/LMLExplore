@@ -6,25 +6,22 @@ Authors: LMLExplore contributors
 module
 
 public import LMLExplore.EValues.KLInf.Basic
-public import LMLExplore.MeasureTheory.Measure.SigmaConvex
 public import Mathlib.MeasureTheory.Constructions.Polish.Basic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.Probability.Kernel.Composition.MeasureComp
-import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.EValues.EffectiveSet.Basic
-import LMLExplore.EValues.EffectiveSet.CountableMixture
 import LMLExplore.EValues.EffectiveSet.SmoothedNull
 import LMLExplore.EValues.KLInf.Map
 import LMLExplore.InformationTheory.KullbackLeibler.KLIntegral.Basic
 import LMLExplore.MeasureTheory.Constructions.Polish.Basic
-import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.Separable
 import LMLExplore.MeasureTheory.Measure.ProbabilityMeasure.StandardBorel
+import LMLExplore.MeasureTheory.Measure.SigmaConvex
+import LMLExplore.MeasureTheory.Measure.Typeclasses.Probability
 import Mathlib.MeasureTheory.Measure.Prokhorov
 import TauCeti.MeasureTheory.MeasurableSpace.Analytic
 import TauCeti.MeasureTheory.MeasurableSpace.CountablyGenerated
 import TauCeti.MeasureTheory.Measure.ProbabilityMeasure.Borel
-import TauCeti.Topology.Instances.EReal
 
 /-!
 # The largest e-power of a measurable family of laws
@@ -49,15 +46,12 @@ space, with the integral mixtures of its members.
   `κ '' Θ₀` by at most `log (1 / (1 - t))`, over the priors `W` on the measurable set `Θ₀` under
   which countably many given measurable functions of the parameter, finite on `Θ₀`, are almost
   surely bounded.
-* `ProbabilityTheory.maxEPower_eq_klInf_sigmaConvexHull_of_frequently_le`: for a null `S` of
-  measures of mass at most one, and a set `𝒟` of measures of its effective null for which a bound of
-  this form holds for values of `t` arbitrarily close to `0`, the largest e-power of `S` is the
-  smallest relative entropy to the countable mixtures of members of `𝒟`.
 
 ## Implementation notes
 
 The null is first smoothed with a multiple `t • Q` of the alternative
-(`ProbabilityTheory.smoothedNull`), and the smoothing is then removed. For the first step, a
+(`ProbabilityTheory.smoothedNull`), and the smoothing is then removed
+(`ProbabilityTheory.maxEPower_eq_klInf_sigmaConvexHull_of_frequently_le`). For the first step, a
 measurable map to the Cantor space generates the σ-algebra of `𝓧`, and the parameters form a Borel
 subset of a compact metrizable space whose first coordinate is the image of the law `κ θ`. The
 result on the analytic sets of parameters of a continuous family of laws
@@ -88,118 +82,12 @@ open scoped ENNReal NNReal Topology
 
 namespace ProbabilityTheory
 
-/-! ### Removing the smoothing -/
-
-section Limit
-
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {Q : Measure Ω} [IsProbabilityMeasure Q]
-  {S 𝒟 : Set (Measure Ω)}
-
-/-- **The limit `t → 0` along a sequence** [EVR26, Note 72, proof of Theorem 3, Step 4]: let `R n`
-be measures of mass at most one and `t n ≤ 1` tend to `0`. If the relative entropy from `Q` to
-`(1 - t n) • R n + t n • Q` is at most `c` for every `n`, then the largest e-power of the null
-`{R n | n}` is at most `c`. -/
-private lemma maxEPower_range_le_of_forall_klIntegral_le {R : ℕ → Measure Ω}
-    (hR : ∀ n, R n univ ≤ 1) {t : ℕ → ℝ≥0∞} (ht : Tendsto t atTop (𝓝 0)) (ht1 : ∀ n, t n ≤ 1)
-    {c : EReal} (h : ∀ n, klIntegral Q ((1 - t n) • R n + t n • Q) ≤ c) :
-    maxEPower Q (range R) ≤ c := by
-  refine maxEPower_le_iff.2 fun E hE ↦ eintegral_le_of_forall_min_le fun k ↦ ?_
-  set a : ℝ≥0∞ := ENNReal.ofReal (Real.exp k) with ha
-  have hlim : Tendsto (fun n ↦ ((t n * a : ℝ≥0∞) : EReal) + c) atTop (𝓝 c) := by
-    have h1 : Tendsto (fun n ↦ t n * a) atTop (𝓝 0) := by
-      simpa using ENNReal.Tendsto.mul_const ht (.inr ENNReal.ofReal_ne_top)
-    simpa using EReal.Tendsto.add (EReal.tendsto_coe_ennreal.2 h1) (tendsto_const_nhds (x := c))
-      (.inl EReal.zero_ne_top) (.inl EReal.zero_ne_bot)
-  refine ge_of_tendsto' hlim fun n ↦ ?_
-  -- `E`, cut above at `exp k`, has mean at most `1 + t n * exp k` under the smoothed measure
-  set P := (1 - t n) • R n + t n • Q with hP
-  have hP1 : P univ ≤ 1 := measure_univ_le_one_of_mem_smoothedNull (S := {R n}) (ht1 n)
-    (by simpa using hR n) (smul_add_smul_mem_smoothedNull (mem_singleton _))
-  have hmean : ∀ P' ∈ ({P} : Set (Measure Ω)), ∫⁻ ω, min (E ω) a ∂P' ≤ 1 + t n * a := by
-    rintro _ rfl
-    rw [hP, lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure]
-    refine add_le_add (mul_le_one tsub_le_self ?_) ?_
-    · exact (lintegral_mono fun ω ↦ min_le_left _ _).trans (hE.lintegral_le_one (mem_range_self n))
-    · rw [smul_eq_mul]
-      gcongr
-      exact (lintegral_mono fun ω ↦ min_le_right _ _).trans (by simp)
-  have hlog (ω : Ω) : min (ENNReal.log (E ω)) k = ENNReal.log (min (E ω) a) := by
-    rw [ENNReal.log_monotone.map_min, ha, ENNReal.log_ofReal_exp]
-    simp
-  have htop : 1 + t n * a ≠ ∞ := by
-    have := ne_top_of_le_ne_top ENNReal.one_ne_top (ht1 n)
-    finiteness
-  have hle := eintegral_log_le_log_add_maxEPower (Q := Q) (hE.measurable.min measurable_const)
-    (by simp) htop hmean
-  rw [maxEPower_singleton hP1] at hle
-  simp only [hlog]
-  exact hle.trans (add_le_add (ENNReal.log_one_add_le _) (h n))
-
-/-- **Removing the smoothing** [EVR26, Note 72, proof of Theorem 3, Steps 4 and 5]. Let `S` be a
-null of measures of mass at most one and `𝒟` a set of measures of its effective null. If, for values
-of `t > 0` arbitrarily close to `0`, the infimum over `R ∈ 𝒟` of the relative entropy from `Q` to
-`(1 - t) • R + t • Q` is at most `maxEPower Q S + log (1 / (1 - t))`, then the largest e-power of
-`S` under `Q` is the smallest relative entropy from `Q` to the countable mixtures of members of
-`𝒟`. -/
-theorem maxEPower_eq_klInf_sigmaConvexHull_of_frequently_le (hS : ∀ P ∈ S, P univ ≤ 1)
-    (h𝒟 : 𝒟 ⊆ effectiveSet S)
-    (h : ∃ᶠ t in 𝓝[>] (0 : ℝ≥0∞), ⨅ R ∈ 𝒟, klIntegral Q ((1 - t) • R + t • Q) ≤
-      maxEPower Q S + ENNReal.log (1 - t)⁻¹) :
-    maxEPower Q S = klInf Q (sigmaConvexHull 𝒟) := by
-  refine le_antisymm ?_ (le_of_forall_gt_imp_ge_of_dense fun c hc ↦ ?_)
-  · rw [maxEPower_eq_klInf_effectiveSet hS]
-    exact klInf_anti (isSigmaConvex_effectiveSet.sigmaConvexHull_subset h𝒟)
-  obtain ⟨c', hc', hc'c⟩ := exists_between hc
-  -- a sequence `t n → 0` and measures `R n` of `𝒟` that are almost optimal for the smoothed null
-  have hlim : Tendsto (fun t : ℝ≥0∞ ↦ maxEPower Q S + ENNReal.log (1 - t)⁻¹) (𝓝[>] 0)
-      (𝓝 (maxEPower Q S)) := by
-    simpa using EReal.Tendsto.add (tendsto_const_nhds (x := maxEPower Q S))
-      (ENNReal.tendsto_log_inv_one_sub_nhds_zero.mono_left nhdsWithin_le_nhds)
-      (.inr EReal.zero_ne_bot) (.inr EReal.zero_ne_top)
-  have hlt : ∀ᶠ t : ℝ≥0∞ in 𝓝[>] 0, t ∈ Ioo 0 1 := Ioo_mem_nhdsGT zero_lt_one
-  obtain ⟨t, ht, htn⟩ := exists_seq_forall_of_frequently
-    (h.and_eventually (hlt.and (hlim.eventually (gt_mem_nhds hc'))))
-  have hR (n : ℕ) : ∃ R ∈ 𝒟, klIntegral Q ((1 - t n) • R + t n • Q) < c' := by
-    simpa only [iInf_lt_iff, exists_prop] using (htn n).1.trans_lt (htn n).2.2
-  choose R hR𝒟 hRc using hR
-  have hR1 (n : ℕ) : R n univ ≤ 1 := by
-    simpa using h𝒟 (hR𝒟 n) _ (isEVar_one hS)
-  have hle : maxEPower Q (range R) ≤ c' := maxEPower_range_le_of_forall_klIntegral_le hR1
-    (ht.mono_right nhdsWithin_le_nhds) (fun n ↦ (htn n).2.1.2.le) fun n ↦ (hRc n).le
-  -- the null `{R n | n}` is dominated
-  have (n : ℕ) : IsFiniteMeasure (R n) := ⟨(hR1 n).trans_lt ENNReal.one_lt_top⟩
-  rw [maxEPower_eq_iInf_klIntegral_sigmaConvexHull (μ := (Measure.sum R).toFinite)
-    (forall_mem_range.2 fun n ↦ (Measure.absolutelyContinuous_of_le (Measure.le_sum R n)).trans
-      (absolutelyContinuous_toFinite _)) (forall_mem_range.2 hR1), ← klInf_def] at hle
-  exact (klInf_anti (isSigmaConvex_sigmaConvexHull.sigmaConvexHull_subset
-    ((range_subset_iff.2 hR𝒟).trans subset_sigmaConvexHull))).trans (hle.trans hc'c.le)
-
-end Limit
-
 /-! ### A measurable family of laws, smoothed with the alternative -/
 
 section Kernel
 
 variable {Θ 𝓧 : Type*} [MeasurableSpace Θ] [StandardBorelSpace Θ] {m𝓧 : MeasurableSpace 𝓧}
   [MeasurableSpace.CountablyGenerated 𝓧]
-
-omit [StandardBorelSpace Θ] in
-/-- A probability measure `π` carried by a subset `K` of `j '' Θ₀`, for a measurable embedding `j`,
-is the image by `j` of a probability measure on `Θ` carried by the points of `Θ₀` sent to `K`. -/
-private lemma exists_map_eq_of_measure_compl_eq_zero {Y : Type*} [MeasurableSpace Y] {j : Θ → Y}
-    (hj : MeasurableEmbedding j) {K : Set Y} {Θ₀ : Set Θ} (hK : K ⊆ j '' Θ₀) {π : Measure Y}
-    [IsProbabilityMeasure π] (hπ : π Kᶜ = 0) :
-    ∃ W : Measure Θ, IsProbabilityMeasure W ∧ W.map j = π ∧ ∀ᵐ θ ∂W, θ ∈ Θ₀ ∧ j θ ∈ K := by
-  have hπj : ∀ᵐ y ∂π, y ∈ range j := by
-    filter_upwards [mem_ae_iff.2 hπ] with y hy using image_subset_range j Θ₀ (hK hy)
-  have hmap : (π.comap j).map j = π := by
-    rw [hj.map_comap, Measure.restrict_eq_self_of_ae_mem hπj]
-  refine ⟨π.comap j, hj.isProbabilityMeasure_comap hπj, hmap, ?_⟩
-  have h : ∀ᵐ y ∂(π.comap j).map j, y ∈ K := by
-    rw [hmap]
-    exact mem_ae_iff.2 hπ
-  filter_upwards [ae_of_ae_map hj.measurable.aemeasurable h] with θ hθ
-  exact ⟨hj.injective.mem_set_image.1 (hK hθ), hθ⟩
 
 /-- **Almost optimal priors for the null smoothed with the alternative** [EVR26, Note 72, proof of
 Theorem 3, Steps 1 to 3, and of Theorem 4]. Let `κ : Kernel Θ 𝓧` be a Markov kernel, with `Θ` a
@@ -246,7 +134,9 @@ theorem iInf_klIntegral_smul_comp_add_smul_le (Q : Measure 𝓧) [IsProbabilityM
   rw [himage, maxEPower_map_of_le_comap Q _ hφm hφ.ge] at hkey
   refine le_trans (le_iInf₂ fun π ⟨K, hKj, hK, hπK⟩ ↦ ?_) hkey
   -- Step 3: the prior on the parameters
-  obtain ⟨W, hW, hWj, hWK⟩ := exists_map_eq_of_measure_compl_eq_zero hj hKj hπK
+  obtain ⟨W, hW, hWj, hWK⟩ := hj.exists_isProbabilityMeasure_map_eq (s := Θ₀ ∩ j ⁻¹' K)
+    (mem_ae_iff.2 (by rwa [image_inter_preimage, inter_eq_self_of_subset_right hKj]))
+  simp only [mem_inter_iff, mem_preimage] at hWK
   have hWv (i : ι) : ∃ C : ℝ≥0, ∀ᵐ θ ∂W, v i θ ≤ C := by
     -- the coordinate `i` of the points of the compact set `K` is bounded
     obtain ⟨θ₁, hθ₁⟩ := hWK.exists
