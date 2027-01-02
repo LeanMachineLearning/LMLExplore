@@ -7,9 +7,11 @@ module
 
 public import LMLExplore.InformationTheory.ShannonEntropy.Rate
 public import LMLExplore.Probability.Process.WordProb
+public import Mathlib.Analysis.Asymptotics.ExpGrowth
 public import Mathlib.Dynamics.Ergodic.Ergodic
 public import Mathlib.MeasureTheory.MeasurableSpace.Invariants
 import LMLExplore.Algebra.BigOperators.Intervals
+import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecialFunctions.Log.Basic
 import LMLExplore.Analysis.SpecialFunctions.Log.ENNRealLog
 import LMLExplore.Dynamics.BirkhoffSum.Subadditive
@@ -28,7 +30,9 @@ that is, a law preserved by the shift, with `H(X_0) < ∞`. Let `Q(X_0, …, X_{
 probability of the first `n` letters (`ProbabilityTheory.wordProb`). This file proves that
 `-(1/n) log Q(X_0, …, X_{n-1})` converges, almost surely and in `L¹`, to a function that is
 invariant under the shift and whose mean is the entropy rate of `Q`
-(`InformationTheory.entropyRate`). If the shift is ergodic for `Q`, the limit is the entropy rate.
+(`InformationTheory.entropyRate`). If the shift is ergodic for `Q`, the limit is the entropy rate,
+and no finite measure `P` on the sequences has probabilities `P(X_0, …, X_{n-1})` that decrease at a
+smaller exponential rate, almost surely under `Q`.
 
 The condition `H(X_0) < ∞` holds for every law on a finite alphabet
 (`InformationTheory.shannonEntropy_ne_top`).
@@ -41,12 +45,18 @@ The condition `H(X_0) < ∞` holds for every law on a finite alphabet
 * `InformationTheory.tendsto_eLpNorm_neg_log_wordProb_div_sub` [Bre57; Chu61; AC88]: the convergence
   in `L¹` for a stationary law.
 * `InformationTheory.ae_tendsto_log_inv_wordProb_div_entropyRate` [Bre57; Chu61; AC88]: the almost
-  sure convergence to the entropy rate when the shift is ergodic for the law.
+  sure convergence to the entropy rate when the shift is ergodic for the law, and
+  `InformationTheory.ae_tendsto_neg_log_wordProb_div_entropyRate`: the same convergence in `EReal`.
+* `InformationTheory.ae_expGrowthSup_wordProb_le_neg_entropyRate`: if the shift is ergodic for `Q`,
+  then the probabilities of the first `n` letters under a finite measure `P` have, almost surely
+  under `Q`, an upper exponential growth at most `-entropyRate Q`.
 
 ## Implementation notes
 
 The logarithmic loss of a word is `(ENNReal.log (wordProb Q n ω)⁻¹).toENNReal`, in `[0, ∞]`, as in
-the definition of the Shannon entropy. The convergence in `L¹` is stated with real logarithms.
+the definition of the Shannon entropy. The convergence in `L¹` is stated with real logarithms. The
+version in `EReal`, for `-ENNReal.log (wordProb Q n ω) / n`, has the form of the limits of the
+likelihoods of Markov laws in `LMLExplore.InformationTheory.ShannonEntropy.MarkovCrossEntropy`.
 
 The proof is not one of the proofs of the references: it deduces the theorem from Kingman's
 subadditive ergodic theorem. Cut the word of the first `n` letters into blocks in all the possible
@@ -67,7 +77,9 @@ ways, and let `U n` be the sum over the ways to cut of the product over the bloc
 The proof is adapted from
 `EValuesResearch/ForLMLExplore/InformationTheory/ShannonMcMillanBreiman.lean` in
 `RemyDegenne/evalues_research` at commit `6db2ef6`, which has the almost sure convergence for an
-ergodic law.
+ergodic law. The version in `EReal` and the bound on the likelihoods of the finite measures are
+adapted from `EValuesResearch/Results/DependentNulls/Universal.lean` in the same repository at
+commit `d64e10e`.
 
 ## References
 
@@ -81,7 +93,7 @@ ergodic law.
 
 public section
 
-open Filter MeasureTheory ProbabilityTheory
+open ExpGrowth Filter MeasureTheory ProbabilityTheory
 open TauCeti.Probability (shift)
 open scoped ENNReal Topology
 
@@ -430,6 +442,38 @@ theorem ae_tendsto_log_inv_wordProb_div_entropyRate (hQ : Ergodic (shift A) Q)
   simp only [Function.const_apply, lintegral_const, measure_univ, mul_one] at hint
   filter_upwards [hL, hc] with ω hω hωc
   rwa [hωc, Function.const_apply, hint] at hω
+
+/-- **The theorem of Shannon, McMillan and Breiman for an ergodic law, in `EReal`** [Bre57; Chu61;
+AC88]. Let the shift be ergodic for the law `Q` of a sequence of letters of a countable alphabet,
+with `H(X_0) < ∞`. Then for `Q`-almost every `ω`, `-(1/n) log Q(ω_0, …, ω_{n-1})` converges to the
+entropy rate of `Q`. -/
+theorem ae_tendsto_neg_log_wordProb_div_entropyRate (hQ : Ergodic (shift A) Q)
+    (hQ0 : shannonEntropy (Q.map fun ω ↦ ω 0) ≠ ∞) :
+    ∀ᵐ ω ∂Q, Tendsto (fun n : ℕ ↦ -ENNReal.log (wordProb Q n ω) / (n : EReal)) atTop
+      (𝓝 (entropyRate Q : EReal)) := by
+  filter_upwards [ae_tendsto_log_inv_wordProb_div_entropyRate hQ hQ0] with ω hω
+  refine (EReal.tendsto_coe_ennreal.2 hω).congr' ?_
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  rw [EReal.coe_ennreal_div (by exact_mod_cast hn),
+    ENNReal.coe_toENNReal_log_inv (wordProb_le_one Q n ω), ENNReal.toEReal_natCast]
+
+/-- **No law of sequences predicts an ergodic sequence better than at its entropy rate.** Let the
+shift be ergodic for the law `Q` of a sequence of letters of a countable alphabet, with
+`H(X_0) < ∞`, and let `P` be a finite measure on the sequences. Then for `Q`-almost every `ω`, the
+`limsup` of `(1/n) log P(ω_0, …, ω_{n-1})` is at most minus the entropy rate of `Q`. -/
+theorem ae_expGrowthSup_wordProb_le_neg_entropyRate (hQ : Ergodic (shift A) Q)
+    (hQ0 : shannonEntropy (Q.map fun ω ↦ ω 0) ≠ ∞) (P : Measure (ℕ → A)) [IsFiniteMeasure P] :
+    ∀ᵐ ω ∂Q, expGrowthSup (fun n ↦ wordProb P n ω) ≤ -(entropyRate Q : EReal) := by
+  -- the likelihood ratios of `P` to `Q` have bounded means
+  have h (n : ℕ) : ∫⁻ ω, wordProb P n ω * (wordProb Q n ω)⁻¹ ∂Q ≤ P Set.univ := by
+    simpa [div_eq_mul_inv] using
+      lintegral_mul_wordProb_div_le (n := n) P Q (f := fun _ ↦ 1) measurable_const
+  filter_upwards [ae_tendsto_neg_log_wordProb_div_entropyRate hQ hQ0,
+    ae_expGrowthSup_le_neg_expGrowthInf (fun n ↦ by fun_prop)
+      (expGrowthSup_nonpos_of_eventually_le (measure_ne_top P _) (.of_forall h))] with ω hω hPQ
+  refine (hPQ.trans_eq ?_).trans (tendsto_neg_log_div_iff_expGrowth.1 hω).2
+  rw [← expGrowthSup_inv]
+  simp [Pi.inv_def]
 
 end Countable
 

@@ -7,11 +7,14 @@ module
 
 public import LMLExplore.InformationTheory.ShannonEntropy.Conditional
 public import LMLExplore.Probability.MarkovChain.MarkovOrder
+public import LMLExplore.Probability.Process.MaxWordProb
 public import Mathlib.Dynamics.Ergodic.Ergodic
+import LMLExplore.Analysis.Asymptotics.ExpGrowth
 import LMLExplore.Analysis.SpecificLimits.Basic
 import LMLExplore.Dynamics.BirkhoffSum.Average
 import LMLExplore.Dynamics.BirkhoffSum.Pointwise
 import Statlib.ForMathlib.EReal
+import TauCeti.Data.EReal.Operations
 import TauCeti.Probability.Kernel.Sub
 import TauCeti.Topology.Instances.EReal
 
@@ -30,7 +33,9 @@ the likelihoods of the Markov laws `P` of order `k` with kernel `κ`: almost sur
 `-(1/n) log P(X_0, …, X_{n-1})` tends to `c_Q(κ)` for all the laws `P` that give a positive
 probability to the first `k` letters `X_0, …, X_{k-1}`. On a finite alphabet, one null set is enough
 for all the kernels `κ`, and the lower bound on `-(1/n) log P(X_0, …, X_{n-1})` is uniform over all
-the kernels and all the laws.
+the kernels and all the laws of mass at most `1`. The largest likelihood over any set of these laws,
+with kernels `κ i`, then has an exponent too: the infimum of the `c_Q(κ i)` over the laws of the set
+that give a positive probability to the first `k` letters.
 
 The cross-entropy is infinite if `κ` gives probability `0` to a transition that has a positive
 probability under `Q`. The limits above hold in this case too, with the limit `∞`.
@@ -61,7 +66,11 @@ Countable and finite alphabets are assumed to have measurable singletons.
 * `InformationTheory.ae_eventually_forall_mul_markovCrossEntropy_le_neg_log_wordProb_div`: on a
   finite alphabet, for such a `Q`, almost surely, for every `r < 1` and all large `n`,
   `r * c_Q(κ) ≤ -(1/n) log P(X_0, …, X_{n-1})` for all the Markov kernels `κ` of order `k` and all
-  the Markov laws `P` with kernel `κ` that are probability measures.
+  the Markov laws `P` with kernel `κ` of mass at most `1`.
+* `InformationTheory.ae_tendsto_neg_log_maxWordProb_div`: on a finite alphabet, for such a `Q` and
+  Markov laws `P i` of order `k` of mass at most `1`, with Markov kernels `κ i`, the exponent of the
+  largest likelihood `⨆ i, P i(X_0, …, X_{n-1})` is almost surely the infimum of the `c_Q(κ i)` over
+  the `i` such that `P i` charges the first `k` letters.
 
 ## Implementation notes
 
@@ -73,12 +82,14 @@ are functions of the first `k + 1` letters, which take finitely many values.
 The file is adapted from
 `EValuesResearch/ForLMLExplore/InformationTheory/MarkovCrossEntropy.lean` and
 `EValuesResearch/ForLMLExplore/InformationTheory/TypicalSequence.lean` in
-`RemyDegenne/evalues_research` at commit `6db2ef6`, where the alphabet is finite.
+`RemyDegenne/evalues_research` at commit `6db2ef6`, where the alphabet is finite. The exponent of
+the largest likelihood is adapted from `EValuesResearch/Results/DependentNulls/StationaryRate.lean`
+in the same repository at commit `d64e10e`.
 -/
 
 public section
 
-open Filter MeasureTheory ProbabilityTheory TauCeti.Probability
+open ExpGrowth Filter MeasureTheory ProbabilityTheory TauCeti.Probability
 open scoped ENNReal NNReal Topology
 
 namespace InformationTheory
@@ -283,13 +294,13 @@ theorem ae_forall_kernel_tendsto_neg_log_wordProb_div (hQ : Ergodic (shift A) Q)
 stationary ergodic law of sequences of letters of a finite alphabet with measurable singletons, that
 is, a probability measure for which the shift is ergodic. For `Q`-almost every sequence `ω` and
 every `r < 1`, for all large `n`, `-(1/n) log P(ω 0, …, ω (n - 1))` is at least `r` times the
-cross-entropy of `κ` under `Q`, for all the Markov kernels `κ` of order `k` and all the probability
-measures `P` that are Markov laws of order `k` with kernel `κ`. How large `n` has to be depends on
-`ω` and `r`, but neither on `κ` nor on `P`. -/
+cross-entropy of `κ` under `Q`, for all the Markov kernels `κ` of order `k` and all the measures `P`
+of mass at most `1` that are Markov laws of order `k` with kernel `κ`. How large `n` has to be
+depends on `ω` and `r`, but neither on `κ` nor on `P`. -/
 theorem ae_eventually_forall_mul_markovCrossEntropy_le_neg_log_wordProb_div
     (hQ : Ergodic (shift A) Q) (k : ℕ) :
     ∀ᵐ ω ∂Q, ∀ r < (1 : ℝ≥0∞), ∀ᶠ n : ℕ in atTop, ∀ (κ : Kernel (Fin k → A) A) [IsMarkovKernel κ]
-      (P : Measure (ℕ → A)) [IsProbabilityMeasure P], IsMarkovLaw k κ P →
+      (P : Measure (ℕ → A)), P Set.univ ≤ 1 → IsMarkovLaw k κ P →
         ((r * markovCrossEntropy Q κ : ℝ≥0∞) : EReal) ≤
           -ENNReal.log (wordProb P n ω) / (n : EReal) := by
   have hg : Measurable fun ω : ℕ → A ↦ (initSeg k ω, ω k) := by fun_prop
@@ -302,16 +313,63 @@ theorem ae_eventually_forall_mul_markovCrossEntropy_le_neg_log_wordProb_div
   rw [mul_one] at hk
   rw [← map_add_atTop_eq_nat k, eventually_map]
   filter_upwards [hω r' hr', hk.eventually_const_lt hrr', eventually_ne_atTop 0]
-    with n hn hnk hn0 κ _ P _ hP
+    with n hn hnk hn0 κ _ P hP1 hP
+  have : IsFiniteMeasure P := ⟨hP1.trans_lt ENNReal.one_lt_top⟩
   have h := hn fun p ↦ (ENNReal.log (κ p.1 {p.2})⁻¹).toENNReal
   rw [laverage_eq_lintegral, ← markovCrossEntropy_def] at h
   rw [neg_log_wordProb_add_div hP hn0 ω]
   refine le_add_of_nonneg_of_le ?_ (EReal.coe_ennreal_le_coe_ennreal_iff.2 ?_)
-  · exact EReal.div_nonneg (by simpa using wordProb_le_one P k ω) (by positivity)
+  · have hPk := (wordProb_le_measure_univ P k ω).trans hP1
+    exact EReal.div_nonneg (by simpa using hPk) (by positivity)
   · calc r * markovCrossEntropy Q κ
         ≤ r' * (n / (n + k : ℕ)) * markovCrossEntropy Q κ := by gcongr
       _ = r' * markovCrossEntropy Q κ * (n / (n + k : ℕ)) := mul_right_comm _ _ _
       _ ≤ _ := by gcongr
+
+/-- **The exponent of the largest likelihood of a set of Markov laws of order `k`.** Let `Q` be a
+stationary ergodic law of sequences of letters of a finite alphabet with measurable singletons, that
+is, a probability measure for which the shift is ergodic, and let the measures `P i`, of mass at
+most `1`, be Markov laws of order `k` with Markov kernels `κ i`, for `i` in any type. For
+`Q`-almost every sequence `ω`, `-(1/n) log (⨆ i, P i(ω 0, …, ω (n - 1)))` tends to the infimum of
+the cross-entropies of the kernels `κ i` under `Q`, over the `i` such that `P i` gives a positive
+probability to the first `k` letters of `ω`. -/
+theorem ae_tendsto_neg_log_maxWordProb_div (hQ : Ergodic (shift A) Q) {ι : Type*}
+    {P : ι → Measure (ℕ → A)} (hP1 : ∀ i, P i Set.univ ≤ 1) {κ : ι → Kernel (Fin k → A) A}
+    [∀ i, IsMarkovKernel (κ i)] (hP : ∀ i, IsMarkovLaw k (κ i) (P i)) :
+    ∀ᵐ ω ∂Q, Tendsto
+      (fun n : ℕ ↦ -ENNReal.log (maxWordProb (Set.range P) n ω) / (n : EReal)) atTop
+      (𝓝 (⨅ (i : ι) (_ : wordProb (P i) k ω ≠ 0), markovCrossEntropy Q (κ i) : ℝ≥0∞)) := by
+  have hfin (i : ι) : IsFiniteMeasure (P i) := ⟨(hP1 i).trans_lt ENNReal.one_lt_top⟩
+  filter_upwards [ae_forall_kernel_tendsto_neg_log_wordProb_div hQ k,
+    ae_eventually_forall_mul_markovCrossEntropy_le_neg_log_wordProb_div hQ k] with ω hω hω'
+  refine tendsto_neg_log_div_iff_expGrowth.2 ⟨?_, ?_⟩
+  · -- the largest likelihood is at least the one of each law
+    rw [EReal.neg_le]
+    simp only [EReal.coe_ennreal_iInf, le_iInf_iff]
+    refine fun i hi ↦ EReal.neg_le.1 ?_
+    exact (tendsto_neg_log_div_iff_expGrowth.1 (hω (κ i) (P i) (hP i) hi)).1.trans
+      (expGrowthInf_monotone fun n ↦ wordProb_le_maxWordProb (Set.mem_range_self i) n ω)
+  · -- the lower bound on the exponents is uniform over the laws
+    set C := ⨅ (i : ι) (_ : wordProb (P i) k ω ≠ 0), markovCrossEntropy Q (κ i)
+    have h (r : ℝ≥0∞) (hr : r < 1) :
+        ((r * C : ℝ≥0∞) : EReal) ≤ -expGrowthSup fun n ↦ maxWordProb (Set.range P) n ω := by
+      refine EReal.le_neg_of_le_neg (Eventually.expGrowthSup_le ?_)
+      filter_upwards [hω' r hr, eventually_ge_atTop k, eventually_gt_atTop 0] with n hn hnk hn0
+      refine maxWordProb_le_iff.2 (Set.forall_mem_range.2 fun i ↦ ?_)
+      by_cases hi : wordProb (P i) k ω = 0
+      · exact ((antitone_wordProb (P i) ω hnk).trans_eq hi).trans zero_le
+      have hC : r * C ≤ r * markovCrossEntropy Q (κ i) := by
+        gcongr
+        exact iInf₂_le i hi
+      rw [← ENNReal.log_le_log_iff, EReal.log_exp, mul_comm, ← EReal.div_le_iff_le_mul
+        (by exact_mod_cast hn0) (EReal.natCast_ne_top n)]
+      rw [EReal.le_neg, ← EReal.neg_div]
+      exact (EReal.coe_ennreal_le_coe_ennreal_iff.2 hC).trans (hn (κ i) (P i) (hP1 i) (hP i))
+    have h0 : 0 ≤ -expGrowthSup fun n ↦ maxWordProb (Set.range P) n ω := by simpa using h 0 one_pos
+    rw [EReal.le_neg, ← EReal.coe_toENNReal h0, EReal.coe_ennreal_le_coe_ennreal_iff]
+    refine ENNReal.le_of_forall_lt_one_mul_le fun r hr ↦ ?_
+    rw [← EReal.coe_ennreal_le_coe_ennreal_iff, EReal.coe_toENNReal h0]
+    exact h r hr
 
 end Ergodic
 
