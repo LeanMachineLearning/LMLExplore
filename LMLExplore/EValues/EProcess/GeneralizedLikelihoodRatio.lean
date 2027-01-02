@@ -11,12 +11,12 @@ public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.EValues.Numeraire.LikelihoodRatio
 import LMLExplore.EValues.TestSupermartingale.IID
 import LMLExplore.InformationTheory.MethodOfTypes
-import LMLExplore.MeasureTheory.Constructions.Pi
 import LMLExplore.MeasureTheory.Integral.Lebesgue.Countable
 import LMLExplore.MeasureTheory.Measure.AEMeasurable
 import LMLExplore.Probability.Process.HittingTime
 import LMLExplore.Probability.ProductMeasure.LikelihoodRatio
 import LeanMachineLearning.ForMathlib.Probability.Process.HittingTime
+import TauCeti.MeasureTheory.Constructions.Pi
 
 /-!
 # The generalized likelihood ratio test of an i.i.d. null
@@ -188,7 +188,7 @@ lemma aemeasurable_glrProcess_of_countable_of_ae_mem [MeasurableSingletonClass �
     (S : Set (Measure 𝓧)) (n : ℕ) :
     AEMeasurable (glrProcess Q S n) (Measure.infinitePi fun _ : ℕ ↦ Q) := by
   have h : ∀ᵐ x ∂Measure.pi fun _ : Fin n ↦ Q, x ∈ univ.pi fun _ ↦ A := by
-    simpa only [mem_univ_pi] using Measure.ae_forall_apply_pi _ fun _ ↦ hQA
+    simpa only [mem_univ_pi] using Measure.ae_pi_of_ae fun _ ↦ hQA
   have hF := aemeasurable_of_countable_of_ae_mem (countable_univ_pi fun _ ↦ hA) h
     fun x ↦ ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i)
   refine (hF.comp_quasiMeasurePreserving
@@ -383,7 +383,7 @@ theorem lintegral_comp_initSeg_div_glrProcess_le [MeasurableSingletonClass 𝓧]
   set F : (Fin n → 𝓧) → ℝ≥0∞ := fun x ↦ E x / ⨅ P ∈ S, ∏ i, likelihoodRatio Q P (x i) with hF
   set B : Finset (Fin n → 𝓧) := Fintype.piFinset fun _ ↦ A
   have hB : ∀ᵐ x ∂Measure.pi fun _ : Fin n ↦ Q, x ∈ B := by
-    simpa only [B, Fintype.mem_piFinset] using Measure.ae_forall_apply_pi _ fun _ ↦ hA
+    simpa only [B, Fintype.mem_piFinset] using Measure.ae_pi_of_ae fun _ ↦ hA
   have hmp := measurePreserving_initSeg (fun _ ↦ Q) n
   have hFm : AEMeasurable F ((Measure.infinitePi fun _ : ℕ ↦ Q).map (initSeg n)) :=
     hmp.map_eq ▸ aemeasurable_of_countable_of_ae_mem B.countable_toSet hB F

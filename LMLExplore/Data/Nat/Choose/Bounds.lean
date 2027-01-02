@@ -18,8 +18,6 @@ consequences for binomial coefficients and the likelihoods of words.
 * `Nat.choose_le_exp_one_mul_div_pow`: `n.choose k ≤ (e n / k) ^ k`, from Mathlib's
   `Nat.choose_le_pow_div` and `k ^ k / k! ≤ e ^ k`.
 * `Nat.choose_add_le_exp_one_mul_one_add_div_pow`: `binom(n + k, k) ≤ (e (1 + n / k)) ^ k`.
-* `Nat.choose_add_sub_one_le_add_one_pow`: `binom(k + n - 1, n) ≤ (n + 1) ^ (k - 1)`, a bound on the
-  number of multisets of size `n` of a set of `k` points.
 * `Nat.multinomial_mul_prod_pow_le_one`: for `p` nonnegative on `s` with sum at most `1`, the term
   `multinomial s f * ∏ i ∈ s, p i ^ f i` of the multinomial expansion of `(∑ i ∈ s, p i) ^ n` is at
   most `1`. For a probability vector `p`, it is the probability of the counts `f` in `n` independent
@@ -70,15 +68,6 @@ theorem choose_add_le_exp_one_mul_one_add_div_pow (n k : ℕ) :
     push_cast
     field_simp
     ring
-
-/-- **The number of multisets of size `n` of `k` points**, `binom(k + n - 1, n)`, is at most
-`(n + 1) ^ (k - 1)`. The subtractions are those of natural numbers, and `k` can be `0`. -/
-theorem choose_add_sub_one_le_add_one_pow (k n : ℕ) :
-    (k + n - 1).choose n ≤ (n + 1) ^ (k - 1) := by
-  rcases k with _ | k
-  · rcases n with _ | n <;> simp
-  · rw [Nat.add_sub_cancel, show k + 1 + n - 1 = n + k by lia, choose_symm_add]
-    exact choose_add_le_add_one_pow n k
 
 /-- **A multinomial probability is at most one**: for `p` nonnegative on `s` with
 `∑ i ∈ s, p i ≤ 1`, `multinomial s f * ∏ i ∈ s, p i ^ f i ≤ 1`. This term of the multinomial

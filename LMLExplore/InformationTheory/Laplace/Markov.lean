@@ -11,6 +11,7 @@ public import LMLExplore.Probability.Process.WordProb
 public import TauCeti.Probability.Process.PathLaw.Shift
 import LMLExplore.MeasureTheory.Measure.Weighted
 import LMLExplore.Probability.Kernel.Basic
+import TauCeti.Data.Nat.Choose.Bounds
 
 /-!
 # Laplace's rule for Markov chains of any order
@@ -177,7 +178,8 @@ theorem prod_le_pow_mul_prod_condLaplacePredictor {p : γ → α → ℝ} (hp0 :
         (n + 1) ^ (Fintype.card α - 1) :=
     calc ((Fintype.card α + pullCount C c n ω - 1).choose (pullCount C c n ω) : ℝ)
         ≤ (pullCount C c n ω + 1) ^ (Fintype.card α - 1) := by
-          exact_mod_cast Nat.choose_add_sub_one_le_add_one_pow _ _
+          rw [← Nat.multichoose_eq]
+          exact_mod_cast Nat.multichoose_le_add_one_pow _ _
       _ ≤ (n + 1) ^ (Fintype.card α - 1) := by
           gcongr
           exact pullCount_le _ _ _

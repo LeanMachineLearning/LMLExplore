@@ -8,7 +8,6 @@ module
 public import LMLExplore.EValues.BipolarRate.Basic
 public import LMLExplore.EValues.EProcess.Basic
 public import LMLExplore.EValues.EProcess.GeneralizedLikelihoodRatio
-import LMLExplore.Data.Nat.Choose.Bounds
 import LMLExplore.EValues.BipolarRate.EProcess
 import LMLExplore.EValues.BipolarRate.Numeraire.Basic
 import LMLExplore.EValues.Numeraire.LikelihoodRatio
@@ -17,6 +16,7 @@ import LMLExplore.InformationTheory.KullbackLeibler.Variational
 import LMLExplore.MeasureTheory.Integral.EReal
 import LMLExplore.Probability.HasLaw
 import LMLExplore.Probability.ProductMeasure
+import TauCeti.Data.Nat.Choose.Bounds
 
 /-!
 # The price of validity at every stopping time
@@ -484,8 +484,8 @@ theorem maxLogGrowth_le_eintegral_log_glrProcess_add_mul_log [MeasurableSingleto
   calc ENNReal.log ((#A + n - 1).choose n)
   _ ≤ ENNReal.log (ENNReal.ofReal ((n + 1) ^ (#A - 1))) := by
     refine ENNReal.log_le_log ?_
-    rw [← ENNReal.ofReal_natCast]
-    exact ENNReal.ofReal_le_ofReal (mod_cast Nat.choose_add_sub_one_le_add_one_pow _ _)
+    rw [← Nat.multichoose_eq, ← ENNReal.ofReal_natCast]
+    exact ENNReal.ofReal_le_ofReal (mod_cast Nat.multichoose_le_add_one_pow _ _)
   _ = ((#A - 1 : ℕ) * Real.log (n + 1) : ℝ) := by
     rw [ENNReal.log_ofReal_of_pos (by positivity), Real.log_pow]
 
