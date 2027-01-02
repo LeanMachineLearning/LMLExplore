@@ -7,7 +7,7 @@ module
 
 public import LMLExplore.EValues.BipolarRate.MinSampleSize
 public import LMLExplore.EValues.BipolarRate.Numeraire.Price
-import LMLExplore.MeasureTheory.Integral.Lebesgue.ENat
+import LMLExplore.EValues.Numeraire
 import TauCeti.Probability.Process.Stopping
 
 /-!
@@ -115,6 +115,35 @@ theorem IsLevelStoppingTime.setLIntegral_inv_seqNumeraire_le
       ((hφm.comp (Filtration.measurable_piLT_initSeg le_rfl)).div_const β)
   _ = β := mul_one β
 
+/-- On the samples where the numeraire of `n` observations is at most `c`, the law `Q^n` is at most
+`c` times a member of the effective null. -/
+private lemma exists_restrict_numeraire_le_smul (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (hS : ∀ P ∈ S, IsProbabilityMeasure P) (n : ℕ) {c : ℝ≥0∞} (hc : c ≠ ∞) :
+    ∃ R ∈ effectiveSet (sampleNull S n), (Measure.pi fun _ ↦ Q).restrict
+      {x | numeraire (Measure.pi fun _ ↦ Q) (sampleNull S n) x ≤ c} ≤ c • R := by
+  have hS1 := measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hS P hP).measure_univ.le) n
+  have hX := isNumeraire_numeraire (Measure.pi fun _ ↦ Q) hS1
+  have hm := hX.measurable
+  refine ⟨_, hX.withDensity_inv_mem_effectiveSet, ?_⟩
+  rw [← withDensity_smul _ (by fun_prop),
+    ← withDensity_indicator_one (measurableSet_le hm measurable_const)]
+  refine withDensity_mono ?_
+  filter_upwards [hX.ae_ne_zero hS1] with x hx0
+  refine indicator_apply_le' (fun hx ↦ ?_) fun _ ↦ zero_le
+  rw [Pi.one_apply, Pi.smul_apply, smul_eq_mul, ← div_eq_mul_inv,
+    ENNReal.le_div_iff_mul_le (.inl hx0) (.inr hc), one_mul]
+  exact hx
+
+/-- The probability that the numeraire of the first `n` observations is more than `c`, as that of an
+event of samples of `n` observations. -/
+private lemma measure_lt_seqNumeraire (Q : Measure 𝓧) [IsProbabilityMeasure Q]
+    (S : Set (Measure 𝓧)) (n : ℕ) (c : ℝ≥0∞) :
+    Measure.infinitePi (fun _ : ℕ ↦ Q) {x | c < seqNumeraire Q S n x} = Measure.pi (fun _ ↦ Q)
+      {x | numeraire (Measure.pi fun _ ↦ Q) (sampleNull S n) x ≤ c}ᶜ := by
+  simp only [seqNumeraire_apply, compl_ofPred, not_le]
+  exact (measurePreserving_initSeg (fun _ ↦ Q) n).measure_preimage
+    (measurableSet_lt measurable_const (measurable_numeraire _ _)).nullMeasurableSet
+
 /-- **No sequential test is faster than the numeraires** [EVR26, Note 60, inequality (2.1)]. Let `τ`
 be a sequential test of level `α` of the i.i.d. null of a set `S` of probability measures, that
 reads auxiliary variables with a probability law `π`, independent of the observations and revealed
@@ -127,30 +156,10 @@ theorem IsLevelStoppingTime.measure_le_natCast_le_mul_add_measure_seqNumeraire
     (n : ℕ) {c : ℝ≥0∞} (hc : c ≠ ∞) :
     π.prod (Measure.infinitePi fun _ : ℕ ↦ Q) {ω | τ ω ≤ n} ≤
       c * α + Measure.infinitePi (fun _ : ℕ ↦ Q) {x | c < seqNumeraire Q S n x} := by
-  set μ := π.prod (Measure.infinitePi fun _ : ℕ ↦ Q)
-  have hE := measurable_seqNumeraire Q S n
-  have hs : MeasurableSet {ω | τ ω ≤ n} :=
-    (𝒢.prod Filtration.piLT).le n _ (hτ.isStoppingTime.measurableSet_le_natCast n)
-  have hsnd : μ {ω | c < seqNumeraire Q S n ω.2} =
-      Measure.infinitePi (fun _ : ℕ ↦ Q) {x | c < seqNumeraire Q S n x} :=
-    measurePreserving_snd.measure_preimage (measurableSet_lt measurable_const hE).nullMeasurableSet
-  rcases eq_or_ne c 0 with rfl | hc0
-  · -- the numeraire is almost surely positive
-    have h : Measure.infinitePi (fun _ : ℕ ↦ Q) {x | 0 < seqNumeraire Q S n x} = 1 :=
-      (mem_ae_iff_prob_eq_one (measurableSet_lt measurable_const hE)).1 <| (ae_seqNumeraire_ne_zero
-        (fun P hP ↦ (hS P hP).measure_univ.le) n).mono fun _ ↦ pos_iff_ne_zero.2
-    simpa [h] using prob_le_one
-  rw [← hsnd]
-  refine (measure_mono (t := {ω | seqNumeraire Q S n ω.2 ≤ c} ∩ {ω | τ ω ≤ n} ∪
-    {ω | c < seqNumeraire Q S n ω.2}) fun ω hω ↦ ?_).trans ((measure_union_le _ _).trans ?_)
-  · exact (le_or_gt (seqNumeraire Q S n ω.2) c).imp (fun h ↦ ⟨h, hω⟩) id
-  gcongr
-  -- Markov's inequality for the inverse of the numeraire on the event `{τ ≤ n}`
-  have hM := meas_ge_le_lintegral_div (μ := μ.restrict {ω | τ ω ≤ n}) (ε := c⁻¹)
-    (f := fun ω ↦ (seqNumeraire Q S n ω.2)⁻¹) (by fun_prop) (by simpa using hc) (by simpa using hc0)
-  rw [Measure.restrict_apply' hs, div_eq_mul_inv, inv_inv, mul_comm] at hM
-  simp only [ENNReal.inv_le_inv] at hM
-  exact hM.trans (by gcongr; exact hτ.setLIntegral_inv_seqNumeraire_le hS n)
+  obtain ⟨R, hR, h⟩ := exists_restrict_numeraire_le_smul Q hS n hc
+  rw [measure_lt_seqNumeraire]
+  exact hτ.measure_le_natCast_le_mul_add_measure_compl hS
+    (measurableSet_le (measurable_numeraire _ _) measurable_const) hR h
 
 /-- **The numeraires bound the smallest expected number of observations from below**, also for the
 tests that read a uniform variable known at the start. Let `S` be a set of probability measures and
@@ -161,17 +170,10 @@ theorem tsum_one_sub_le_minRandSampleSize (hS : ∀ P ∈ S, IsProbabilityMeasur
     {c : ℕ → ℝ≥0∞} (hc : ∀ n, c n ≠ ∞) :
     ∑' n, (1 - (c n * α + Measure.infinitePi (fun _ : ℕ ↦ Q) {x | c n < seqNumeraire Q S n x})) ≤
       minRandSampleSize Q S α := by
-  refine le_minRandSampleSize_iff.2 fun τ hτ ↦ ?_
-  rw [lintegral_toENNReal_eq_tsum_measure_lt hτ.isStoppingTime.measurable'.aemeasurable]
-  refine tsum_le_tsum fun n ↦ tsub_le_iff_right.2 ?_
-  set μ := (volume : Measure unitInterval).prod (Measure.infinitePi fun _ : ℕ ↦ Q)
-  calc 1
-  _ = μ univ := measure_univ.symm
-  _ ≤ μ {ω | (n : WithTop ℕ) < τ ω} + μ {ω | τ ω ≤ n} :=
-    (measure_mono fun ω _ ↦ lt_or_ge (n : WithTop ℕ) (τ ω)).trans (measure_union_le _ _)
-  _ ≤ _ := by
-    gcongr
-    exact hτ.measure_le_natCast_le_mul_add_measure_seqNumeraire hS n (hc n)
+  choose R hR h using fun n ↦ exists_restrict_numeraire_le_smul Q hS n (hc n)
+  simp only [measure_lt_seqNumeraire]
+  exact tsum_one_sub_le_minRandSampleSize_of_restrict_le hS α
+    (fun n ↦ measurableSet_le (measurable_numeraire _ _) measurable_const) hR h
 
 /-- **The numeraires at checkpoints bound the smallest expected number of observations from above**
 [EVR26, Note 60, proof of Theorem 1 (B)]. Let `S` be a set of probability measures, `Q` a

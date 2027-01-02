@@ -60,6 +60,8 @@ log-likelihood ratio of two finite products is the sum of those of the factors.
 * `MeasureTheory.llr_withDensity_ae_eq`: `llr μ (ν.withDensity f) = llr μ ν - log f`,
   `μ`-almost everywhere, when `μ ≪ ν.withDensity f`, for σ-finite `μ`, `ν` and `ν.withDensity f`
   and an almost everywhere measurable `f`.
+* `MeasureTheory.llr_add_right_of_mutuallySingular`: `llr μ (ν + ν') = llr μ ν`, `μ`-almost
+  everywhere, when `μ ≪ ν` and `μ ⟂ₘ ν'`, for an s-finite `μ` and σ-finite `ν` and `ν'`.
 * `MeasureTheory.restrict_setOf_llr_le_le_smul`: the restriction of `μ` to `{x | llr μ ν x ≤ a}` is
   at most `exp a • ν`, when `μ ≪ ν`.
 * `MeasureTheory.llr_pi_ae_eq`: `llr (Measure.pi μ) (Measure.pi ν) x = ∑ i, llr (μ i) (ν i) (x i)`
@@ -185,6 +187,13 @@ theorem llr_withDensity_ae_eq [SigmaFinite μ] [SigmaFinite ν] {f : α → ℝ�
   beta_reduce
   rw [h2]
   ring
+
+/-- For an s-finite measure `μ` and σ-finite measures `ν` and `ν'` with `μ ≪ ν` and `μ ⟂ₘ ν'`, the
+log-likelihood ratios of `μ` against `ν + ν'` and against `ν` are equal `μ`-almost everywhere. -/
+theorem llr_add_right_of_mutuallySingular {ν' : Measure α} [SFinite μ] [SigmaFinite ν]
+    [SigmaFinite ν'] (hμν : μ ≪ ν) (hμν' : μ ⟂ₘ ν') : llr μ (ν + ν') =ᵐ[μ] llr μ ν := by
+  filter_upwards [Measure.rnDeriv_add_right_of_mutuallySingular_left hμν hμν'] with x hx
+  simp only [llr_def, hx]
 
 /-- **Change of measure where the log-likelihood ratio is bounded.** If `μ ≪ ν`, the restriction of
 `μ` to the set where `llr μ ν` is at most `a` is at most `exp a • ν`. -/

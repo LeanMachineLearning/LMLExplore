@@ -65,6 +65,9 @@ three moments satisfy `m₁ m₃ ≤ m₂ ^ 2`, the equality case of the Cauchy�
 * `ProbabilityTheory.sqrt_variance_le_of_abs_le`: `|X| ≤ B` almost surely gives `√Var[X; μ] ≤ B`.
 * `ProbabilityTheory.sq_covariance_le_variance_mul_variance`: the Cauchy–Schwarz inequality
   `cov[X, Y; μ] ^ 2 ≤ Var[X; μ] * Var[Y; μ]`.
+* `ProbabilityTheory.variance_sum_le_sum_variance`: the variance of a finite sum of square
+  integrable variables whose pairwise covariances are at most `0` is at most the sum of their
+  variances.
 * `ProbabilityTheory.sqrt_variance_add_le`: `√Var[X + Y; μ] ≤ √Var[X; μ] + √Var[Y; μ]`.
 * `ProbabilityTheory.sqrt_variance_le_sqrt_variance_add_of_abs_sub_le`: if `|X - Y| ≤ D` almost
   surely, then `√Var[X; μ] ≤ √Var[Y; μ] + D`.
@@ -165,6 +168,20 @@ theorem eLpNorm_two_sum_sub_integral {ι : Type*} {s : Finset ι} {Y : ι → β
   congr with b
   simp only [Finset.sum_apply, Finset.sum_sub_distrib]
   rw [integral_finsetSum _ fun i hi ↦ (hY i hi).integrable one_le_two]
+
+/-- The variance under a finite measure of a finite sum of square integrable random variables, any
+two of which have a covariance at most `0`, is at most the sum of their variances. -/
+theorem variance_sum_le_sum_variance {ι : Type*} {s : Finset ι} {Y : ι → β → ℝ}
+    (hY : ∀ i ∈ s, MemLp (Y i) 2 μ)
+    (hcov : (s : Set ι).Pairwise fun i j ↦ cov[Y i, Y j; μ] ≤ 0) :
+    Var[∑ i ∈ s, Y i; μ] ≤ ∑ i ∈ s, Var[Y i; μ] := by
+  classical
+  rw [variance_sum' hY]
+  refine Finset.sum_le_sum fun i hi ↦ ?_
+  rw [← Finset.add_sum_erase _ _ hi, covariance_self (hY i hi).aemeasurable]
+  refine add_le_of_nonpos_right (Finset.sum_nonpos fun j hj ↦ ?_)
+  rw [Finset.mem_erase] at hj
+  exact hcov hi hj.2 hj.1.symm
 
 end FiniteMeasure
 
