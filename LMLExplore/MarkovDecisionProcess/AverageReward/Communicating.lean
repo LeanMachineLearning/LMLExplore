@@ -11,6 +11,7 @@ public import LMLExplore.MarkovDecisionProcess.Diameter
 import LMLExplore.Analysis.FixedPoint.VanishingDiscount
 import LMLExplore.MarkovDecisionProcess.AverageReward.Verification
 import LMLExplore.MarkovDecisionProcess.Optimality
+import LMLExplore.MeasureTheory.Integral.Bochner.Basic
 
 /-!
 # The average-reward optimality equation of communicating MDPs
@@ -115,8 +116,7 @@ theorem sub_le_mul_toReal_diameter_of_bellman_eq (hR : ∀ p, ∀ᵐ x ∂(M.R p
     have hT : M.bellman 1 h s ≤ b + ⨆ s, h s := by
       refine (bellman_le_iff (bddAbove_range_lookahead hR hhB s)).2 fun a' ↦ ?_
       have hint : ∫ s', h s' ∂(M.P (s, a')) ≤ ⨆ s, h s :=
-        (convex_Iic _).integral_mem isClosed_Iic (ae_of_all _ (le_ciSup hbdd))
-          (integrable_of_abs_le hh hhB _)
+        integral_le_const (integrable_of_abs_le hh hhB _) (ae_of_all _ (le_ciSup hbdd))
       rw [lookahead_def, NNReal.coe_one, one_mul]
       linarith [(hr (s, a')).2]
     linarith [heq s]
@@ -141,8 +141,8 @@ theorem optValue_sub_optValue_le_mul_toReal_diameter [Nonempty 𝓢] (hγ : γ <
   -- `r p + γ ∫ v* dP p ≤ v* p.1`, and `∫ v* dP p ≤ b / (1 - γ)`
   have h1 := optQValue_le_optValue hγ hR p.1 p.2
   have h2 : ∫ s, M.optValue γ s ∂(M.P p) ≤ b / (1 - γ) :=
-    (convex_Iic _).integral_mem isClosed_Iic
-      (ae_of_all _ (optValue_le_div_one_sub hγ hR fun p ↦ (hr p).2)) (integrable_optValue hγ hR _)
+    integral_le_const (integrable_optValue hγ hR _)
+      (ae_of_all _ (optValue_le_div_one_sub hγ hR fun p ↦ (hr p).2))
   rw [optQValue_def] at h1
   rw [le_div_iff₀ (one_sub_coe_pos hγ)] at h2
   linarith [(hr p).1]
