@@ -174,7 +174,7 @@ theorem numeraireEqRnDeriv_pointwiseClosure_tfae [IsProbabilityMeasure Q]
   -- the closure is compact in total variation
   tfae_have 3 → 5 := fun h ↦ (isTVCompact_pointwiseClosure ENNReal.one_ne_top
     fun R hR ↦ (hcl R hR).measure_univ).numeraireEqRnDeriv_of_numeraire_sampleNull_two_ae_eq_prod
-      hcl hQcl ((numeraire_sampleNull_pointwiseClosure_ae_eq_prod_iff hS1 2).2 h)
+      hcl1 hQcl ((numeraire_sampleNull_pointwiseClosure_ae_eq_prod_iff hS1 2).2 h)
   tfae_have 4 → 2 := fun h ↦
     hasAnytimeNumeraire_iff.2 ⟨_, fun _ hτ ⟨_, hτN⟩ ↦ h.isNumeraireAt hS hQ hτ hτN⟩
   tfae_have 2 → 1 := fun h ↦ h.hasNumeraireEProcess hS
@@ -197,7 +197,8 @@ theorem numeraireEqRnDeriv_pointwiseClosure_maxLogGrowth_tfae [IsProbabilityMeas
     (hcl P (subset_pointwiseClosure hP)).measure_univ.le
   simpa only [maxLogGrowth_pointwiseClosure Q hS1] using
     (isTVCompact_pointwiseClosure ENNReal.one_ne_top fun R hR ↦
-      (hcl R hR).measure_univ).numeraireEqRnDeriv_maxLogGrowth_tfae hcl hd
+      (hcl R hR).measure_univ).numeraireEqRnDeriv_maxLogGrowth_tfae
+        (fun R hR ↦ (hcl R hR).measure_univ.le) hd
 
 /-- **Numeraires that form an e-process are likelihood ratios to null laws** [EVR26, e-values
 atlas]. On a countable space with measurable singletons, let `Q` be a probability measure and `S` a

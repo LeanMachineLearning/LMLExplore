@@ -336,7 +336,8 @@ theorem not_forall_exists_etvDist_lt_of_isLevelStoppingTime
     ¬ ∀ ε > 0, ∃ P ∈ S₁, etvDist P Q < ε := fun hQ ↦ by
   -- power one makes the bipolar rate positive, and a limit in total variation makes it zero
   have h25 := (exists_isLevelStoppingTime_ae_lt_top_bipolarRate_tfae hS₁ Q).out 2 5
-  exact (h25.1 ⟨α, hα, τ, hτ, hτQ⟩).ne' (bipolarRate_eq_zero_of_forall_exists_etvDist_lt hS₁ hQ)
+  exact (h25.1 ⟨α, hα, τ, hτ, hτQ⟩).ne' (bipolarRate_eq_zero_of_forall_exists_etvDist_lt
+    (fun P hP ↦ (hS₁ P hP).measure_univ.le) hQ)
 
 section Countable
 

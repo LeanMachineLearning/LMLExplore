@@ -29,10 +29,10 @@ import Mathlib.Algebra.BigOperators.Intervals
   parts adding up to that sum plus their negative parts.
 * `ENNReal.mul_iInf_sum_mul_le_iInf_sum_mul`: an infimum `⨅ i ∈ S, ∑ a, w a * k i a` of weighted
   sums is monotone and positively homogeneous in the weights `w`.
-* `ENNReal.one_sub_mul_le_one_sub_add_one_sub`: `1 - a * b ≤ (1 - a) + (1 - b)`, the union
-  bound for two independent events.
-* `ENNReal.one_sub_prod_le_sum_one_sub`: `1 - ∏ i ∈ s, m i ≤ ∑ i ∈ s, (1 - m i)`, the union
-  bound for independent events of probabilities `1 - m i`.
+* `ENNReal.prod_sub_prod_le_pow_mul_sum_sub`: for `a i ≤ C`,
+  `∏ i ∈ s, a i - ∏ i ∈ s, b i ≤ C ^ (#s - 1) * ∑ i ∈ s, (a i - b i)`. For `a = 1` and `C = 1`, this
+  is the union bound `1 - ∏ i ∈ s, b i ≤ ∑ i ∈ s, (1 - b i)` for independent events of probabilities
+  `1 - b i`.
 * `ENNReal.prod_add_add_one_le`: `∏ i ∈ s, (u i + v i) + 1 ≤ ∏ i ∈ s, u i + ∏ i ∈ s, (1 + v i)` for
   `u i ≤ 1`: adding the `v i` to the factors increases the product most at `u = 1`.
 * `ENNReal.sum_Ico_div_mul_add_one_add_div`: for `m ≤ n`, the sum of the gaps
@@ -116,31 +116,40 @@ lemma mul_iInf_sum_mul_le_iInf_sum_mul {ι α : Type*} [Fintype α] {S : Set ι}
   rw [← mul_assoc]
   exact mul_le_mul_left (h a) _
 
-/-- One minus a product of two extended nonnegative reals is at most the sum of the numbers
-`1 - a` and `1 - b`: the union bound for two independent events of probabilities `1 - a` and
-`1 - b`. -/
-lemma one_sub_mul_le_one_sub_add_one_sub (a b : ℝ≥0∞) : 1 - a * b ≤ (1 - a) + (1 - b) := by
-  rcases le_total 1 a with ha | ha
-  · exact (tsub_le_tsub_left (le_mul_of_one_le_left' ha) 1).trans le_add_self
-  rcases le_total 1 b with hb | hb
-  · exact (tsub_le_tsub_left (le_mul_of_one_le_right' hb) 1).trans le_self_add
-  -- For `a, b ≤ 1`: `1 = (1 - a) + a` and `a = a * (1 - b) + a * b ≤ (1 - b) + a * b`.
-  refine tsub_le_iff_right.2 ?_
-  calc (1 : ℝ≥0∞) = (1 - a) + (a * (1 - b) + a * b) := by
-        rw [← mul_add, tsub_add_cancel_of_le hb, mul_one, tsub_add_cancel_of_le ha]
-  _ ≤ (1 - a) + ((1 - b) + a * b) := by gcongr; exact mul_le_of_le_one_left' ha
-  _ = (1 - a) + (1 - b) + a * b := (add_assoc _ _ _).symm
-
-/-- One minus a product of extended nonnegative reals is at most the sum of the numbers
-`1 - m i`: the union bound for independent events of probabilities `1 - m i`. -/
-lemma one_sub_prod_le_sum_one_sub {ι : Type*} (s : Finset ι) (m : ι → ℝ≥0∞) :
-    1 - ∏ i ∈ s, m i ≤ ∑ i ∈ s, (1 - m i) := by
-  classical
-  induction s using Finset.induction with
-  | empty => simp
-  | insert j s hj ih =>
-    rw [Finset.prod_insert hj, Finset.sum_insert hj]
-    exact (one_sub_mul_le_one_sub_add_one_sub _ _).trans (by gcongr)
+/-- **Telescoping bound for the decrease of a product.** If `a i ≤ C` for every `i ∈ s`, replacing
+the factors `a i` by `b i` decreases the product by at most `C ^ (#s - 1)` times the sum of the
+decreases of the factors: `∏ i ∈ s, a i - ∏ i ∈ s, b i ≤ C ^ (#s - 1) * ∑ i ∈ s, (a i - b i)`.
+Nothing is assumed on the `b i`. -/
+lemma prod_sub_prod_le_pow_mul_sum_sub {ι : Type*} (s : Finset ι) {a b : ι → ℝ≥0∞} {C : ℝ≥0∞}
+    (ha : ∀ i ∈ s, a i ≤ C) :
+    ∏ i ∈ s, a i - ∏ i ∈ s, b i ≤ C ^ (s.card - 1) * ∑ i ∈ s, (a i - b i) := by
+  rcases s.eq_empty_or_nonempty with rfl | hs
+  · simp
+  induction hs using Finset.Nonempty.cons_induction with
+  | singleton j => simp
+  | cons j s hj hs ih =>
+    simp only [Finset.mem_cons, forall_eq_or_imp] at ha
+    have hprod : ∏ i ∈ s, a i ≤ C ^ s.card := Finset.prod_le_pow_card s a C ha.2
+    have hpow : C ^ s.card = C * C ^ (s.card - 1) := by
+      rw [← pow_succ', Nat.sub_add_cancel hs.card_pos]
+    rw [Finset.prod_cons, Finset.prod_cons, Finset.sum_cons, Finset.card_cons, Nat.add_sub_cancel,
+      tsub_le_iff_right]
+    -- compare through `min (a j) (b j) * ∏ i ∈ s, a i`
+    calc a j * ∏ i ∈ s, a i
+    _ = (a j - b j) * ∏ i ∈ s, a i + min (a j) (b j) * ∏ i ∈ s, a i := by
+      rw [← add_mul, tsub_add_min]
+    _ ≤ (a j - b j) * C ^ s.card +
+        min (a j) (b j) * (C ^ (s.card - 1) * ∑ i ∈ s, (a i - b i) + ∏ i ∈ s, b i) := by
+      gcongr
+      exact tsub_le_iff_right.1 (ih ha.2)
+    _ ≤ (a j - b j) * C ^ s.card + (C * (C ^ (s.card - 1) * ∑ i ∈ s, (a i - b i)) +
+        b j * ∏ i ∈ s, b i) := by
+      rw [mul_add]
+      gcongr
+      exacts [(min_le_left _ _).trans ha.1, min_le_right _ _]
+    _ = C ^ s.card * (a j - b j + ∑ i ∈ s, (a i - b i)) + b j * ∏ i ∈ s, b i := by
+      rw [hpow]
+      ring
 
 /-- For numbers `u i ≤ 1`, the increase of the product `∏ i ∈ s, u i` when numbers `v i` are added
 to its factors is largest at `u = 1`:

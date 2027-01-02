@@ -77,12 +77,12 @@ functions so that the bounds give `μ ≤ P` for the measure `P` of parameter `t
   [LRR25, Corollary 4.6].
 * `MeasureTheory.IsTVCompact.mem_effectiveSet_iff_exists_le_bind`,
   `MeasureTheory.IsTVCompact.mem_effectiveSet_sampleNull_iff_exists_le_bind`: for a nonempty null
-  that is compact in total variation, the effective null, and that of the `n`-sample null when the
-  members are probability measures, are the measures below a mixture.
-* `MeasureTheory.IsTVCompact.exists_restrict_support_eq_of_pi_mem_effectiveSet`: for a null of
-  probability measures that is compact in total variation, if the law of two independent
-  observations of law `m` is in the effective null of the two-sample null and an e-variable `N` has
-  mean `1` under `m`, then `m` agrees with a member of the null where `N` does not vanish.
+  that is compact in total variation, the effective null, and that of the `n`-sample null, are the
+  measures below a mixture.
+* `MeasureTheory.IsTVCompact.exists_restrict_support_eq_of_pi_mem_effectiveSet`: for a null
+  that is compact in total variation and a σ-finite measure `m`, if `m ⊗ m` is in the effective null
+  of the two-sample null and an e-variable `N` has mean `1` under `m`, then `m` agrees with a member
+  of the null where `N` does not vanish.
 * `ProbabilityTheory.effectiveSet_pointwiseClosure`: on a countable space with measurable
   singletons, a null and its pointwise closure have the same effective null.
 * `ProbabilityTheory.mem_effectiveSet_iff_exists_mem_pointwiseClosure_convexHull`,
@@ -184,13 +184,10 @@ theorem mem_effectiveSet_iff_exists_le_of_isSetwiseCompact (hS : ∀ P ∈ S, Is
     (hS_conv : Convex ℝ≥0∞ S) (hS_compact : IsSetwiseCompact S) (hS_ne : S.Nonempty) :
     μ ∈ effectiveSet S ↔ ∃ P ∈ S, μ ≤ P := by
   refine ⟨fun hμ ↦ ?_, fun ⟨P, hP, hμP⟩ ↦ mem_effectiveSet_of_le (subset_effectiveSet hP) hμP⟩
+  obtain ⟨C, hC, hSC⟩ := hS_compact.exists_forall_measure_univ_le hS
   rw [isSetwiseCompact_iff] at hS_compact
-  -- the masses are bounded by that of a member
-  obtain ⟨_, ⟨R, hR, rfl⟩, hmax⟩ := hS_compact.exists_isMaxOn (hS_ne.image _)
-    (continuous_apply (⟨univ, .univ⟩ : {s : Set Ω // MeasurableSet s})).continuousOn
-  have := hS R hR
   obtain ⟨_, ⟨P, hP, rfl⟩, h⟩ := exists_forall_measure_le_of_mem_effectiveSet hS_compact
-    (measure_ne_top R univ) (fun P hP ↦ hmax (mem_image_of_mem _ hP)) hS_ne hμ
+    hC hSC hS_ne hμ
     Subtype.property (I := fun s t ↦ t s) (fun s ↦ (continuous_apply s).upperSemicontinuous)
     (by rw [hS_conv.convexHull_eq]; exact fun P hP ↦ ⟨_, mem_image_of_mem _ hP, fun _ ↦ le_rfl⟩)
   exact ⟨P, hP, Measure.le_iff.2 fun s hs ↦ h ⟨s, hs⟩⟩
@@ -463,38 +460,29 @@ theorem mem_effectiveSet_iff_exists_le_bind (hS : IsTVCompact S)
     (by simp) measurable_subtypeVal
 
 /-- **The effective null of a sample for a null compact in total variation** [EVR26]. For a nonempty
-set `S` of probability measures that is compact in total variation and every `n`, a measure on
+set `S` of measures that is compact in total variation and every `n`, a measure on
 `Fin n → 𝓧` is in the effective null of the `n`-sample null exactly when it is setwise below a
 mixture `∫ P^{⊗n} dπ(P)` of the laws of `n` observations over a probability measure `π` on `S`. -/
 theorem mem_effectiveSet_sampleNull_iff_exists_le_bind (hS : IsTVCompact S)
-    (hprob : ∀ P ∈ S, IsProbabilityMeasure P) (hS_ne : S.Nonempty) {n : ℕ}
-    {μ : Measure (Fin n → 𝓧)} :
+    (hS_ne : S.Nonempty) {n : ℕ} {μ : Measure (Fin n → 𝓧)} :
     μ ∈ effectiveSet (sampleNull S n) ↔ ∃ π : ProbabilityMeasure S,
       μ ≤ (π : Measure S).bind fun P ↦ Measure.pi fun _ : Fin n ↦ (P : Measure 𝓧) := by
-  have (P : S) : IsProbabilityMeasure (P : Measure 𝓧) := hprob P P.property
+  have (P : S) : IsFiniteMeasure (P : Measure 𝓧) := hS.isFiniteMeasure P.property
+  obtain ⟨C, hC, hSC⟩ := hS.isSetwiseCompact.exists_forall_measure_univ_le
+    fun _ ↦ hS.isFiniteMeasure
   rw [sampleNull_def]
-  refine hS.mem_effectiveSet_image_iff_exists_le_bind hS_ne (C := n) (by simp)
-    (fun P hP P' hP' ↦ ?_)
-    (Measure.measurable_pi fun _ ↦ measurable_subtypeVal)
-  have := hprob P hP
-  have := hprob P' hP'
-  simpa using etvDist_pi_const_le_card_mul (ι := Fin n) P P'
+  refine hS.mem_effectiveSet_image_iff_exists_le_bind hS_ne (C := C ^ (n - 1) * n)
+    (by finiteness) (fun P hP P' hP' ↦ ?_) (Measure.measurable_pi fun _ ↦ measurable_subtypeVal)
+  simpa using etvDist_pi_const_le_pow_mul_card_mul (ι := Fin n) (hSC P hP) (hSC P' hP')
 
-/-- **A law whose square is in the effective null of two observations agrees with a null law.** Let
-`S` be a null of probability measures that is compact in total variation and `m` a σ-finite measure
-such that the law `m ⊗ m` of two observations is in the effective null of `sampleNull S 2`. If an
-e-variable `N` for `S` has mean `1` under `m`, then some `P ∈ S` and `m` have the same restriction
-to the set where `N` does not vanish. -/
+/-- **A measure whose square is in the effective null of two observations agrees with a member.**
+Let `S` be a null that is compact in total variation and `m` a σ-finite measure such that `m ⊗ m` is
+in the effective null of `sampleNull S 2`. If an e-variable `N` for `S` has mean `1` under `m`, then
+some `P ∈ S` and `m` have the same restriction to the set where `N` does not vanish. -/
 theorem exists_restrict_support_eq_of_pi_mem_effectiveSet (hS : IsTVCompact S)
-    (hprob : ∀ P ∈ S, IsProbabilityMeasure P) {m : Measure 𝓧} [SigmaFinite m] {N : 𝓧 → ℝ≥0∞}
-    (hN : IsEVar N S) (hmN : ∫⁻ x, N x ∂m = 1)
+    {m : Measure 𝓧} [SigmaFinite m] {N : 𝓧 → ℝ≥0∞} (hN : IsEVar N S) (hmN : ∫⁻ x, N x ∂m = 1)
     (hm : (Measure.pi fun _ : Fin 2 ↦ m) ∈ effectiveSet (sampleNull S 2)) :
     ∃ P ∈ S, P.restrict (support N) = m.restrict (support N) := by
-  have hm1 : (Measure.pi fun _ : Fin 2 ↦ m) univ ≤ 1 := measure_univ_le_one_of_mem_effectiveSet
-    (measure_univ_le_one_of_mem_sampleNull (fun P hP ↦ (hprob P hP).measure_univ.le) 2) hm
-  have : IsFiniteMeasure m := by
-    refine ⟨lt_top_iff_ne_top.2 fun h ↦ ?_⟩
-    simp [Measure.pi_univ, h] at hm1
   have hS_ne : S.Nonempty := by
     by_contra! rfl
     have h0 : (Measure.pi fun _ : Fin 2 ↦ m) univ = 0 := by simpa using hm
@@ -502,11 +490,13 @@ theorem exists_restrict_support_eq_of_pi_mem_effectiveSet (hS : IsTVCompact S)
     have hm0 : m = 0 := by simpa using h0
     simp [hm0] at hmN
   -- `m ⊗ m` is below a mixture of the laws `P ⊗ P`
-  obtain ⟨π, hπ⟩ := (hS.mem_effectiveSet_sampleNull_iff_exists_le_bind hprob hS_ne).1 hm
+  obtain ⟨π, hπ⟩ := (hS.mem_effectiveSet_sampleNull_iff_exists_le_bind hS_ne).1 hm
+  have (P : S) : IsFiniteMeasure (P : Measure 𝓧) := hS.isFiniteMeasure P.property
+  obtain ⟨C, hC, hSC⟩ := hS.isSetwiseCompact.exists_forall_measure_univ_le
+    fun _ ↦ hS.isFiniteMeasure
   let κ : Kernel S 𝓧 := ⟨Subtype.val, measurable_subtypeVal⟩
-  have : IsMarkovKernel κ := ⟨fun P ↦ hprob P P.property⟩
+  have : IsFiniteKernel κ := ⟨C, hC.lt_top, fun P ↦ hSC P P.property⟩
   have hprod : m.prod m ≤ (κ ×ₖ κ) ∘ₘ (π : Measure S) := by
-    have (P : S) : IsProbabilityMeasure (P : Measure 𝓧) := hprob P P.property
     rw [← (measurePreserving_finTwoArrow m).map_eq]
     refine (Measure.map_mono hπ (MeasurableEquiv.measurable _)).trans_eq ?_
     rw [Measure.map_bind (Measure.measurable_pi fun _ ↦ measurable_subtypeVal).aemeasurable
@@ -514,6 +504,10 @@ theorem exists_restrict_support_eq_of_pi_mem_effectiveSet (hS : IsTVCompact S)
     refine Measure.bind_congr_right (ae_of_all _ fun P ↦ ?_)
     rw [Kernel.prod_apply]
     exact (measurePreserving_finTwoArrow (P : Measure 𝓧)).map_eq
+  have : IsFiniteMeasure m := by
+    have h := (isFiniteMeasure_of_le _ hprod).measure_univ_lt_top
+    rw [← univ_prod_univ, Measure.prod_prod] at h
+    exact ⟨ENNReal.mul_self_lt_top_iff.1 h⟩
   -- the null is a compact space for a topology that makes the masses continuous
   obtain ⟨_, hK, hmass⟩ := hS.isSetwiseCompact.exists_topologicalSpace
   have := isCompact_iff_compactSpace.1 hK
