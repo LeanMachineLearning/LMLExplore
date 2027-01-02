@@ -44,6 +44,9 @@ that are close outside a small set, under combinations of measures and under Dir
   function against measures dominated by, or dominating, a multiple `c • μ` with `c : ℝ≥0`.
 * `MeasureTheory.measureReal_singleton_mul_le_integral`: the integral of an almost everywhere
   nonnegative integrable real function `f` is at least `μ.real {a} * f a` for every point `a`.
+* `MeasureTheory.ae_eq_iff_exists_ae_sub_eq`: two integrable functions with the same integral, with
+  values in a Banach space, are almost everywhere equal if and only if their difference is almost
+  everywhere constant.
 * `MeasureTheory.lintegral_ofReal_mul_le_of_integral_mul_sub_nonpos`: for an almost everywhere
   nonnegative weight `r` with almost everywhere measurable products `r Z` and `r X` and finite
   integral of `r Z`, a nonpositive integral of `r (Z.toReal - X.toReal)` gives
@@ -253,6 +256,22 @@ lemma measureReal_singleton_mul_le_integral {α : Type*} {mα : MeasurableSpace 
     (hf0 : 0 ≤ᵐ[μ] f) (a : α) : μ.real {a} * f a ≤ ∫ x, f x ∂μ := by
   rw [← smul_eq_mul, ← integral_singleton]
   exact setIntegral_le_integral hf hf0
+
+/-- Two integrable functions with the same integral, with values in a Banach space, are almost
+everywhere equal if and only if their difference is almost everywhere constant. The measure is
+arbitrary. -/
+lemma ae_eq_iff_exists_ae_sub_eq {α E : Type*} {mα : MeasurableSpace α} {μ : Measure α}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {f g : α → E} (hf : Integrable f μ)
+    (hg : Integrable g μ) (h : ∫ x, f x ∂μ = ∫ x, g x ∂μ) :
+    f =ᵐ[μ] g ↔ ∃ c, ∀ᵐ x ∂μ, f x - g x = c := by
+  refine ⟨fun h ↦ ⟨0, h.mono fun x hx ↦ sub_eq_zero.2 hx⟩, fun ⟨c, hc⟩ ↦ ?_⟩
+  have h0 : ∫ _, c ∂μ = 0 := by rw [← integral_congr_ae hc, integral_sub hf hg, h, sub_self]
+  rcases eq_or_ne μ 0 with rfl | hμ
+  · simp [Filter.EventuallyEq]
+  suffices c = 0 from hc.mono fun x hx ↦ sub_eq_zero.1 (hx.trans this)
+  rcases integrable_const_iff.1 ((hf.sub hg).congr hc) with hc0 | hfin
+  · exact hc0
+  · simpa [measureReal_def, ENNReal.toReal_eq_zero_iff, hμ] using h0
 
 section WeightedComparison
 

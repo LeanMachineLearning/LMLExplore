@@ -38,6 +38,9 @@ letters, with the covariance matrix `diag(q) - q qᵀ`
 * `ProbabilityTheory.eval_ae_eq_eval_gaussianOfCov_iff`: two coordinates are almost surely equal if
   and only if the difference of the functions is almost surely constant, for square integrable
   functions under a probability measure.
+* `ProbabilityTheory.covariance_dotProduct_gaussianOfCov`: the covariance of two linear forms
+  `a ⬝ᵥ Z` and `b ⬝ᵥ Z`, for square integrable functions under a finite measure, is that of the
+  linear combinations `∑ i, a i * f i` and `∑ i, b i * f i` of the functions.
 * `ProbabilityTheory.hasLaw_mulVec_gaussianOfCov`: for square integrable functions under a finite
   measure and a matrix `a`, the image `a *ᵥ Z` is a Gaussian vector, with the covariances of the
   linear combinations `∑ i, a k i * f i` of the functions.
@@ -206,6 +209,20 @@ lemma integral_dotProduct_gaussianOfCov (Q : Measure 𝓧) (f : ι → 𝓧 → 
     ((memLp_two_eval_gaussianOfCov Q f i).integrable one_le_two).const_mul _]
   simp [integral_const_mul]
 
+/-- For square integrable functions `f i` under a finite measure `Q`, two linear forms `a ⬝ᵥ Z` and
+`b ⬝ᵥ Z` of a vector `Z` of law `gaussianOfCov Q f` have the covariance of the linear combinations
+`x ↦ ∑ i, a i * f i x` and `x ↦ ∑ i, b i * f i x` under `Q`. -/
+lemma covariance_dotProduct_gaussianOfCov [IsFiniteMeasure Q] (hf : ∀ i, MemLp (f i) 2 Q)
+    (a b : ι → ℝ) :
+    cov[fun z ↦ a ⬝ᵥ z, fun z ↦ b ⬝ᵥ z; gaussianOfCov Q f] =
+      cov[fun x ↦ a ⬝ᵥ fun i ↦ f i x, fun x ↦ b ⬝ᵥ fun i ↦ f i x; Q] := by
+  have hz := memLp_two_eval_gaussianOfCov Q f
+  simp only [dotProduct]
+  rw [covariance_fun_sum_fun_sum (fun i ↦ (hz i).const_mul _) (fun i ↦ (hz i).const_mul _),
+    covariance_fun_sum_fun_sum (fun i ↦ (hf i).const_mul _) (fun i ↦ (hf i).const_mul _)]
+  simp only [covariance_const_mul_left, covariance_const_mul_right,
+    covariance_eval_gaussianOfCov hf]
+
 /-- **Linear images of the Gaussian vector.** For square integrable functions `f i` under a finite
 measure `Q` and a matrix `a`, if `Z` has the law `gaussianOfCov Q f`, then `a *ᵥ Z` has the law
 `gaussianOfCov` of the linear combinations `x ↦ ∑ i, a k i * f i x`. -/
@@ -214,16 +231,11 @@ theorem hasLaw_mulVec_gaussianOfCov [Finite κ] [IsFiniteMeasure Q]
     HasLaw (fun z ↦ a *ᵥ z) (gaussianOfCov Q fun k x ↦ a k ⬝ᵥ fun i ↦ f i x)
       (gaussianOfCov Q f) := by
   have := Fintype.ofFinite κ
-  have hz := memLp_two_eval_gaussianOfCov Q f
   refine HasGaussianLaw.hasLaw_gaussianOfCov ?_ (fun k ↦ ?_) fun k l ↦ ?_
   · simpa only [LinearMap.coe_toContinuousLinearMap', Matrix.mulVecLin_apply] using
       (hasGaussianLaw_id_gaussianOfCov Q f).map_fun (Matrix.mulVecLin a).toContinuousLinearMap
   · simp only [Matrix.mulVec_apply, integral_dotProduct_gaussianOfCov]
-  · simp only [Matrix.mulVec_apply_eq_sum, dotProduct]
-    rw [covariance_fun_sum_fun_sum (fun i ↦ (hz i).const_mul _) (fun i ↦ (hz i).const_mul _),
-      covariance_fun_sum_fun_sum (fun i ↦ (hf i).const_mul _) (fun i ↦ (hf i).const_mul _)]
-    simp only [covariance_const_mul_left, covariance_const_mul_right,
-      covariance_eval_gaussianOfCov hf]
+  · simp only [Matrix.mulVec_apply, covariance_dotProduct_gaussianOfCov hf, Matrix.row_def]
 
 /-- **When two linear forms of the Gaussian vector are equal.** For square integrable functions
 `f i` under a probability measure `Q`, let `Z` have the law `gaussianOfCov Q f`. Then `a ⬝ᵥ Z` and

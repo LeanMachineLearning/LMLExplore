@@ -10,7 +10,10 @@ public import Mathlib.Algebra.Order.Ring.Abs
 public import Mathlib.Data.Matrix.Mul
 
 /-!
-# Bounds on dot products
+# Dot products: bounds, and the indicators of the points
+
+A vector indexed by a finite type is the linear combination of the indicators of the points with its
+coordinates: this writes a function on a finite type as a dot product.
 
 A dot product `u ⬝ᵥ x` over a linearly ordered ring is at most `(∑ a, |u a|) ρ` in absolute value
 when every coordinate of `x` is at most `ρ` in absolute value: the `ℓ¹`–`ℓ^∞` Hölder bound.
@@ -19,6 +22,7 @@ when every coordinate of `x` is at most `ρ` in absolute value: the `ℓ¹`–`�
 
 * `LMLExplore.abs_dotProduct_le_sum_abs_mul`: `|u ⬝ᵥ x| ≤ (∑ a, |u a|) ρ` when `|x a| ≤ ρ` for
   every `a`.
+* `LMLExplore.dotProduct_indicator_singleton`: `v ⬝ᵥ fun j ↦ ({j} : Set α).indicator 1 i = v i`.
 -/
 
 public section
@@ -36,5 +40,13 @@ theorem abs_dotProduct_le_sum_abs_mul (u : α → R) {x : α → R} {ρ : R} (hx
         rw [abs_mul]
         exact mul_le_mul_of_nonneg_left (hx a) (abs_nonneg _)
     _ = (∑ a, |u a|) * ρ := by rw [Finset.sum_mul]
+
+/-- The linear combination of the indicators of the points, with the coordinates of a vector `v`
+indexed by a finite type as coefficients, is the function `v`. -/
+@[simp]
+lemma dotProduct_indicator_singleton {α R : Type*} [Fintype α] [NonAssocSemiring R] (v : α → R)
+    (i : α) : (v ⬝ᵥ fun j ↦ ({j} : Set α).indicator 1 i) = v i := by
+  classical
+  simp [dotProduct, Set.indicator_apply]
 
 end LMLExplore

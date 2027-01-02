@@ -44,6 +44,10 @@ to the closure is the smallest relative entropy to the null
   `klInf Q S` under `Q` on a countable space. For a σ-finite `Q` and a `P` of finite mass, on a
   space with measurable singletons, each of them is at most `(klInf Q S + 2 P(univ)) / Q {x}` in
   absolute value.
+* `ProbabilityTheory.bddAbove_range_singletonLLR_dotProduct`: on a finite space with measurable
+  singletons, for a σ-finite `Q`, if `klInf Q S < ∞` and the least favorable laws `P` have masses at
+  most `c < ∞`, the scalar products of a vector with the vectors `log (Q {·} / P {·})` are bounded
+  above.
 * `ProbabilityTheory.nonempty_leastFavorable_of_finite`: a nonempty finite null has a least
   favorable law.
 * `ProbabilityTheory.nonempty_leastFavorable_pointwiseClosure`: on a countable space with measurable
@@ -161,6 +165,23 @@ lemma abs_singletonLLR_le_of_mem_leastFavorable [MeasurableSingletonClass Ω] [S
   rw [← integral_llr_of_mem_leastFavorable hd hP]
   exact abs_singletonLLR_le (absolutelyContinuous_of_mem_leastFavorable hd hP)
     (integrable_llr_of_mem_leastFavorable hd hP) x
+
+/-- On a finite space with measurable singletons, let `Q` be σ-finite, let `klInf Q S` be finite and
+let the least favorable laws of `S` have masses at most `c < ∞`. Then, for every vector `z` indexed
+by the points, the scalar products of `z` with the vectors `x ↦ log (Q {x} / P {x})`, over the least
+favorable laws `P`, are bounded above. -/
+lemma bddAbove_range_singletonLLR_dotProduct [Fintype Ω] [MeasurableSingletonClass Ω]
+    [SigmaFinite Q] {c : ℝ≥0∞} (hc : c ≠ ∞) (hS : ∀ P ∈ leastFavorable Q S, P univ ≤ c)
+    (hd : klInf Q S ≠ ⊤) (z : Ω → ℝ) :
+    BddAbove (range fun P : leastFavorable Q S ↦ singletonLLR Q P ⬝ᵥ z) := by
+  refine ⟨∑ x, ((klInf Q S).toReal + 2 * c.toReal) / Q.real {x} * |z x|,
+    forall_mem_range.2 fun ⟨P, hP⟩ ↦ Finset.sum_le_sum fun x _ ↦ ?_⟩
+  have : IsFiniteMeasure P := ⟨(hS P hP).trans_lt hc.lt_top⟩
+  refine (le_abs_self _).trans ((abs_mul _ _).trans_le ?_)
+  gcongr
+  refine (abs_singletonLLR_le_of_mem_leastFavorable hd hP x).trans ?_
+  gcongr
+  exact ENNReal.toReal_mono hc (hS P hP)
 
 variable [Countable Ω] [MeasurableSingletonClass Ω] [IsFiniteMeasure Q] {c : ℝ≥0∞}
 
