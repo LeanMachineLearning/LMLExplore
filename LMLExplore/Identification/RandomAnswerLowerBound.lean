@@ -27,20 +27,20 @@ import LMLExplore.Probability.Kernel.Composition.MeasureCompProd
 
 In an identification task, a `δ`-correct algorithm can choose its answer at random. With finitely
 many correct answers, one of them has a probability bounded below, and the lower bound on the
-sample complexity follows from the evidence against the alternatives to this answer
-(`LMLExplore.Identification.MultipleAnswerLowerBound`). With infinitely many correct answers, all
-the probabilities can be small. This file proves a lower bound for every measurable space of
-answers, with the rate `D_rand(θ)` of random answers
+sample complexity follows from the evidence against the alternatives to this answer. With
+infinitely many correct answers, all the probabilities can be small. This file proves a lower bound
+for every measurable space of answers, with the rate `D_rand(θ)` of random answers
 (`LMLExplore.Identification.IdentTask.randRate`): at every model `θ`, if `c < 1 / D_rand(θ)`, the
-probability that an algorithm `δ`-correct when it stops has stopped after `c log (1 / δ)` rounds
-tends to `0` as `δ → 0`, uniformly over the algorithms. So the sample complexity `C(θ, δ)` satisfies
-`1 / D_rand(θ) ≤ liminf_{δ → 0} C(θ, δ) / log (1 / δ)`.
+probability that an algorithm `δ`-correct when it stops has stopped after at most
+`⌈c log (1 / δ)⌉` rounds tends to `0` as `δ → 0`, uniformly over the algorithms. So the sample
+complexity `C(θ, δ)` satisfies `1 / D_rand(θ) ≤ liminf_{δ → 0} C(θ, δ) / log (1 / δ)`.
 
 The algorithms have seeds: they observe a fresh seed of law `π` before every action. They are only
 asked to be `δ`-correct when they stop, and the model `θ` need not be admissible. Under the
 hypotheses of `LMLExplore.Identification.IdentTask.randRate_eq_toENNReal_maxRate`, for instance at
 an admissible model with finitely many correct answers, `D_rand(θ)` is the largest rate `D_max(θ)`
-of an answer.
+of an answer. The lower bound with the constant `T*(θ) ≤ 1 / D_max(θ)` of the pure exploration game
+follows in `LMLExplore.Identification.MultipleAnswerLowerBound`.
 
 ## Main statements
 
@@ -189,7 +189,7 @@ private lemma IsSeededDeltaCorrectOnStop.exists_isBlockTestLaw [MeasurableSingle
       simp_rw [hκ]
       exact hA.lintegral_outputWithin_history_le (hR θ') n hC fun i hi ↦ hCΛ i hi hθ'
     have hVσ : DependsOnBelow (R.stoppedShape (fun _ ↦ n) n) (κ · C) :=
-      Bandits.SeedRule.dependsOnBelow_stoppedShape_const <|
+      Bandits.SeedRule.dependsOnBelow_of_measurable_runFiltration <|
         ((A.outputWithin n).measurable_coe hC).comp (R.measurable_hist_runFiltration le_rfl)
     obtain ⟨φ, hφ, hφμ⟩ := exists_isTest_forall_lintegral_pi_designLaw_eq ρ₀
       (task.isProbabilityMeasure_of_mem_image Λ) (R.measurable_stoppedShape measurable_const n)

@@ -57,9 +57,9 @@ statements about it assume `[Countable α]` and `[MeasurableSingletonClass α]`.
   filtration of the run, the shape and the history of the run stopped at `min τ k`, and, on
   `{τ ≤ k}`, a variable known at the time `τ` with values in a space whose singletons are
   measurable, are determined by the entries below that shape.
-* `LMLExplore.Bandits.SeedRule.dependsOnBelow_stoppedShape_const`: a variable known at the time `n`,
-  with values in a space whose singletons are measurable, is determined by the entries below the
-  shape of the first `n` rounds.
+* `LMLExplore.Bandits.SeedRule.dependsOnBelow_of_measurable_runFiltration`: a variable known at the
+  time `n`, with values in a space whose singletons are measurable, is determined by the entries
+  below the shape of the first `n` rounds.
 
 ## Implementation notes
 
@@ -275,7 +275,7 @@ lemma _root_.MeasureTheory.IsStoppingTime.dependsOnBelow_indicator [Countable α
 
 /-- A variable known at the time `n` of the filtration of the run, with values in a space whose
 singletons are measurable, is determined by the entries below the shape of the first `n` rounds. -/
-lemma dependsOnBelow_stoppedShape_const [Countable α] [MeasurableSingletonClass α]
+lemma dependsOnBelow_of_measurable_runFiltration [Countable α] [MeasurableSingletonClass α]
     [MeasurableSpace β] [MeasurableSingletonClass β] {f : (ℕ → 𝓤) × (ℕ → α → 𝓧) → β} {n : ℕ}
     (hf : Measurable[R.runFiltration n] f) : DependsOnBelow (R.stoppedShape (fun _ ↦ n) n) f := by
   have hfn := (isStoppingTime_const R.runFiltration n).isStoppedVar (f := f)

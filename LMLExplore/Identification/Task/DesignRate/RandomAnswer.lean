@@ -441,8 +441,7 @@ theorem randRate_eq_toENNReal_maxRate
 
 /-- **`D_rand = D_max` for finitely many correct answers** [EVR26, Note 59, Proposition 19]. At an
 admissible model `θ` with finitely many correct answers, in a space of answers whose singletons are
-measurable, `D_rand(θ) = D_max(θ)`. The set `{θ}` covers the wrong answers, and the alternatives to
-each correct answer cover this answer. -/
+measurable, `D_rand(θ) = D_max(θ)`. -/
 theorem randRate_eq_toENNReal_maxRate_of_finite_correct [MeasurableSingletonClass ℐ]
     (hθ : θ ∈ task.M) (hfin : (task.correct θ).Finite) :
     task.randRate θ = (task.maxRate θ).toENNReal := by
@@ -450,6 +449,7 @@ theorem randRate_eq_toENNReal_maxRate_of_finite_correct [MeasurableSingletonClas
   refine randRate_eq_toENNReal_maxRate fun s hs ↦ ?_
   cases isEmpty_or_nonempty ℐ
   · exact ⟨∅, by simp, by simp, isEmptyElim, by simp⟩
+  -- the set `{θ}` covers the wrong answers, and the alternatives to each correct answer cover it
   refine ⟨insert ({θ}, (task.correct θ)ᶜ) (hfin.toFinset.image fun i ↦ (task.alt i, {i})),
     ?_, ?_, fun i ↦ ?_, ?_⟩
   · simpa using hfin.measurableSet

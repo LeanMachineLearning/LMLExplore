@@ -275,7 +275,8 @@ theorem eventually_forall_isTest_lintegral_arrayLaw_le [∀ a, IsProbabilityMeas
   -- the shape of the first `n` rounds
   exact hn 𝓤 ρ (R.stoppedShape (fun _ ↦ n) n) V (R.measurable_stoppedShape measurable_const n)
     ((isStoppingTime_const R.runFiltration n).dependsOnBelow_stoppedShape n)
-    (fun ω ↦ (R.sum_stoppedShape_const_snd n ω).le) (dependsOnBelow_stoppedShape_const hV) hVt
+    (fun ω ↦ (R.sum_stoppedShape_const_snd n ω).le)
+    (dependsOnBelow_of_measurable_runFiltration hV) hVt
 
 end LMLExplore.Bandits.SeedRule
 
