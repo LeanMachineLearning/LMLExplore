@@ -25,6 +25,12 @@ For one measure `m` in place of `R`, and for σ-finite measures with a Lebesgue 
 respect to `m`, uniform absolute continuity is absolute continuity with respect to `m` together with
 the uniform integrability of the densities.
 
+A family `P` of measures is asymptotically uniformly absolutely continuous with respect to `R`
+along a filter `l`, `AsymptoticallyUniformlyAC P l R`, when for every `ε > 0` there is `δ > 0` such
+that, for `i` eventually along `l`, `Q s ≤ δ` for every `Q ∈ R` implies `P i s ≤ ε`, for every
+measurable set `s`. The indices `i` can depend on `ε`, but not on `s`. Along the filter `⊤`, this is
+the uniform absolute continuity of the set of the measures `P i`.
+
 Uniform absolute continuity passes to finite products: if each `S i` is a set of measures of bounded
 mass that is uniformly absolutely continuous with respect to a set `R i` of σ-finite measures, then
 the products of the members of the `S i` are uniformly absolutely continuous with respect to the
@@ -41,9 +47,22 @@ the definition: it is `MeasureTheory.Measure.pi_le_sum_add_prod_inv_mul_pi`, in
 
 * `MeasureTheory.UniformlyAC S R`: the set `S` of measures is uniformly absolutely continuous with
   respect to the set `R`.
+* `MeasureTheory.AsymptoticallyUniformlyAC P l R`: the family `P` of measures is asymptotically
+  uniformly absolutely continuous along the filter `l` with respect to the set `R`.
 
 ## Main statements
 
+* `MeasureTheory.uniformlyAC_sum`, `MeasureTheory.uniformlyAC_count`: every set of measures is
+  uniformly absolutely continuous with respect to the sum of its members, and with respect to the
+  counting measure.
+* `MeasureTheory.asymptoticallyUniformlyAC_top_iff`: along the filter `⊤`, the family `P` is
+  asymptotically uniformly absolutely continuous if and only if the set `range P` is uniformly
+  absolutely continuous.
+* `MeasureTheory.asymptoticallyUniformlyAC_restrict_iff`: for the restrictions to a measurable set
+  `A`, the property bears on the measurable subsets of `A`.
+* `MeasureTheory.AsymptoticallyUniformlyAC.restrict_biUnion`: if the restrictions to each of
+  finitely many sets are asymptotically uniformly absolutely continuous, then so are the
+  restrictions to their union.
 * `MeasureTheory.uniformlyAC_range_withDensity_eNorm_iff_unifIntegrable`: the measures with
   densities `‖f i ·‖ₑ` with respect to `m` are uniformly absolutely continuous with respect to `m`
   if and only if the functions `f i`, almost everywhere strongly measurable, are uniformly
@@ -64,11 +83,15 @@ The definition, the products and the uniformly integrable densities are adapted 
 `μ i`, `ν i` with the same index, which is a stronger property. Here the members of `R` are not
 paired with those of `S`, so the proof for products goes through the products `P₁.prod Q₂` of a
 member of `S₁` and a member of `R₂`.
+
+The asymptotic form is adapted from the definition `IsLocallyUAC` of
+`EValuesResearch/Results/ExplicitEProcesses/LocallyUAC.lean` in the same project at commit
+`5f516c4`, where it is a part of a property of a set of measures and of a sequence of partitions.
 -/
 
 public section
 
-open Set
+open Set Filter
 open scoped ENNReal NNReal
 
 namespace MeasureTheory
@@ -140,6 +163,118 @@ theorem absolutelyContinuousSet (h : UniformlyAC S R) {P : Measure α} (hP : P �
   simpa using h s hs (fun Q hQ ↦ by simp [hR Q hQ]) P hP
 
 end UniformlyAC
+
+/-- Every set of measures is uniformly absolutely continuous with respect to the sum of its members,
+which is a finite measure for a finite set of finite measures. -/
+theorem uniformlyAC_sum (S : Set (Measure α)) :
+    UniformlyAC S {Measure.sum fun P : S ↦ (P : Measure α)} :=
+  .of_forall_exists_le_smul ENNReal.one_ne_top fun P hP ↦ ⟨_, rfl, by
+    rw [one_smul]
+    exact Measure.le_sum (fun P : S ↦ (P : Measure α)) ⟨P, hP⟩⟩
+
+/-- Every set of measures is uniformly absolutely continuous with respect to the counting
+measure. -/
+theorem uniformlyAC_count (S : Set (Measure α)) : UniformlyAC S {Measure.count} := by
+  -- the only set of counting measure at most `2⁻¹` is the empty set
+  refine fun ε _ ↦ ⟨2⁻¹, by simp, fun s hsm hs P _ ↦ ?_⟩
+  rcases s.eq_empty_or_nonempty with rfl | hne
+  · simp
+  · have h1 : 1 ≤ Measure.count s := by
+      rw [Measure.count_apply hsm]
+      exact_mod_cast one_le_encard_iff_nonempty.2 hne
+    exact absurd (h1.trans (hs _ rfl)) (by simp)
+
+/-! ### Asymptotic uniform absolute continuity -/
+
+section Asymptotic
+
+variable {l l' : Filter ι} {P P' : ι → Measure α}
+
+/-- A family `P` of measures is **asymptotically uniformly absolutely continuous** along a filter
+`l` with respect to a set `R` of measures when for every `ε > 0` there is `δ > 0` such that, for
+`i` eventually along `l`, every measurable set `s` with `Q s ≤ δ` for every `Q ∈ R` has
+`P i s ≤ ε`. -/
+def AsymptoticallyUniformlyAC (P : ι → Measure α) (l : Filter ι) (R : Set (Measure α)) : Prop :=
+  ∀ ε : ℝ≥0∞, 0 < ε → ∃ δ : ℝ≥0∞, 0 < δ ∧
+    ∀ᶠ i in l, ∀ s, MeasurableSet s → (∀ Q ∈ R, Q s ≤ δ) → P i s ≤ ε
+
+/-- The defining property of `MeasureTheory.AsymptoticallyUniformlyAC`. -/
+theorem asymptoticallyUniformlyAC_iff : AsymptoticallyUniformlyAC P l R ↔
+    ∀ ε : ℝ≥0∞, 0 < ε → ∃ δ : ℝ≥0∞, 0 < δ ∧
+      ∀ᶠ i in l, ∀ s, MeasurableSet s → (∀ Q ∈ R, Q s ≤ δ) → P i s ≤ ε :=
+  Iff.rfl
+
+/-- Along the filter `⊤`, asymptotic uniform absolute continuity of a family is the uniform absolute
+continuity of the set of its members. -/
+@[simp]
+theorem asymptoticallyUniformlyAC_top_iff :
+    AsymptoticallyUniformlyAC P ⊤ R ↔ UniformlyAC (range P) R := by
+  simp only [asymptoticallyUniformlyAC_iff, uniformlyAC_iff, eventually_top, forall_mem_range]
+  exact forall₂_congr fun _ _ ↦ exists_congr fun _ ↦ and_congr_right fun _ ↦
+    ⟨fun h s hs hR i ↦ h i s hs hR, fun h i s hs hR ↦ h s hs hR i⟩
+
+/-- A family of measures that are eventually in a uniformly absolutely continuous set is
+asymptotically uniformly absolutely continuous. -/
+theorem UniformlyAC.asymptoticallyUniformlyAC (h : UniformlyAC S R) (hP : ∀ᶠ i in l, P i ∈ S) :
+    AsymptoticallyUniformlyAC P l R := by
+  intro ε hε
+  obtain ⟨δ, hδ, h⟩ := h ε hε
+  exact ⟨δ, hδ, hP.mono fun i hi s hs hR ↦ h s hs hR _ hi⟩
+
+/-- The restrictions of the measures `P i` to a measurable set `A` are asymptotically uniformly
+absolutely continuous if and only if for every `ε > 0` there is `δ > 0` such that, eventually, every
+measurable subset `s` of `A` with `Q s ≤ δ` for every `Q ∈ R` has `P i s ≤ ε`. -/
+theorem asymptoticallyUniformlyAC_restrict_iff {A : Set α} (hA : MeasurableSet A) :
+    AsymptoticallyUniformlyAC (fun i ↦ (P i).restrict A) l R ↔
+      ∀ ε : ℝ≥0∞, 0 < ε → ∃ δ : ℝ≥0∞, 0 < δ ∧
+        ∀ᶠ i in l, ∀ s ⊆ A, MeasurableSet s → (∀ Q ∈ R, Q s ≤ δ) → P i s ≤ ε := by
+  refine forall₂_congr fun ε _ ↦ exists_congr fun δ ↦ and_congr_right fun _ ↦
+    eventually_congr (.of_forall fun i ↦ ⟨fun h s hsA hs hR ↦ ?_, fun h s hs hR ↦ ?_⟩)
+  · simpa only [Measure.restrict_eq_self _ hsA] using h s hs hR
+  · rw [Measure.restrict_apply hs]
+    exact h _ inter_subset_right (hs.inter hA) fun Q hQ ↦
+      (measure_mono inter_subset_left).trans (hR Q hQ)
+
+namespace AsymptoticallyUniformlyAC
+
+/-- Asymptotic uniform absolute continuity passes to smaller measures, to finer filters and to
+larger sets of reference measures. -/
+theorem mono (h : AsymptoticallyUniformlyAC P l R) (hP : ∀ᶠ i in l', P' i ≤ P i) (hl : l' ≤ l)
+    (hR : R ⊆ R') : AsymptoticallyUniformlyAC P' l' R' := by
+  intro ε hε
+  obtain ⟨δ, hδ, h⟩ := h ε hε
+  refine ⟨δ, hδ, ?_⟩
+  filter_upwards [hP, h.filter_mono hl] with i hPi hi s hs hR'
+  exact (hPi s).trans (hi s hs fun Q hQ ↦ hR' Q (hR hQ))
+
+/-- The sums of the members of two asymptotically uniformly absolutely continuous families are
+asymptotically uniformly absolutely continuous. -/
+theorem add (h : AsymptoticallyUniformlyAC P l R) (h' : AsymptoticallyUniformlyAC P' l R) :
+    AsymptoticallyUniformlyAC (fun i ↦ P i + P' i) l R := by
+  intro ε hε
+  obtain ⟨δ, hδ, h⟩ := h _ (ENNReal.half_pos hε.ne')
+  obtain ⟨δ', hδ', h'⟩ := h' _ (ENNReal.half_pos hε.ne')
+  refine ⟨min δ δ', lt_min hδ hδ', ?_⟩
+  filter_upwards [h, h'] with i hi hi' s hs hR
+  rw [add_apply, ← ENNReal.add_halves ε]
+  exact add_le_add (hi s hs fun Q hQ ↦ (hR Q hQ).trans (min_le_left _ _))
+    (hi' s hs fun Q hQ ↦ (hR Q hQ).trans (min_le_right _ _))
+
+/-- If the restrictions of the measures `P i` to each of finitely many sets are asymptotically
+uniformly absolutely continuous, then so are their restrictions to the union of these sets. -/
+theorem restrict_biUnion {κ : Type*} {A : κ → Set α} (t : Finset κ)
+    (h : ∀ n ∈ t, AsymptoticallyUniformlyAC (fun i ↦ (P i).restrict (A n)) l R) :
+    AsymptoticallyUniformlyAC (fun i ↦ (P i).restrict (⋃ n ∈ t, A n)) l R := by
+  induction t using Finset.cons_induction with
+  | empty => exact fun ε hε ↦ ⟨1, one_pos, by simp⟩
+  | cons n t hn ih =>
+    simp only [Finset.forall_mem_cons] at h
+    refine (h.1.add (ih h.2)).mono (.of_forall fun i ↦ ?_) le_rfl subset_rfl
+    simpa only [Finset.mem_cons, iUnion_iUnion_eq_or_left] using Measure.restrict_union_le _ _
+
+end AsymptoticallyUniformlyAC
+
+end Asymptotic
 
 /-! ### Uniformly integrable densities -/
 

@@ -6,6 +6,7 @@ Authors: LMLExplore contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.FiniteMeasure
+public import Mathlib.MeasureTheory.Measure.HasOuterApproxClosed
 import Mathlib.Topology.ContinuousMap.Compact
 import Mathlib.Topology.ContinuousMap.SecondCountableSpace
 import Mathlib.Topology.TietzeExtension
@@ -16,11 +17,14 @@ import Mathlib.Topology.TietzeExtension
 The total mass `MeasureTheory.FiniteMeasure.mass` is the real measure of the whole space. It is
 additive and commutes with scalar multiplication. For the topology of weak convergence, the integral
 of a continuous function with values in `ℝ≥0∞` and a finite upper bound is a continuous function of
-the finite measure, and so is the mass of a clopen set. The integral of a function that is
-continuous and bounded on a closed set `s` of a normal space is continuous on the set of the finite
-measures carried by `s`, although the function need not be continuous outside of `s`. On a compact
-pseudo-metrizable space, the finite Borel measures inject continuously into `ℕ → ℝ≥0`, so that their
-compact sets are metrizable.
+the finite measure, and so is the mass of a clopen set. The mass of an open set is a lower
+semicontinuous function of the finite measure on a space with Mathlib's property
+`HasOuterApproxClosed`, for instance a pseudo-metrizable space: the indicator of a closed set is the
+limit of a sequence of bounded continuous functions that are above it. The integral of a function
+that is continuous and bounded on a closed set `s` of a normal space is continuous on the set of the
+finite measures carried by `s`, although the function need not be continuous outside of `s`. On a
+compact pseudo-metrizable space, the finite Borel measures inject continuously into `ℕ → ℝ≥0`, so
+that their compact sets are metrizable.
 
 ## Main statements
 
@@ -32,6 +36,8 @@ compact sets are metrizable.
   finite upper bound, `μ ↦ ∫⁻ x, f x ∂μ` is continuous.
 * `MeasureTheory.FiniteMeasure.continuous_measure_of_isClopen`: the mass of a clopen set is
   continuous in the finite measure.
+* `MeasureTheory.FiniteMeasure.lowerSemicontinuous_apply_of_isOpen`: the mass of an open set is
+  lower semicontinuous in the finite measure, on a space with the property `HasOuterApproxClosed`.
 * `MeasureTheory.FiniteMeasure.continuousOn_integral_of_continuousOn`: for `f` continuous and
   bounded on a closed set `s`, `μ ↦ ∫ x, f x ∂μ` is continuous on the set of the finite measures
   carried by `s`.
@@ -123,6 +129,32 @@ theorem continuous_measure_of_isClopen [TopologicalSpace Ω] [OpensMeasurableSpa
     continuous_lintegral_of_le (f := E.indicator 1)
       (continuous_one.indicator (by simp [hE.frontier_eq])) ENNReal.one_ne_top
       fun x ↦ Set.indicator_le_self' (fun _ _ ↦ zero_le_one) x
+
+/-- The mass of an open set is a lower semicontinuous function of the finite measure, for the
+topology of weak convergence, on a space with the property `HasOuterApproxClosed`, for instance a
+pseudo-metrizable space. For probability measures, this is Tau Ceti's
+`ProbabilityMeasure.lowerSemicontinuous_apply_of_isOpen`. -/
+theorem lowerSemicontinuous_apply_of_isOpen [TopologicalSpace Ω] [OpensMeasurableSpace Ω]
+    [HasOuterApproxClosed Ω] {G : Set Ω} (hG : IsOpen G) :
+    LowerSemicontinuous fun μ : FiniteMeasure Ω ↦ (μ : Measure Ω) G := by
+  -- the mass of `G` is the supremum of the differences of the total mass and of the integrals of
+  -- continuous functions that approximate the indicator of `Gᶜ` from above
+  have hF := hG.isClosed_compl
+  have hsup (μ : FiniteMeasure Ω) : (μ : Measure Ω) G =
+      ⨆ n, ((μ : Measure Ω) Set.univ - ∫⁻ x, hF.apprSeq n x ∂(μ : Measure Ω)) := by
+    have hμG : (μ : Measure Ω) G = (μ : Measure Ω) Set.univ - (μ : Measure Ω) Gᶜ := by
+      rw [← measure_compl hF.measurableSet (measure_ne_top _ _), compl_compl]
+    rw [hμG]
+    refine le_antisymm (le_of_tendsto' (ENNReal.Tendsto.sub tendsto_const_nhds
+      (HasOuterApproxClosed.tendsto_lintegral_apprSeq hF _) (.inl (measure_ne_top _ _)))
+      (le_iSup fun n ↦ (μ : Measure Ω) Set.univ - ∫⁻ x, hF.apprSeq n x ∂(μ : Measure Ω)))
+      (iSup_le fun n ↦ ?_)
+    exact tsub_le_tsub_left (HasOuterApproxClosed.measure_le_lintegral hF _ n) _
+  simp_rw [hsup]
+  refine lowerSemicontinuous_iSup fun n ↦ Continuous.lowerSemicontinuous ?_
+  exact continuous_iff_continuousAt.2 fun μ ↦ ENNReal.Tendsto.sub
+    ((continuous_measure_of_isClopen isClopen_univ).tendsto μ)
+    ((continuous_lintegral_boundedContinuousFunction _).tendsto μ) (.inl (measure_ne_top _ _))
 
 /-- On a compact pseudo-metrizable space with its Borel σ-algebra, there is a continuous injective
 map from the finite measures, with the topology of weak convergence, to `ℕ → ℝ≥0`. In particular,
