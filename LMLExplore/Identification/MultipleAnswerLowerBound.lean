@@ -34,9 +34,10 @@ of the number of answers. Degenne and Koolen replace it by a bound in probabilit
 cannot stop before `T = (1 - η) T*(θ) log (1 / δ)`, except with a probability tending to `0`, and
 `E_θ[τ_δ] ≥ T (1 - P_θ(τ_δ ≤ T))`.
 
-Here the bound in probability is a special case of the lower bound for every set of answers
-(`IdentTask.eventually_forall_histOutputMeasure_stop_le_le` in
-`Identification/RandomAnswerLowerBound.lean`), which holds for every constant smaller than
+Here the two bounds are special cases of the lower bounds for every set of answers
+(`IdentTask.eventually_forall_histOutputMeasure_stop_le_le` and
+`IdentTask.eventually_forall_mul_ofReal_log_le_sampleComplexity` in
+`Identification/RandomAnswerLowerBound.lean`), which hold for every constant smaller than
 `1 / D_rand(θ)`. With finitely many correct answers, the rate `D_rand(θ)` of random answers is the
 largest rate `D_max(θ)` of an answer, which is at most `T*(θ)⁻¹`.
 
@@ -361,13 +362,9 @@ theorem eventually_forall_histOutputMeasure_stop_le_le_of_finite (hθ : θ ∈ t
     ∀ᶠ δ in 𝓝[>] 0, ∀ A : IdentAlg Unit α 𝓨 ℐ, task.IsDeltaCorrectOnStop A δ →
       histOutputMeasure A (Environment.bandit (task.ν θ))
         {p | p.1 ∈ A.stopSet ∧ p.1.1 ≤ ⌈c * Real.log (1 / δ)⌉₊} ≤ η := by
-  -- `D_rand(θ) = D_max(θ) ≤ D(θ) = T*(θ)⁻¹`
-  have hcr : task.charTime θ ≤ (task.randRate θ)⁻¹ := by
-    rw [charTime_def, ENNReal.inv_le_inv, randRate_eq_toENNReal_maxRate_of_finite_correct hθ hfin]
-    simpa using EReal.toENNReal_le_toENNReal (task.maxRate_le_gameValue hθ)
+  have hcr := hc.trans_le (charTime_le_inv_randRate_of_finite_correct hθ hfin)
   simpa only [isSeededDeltaCorrectOnStop_unit_iff, Environment.seededBandit_unit] using
-    (eventually_forall_histOutputMeasure_stop_le_le (hc.trans_le hcr) hη).mono
-      fun _ h ↦ h Unit (.dirac ())
+    (eventually_forall_histOutputMeasure_stop_le_le hcr hη).mono fun _ h ↦ h Unit (.dirac ())
 
 /-- **The lower bound with several correct answers** [DK19, Theorem 1]. Let `A δ` be `δ`-correct
 when it stops for all small enough `δ`, and let `θ` be an admissible model with finitely many
@@ -379,13 +376,9 @@ theorem eventually_mul_ofReal_log_le_expectedStoppingTime_of_finite
     (hθ : θ ∈ task.M) (hfin : (task.correct θ).Finite) {c : ℝ≥0} (hc : c < task.charTime θ) :
     ∀ᶠ δ in 𝓝[>] 0, c * ENNReal.ofReal (Real.log (1 / δ)) ≤
       expectedStoppingTime (A δ) (Environment.bandit (task.ν θ)) := by
-  -- choose `c < c' < T*(θ)`; the target probability of stopping early is `κ = 1 - c / c'`
-  obtain ⟨c', hcc', hc'⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 hc
-  have hκ : 1 - (c : ℝ≥0∞) / c' ≠ 0 :=
-    (tsub_pos_of_lt (ENNReal.div_lt_of_lt_mul (by rwa [one_mul]))).ne'
-  filter_upwards [eventually_forall_histOutputMeasure_stop_le_le_of_finite hθ hfin hc' hκ, hA]
-    with δ h_stop hAδ
-  exact mul_ofReal_le_expectedStoppingTime (ENNReal.coe_lt_coe.1 hcc') (h_stop (A δ) hAδ)
+  have hcr := hc.trans_le (charTime_le_inv_randRate_of_finite_correct hθ hfin)
+  filter_upwards [eventually_forall_mul_ofReal_log_le_sampleComplexity hcr, hA] with δ hδ hAδ
+  exact (hδ Unit (.dirac ())).trans (sampleComplexity_le_expectedStoppingTime _ hAδ θ)
 
 /-- **Asymptotic optimality from a matching upper bound, with several correct answers.** Let
 `A δ` be `δ`-correct when it stops for all small enough `δ` and let `θ` be an admissible model with

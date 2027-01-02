@@ -58,6 +58,8 @@ model with finitely many correct answers.
 * `LMLExplore.Identification.IdentTask.randRate_eq_toENNReal_maxRate_of_finite_correct`: this
   equality at an admissible model with finitely many correct answers, if the singletons of the
   space of answers are measurable.
+* `LMLExplore.Identification.IdentTask.charTime_le_inv_randRate_of_finite_correct`:
+  `T*(θ) ≤ 1 / D_rand(θ)` under the same hypotheses.
 * `LMLExplore.Identification.IdentTask.randRate_le_randRate_restrict`,
   `LMLExplore.Identification.IdentTask.randRate_le_randRate_comap`: `D_rand(θ)` can only increase
   when the admissible models are restricted, or when the task is pulled back along a map of models.
@@ -459,5 +461,14 @@ theorem randRate_eq_toENNReal_maxRate_of_finite_correct [MeasurableSingletonClas
       ← answerRate_def, designRate_eq_zero_of_mem (Set.mem_singleton _)]
     exact ⟨(task.maxRate_nonneg θ).trans_lt hs,
       fun i _ ↦ (task.answerRate_le_maxRate θ i).trans_lt hs⟩
+
+/-- At an admissible model `θ` with finitely many correct answers, in a space of answers whose
+singletons are measurable, `T*(θ) ≤ 1 / D_rand(θ)`. -/
+lemma charTime_le_inv_randRate_of_finite_correct [MeasurableSingletonClass ℐ]
+    (hθ : θ ∈ task.M) (hfin : (task.correct θ).Finite) :
+    task.charTime θ ≤ (task.randRate θ)⁻¹ := by
+  -- `D_rand(θ) = D_max(θ) ≤ D(θ) = T*(θ)⁻¹`
+  rw [charTime_def, ENNReal.inv_le_inv, randRate_eq_toENNReal_maxRate_of_finite_correct hθ hfin]
+  simpa using EReal.toENNReal_le_toENNReal (task.maxRate_le_gameValue hθ)
 
 end LMLExplore.Identification.IdentTask
