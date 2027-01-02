@@ -65,7 +65,8 @@ alternatives `Q` are probability measures.
 * `ProbabilityTheory.LocallyUniformlyAC.fitLaw_mem_iidSaturation`: if the null `S₁`, a set of
   σ-finite measures, is locally uniformly absolutely continuous with respect to `ρ`, then for every
   `R` in the weak closure of the set of the laws under the null of the sequence `φ x = (f k x)_k` of
-  the cells, the measure `ρ.fitLaw φ R` is in the i.i.d. saturation of the null.
+  the cells, the measure `ρ.fitLaw φ R` is in the i.i.d. saturation of the null. Here the
+  partitions can be countable, and they need not refine each other.
 * `ProbabilityTheory.iSup_cellRate_eq_bipolarRate_of_locallyUniformlyAC`,
   `ProbabilityTheory.attainsBipolarRate_quantizedMixture_of_locallyUniformlyAC`: under local uniform
   absolute continuity with respect to `ρ`, `⨆ k, cellRate Q S₁ (f k)` is the bipolar rate at every
@@ -73,8 +74,8 @@ alternatives `Q` are probability measures.
 * `ProbabilityTheory.iSup_cellRate_eq_bipolarRate_of_uniformlyAC`,
   `ProbabilityTheory.attainsBipolarRate_quantizedMixture_of_uniformlyAC`: the same at every `Q`,
   under uniform absolute continuity with respect to a finite measure.
-  `ProbabilityTheory.iSup_cellRate_eq_top_of_uniformlyAC`: both rates are infinite if `Q` is not
-  absolutely continuous with respect to this finite measure.
+  `ProbabilityTheory.iSup_cellRate_eq_top_of_uniformlyAC_of_not_absolutelyContinuous`: both rates
+  are infinite if `Q` is not absolutely continuous with respect to this finite measure.
 * `ProbabilityTheory.attainsBipolarRate_quantizedMixture_of_finite`: the mixture attains the bipolar
   rate at every `Q` for a finite null.
 * `ProbabilityTheory.iSup_cellRate_eq_bipolarRate_of_exists_cell_eq_singleton`,
@@ -156,12 +157,12 @@ theorem _root_.MeasureTheory.UniformlyAC.locallyUniformlyAC (h : UniformlyAC S�
     (h.asymptoticallyUniformlyAC (.of_forall hP)).mono (.of_forall fun _ ↦ Measure.restrict_le_self)
       le_rfl subset_rfl⟩
 
-variable [Countable κ] [∀ k, Finite (ι k)] [mι : ∀ k, MeasurableSpace (ι k)]
+variable [Countable κ] [∀ k, Countable (ι k)] [mι : ∀ k, MeasurableSpace (ι k)]
   [∀ k, MeasurableSingletonClass (ι k)] [∀ k, TopologicalSpace (ι k)] [∀ k, DiscreteTopology (ι k)]
 
 /-- **The limits of a locally uniformly absolutely continuous null are in its i.i.d. saturation**
-[EVR26, Note 71, Theorem 8]. Let `f k` be countably many finite measurable partitions that generate
-the σ-algebra up to `ρ`-null sets, and `S₁` a null of σ-finite measures, locally uniformly
+[EVR26, Note 71, Theorem 8]. Let `f k` be countably many countable measurable partitions that
+generate the σ-algebra up to `ρ`-null sets, and `S₁` a null of σ-finite measures, locally uniformly
 absolutely continuous with respect to `ρ` along these partitions. Let `R` be in the weak closure of
 the set of the laws of the family `φ x = (f k x)_k` of the cells under the members of the null. Then
 the measure `ρ.fitLaw φ R` is in the i.i.d. saturation of the null. Its density with respect to `ρ`
@@ -239,7 +240,8 @@ measurable partitions that generate the σ-algebra, such that `f (k + 1)` refine
 a null of measures of mass at most one, uniformly absolutely continuous with respect to a finite
 measure `ρ`. Then the supremum of the rates of the partitions is infinite at every finite measure
 `Q` that is not absolutely continuous with respect to `ρ`. -/
-theorem iSup_cellRate_eq_top_of_uniformlyAC [IsFiniteMeasure ρ] [IsFiniteMeasure Q]
+theorem iSup_cellRate_eq_top_of_uniformlyAC_of_not_absolutelyContinuous
+    [IsFiniteMeasure ρ] [IsFiniteMeasure Q]
     (hS₁ : ∀ P ∈ S₁, P univ ≤ 1) (hf : ∀ k, Measurable (f k))
     (href : ∀ k, (f k).FactorsThrough (f (k + 1))) (hgen : m𝓧 ≤ ⨆ k, (mι k).comap (f k))
     (h : UniformlyAC S₁ {ρ}) (hQ : ¬ Q ≪ ρ) : ⨆ k, cellRate Q S₁ (f k) = ⊤ := by
@@ -273,7 +275,7 @@ theorem iSup_cellRate_eq_bipolarRate_of_uniformlyAC [IsFiniteMeasure ρ] [IsProb
       (hgen.trans le_eventuallyMeasurableSpace) (h.locallyUniformlyAC (A := fun _ ↦ univ)
         (fun _ ↦ ⟨0, univ, rfl⟩) (fun _ ↦ measure_ne_top _ _) (by simp [iUnion_const])) hQ
   · refine le_antisymm (iSup_le fun k ↦ cellRate_le_bipolarRate hS₁ (hf k)) ?_
-    rw [iSup_cellRate_eq_top_of_uniformlyAC hS₁ hf href hgen h hQ]
+    rw [iSup_cellRate_eq_top_of_uniformlyAC_of_not_absolutelyContinuous hS₁ hf href hgen h hQ]
     exact le_top
 
 /-- **The partitions have the bipolar rate on a countable space** [EVR26, Note 71, Corollary 9 (2)].
